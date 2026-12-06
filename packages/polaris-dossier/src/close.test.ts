@@ -412,4 +412,49 @@ describe('figure-ablation close guard (R1 S7)', () => {
     if (!bigRefused.ok) expect(bigRefused.refusal.reason).toContain('cannot be read');
     expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
   });
+
+  it('fails closed on symlinked site/, non-directory site, symlinked site/<n>, site/figure-ablation-variant.json, and stripped-marker HTML ablation pages', async () => {
+    const { run, commit } = await fullRun();
+    fs.rmSync(path.join(run, 'record.json'));
+    const sitePath = path.join(run, 'site');
+
+    // 1. Direct marker under site/
+    fs.writeFileSync(path.join(sitePath, FIGURE_ABLATION_MARKER_FILE), makeMarkerJson(commit));
+    expect(await closeRun(run, {}, makeCloseDeps(commit))).toMatchObject({ ok: false, refusal: { stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
+    fs.rmSync(path.join(sitePath, FIGURE_ABLATION_MARKER_FILE));
+
+    // 2. Stripped-marker HTML-only ablation page (marker JSON absent, stamped HTML inside site/1/)
+    const built = buildNoFiguresVariant({
+      subject: { corpusId: 'C01', repository: 'https://github.com/redis/redis', commit },
+      pages: { 'index.html': '<!doctype html><html><head></head><body><main><figure><figcaption>x</figcaption></figure></main></body></html>' },
+    });
+    if (!built.ok) throw new Error(built.refusals.join('; '));
+    const site1 = path.join(sitePath, '1');
+    fs.mkdirSync(site1, { recursive: true });
+    fs.writeFileSync(path.join(site1, 'index.html'), built.files.get('index.html')!);
+    const htmlOnly = await closeRun(run, {}, makeCloseDeps(commit));
+    expect(htmlOnly).toMatchObject({ ok: false, refusal: { stage: 'ablation-variant' } });
+    if (!htmlOnly.ok) expect(htmlOnly.refusal.reason).toContain('HTML marker');
+    expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
+
+    // 3. Symlinked site/1
+    fs.rmSync(site1, { recursive: true });
+    const ext = tempDir('dossier-close-ext-site-');
+    fs.symlinkSync(ext, site1);
+    expect(await closeRun(run, {}, makeCloseDeps(commit))).toMatchObject({ ok: false, refusal: { stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
+
+    // 4. Symlinked site/
+    fs.rmSync(sitePath, { recursive: true });
+    fs.symlinkSync(ext, sitePath);
+    expect(await closeRun(run, {}, makeCloseDeps(commit))).toMatchObject({ ok: false, refusal: { stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
+
+    // 5. Non-directory site (regular file)
+    fs.unlinkSync(sitePath);
+    fs.writeFileSync(sitePath, 'not-a-directory');
+    expect(await closeRun(run, {}, makeCloseDeps(commit))).toMatchObject({ ok: false, refusal: { stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'record.json'))).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import {
   FIGURE_KINDS,
   HTML_FIGURE_KINDS,
   STATE_KIND,
+  isDossierPagePath,
   parseBoundedJson,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
@@ -20,15 +21,18 @@ import { isMissingEntry, readCause } from './run-tree-read.js';
  * - Tags frozen questions with the exact figure kind(s) each question tests, drawn strictly from the
  *   repository's closed figure-kind taxonomy (`DIAGRAM_KINDS`, `FIGURE_KINDS`, `CONTAINMENT_KIND`,
  *   `HTML_FIGURE_KINDS`, `STATE_KIND`, and `CHART_KINDS`).
- * - Builds a machine-marked no-figures ablation variant by replacing figures with their text
- *   alternatives so it can never be mistaken for a shareable dossier.
- * - Provides a fail-closed close guard (`checkFigureAblationCloseGuard`) used by `close.ts` so no
- *   no-figures ablation variant (and no unreadable or symlinked ablation marker) can ever be closed
- *   or shared as a dossier.
- * - Computes and stores per-repository, per-figure-kind ablation gain (`withFigures - withoutFigures`),
- *   preserving exact awarded/possible counts and denominators, recording `Unknown` whenever either arm
- *   or sample is missing/unscored (VIS-2 — never zero for missing evidence), and explicitly listing
- *   every measured figure kind with `gain <= 0` for R22 (`noGainKindsForR22`). */
+ * - Builds a machine-marked no-figures ablation variant by replacing non-code `<figure>` elements with
+ *   their structured text alternatives (preserving `<figure class="code-excerpt">` source quotations
+ *   untouched) so the variant can never be mistaken for a shareable dossier.
+ * - Provides a fail-closed close/render/site guard (`checkFigureAblationCloseGuard`) used by
+ *   `close.ts`, `render.ts`, and `design-review.ts` so no no-figures ablation variant (whether marked
+ *   by JSON marker or HTML marker, and including symlinked, non-regular, or unreadable paths) can ever
+ *   be closed, re-rendered, or shared as a dossier.
+ * - Computes and stores per-repository, per-figure-kind ablation gain (`withFigures - withoutFigures`)
+ *   in exact micro-unit integer (`BigInt`) arithmetic to eliminate IEEE-754 summation drift, preserving
+ *   exact awarded/possible counts and denominators, recording `Unknown` whenever either arm or sample
+ *   is missing/unscored (VIS-2 — never zero for missing evidence), and explicitly listing every
+ *   measured figure kind with `gain <= 0` for R22 (`noGainKindsForR22`). */
 
 export const ABLATION_FIGURE_KINDS = Object.freeze([
   ...DIAGRAM_KINDS,
@@ -44,6 +48,10 @@ const ABLATION_FIGURE_KIND_SET: ReadonlySet<string> = new Set(ABLATION_FIGURE_KI
 export const isAblationFigureKind = (value: unknown): value is AblationFigureKind =>
   typeof value === 'string' && ABLATION_FIGURE_KIND_SET.has(value);
 
+/** Micro-unit scale (6 decimal places, matching `benchmark-loss-report.ts`) for exact integer score math. */
+export const SCORE_MICRO_SCALE = 1_000_000;
+const SCORE_MICRO_SCALE_BIGINT = 1_000_000n;
+
 export const FIGURE_ABLATION_MARKER_FILE = 'figure-ablation-variant.json' as const;
 export const FIGURE_ABLATION_MARKER_FORMAT = 'polaris-dossier-figure-ablation-variant/1' as const;
 export const FIGURE_ABLATION_MARKER_MAX_BYTES = 65_536;
@@ -52,6 +60,12 @@ export const FIGURE_ABLATION_MARKER_JSON_LIMITS = Object.freeze({
   maxNodes: 4_096,
   maxDepth: 8,
 });
+
+/** Explicit traversal and byte caps for fail-closed site inspection in `checkFigureAblationCloseGuard`. */
+export const GUARD_SITE_MAX_ENTRIES = 20_000;
+export const GUARD_SITE_MAX_DEPTH = 16;
+export const GUARD_SITE_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+export const GUARD_HTML_FILE_MAX_BYTES = 8 * 1024 * 1024;
 
 export const FIGURE_ABLATION_HTML_META_NAME = 'polaris-figure-ablation' as const;
 export const FIGURE_ABLATION_HTML_META_CONTENT = 'no-figures; not-a-shareable-dossier' as const;
@@ -67,6 +81,41 @@ const HEX64 = /^[0-9a-f]{64}$/u;
 const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const normalizeZero = (value: number): number => (Object.is(value, -0) || value === 0 ? 0 : value);
+
+/** Quantize a finite non-negative score to exact integer micro-units (1e-6), returning undefined if
+ * out of range or not representable at 6 decimal places (matching `benchmark-loss-report.ts`). */
+export function quantizeAwardedMicros(awarded: number, possible: number): bigint | undefined {
+  if (typeof awarded !== 'number' || !Number.isFinite(awarded) || awarded < 0) return undefined;
+  if (typeof possible !== 'number' || !Number.isSafeInteger(possible) || possible < 1) return undefined;
+  if (awarded > possible) return undefined;
+  const units = Math.round(awarded * SCORE_MICRO_SCALE);
+  if (!Number.isSafeInteger(units) || units / SCORE_MICRO_SCALE !== awarded) return undefined;
+  return BigInt(units);
+}
+
+function exactArmTotals(awardedMicros: bigint, possibleTotal: bigint): AblationArmTotals {
+  const possibleMicros = possibleTotal * SCORE_MICRO_SCALE_BIGINT;
+  return {
+    awarded: normalizeZero(Number(awardedMicros) / SCORE_MICRO_SCALE),
+    possible: Number(possibleTotal),
+    rate: normalizeZero(Number(awardedMicros) / Number(possibleMicros)),
+  };
+}
+
+function exactGainMetrics(withMicros: bigint, withoutMicros: bigint, possibleTotal: bigint): {
+  readonly gain: number;
+  readonly awardedDelta: number;
+  readonly noGainForR22: boolean;
+} {
+  const deltaMicros = withMicros - withoutMicros;
+  const possibleMicros = possibleTotal * SCORE_MICRO_SCALE_BIGINT;
+  return {
+    gain: normalizeZero(Number(deltaMicros) / Number(possibleMicros)),
+    awardedDelta: normalizeZero(Number(deltaMicros) / SCORE_MICRO_SCALE),
+    noGainForR22: withMicros <= withoutMicros,
+  };
+}
 
 // ---- Subject and corpus validation ----
 
@@ -207,6 +256,56 @@ const normalizeWhitespace = (text: string): string =>
 const stripTags = (fragment: string): string =>
   normalizeWhitespace(fragment.replace(/<[^>]+>/gu, ' '));
 
+/** Extract the inner HTML of every balanced `<tagName ...>...</tagName>` element whose opening tag
+ * matches `openRe` (must include the `g` flag and capture the tag name in group 1). Handles nested
+ * elements of the same tag name (e.g., nested `<div>` inside `#chart-details-*`). */
+function extractBalancedInnerBlocks(html: string, openRe: RegExp): string[] {
+  const results: string[] = [];
+  const matcher = new RegExp(openRe.source, openRe.flags.includes('g') ? openRe.flags : `${openRe.flags}g`);
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(html)) !== null) {
+    const tag = (match[1] ?? '').toLowerCase();
+    if (tag.length === 0) continue;
+    const contentStart = match.index + match[0].length;
+    const tagRe = new RegExp(`<(\\/)?${tag}\\b[^>]*>`, 'giu');
+    tagRe.lastIndex = contentStart;
+    let depth = 1;
+    let end = -1;
+    let step: RegExpExecArray | null;
+    while ((step = tagRe.exec(html)) !== null) {
+      if (step[1] === '/') {
+        depth -= 1;
+        if (depth === 0) {
+          end = step.index;
+          break;
+        }
+      } else if (!step[0].endsWith('/>')) {
+        depth += 1;
+      }
+    }
+    if (end !== -1) {
+      results.push(html.slice(contentStart, end));
+      matcher.lastIndex = end + tag.length + 3;
+    }
+  }
+  return results;
+}
+
+function hasCssClass(attrs: string, className: string): boolean {
+  const m = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/iu.exec(attrs);
+  if (m === null) return false;
+  const raw = m[1] ?? m[2] ?? '';
+  return raw.split(/\s+/u).includes(className);
+}
+
+/** Extract the structured text alternative of one non-code `<figure>` block:
+ * 1. Caption (`<figcaption>`).
+ * 2. Real rendered structured text alternatives outside `<svg>` (e.g., `#chart-details-*`,
+ *    `#flamegraph-details-*`, `#diagram-text-*`, `.chart-values`, `.figure-stepper`, `.figure-outline`,
+ *    `.map-list`, `.deployment-list`, `Read every derived fact`, `<details class="diagram-source">`,
+ *    `<p class="diagram-relationship">`, or non-SVG HTML figure text / `<img alt>`).
+ * 3. Fall back to SVG `<title>`/`<desc>`/`<text>` labels ONLY when no external structured text
+ *    alternative exists outside `<svg>`. */
 function extractFigureTextAlternative(figureHtml: string): string {
   const parts: string[] = [];
   const pushUnique = (text: string): void => {
@@ -219,46 +318,124 @@ function extractFigureTextAlternative(figureHtml: string): string {
     if (caption.length > 0) pushUnique(`Caption: ${caption}`);
   }
 
-  for (const svgMatch of figureHtml.matchAll(/<svg\b[^>]*>([\s\S]*?)<\/svg>/giu)) {
-    const svgBody = svgMatch[1] ?? '';
-    const labels: string[] = [];
-    for (const labelMatch of svgBody.matchAll(/<(?:title|desc|text)\b[^>]*>([\s\S]*?)<\/(?:title|desc|text)>/giu)) {
-      const label = stripTags(labelMatch[1] ?? '');
-      if (label.length > 0 && !labels.includes(label)) labels.push(label);
+  // Strip `<svg>...</svg>` and `<figcaption>...</figcaption>` so we inspect only real rendered external text alternatives.
+  const withoutSvg = figureHtml.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/giu, ' ');
+  const withoutSvgOrCaption = withoutSvg.replace(/<figcaption\b[^>]*>[\s\S]*?<\/figcaption>/giu, ' ');
+
+  let foundStructuredAlternative = false;
+  const addStructured = (label: string, blocks: readonly string[]): void => {
+    for (const block of blocks) {
+      const cleaned = stripTags(block);
+      if (cleaned.length > 0) {
+        pushUnique(`${label}: ${cleaned}`);
+        foundStructuredAlternative = true;
+      }
     }
-    if (labels.length > 0) pushUnique(`Figure text: ${labels.join('; ')}`);
+  };
+
+  // Optional relationship summary line on graph diagrams (outside SVG).
+  for (const relMatch of withoutSvgOrCaption.matchAll(/<p\b[^>]*\bclass="[^"]*\bdiagram-relationship\b[^"]*"[^>]*>([\s\S]*?)<\/p>/giu)) {
+    const rel = stripTags(relMatch[1] ?? '');
+    if (rel.length > 0) pushUnique(`Relationship: ${rel}`);
   }
 
-  for (const imgMatch of figureHtml.matchAll(/<img\b[^>]*\balt=(?:"([^"]*)"|'([^']*)')[^>]*>/giu)) {
+  // Primary structured text-alternative containers emitted by dossier-quantitative.ts, dossier-flamegraph.ts, and dossier-site.ts.
+  addStructured(
+    'Chart details',
+    extractBalancedInnerBlocks(withoutSvgOrCaption, /<(div)\b[^>]*\bid="chart-details-[^"]*"[^>]*>/giu),
+  );
+  addStructured(
+    'Flamegraph details',
+    extractBalancedInnerBlocks(withoutSvgOrCaption, /<(div)\b[^>]*\bid="flamegraph-details-[^"]*"[^>]*>/giu),
+  );
+  addStructured(
+    'Diagram text',
+    extractBalancedInnerBlocks(withoutSvgOrCaption, /<(div|ol|ul)\b[^>]*\bid="diagram-text-[^"]*"[^>]*>/giu),
+  );
+
+  // Additional renderer text-alternative lists when not already captured via the id containers above.
+  if (!foundStructuredAlternative) {
+    addStructured(
+      'Chart values',
+      extractBalancedInnerBlocks(withoutSvgOrCaption, /<(ol|ul)\b[^>]*\bclass="[^"]*\bchart-values\b[^"]*"[^>]*>/giu),
+    );
+    addStructured(
+      'Figure stepper',
+      extractBalancedInnerBlocks(withoutSvgOrCaption, /<(ol|ul)\b[^>]*\bclass="[^"]*\bfigure-stepper\b[^"]*"[^>]*>/giu),
+    );
+    addStructured(
+      'Figure outline',
+      extractBalancedInnerBlocks(withoutSvgOrCaption, /<(ul|ol)\b[^>]*\bclass="[^"]*\bfigure-outline\b[^"]*"[^>]*>/giu),
+    );
+    addStructured(
+      'Map list',
+      extractBalancedInnerBlocks(withoutSvgOrCaption, /<(ol|ul)\b[^>]*\bclass="[^"]*\b(?:map-list|deployment-list)\b[^"]*"[^>]*>/giu),
+    );
+  }
+
+  // Derived figure details or declarative source fallback when no primary text container existed.
+  if (!foundStructuredAlternative) {
+    for (const detailsBlock of extractBalancedInnerBlocks(withoutSvgOrCaption, /<(details)\b[^>]*>/giu)) {
+      const stripped = stripTags(detailsBlock.replace(/<summary\b[^>]*>[\s\S]*?<\/summary>/giu, ' '));
+      if (stripped.length > 0) {
+        pushUnique(`Figure details: ${stripped}`);
+        foundStructuredAlternative = true;
+      }
+    }
+  }
+
+  // Image alt attributes.
+  for (const imgMatch of withoutSvgOrCaption.matchAll(/<img\b[^>]*\balt=(?:"([^"]*)"|'([^']*)')[^>]*>/giu)) {
     const alt = normalizeWhitespace(imgMatch[1] ?? imgMatch[2] ?? '');
-    if (alt.length > 0) pushUnique(`Image alt: ${alt}`);
+    if (alt.length > 0) {
+      pushUnique(`Image alt: ${alt}`);
+      foundStructuredAlternative = true;
+    }
   }
 
-  // For HTML figures (record, stack, timeline, matrix) or figures without SVG/img, extract non-caption visible text.
-  if (!/<svg\b/iu.test(figureHtml) && !/<img\b/iu.test(figureHtml)) {
-    const withoutCaption = figureHtml.replace(/<figcaption\b[^>]*>[\s\S]*?<\/figcaption>/giu, ' ');
-    const bodyText = stripTags(withoutCaption);
-    if (bodyText.length > 0) pushUnique(`Figure text: ${bodyText}`);
+  // Pure HTML figures (record, stack, timeline, matrix) have no <svg> and no <img>: use remaining visible text.
+  if (!foundStructuredAlternative && !/<svg\b/iu.test(figureHtml) && !/<img\b/iu.test(figureHtml)) {
+    const bodyText = stripTags(withoutSvgOrCaption);
+    if (bodyText.length > 0) {
+      pushUnique(`Figure text: ${bodyText}`);
+      foundStructuredAlternative = true;
+    }
+  }
+
+  // Fallback to SVG <title>/<desc>/<text> labels ONLY when no external structured text alternative exists.
+  if (!foundStructuredAlternative) {
+    for (const svgMatch of figureHtml.matchAll(/<svg\b[^>]*>([\s\S]*?)<\/svg>/giu)) {
+      const svgBody = svgMatch[1] ?? '';
+      const labels: string[] = [];
+      for (const labelMatch of svgBody.matchAll(/<(?:title|desc|text)\b[^>]*>([\s\S]*?)<\/(?:title|desc|text)>/giu)) {
+        const label = stripTags(labelMatch[1] ?? '');
+        if (label.length > 0 && !labels.includes(label)) labels.push(label);
+      }
+      if (labels.length > 0) pushUnique(`Figure text: ${labels.join('; ')}`);
+    }
   }
 
   return parts.length > 0 ? parts.join(' | ') : 'text alternative unavailable';
 }
 
-const FIGURE_BLOCK_RE = /<figure\b[^>]*>[\s\S]*?<\/figure>/giu;
+const FIGURE_BLOCK_RE = /<figure\b([^>]*)>([\s\S]*?)<\/figure>/giu;
 const ABLATION_META_TAG = `<meta name="${FIGURE_ABLATION_HTML_META_NAME}" content="${FIGURE_ABLATION_HTML_META_CONTENT}">`;
 const ABLATION_BANNER_HTML = `<aside class="figure-ablation-banner" ${FIGURE_ABLATION_HTML_ATTR}>Figure-ablation no-figures variant: figures are replaced by their text alternatives. Not a shareable dossier.</aside>`;
 
-/** Replace every `<figure>...</figure>` block in one HTML page with its inert text alternative and
- * stamp the page with machine-readable no-figures ablation markers (meta tag, attribute, banner).
- * Emits no `<script>` tag. */
+/** Replace every non-code `<figure>...</figure>` block in one HTML page with its inert structured text
+ * alternative and stamp the page with machine-readable no-figures ablation markers (meta tag, attribute,
+ * banner). Preserves `<figure class="code-excerpt">` verified source quotations intact and emits no
+ * `<script>` tag. */
 export function replaceFiguresWithTextAlternatives(html: string): {
   readonly html: string;
   readonly figuresReplaced: number;
 } {
   let figuresReplaced = 0;
-  let transformed = html.replace(FIGURE_BLOCK_RE, (match) => {
+  let transformed = html.replace(FIGURE_BLOCK_RE, (fullMatch, attrs: string) => {
+    // Verified code excerpts (`DraftElement` kind `'code'`) are NOT figures and stay untouched.
+    if (hasCssClass(attrs, 'code-excerpt')) return fullMatch;
     figuresReplaced += 1;
-    const alt = extractFigureTextAlternative(match);
+    const alt = extractFigureTextAlternative(fullMatch);
     return `<div class="figure-ablation-replacement" ${FIGURE_ABLATION_HTML_ATTR}><p>[Figure replaced by text alternative for ablation] ${escapeHtml(alt)}</p></div>`;
   });
 
@@ -314,9 +491,11 @@ export type BuildNoFiguresVariantResult =
   | { readonly ok: false; readonly refusals: readonly string[] };
 
 /** Build a deterministic, machine-marked no-figures ablation variant from rendered dossier pages.
- * Replaces every HTML `<figure>` with its text alternative, stamps HTML pages with the ablation
- * meta tag and attribute, and includes `figure-ablation-variant.json` in `files` so the variant
- * can never be closed or shared as a dossier. */
+ * Validates every page path with `isDossierPagePath`, rejects reserved marker names, requires at least
+ * one `.html` page, refuses any `<script` tag in transformed HTML, replaces every non-code `<figure>`
+ * with its structured text alternative, stamps HTML pages with the ablation meta tag and attribute,
+ * and includes `figure-ablation-variant.json` in `files` so the variant can never be closed or shared
+ * as a dossier. */
 export function buildNoFiguresVariant(input: BuildNoFiguresVariantInput): BuildNoFiguresVariantResult {
   const refusals: string[] = [];
   const subject = validateSubject(input.subject, '$.subject', refusals, input.corpus);
@@ -326,8 +505,9 @@ export function buildNoFiguresVariant(input: BuildNoFiguresVariantInput): BuildN
   }
   const sourceFiles = new Map<string, string>();
   for (const [filePath, content] of entries) {
-    if (filePath.length === 0 || filePath === FIGURE_ABLATION_MARKER_FILE) {
-      refusals.push(`$.pages[${JSON.stringify(filePath)}]: invalid or reserved page path`);
+    const baseName = filePath.split('/').at(-1);
+    if (baseName === FIGURE_ABLATION_MARKER_FILE || !isDossierPagePath(filePath)) {
+      refusals.push(`$.pages[${JSON.stringify(filePath)}]: invalid or reserved dossier page path`);
       continue;
     }
     if (typeof content !== 'string') {
@@ -346,6 +526,10 @@ export function buildNoFiguresVariant(input: BuildNoFiguresVariantInput): BuildN
   for (const [filePath, content] of [...sourceFiles.entries()].sort(([a], [b]) => compareCodeUnits(a, b))) {
     if (filePath.endsWith('.html')) {
       const replaced = replaceFiguresWithTextAlternatives(content);
+      if (/<script\b/iu.test(replaced.html)) {
+        refusals.push(`$.pages[${JSON.stringify(filePath)}]: transformed no-figures ablation HTML must not contain a <script> tag`);
+        continue;
+      }
       variantFiles.set(filePath, replaced.html);
       figuresReplaced += replaced.figuresReplaced;
       pagesProcessed += 1;
@@ -353,6 +537,11 @@ export function buildNoFiguresVariant(input: BuildNoFiguresVariantInput): BuildN
       variantFiles.set(filePath, content);
     }
   }
+
+  if (pagesProcessed === 0 && refusals.length === 0) {
+    refusals.push('$.pages: at least one .html dossier page is required');
+  }
+  if (refusals.length > 0) return { ok: false, refusals };
 
   const variantSha256 = siteMapDigest(variantFiles);
   const marker: FigureAblationVariantMarker = {
@@ -373,13 +562,15 @@ export function buildNoFiguresVariant(input: BuildNoFiguresVariantInput): BuildN
   return { ok: true, files: variantFiles, marker, markerJson };
 }
 
-// ---- Fail-closed close guard (SEC-5) ----
+// ---- Fail-closed close/render/site guard (SEC-5) ----
 
 export type FigureAblationCloseGuardResult =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly reason: string };
 
-function inspectAblationMarkerPath(markerPath: string, label: string): FigureAblationCloseGuardResult {
+/** Inspect a single candidate marker file path without following symbolic links; always fails closed
+ * whenever the path exists (valid, malformed, symlink, non-regular, or unreadable). */
+export function inspectAblationMarkerPath(markerPath: string, label: string): FigureAblationCloseGuardResult {
   let stats: fs.Stats;
   try {
     stats = fs.lstatSync(markerPath);
@@ -404,7 +595,7 @@ function inspectAblationMarkerPath(markerPath: string, label: string): FigureAbl
   }
   let bytes: Buffer;
   try {
-    bytes = readBoundedFile(markerPath, FIGURE_ABLATION_MARKER_MAX_BYTES);
+    bytes = readBoundedFile(markerPath, FIGURE_ABLATION_MARKER_MAX_BYTES, { followLink: false });
   } catch (cause) {
     return {
       allowed: false,
@@ -433,15 +624,20 @@ function inspectAblationMarkerPath(markerPath: string, label: string): FigureAbl
   };
 }
 
-/** Fail-closed close guard for `syzygy dossier close`: refuses to close any run directory carrying
- * `figure-ablation-variant.json` at the run root or inside any rendered `site/<n>/` directory, and
- * fails closed whenever a marker path is a symbolic link, non-regular file, unreadable, or malformed. */
+/** Fail-closed guard for `syzygy dossier close` and `syzygy dossier render`:
+ * - Refuses any run directory carrying `figure-ablation-variant.json` at the run root, directly under
+ *   `site/`, or at any depth under `site/`.
+ * - Fails closed if `site/` is a symbolic link or non-directory, or if any entry under `site/` is a
+ *   symbolic link, special file, exceeds entry/depth/byte caps, or cannot be read.
+ * - Bounded-reads every `.html` file under `site/` with `{ followLink: false }` and refuses if any page
+ *   carries the no-figures HTML ablation marker (`isNoFiguresVariantHtml`), so deleting the marker JSON
+ *   cannot bypass closing stamped no-figures pages. */
 export function checkFigureAblationCloseGuard(runDir: string): FigureAblationCloseGuardResult {
   const rootCheck = inspectAblationMarkerPath(path.join(runDir, FIGURE_ABLATION_MARKER_FILE), FIGURE_ABLATION_MARKER_FILE);
   if (!rootCheck.allowed) return rootCheck;
 
   const siteRoot = path.join(runDir, 'site');
-  let siteStats: fs.Stats | undefined;
+  let siteStats: fs.Stats;
   try {
     siteStats = fs.lstatSync(siteRoot);
   } catch (cause) {
@@ -451,24 +647,131 @@ export function checkFigureAblationCloseGuard(runDir: string): FigureAblationClo
       reason: `site directory could not be inspected for figure-ablation markers (${readCause(cause)}); failing closed`,
     };
   }
-  if (siteStats.isSymbolicLink() || !siteStats.isDirectory()) return { allowed: true };
-
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(siteRoot, { withFileTypes: true });
-  } catch (cause) {
+  if (siteStats.isSymbolicLink()) {
     return {
       allowed: false,
-      reason: `site directory could not be read for figure-ablation markers (${readCause(cause)}); failing closed`,
+      reason: 'site directory is a symbolic link; failing closed so no ablation variant can be closed or shared as a dossier',
     };
   }
-  for (const entry of entries.sort((a, b) => compareCodeUnits(a.name, b.name))) {
-    if (!entry.isDirectory()) continue;
-    const rel = `site/${entry.name}/${FIGURE_ABLATION_MARKER_FILE}`;
-    const check = inspectAblationMarkerPath(path.join(siteRoot, entry.name, FIGURE_ABLATION_MARKER_FILE), rel);
-    if (!check.allowed) return check;
+  if (!siteStats.isDirectory()) {
+    return {
+      allowed: false,
+      reason: 'site path is not a directory; failing closed so no ablation variant can be closed or shared as a dossier',
+    };
   }
-  return { allowed: true };
+
+  const directSiteMarker = inspectAblationMarkerPath(
+    path.join(siteRoot, FIGURE_ABLATION_MARKER_FILE),
+    `site/${FIGURE_ABLATION_MARKER_FILE}`,
+  );
+  if (!directSiteMarker.allowed) return directSiteMarker;
+
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let seenEntries = 0;
+  let totalHtmlBytes = 0;
+
+  const walk = (dir: string, prefix: string, depth: number): FigureAblationCloseGuardResult => {
+    if (depth > GUARD_SITE_MAX_DEPTH) {
+      return {
+        allowed: false,
+        reason: `site directory exceeds maximum inspection depth (${GUARD_SITE_MAX_DEPTH}) at ${prefix}; failing closed`,
+      };
+    }
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (cause) {
+      return {
+        allowed: false,
+        reason: `site directory ${prefix} could not be read for figure-ablation markers (${readCause(cause)}); failing closed`,
+      };
+    }
+    for (const entry of entries.sort((a, b) => compareCodeUnits(a.name, b.name))) {
+      seenEntries += 1;
+      if (seenEntries > GUARD_SITE_MAX_ENTRIES) {
+        return {
+          allowed: false,
+          reason: `site directory exceeds entry inspection cap (${GUARD_SITE_MAX_ENTRIES}); failing closed`,
+        };
+      }
+      const rel = `${prefix}/${entry.name}`;
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        return {
+          allowed: false,
+          reason: `${rel} is a symbolic link; failing closed so no ablation variant can be closed or shared as a dossier`,
+        };
+      }
+      if (entry.isDirectory()) {
+        let subStats: fs.Stats;
+        try {
+          subStats = fs.lstatSync(full);
+        } catch (cause) {
+          return {
+            allowed: false,
+            reason: `${rel} could not be inspected (${readCause(cause)}); failing closed`,
+          };
+        }
+        if (subStats.isSymbolicLink() || !subStats.isDirectory()) {
+          return {
+            allowed: false,
+            reason: `${rel} is not a real directory; failing closed`,
+          };
+        }
+        const nested = walk(full, rel, depth + 1);
+        if (!nested.allowed) return nested;
+        continue;
+      }
+      if (!entry.isFile()) {
+        return {
+          allowed: false,
+          reason: `${rel} is not a regular file or directory; failing closed so no ablation variant can be closed or shared as a dossier`,
+        };
+      }
+      if (entry.name === FIGURE_ABLATION_MARKER_FILE) {
+        const markerCheck = inspectAblationMarkerPath(full, rel);
+        if (!markerCheck.allowed) return markerCheck;
+        continue;
+      }
+      if (entry.name.toLowerCase().endsWith('.html')) {
+        const remaining = Math.min(GUARD_HTML_FILE_MAX_BYTES, GUARD_SITE_MAX_TOTAL_BYTES - totalHtmlBytes);
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            reason: `site HTML inspection exceeded byte cap (${GUARD_SITE_MAX_TOTAL_BYTES}); failing closed`,
+          };
+        }
+        let bytes: Buffer;
+        try {
+          bytes = readBoundedFile(full, remaining, { followLink: false });
+        } catch (cause) {
+          return {
+            allowed: false,
+            reason: `${rel} could not be read for figure-ablation markers (${readCause(cause, remaining)}); failing closed`,
+          };
+        }
+        totalHtmlBytes += bytes.byteLength;
+        let html: string;
+        try {
+          html = decoder.decode(bytes);
+        } catch {
+          return {
+            allowed: false,
+            reason: `${rel} is not valid UTF-8 text; failing closed so no ablation variant can be closed or shared as a dossier`,
+          };
+        }
+        if (isNoFiguresVariantHtml(html)) {
+          return {
+            allowed: false,
+            reason: `no-figures figure-ablation HTML marker found in ${rel}; ablation variants cannot be closed or shared as a dossier`,
+          };
+        }
+      }
+    }
+    return { allowed: true };
+  };
+
+  return walk(siteRoot, 'site', 0);
 }
 
 // ---- Per-repository figure-ablation scoring & evaluation ----
@@ -568,7 +871,11 @@ function validateScoreValue(value: unknown, at: string, out: string[]): Ablation
     out.push(`${at}.awarded: ${awarded} exceeds possible ${possible}`);
     return undefined;
   }
-  return { awarded, possible };
+  if (quantizeAwardedMicros(awarded, possible) === undefined) {
+    out.push(`${at}.awarded: must be representable in exact micro-units (at most 6 decimal places)`);
+    return undefined;
+  }
+  return { awarded: normalizeZero(awarded), possible };
 }
 
 function validateArmScores(
@@ -706,10 +1013,10 @@ export type FigureAblationEvaluationResult =
   | { readonly ok: true; readonly report: RepositoryFigureAblationReport }
   | { readonly ok: false; readonly refusals: readonly string[] };
 
-/** Evaluate figure-ablation gain per figure kind for one corpus repository.
- * Refuses invalid/unpaired/out-of-range inputs; emits `Unknown` (never zero) for any figure kind
- * with no tagged questions or unscored tagged questions; lists every measured kind with `gain <= 0`
- * in `noGainKindsForR22`. */
+/** Evaluate figure-ablation gain per figure kind for one corpus repository using exact micro-unit
+ * `BigInt` arithmetic. Refuses invalid/unpaired/out-of-range inputs; emits `Unknown` (never zero)
+ * for any figure kind with no tagged questions or unscored tagged questions; lists every measured
+ * kind with `gain <= 0` in `noGainKindsForR22`. */
 export function evaluateFigureAblation(value: unknown, corpus?: Corpus): FigureAblationEvaluationResult {
   const refusals = figureAblationInputRefusals(value, corpus);
   if (refusals.length > 0) return { ok: false, refusals };
@@ -746,17 +1053,17 @@ export function evaluateFigureAblation(value: unknown, corpus?: Corpus): FigureA
     }
 
     let scoredQuestions = 0;
-    let withAwarded = 0;
-    let withoutAwarded = 0;
-    let possible = 0;
+    let withMicros = 0n;
+    let withoutMicros = 0n;
+    let possibleTotal = 0n;
     for (const tag of tagged) {
       const w = withByQ.get(tag.questionId) ?? null;
       const wo = withoutByQ.get(tag.questionId) ?? null;
       if (w === null || wo === null) continue;
       scoredQuestions += 1;
-      withAwarded += w.awarded;
-      withoutAwarded += wo.awarded;
-      possible += w.possible;
+      withMicros += quantizeAwardedMicros(w.awarded, w.possible)!;
+      withoutMicros += quantizeAwardedMicros(wo.awarded, wo.possible)!;
+      possibleTotal += BigInt(w.possible);
     }
 
     const unscoredQuestions = tagged.length - scoredQuestions;
@@ -779,11 +1086,9 @@ export function evaluateFigureAblation(value: unknown, corpus?: Corpus): FigureA
       continue;
     }
 
-    const withRate = withAwarded / possible;
-    const withoutRate = withoutAwarded / possible;
-    const gain = withRate - withoutRate;
-    const awardedDelta = withAwarded - withoutAwarded;
-    const noGainForR22 = gain <= 0;
+    const withFigures = exactArmTotals(withMicros, possibleTotal);
+    const withoutFigures = exactArmTotals(withoutMicros, possibleTotal);
+    const { gain, awardedDelta, noGainForR22 } = exactGainMetrics(withMicros, withoutMicros, possibleTotal);
 
     byFigureKind[kind] = {
       kind,
@@ -792,8 +1097,8 @@ export function evaluateFigureAblation(value: unknown, corpus?: Corpus): FigureA
       taggedQuestions: tagged.length,
       scoredQuestions,
       unscoredQuestions: 0,
-      withFigures: { awarded: withAwarded, possible, rate: withRate },
-      withoutFigures: { awarded: withoutAwarded, possible, rate: withoutRate },
+      withFigures,
+      withoutFigures,
       gain,
       awardedDelta,
       noGainForR22,
@@ -823,6 +1128,195 @@ export function evaluateFigureAblation(value: unknown, corpus?: Corpus): FigureA
       noGainKindsForR22,
     },
   };
+}
+
+// ---- Strict per-repository report validator ----
+
+function sameKindList(actual: unknown, expected: readonly AblationFigureKind[]): boolean {
+  return Array.isArray(actual)
+    && actual.length === expected.length
+    && expected.every((kind, index) => actual[index] === kind);
+}
+
+function validateArmTotalsRecord(
+  value: unknown,
+  at: string,
+  out: string[],
+): { readonly micros: bigint; readonly possible: bigint } | undefined {
+  if (!isRecord(value)) {
+    out.push(`${at}: must be { awarded, possible, rate }`);
+    return undefined;
+  }
+  const awarded = value['awarded'];
+  const possible = value['possible'];
+  const rate = value['rate'];
+  if (typeof awarded !== 'number' || !Number.isFinite(awarded) || awarded < 0) {
+    out.push(`${at}.awarded: must be a finite non-negative number`);
+    return undefined;
+  }
+  if (typeof possible !== 'number' || !Number.isSafeInteger(possible) || possible < 1) {
+    out.push(`${at}.possible: must be a positive safe integer`);
+    return undefined;
+  }
+  if (awarded > possible) {
+    out.push(`${at}.awarded: ${awarded} exceeds possible ${possible}`);
+    return undefined;
+  }
+  const micros = quantizeAwardedMicros(awarded, possible);
+  if (micros === undefined) {
+    out.push(`${at}.awarded: must be representable in exact micro-units (at most 6 decimal places)`);
+    return undefined;
+  }
+  const possibleBig = BigInt(possible);
+  const expected = exactArmTotals(micros, possibleBig);
+  if (typeof rate !== 'number' || !Number.isFinite(rate) || normalizeZero(rate) !== expected.rate) {
+    out.push(`${at}.rate: expected ${expected.rate}, got ${String(rate)}`);
+    return undefined;
+  }
+  return { micros, possible: possibleBig };
+}
+
+/** Strictly validate a `RepositoryFigureAblationReport`, refusing missing/extra figure-kind keys,
+ * unknown `state` values, invalid/unbounded scores, mismatched denominators, forged gain/delta/R22
+ * fields, or summary arrays disagreeing with `byFigureKind`. */
+export function repositoryFigureAblationReportRefusals(value: unknown, corpus?: Corpus): string[] {
+  if (!isRecord(value)) return ['$: repository figure-ablation report must be a JSON object'];
+  const out: string[] = [];
+  if (value['format'] !== FIGURE_ABLATION_REPORT_FORMAT) {
+    out.push(`$.format: expected ${FIGURE_ABLATION_REPORT_FORMAT}`);
+  }
+  const subject = validateSubject(value['subject'], '$.subject', out, corpus);
+  if (typeof value['questionFileSha256'] !== 'string' || !HEX64.test(value['questionFileSha256'])) {
+    out.push('$.questionFileSha256: must be 64 lower-case hex digits');
+  }
+  const markerProblems = ablationMarkerRefusals(value['variantMarker'], corpus);
+  for (const problem of markerProblems) {
+    out.push(`$.variantMarker (${problem})`);
+  }
+  if (subject !== undefined && markerProblems.length === 0) {
+    const marker = value['variantMarker'] as FigureAblationVariantMarker;
+    if (!sameSubject(subject, marker.subject)) {
+      out.push('$.variantMarker.subject: must match $.subject; repositories must not be mixed');
+    }
+  }
+
+  const byKind = value['byFigureKind'];
+  if (!isRecord(byKind)) {
+    out.push('$.byFigureKind: must be an object covering every closed figure kind');
+    return out;
+  }
+
+  const extraKeys = Object.keys(byKind).filter((key) => !isAblationFigureKind(key));
+  if (extraKeys.length > 0) {
+    out.push(`$.byFigureKind: unexpected figure kind key(s): ${extraKeys.sort(compareCodeUnits).join(', ')}`);
+  }
+
+  const expectedMeasured: AblationFigureKind[] = [];
+  const expectedUnknown: AblationFigureKind[] = [];
+  const expectedPositive: AblationFigureKind[] = [];
+  const expectedNoGain: AblationFigureKind[] = [];
+  let allKindsStructurallyValid = extraKeys.length === 0;
+
+  for (const kind of ABLATION_FIGURE_KINDS) {
+    const at = `$.byFigureKind.${kind}`;
+    const entry = byKind[kind];
+    if (!isRecord(entry)) {
+      out.push(`${at}: missing or not an object`);
+      allKindsStructurallyValid = false;
+      continue;
+    }
+    if (entry['kind'] !== kind) {
+      out.push(`${at}.kind: expected ${kind}, got ${String(entry['kind'])}`);
+      allKindsStructurallyValid = false;
+    }
+    const state = entry['state'];
+    if (state === 'measured') {
+      if (entry['label'] !== 'Inferred') out.push(`${at}.label: measured entry must be Inferred`);
+      const tagged = entry['taggedQuestions'];
+      const scored = entry['scoredQuestions'];
+      if (!isCount(tagged) || tagged < 1) out.push(`${at}.taggedQuestions: must be a positive integer`);
+      if (!isCount(scored) || scored !== tagged) out.push(`${at}.scoredQuestions: must equal taggedQuestions`);
+      if (entry['unscoredQuestions'] !== 0) out.push(`${at}.unscoredQuestions: must be 0 for measured entry`);
+      const w = validateArmTotalsRecord(entry['withFigures'], `${at}.withFigures`, out);
+      const wo = validateArmTotalsRecord(entry['withoutFigures'], `${at}.withoutFigures`, out);
+      if (w !== undefined && wo !== undefined) {
+        if (w.possible !== wo.possible) {
+          out.push(`${at}: mismatched possible denominators (withFigures ${w.possible} vs withoutFigures ${wo.possible})`);
+          allKindsStructurallyValid = false;
+        } else {
+          const expected = exactGainMetrics(w.micros, wo.micros, w.possible);
+          const gain = entry['gain'];
+          const awardedDelta = entry['awardedDelta'];
+          const noGainForR22 = entry['noGainForR22'];
+          if (typeof gain !== 'number' || !Number.isFinite(gain) || normalizeZero(gain) !== expected.gain) {
+            out.push(`${at}.gain: expected ${expected.gain}, got ${String(gain)}`);
+          }
+          if (typeof awardedDelta !== 'number' || !Number.isFinite(awardedDelta) || normalizeZero(awardedDelta) !== expected.awardedDelta) {
+            out.push(`${at}.awardedDelta: expected ${expected.awardedDelta}, got ${String(awardedDelta)}`);
+          }
+          if (noGainForR22 !== expected.noGainForR22) {
+            out.push(`${at}.noGainForR22: expected ${expected.noGainForR22}, got ${String(noGainForR22)}`);
+          }
+          expectedMeasured.push(kind);
+          if (expected.noGainForR22) expectedNoGain.push(kind);
+          else expectedPositive.push(kind);
+        }
+      } else {
+        allKindsStructurallyValid = false;
+      }
+    } else if (state === 'unknown') {
+      if (entry['label'] !== 'Unknown') out.push(`${at}.label: unknown entry must be Unknown`);
+      const reason = entry['reason'];
+      if (reason !== 'no-tagged-questions' && reason !== 'unscored-questions') {
+        out.push(`${at}.reason: must be "no-tagged-questions" or "unscored-questions"`);
+      }
+      const tagged = entry['taggedQuestions'];
+      const scored = entry['scoredQuestions'];
+      const unscored = entry['unscoredQuestions'];
+      if (!isCount(tagged) || !isCount(scored) || !isCount(unscored) || scored + unscored !== tagged) {
+        out.push(`${at}: taggedQuestions must equal scoredQuestions + unscoredQuestions`);
+      } else if (reason === 'no-tagged-questions' && (tagged !== 0 || scored !== 0 || unscored !== 0)) {
+        out.push(`${at}: no-tagged-questions requires taggedQuestions=0, scoredQuestions=0, unscoredQuestions=0`);
+      } else if (reason === 'unscored-questions' && (tagged < 1 || unscored < 1)) {
+        out.push(`${at}: unscored-questions requires taggedQuestions>=1 and unscoredQuestions>=1`);
+      }
+      if (entry['withFigures'] !== null || entry['withoutFigures'] !== null || entry['gain'] !== null || entry['awardedDelta'] !== null) {
+        out.push(`${at}: unknown entry must carry null withFigures, withoutFigures, gain, and awardedDelta`);
+      }
+      if (entry['noGainForR22'] !== false) {
+        out.push(`${at}.noGainForR22: unknown entry must have noGainForR22=false`);
+      }
+      expectedUnknown.push(kind);
+    } else {
+      out.push(`${at}.state: must be "measured" or "unknown", got ${JSON.stringify(state)}`);
+      allKindsStructurallyValid = false;
+    }
+  }
+
+  if (allKindsStructurallyValid) {
+    expectedMeasured.sort(compareCodeUnits);
+    expectedUnknown.sort(compareCodeUnits);
+    expectedPositive.sort(compareCodeUnits);
+    expectedNoGain.sort(compareCodeUnits);
+    if (!sameKindList(value['measuredKinds'], expectedMeasured)) {
+      out.push('$.measuredKinds: must match sorted measured kinds in byFigureKind');
+    }
+    if (!sameKindList(value['unknownKinds'], expectedUnknown)) {
+      out.push('$.unknownKinds: must match sorted unknown kinds in byFigureKind');
+    }
+    if (!sameKindList(value['positiveGainKinds'], expectedPositive)) {
+      out.push('$.positiveGainKinds: must match sorted positive-gain measured kinds in byFigureKind');
+    }
+    if (!sameKindList(value['noGainKindsForR22'], expectedNoGain)) {
+      out.push('$.noGainKindsForR22: must match sorted measured kinds with gain <= 0 in byFigureKind');
+    }
+    const expectedLabel = expectedMeasured.length > 0 ? 'Inferred' : 'Unknown';
+    if (value['label'] !== expectedLabel) {
+      out.push(`$.label: expected ${expectedLabel}, got ${String(value['label'])}`);
+    }
+  }
+
+  return out;
 }
 
 // ---- Multi-repository corpus store ----
@@ -874,9 +1368,9 @@ export type BuildCorpusStoreResult =
   | { readonly ok: true; readonly store: CorpusFigureAblationStore }
   | { readonly ok: false; readonly refusals: readonly string[] };
 
-/** Aggregate and validate per-repository figure-ablation reports into one corpus-level store,
- * refusing duplicate or mixed repositories and computing per-kind pooled/mean gains and the R22
- * no-gain list without ever turning missing evidence into zero. */
+/** Aggregate and strictly validate per-repository figure-ablation reports into one corpus-level store,
+ * refusing malformed, forged, duplicate, or mixed-repository reports and computing per-kind pooled/mean
+ * gains in exact micro-unit arithmetic without ever turning missing evidence into zero. */
 export function buildCorpusFigureAblationStore(
   reports: readonly RepositoryFigureAblationReport[],
   corpus?: Corpus,
@@ -899,38 +1393,18 @@ export function buildCorpusFigureAblationStore(
   const seenRepos = new Set<string>();
   reports.forEach((report, index) => {
     const at = `reports[${index}]`;
-    if (!isRecord(report) || report.format !== FIGURE_ABLATION_REPORT_FORMAT) {
-      refusals.push(`${at}.format: expected ${FIGURE_ABLATION_REPORT_FORMAT}`);
-      return;
-    }
-    const subject = validateSubject(report.subject, `${at}.subject`, refusals, corpus);
-    const markerProblems = ablationMarkerRefusals(report['variantMarker'], corpus);
-    for (const problem of markerProblems) refusals.push(`${at}.variantMarker (${problem})`);
-    if (subject !== undefined && markerProblems.length === 0) {
-      const marker = report['variantMarker'] as FigureAblationVariantMarker;
-      if (!sameSubject(subject, marker.subject)) {
-        refusals.push(`${at}.variantMarker.subject: must match ${at}.subject; repositories must not be mixed`);
-      }
-    }
-    if (subject !== undefined) {
-      if (seenCorpusIds.has(subject.corpusId)) {
-        refusals.push(`${at}.subject.corpusId: duplicate corpus repository ${subject.corpusId}`);
+    const problems = repositoryFigureAblationReportRefusals(report, corpus);
+    for (const problem of problems) refusals.push(`${at} (${problem})`);
+    if (problems.length === 0) {
+      if (seenCorpusIds.has(report.subject.corpusId)) {
+        refusals.push(`${at}.subject.corpusId: duplicate corpus repository ${report.subject.corpusId}`);
       } else {
-        seenCorpusIds.add(subject.corpusId);
+        seenCorpusIds.add(report.subject.corpusId);
       }
-      if (seenRepos.has(subject.repository)) {
-        refusals.push(`${at}.subject.repository: duplicate repository ${subject.repository}`);
+      if (seenRepos.has(report.subject.repository)) {
+        refusals.push(`${at}.subject.repository: duplicate repository ${report.subject.repository}`);
       } else {
-        seenRepos.add(subject.repository);
-      }
-    }
-    if (!isRecord(report.byFigureKind)) {
-      refusals.push(`${at}.byFigureKind: must cover every closed figure kind`);
-    } else {
-      for (const kind of ABLATION_FIGURE_KINDS) {
-        if (!isRecord(report.byFigureKind[kind])) {
-          refusals.push(`${at}.byFigureKind.${kind}: missing figure kind entry`);
-        }
+        seenRepos.add(report.subject.repository);
       }
     }
   });
@@ -945,18 +1419,18 @@ export function buildCorpusFigureAblationStore(
     const measuredRepositories: string[] = [];
     const unknownRepositories: string[] = [];
     const noGainRepositories: string[] = [];
-    let withAwarded = 0;
-    let withoutAwarded = 0;
-    let possible = 0;
+    let withMicros = 0n;
+    let withoutMicros = 0n;
+    let possibleTotal = 0n;
     let gainSum = 0;
 
     for (const report of sortedReports) {
       const result = report.byFigureKind[kind];
       if (result.state === 'measured') {
         measuredRepositories.push(report.subject.corpusId);
-        withAwarded += result.withFigures.awarded;
-        withoutAwarded += result.withoutFigures.awarded;
-        possible += result.withFigures.possible;
+        withMicros += quantizeAwardedMicros(result.withFigures.awarded, result.withFigures.possible)!;
+        withoutMicros += quantizeAwardedMicros(result.withoutFigures.awarded, result.withoutFigures.possible)!;
+        possibleTotal += BigInt(result.withFigures.possible);
         gainSum += result.gain;
         if (result.noGainForR22) noGainRepositories.push(report.subject.corpusId);
       } else {
@@ -981,11 +1455,10 @@ export function buildCorpusFigureAblationStore(
       };
       unknownKinds.push(kind);
     } else {
-      const pooledWithRate = withAwarded / possible;
-      const pooledWithoutRate = withoutAwarded / possible;
-      const pooledGain = pooledWithRate - pooledWithoutRate;
-      const meanGain = gainSum / measuredRepositories.length;
-      const noGainForR22 = pooledGain <= 0;
+      const pooledWithFigures = exactArmTotals(withMicros, possibleTotal);
+      const pooledWithoutFigures = exactArmTotals(withoutMicros, possibleTotal);
+      const { gain: pooledGain, noGainForR22 } = exactGainMetrics(withMicros, withoutMicros, possibleTotal);
+      const meanGain = normalizeZero(gainSum / measuredRepositories.length);
       summaryByFigureKind[kind] = {
         kind,
         state: 'measured',
@@ -993,8 +1466,8 @@ export function buildCorpusFigureAblationStore(
         measuredRepositories,
         unknownRepositories,
         noGainRepositories,
-        pooledWithFigures: { awarded: withAwarded, possible, rate: pooledWithRate },
-        pooledWithoutFigures: { awarded: withoutAwarded, possible, rate: pooledWithoutRate },
+        pooledWithFigures,
+        pooledWithoutFigures,
         pooledGain,
         meanGain,
         noGainForR22,

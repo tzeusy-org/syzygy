@@ -12,6 +12,7 @@ import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { READER_STANDARDS, READER_STANDARDS_SHA256, READER_STANDARDS_VERSION, composeReaderStandards, type ComposedStandards } from './reader-standards.js';
 import { SHIPPED_PACKS, type ShapePack } from './shape-packs.js';
 import { RUN_LAYOUT } from './state-directory.js';
+import { FIGURE_ABLATION_MARKER_FILE, inspectAblationMarkerPath, isNoFiguresVariantHtml } from './benchmark-figure-ablation.js';
 
 /** The rendered-design review's packet and verdict (REQ-polaris-generation-035; design decision 5). Pure of the run's records: the
  * orchestration (`review-packet`, `review-check`, `render`) lives in `review.ts` and `render.ts`.
@@ -41,13 +42,23 @@ export type SiteRead =
 /** The latest rendered site `site/<n>/` as it reads now: every regular file, by its path within the site. Anything other than a regular
  * file or a directory, a path the renderer would not write, or text that is not UTF-8 refuses it. */
 export function readLatestSite(run: string): SiteRead {
+  const rootMarker = inspectAblationMarkerPath(path.join(run, FIGURE_ABLATION_MARKER_FILE), FIGURE_ABLATION_MARKER_FILE);
+  if (!rootMarker.allowed) return { ok: false, reason: rootMarker.reason };
   const root = path.join(run, RUN_LAYOUT.site);
+  let rootStats: fs.Stats;
+  try { rootStats = fs.lstatSync(root); } catch (cause) { return { ok: false, reason: `no site has been rendered (${errno(cause)}): run \`syzygy dossier render ${run}\` first` }; }
+  if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) return { ok: false, reason: `site directory in ${run} is not a real directory` };
+  const siteMarker = inspectAblationMarkerPath(path.join(root, FIGURE_ABLATION_MARKER_FILE), `site/${FIGURE_ABLATION_MARKER_FILE}`);
+  if (!siteMarker.allowed) return { ok: false, reason: siteMarker.reason };
   let names: string[];
   try { names = fs.readdirSync(root); } catch (cause) { return { ok: false, reason: `no site has been rendered (${errno(cause)}): run \`syzygy dossier render ${run}\` first` }; }
   const numbers = names.flatMap((name) => (/^(0|[1-9][0-9]*)$/u.test(name) ? [Number(name)] : []));
   if (numbers.length === 0) return { ok: false, reason: `no site has been rendered: run \`syzygy dossier render ${run}\` first` };
   const number = Math.max(...numbers);
   const directory = path.join(root, String(number));
+  let dirStats: fs.Stats;
+  try { dirStats = fs.lstatSync(directory); } catch (cause) { return { ok: false, reason: `site ${number} cannot be read (${errno(cause)})` }; }
+  if (dirStats.isSymbolicLink() || !dirStats.isDirectory()) return { ok: false, reason: `site ${number} is not a real directory` };
   const files = new Map<string, string>();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let total = 0;
@@ -55,7 +66,15 @@ export function readLatestSite(run: string): SiteRead {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => byCodeUnit(a.name, b.name))) {
       const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) { const why = walk(full, relative); if (why !== undefined) return why; continue; }
+      if (entry.name === FIGURE_ABLATION_MARKER_FILE) {
+        const markerCheck = inspectAblationMarkerPath(full, `site/${number}/${relative}`);
+        return markerCheck.allowed ? `no-figures figure-ablation variant (${relative} in site ${number}) cannot be read as a dossier site` : markerCheck.reason;
+      }
+      if (entry.isDirectory()) {
+        const subStats = fs.lstatSync(full);
+        if (subStats.isSymbolicLink() || !subStats.isDirectory()) return `${relative} in site ${number} is not a real directory`;
+        const why = walk(full, relative); if (why !== undefined) return why; continue;
+      }
       if (!entry.isFile()) return `${relative} in site ${number} is not a regular file`;
       if (!isDossierPagePath(relative)) return `${relative} in site ${number} is not a path the renderer writes`;
       if (files.size >= SITE_MAX_FILES) return `site ${number} holds more than ${SITE_MAX_FILES} files`;
@@ -63,13 +82,18 @@ export function readLatestSite(run: string): SiteRead {
       // regular file when opened, or one past what remains, is refused before or as it is read, never read whole. So the running total
       // never passes the bound, and no check after the read is needed.
       let bytes: Buffer;
-      try { bytes = readBoundedFile(full, SITE_MAX_BYTES - total); } catch (cause) {
+      try { bytes = readBoundedFile(full, SITE_MAX_BYTES - total, { followLink: false }); } catch (cause) {
         if (cause instanceof NotARegularFileError) return `${relative} in site ${number} is not a regular file`;
         if (cause instanceof BoundedJsonError && cause.code === 'byte-limit') return `site ${number} is larger than ${SITE_MAX_BYTES} bytes`;
         throw cause;
       }
       total += bytes.byteLength;
-      try { files.set(relative, decoder.decode(bytes)); } catch { return `${relative} in site ${number} is not UTF-8 text`; }
+      let decoded: string;
+      try { decoded = decoder.decode(bytes); } catch { return `${relative} in site ${number} is not UTF-8 text`; }
+      if (relative.toLowerCase().endsWith('.html') && isNoFiguresVariantHtml(decoded)) {
+        return `no-figures figure-ablation HTML marker found in ${relative} in site ${number}; ablation variants cannot be read as a dossier site`;
+      }
+      files.set(relative, decoded);
     }
     return undefined;
   };
