@@ -363,6 +363,435 @@
         }
       ],
       "survivors": []
+    },
+    {
+      "round": 3,
+      "review": "R57-CODE (docs/reviews/syzygy-3efd-57/R57-CODE-REVIEW-RAW.md) repairs at 0aead85c and 23ae2cd4",
+      "commit": "23ae2cd4d0ca889504cf3466c92efc1f5889846d",
+      "subjectSha256": {
+        "packages/polaris-dossier/src/live-scorecard.ts": "afcd805dd4285a41cc37bd9ad419143787bfe16baeb527030d61990fba34b2b3",
+        "packages/polaris-dossier/src/live-scorecard-read.ts": "839d4ca275277d3126d5d4108dcdcf7ec40a72950c4851d607db751f87eff3d0",
+        "packages/polaris-dossier/src/live-scorecard.test.ts": "52207e2ebd716a2cb73f740f6ef125d8f3110bbb4a221bcedf9c97e54d637f4d",
+        "scripts/dossier_live_scorecard.json": "c48232561be257f564a7821c8b94ab4a77132f50e86c502815f2fa9f18bf6b95"
+      },
+      "command": "npx vitest run packages/polaris-dossier/src/live-scorecard.test.ts",
+      "killed": 22,
+      "total": 24,
+      "treeCleanAfter": true,
+      "mutants": [
+        {
+          "id": "R01",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (file.split(/[\\\\/]/u).includes('..')) throw new GuardRefusal('path-has-dot-dot-segment');\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R02",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (lexical.split(path.sep).some((part) => PRIVATE_DIRECTORY.test(part))) throw new GuardRefusal('path-through-private-directory');\n",
+          "new": "",
+          "outcome": "survived",
+          "tests": "Tests  27 passed (27)"
+        },
+        {
+          "id": "R03",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (directory.split(path.sep).some((part) => PRIVATE_DIRECTORY.test(part))) throw new GuardRefusal('path-through-private-directory');\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R04",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "{ followLink: false, refuseGrowth: true }",
+          "new": "{ followLink: true, refuseGrowth: true }",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R05",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (decoded === undefined) throw new NotUtf8Error();\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R06",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  return path.join(directory, path.basename(lexical));",
+          "new": "  return lexical;",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R07",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (facts.commit !== entry.commit) { otherPin.push({ runId: facts.runId, entry: entry.id }); continue; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  4 failed | 23 passed (27)"
+        },
+        {
+          "id": "R08",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "share.label === 'Unknown' ? { answeredShare: share } :",
+          "new": "false ? { answeredShare: share } :",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R09",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "return { unread: doc['runId'], why: 'record-format-not-read' };",
+          "new": "return { fault: 'not-an-execution-record' };",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R10",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "(runId) => !scoredIds.has(runId)",
+          "new": "(runId) => scoredIds.has(runId)",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R11",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (cause instanceof PastBoundError) return 'over-byte-bound';\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R12",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (cause instanceof NotARegularFileError) return 'not-a-regular-file';\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R13",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "scored.filter((run) => run.byKind.has(kind))",
+          "new": "scored.filter(() => true)",
+          "outcome": "error",
+          "tests": "Tests  no tests"
+        },
+        {
+          "id": "R14",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "Math.round((tally.answered * 10_000) / tally.questions)",
+          "new": "Math.floor((tally.answered * 10_000) / tally.questions)",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R15",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "\n      && policy.policyVersion === facts.policy.policyVersion && policy.sha256 === facts.policy.sha256",
+          "new": "\n      && policy.policyVersion === facts.policy.policyVersion",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R16",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "grade.marks.size !== shapeQuestions.length || ",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R17",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "        otherPinRuns: otherPin.length,",
+          "new": "        otherPinRuns: 0,",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R18",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "otherPinRuns: otherPin.filter((run) => run.entry === entry.id).length,",
+          "new": "otherPinRuns: otherPin.length,",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R19",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (earlier !== undefined) { refusals.push(`grade ${index + 1}: grades the same run as grade ${earlier}`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R20",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "    if (path.basename(file) !== RUN_LAYOUT.record) { refusals.push(`record ${index + 1}: not-a-record-json`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R21",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "    if (isRecord(doc) && doc['runId'] !== path.basename(path.dirname(real))) {",
+          "new": "    if (false) {",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R22",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (!positionOf.has(grade.runId)) { refusals.push(`grade ${index + 1}: names no supplied record`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R23",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (!SLUG.test(shape)) { faults.push(`shapes key ${shapeIndex} is not a slug`); continue; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R24",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    else if (grade.questionsSha256 !== questions.sha256)",
+          "new": "    else if (false)",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        }
+      ],
+      "survivors": [
+        "R02"
+      ],
+      "errors": [
+        "R13"
+      ],
+      "repair": "Commit dc829621: a path through a run-*.agents directory that does not exist must be refused as written (R02: the real-path check alone answered directory-unresolvable); the full-fixture scorecard is built in beforeAll, so a mutant that throws reports failing tests instead of zero tests (R13)."
+    },
+    {
+      "round": 4,
+      "commit": "dc829621e17dca60f1a7506b3f655ee84cb6c40b",
+      "subjectSha256": {
+        "packages/polaris-dossier/src/live-scorecard.ts": "afcd805dd4285a41cc37bd9ad419143787bfe16baeb527030d61990fba34b2b3",
+        "packages/polaris-dossier/src/live-scorecard-read.ts": "839d4ca275277d3126d5d4108dcdcf7ec40a72950c4851d607db751f87eff3d0",
+        "packages/polaris-dossier/src/live-scorecard.test.ts": "12ee92ff5c9da9534ad401062bbaf9ef0accbc0d7312952e2a4ca250939b6d68",
+        "scripts/dossier_live_scorecard.json": "c48232561be257f564a7821c8b94ab4a77132f50e86c502815f2fa9f18bf6b95"
+      },
+      "command": "npx vitest run packages/polaris-dossier/src/live-scorecard.test.ts",
+      "killed": 24,
+      "total": 24,
+      "treeCleanAfter": true,
+      "mutants": [
+        {
+          "id": "R01",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (file.split(/[\\\\/]/u).includes('..')) throw new GuardRefusal('path-has-dot-dot-segment');\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R02",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (lexical.split(path.sep).some((part) => PRIVATE_DIRECTORY.test(part))) throw new GuardRefusal('path-through-private-directory');\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R03",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (directory.split(path.sep).some((part) => PRIVATE_DIRECTORY.test(part))) throw new GuardRefusal('path-through-private-directory');\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R04",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "{ followLink: false, refuseGrowth: true }",
+          "new": "{ followLink: true, refuseGrowth: true }",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R05",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (decoded === undefined) throw new NotUtf8Error();\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R06",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  return path.join(directory, path.basename(lexical));",
+          "new": "  return lexical;",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R07",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (facts.commit !== entry.commit) { otherPin.push({ runId: facts.runId, entry: entry.id }); continue; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  4 failed | 23 passed (27)"
+        },
+        {
+          "id": "R08",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "share.label === 'Unknown' ? { answeredShare: share } :",
+          "new": "false ? { answeredShare: share } :",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R09",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "return { unread: doc['runId'], why: 'record-format-not-read' };",
+          "new": "return { fault: 'not-an-execution-record' };",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R10",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "(runId) => !scoredIds.has(runId)",
+          "new": "(runId) => scoredIds.has(runId)",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        },
+        {
+          "id": "R11",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (cause instanceof PastBoundError) return 'over-byte-bound';\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R12",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "  if (cause instanceof NotARegularFileError) return 'not-a-regular-file';\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R13",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "scored.filter((run) => run.byKind.has(kind))",
+          "new": "scored.filter(() => true)",
+          "outcome": "killed",
+          "tests": "Tests  3 failed | 18 passed | 6 skipped (27)"
+        },
+        {
+          "id": "R14",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "Math.round((tally.answered * 10_000) / tally.questions)",
+          "new": "Math.floor((tally.answered * 10_000) / tally.questions)",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R15",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "\n      && policy.policyVersion === facts.policy.policyVersion && policy.sha256 === facts.policy.sha256",
+          "new": "\n      && policy.policyVersion === facts.policy.policyVersion",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R16",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "grade.marks.size !== shapeQuestions.length || ",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R17",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "        otherPinRuns: otherPin.length,",
+          "new": "        otherPinRuns: 0,",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R18",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "otherPinRuns: otherPin.filter((run) => run.entry === entry.id).length,",
+          "new": "otherPinRuns: otherPin.length,",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R19",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (earlier !== undefined) { refusals.push(`grade ${index + 1}: grades the same run as grade ${earlier}`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R20",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "    if (path.basename(file) !== RUN_LAYOUT.record) { refusals.push(`record ${index + 1}: not-a-record-json`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R21",
+          "file": "packages/polaris-dossier/src/live-scorecard-read.ts",
+          "old": "    if (isRecord(doc) && doc['runId'] !== path.basename(path.dirname(real))) {",
+          "new": "    if (false) {",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R22",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (!positionOf.has(grade.runId)) { refusals.push(`grade ${index + 1}: names no supplied record`); return; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R23",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    if (!SLUG.test(shape)) { faults.push(`shapes key ${shapeIndex} is not a slug`); continue; }\n",
+          "new": "",
+          "outcome": "killed",
+          "tests": "Tests  1 failed | 26 passed (27)"
+        },
+        {
+          "id": "R24",
+          "file": "packages/polaris-dossier/src/live-scorecard.ts",
+          "old": "    else if (grade.questionsSha256 !== questions.sha256)",
+          "new": "    else if (false)",
+          "outcome": "killed",
+          "tests": "Tests  2 failed | 25 passed (27)"
+        }
+      ],
+      "survivors": []
     }
-  ]
+  ],
+  "reviewerMutantsTraced": {
+    "M5 (followLink false -> true)": "R04 in rounds 3 and 4: killed by the leaf-link grade, refused as not-a-regular-file.",
+    "M6 (strict UTF-8 throw deleted)": "R05 in rounds 3 and 4: killed. Why it survived at 013efe9a: no test supplied non-UTF-8 bytes. Without the throw, decodeUtf8 returns undefined and parseBoundedJson(undefined) throws BoundedJsonError with code invalid-input (probed against the built polaris-generation-core dist), so the input was still refused, under another name; the reason is now the fixed string not-strict-utf8, which the test pins, and the mutant yields json-malformed-or-over-bound instead."
+  }
 }
