@@ -32,6 +32,16 @@ addition, followed by the declared-source five-requirement replacement recorded 
 [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), A-4.
 These are separate from the five.
 
+For Polaris generator work activity (REQ-polaris-generation-028), read the
+retained base and its work-state and applicability companions with RFC8-13
+and RFC8-16. With an effective bound and no admissible timed worker signal,
+the installed contract governs the `activity-undetermined` result and
+its state-local reason. The predecessor's refusal branch for a case with
+no accepted predicate is historical for that input. Live profile admission
+still requires an effective mapping and implemented support for the case.
+[Current clause](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
+[Impact record](../docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md).
+
 | Directory | What it specifies | State | First act · latest binding outcome |
 |---|---|---|---|
 | [`project-registration-and-honest-shape-visibility`](changes/project-registration-and-honest-shape-visibility) | Capability 1 — project registration and honest shape visibility | **Adopted 2026-08-20, and implemented.** Amend only through CC-REV-2. *(Marked 2026-10-15: CAP1-REQ-011 and CAP1-REQ-046 are fully replaced by the adopted overlay `cap1-trusted-bootstrap-consent` v1.0, row below; their amended text is not yet implemented.)* | [`CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md) · [`CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md) (2026-09-29) |
