@@ -4545,18 +4545,46 @@ NEWCOMER_REPLACES = (POLARIS_ID + "035",)
 NEWCOMER_SUBJECTS = {NEWCOMER_SPEC: "95beea61bb725fbf74c62d602a9794d7b6fc02a7dbb026f701a1be92ad91594c"}
 
 
-BASIS_CHANGE = "dossier-computed-count-basis"
-BASIS_HOME = f"{CHANGES}/{BASIS_CHANGE}"
-BASIS_SPEC = f"{BASIS_HOME}/proposed/polaris-generation/spec.md"
-BASIS_UNION = f"{BASIS_HOME}/GOVERNING-DEPENDENCIES.json"
-BASIS_TAG = "polaris-dossier-computed-count-basis-v3.00"
-BASIS_VERSION = "3.00"
-BASIS_STATUS_PREFIX = f"[Dossier computed-count basis amendment {BASIS_VERSION}]({BASIS_HOME})"
-BASIS_INDEX_PREFIX = f"| [`{BASIS_CHANGE}`]("
-BASIS_COUNT_SCOPE = "With the dossier computed-count basis version"
-BASIS_COUNT_PREFIX = f"{BASIS_COUNT_SCOPE} effective, Polaris has "
-BASIS_REPLACES = (POLARIS_ID + "034",)
-BASIS_SUBJECTS = {BASIS_SPEC: "4ace321c400b9f2c2309cfe5141885f312f81b387b7cdd9c4c2f721830e497fb"}
+NDEPTH_CHANGE = "dossier-newcomer-depth"
+NDEPTH_HOME = f"{CHANGES}/{NDEPTH_CHANGE}"
+NDEPTH_SPEC = f"{NDEPTH_HOME}/proposed/polaris-generation/spec.md"
+NDEPTH_UNION = f"{NDEPTH_HOME}/GOVERNING-DEPENDENCIES.json"
+NDEPTH_TAG = "polaris-dossier-newcomer-depth-v2.98"
+NDEPTH_VERSION = "2.98"
+NDEPTH_STATUS_PREFIX = f"[Dossier newcomer depth amendment {NDEPTH_VERSION}]({NDEPTH_HOME})"
+NDEPTH_INDEX_PREFIX = f"| [`{NDEPTH_CHANGE}`]("
+NDEPTH_COUNT_SCOPE = "With the dossier newcomer depth version"
+NDEPTH_COUNT_PREFIX = f"{NDEPTH_COUNT_SCOPE} effective, Polaris has "
+NDEPTH_REPLACES = (POLARIS_ID + "035",)
+NDEPTH_SUBJECTS = {NDEPTH_SPEC: "4fbb94f81f8b5d265442846f21553e8e5df4034641460b02d60e7b14ff45fc1c"}
+
+
+PCHROME_CHANGE = "dossier-page-chrome"
+PCHROME_HOME = f"{CHANGES}/{PCHROME_CHANGE}"
+PCHROME_SPEC = f"{PCHROME_HOME}/proposed/polaris-generation/spec.md"
+PCHROME_UNION = f"{PCHROME_HOME}/GOVERNING-DEPENDENCIES.json"
+PCHROME_TAG = "polaris-dossier-page-chrome-v2.99"
+PCHROME_VERSION = "2.99"
+PCHROME_STATUS_PREFIX = f"[Dossier page chrome amendment {PCHROME_VERSION}]({PCHROME_HOME})"
+PCHROME_INDEX_PREFIX = f"| [`{PCHROME_CHANGE}`]("
+PCHROME_COUNT_SCOPE = "With the dossier page chrome version"
+PCHROME_COUNT_PREFIX = f"{PCHROME_COUNT_SCOPE} effective, Polaris has "
+PCHROME_REPLACES = (POLARIS_ID + "004", POLARIS_ID + "034", POLARIS_ID + "035")
+PCHROME_SUBJECTS = {PCHROME_SPEC: "61aecc765bdab2ed06eb192b7955b64a46b7a4f3580df34760869fb7ddd50f61"}
+
+
+FLAMEGRAPH_CHANGE = "dossier-profile-flamegraphs"
+FLAMEGRAPH_HOME = f"{CHANGES}/{FLAMEGRAPH_CHANGE}"
+FLAMEGRAPH_SPEC = f"{FLAMEGRAPH_HOME}/proposed/polaris-generation/spec.md"
+FLAMEGRAPH_UNION = f"{FLAMEGRAPH_HOME}/GOVERNING-DEPENDENCIES.json"
+FLAMEGRAPH_TAG = "polaris-dossier-profile-flamegraphs-v2.100"
+FLAMEGRAPH_VERSION = "2.100"
+FLAMEGRAPH_STATUS_PREFIX = f"[Dossier profile flamegraphs amendment {FLAMEGRAPH_VERSION}]({FLAMEGRAPH_HOME})"
+FLAMEGRAPH_INDEX_PREFIX = f"| [`{FLAMEGRAPH_CHANGE}`]("
+FLAMEGRAPH_COUNT_SCOPE = "With the dossier profile flamegraphs version"
+FLAMEGRAPH_COUNT_PREFIX = f"{FLAMEGRAPH_COUNT_SCOPE} effective, Polaris has "
+FLAMEGRAPH_REPLACES = (POLARIS_ID + "034",)
+FLAMEGRAPH_SUBJECTS = {FLAMEGRAPH_SPEC: "df226a1749c117fe595df1797b273762467e9d6a3645a3bad365d5222052eab9"}
 
 
 def is_vbase_screening_row(row):
@@ -6970,51 +6998,51 @@ def newcomer_delta(root, findings):
     return added
 
 
-def is_basis_row(line):
-    return _is_reviewed_version_row(line, BASIS_TAG, BASIS_SUBJECTS)
+def is_ndepth_row(line):
+    return _is_reviewed_version_row(line, NDEPTH_TAG, NDEPTH_SUBJECTS)
 
 
-def basis_rows(root):
+def ndepth_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_basis_row(line)]
+            for line in adoption_table_rows(root) if is_ndepth_row(line)]
 
 
-def basis_disposition(root, rows):
+def ndepth_disposition(root, rows):
     if len(rows) == 1 and len(rows[0]) == 7:
         identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), BASIS_TAG,
-                                    BASIS_SUBJECTS, plain_revert=True)
+        return recorded_disposition(root, identity, commit.strip("`"), NDEPTH_TAG,
+                                    NDEPTH_SUBJECTS, plain_revert=True)
     return None
 
 
-def basis_binding(root):
-    """Select the reviewed computed-count basis after the dossier newcomer probe."""
+def ndepth_binding(root):
+    """Select the reviewed newcomer questions by reading depth after the newcomer probe."""
     return _reviewed_version_binding(
-        root, basis_rows(root), basis_disposition,
-        version_tag=BASIS_TAG, subjects_map=BASIS_SUBJECTS, spec=BASIS_SPEC,
+        root, ndepth_rows(root), ndepth_disposition,
+        version_tag=NDEPTH_TAG, subjects_map=NDEPTH_SUBJECTS, spec=NDEPTH_SPEC,
         predecessor=newcomer_binding, predecessor_label="v2.82 dossier newcomer probe",
-        version=f"v{BASIS_VERSION}", label="dossier computed-count basis",
+        version=f"v{NDEPTH_VERSION}", label="dossier newcomer depth",
     )
 
 
-def basis_delta(root, findings):
-    """Count new scenarios against the exact v2.97 REQ-034 member."""
-    baseline = read_text(root, REPORT_SPEC) or ""
+def ndepth_delta(root, findings):
+    """Count new scenarios against the exact v2.82 REQ-035 member."""
+    baseline = read_text(root, NEWCOMER_SPEC) or ""
     current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
                for row in _polaris_blocks_manual(baseline)
                if row["section"] == "MODIFIED" and len(row["ids"]) == 1
-               and row["ids"][0] in BASIS_REPLACES}
+               and row["ids"][0] in NDEPTH_REPLACES}
     separate = {ids[0]: {"name": name, "scenarios": scenarios}
                 for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
-                if section == "MODIFIED" and len(ids) == 1 and ids[0] in BASIS_REPLACES}
-    if set(current) != set(BASIS_REPLACES) or current != separate:
-        findings.append("POLARIS dossier computed-count basis: exact predecessor member is unavailable")
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in NDEPTH_REPLACES}
+    if set(current) != set(NDEPTH_REPLACES) or current != separate:
+        findings.append("POLARIS dossier newcomer depth: exact predecessor member is unavailable")
         return 0
-    successor = read_text(root, BASIS_SPEC) or ""
-    by_id, problems_a = compose_figure_by_id(current, successor, BASIS_REPLACES)
-    by_name, problems_b = compose_figure_by_name(current, successor, BASIS_REPLACES)
+    successor = read_text(root, NDEPTH_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, NDEPTH_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, NDEPTH_REPLACES)
     if problems_a or problems_b or by_id != by_name:
-        findings.append("POLARIS dossier computed-count basis: replacement methods disagree")
+        findings.append("POLARIS dossier newcomer depth: replacement methods disagree")
         return 0
     added = 0
     for ident, predecessor in current.items():
@@ -7022,7 +7050,129 @@ def basis_delta(root, findings):
         final = by_id[ident]["scenarios"]
         earlier_titles = set(earlier)
         if [title for title in final if title in earlier_titles] != earlier:
-            findings.append(f"POLARIS dossier computed-count basis: {ident} inherited scenarios changed or reordered")
+            findings.append(f"POLARIS dossier newcomer depth: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
+def is_pchrome_row(line):
+    return _is_reviewed_version_row(line, PCHROME_TAG, PCHROME_SUBJECTS)
+
+
+def pchrome_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_pchrome_row(line)]
+
+
+def pchrome_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PCHROME_TAG,
+                                    PCHROME_SUBJECTS, plain_revert=True)
+    return None
+
+
+def pchrome_binding(root):
+    """Select the reviewed page chrome amendment after newcomer depth."""
+    return _reviewed_version_binding(
+        root, pchrome_rows(root), pchrome_disposition,
+        version_tag=PCHROME_TAG, subjects_map=PCHROME_SUBJECTS, spec=PCHROME_SPEC,
+        predecessor=ndepth_binding, predecessor_label="v2.98 dossier newcomer depth",
+        version=f"v{PCHROME_VERSION}", label="dossier page chrome",
+    )
+
+
+def pchrome_delta(root, findings):
+    """Count new scenarios against the exact predecessor REQ-004, REQ-034 and REQ-035 members."""
+    current = {}
+    separate = {}
+    for spec_path, ident in (
+        (LEAN_DOSSIER_SPEC, POLARIS_ID + "004"),
+        (REPORT_SPEC, POLARIS_ID + "034"),
+        (NDEPTH_SPEC, POLARIS_ID + "035"),
+    ):
+        baseline = read_text(root, spec_path) or ""
+        for row in _polaris_blocks_manual(baseline):
+            if row["section"] == "MODIFIED" and len(row["ids"]) == 1 and row["ids"][0] == ident:
+                current[ident] = {"name": row["name"], "scenarios": row["scenarios"]}
+        for section, ids, name, scenarios in _polaris_blocks_regex(baseline):
+            if section == "MODIFIED" and len(ids) == 1 and ids[0] == ident:
+                separate[ident] = {"name": name, "scenarios": scenarios}
+    if set(current) != set(PCHROME_REPLACES) or current != separate:
+        findings.append("POLARIS dossier page chrome: exact predecessor members are unavailable")
+        return 0
+    successor = read_text(root, PCHROME_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, PCHROME_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, PCHROME_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier page chrome: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier page chrome: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
+def is_flamegraph_row(line):
+    return _is_reviewed_version_row(line, FLAMEGRAPH_TAG, FLAMEGRAPH_SUBJECTS)
+
+
+def flamegraph_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_flamegraph_row(line)]
+
+
+def flamegraph_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), FLAMEGRAPH_TAG,
+                                    FLAMEGRAPH_SUBJECTS, plain_revert=True)
+    return None
+
+
+def flamegraph_binding(root):
+    """Select the reviewed profile flamegraphs after dossier page chrome."""
+    return _reviewed_version_binding(
+        root, flamegraph_rows(root), flamegraph_disposition,
+        version_tag=FLAMEGRAPH_TAG, subjects_map=FLAMEGRAPH_SUBJECTS, spec=FLAMEGRAPH_SPEC,
+        predecessor=pchrome_binding, predecessor_label="v2.99 dossier page chrome",
+        version=f"v{FLAMEGRAPH_VERSION}", label="dossier profile flamegraphs",
+    )
+
+
+def flamegraph_delta(root, findings):
+    """Count new scenarios against the exact v2.99 REQ-034 member."""
+    baseline = read_text(root, PCHROME_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in FLAMEGRAPH_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in FLAMEGRAPH_REPLACES}
+    if set(current) != set(FLAMEGRAPH_REPLACES) or current != separate:
+        findings.append("POLARIS dossier profile flamegraphs: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, FLAMEGRAPH_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, FLAMEGRAPH_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, FLAMEGRAPH_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier profile flamegraphs: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier profile flamegraphs: {ident} inherited scenarios changed or reordered")
             return 0
         added += len(final) - len(earlier)
     return added
@@ -8414,14 +8564,30 @@ def check_outcomes(root, report):
         subjects_seen += len(NEWCOMER_SUBJECTS)
     r1 += newcomer_records
     r2 += newcomer_subjects
-    basis_spec, basis_records, basis_subjects = basis_binding(root)
-    if basis_disposition(root, basis_rows(root)):
+    ndepth_spec, ndepth_records, ndepth_subjects = ndepth_binding(root)
+    if ndepth_disposition(root, ndepth_rows(root)):
         records += 2
-    elif basis_spec is not None or basis_records or basis_subjects:
+    elif ndepth_spec is not None or ndepth_records or ndepth_subjects:
         records += 1
-        subjects_seen += len(BASIS_SUBJECTS)
-    r1 += basis_records
-    r2 += basis_subjects
+        subjects_seen += len(NDEPTH_SUBJECTS)
+    r1 += ndepth_records
+    r2 += ndepth_subjects
+    pchrome_spec, pchrome_records, pchrome_subjects = pchrome_binding(root)
+    if pchrome_disposition(root, pchrome_rows(root)):
+        records += 2
+    elif pchrome_spec is not None or pchrome_records or pchrome_subjects:
+        records += 1
+        subjects_seen += len(PCHROME_SUBJECTS)
+    r1 += pchrome_records
+    r2 += pchrome_subjects
+    flamegraph_spec, flamegraph_records, flamegraph_subjects = flamegraph_binding(root)
+    if flamegraph_disposition(root, flamegraph_rows(root)):
+        records += 2
+    elif flamegraph_spec is not None or flamegraph_records or flamegraph_subjects:
+        records += 1
+        subjects_seen += len(FLAMEGRAPH_SUBJECTS)
+    r1 += flamegraph_records
+    r2 += flamegraph_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -10522,11 +10688,25 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, newcomer_spec, NEWCOMER_REPLACES)
             pa += extra_a
             pb += extra_b
-        basis_spec, basis_records, basis_subjects = basis_binding(root)
-        findings += basis_records + basis_subjects
-        if basis_spec is not None:
-            a, extra_a = compose_figure_by_id(a, basis_spec, BASIS_REPLACES)
-            b, extra_b = compose_figure_by_name(b, basis_spec, BASIS_REPLACES)
+        ndepth_spec, ndepth_records, ndepth_subjects = ndepth_binding(root)
+        findings += ndepth_records + ndepth_subjects
+        if ndepth_spec is not None:
+            a, extra_a = compose_figure_by_id(a, ndepth_spec, NDEPTH_REPLACES)
+            b, extra_b = compose_figure_by_name(b, ndepth_spec, NDEPTH_REPLACES)
+            pa += extra_a
+            pb += extra_b
+        pchrome_spec, pchrome_records, pchrome_subjects = pchrome_binding(root)
+        findings += pchrome_records + pchrome_subjects
+        if pchrome_spec is not None:
+            a, extra_a = compose_figure_by_id(a, pchrome_spec, PCHROME_REPLACES)
+            b, extra_b = compose_figure_by_name(b, pchrome_spec, PCHROME_REPLACES)
+            pa += extra_a
+            pb += extra_b
+        flamegraph_spec, flamegraph_records, flamegraph_subjects = flamegraph_binding(root)
+        findings += flamegraph_records + flamegraph_subjects
+        if flamegraph_spec is not None:
+            a, extra_a = compose_figure_by_id(a, flamegraph_spec, FLAMEGRAPH_REPLACES)
+            b, extra_b = compose_figure_by_name(b, flamegraph_spec, FLAMEGRAPH_REPLACES)
             pa += extra_a
             pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
@@ -11021,12 +11201,26 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier newcomer probe: selected census projections disagree")
         selected_population = by_id
-    basis_spec, _records, _subjects = basis_binding(root)
-    if basis_spec is not None:
-        by_id, errors_a = compose_figure_by_id(selected_population, basis_spec, BASIS_REPLACES)
-        by_name, errors_b = compose_figure_by_name(selected_population, basis_spec, BASIS_REPLACES)
+    ndepth_spec, _records, _subjects = ndepth_binding(root)
+    if ndepth_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, ndepth_spec, NDEPTH_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, ndepth_spec, NDEPTH_REPLACES)
         if errors_a or errors_b or by_id != by_name:
-            findings.append("POLARIS dossier computed-count basis: selected census projections disagree")
+            findings.append("POLARIS dossier newcomer depth: selected census projections disagree")
+        selected_population = by_id
+    pchrome_spec, _records, _subjects = pchrome_binding(root)
+    if pchrome_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, pchrome_spec, PCHROME_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, pchrome_spec, PCHROME_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier page chrome: selected census projections disagree")
+        selected_population = by_id
+    flamegraph_spec, _records, _subjects = flamegraph_binding(root)
+    if flamegraph_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, flamegraph_spec, FLAMEGRAPH_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, flamegraph_spec, FLAMEGRAPH_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier profile flamegraphs: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -11547,8 +11741,12 @@ def polaris_expected(root, findings):
         n_scen += report_delta(root, findings)
     if newcomer_binding(root)[0] is not None:
         n_scen += newcomer_delta(root, findings)
-    if basis_binding(root)[0] is not None:
-        n_scen += basis_delta(root, findings)
+    if ndepth_binding(root)[0] is not None:
+        n_scen += ndepth_delta(root, findings)
+    if pchrome_binding(root)[0] is not None:
+        n_scen += pchrome_delta(root, findings)
+    if flamegraph_binding(root)[0] is not None:
+        n_scen += flamegraph_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11966,9 +12164,15 @@ def check_generated(root, pop, report):
     newcomer_spec, _records, _subjects = newcomer_binding(root)
     if newcomer_spec is not None:
         files += tracked(root, NEWCOMER_HOME)
-    basis_spec, _records, _subjects = basis_binding(root)
-    if basis_spec is not None:
-        files += tracked(root, BASIS_HOME)
+    ndepth_spec, _records, _subjects = ndepth_binding(root)
+    if ndepth_spec is not None:
+        files += tracked(root, NDEPTH_HOME)
+    pchrome_spec, _records, _subjects = pchrome_binding(root)
+    if pchrome_spec is not None:
+        files += tracked(root, PCHROME_HOME)
+    flamegraph_spec, _records, _subjects = flamegraph_binding(root)
+    if flamegraph_spec is not None:
+        files += tracked(root, FLAMEGRAPH_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -12090,7 +12294,10 @@ def check_generated(root, pop, report):
                         (tech_critique, TECH_CRITIQUE_UNION),
                         (cost_ledger, COST_LEDGER_UNION),
                         (ask, ASK_UNION), (report_spec, REPORT_UNION),
-                        (newcomer_spec, NEWCOMER_UNION), (basis_spec, BASIS_UNION)):
+                        (newcomer_spec, NEWCOMER_UNION),
+                        (ndepth_spec, NDEPTH_UNION),
+                        (pchrome_spec, PCHROME_UNION),
+                        (flamegraph_spec, FLAMEGRAPH_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -13646,24 +13853,60 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in newcomer_fields) or any(
                 "Agent adoption" in line for line in newcomer_index_rows):
             findings.append("The dossier newcomer probe is described as adopted while it is not in force")
-    basis_spec, _records, _subjects = basis_binding(root)
-    basis_fields = scoped_route_lines(status, (BASIS_STATUS_PREFIX,))
-    basis_index_rows = rows.get(BASIS_CHANGE, [])
-    if basis_spec is not None:
+    ndepth_spec, _records, _subjects = ndepth_binding(root)
+    ndepth_fields = scoped_route_lines(status, (NDEPTH_STATUS_PREFIX,))
+    ndepth_index_rows = rows.get(NDEPTH_CHANGE, [])
+    if ndepth_spec is not None:
         examined += 2
-        identity = basis_rows(root)[0][0]
+        identity = ndepth_rows(root)[0][0]
         ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
-        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{BASIS_TAG}`. |"
-        if len(basis_index_rows) != 1 or adoption_cell not in basis_index_rows[0]:
-            findings.append(f"`{OPENSPEC_README}` does not route the dossier computed-count basis to its adoption and tag")
-        if AGENT_ADOPTIONS not in status or basis_fields != [
-                f"{BASIS_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route the dossier computed-count basis to {identity}")
-    elif BASIS_CHANGE in changes:
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{NDEPTH_TAG}`. |"
+        if len(ndepth_index_rows) != 1 or adoption_cell not in ndepth_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier newcomer depth to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or ndepth_fields != [
+                f"{NDEPTH_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier newcomer depth to {identity}")
+    elif NDEPTH_CHANGE in changes:
         examined += 2
-        if any("is agent-adopted" in line for line in basis_fields) or any(
-                "Agent adoption" in line for line in basis_index_rows):
-            findings.append("The dossier computed-count basis is described as adopted while it is not in force")
+        if any("is agent-adopted" in line for line in ndepth_fields) or any(
+                "Agent adoption" in line for line in ndepth_index_rows):
+            findings.append("The dossier newcomer depth is described as adopted while it is not in force")
+    pchrome_spec, _records, _subjects = pchrome_binding(root)
+    pchrome_fields = scoped_route_lines(status, (PCHROME_STATUS_PREFIX,))
+    pchrome_index_rows = rows.get(PCHROME_CHANGE, [])
+    if pchrome_spec is not None:
+        examined += 2
+        identity = pchrome_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{PCHROME_TAG}`. |"
+        if len(pchrome_index_rows) != 1 or adoption_cell not in pchrome_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier page chrome to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or pchrome_fields != [
+                f"{PCHROME_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier page chrome to {identity}")
+    elif PCHROME_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in pchrome_fields) or any(
+                "Agent adoption" in line for line in pchrome_index_rows):
+            findings.append("The dossier page chrome is described as adopted while it is not in force")
+    flamegraph_spec, _records, _subjects = flamegraph_binding(root)
+    flamegraph_fields = scoped_route_lines(status, (FLAMEGRAPH_STATUS_PREFIX,))
+    flamegraph_index_rows = rows.get(FLAMEGRAPH_CHANGE, [])
+    if flamegraph_spec is not None:
+        examined += 2
+        identity = flamegraph_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{FLAMEGRAPH_TAG}`. |"
+        if len(flamegraph_index_rows) != 1 or adoption_cell not in flamegraph_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier profile flamegraphs to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or flamegraph_fields != [
+                f"{FLAMEGRAPH_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier profile flamegraphs to {identity}")
+    elif FLAMEGRAPH_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in flamegraph_fields) or any(
+                "Agent adoption" in line for line in flamegraph_index_rows):
+            findings.append("The dossier profile flamegraphs is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -13859,13 +14102,27 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
-        if basis_spec is not None:
-            if scoped_route_lines(status, (BASIS_COUNT_SCOPE,)) != [
-                    f"{BASIS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact dossier computed-count basis census")
-            want = (want[0], str(int(want[1]) - basis_delta(root, findings)))
-        elif scoped_route_lines(status, (BASIS_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a dossier computed-count basis census while it is not in force")
+        if flamegraph_spec is not None:
+            if scoped_route_lines(status, (FLAMEGRAPH_COUNT_SCOPE,)) != [
+                    f"{FLAMEGRAPH_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier profile flamegraphs census")
+            want = (want[0], str(int(want[1]) - flamegraph_delta(root, findings)))
+        elif scoped_route_lines(status, (FLAMEGRAPH_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier profile flamegraphs census while it is not in force")
+        if pchrome_spec is not None:
+            if scoped_route_lines(status, (PCHROME_COUNT_SCOPE,)) != [
+                    f"{PCHROME_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier page chrome census")
+            want = (want[0], str(int(want[1]) - pchrome_delta(root, findings)))
+        elif scoped_route_lines(status, (PCHROME_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier page chrome census while it is not in force")
+        if ndepth_spec is not None:
+            if scoped_route_lines(status, (NDEPTH_COUNT_SCOPE,)) != [
+                    f"{NDEPTH_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier newcomer depth census")
+            want = (want[0], str(int(want[1]) - ndepth_delta(root, findings)))
+        elif scoped_route_lines(status, (NDEPTH_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier newcomer depth census while it is not in force")
         if newcomer_spec is not None:
             if scoped_route_lines(status, (NEWCOMER_COUNT_SCOPE,)) != [
                     f"{NEWCOMER_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -14757,8 +15014,14 @@ def check_row_pins(root, report):
         if NEWCOMER_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, NEWCOMER_TAG, "dossier newcomer probe"):
                 findings.append(failure)
-        if BASIS_SPEC in subjects:
-            if failure := reviewed_tag_pin_failure(root, oid, BASIS_TAG, "dossier computed-count basis"):
+        if NDEPTH_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, NDEPTH_TAG, "dossier newcomer depth"):
+                findings.append(failure)
+        if PCHROME_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, PCHROME_TAG, "dossier page chrome"):
+                findings.append(failure)
+        if FLAMEGRAPH_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, FLAMEGRAPH_TAG, "dossier profile flamegraphs"):
                 findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
@@ -14928,7 +15191,9 @@ def inputs(root):
               TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS,
               COST_LEDGER_UNION, *COST_LEDGER_SUBJECTS, ASK_UNION, *ASK_SUBJECTS,
               REPORT_UNION, *REPORT_SUBJECTS, NEWCOMER_UNION, *NEWCOMER_SUBJECTS,
-              BASIS_UNION, *BASIS_SUBJECTS}
+              NDEPTH_UNION, *NDEPTH_SUBJECTS,
+              PCHROME_UNION, *PCHROME_SUBJECTS,
+              FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -23255,14 +23520,36 @@ def newcomer_cases(tmp, witnesses, failures):
     )
 
 
-def basis_cases(tmp, witnesses, failures):
+def ndepth_cases(tmp, witnesses, failures):
     complete_member_cases(
-        tmp, witnesses, failures, name="dossier-computed-count-basis", member=BASIS_SPEC,
-        tag=BASIS_TAG, is_row=is_basis_row, binding=basis_binding,
-        count_delta=basis_delta, disposition=basis_disposition,
+        tmp, witnesses, failures, name="dossier-newcomer-depth", member=NDEPTH_SPEC,
+        tag=NDEPTH_TAG, is_row=is_ndepth_row, binding=ndepth_binding,
+        count_delta=ndepth_delta, disposition=ndepth_disposition,
         prior_version="v2.82", is_prior_row=is_newcomer_row, prior_binding=newcomer_binding,
-        added=3, old="Every row or item SHALL end with a basis marker",
-        new="Every row or item may end with a basis marker", member_count=1,
+        added=3, old="every grade stays Unknown with the reason `not-graded`",
+        new="every grade may be Unknown with the reason `not-graded`", member_count=1,
+    )
+
+
+def pchrome_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-page-chrome", member=PCHROME_SPEC,
+        tag=PCHROME_TAG, is_row=is_pchrome_row, binding=pchrome_binding,
+        count_delta=pchrome_delta, disposition=pchrome_disposition,
+        prior_version="v2.98", is_prior_row=is_ndepth_row, prior_binding=ndepth_binding,
+        added=5, old="The `.review-status` region's top margin SHALL equal the section-break spacing token (`1.5rem`)",
+        new="The `.review-status` region's top margin MAY equal the section-break spacing token (`1.5rem`)", member_count=3,
+    )
+
+
+def flamegraph_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-profile-flamegraphs", member=FLAMEGRAPH_SPEC,
+        tag=FLAMEGRAPH_TAG, is_row=is_flamegraph_row, binding=flamegraph_binding,
+        count_delta=flamegraph_delta, disposition=flamegraph_disposition,
+        prior_version="v2.99", is_prior_row=is_pchrome_row, prior_binding=pchrome_binding,
+        added=5, old="524,288 bytes, 10,000 physical lines, 32 stack levels, 200 rendered frames",
+        new="524,288 bytes, 10,000 physical lines, 32 stack levels, 201 rendered frames", member_count=1,
     )
 
 
@@ -24761,7 +25048,9 @@ def project_source_example_history(root):
                               and not is_ask_row(line.rstrip("\n"))
                               and not is_report_row(line.rstrip("\n"))
                               and not is_newcomer_row(line.rstrip("\n"))
-                              and not is_basis_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_ndepth_row(line.rstrip("\n"))
+                              and not is_pchrome_row(line.rstrip("\n"))
+                              and not is_flamegraph_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -24786,7 +25075,9 @@ def project_source_example_history(root):
                 TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE,
                 COST_LEDGER_STATUS_PREFIX, COST_LEDGER_COUNT_SCOPE, ASK_STATUS_PREFIX, ASK_COUNT_SCOPE,
                 REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE, NEWCOMER_STATUS_PREFIX, NEWCOMER_COUNT_SCOPE,
-                BASIS_STATUS_PREFIX, BASIS_COUNT_SCOPE)
+                NDEPTH_STATUS_PREFIX, NDEPTH_COUNT_SCOPE,
+                PCHROME_STATUS_PREFIX, PCHROME_COUNT_SCOPE,
+                FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -24799,7 +25090,8 @@ def project_source_example_history(root):
                                                        TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
                                                        LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX,
                                                        COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX,
-                                                       NEWCOMER_INDEX_PREFIX, BASIS_INDEX_PREFIX)) else line
+                                                       NEWCOMER_INDEX_PREFIX, NDEPTH_INDEX_PREFIX,
+                                                       PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -25470,7 +25762,9 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: ask_cases(tmp, w, f),
         lambda w, f: report_cases(tmp, w, f),
         lambda w, f: newcomer_cases(tmp, w, f),
-        lambda w, f: basis_cases(tmp, w, f),
+        lambda w, f: ndepth_cases(tmp, w, f),
+        lambda w, f: pchrome_cases(tmp, w, f),
+        lambda w, f: flamegraph_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

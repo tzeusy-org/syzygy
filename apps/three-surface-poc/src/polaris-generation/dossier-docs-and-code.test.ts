@@ -70,12 +70,12 @@ describe('the docs-and-code reference page (version 2.48)', () => {
     expect(page).not.toContain('<a href="src/');
   });
 
-  it('links the page from the contents page after the rough-edges page, and names the member in the machine view', () => {
+  it('links the page from the persistent navigation after the rough-edges page, and names the member in the machine view', () => {
     const input = readingInput();
     const roughEdges = { format: 'polaris-dossier-rough-edges/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived, roughEdges, docsAndCode: MEMBER } }).files;
-    expect(files.get('contents.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
-    expect(site(MEMBER).get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
+    expect(site(MEMBER).get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { docsAndCode: { page: string; state: string; rows: unknown[] } };
     expect([machine.docsAndCode.page, machine.docsAndCode.state, machine.docsAndCode.rows.length]).toEqual([PAGE, 'derived', 4]);
   });

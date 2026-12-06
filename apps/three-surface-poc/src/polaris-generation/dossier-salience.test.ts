@@ -55,9 +55,9 @@ describe('the salience reference page (version 2.80)', () => {
     expect(page).not.toContain('<script');
   });
 
-  it('links the page from the contents page and names the member in the machine view', () => {
+  it('links the page from the persistent navigation and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Salience ranking</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Salience ranking</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as Record<string, unknown>;
     expect(machine['salience']).toEqual({ page: PAGE, ...MEMBER });
   });
@@ -82,7 +82,7 @@ describe('the salience reference page (version 2.80)', () => {
   it('publishes no page, link or member without the member or the derived structure', () => {
     for (const files of [site(undefined), site(MEMBER, null)]) {
       expect(files.has(PAGE)).toBe(false);
-      expect(files.get('contents.html')).not.toContain(PAGE);
+      expect(files.get('index.html')).not.toContain(PAGE);
       expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('salience');
     }
     // Without the member, the files are those a render without the derived structure's new member gives (R-SALIENCE-1 F8).

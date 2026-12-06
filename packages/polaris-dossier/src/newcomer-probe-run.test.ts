@@ -3,7 +3,8 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
-import { PLANTED_SECRET, REAL_ROOT, fullFixtureRun, makeClone, type FullRunStep } from './full-run.testkit.js';
+import { FIXTURE_SCREEN, LATER, PLANTED_SECRET, REAL_ROOT, fixtureSources, fullFixtureRun, makeClone, type FullRunStep } from './full-run.testkit.js';
+import { runDossierCli } from './cli.js';
 import { NEWCOMER_EXCLUDED_PAGES } from './newcomer-probe.js';
 import type { DossierRenderer } from './render.js';
 import { newcomerProbeLine } from './status.js';
@@ -75,12 +76,16 @@ describe('the newcomer reader probe, end to end with a stand-in reader (version 
     const check = steps.find((step) => step.argv[0] === 'review-check' && step.argv.includes('newcomer'))!;
     expect((JSON.parse(check.stdout) as Doc)['outcome']).toBe('validated');
     expect((JSON.parse(check.stdout) as Doc)['observed']).toMatchObject({ verdictNamesPacket: true, citationsResolve: true, label: 'Observed' });
+    // Version 2.98: the report says that keeping to each question's read is Inferred.
+    expect((JSON.parse(check.stdout) as Doc)['inferred']['basis']).toContain('that the reader answered each question from its own read (30 seconds, 5 minutes or everything) and nothing deeper: Syzygy checks only that a shorter-read citation names a section that read shows (Observed, as reported) (version 2.98)');
     const site = lastSite();
     const review = fs.readFileSync(path.join(site, 'review.html'), 'utf8');
     expect(review).toContain('Newcomer reader probe: one counts');
     expect(review).toContain('the reader answered 6 of 7 questions');
-    expect(review).toContain('Newcomer answer, purpose: Stand-in answer to purpose. (from ');
-    expect(review).toContain('Newcomer answer, an uncertainty: Unknown, the reader could not answer: No page names an open question; grade Unknown (not-graded).');
+    expect(review).toContain('Newcomer answer, purpose (read for 30 seconds): Stand-in answer to purpose. (from ');
+    // Version 2.98: the counted answers by read; this fixture's draft marks no reading depth.
+    expect(review).toContain('the reader answered 6 of 7 questions (by read: 30 seconds 3 of 4, 5 minutes 2 of 2, everything 1 of 1, and no page marks a reading depth, so every read was the whole page), each answer');
+    expect(review).toContain('Newcomer answer, an uncertainty (read for 30 seconds): Unknown, the reader could not answer: No page names an open question; grade Unknown (not-graded).');
     expect(review).toContain('; grade Unknown (not-graded)).');
     const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
     expect(index).toContain('Newcomer reader probe: one counts');
@@ -96,7 +101,7 @@ describe('the newcomer reader probe, end to end with a stand-in reader (version 
     expect(probe.text).toContain('never blocks the run and never makes it ready');
     const report = JSON.parse(steps[steps.length - 1]!.stdout) as Doc;
     expect(report['reviewsStillRequired']).toEqual(['inventory', 'fidelity review', 'rendered-design review']);
-    expect(report['newcomerProbe']).toContain('by its own answers the reader answered 6 of 7 questions, the rest Unknown, every answer ungraded (Inferred');
+    expect(report['newcomerProbe']).toContain('by its own answers the reader answered 6 of 7 questions (by read: 30 seconds 3 of 4, 5 minutes 2 of 2, everything 1 of 1), the rest Unknown, every answer ungraded (Inferred');
   });
 
   it('knows every session of the run that has seen the project, so none can answer as a newcomer', () => {
@@ -199,3 +204,71 @@ describe('newcomer answers a secret detector matches, with a path outside the pa
     expect(review).toContain('Newcomer reader probe: none counts');
   });
 });
+
+describe('a depth wrapper that does not close leaves the newcomer packet unbuilt, with why, at render, review-packet and review-check (version 2.98)', () => {
+  let broken: { run: string; steps: readonly FullRunStep[]; commit: string; reader: string };
+  // After the reader answers, every later render leaves one 5-minute depth wrapper open on the index page, outside the review-status region.
+  const OPENED = '<div class="depth" data-depth="2"><p>An unclosed part.</p>';
+  beforeAll(async () => {
+    const module = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts')).href;
+    const base = ((await import(module)) as { renderLocalDossier: DossierRenderer }).renderLocalDossier;
+    let changed = false;
+    const renderer: DossierRenderer = (input) => {
+      const { files } = base(input);
+      if (!changed) return { files };
+      const next = new Map(files);
+      next.set('index.html', files.get('index.html')!.replace('</body>', `${OPENED}\n</body>`));
+      return { files: next };
+    };
+    const dir = tempDir('dossier-newcomer-unclosed-');
+    const made = makeClone(path.join(dir, 'repo'));
+    let reader = '';
+    const out = await fullFixtureRun({
+      clone: made.clone, commit: made.commit, stateRoot: path.join(dir, 'state'), renderer,
+      newcomer: (packet, packetSha256) => {
+        const located = (packet['files'] as { path: string; content: string }[]).flatMap((file) => { const match = SECTION.exec(file.content); return match === null ? [] : [{ page: file.path, sectionId: match[1]! }]; });
+        const where = located[0]!;
+        changed = true;
+        return {
+          schema: 'polaris-dossier-newcomer-answers/1', packetSha256, sessionId: 'newcomer-1',
+          answers: (packet['questions'] as { id: string }[]).map(({ id }) => ({ questionId: id, kind: 'answered', text: `Stand-in answer to ${id}.`, citations: [where], attemptedPaths: [where.page] })),
+        };
+      },
+    });
+    const prompt = out.steps.find((step) => step.argv.includes('newcomer') && step.argv[0] === 'session-prompt')!;
+    reader = (JSON.parse(prompt.stdout) as Doc)['directory'] as string;
+    broken = { ...out, commit: made.commit, reader };
+  }, 240_000);
+
+  const cli = async (argv: readonly string[]): Promise<{ exit: number; out: Doc }> => {
+    let stdout = '';
+    const exit = await runDossierCli([...argv, '--json'], { stdout: (text) => { stdout += text; }, stderr: () => undefined }, {
+      env: {}, now: () => LATER, sources: fixtureSources(broken.commit), loadScreen: async () => FIXTURE_SCREEN,
+    });
+    return { exit, out: JSON.parse(stdout) as Doc };
+  };
+
+  it('states at render why the packet is not built, naming the wrapper', () => {
+    const site = lastRenderSite(broken.steps);
+    const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+    expect(index).toContain(OPENED);
+    const review = fs.readFileSync(path.join(site, 'review.html'), 'utf8');
+    expect(review).toMatch(/Newcomer reader probe: none counts \(the newcomer packet is not built: index\.html cannot be read for 30 seconds: a depth 2 wrapper at offset [0-9]+ does not close\); advice only/u);
+    expect(review).not.toContain('Stand-in answer to');
+  });
+
+  it('refuses review-packet and review-check with the same why', async () => {
+    const packet = await cli(['review-packet', broken.run, '--kind', 'newcomer']);
+    expect(packet.exit).not.toBe(0);
+    expect(packet.out).toMatchObject({ command: 'review-packet', outcome: 'refused', stage: 'depth' });
+    expect(packet.out['reason']).toMatch(/^index\.html cannot be read for 30 seconds: a depth 2 wrapper at offset [0-9]+ does not close$/u);
+    const check = await cli(['review-check', broken.run, '--kind', 'newcomer', '--verdict', path.join(broken.reader, 'verdict.json')]);
+    expect(check.exit).not.toBe(0);
+    expect(JSON.stringify(check.out)).toMatch(/index\.html cannot be read for 30 seconds: a depth 2 wrapper at offset [0-9]+ does not close/u);
+  });
+});
+
+function lastRenderSite(steps: readonly FullRunStep[]): string {
+  const renders = steps.filter((step) => step.argv[0] === 'render');
+  return (JSON.parse(renders[renders.length - 1]!.stdout) as Doc)['site'] as string;
+}

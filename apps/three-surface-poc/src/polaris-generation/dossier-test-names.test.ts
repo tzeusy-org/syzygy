@@ -103,9 +103,9 @@ describe('the test-names reference page (version 2.42)', () => {
     expect(JSON.parse(files.get('machine.json')!).testNames).toEqual({ page: PAGE, ...empty });
   });
 
-  it('links the page from the contents page and names the member in the machine view', () => {
+  it('links the page from the persistent navigation and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain(`<li><a href="${PAGE}">Test names</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="${PAGE}">Test names</a></li>`);
     expect(JSON.parse(files.get('machine.json')!).testNames).toEqual({ page: PAGE, ...MEMBER });
   });
 

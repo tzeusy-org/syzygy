@@ -12,13 +12,18 @@ approves anything (VIS-4).
 The gate asks one question: are Trajectory's goals and requirements settled
 well enough that its first specification of record can be written from them?
 
-**Instrument choice.** The repository's own instrument
-(`launch-gate-pre-specifications.md`, v2.5) is a candidate process policy,
-not in force, and was written for the project's first specification
-(Capability 1). This administration uses the shorter th-projects instrument,
-an agent decision under VIS-4 (review practice). Its record lives here, under
-`docs/launch-gate/`, never in `.syzygy/governance/decisions/launch-gate/`,
-which is that instrument's home and holds JSON records only.
+**Instrument choice.** Capability 1's local instrument is
+`launch-gate-pre-specifications.md`, successor policy v2.5 with schema 2.1.
+Trajectory uses the pinned th-projects instrument as its VIS-4 review
+practice. Its records live under `docs/launch-gate/` and
+`docs/reviews/trajectory-launch-gate/`. The record of the Capability 1
+policy approval explains the retained candidate-era source banner.
+[Capability 1 policy record](../../../.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md).
+
+[Observed] The readiness repair corrects the policy description and
+record routes in the instrument-choice paragraph. The pinned instrument,
+parameter table and scored question text carry forward from the
+administration at `022ba094bc557cb99ebbc20a11ec3f41594b703a`.
 
 The [G] questions below were written from doctrine and the charter's goals
 only, before the administration, without reading RFC-0008 or the

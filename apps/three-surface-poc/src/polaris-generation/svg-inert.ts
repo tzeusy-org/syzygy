@@ -42,6 +42,8 @@ const ATTRIBUTES = new Set([
   'data-chart-members', 'data-chart-member-count', 'data-chart-composition', 'data-chart-stack',
   'data-chart-expected-slots', 'data-chart-aggregate-unavailable', 'data-chart-first-unavailable',
   'data-chart-provenance', 'data-citation-state', 'data-surface-state',
+  // Committed-profile flamegraphs use closed structural attributes derived by Syzygy's bounded parser.
+  'data-flamegraph-frame', 'data-flamegraph-module-slot', 'data-flamegraph-depth', 'data-flamegraph-weight', 'data-flamegraph-share',
 ]);
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Attribute values the renderer emits: numbers, path commands, ids, class names. */
@@ -86,6 +88,11 @@ const WITNESS_VALUES: Readonly<Record<string, RegExp>> = {
   'data-chart-stack': /^chart-[1-9][0-9]*-sample-[1-9][0-9]*$/u,
   'data-chart-expected-slots': /^[2-4]$/u,
   'data-chart-aggregate-unavailable': /^(?:member|overlap|bounds)$/u,
+  'data-flamegraph-frame': /^flamegraph-[1-9][0-9]*-frame-(?:0|[1-9][0-9]*)$/u,
+  'data-flamegraph-module-slot': /^[0-6]$/u,
+  'data-flamegraph-depth': /^(?:0|[1-9][0-9]*)$/u,
+  'data-flamegraph-weight': /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/u,
+  'data-flamegraph-share': /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/u,
 };
 
 function unsafe(): never {
