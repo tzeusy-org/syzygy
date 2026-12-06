@@ -221,6 +221,9 @@ describe('the path guard and the read refusals, over a scratch tree', () => {
     // A directory link into the private directory, and a link followed by `..` that lands in it.
     fs.symlinkSync(at('run-x.agents', run('a')), at('l3', run('a')));
     fs.symlinkSync(at('run-x.agents', 'sub'), at('d4', 'l'));
+    // A directory link named for another run, pointing at an ordinary run directory: the real directory names the run.
+    fs.mkdirSync(at('l5'), { recursive: true });
+    fs.symlinkSync(at('plain', run('a')), at('l5', run('1')));
     // A leaf link, a non-UTF-8 grade, an over-bound grade and an over-bound record.
     fs.symlinkSync(gradeFile('a'), at('grades', 'link.json'));
     fs.writeFileSync(at('grades', 'latin1.json'), Buffer.concat([Buffer.from('{"format":"'), Buffer.from([0xff]), Buffer.from('"}')]));
@@ -247,6 +250,12 @@ describe('the path guard and the read refusals, over a scratch tree', () => {
     expect(refusals(QUESTIONS_FILE, [`${FIXTURES}/grades/../runs/${run('a')}/record.json`], [])).toEqual(['record 1: path-has-dot-dot-segment']);
     expect(refusals(QUESTIONS_FILE, [recordFile('a')], [`${FIXTURES}/grades/../grades/${run('a')}.json`])).toEqual(['grade 1: path-has-dot-dot-segment']);
     expect(refusals(`${path.dirname(QUESTIONS_FILE)}/../scripts/dossier_live_scorecard.json`, [], [])).toEqual(['questions: path-has-dot-dot-segment']);
+  });
+
+  it('judges a record\'s run directory by its real path, not by the name of a link', () => {
+    expect(guardedPath(at('l5', run('1'), 'record.json'))).toBe(at('plain', run('a'), 'record.json'));
+    const result = scoreFiles(QUESTIONS_FILE, [at('l5', run('1'), 'record.json')], []);
+    expect(result.ok && (result.scorecard as Record<string, any>)['corpus']['scoredRuns']).toBe(1);
   });
 
   it('reads an ordinary scratch record as the committed one', () => {
