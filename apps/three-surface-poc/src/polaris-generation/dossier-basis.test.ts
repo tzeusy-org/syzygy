@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BASIS_HEAD, basisCell, basisLabel, basisMark, basisNote, type Basis, type BasisPopulation } from './dossier-basis.js';
 
-// REQ-polaris-generation-034 version 3.00 (syzygy-5dhm.146): each computed table or list carries one basis note, and each row or item a
+// REQ-polaris-generation-034 version 2.101 (syzygy-5dhm.146): each computed table or list carries one basis note, and each row or item a
 // marker linking to it. Expected values are literals written from the requirement's words.
 const REV = '498ecd0aa1b2c3d4e5f60718293a4b5c6d7e8f90';
 const basis = (population: BasisPopulation, extra: Partial<Basis> = {}): Basis =>
   ({ id: 'example', rules: [{ rule: 'top-level-unit', ruleVersion: 1 }], revision: REV, population, ...extra });
 
-describe('the basis of a computed count (version 3.00)', () => {
+describe('the basis of a computed count (version 2.101)', () => {
   it('gives the note an identifier and states the rules, the full revision and the population', () => {
     expect(basisNote(basis('tree'))).toBe('<p class="basis-note" id="basis-example" data-basis-population="tree">Basis of each count below: computed by Syzygy by rule top-level-unit version 1, '
       + `at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, `

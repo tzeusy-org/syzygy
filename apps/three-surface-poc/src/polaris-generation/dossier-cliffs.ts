@@ -77,7 +77,7 @@ export function cliffsPage(member: LocalLimitsAndDefaults, revision: string): st
   ];
   const coverage = `<p class="map-coverage" data-epistemic="observed">${escape(clauses.join(' '))}</p>`;
 
-  // Version 3.00 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'cliffs-units', rules: [{ rule: r.rule, ruleVersion: r.ruleVersion }, member.unitRule], revision, population: 'read' };
   const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">Constants</th><th scope="col">Configuration entries</th><th scope="col">Values Unknown</th>${BASIS_HEAD}</tr>`;
   const rows = member.units.map(u => `<tr data-cliffs-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td><td>${u.constants}</td><td>${u.entries}</td><td>${u.valuesUnknown}</td>${basisCell(basis)}</tr>`).join('');

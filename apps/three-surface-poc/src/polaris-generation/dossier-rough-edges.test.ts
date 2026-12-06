@@ -7,7 +7,7 @@ import { renderLocalDossier } from './dossier-site.js';
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
-// Version 3.00 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
+// Version 2.101 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
 const BASIS = '<td class="row-basis"><a href="#basis-rough-edges-units">rough-edge-marker 1, top-level-unit 1 · ccccccc · admitted files read</a></td>';
 const BLOB = 'b'.repeat(40);
 const POLICY = { policyId: 'POLARIS-DOSSIER-SCREENING-POLICY', policyVersion: '2.0.0', sha256: 'a'.repeat(64) };

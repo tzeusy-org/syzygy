@@ -1,6 +1,6 @@
 import { escapeHtml as escape } from './draft-preview.js';
 
-/** The basis of a computed count (REQ-polaris-generation-034 version 3.00, syzygy-5dhm.146). Every count a computed page states rests on
+/** The basis of a computed count (REQ-polaris-generation-034 version 2.101, syzygy-5dhm.146). Every count a computed page states rests on
  * Syzygy's own rules over the pinned commit, never on the authoring session; but a row read alone, away from its table's note, lost what it
  * was counted over, and a reader holding the screened copy of the clone could not confirm a count taken over the whole tree (the
  * syzygy-5dhm.143 calibration, traced in `docs/evidence/syzygy-5dhm-146/`). So each table or list of computed counts carries one basis note,

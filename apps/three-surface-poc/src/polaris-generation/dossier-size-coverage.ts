@@ -66,7 +66,7 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string, atlas?:
     ? `<p class="size-tier" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}">Tier: Unknown</p>`
     : `<p class="size-tier" data-epistemic="inferred">Tier: ${floor ? 'at least ' : ''}${escape(tier)}</p>`;
   const bounds = `<p class="size-bounds">Bounds: <code>${escape(member.tierBounds)}</code></p>`;
-  // Version 3.00 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
   const ruled = (...ids: readonly string[]): Basis['rules'] => member.rules.filter((r) => ids.includes(r.rule));
   const bandBasis: Basis = { id: 'size-coverage', rules: ruled('first-party-bytes'), revision, population: 'first-party' };
   const partBasis: Basis = { id: 'size-parts', rules: ruled('first-party-bytes', 'size-partition'), revision, population: 'first-party-parts' };

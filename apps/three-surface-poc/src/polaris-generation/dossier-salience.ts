@@ -75,7 +75,7 @@ export function saliencePage(member: LocalSalience, revision: string): string {
     + 'A rank says where this formula puts a unit, never that a unit matters or does not; files at the repository root belong to no unit and have no row. The ranking is Inferred.')}</p>`;
   const formula = `<p class="salience-formula">Formula: <code>${escape(member.formula)}</code>; ${escape(member.tieBreak)}.</p>`;
   const terms = TERMS.map(t => termNote(member.terms[t.key].state, t)).join('');
-  // Version 3.00 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'salience', rules: [member.rule, member.unitRule], revision, population: 'salience' };
   const head = `<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th>${TERMS.map(t => `<th scope="col">${escape(t.heading)}</th>`).join('')}${BASIS_HEAD}</tr>`;
   const table = member.units.length === 0

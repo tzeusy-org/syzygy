@@ -9,7 +9,7 @@ import { renderLocalDossier } from './dossier-site.js';
 const REV = 'c'.repeat(40);
 const PAGE = 'reference/coverage.html';
 const BOUNDS = 'whole: B <= 1000000 bytes and U <= 12; partitioned: B <= 8000000 bytes and U <= 60; ranked: B <= 40000000 bytes and U <= 300; atlas: otherwise';
-// Version 3.00 (syzygy-5dhm.146): each row ends with its basis marker, linking to its table's basis note.
+// Version 2.101 (syzygy-5dhm.146): each row ends with its basis marker, linking to its table's basis note.
 const BAND = '<td class="row-basis"><a href="#basis-size-coverage">first-party-bytes 1 · ccccccc · first-party files listed</a></td>';
 const PART = '<td class="row-basis"><a href="#basis-size-parts">first-party-bytes 1, size-partition 1 · ccccccc · first-party files listed</a></td>';
 const UNKNOWN_CELL = '<td data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Unknown</td>';

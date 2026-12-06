@@ -7,7 +7,7 @@ import { renderLocalDossier } from './dossier-site.js';
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
-// Version 3.00 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
+// Version 2.101 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
 const BASIS = '<td class="row-basis"><a href="#basis-salience">salience-rank 1, top-level-unit 1 · ccccccc · files listed; tests and imports read</a></td>';
 const PAGE = 'reference/salience.html';
 const FORMULA = 'score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), where bits(n) is the number of binary digits of n and bits(0) is 0; a term that is Unknown adds nothing';

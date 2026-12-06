@@ -7,7 +7,7 @@ import { mapFigure, renderDossierSite, renderLocalDossier, type MapBox } from '.
 // manifest files; every expected string, count, caption, identity and mark is a literal written from the requirement's words.
 
 const REV = 'c'.repeat(40);
-// Version 3.00 (syzygy-5dhm.146): the derived facts' basis note, and the marker ending each entry.
+// Version 2.101 (syzygy-5dhm.146): the derived facts' basis note, and the marker ending each entry.
 const FACTS_NOTE = `<p class="basis-note" id="basis-derived-facts" data-basis-population="tree">Basis of each count below: computed by Syzygy by rule top-level-unit version 1, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
 const FACTS_MARK = ' <a class="row-basis" href="#basis-derived-facts">(basis: top-level-unit 1 · ccccccc · every file listed)</a>';
 const SHA = 'd'.repeat(64);

@@ -7,7 +7,7 @@ import { renderLocalDossier } from './dossier-site.js';
 // here; every expected string, count and identity is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
-// Version 3.00 (syzygy-5dhm.146): the remainder's basis note, and the marker ending each place.
+// Version 2.101 (syzygy-5dhm.146): the remainder's basis note, and the marker ending each place.
 const RULES_VERSIONED = 'npm-package-manifest version 1, cargo-manifest version 1, python-project-manifest version 1, go-module-manifest version 1, github-actions-workflow version 1, compose-file version 1, kubernetes-manifest version 1, terraform-configuration version 1, makefile version 1, cmake-lists version 1';
 const NOTE = `<p class="basis-note" id="basis-coverage-remainder" data-basis-population="tree">Basis of each count below: computed by Syzygy by rules ${RULES_VERSIONED}, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
 const MARK = ' <a class="row-basis" href="#basis-coverage-remainder">(basis: manifest and infrastructure rules · ccccccc · every file listed)</a>';

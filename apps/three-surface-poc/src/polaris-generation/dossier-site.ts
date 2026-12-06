@@ -2589,7 +2589,7 @@ function derivedUnknownSentence(derived: Extract<LocalDerivedStructure, { state:
 }
 const derivedNote = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): string =>
   `<p class="derived-note">Derived by Syzygy from the paths and modes of the tree at revision ${escape(derived.recordRevision)}, listed at ${escape(derived.capturedAt)}, by rule top-level-unit version 1. No file body, size or object id was read. Current for that revision only.</p>`;
-/** The basis of the derived facts' counts (version 3.00, syzygy-5dhm.146): rule top-level-unit over every file the tree lists. The region
+/** The basis of the derived facts' counts (version 2.101, syzygy-5dhm.146): rule top-level-unit over every file the tree lists. The region
  * (on the overview alone) and the directory map's page each carry the note once, so both lists hold the same entries. */
 const derivedBasis = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): Basis =>
   ({ id: 'derived-facts', rules: [{ rule: 'top-level-unit', ruleVersion: 1 }], revision: derived.recordRevision, population: 'tree' });
@@ -2658,7 +2658,7 @@ function coverageRemainder(member: LocalManifestFacts, revision: string): string
     return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`Which files at revision ${revision} no rule read for facts is Unknown at this render: the pinned tree could not be listed.`)}</p></section>`;
   }
   const r = member.remainder;
-  // Version 3.00 (syzygy-5dhm.146): the place counts carry their basis, the recognizers over every file the tree lists.
+  // Version 2.101 (syzygy-5dhm.146): the place counts carry their basis, the recognizers over every file the tree lists.
   const basis: Basis = { id: 'coverage-remainder', rules: member.recognizers.map(entry => ({ rule: entry.rule, ruleVersion: entry.ruleVersion })), revision, population: 'tree', name: 'manifest and infrastructure rules' };
   const line = `Files in the tree at revision ${revision}: ${r.files}. Candidates of a manifest or infrastructure rule, counted on the unit, CI pipeline and infrastructure maps whether read or not: ${r.candidates}. `
     + `Left out and not named, because a secret detector matches their path: ${r.secretPathsLeftOut}. Candidates of no rule, from which Syzygy took no declared fact, whatever they hold: ${r.notCandidates}. `

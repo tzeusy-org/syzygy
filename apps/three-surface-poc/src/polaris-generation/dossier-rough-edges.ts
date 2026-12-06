@@ -81,7 +81,7 @@ export function roughEdgesPage(member: LocalRoughEdges, revision: string): strin
   ];
   const coverage = `<p class="map-coverage" data-epistemic="observed">${escape(clauses.join(' '))}</p>`;
 
-  // Version 3.00 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'rough-edges-units', rules: [{ rule: r.rule, ruleVersion: r.ruleVersion }, member.unitRule], revision, population: 'read' };
   const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${MARKER_KINDS.map(k => `<th scope="col">${escape(k.heading)}</th>`).join('')}<th scope="col">All markers</th>${BASIS_HEAD}</tr>`;
   const rows = member.units.map(u => `<tr data-rough-edges-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${MARKER_KINDS.map(k => `<td>${u.byKind[k.kind] ?? 0}</td>`).join('')}<td>${u.markers}</td>${basisCell(basis)}</tr>`).join('');

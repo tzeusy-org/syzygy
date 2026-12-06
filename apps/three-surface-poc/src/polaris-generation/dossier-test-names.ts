@@ -87,7 +87,7 @@ export function testNamesPage(member: LocalTestNames, revision: string): string 
   ];
   const coverage = `<p class="map-coverage" data-epistemic="inferred">${escape(clauses.join(' '))}</p>`;
 
-  // Version 3.00 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'test-names-units', rules: [...member.recognizers.map(r => ({ rule: r.rule, ruleVersion: r.ruleVersion })), member.unitRule], revision, population: 'read', name: `test-name rules, ${member.unitRule.rule} ${member.unitRule.ruleVersion}` };
   const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${TEST_NAME_RULES.map(r => `<th scope="col">${escape(r.heading)}</th>`).join('')}<th scope="col">All names</th>${BASIS_HEAD}</tr>`;
   const rows = member.units.map(u => `<tr data-test-names-unit="${escape(u.unit ?? '.')}" data-epistemic="inferred"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${TEST_NAME_RULES.map(r => `<td>${u.byRule[r.rule] ?? 0}</td>`).join('')}<td>${u.names}</td>${basisCell(basis)}</tr>`).join('');

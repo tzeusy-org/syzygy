@@ -96,7 +96,7 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
   ].join(' '))}</p>`;
 
   const k = member.counts;
-  // Version 3.00 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
+  // Version 2.101 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'docs-and-code', rules: [member.rule], revision, population: 'docs' };
   const classes = `${basisNote(basis)}<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th>${BASIS_HEAD}</tr></thead><tbody>`
     + `<tr data-epistemic="observed"><th scope="row">Resolves</th><td>${k.resolves}</td>${basisCell(basis)}</tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>${k.documentOnly}</td>${basisCell(basis)}</tr>`
