@@ -23401,8 +23401,8 @@ def subexp_cases(tmp, witnesses, failures):
         tag=SUBEXP_TAG, is_row=is_subexp_row, binding=subexp_binding,
         count_delta=subexp_delta, disposition=subexp_disposition,
         prior_version="v2.98", is_prior_row=is_ndepth_row, prior_binding=ndepth_binding,
-        added=9, old="`subsystem-uncovered` for each subsystem neither list names",
-        new="`subsystem-uncovered` for some subsystem neither list names", member_count=1,
+        added=9, old="`subsystem-uncovered` for each subsystem no entry names",
+        new="`subsystem-uncovered` for some subsystem no entry names", member_count=1,
     )
 
 
