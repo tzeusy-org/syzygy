@@ -722,7 +722,7 @@ does not show is refused, and counted answers are reported by read, still ungrad
 [review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).
 With the dossier newcomer depth version effective, Polaris has 41 requirements and 940 scenarios.
 
-[Dossier profile flamegraphs amendment 2.99](openspec/changes/dossier-profile-flamegraphs) is agent-adopted in A-410.
+[Dossier profile flamegraphs amendment 2.99](openspec/changes/dossier-profile-flamegraphs) is agent-adopted in A-413.
 Committed repository profile data (collapsed stacks, pprof text, or speedscope JSON) renders on the
 performance-and-cost pillar as a static inert SVG icicle flamegraph under bounded parsing and
 unchanged SEC-5 screening, captioned `profile as committed in <path>` and labelled Inferred for
