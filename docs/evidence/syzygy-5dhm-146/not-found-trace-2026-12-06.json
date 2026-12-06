@@ -1,0 +1,511 @@
+{
+ "format": "syzygy-5dhm-146/not-found-trace/1",
+ "subject": "the not-found sentences of the syzygy-5dhm.143 Redis calibration, traced to the stored runs' rendered pages and drafts",
+ "inputs": {
+  "checks": {
+   "path": "docs/evidence/syzygy-5dhm-143/redis-calibration/checks.json",
+   "sha256": "45ef4d666b872c49d004fc1e2f52efc5ba0963cbd8daea6382c825ca7d27c69d"
+  },
+  "checkerInput": {
+   "path": "docs/evidence/syzygy-5dhm-143/redis-calibration/checker-input.json",
+   "sha256": "47626ea0fb569aa7f9a03f635cff659caa73345ae4faf8590465775d75d1cff1"
+  },
+  "run-47a6dba6caca14c571958397693c47e6": {
+   "pages": 92,
+   "pagesSha256": "ed70fa9cd077dfc88333ad6d96f99cdeb75fd7c89ba6eea0063e5fa931fec182",
+   "draftRevisions": 7,
+   "draftsSha256": "89272308c0a3abfe42bd5e314dcb6c557649cf5b8ce2ce5fb197f754ec95caf8"
+  },
+  "run-1011406326c73590e7718ad3b442cf93": {
+   "pages": 83,
+   "pagesSha256": "987857bc8239b974abf797c4a7b846283b44335a17267940d82faa258fb146d6",
+   "draftRevisions": 4,
+   "draftsSha256": "4d5f26df3c8118ca93b4c8e7a00a8b2e5eb9c1bc96d6d9c6bab9b19055f0f75d"
+  }
+ },
+ "notFound": 52,
+ "onAPage": 52,
+ "inADraft": 0,
+ "byFirstPage": {
+  "index.html": 2,
+  "maps/directories.html": 6,
+  "reference/cliffs.html": 1,
+  "reference/coverage.html": 12,
+  "reference/docs-and-code.html": 16,
+  "reference/rough-edges.html": 3,
+  "reference/salience.html": 12
+ },
+ "rows": [
+  {
+   "id": "S0011",
+   "sentence": "| Deep-read | 47 | 3605869 | 23.4%",
+   "checkerNote": "Tool statistics row; cannot be checked against the tree.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0048",
+   "sentence": "Derived by Syzygy Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path docker; record sha256:42031dcb5ce033e1ec41bc8f56931c14b431bb7b9ddf3b16667b1d398e051ab2; current for revision 498ecd0d6d007db11ddb3aea9428552598a78622.",
+   "checkerNote": "No docker/ directory in the provided tree.",
+   "pages": [
+    "index.html",
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0055",
+   "sentence": "Path manifest.mk, a code span in modules/MODULES.md at line 76: ### Why `manifest.mk` and `manifest.sh` both exist Resolves.",
+   "checkerNote": "Line matches but no manifest.mk exists in the provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0062",
+   "sentence": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/Makefile; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622.",
+   "checkerNote": "modules/Makefile is not in the provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0078",
+   "sentence": "| tests/ (own files) | 3 | 57661",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0085",
+   "sentence": "Repository root contains tests/ (300 files)",
+   "checkerNote": "File count cannot be confirmed in the provided tree.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0088",
+   "sentence": "| SECURITY.md | 0 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0104",
+   "sentence": "| 3 | tests/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(300) + 2 × bits(0) = 9 + 0 = 9; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "tests/ file count of 300 not confirmable in provided tree.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0118",
+   "sentence": "The output is \"ready to build\" — Resolves.",
+   "checkerNote": "Reference on that line (modules.yaml) is not in the provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0153",
+   "sentence": "| 9 | docker/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(1) + 2 × bits(0) = 1 + 0 = 1; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "docker/ not in provided tree.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0198",
+   "sentence": "| modules/README.md | 14 | 10 | 1",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0200",
+   "sentence": "| 3 | tests/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(300) + 2 × bits(0) = 9 + 0 = 9; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "tests/ count of 300 not confirmable.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0253",
+   "sentence": "| utils/srandmember/README.md | 0 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0261",
+   "sentence": "| 9 | docker/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(1) + 2 × bits(0) = 1 + 0 = 1; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "docker/ not in provided tree.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0279",
+   "sentence": "| tests/unit/moduleapi/ | 47 | 425310",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0281",
+   "sentence": "| utils/ | 5 | 1 | 0 | 0 | 0 | 0 | 1",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/rough-edges.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0296",
+   "sentence": "| src/ (own files) | 217 | at least 8307908, over the bound",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0304",
+   "sentence": "| tests/modules/ | 48 | 553897",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0305",
+   "sentence": "| 4 | modules/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(66) + 2 × bits(0) = 7 + 0 = 7; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "modules/ count of 66 not confirmable.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0323",
+   "sentence": "utils/: files 40; candidates of no rule 40.",
+   "checkerNote": "utils/ count of 40 not confirmable.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0329",
+   "sentence": "| 6 | .github/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(17) + 2 × bits(0) = 5 + 0 = 5; the inbound count is Unknown and adds nothing.",
+   "checkerNote": ".github count of 17 not confirmable (15 files visible).",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0355",
+   "sentence": "Repository root contains src/ (687 files)",
+   "checkerNote": "src/ count of 687 not confirmable.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0366",
+   "sentence": ".github/: files 17; candidates of no rule 6.",
+   "checkerNote": ".github count of 17 not confirmable.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0379",
+   "sentence": "| src/commands/README.md | 2 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0398",
+   "sentence": "| 7 | Unknown | 66 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0400",
+   "sentence": "| tests/integration/ | 29 | 557493",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0429",
+   "sentence": "| (root files) | 22 | at least 286217",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0433",
+   "sentence": "| tests/assets/ | 16 | Unknown",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0434",
+   "sentence": "| modules/ | 66 | at least 626614",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0449",
+   "sentence": "| 9 | Unknown | 300 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0492",
+   "sentence": "For each module in `modules.yaml`, clones the upstream repo at the Resolves.",
+   "checkerNote": "modules.yaml not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html",
+    "sources/b983b045b2a96a98f12a46f5.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0507",
+   "sentence": "| utils/ | 5 | 1 | 0 | 0 | 0 | 0 | 1",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/rough-edges.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0509",
+   "sentence": "| tests/modules/ | 48 | 553897",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0512",
+   "sentence": "Path modules/manifest.mk, a code span in modules/MODULES.md at line 80: holds the parser (single source of truth), and `modules/manifest.mk` Resolves.",
+   "checkerNote": "modules/manifest.mk not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0515",
+   "sentence": "Derived by Syzygy Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path .codespell; record sha256:42031dcb5ce033e1ec41bc8f56931c14b431bb7b9ddf3b16667b1d398e051ab2; current for revision 498ecd0d6d007db11ddb3aea9428552598a78622.",
+   "checkerNote": ".codespell not in provided tree.",
+   "pages": [
+    "index.html",
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0518",
+   "sentence": "Repository root: files 22; candidates of no rule 21.",
+   "checkerNote": "Root file count of 22 not confirmable.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0528",
+   "sentence": "| tests/unit/ (own files) | 47 | 1034996, over the bound",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0538",
+   "sentence": "The output is \"ready to build\" — Resolves.",
+   "checkerNote": "modules.yaml not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0539",
+   "sentence": "| modules/ | 40 | 0 | 0 | 0 | 0 | 2 | 2",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/rough-edges.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0568",
+   "sentence": "| utils/graphs/commits-over-time/README.md | 0 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0570",
+   "sentence": "| utils/ | 8 | 1 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/cliffs.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0572",
+   "sentence": "Path modules.yaml, a code span in modules/MODULES.md at line 37: ### Pin manifest (`modules.yaml`) Resolves.",
+   "checkerNote": "modules.yaml not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0587",
+   "sentence": "Path modules.yaml, a code span in modules/MODULES.md at line 176: listed in `modules.yaml`, then `make bootstrap` to install per-module Resolves.",
+   "checkerNote": "modules.yaml not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0590",
+   "sentence": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/modules.yaml; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622.",
+   "checkerNote": "modules/modules.yaml not in provided tree.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0649",
+   "sentence": "deps/: files 712; candidates of no rule 700.",
+   "checkerNote": "deps/ count of 712 not confirmable.",
+   "pages": [
+    "maps/directories.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0661",
+   "sentence": "| 8 | .codespell/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(3) + 2 × bits(0) = 2 + 0 = 2; the inbound count is Unknown and adds nothing.",
+   "checkerNote": ".codespell not in provided tree.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0702",
+   "sentence": "| 1 | Unknown | 1 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0712",
+   "sentence": "| 5 | Unknown | 17 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0715",
+   "sentence": "| 1 | deps/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(712) + 2 × bits(0) = 10 + 0 = 10; the inbound count is Unknown and adds nothing.",
+   "checkerNote": "deps/ count of 712 not confirmable.",
+   "pages": [
+    "reference/salience.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0716",
+   "sentence": "| .github/ISSUE_TEMPLATE/other_stuff.md | 0 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0728",
+   "sentence": "| .github/ISSUE_TEMPLATE/other_stuff.md | 0 | 0 | 0",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/docs-and-code.html"
+   ],
+   "draftHits": []
+  },
+  {
+   "id": "S0740",
+   "sentence": "| tests/sentinel/ | 24 | at least 64230",
+   "checkerNote": "Tool statistics row; cannot be checked.",
+   "pages": [
+    "reference/coverage.html"
+   ],
+   "draftHits": []
+  }
+ ]
+}
