@@ -247,10 +247,20 @@ describe('record and grade forms', () => {
     const other = clone(grade);
     delete other.marks['cli-extending'];
     other.marks['lib-using'] = 'answered';
-    for (const doc of [fewer, other]) {
+    const extra = clone(grade);
+    extra.marks['lib-using'] = 'answered';
+    for (const doc of [fewer, other, extra]) {
       const result = scoreLiveCorpus(q, [record], [doc]);
       expect(result.ok && (result.scorecard as Record<string, any>)['runs'][0]['reader']).toEqual({ state: 'unknown', why: 'grade-marks-differ-from-shape-questions' });
     }
+  });
+
+  it('orders runs by corpus entry first, then by run id', () => {
+    const flask = clone(json(recordFile('c')));
+    flask.runId = run('0');
+    const result = scoreLiveCorpus(questions(), [flask, record], []);
+    expect(result.ok && (result.scorecard as Record<string, any>)['runs'].map((row: any) => [row.entry, row.runId]))
+      .toEqual([['L1', run('a')], ['L2', run('0')]]);
   });
 
   it('scores a run only at an admitted policy\'s exact path, version and digest', () => {
