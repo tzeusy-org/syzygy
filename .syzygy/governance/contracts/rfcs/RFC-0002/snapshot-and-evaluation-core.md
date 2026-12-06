@@ -20,7 +20,7 @@ nothing.
 **Package:** module 1 of 4 of the RFC 0002 contract package. Index, clause map,
 lookup rule, package-level scope, integration, deferrals and alternatives:
 `README.md`. Rationale, amendment history, and answered §8 questions:
-`../../history/RFC-0002-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` (non-normative).
 
 **Serves:** architecture.md ("Snapshots and the loop"; the closed snapshot rule;
 determinism over the deterministic observed graph and base layout);

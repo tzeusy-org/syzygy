@@ -715,8 +715,8 @@ renders a claim Inferred** — it renders Unknown (`trust-and-evidence.md`).
 **Plain language.** What work is scheduled, running, or done — which proves
 nothing about whether intent was satisfied.
 
-**Formal definition.** Work items, execution runs, materialization records,
-approved-unmaterialized execution intent; Syzygy's own propagation acts,
+**Formal definition.** Work items, execution runs, commission records,
+approved-uncommissioned execution intent; Syzygy's own propagation acts,
 captured as Execution records. Epistemic rule: **may never satisfy a
 desired-state claim — work is never proof.**
 
@@ -1407,13 +1407,13 @@ satisfied the intent that authorized it. Merging alone proves nothing.
 
 **Formal definition.** **Unqualified "reconciliation" means exactly one thing
 in Syzygy: the post-merge evaluation of whether a merged change satisfies the
-intent revision that warranted it.** Every materialized work item that reaches
+intent revision that warranted it.** Every commissioned work item that reaches
 merge enters a chain on its durable identity:
 `merged → reconciliation-pending → (reconciliation evaluation) → reconciled@E |
 unsatisfied | contradiction-raised | Unknown(reason)`. The reconciliation
 evaluation is an **ordinary identified evaluation** whose snapshot must include
 the post-merge revision of every affected repository, the **exact intent
-revision pinned in the immutable materialization record**, and the verification
+revision pinned in the immutable commission record**, and the verification
 evidence claimed. **Work-scheduler closure never implies `reconciled`.**
 
 **Owning authority.** `vision.md`, Thesis (**adopted**) — *"scheduled or

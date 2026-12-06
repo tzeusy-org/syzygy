@@ -259,9 +259,9 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC2-18` | The chain | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:142 |
 | `RFC2-19` | Trigger and staging | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:246 |
 | `RFC2-19(a)` | What that Unknown carries, and does not | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:255 |
-| `RFC2-20` | The closure fallacy, forbidden | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:290 |
-| `RFC2-21` | What "no gap at evaluation E" means | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:301 |
-| `RFC2-22` | Fixed point (idempotence) | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:312 |
+| `RFC2-20` | The closure fallacy, forbidden | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:283 |
+| `RFC2-21` | What "no gap at evaluation E" means | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:294 |
+| `RFC2-22` | Fixed point (idempotence) | `.syzygy/governance/contracts/rfcs/RFC-0002/reconciliation-chain.md`:305 |
 | `RFC2-23` | Six degradation states, closed, each with its rendering obligation | `.syzygy/governance/contracts/rfcs/RFC-0002/rendering-vocabularies.md`:78 |
 | `RFC2-24` | Twelve reasons, closed | `.syzygy/governance/contracts/rfcs/RFC-0002/rendering-vocabularies.md`:103 |
 | `RFC2-25` | Six tiers, closed, each inside exactly one parent label | `.syzygy/governance/contracts/rfcs/RFC-0002/rendering-vocabularies.md`:168 |
@@ -456,15 +456,15 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC8-21` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:94 |
 | `RFC8-22` | A broken join renders; it is never silently skipped | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:124 |
 | `RFC8-23` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:135 |
-| `RFC8-24` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:164 |
-| `RFC8-25` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:190 |
-| `RFC8-26` | The preservation set is binding | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:252 |
-| `RFC8-27` | Expired-detail rendering | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:260 |
-| `RFC8-28` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:291 |
-| `RFC8-29` | V0 renders the absence honestly | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:335 |
-| `RFC8-30` | The closure fallacy is forbidden | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:344 |
-| `RFC8-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:356 |
-| `RFC8-32` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:404 |
+| `RFC8-24` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:166 |
+| `RFC8-25` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:192 |
+| `RFC8-26` | The preservation set is binding | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:254 |
+| `RFC8-27` | Expired-detail rendering | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:262 |
+| `RFC8-28` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:293 |
+| `RFC8-29` | V0 renders the absence honestly | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:337 |
+| `RFC8-30` | The closure fallacy is forbidden | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:346 |
+| `RFC8-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:358 |
+| `RFC8-32` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:406 |
 | `RFC9-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:76 |
 | `RFC9-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:87 |
 | `RFC9-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:91 |
@@ -596,9 +596,9 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC2-18` | The chain | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:142 |
 | `RFC2-19` | Trigger and staging | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:246 |
 | `RFC2-19(a)` | What that Unknown carries, and does not | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:255 |
-| `RFC2-20` | The closure fallacy, forbidden | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:290 |
-| `RFC2-21` | What "no gap at evaluation E" means | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:301 |
-| `RFC2-22` | Fixed point (idempotence) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:312 |
+| `RFC2-20` | The closure fallacy, forbidden | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:283 |
+| `RFC2-21` | What "no gap at evaluation E" means | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:294 |
+| `RFC2-22` | Fixed point (idempotence) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/reconciliation-chain.md`:305 |
 | `RFC2-23` | Six degradation states, closed, each with its rendering obligation | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/rendering-vocabularies.md`:78 |
 | `RFC2-24` | Twelve reasons, closed | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/rendering-vocabularies.md`:103 |
 | `RFC2-25` | Six tiers, closed, each inside exactly one parent label | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/rendering-vocabularies.md`:168 |
@@ -793,15 +793,15 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC8-21` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:94 |
 | `RFC8-22` | A broken join renders; it is never silently skipped | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:124 |
 | `RFC8-23` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:135 |
-| `RFC8-24` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:164 |
-| `RFC8-25` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:190 |
-| `RFC8-26` | The preservation set is binding | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:252 |
-| `RFC8-27` | Expired-detail rendering | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:260 |
-| `RFC8-28` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:291 |
-| `RFC8-29` | V0 renders the absence honestly | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:335 |
-| `RFC8-30` | The closure fallacy is forbidden | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:344 |
-| `RFC8-31` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:356 |
-| `RFC8-32` | This contract schedules nothing | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:404 |
+| `RFC8-24` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:166 |
+| `RFC8-25` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:192 |
+| `RFC8-26` | The preservation set is binding | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:254 |
+| `RFC8-27` | Expired-detail rendering | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:262 |
+| `RFC8-28` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:293 |
+| `RFC8-29` | V0 renders the absence honestly | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:337 |
+| `RFC8-30` | The closure fallacy is forbidden | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:346 |
+| `RFC8-31` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:358 |
+| `RFC8-32` | This contract schedules nothing | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:406 |
 | `RFC9-1` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0009/semantic-geography.md`:76 |
 | `RFC9-2` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0009/semantic-geography.md`:87 |
 | `RFC9-3` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0009/semantic-geography.md`:91 |

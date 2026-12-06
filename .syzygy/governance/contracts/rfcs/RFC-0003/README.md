@@ -171,5 +171,5 @@ continue to resolve.
 
 Rationale, amendment history, extracted `*(History: …)*` records, rejected
 alternatives and the answered questions with their answers:
-`../../history/RFC-0003-history.md`. Clause-by-clause migration from the rev9
+`.syzygy/governance/contracts/candidates/history/RFC-0003-history.md`. Clause-by-clause migration from the rev9
 single file: `../../matrix-rows/RFC-0003-rows.md`.

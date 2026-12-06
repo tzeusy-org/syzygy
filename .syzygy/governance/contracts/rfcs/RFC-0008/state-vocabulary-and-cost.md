@@ -22,7 +22,7 @@ nothing.
 **Package:** module 2 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, rejected alternatives, and answered §8 questions:
-`../../history/RFC-0008-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-5; SEC-2, SEC-3; architecture.md (typed
 authority; the Genome-complete note); trust-and-evidence.md (the reservation of
@@ -214,8 +214,8 @@ and every row states its honest-absence behavior. **Live states:**
 
 | State | Meaning | Derivation | Honest absence |
 |---|---|---|---|
-| `future` | Approved execution intent, pre-materialization | `.syzygy/work/**`: Proposal approved or queued-for-materialization; no materialization record | Sub-state (approved vs queued, queue order) always visible; drafted proposals are *unadopted draft*, not `future`. **Exclusivity binds here:** two proposals in one exclusivity group never render as parallel `future` work and never sum into one remaining-work total — the honest render is *N candidate futures*, selectable one at a time (RFC1-27; RFC6-24), and a scenario context naming both resolves `incompatible-scenario` (RFC6-5) |
-| `planned` | Materialized, open, not dispatch-eligible | Scheduler read: open with unmet dependency edges, or deliberately frozen (`deferred`/equivalent, with its reason) | Frozen-vs-dependency distinction rendered; an unreadable dependency set renders `eligibility-undetermined`, not `planned` |
+| `future` | Approved execution intent, pre-commission | `.syzygy/work/**`: Proposal approved or queued-for-commission; no commission record | Sub-state (approved vs queued, queue order) always visible; drafted proposals are *unadopted draft*, not `future`. **Exclusivity binds here:** two proposals in one exclusivity group never render as parallel `future` work and never sum into one remaining-work total — the honest render is *N candidate futures*, selectable one at a time (RFC1-27; RFC6-24), and a scenario context naming both resolves `incompatible-scenario` (RFC6-5) |
+| `planned` | Commissioned, open, not dispatch-eligible | Scheduler read: open with unmet dependency edges, or deliberately frozen (`deferred`/equivalent, with its reason) | Frozen-vs-dependency distinction rendered; an unreadable dependency set renders `eligibility-undetermined`, not `planned` |
 | `ready` | Open, unblocked, dispatch-eligible | A derived query at the answering evaluation **over snapshot inputs only** — the work-state export captured in the snapshot (RFC2-1 item 3) plus RFC4-15's dependency feed — recomputed per evaluation, never cached as truth. **No implementation may invoke the substrate's live readiness computation at answer time**: a source not identified in the snapshot must not influence that evaluation's answers (RFC2-2), and calling a substrate whose state has moved defeats RFC2-3's identity test on re-run — the same rule RFC2-18 states for chain states | A ready-set without its evaluation identity is not a ready-set; where the work-state export or the dependency feed is uncaptured, the item renders `eligibility-undetermined`, never `ready` |
 | `active` | Claimed, with current progress | Claimed (in-progress + assignee) **and** a progress signal — branch tip moved, new commit, PR state changed — within the declared staleness bound (RFC4-23) | See RFC8-16: no declared bound ⇒ `activity-undetermined`; signal older than the bound ⇒ `stale-or-dead`; never `active` in either case |
 | `blocked` | Open, waiting on something nameable | Substrate blocked/waiting status, dependency edges, gates | Carries its blocked-cause **set** — every cause whose declared derivation resolves — or cause-Unknown where none does (RFC8-17) |
@@ -234,7 +234,7 @@ and every row states its honest-absence behavior. **Live states:**
 | Value | Meaning | Derivation | Honest absence |
 |---|---|---|---|
 | `state-undetermined` | The declared mapping has no row for this item's raw substrate status | The verbatim substrate status (RFC4-15) falls outside the declared substrate-to-normalized mapping (RFC8-12/8-14) | Raw status always rendered and queryable beside it; the item is never dropped and never force-fitted into a neighbouring state. Resolution: amend the declared mapping, honored only under RFC3-16(a) |
-| `eligibility-undetermined` | Materialized and open; dispatch-eligibility could not be computed | The dependency set or the work-state export needed to decide `planned` vs `ready` was not readable at the answering evaluation — adapter degraded (RFC4-15), uncaptured (RFC2-2), or lost past the retention horizon (RFC4-16) | The open fact is never suppressed and the item never renders `ready` or `planned` on a guess; the render cites *what* could not be read, and where the cause is a retention event it cites that event (RFC8-24) |
+| `eligibility-undetermined` | Commissioned and open; dispatch-eligibility could not be computed | The dependency set or the work-state export needed to decide `planned` vs `ready` was not readable at the answering evaluation — adapter degraded (RFC4-15), uncaptured (RFC2-2), or lost past the retention horizon (RFC4-16) | The open fact is never suppressed and the item never renders `ready` or `planned` on a guess; the render cites *what* could not be read, and where the cause is a retention event it cites that event (RFC8-24) |
 | `activity-undetermined` | Claimed, but no staleness bound is declared, so no signal can count as current | A claim fact exists and RFC4-23's staleness bound is undeclared — RFC2-9's mechanics applied to liveness | `active` is **unrenderable** until the bound is declared (RFC8-16). The claim fact and its instant still render; resolution is a governance act — declare the bound — not fresh evidence |
 | `stale-or-dead` | Claimed; the last progress signal is older than the declared staleness bound | A claim fact plus a last-signal instant older than the declared bound (RFC4-23) | The last-signal instant is always shown; never `active`, never green. The coordinator heartbeat, lock labels, and worktree existence are never admissible as signal (RFC8-16) |
 
@@ -494,13 +494,13 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
 
 *Package numbering; question numbers never shift. Answered items keep their
 number here and their full text and reasoning live in
-`../../history/RFC-0008-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8. Full package index: `README.md` §8.*
 
 1. **Vocabulary closure (RFC8-12/13).** **ANSWERED — owner decision A8:** the
    partitioned closure is accepted — thirteen values in three partitions
    (eight live, one terminal `closed-unmerged`, four state-local absence
    values), each with a derivation row. See
-   `../../history/RFC-0008-history.md` §8 q1.
+   `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8 q1.
 3. **Blocked-time cause split (RFC8-18) — OPEN.** The split needs transition
    history the substrate GCs away (RFC4-16); until capture cadence is settled
    it renders Unknown for most items. Worth its capture obligation at V1, or an
@@ -508,12 +508,12 @@ number here and their full text and reasoning live in
 5. **Epistemic class of the normalized state (RFC8-12).** **ANSWERED — owner
    decision B14:** a derived rendering, not a Claim; it carries its own
    separately-counted absence values rather than RFC2-24 Unknown reasons. See
-   `../../history/RFC-0008-history.md` §8 q5.
+   `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8 q5.
 7. **The unmapped-substrate-value rendering (RFC8-14).** **ANSWERED — owner
    decisions A5 / B15, read with A8 / B14:** no new RFC2-24 reason is minted;
    the board field renders `state-undetermined`, and where a *claim* depends on
    the missing mapping its reason stays #1 `missing-declaration`. See
-   `../../history/RFC-0008-history.md` §8 q7.
+   `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8 q7.
 
 ---
 

@@ -107,7 +107,7 @@ scripts/context_load.py rfcs/RFC-0004/README.md \
 ```
 
 Measured: **30,654 words ≈ 41,383 estimated tokens** (words × 1.35), or
-**54,929 estimated tokens** at chars ÷ 4 over 219,716 characters. Both
+**55,079 estimated tokens** at chars ÷ 4 over 220,317 characters. Both
 estimates breach the proposed trigger; the verdict does not depend on which
 heuristic is chosen, and the second figure is stated so that it cannot.
 
@@ -254,7 +254,7 @@ identities:
 **Not carried, and disclosed as such:** the kernel's own text for any of the
 above. Three triggers promote RFC-0001 to mandatory and none is in this
 warrant — a change to code-element identity minting (RFC4-12's scheme), to the
-materialization/warrant join (RFC4-17, RFC1-29), or to Execution Record run
+commission/warrant join (RFC4-17, RFC1-29), or to Execution Record run
 identity (RFC4-19's `derived` origin, RFC1-5's licence). If the warrant grows to
 include one, this packet is incomplete under RFC11-6 and the run does not launch
 on it. Loading RFC-0001 to close the edge mechanically was measured and is far
@@ -294,7 +294,7 @@ them.
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`ff1b175a2944a54d…` (recompute: `cat <mandatory files> | sha256sum`, with
+`55057d135a5df824…` (recompute: `cat <mandatory files> | sha256sum`, with
 `doctrine:` resolved to `.syzygy/governance/doctrine/` and `craft:` to
 `.syzygy/governance/policies/craft-and-care/`). Measured, not compiled, by
 `scripts/context_load.py`.

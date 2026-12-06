@@ -20,7 +20,7 @@ nothing.
 **Package:** module 2 of 4 of the RFC 0004 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, alternatives, and answered §8 questions:
-`../../history/RFC-0004-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-5, VIS-6; SEC-3, SEC-4, SEC-5; architecture.md
 (typed authority; the human-triggered loop); trust-and-evidence.md (staleness;
@@ -364,7 +364,7 @@ instantiates.]
 
 **RFC4-15 — Beads adapter: the read contract.**
 
-- *Authority:* work lifecycle state, after materialization only (SDR-7) —
+- *Authority:* work lifecycle state, after commission only (SDR-7) —
   never intent, never observed behavior, never why the work exists [Observed:
   architecture.md].
 - *Reads:*
@@ -384,7 +384,7 @@ instantiates.]
   RFC 0008's; this adapter's duty ends at faithful, capture-stamped
   transmission.
 - *Writes* (each an explicitly authorized adapter effect):
-  - work-item creation at materialization;
+  - work-item creation at commission;
   - lifecycle mutations commanded through Syzygy surfaces (synchronous,
     attributed, re-read after write); and
   - warrant pointers under RFC4-17.
@@ -414,7 +414,7 @@ database is not in the git tree [Observed]. Therefore:
    - The same holds for RFC2-9's currency-bound declaration wherever this
      RFC's observers depend on it.
 2. Every scheduler-resident fact a durable Syzygy record depends on — the run
-   envelope's inputs, materialization joins, transition history feeding an
+   envelope's inputs, commission joins, transition history feeding an
    account — must be captured into Syzygy-owned artifacts (Execution Records,
    observation records) **before** the horizon.
    - Capture runs inside ordinary human-triggered observation passes
@@ -439,12 +439,12 @@ database is not in the git tree [Observed]. Therefore:
    supplements but never as the primary durability guarantee — they live in a
    store Syzygy does not own.
 
-**RFC4-17 — The warrant pointer (outward limb applied).** At materialization,
+**RFC4-17 — The warrant pointer (outward limb applied).** At commission,
 the adapter writes the warrant reference (resolvable spec anchor or decision
 identity) into the substrate's provenance field (`spec_id`/metadata) as a
 **derived, re-derivable pointer** under RFC4-5:
 
-- the `.syzygy/work/**` materialization record stays authoritative;
+- the `.syzygy/work/**` commission record stays authoritative;
 - a substrate-side edit of the field is rendered as an annotation ("edited in
   substrate at T; not a warrant claim") and the pointer is re-asserted at the
   next evaluation — no contradiction is manufactured on the chain's
@@ -515,7 +515,7 @@ Case 5 spans this module and module 4 and is held at the package level
 ## 8. Owner questions
 
 *Package numbering; answered items keep their number and their reasoning is in
-`../../history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
 
 4. **Capture cadence duty (RFC4-16) — OPEN (confirmation).** The contract
    makes un-captured horizon loss *honest* but cannot make it *rare*. The

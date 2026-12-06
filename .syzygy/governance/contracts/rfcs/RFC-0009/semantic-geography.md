@@ -21,7 +21,7 @@ nothing.
 
 **Package:** module 1 of 3. Index and lookup rule: `README.md`. Rationale,
 amendment history, alternatives, answered §8 questions:
-`../../history/RFC-0009-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-7; SEC-2, SEC-3, SEC-5; architecture.md
 (constitutional spatial requirement); v1.md; SDR-3, SDR-21, SDR-22, SDR-23,
@@ -953,7 +953,7 @@ RFC2-6's omission of the base layout (defect 5) is **resolved upstream** as of
 ## 10. Owner questions (module-owned)
 
 Stable package numbering; answered items keep a stub so numbers never shift.
-Full text and decision cites: `../../history/RFC-0009-history.md` §8.
+Full text and decision cites: `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md` §8.
 
 - **q1** — the placement relation (§5 defect 1). **Answered — owner decision A7.**
 - **q5** — the declared dependency relation (§5 defect 1, second half).

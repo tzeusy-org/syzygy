@@ -2,4 +2,4 @@
 # 1 module(s); subset of ACTIVE-CONTRACT-MANIFEST.txt; rows sorted by codepoint order of the path.
 # Generated while this wave is unperformed; after a recorded owner act, these exact bytes become immutable history.
 # While unperformed, this file's current sha256 is the offered argument of `ACCEPT FOUNDATIONAL WAVE D2: <sha256>`.
-c86150f570d3bb114096a6c37a9f882dc18cee5e4deb7b59cdf7bd29dfb49c96  rfcs/RFC-0010/effects-recovery-and-stop.md
+92e8c8a662a033f8722fd6c0f9d8554947ca757e631fec1c79b544c503d17e17  rfcs/RFC-0010/effects-recovery-and-stop.md

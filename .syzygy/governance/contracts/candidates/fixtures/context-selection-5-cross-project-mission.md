@@ -85,7 +85,7 @@ structural, not numeric: prose no longer states band positions at all.)*
   (RFC11-14 rule 2), and the envelope references the budget posture
   (RFC11-11) through RFC-0010's own budget module, which is loaded.
 - RFC-0008 — deliberately **suggested, not mandatory**: at approval time
-  the mission authorizes future materialization; the work-state contract
+  the mission authorizes future commission; the work-state contract
   binds when work items exist. The two-field consumption rule the
   drafter must not violate is restated at binding strength in RFC-0010
   (RFC8-12/28/30). When the mission starts running, RFC-0008 becomes
@@ -119,7 +119,7 @@ contain (RFC11-1 binds them by identity).
 ## Suggested inferred additions (provenance: index adjacency)
 
 RFC-0008 README + `identity-authority-materialization` if the drafter
-wants materialization semantics in view; RFC-0005
+wants commission semantics in view; RFC-0005
 `admission-and-boundary` if machine-client scopes for mission-affecting
 acts (RFC10-3) are being set in the same draft. Word costs for every
 module are in `CONTEXT-BUDGET-REPORT.md` §3.
@@ -127,7 +127,7 @@ module are in `CONTEXT-BUDGET-REPORT.md` §3.
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`06b28623848bf613…`.
+`8397af24a3f6449f…`.
 
 **Selection: hand-authored golden selection. Measurement: mechanical.
 Compiler implementation: absent.** `scripts/context_load.py` resolves a
