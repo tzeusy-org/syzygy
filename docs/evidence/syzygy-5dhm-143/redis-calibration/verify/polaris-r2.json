@@ -1,0 +1,16 @@
+{
+  "text": {
+    "file": "/home/orca/.tmp/w-syzygy-5dhm.143/v3/arms/polaris-r2-all.md",
+    "sha256": "7a7136246f38bff5bf050b45a14fae02f361c6a035e739791ab6824a293b9e71",
+    "bytes": 345277
+  },
+  "run": "run-1011406326c73590e7718ad3b442cf93",
+  "tally": {
+    "quotation-verified": 0,
+    "reference-unverified": 696,
+    "path-missing": 52,
+    "quotation-not-found": 1,
+    "unanchored": 939,
+    "withheld": 88
+  }
+}

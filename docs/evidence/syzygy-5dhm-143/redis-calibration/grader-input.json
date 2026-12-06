@@ -1,0 +1,648 @@
+{
+  "questions": [
+    {
+      "id": "purpose",
+      "question": "What is this project for: what problem does it exist to solve?",
+      "facts": [
+        {
+          "id": "in-memory-data-server",
+          "text": "Redis is an in-memory data store / data structure server, run as a TCP daemon, whose commands manipulate a key space of typed values."
+        },
+        {
+          "id": "low-latency",
+          "text": "It exists to give applications very fast (often sub-millisecond) reads and writes by keeping data primarily in memory."
+        },
+        {
+          "id": "use-cases",
+          "text": "It serves real-time uses such as caching, session storage, messaging/queues, search and vector storage."
+        }
+      ],
+      "answers": {
+        "A": "Redis is an in-memory data structure server. Applications need shared data that many programs can read and change with very low latency. Redis keeps the whole dataset in RAM and exposes it as named, typed data structures (strings, lists, sets, hashes, sorted sets, streams and more) that clients change with short commands over TCP. It can also save the data to disk and copy it to replicas.",
+        "B": "Redis serves applications that need to read and write shared data in well under a millisecond, such as caches, session stores, queues, leaderboards, and search or vector lookups. It keeps the whole dataset in RAM and exposes it as typed data structures through a network command set. It is an in-memory data structure server that also works as a cache, document store and vector query engine.",
+        "C": "Redis is an in-memory data structure server. It serves applications that need to read and write shared data in well under a millisecond, such as caches, session stores, queues, leaderboards, and search and vector lookups. It keeps the whole dataset in RAM and exposes it as typed data structures behind a network command set.",
+        "D": "Applications need shared state that is very fast to read and write: caches, sessions, counters, queues, leaderboards, rate limiters, messaging, and vectors for AI retrieval. Disk-oriented databases are too slow for these jobs and their data model fits poorly. Redis is a network server that keeps a keyspace in memory. Each value is a real data structure (string, list, hash, set, sorted set, stream, array, etc.), and clients change values with small atomic commands. Use cases include caching, session store, NoSQL store, search and query, message broker, vector store for GenAI, and real-time analytics.",
+        "E": "Redis is an in-memory data structure server. It gives many programs shared data that they can read and change with very low latency (often sub-millisecond). It keeps the whole dataset in RAM and exposes it as named, typed data structures (strings, lists, sets, hashes, sorted sets, streams and more) through short commands sent over TCP. It does not use tables or files for this.",
+        "F": "Redis is an in-memory data structure server. Developers use it as a very fast cache, data structure server, NoSQL/document store, search and vector query engine, and message broker for real-time applications. It answers with sub-millisecond latency because the data lives mostly in memory."
+      }
+    },
+    {
+      "id": "beneficiary",
+      "question": "Who is it for: who benefits from it, and how?",
+      "facts": [
+        {
+          "id": "app-developers",
+          "text": "It is for developers building real-time, data-driven applications, who connect through client libraries or redis-cli."
+        },
+        {
+          "id": "how-benefit",
+          "text": "They get ready-made data structures with high-level semantics (counters, queues, leaderboards, rate limiters) at very low latency instead of building them themselves."
+        },
+        {
+          "id": "operators-extenders",
+          "text": "Operators and module authors also benefit: it can be configured, persisted, replicated, and extended with new commands through the modules API."
+        }
+      ],
+      "answers": {
+        "A": "It is for developers building real-time, data-driven applications. They get a very fast shared store, often with sub-millisecond latency, for caching, session storage, counters, queues, message brokering, and search and vector storage for AI applications. Operators run and configure the server, and module authors can extend it with new commands and data types.",
+        "B": "Developers building real-time, data-driven applications get very low-latency (often sub-millisecond) reads and writes on rich data structures, and they can extend Redis with modules. They connect through client libraries or redis-cli. Operators run redis-server from source, packages or Docker. They configure it with redis.conf and use replication, Sentinel and Cluster for availability and scale.",
+        "C": "Developers building real-time, data-driven applications. They connect through a client library or redis-cli and get very low latency and rich data structures. Operators also benefit: they run redis-server from source, packages or Docker images, and configure it with redis.conf, replication, Sentinel and Cluster.",
+        "D": "Application developers get sub-millisecond reads and writes plus ready-made semantics (counters, blocking pops, sorted-set ranking, TTLs, streams with consumer groups) and client libraries in most languages. Operators and SREs get persistence, replication and Cluster sharding, ACLs and TLS, and observability, all configured through one redis.conf. Module authors can add commands and data types through the Modules API. Redis Ltd. stewards the project and sells Redis Software and Redis Cloud.",
+        "E": "It is for developers building real-time, data-driven applications. They use it as a cache, session store, counter/queue store, message broker, and search/vector store for AI applications. They get fast, predictable access to shared data through a simple text protocol and a well-documented command set, and they can extend it with modules. Operators get one easily configured server process per instance, with persistence and replication.",
+        "F": "It is for developers who build real-time, data-driven applications, and through them for those applications' users. Developers get low-latency caching, session storage, queues and pub/sub, leaderboards, search and vector search for GenAI/RAG, time series, and analytics, all reached through client libraries in many languages and redis-cli. Operators can run it from Docker, binaries, release tarballs, or source."
+      }
+    },
+    {
+      "id": "central-thesis",
+      "question": "What is its central thesis: the one idea the rest of the project follows from?",
+      "facts": [
+        {
+          "id": "dsl-for-adts",
+          "text": "Redis is a language for manipulating abstract data types held in memory; the API follows directly from fundamental data structures."
+        },
+        {
+          "id": "complexity-is-part",
+          "text": "A data type's space and time complexity is part of what it is, so the API avoids intermediate layers and keeps costs visible."
+        },
+        {
+          "id": "memory-first-simple",
+          "text": "Keeping the data in memory and keeping the code simple (a mostly single-threaded core) gives predictable performance."
+        }
+      ],
+      "answers": {
+        "A": "Keep the data in memory, as efficient data structures, behind a mostly single-threaded core. Memory gives fast, predictable performance. A single-threaded core keeps the code simple and understandable. To scale, you run more shared-nothing instances (replication, Cluster) rather than adding threads. Durability (RDB, AOF) and helper threads are added around that core only where the cost in complexity is small ('opportunistic programming').",
+        "B": "The data lives in memory, and the server exposes plain data structures through a mostly single-threaded core. Memory gives fast and predictable performance and makes simple data structures possible. The rest follows from this: disk is only for recovery (RDB/AOF), one main thread runs every command in turn, and scaling comes from many shared-nothing instances (Cluster) rather than threads.",
+        "C": "Keep all data in memory and expose it as simple, fundamental data structures served by an efficient, mostly single-threaded core. Disk is used only for recovery. Scaling comes from many shared-nothing instances (Redis Cluster), not from threads sharing one dataset.",
+        "D": "Redis is a DSL for abstract data types, implemented as an efficient, (mostly) single-threaded, in-memory TCP daemon. Commands manipulate a keyspace of binary-safe string keys whose values are abstract data types, and a data type is defined by its space and time complexity as well as its operations. From this follow memory-first design, an API that is the data structure (with complexity made obvious), a single-threaded core with lock-free atomic commands and scale-out by sharding, and a fight against complexity.",
+        "E": "The project's main goal is an in-memory database: data lives primarily in memory, served by an efficient, mostly single-threaded core. Memory is fast and makes performance predictable. Everything else follows from that choice: persistence to disk is secondary, scaling comes from shared-nothing instances and Cluster rather than threads, and code is kept simple and understandable.",
+        "F": "Redis is a DSL for abstract data types, served over TCP. Keys are binary-safe strings, and values are fundamental data structures held in memory. Each data type's operations, and their time and space complexity, are the API. Everything follows from this: an efficient, mostly single-threaded in-memory core, minimal complexity, and scaling out through shared-nothing instances (Cluster)."
+      }
+    },
+    {
+      "id": "important-capabilities",
+      "question": "What are its most important capabilities: what can someone do with it?",
+      "facts": [
+        {
+          "id": "data-types",
+          "text": "Store and manipulate many data types: strings, hashes, lists, sets, sorted sets, streams, bitmaps, HyperLogLog, geospatial, vector sets, plus JSON, time series and probabilistic types from bundled modules."
+        },
+        {
+          "id": "expire-evict",
+          "text": "Use it as a cache, with key and hash-field expiration and configurable maxmemory eviction policies."
+        },
+        {
+          "id": "messaging-scripting",
+          "text": "Run transactions, Lua scripts on the server, pub/sub and streams with consumer groups."
+        },
+        {
+          "id": "search-persist-scale",
+          "text": "Search and index documents (full-text and vector) with the Query Engine, and persist (RDB/AOF), replicate and shard (Cluster) the data."
+        }
+      ],
+      "answers": {
+        "A": "Store and manipulate typed values (strings, lists, sets, sorted sets, hashes, streams, vector sets) with atomic commands, expiry and MULTI/EXEC transactions. Run server-side Lua scripts. Persist data with RDB snapshots and/or an append-only file. Replicate asynchronously to replicas. Shard across nodes with Redis Cluster. Evict keys under maxmemory. Use ACLs and TLS. Extend the server through the C module API; bundled modules add JSON, search/query, time series and probabilistic types.",
+        "B": "Store and query typed values: strings and counters, lists, sets, sorted sets, hashes, arrays, streams and vector sets. Keys can expire. Other features are Pub/Sub, MULTI/EXEC transactions, and Lua scripts and functions. Data can be persisted with RDB snapshots and/or an AOF log. Memory can be capped with maxmemory and an eviction policy. Replication, Sentinel failover and Cluster sharding over 16384 hash slots are available. ACLs, TLS and protected mode control access. Modules extend Redis through a C API; JSON, search, time series and probabilistic types come from bundled external modules.",
+        "C": "You can store and query strings/counters, lists, sets, sorted sets, hashes, arrays, streams and vector sets. It offers Pub/Sub, MULTI/EXEC transactions, and Lua scripts and functions. Keys can expire, and memory-capped eviction is available. Data can persist through RDB snapshots and the AOF. It supports replication, Sentinel failover and Cluster sharding, plus ACLs and TLS. C modules can extend it, and bundled modules add JSON, search, time series and probabilistic structures.",
+        "D": "Rich data types: strings/bitmaps, lists, sets, sorted sets, hashes (with per-field TTL), streams, HyperLogLog, geo, a sparse Array type, and vector sets (HNSW). Bundled modules add JSON, full-text/vector search, time series and probabilistic structures. It also offers key expiry and maxmemory eviction, persistence (RDB, AOF, BACKUP), asynchronous replication, Redis Cluster sharding with failover, MULTI/EXEC transactions, Lua scripting and functions, Pub/Sub, keyspace notifications, client-side caching, blocking commands, TLS, ACLs, observability (slowlog, latency, hotkeys), and a Modules API.",
+        "E": "You can store and manipulate typed values (strings, lists, sets, sorted sets, hashes, streams, arrays and vector sets) with commands, and set expiry on keys. You can group commands into MULTI/EXEC transactions and run Lua scripts. Data can persist through RDB snapshots and/or an append-only file. You can replicate asynchronously to replicas and shard across nodes with Redis Cluster. Under maxmemory, keys are evicted by policy. ACLs, protected mode and TLS control access. Modules add commands and types (search, JSON, time series, probabilistic).",
+        "F": "You can store and manipulate strings, hashes (with field TTL), lists, sets, sorted sets, streams, arrays, bitmaps, bitfields, HyperLogLog, geospatial indexes, and vector sets. The bundled modules add JSON, time series, Bloom/cuckoo/count-min/top-k/t-digest, and the Search/Query Engine (full-text, vector, geo, aggregations). It also supports key expiry and eviction policies, pub/sub, transactions, Lua scripting and functions, RDB/AOF persistence, replication, Cluster sharding, TLS, ACLs, and a modules API for new commands and types."
+      }
+    },
+    {
+      "id": "architectural-choice",
+      "question": "Name one architectural choice the project makes, and what that choice buys or costs it.",
+      "facts": [
+        {
+          "id": "single-threaded-core",
+          "text": "One acceptable alternative: a mostly single-threaded core with scaling by many shared-nothing instances (Cluster), which buys simplicity and NUMA-friendliness but means one instance uses little more than one core for commands (I/O threads are optional)."
+        },
+        {
+          "id": "in-memory-fork-persist",
+          "text": "One acceptable alternative: keeping the dataset in memory and persisting it by forking a child (RDB snapshots / AOF rewrite), which buys speed and predictable latency but limits data to RAM and needs care with copy-on-write memory (e.g. resizing hash tables is avoided while a child is saving)."
+        },
+        {
+          "id": "modules-as-pinned-deps",
+          "text": "One acceptable alternative: shipping JSON, search, time series and probabilistic types as external modules cloned at pinned refs and loaded at runtime, which keeps the core small but makes the full build heavier (CMake 3.25-3.31.6, Rust, LLVM) and needs a generated redis-full.conf."
+        }
+      ],
+      "answers": {
+        "A": "Every command runs on a single main thread driven by an event loop (ae.c). This buys simplicity, atomic commands and predictable latency, with no locks on the keyspace. The cost is that one instance uses about one core for command execution: one slow command blocks every client. Scaling beyond that needs pipelining, more instances or optional I/O threads, and slow work has to be pushed to background threads or forked children.",
+        "B": "One main thread runs every command around its own event loop (ae.c), with optional I/O threads for socket reads, writes and parsing, and bio threads for fsync and freeing. This makes command code simple to reason about, with no locking on the data, and keeps performance predictable. The costs are that one instance cannot use many cores for commands, a slow command blocks everyone, and server.c and networking.c are large files holding many concerns. Scaling uses several instances joined by Cluster.",
+        "C": "Commands are dispatched one at a time on a single main thread around its own event loop (ae.c). This makes command code simple to reason about, with no locking, and keeps performance predictable. The costs: one dataset can't use multiple cores (you scale with more instances), and server.c and networking.c are large files holding many concerns. Optional I/O threads move only socket reads, writes and parsing off the main thread.",
+        "D": "Commands execute on one main thread. Threads are used only for I/O and a few background jobs, and Redis scales out by sharding. Benefits: every command, transaction and script is atomic without locks, which keeps the code simple and fast. Execution is deterministic, so replication and the AOF are replays of the command stream, and fork-based snapshots can rely on copy-on-write. Costs: one instance uses about one core, so one slow command (KEYS, a large SORT, a long script) stalls all clients. Multi-key operations in Cluster work only when all keys are in the same slot.",
+        "E": "Commands run on one main thread driven by an event loop, with slow work handed elsewhere: optional I/O threads, background threads (close, fsync, lazy free) and forked children for snapshots and AOF rewrites. This buys simplicity, predictable ordering (no command runs in the middle of a transaction) and freedom from locking. The cost is that one instance's command execution is limited to one core. Scaling needs pipelining, more instances or I/O threads, and forking costs copy-on-write memory and latency.",
+        "F": "The core is mostly single-threaded and event-driven, and persistence uses fork() with copy-on-write. This buys simplicity, predictable performance, and atomic command execution without locks, and you scale by running many shared-nothing instances (Cluster). The cost is that one instance uses about one core for commands. Large blocking operations (e.g. DEL of huge objects) stall the server, and fork/CoW makes memory and latency sensitive (dict resizing is avoided during saves, and THP is disabled)."
+      }
+    },
+    {
+      "id": "limit",
+      "question": "Name one limit of the project: something it does not do, or does poorly, by design or by circumstance.",
+      "facts": [
+        {
+          "id": "async-replication-loss",
+          "text": "One acceptable alternative: replication is asynchronous and default persistence can lose recent writes (minutes with RDB snapshots, about one second with AOF everysec)."
+        },
+        {
+          "id": "no-transparent-multikey",
+          "text": "One acceptable alternative: multi-key operations are not made to work transparently in a distributed setup; in Cluster, keys must share a hash slot (e.g. via {hash tags})."
+        },
+        {
+          "id": "tls-no-io-threads",
+          "text": "One acceptable alternative: multi-threaded I/O is not currently supported together with TLS connections."
+        }
+      ],
+      "answers": {
+        "A": "Multi-key operations do not work across Cluster nodes. A command whose keys fall in different hash slots fails with a CROSSSLOT error instead of being split, unless hash tags force the keys into one slot. Other limits: disk is not the primary home of data, replication is asynchronous, and multi-threaded I/O is not supported with TLS.",
+        "B": "Multi-key operations are not made transparently distributed across a cluster: keys must hash to the same slot, or the client gets CROSSSLOT, MOVED or ASK replies. Key migration is offered instead. Other limits: one dataset is not spread across threads, the dataset must fit in RAM, and fsync stalls during heavy background I/O have no current fix.",
+        "C": "Multi-key operations are not made transparently distributed across a cluster; key migration is offered instead. Also, the dataset must fit in RAM, and one dataset is not spread across threads.",
+        "D": "Durability is not synchronous by default. The shipped config has appendonly no. With appendfsync everysec, Redis can lose up to one second of writes. Replication is asynchronous, so a failover can lose writes that were acknowledged to the client.",
+        "E": "Redis Cluster does not make multi-key operations distributed. A command whose keys fall in different hash slots fails with a CROSSSLOT error rather than being split across nodes. Separately, with the default snapshot-only persistence, a crash or power outage can lose a few minutes of writes.",
+        "F": "The cluster bus has no authentication of its own: any host that can reach the port can speak the cluster protocol, and a MEET adds it as a node. Only tls-cluster authenticates the bus. Also, multi-key operations cannot be distributed transparently across cluster nodes; keys must share a hash slot."
+      }
+    },
+    {
+      "id": "uncertainty",
+      "question": "Name one thing about the project that its own documents state as uncertain, experimental, unknown or not guaranteed.",
+      "facts": [
+        {
+          "id": "solaris-best-effort",
+          "text": "One acceptable alternative: Solaris-derived systems are best-effort only; Redis is not guaranteed to work there as well as on Linux, OSX and *BSD."
+        },
+        {
+          "id": "vector-set-beta",
+          "text": "One acceptable alternative: the vector set data type is labelled beta."
+        },
+        {
+          "id": "lru-approximate",
+          "text": "One acceptable alternative: LRU/LFU/LRM and volatile-ttl eviction are approximated randomized algorithms, not exact, trading accuracy for memory."
+        }
+      ],
+      "answers": {
+        "A": "The command reply schemas (reply_schema in the command JSON files) are described as not yet mature and not exposed externally; they might someday be used to generate client code. In the same vein, the manifesto calls a Redis Proxy 'upcoming', and the tree does not show its status.",
+        "B": "redis.conf says that fsync stalls during a background save or rewrite have no fix currently, because even an fsync in another thread blocks the synchronous write(2). The repository also gives no measured throughput or latency figures for the sub-millisecond claim, and does not say which interfaces are guaranteed stable across versions.",
+        "C": "The sub-millisecond latency claim is not backed by any measured figures, and no benchmark results are stored. Also unstated: why cluster-bus-port-protected-mode defaults to no, and which interfaces are guaranteed stable across versions.",
+        "D": "Vector sets are labelled beta. Also, release candidates are pre-releases that are not suitable for production use.",
+        "E": "Command reply schemas (reply_schema in the command JSON files) are described as not yet mature and not exposed externally, though they are meant to someday auto-generate client library code. The status of the Redis Proxy the manifesto calls upcoming is also unknown.",
+        "F": "Redis may compile on Solaris-derived systems such as SmartOS, but support there is best effort and it is not guaranteed to work as well as on Linux, OS X, and *BSD. (Vector sets are also labelled beta.)"
+      }
+    },
+    {
+      "id": "build-and-modules-fit",
+      "question": "How do Redis core and the bundled modules (JSON, search, time series, Bloom) fit together in the build and at runtime?",
+      "facts": [
+        {
+          "id": "pinned-clones",
+          "text": "External modules are pinned in modules/modules.yaml and cloned into modules/<name>/src/ by make modules-update; vector-sets lives in-tree instead."
+        },
+        {
+          "id": "core-first",
+          "text": "make build builds Redis core first and then each cloned module, stopping at the first failing module."
+        },
+        {
+          "id": "loaded-at-runtime",
+          "text": "Modules are .so files loaded into redis-server at runtime via loadmodule lines (redis-full.conf, baked redis.conf in tarballs) or --loadmodule from make run."
+        }
+      ],
+      "answers": {
+        "A": "Redis core is built from src/. The JSON, search, time series and Bloom modules are developed upstream, pinned by ref in modules/modules.yaml, and cloned under modules/<name>/src with make modules-update. Plain make builds Redis first, then every cloned module against it; with nothing cloned you get a core-only build ('make build redis' builds only the core). At runtime each module is a shared library (.so) that redis-server loads with a loadmodule line from redis-full.conf (or the release tarball's redis.conf). Loaded modules register their commands and data types through the module API. Only vector sets are in-tree.",
+        "B": "Redis core (src/) builds into redis-server. Vector sets are in-tree under modules/vector-sets and are compiled into redis-server unless SKIP_VEC_SETS=yes. JSON, search, time series and Bloom are external modules pinned by git ref in modules/modules.yaml. `make modules-update` clones them under modules/*/src, `make bootstrap` installs their dependencies, and top-level `make` builds the core and then each module as a shared library. At runtime they are loaded into the server process with loadmodule lines (in redis-full.conf, or baked into redis.conf in tarballs). They register commands and types through the module API and run in-process.",
+        "C": "External modules (redisjson, redisearch, redistimeseries, redisbloom) are pinned by git ref in modules/modules.yaml. make modules-update clones them under modules/<name>/src. Top-level make builds the core plus any cloned modules, and make build redis builds the core alone. Their sources are not in the repository. At runtime each module is a shared library (.so) loaded into the redis-server process: through loadmodule lines in redis-full.conf, through --loadmodule (make run), or through redis.conf with the module config baked in for release tarballs. Vector sets differ: they are in-tree and compiled into redis-server unless SKIP_VEC_SETS=yes.",
+        "D": "The external modules (search, JSON, time series, bloom) are not vendored. modules/modules.yaml pins each module's repo and ref. make modules-update clones them into modules/<name>/src/, make bootstrap installs their toolchains, and make build builds Redis first and then each module, stopping at the first failure. make sync-redis-conf writes redis-full.conf, which is redis.conf plus loadmodule lines and each module's inlined module.conf, and make tarball bakes that config into redis.conf. At runtime the modules are .so files loaded through loadmodule via the Modules API. Vector sets is an in-tree module and is not in the manifest.",
+        "E": "Only vector sets live in-tree. Search, JSON, time series and probabilistic (Bloom) modules are upstream repositories pinned in modules/modules.yaml, which `make modules-update` clones into modules/<name>/src. Plain `make` builds the core plus any cloned modules; if nothing is cloned, you get a core-only build (`make build redis` builds the core alone). The modules are shared libraries (.so) loaded into redis-server at runtime with loadmodule lines in redis-full.conf. Once loaded, they register commands and data types through the C module API.",
+        "F": "Modules are pinned in modules/modules.yaml (repo, ref, target_module, loadmodule). `make modules-update` clones them into modules/<name>/src/. `make`/`make build` first builds Redis core (src/redis-server) and then builds each cloned module via modules/common.mk, failing fast. Each module produces a .so that is copied to modules/<name>/. If nothing is cloned, you get a core-only build; `make build redis` skips modules. At runtime the modules are separate shared libraries that redis-server loads through `loadmodule` lines (redis-full.conf, or redis.conf in tarballs) or through `--loadmodule` from `make run`. vector-sets is in-tree."
+      }
+    },
+    {
+      "id": "config-files",
+      "question": "What is the difference between redis.conf and redis-full.conf, and which should you run?",
+      "facts": [
+        {
+          "id": "redis-conf-core",
+          "text": "redis.conf is the tracked, hand-edited core configuration and should not get loadmodule lines."
+        },
+        {
+          "id": "full-generated",
+          "text": "redis-full.conf is untracked and generated by sync-redis-conf (run after modules-update) from redis.conf plus each built module's loadmodule line and module.conf."
+        },
+        {
+          "id": "which-to-run",
+          "text": "From a git checkout run redis-server redis-full.conf; release tarballs bake the module block into redis.conf so redis.conf works there."
+        }
+      ],
+      "answers": {
+        "A": "redis.conf is the tracked, hand-edited core configuration and has no module load lines. redis-full.conf is untracked and generated by scripts/sync-redis-conf.sh (run by make modules-update or make sync-redis-conf). It is redis.conf plus a loadmodule line and the inlined module.conf for each built module. From a git checkout, run ./src/redis-server redis-full.conf to get the modules. Release tarballs bake the module settings into redis.conf, so there you run redis.conf. Edit core settings only in redis.conf.",
+        "B": "redis.conf is the tracked file holding core settings; edit core settings there. redis-full.conf is an untracked, auto-generated file. `make modules-update` or `make sync-redis-conf` produces it by combining redis.conf with each module's loadmodule line and module.conf settings. From a git checkout, run `redis-server redis-full.conf`. Release tarballs bake the module settings into redis.conf during packaging, so there you run redis.conf. `make run` passes --loadmodule flags itself.",
+        "C": "redis.conf is the tracked, hand-edited core config. Don't add loadmodule lines to it. redis-full.conf is untracked and regenerated by make modules-update (or make sync-redis-conf). It contains redis.conf verbatim, followed by a Modules section with loadmodule lines and each module's module.conf settings. From a git checkout, load redis-full.conf. Release tarballs bake the module config into redis.conf, so there redis.conf loads the modules. make run passes --loadmodule itself and does not read redis-full.conf.",
+        "D": "redis.conf is the tracked core config. redis-full.conf is an untracked file generated by make sync-redis-conf: redis.conf plus loadmodule lines and each module's inlined module.conf. Run ./src/redis-server redis.conf for the core alone, or, from a git checkout, ./src/redis-server redis-full.conf to load the bundled modules too. Never add loadmodule lines to redis.conf by hand.",
+        "E": "redis.conf is the tracked, hand-edited core configuration with no loadmodule lines, and you should not add them by hand. redis-full.conf is untracked and generated (by sync-redis-conf, run on every `make modules-update`): it is redis.conf verbatim plus an appended Modules section with loadmodule lines and each built module's module.conf inlined. From a git checkout, run redis-full.conf to get the bundled modules. Release tarballs instead bake the module config into their redis.conf.",
+        "F": "redis.conf is the tracked, hand-edited Redis-core config; do not add loadmodule lines to it. redis-full.conf is untracked and generated (by `make modules-update` or `make sync-redis-conf`): it is redis.conf verbatim plus a Modules block with a loadmodule line and the inlined module.conf for each built module. From a git checkout, run `./src/redis-server redis-full.conf` to get the modules. From a release tarball, run redis.conf, because the module config is baked into it during packaging."
+      }
+    },
+    {
+      "id": "command-lifecycle",
+      "question": "How does a client command get executed, step by step?",
+      "facts": [
+        {
+          "id": "event-loop",
+          "text": "The ae event loop (epoll/kqueue/evport/select) notices readable client sockets and the request is read and parsed into argv."
+        },
+        {
+          "id": "process-command",
+          "text": "processCommand() runs command filters and checks (lookup, ACL, cluster redirection, memory) before execution."
+        },
+        {
+          "id": "call-propagate",
+          "text": "call() executes the command implementation and, if the dataset changed, propagates it to the AOF and replicas."
+        }
+      ],
+      "answers": {
+        "A": "1) The event loop reports the socket readable, and readQueryFromClient reads bytes into the client's query buffer. 2) processInputBuffer parses a multibulk or inline request into argv. 3) processCommandAndResetClient calls processCommand; I/O threads only queue the client for the main thread. 4) processCommand looks the command up and checks arity, auth, ACL, cluster slot, memory/eviction, replica read-only state and so on; on failure it replies with an error. Inside MULTI the command is queued instead. 5) call() runs cmd->proc, times it, and propagates dirty writes to the AOF and replicas. 6) The handler addReply's into the output buffer. 7) beforeSleep flushes the AOF, then writes the pending replies.",
+        "B": "1) Bytes arrive on the socket, and readQueryFromClient reads them, possibly on an I/O thread. 2) processInputBuffer parses an inline or multibulk (*) request into argv. 3) processCommand looks up the command in the command table and checks arity, authentication, ACL (-NOPERM), cluster slot ownership (redirect) and maxmemory (running eviction). 4) Inside MULTI the command is queued and the client gets QUEUED. Otherwise call() runs the command's C function, for example getCommand. 5) The reply is appended to the client output buffer with addReply. 6) If data changed (server.dirty), the write is propagated to the AOF buffer and replicas. 7) beforeSleep flushes the AOF, then handleClientsWithPendingWrites sends the replies.",
+        "C": "1. Bytes arrive and readQueryFromClient reads them (or I/O threads read them). 2. processInputBuffer parses them as multibulk (*) or inline into argv. 3. processCommand looks up the command and checks arity, authentication, ACL (-NOPERM), cluster slot ownership (redirect) and maxmemory (eviction first). 4. Inside MULTI the command is queued; otherwise call() runs the command's C function. 5. addReply appends to the client's output buffer. 6. If data changed, the write is propagated to the AOF buffer and to replicas. 7. beforeSleep flushes the AOF, then handleClientsWithPendingWrites sends the replies.",
+        "D": "The event loop (aeMain) wakes on socket readiness. readQueryFromClient reads the data, and processInputBuffer parses RESP into argv (on I/O threads if io-threads > 1). processCommand then runs module command filters, looks up the command and checks arity, checks auth and transaction restrictions, checks ACLs, checks for cluster redirection, runs eviction and the OOM check, and checks replicas, read-only, loading and busy-script state. It then queues the command under MULTI or runs call(). call() executes cmd->proc on the main thread, times it for slowlog and latency, and propagates writes through alsoPropagate to the AOF and replicas atomically. beforeSleep flushes the replies.",
+        "E": "1) readQueryFromClient reads socket bytes into the client's query buffer. 2) processInputBuffer parses the input (multibulk if it starts with *, otherwise inline) into arguments. 3) On the main thread, processCommandAndResetClient calls processCommand; I/O threads only queue the client for the main thread. 4) processCommand looks up the command and checks arity, auth, ACL, cluster slot, memory and replica read-only state, replying with an error if any check fails. Inside MULTI it queues the command instead. 5) call runs c->cmd->proc, times it and propagates writes. 6) addReply queues the reply; beforeSleep flushes the AOF and then writes the replies.",
+        "F": "1. readQueryFromClient reads socket data into the query buffer, possibly on I/O threads.\n2. processInputBuffer parses inline or RESP multibulk input into argv.\n3. processCommandAndResetClient calls processCommand.\n4. processCommand runs module command filters, then looks up the command (lookupCommand, or reuses lastcmd).\n5. It checks name and arity, ACL/auth, cluster redirection, maxmemory (it may call performEvictions or reject), persistence and replica write restrictions, and MULTI queueing/blocking.\n6. call() invokes c->cmd->proc(c) and records stats/latency.\n7. The writes are propagated to AOF and replicas (also_propagate → propagateNow).\n8. Replies are buffered by addReply and written by handleClientsWithPendingWrites/beforeSleep."
+      }
+    },
+    {
+      "id": "command-table",
+      "question": "Where does the server's command table come from?",
+      "facts": [
+        {
+          "id": "json-source",
+          "text": "Each command is described by a JSON file under src/commands/ (arguments, group, flags, key specs)."
+        },
+        {
+          "id": "generated",
+          "text": "utils/generate-command-code.py turns those JSON files into the commands .def file that commands.c includes; the Makefile regenerates it only when Python is available and inputs changed."
+        }
+      ],
+      "answers": {
+        "A": "Each command is described in a JSON file under src/commands/ (arity, function, flags, ACL categories, key specs). utils/generate-command-code.py, run by a src/Makefile rule, turns these files into the checked-in C table commands.def, which commands.c includes. At startup populateCommandTable loads that table into the server.commands dictionary, plus orig_commands so names survive rename-command. Modules add commands at runtime with RedisModule_CreateCommand. CI checks that commands.def matches the JSON.",
+        "B": "Each command is described by a JSON file under src/commands, such as get.json. The file gives arity, flags, ACL categories, key specs, reply schema and the C function name. utils/generate-command-code.py turns these files into the C table src/commands.def through a Makefile rule, and the server builds its command table from that. CI fails if commands.def is out of date. Modules add commands at runtime with RedisModule_CreateCommand.",
+        "C": "From per-command JSON files under src/commands (e.g. get.json), which declare arity, flags, ACL categories, key specs, the C function and the reply schema. During make, utils/generate-command-code.py turns them into the C table commands.def. CI fails if commands.def is out of date.",
+        "D": "Each command has a JSON spec in src/commands/<name>.json. utils/generate-command-code.py generates commands.def (or commands_with_reply_schema.def) from these specs. src/commands.c includes the generated file through the MAKE_CMD macro, and at startup populateCommandTable() builds the command dict from that generated table.",
+        "E": "Each command is described in a JSON file under src/commands/ (arity, function, flags, ACL categories, key specs). utils/generate-command-code.py, run by a src/Makefile rule, generates the checked-in C table commands.def from these files, and CI checks that it is up to date. At startup, populateCommandTable loads commands.def into a dictionary. A second dictionary, orig_commands, keeps the original names despite rename-command. Modules add commands with RedisModule_CreateCommand.",
+        "F": "Each command is declared in a JSON file under src/commands/ (e.g. get.json), giving its arguments, flags, key specs, ACL categories, history, and reply schema. utils/generate-command-code.py turns these into src/commands.def (a Makefile rule regenerates it when the JSON changes). commands.def is included by src/commands.c to define redisCommandTable. At startup, populateCommandTable() in server.c walks redisCommandTable and populates the server's command dictionaries (including subcommands)."
+      }
+    },
+    {
+      "id": "eviction-mechanism",
+      "question": "How does Redis choose a key to evict when maxmemory is reached, step by step?",
+      "facts": [
+        {
+          "id": "sample",
+          "text": "It samples a small number of keys (maxmemory-samples, default 5) rather than tracking exact LRU order."
+        },
+        {
+          "id": "pool",
+          "text": "Sampled keys enter a fixed-size pool (EVPOOL_SIZE 16) of the best candidates if better than an existing entry, and the best pool entry is evicted."
+        },
+        {
+          "id": "refill",
+          "text": "Pool entries may refer to deleted keys; if none of them exist the pool is repopulated."
+        },
+        {
+          "id": "noeviction-default",
+          "text": "The default policy is noeviction, which returns errors on writes that need more memory."
+        }
+      ],
+      "answers": {
+        "A": "Before a command runs, processCommand calls performEvictions. If memory is over maxmemory, it computes how much to free; under noeviction it fails, and DENYOOM commands get an OOM error. For LRU/LFU/LRM/volatile-ttl policies, it loops over all databases (all keys, or only keys with an expire). evictionPoolPopulate samples maxmemory-samples keys (default 5), scores each by idle time, 255 minus the LFU counter, or TTL, and inserts it into a 16-entry pool sorted by score. The best-scored entry still present is chosen. Random policies pick a random key, round-robin across DBs. The key is deleted and a DEL is propagated. This repeats until enough is freed, within a time limit; after that a timer keeps evicting.",
+        "B": "Before running a command, processCommand calls performEvictions when maxmemory is set. If memory is over the limit and the policy is not noeviction, Redis samples keys (maxmemory-samples) from the policy's key set: all keys, or only keys with an expiry. Each sample is scored by idle time (LRU), low frequency (LFU), time since last modification (LRM), or nearest TTL. Candidates go into a pool of 16 (EVPOOL_SIZE), kept sorted, and the best one is evicted. Random policies pick any key. This repeats until memory is under the limit. If nothing can be freed, commands that grow memory are rejected.",
+        "C": "If maxmemory is set, processCommand calls performEvictions before running a command. Under the configured maxmemory-policy (LRU, LFU, LRM, random or TTL, over all keys or only volatile keys), evict.c samples candidate keys into a small pool of EVPOOL_SIZE=16 instead of tracking them exactly. It then removes the best candidates. Eviction is therefore approximate. With the default noeviction policy, or when nothing can be freed, commands that grow memory are rejected.",
+        "D": "not stated",
+        "E": "Partly stated. Before running a command, processCommand calls performEvictions in src/evict.c. That function frees keys according to maxmemory-policy (LRU, LFU, LRM, random or volatile-ttl, over all keys or only keys with an expiry; the default is noeviction). LRU/LFU/LRM/TTL use approximated randomized algorithms, based on the 24-bit lru field of each object. Eviction is time-bounded: it aims to improve memory, and a timer keeps evicting until the limit is met. If not enough memory can be freed, DENYOOM commands are rejected. The detailed sampling steps are not stated.",
+        "F": "1. performEvictions checks that eviction is safe and computes how much memory must be freed (getMaxmemoryState). If the policy is noeviction, it fails.\n2. For LRU/LFU/LRM/volatile-ttl, it samples keys from every DB (all keys, or only keys with an expire for volatile-* policies). Each round takes roughly maxmemory-samples keys (default 5) via evictionPoolPopulate into a 16-entry pool sorted by idle score.\n3. It takes the best (rightmost) pool entry that still exists, skipping ghosts.\n4. For the random policies, it picks a random key, rotating across DBs.\n5. It deletes the key and propagates DEL (deleteEvictedKeyAndPropagate), then repeats until enough memory is freed or the time limit (maxmemory-eviction-tenacity) is hit, after which it continues in a timer proc."
+      }
+    },
+    {
+      "id": "persistence-modes",
+      "question": "How does persistence work and how do RDB and AOF relate?",
+      "facts": [
+        {
+          "id": "rdb-snapshots",
+          "text": "RDB snapshots are written in the background at configured save points (by default 3600s/1, 300s/100, 60s/10000 changes)."
+        },
+        {
+          "id": "aof-log",
+          "text": "AOF logs write commands to a set of base and incremental files tracked by a manifest, with fsync defaulting to everysec."
+        },
+        {
+          "id": "aof-wins",
+          "text": "Both can be enabled; at startup the AOF is loaded because it has the better durability."
+        }
+      ],
+      "answers": {
+        "A": "There are two mechanisms, which can run together. RDB: point-in-time binary snapshots written by a forked child (rdbSaveBackground → rdbSave), with a header, databases, EOF opcode and CRC64 checksum; on by default, with save points 3600/1, 300/100, 60/10000. AOF: every write command is appended to aof_buf by feedAppendOnlyFile, written in beforeSleep and fsynced per appendfsync (default everysec, in a background thread). It is kept as a base file, incremental files and a manifest in appendonlydir, and rewritten by a forked child. AOF is off by default. At startup the AOF is loaded if enabled, otherwise the RDB. RDB can lose minutes of writes; AOF is more durable.",
+        "B": "Data lives in memory, and disk is only for recovery. RDB is a point-in-time binary snapshot written by a forked child using copy-on-write. By default a snapshot is saved after 3600s/1 change, 300s/100 changes or 60s/10000 changes. AOF logs every write: it is appended to a buffer, flushed in beforeSleep, and fsynced according to appendfsync (always, everysec by default, or no). AOF is off by default. Since Redis 7 the AOF is a base file plus incremental files plus a manifest, and a rewrite forks a child to produce a new base. You can use one, both or neither. On restart Redis loads the AOF if enabled, otherwise the RDB.",
+        "C": "Data lives in memory, and disk is only for recovery. RDB writes point-in-time snapshots: a forked child shares memory copy-on-write and serializes everything. By default this happens after 3600s/1 change, 300s/100 changes or 60s/10000 changes. AOF logs every write: propagated writes go into a buffer that beforeSleep flushes, with appendfsync set to always, everysec (the default) or no. AOF is off by default. Since Redis 7 it is a base file plus incremental logs and a manifest, and a rewrite forks a child to produce a new base. You can use both, either or neither. On restart Redis loads the AOF if it is enabled, otherwise the RDB.",
+        "D": "RDB takes fork-based snapshots: a forked child (rdbSave) serializes a copy-on-write snapshot. AOF logs the propagated write-command stream, which can be replayed to rebuild the dataset. It supports multi-part AOF, fsync policies such as everysec, and background rewrites in a forked child (rewriteAppendOnlyFileBackground). The bio threads handle AOF fsync. There are also BACKUP START/SEAL/CLEANUP and preload-file restore. AOF is off by default (appendonly no). With everysec, about one second of writes can be lost.",
+        "E": "There are two mechanisms, and they can run together. RDB: rdbSaveBackground forks a child that writes a point-in-time snapshot (header, databases, EOF opcode, CRC64 checksum). By default the server saves after 3600s/1 change, 300s/100 changes or 60s/10000 changes. AOF (off by default): feedAppendOnlyFile appends each write to aof_buf, beforeSleep flushes it, and fsync runs everysec in a background thread. The AOF consists of base, incremental and manifest files in appendonlydir, and a forked child rewrites it. At startup the server loads the AOF if it is enabled, otherwise the RDB. The AOF gives much better durability.",
+        "F": "RDB snapshots the dataset asynchronously at configured save points, using a forked child; you can lose minutes of writes. AOF logs every write command, and its fsync policy is always, everysec (default; about 1s of loss), or no. Since Redis 7, AOF is a set of files: a base file (RDB or AOF format), incremental AOF files, and a manifest. Rewrites create a new base. Both can be enabled together. When AOF is enabled, startup loads the AOF because it has better durability. Switching appendonly in the config of an existing database needs a live CONFIG SET conversion to avoid data loss."
+      }
+    },
+    {
+      "id": "cluster-sharding",
+      "question": "How does Redis Cluster decide which node holds a key?",
+      "facts": [
+        {
+          "id": "slots",
+          "text": "The key space is divided into 16384 hash slots; a key's slot is CRC16 of the key masked to 14 bits."
+        },
+        {
+          "id": "hash-tags",
+          "text": "If the key contains a non-empty {...} tag, only the text between the braces is hashed, letting related keys share a slot."
+        },
+        {
+          "id": "why-two-levels",
+          "text": "Multi-key operations are only supported where keys co-locate, because the design refuses to fake transparent distribution of multi-key commands."
+        }
+      ],
+      "answers": {
+        "A": "The keyspace is split into 16384 hash slots. keyHashSlot computes CRC16(key) & 0x3FFF. If the key contains a non-empty {...} hash tag, only the text between the first { and the following } is hashed, so related keys can share a slot. Each node serves a set of slots. processCommand asks getNodeByQuery which node owns the command's keys, and if it is another node, it replies with -MOVED or -ASK through clusterRedirectClient. Keys in different slots give a CROSSSLOT error.",
+        "B": "Each key maps to one of 16384 hash slots: CRC16 of the key modulo 16384, computed by keyHashSlot in src/cluster.h. If the key contains a non-empty {...} hash tag, only the part inside the first braces is hashed, so related keys can share a slot. Each node owns a set of slots. If a client sends a key whose slot this node does not own, clusterRedirectClient replies MOVED or ASK (or CROSSSLOT for multi-key commands spanning slots).",
+        "C": "Keys are split across 16384 hash slots. keyHashSlot computes a key's slot with CRC16. If the key contains braces {…}, only the part inside is hashed (a hash tag). A node serves the slots it owns. If a client sends a command for a key in another node's slot, clusterRedirectClient replies MOVED or ASK. Multi-key commands spanning slots get CROSSSLOT.",
+        "D": "Redis Cluster divides the keyspace into 16384 hash slots, and each key belongs to a slot owned by a node. processCommand checks for redirection with getNodeByQuery. Multi-key operations require all keys to hash to the same slot. The exact key-to-slot hashing is not described.",
+        "E": "The keyspace is split into 16384 hash slots. keyHashSlot computes CRC16 of the key modulo 16384 (& 0x3FFF). If the key has a non-empty {...} section, only that part is hashed, so related keys can share a slot. Each node serves some slots. processCommand uses getNodeByQuery and, if another node owns the slot, redirects with -MOVED or -ASK. Commands whose keys span slots get CROSSSLOT. How nodes agree on slot ownership is not traced.",
+        "F": "There are 16384 hash slots. keyHashSlot computes CRC16 of the key and keeps the low 14 bits (& 0x3FFF). If the key contains a '{' followed later by a '}' with at least one character between them, only that substring (the hash tag) is hashed, so related keys land in the same slot. Each node owns a set of slots, and a client that sends a command to the wrong node is redirected (MOVED/ASK)."
+      }
+    },
+    {
+      "id": "why-single-thread",
+      "question": "Why is the Redis core mostly single-threaded, and where are threads used anyway?",
+      "facts": [
+        {
+          "id": "simplicity",
+          "text": "The maintainers hold that threading is not a silver bullet; a single-threaded core is simpler, and scaling comes from many shared-nothing instances combined by Cluster."
+        },
+        {
+          "id": "side-threads",
+          "text": "Threads are still used for side work such as lazy freeing (UNLINK) and slow I/O, and optional io-threads handle socket reads, writes and protocol parsing."
+        }
+      ],
+      "answers": {
+        "A": "The manifesto prefers an efficient, mostly single-threaded core over a threaded one. It is simpler and keeps the code understandable, and the shared-nothing approach (more instances, Cluster) is optimal on NUMA. Commands never run off the main thread. Threads are still used for: optional I/O threads that read, parse and write client sockets (off by default, io-threads 1); background bio threads that close files, fsync the AOF and lazily free large values. Forked child processes write RDB snapshots and rewrite the AOF.",
+        "B": "The manifesto believes in an efficient, mostly single-threaded core rather than a threaded one: threading is not a silver bullet. A single thread keeps command code simple and predictable. Scaling comes from shared-nothing instances joined by Cluster, which also suits NUMA. Threads are still used for optional I/O threads (socket reads, writes and parsing), bio background threads (AOF fsync, close and lazy freeing), and vector-set VSIM searches (HNSW, up to 32 threads). Forked children handle RDB saves and AOF rewrites.",
+        "C": "The manifesto prefers an efficient, mostly single-threaded core over threading, which it doesn't see as a silver bullet. Scaling comes from many shared-nothing instances joined by Cluster, which is simpler and suits NUMA machines. Memory-resident data keeps operations fast. Threads are still used for: optional I/O threads (socket reads, writes and parsing), bio background threads (fsync, close, lazy freeing), forked children for RDB saves and AOF rewrites, and background threads for vector-set VSIM searches (capped at 32).",
+        "D": "Running commands on one thread (MANIFESTO point 7) makes every command, transaction and script atomic without locks. That keeps the code simple and fast, makes execution deterministic so replication and AOF are replays, and lets fork snapshots rely on copy-on-write. Scaling comes from sharding. Threads are still used for: I/O threads (reads, parsing and writes when io-threads > 1); bio threads (closing files, AOF fsync, lazy free); and forked children for RDB saves and AOF rewrites. Commands always execute on the main thread.",
+        "E": "The manifesto prefers an efficient, mostly single-threaded core and a shared-nothing approach (many instances) because it is much simpler, optimal on NUMA systems, and keeps the code understandable. Threads are used for slow side work anyway: optional I/O threads read, parse and write client sockets (off by default, io-threads 1). Background bio threads close files, run AOF fsync and lazily free values. Forked child processes write RDB snapshots and rewrite the AOF. Commands never run off the main thread.",
+        "F": "Threading is not seen as a silver bullet. An efficient, mostly single-threaded core is simpler, avoids complexity, and works well in NUMA systems. You scale out with multiple shared-nothing instances (Cluster), which also keeps each instance's data small enough for the persist-by-fork approach. Threads are still used for background work: lazy freeing (UNLINK, async flush), bio for slow I/O such as fsync and close, and optional io-threads for socket reads, writes, and protocol parsing. Forked children handle RDB/AOF rewrites."
+      }
+    },
+    {
+      "id": "new-data-type",
+      "question": "What has to change to add a new core object type?",
+      "facts": [
+        {
+          "id": "many-files",
+          "text": "It touches many places: rdb.c save/load (maybe RDB_VERSION), aof.c rewrite, db.c, debug.c, defrag.c, module.c, object.c and the fuzz test helper."
+        },
+        {
+          "id": "new-group",
+          "text": "A new command group also needs updates to command-docs.json, generate-command-code.py, acl.c categories and the redisCommandGroup enum in server.h."
+        }
+      ],
+      "answers": {
+        "A": "Add an OBJ_* type code in src/server.h, and OBJ_ENCODING_* constants in src/object.h if new encodings are needed. Then work through the checklist in server.h: RDB save/load in rdb.c (and rdb.h type opcodes), AOF rewrite in aof.c, type naming and copy in db.c, digest in debug.c, defragmentation, the module API, object create/free and lifecycle in object.c, and the fuzz-traffic test helper. Add the commands: JSON files under src/commands/ plus handlers, and regenerate commands.def. Add tests.",
+        "B": "Add an OBJ_* type constant (and any encodings) in src/server.h and src/object.h. Write a t_<type>.c implementing the commands, and add it to REDIS_SERVER_OBJ in src/Makefile. Add a JSON spec per command in src/commands and regenerate commands.def. Teach object creation and freeing in object.c, and teach RDB save/load (rdb.c/rdb.h, with a new RDB type and possibly a bump to RDB_VERSION) and AOF rewrite (aof.c) to handle it. Add Tcl tests under tests/unit/type.",
+        "C": "not stated",
+        "D": "Following the t_array.c plus sparsearray.c example: add type and encoding constants in server.h and object.h and update object.c. Add a t_<type>.c command file and the command JSON specs (then regenerate commands.def). Update rdb.c (RDB type and load validation), the AOF rewrite in aof.c, defrag.c, db.c (COPY and other key-level operations), and redis-check-rdb.c. Add tests.",
+        "E": "Add an OBJ_* type code next to OBJ_ARRAY in src/server.h, and add OBJ_ENCODING_* constants in src/object.h if new encodings are needed. Then work through the checklist in server.h: RDB save/load in rdb.c, AOF rewrite in aof.c, naming and copy in db.c, digests in debug.c, defragmentation, the module API, object lifecycle in object.c, and the fuzz-traffic test helper.",
+        "F": "Add an OBJ_* constant in server.h and bump OBJ_TYPE_MAX. Then update:\n- rdb.c: save/load (bump RDB_VERSION if needed)\n- aof.c: rewrite\n- db.c: obj_type_name, copyCommand\n- debug.c: xorObjectDigest, serverLogObjectDebugInfo\n- defrag.c: defragKey\n- module.c: RM_KeyType, plus redismodule.h\n- object.c: create/free/dismiss/allocSize/length\n- tests/support/util.tcl: generate_fuzzy_traffic_on_key\nImplement the commands (a t_*.c file plus src/commands/*.json). For a new command group, also update command-docs.json, generate-command-code.py (GROUPS), acl.c categories, the redisCommandGroup enum, and keyspace-notification types if needed."
+      }
+    },
+    {
+      "id": "dict-resize-during-fork",
+      "question": "Why does the hash table sometimes avoid resizing, and when does it resize anyway?",
+      "facts": [
+        {
+          "id": "cow",
+          "text": "Resizing/rehashing is avoided while a child process is saving, to limit copy-on-write memory growth."
+        },
+        {
+          "id": "forced-ratio",
+          "text": "It still expands if elements/buckets reach the force ratio of 4, or shrinks below 1/32 fill."
+        }
+      ],
+      "answers": {
+        "A": "Resizing a hash table copies many memory pages, which breaks copy-on-write while a fork child (RDB save or AOF rewrite) is running. So updateDictResizePolicy sets DICT_RESIZE_AVOID while a child process is active, and DICT_RESIZE_FORBID inside the child itself. Under AVOID, a table still resizes or rehashes when it grows too full: the element-to-bucket ratio reaches dict_force_resize_ratio (4). It also shrinks when it becomes very sparse, at 1/32 fill (HASHTABLE_MIN_FILL × 4).",
+        "B": "While a child process (an RDB save or AOF rewrite) is running, Redis sets resizing to DICT_RESIZE_AVOID. With copy-on-write, rehashing would move a lot of memory and copy pages. Even then it still resizes when the table is too full or too empty. It expands when the ratio of elements to buckets reaches dict_force_resize_ratio (4). It shrinks when the ratio falls to 1/(HASHTABLE_MIN_FILL*4), which is 1/32.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "not stated",
+        "F": "Redis uses copy-on-write with a forked child for saving, so while a child is running it sets the dict to DICT_RESIZE_AVOID. That avoids moving lots of memory, which would trigger CoW page copies. DICT_RESIZE_FORBID blocks resizing entirely. Under AVOID, a table still expands once elements/buckets >= dict_force_resize_ratio (4). It still shrinks once the fill ratio drops to <= 1/(HASHTABLE_MIN_FILL*4), i.e. 1/32. Rehash steps are skipped below those thresholds."
+      }
+    },
+    {
+      "id": "rehash-bounded",
+      "question": "How is incremental rehashing kept from blocking the server?",
+      "facts": [
+        {
+          "id": "bucket-steps",
+          "text": "Rehashing moves buckets in small steps, and each call visits at most N*10 empty buckets, so it may move no bucket at all in one call."
+        }
+      ],
+      "answers": {
+        "A": "Rehashing is incremental. dictRehash moves only N buckets per call, and visits at most N×10 empty buckets before returning, so its work is bounded. Normal dict operations each do a small rehash step. serverCron's active rehashing uses dictRehashMicroseconds, which rehashes in batches of 100 buckets until a time budget (e.g. 1 ms) runs out. Rehashing is paused while iterators are active (pauserehash).",
+        "B": "Rehashing is incremental. Ordinary dict operations each move a small step of buckets, and the number of empty buckets visited per step is bounded. When activerehashing is on, serverCron also rehashes the key and expiry tables in a time-boxed way through kvstoreIncrementallyRehash/dictRehashMicroseconds. That work is capped at INCREMENTAL_REHASHING_THRESHOLD_US (1000 µs, i.e. 1 ms) per call, so the main thread is never blocked for long.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "not stated",
+        "F": "Rehashing is incremental. dictRehash(d, n) moves at most n buckets per call and visits at most n*10 empty buckets before returning, so the work is bounded. Lookups and updates each perform a single rehash step. Background/cron rehashing uses dictRehashMicroseconds, which runs batches of 100 steps until a time budget (e.g. 1 ms) has elapsed. Rehashing is also paused while safe iterators are active."
+      }
+    },
+    {
+      "id": "replica-maxmemory",
+      "question": "How do replicas handle maxmemory by default, and what is the risk?",
+      "facts": [
+        {
+          "id": "ignore",
+          "text": "Replicas ignore maxmemory by default (since Redis 5); the master evicts and sends DELs to replicas."
+        },
+        {
+          "id": "overuse",
+          "text": "As a result a replica can use more memory than maxmemory, so it needs monitoring and headroom."
+        }
+      ],
+      "answers": {
+        "A": "By default (replica-ignore-maxmemory yes) a replica ignores its maxmemory setting and does not evict. Eviction is left to the master, which sends DEL commands so the two stay consistent. The risk: the replica can end up using more memory than maxmemory (larger buffers, data structures taking more memory), so it could hit a real out-of-memory condition. Replicas must be monitored and given enough memory. The default should be changed only if the replica is writable or needs a different limit, and all writes to it are idempotent.",
+        "B": "Since Redis 5, replicas ignore maxmemory by default (replica-ignore-maxmemory yes). Only the master evicts, and it sends DELs to replicas to keep them consistent. The risk is that a replica can use more memory than maxmemory, because some buffers are larger and data structures may take more space. A replica could hit a real out-of-memory condition before the master reaches its limit, so replicas must be monitored and given enough memory. Changing the setting is only safe for writable replicas with idempotent writes.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "not stated",
+        "F": "By default (replica-ignore-maxmemory yes, since Redis 5), replicas ignore maxmemory. Only the master evicts, and it sends DELs to the replicas, which keeps them consistent. The risk is that a replica does not evict, so it can use more memory than maxmemory (larger buffers, or data structures taking more space). It could hit a real out-of-memory condition before the master reaches its limit, so monitor replica memory."
+      }
+    },
+    {
+      "id": "lrm-policy",
+      "question": "How does the LRM eviction policy differ from LRU?",
+      "facts": [
+        {
+          "id": "write-only",
+          "text": "LRM (Least Recently Modified) updates its timestamp only on writes, while LRU updates on reads and writes, so LRM evicts keys not updated recently however often they are read."
+        }
+      ],
+      "answers": {
+        "A": "LRM (Least Recently Modified; volatile-lrm and allkeys-lrm) uses eviction logic similar to LRU, based on the object's timestamp. The difference is that only write operations (SET, INCR, etc.) update the timestamp, while LRU updates it on reads (GET) too. LRM therefore evicts keys that have not been updated recently, however often they are read. Like LRU it is approximated by random sampling.",
+        "B": "LRM means least recently modified. Its timestamp is updated only by writes, not by reads. LRU tracks the last access of any kind. So under LRM a key that is read often but rarely written can still be evicted, while LRU would keep it. Both are approximated by sampling.",
+        "C": "LRM evicts the least recently modified keys. Its timestamp is updated only by writes. LRU evicts the least recently used keys, so reads also count as use. Both are approximate and sampled, and can apply to all keys or only keys with an expiry.",
+        "D": "not stated",
+        "E": "LRM is least-recently-modified eviction: it picks keys by when they were last written, whereas LRU picks keys by when they were last accessed. Like LRU, it is implemented with an approximated randomized algorithm and comes in allkeys and volatile variants.",
+        "F": "LRM (Least Recently Modified; volatile-lrm and allkeys-lrm) uses similar approximated, sampling-based eviction based on access time. The difference is that LRM updates a key's timestamp only on write operations (SET, INCR, etc.), while LRU updates it on both reads and writes. LRM therefore evicts keys that haven't been updated recently, no matter how often they are read."
+      }
+    },
+    {
+      "id": "lazyfree-defaults",
+      "question": "Are server-initiated deletions (eviction, expiry, overwrites, full resync flush) blocking by default?",
+      "facts": [
+        {
+          "id": "blocking-default",
+          "text": "Yes; they free memory synchronously like DEL unless lazyfree-lazy-* / replica-lazy-flush options are enabled, and freeing a huge aggregate can block for seconds."
+        }
+      ],
+      "answers": {
+        "A": "Yes. lazyfree-lazy-eviction, lazyfree-lazy-expire, lazyfree-lazy-server-del and replica-lazy-flush all default to no, so these deletions free memory synchronously, blocking the main thread. lazyfree-lazy-user-del and lazyfree-lazy-user-flush also default to no.",
+        "B": "Yes. By default all of them delete in a blocking way, as DEL does: lazyfree-lazy-eviction, lazyfree-lazy-expire, lazyfree-lazy-server-del and replica-lazy-flush are all no. Each can be set to yes to free memory in the background, as UNLINK does.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "not stated",
+        "F": "Yes. By default, eviction, expiry, server-side deletes from overwrites or side effects, and the replica full-resync flush all delete objects in a blocking way, like DEL. The relevant settings all default to no: lazyfree-lazy-eviction, lazyfree-lazy-expire, lazyfree-lazy-server-del, and replica-lazy-flush. Set any of them to yes to free memory in the background, as UNLINK does."
+      }
+    },
+    {
+      "id": "aof-rewrite-fsync",
+      "question": "What durability cost does no-appendfsync-on-rewrite yes carry?",
+      "facts": [
+        {
+          "id": "like-no",
+          "text": "While a BGSAVE/BGREWRITEAOF child runs, durability drops to appendfsync no, and up to about 30 seconds of log can be lost with default Linux settings."
+        }
+      ],
+      "answers": {
+        "A": "With yes, the main process skips fsync() while a BGSAVE or BGREWRITEAOF child is running. During that time durability is the same as appendfsync no: in the worst case, with default Linux settings, up to 30 seconds of log can be lost. It is meant only to fix latency problems; the default no is the safest for durability.",
+        "B": "With it set to yes, fsync is not called in the main process while a BGSAVE or BGREWRITEAOF is in progress. During that time durability drops to that of appendfsync no, so up to 30 seconds of the log could be lost in the worst case with default Linux settings. The default is no, the safest choice for durability. Use yes only for latency problems.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "not stated",
+        "F": "With no-appendfsync-on-rewrite yes, the main process does not call fsync while a BGSAVE or BGREWRITEAOF child is running. During that time durability is the same as appendfsync no, so with default Linux settings you can lose up to about 30 seconds of log in the worst case. It is meant to reduce latency; the default no is the safest choice for durability."
+      }
+    },
+    {
+      "id": "cluster-bus-auth",
+      "question": "Is the cluster bus authenticated by default?",
+      "facts": [
+        {
+          "id": "no-auth",
+          "text": "No; any host reaching the bus port can join via MEET and have its gossip trusted, and only tls-cluster authenticates the bus."
+        },
+        {
+          "id": "protected-mode-option",
+          "text": "Without tls-cluster a node only logs a warning; cluster-bus-port-protected-mode yes (default no) makes it refuse to start."
+        }
+      ],
+      "answers": {
+        "A": "No. The cluster bus protocol has no authentication of its own unless tls-cluster is enabled, so any host that can reach the bus port could join the cluster. Since 8.10.2 a node warns at startup when its bus port is unauthenticated. The new cluster-bus-port-protected-mode option (default no) can be set to yes so that the node refuses to start unless tls-cluster authenticates the bus.",
+        "B": "No. The cluster bus has no authentication of its own unless tls-cluster is enabled. Since 8.10.2 a node warns at startup. The new cluster-bus-port-protected-mode option, default no, can make it refuse to start without tls-cluster.",
+        "C": "No. The cluster bus has no authentication of its own unless tls-cluster is enabled. Since 8.10.2 a node warns about this at startup. The new cluster-bus-port-protected-mode option can make the node refuse to start without tls-cluster, but it defaults to no, for an unstated reason.",
+        "D": "No. The cluster bus has no authentication of its own. Any host that can reach the bus port can join the cluster unless tls-cluster is enabled.",
+        "E": "No. The cluster bus between nodes has no authentication of its own unless tls-cluster is enabled. Release 8.10.2 added a startup warning and the cluster-bus-port-protected-mode option.",
+        "F": "No. The cluster bus port has no authentication of its own, so any host that can reach it can speak the cluster protocol, and a MEET adds it as a trusted node. It is authenticated only with tls-cluster yes, which requires peer certificates signed by the CA. By default an unauthenticated bus only produces a startup warning; cluster-bus-port-protected-mode (default no) turns that into a refusal to start."
+      }
+    },
+    {
+      "id": "tls-peer-name",
+      "question": "What does Redis TLS verify about a peer certificate by default, and when is that unsafe?",
+      "facts": [
+        {
+          "id": "ca-only",
+          "text": "By default it checks only that the certificate chains to the trusted CA and is not expired, not that it belongs to the specific peer."
+        },
+        {
+          "id": "shared-ca",
+          "text": "With a shared or public CA this allows impersonation, so tls-expected-peer-name (opt-in) should require a cluster-identity SAN on both server and client certificates."
+        }
+      ],
+      "answers": {
+        "A": "By default Redis checks only that the peer certificate chains to the trusted CA (tls-ca-cert-file/dir) and is not expired; it does not check that the certificate belongs to the intended peer. That is safe only with a dedicated per-cluster CA. With a shared, organizational or public CA, anyone holding a certificate from that CA can impersonate a master or peer: capture replication AUTH credentials, or forge cluster-bus messages such as FAIL. The opt-in tls-expected-peer-name adds a SAN check (CN as fallback).",
+        "B": "By default Redis checks only that the peer certificate chains to the trusted CA and has not expired. It does not check that the certificate belongs to the peer actually contacted. That is safe only with a dedicated per-cluster CA. It is unsafe under a shared CA, where any certificate from that CA would be accepted. There you should set tls-expected-peer-name, which is opt-in and unset by default, so peers must carry the configured name.",
+        "C": "By default Redis checks only that the peer certificate chains to a trusted CA and has not expired. It does not check that the certificate belongs to the peer it contacted. That is safe only with a dedicated per-cluster CA. Under a shared CA it is unsafe, because any certificate from that CA would be accepted. tls-expected-peer-name (opt-in, unset by default) requires a configured name.",
+        "D": "By default it checks only that the peer certificate chains to the trusted CA, not that the certificate belongs to that particular peer. This is unsafe when a CA is shared, because any certificate from that CA would be accepted. In that case you must set tls-expected-peer-name.",
+        "E": "By default it checks only that the peer certificate chains to the trusted CA and has not expired; the name is not checked. That is safe only with a dedicated per-cluster CA. With a shared CA, any certificate it signed would be accepted. The opt-in tls-expected-peer-name adds a check of the peer's name.",
+        "F": "By default, Redis checks only that the peer certificate chains to the trusted CA (tls-ca-cert-file/dir). It does not check that the certificate belongs to the specific peer, because tls-expected-peer-name is unset by default. That is safe with a dedicated per-cluster CA. It is unsafe with a shared, organizational, or public CA, because any holder of a certificate from that CA could impersonate a master or peer for replication, the cluster bus, or MIGRATE. Setting tls-expected-peer-name requires a matching SAN (or the CN as a fallback)."
+      }
+    },
+    {
+      "id": "thp-disable",
+      "question": "Why does Redis try to disable Transparent Huge Pages for its process?",
+      "facts": [
+        {
+          "id": "fork-latency",
+          "text": "When the kernel setting is 'always', disable-thp yes turns THP off for the Redis process to avoid latency problems with fork(2) and copy-on-write."
+        }
+      ],
+      "answers": {
+        "A": "To avoid latency problems with fork(2) and copy-on-write. When the kernel's Transparent Huge Pages setting is 'always', Redis (disable-thp yes) tries to disable THP for its own process. If the kernel setting is 'madvise' or 'never', the option has no effect.",
+        "B": "When the kernel's Transparent Huge Pages setting is \"always\", Redis tries to disable THP for its own process (disable-thp yes, the default) to avoid latency problems with fork(2) and copy-on-write. With huge pages, each write after a fork copies much larger pages. If the kernel setting is madvise or never, the option has no effect.",
+        "C": "not stated",
+        "D": "not stated",
+        "E": "To avoid latency problems with fork. Background saves and AOF rewrites fork a child, and transparent huge pages make that fork's copy-on-write costly in latency and memory.",
+        "F": "When the kernel's Transparent Huge Pages setting is \"always\", THP causes latency problems with fork(2) and copy-on-write, which Redis relies on for persistence. With disable-thp yes (the default), Redis disables THP for its own process only. If the system setting is madvise or never, this has no effect."
+      }
+    },
+    {
+      "id": "lto-bootstrap",
+      "question": "Does make bootstrap install everything needed for the default build?",
+      "facts": [
+        {
+          "id": "lto-gap",
+          "text": "No; the default build is LTO=1, which needs Clang + lld matching Rust's LLVM version that bootstrap does not install, so use LTO=0 for a bootstrap-provisioned build."
+        }
+      ],
+      "answers": {
+        "A": "No. make bootstrap provisions dependencies for a non-LTO build, but the default build is now LTO=1. That needs a tightly matched Clang + lld toolchain (at the LLVM version Rust was built with), which bootstrap does not install. Install those manually, or build with make build LTO=0. Also, bootstrap will not downgrade a pre-installed CMake 4.x.",
+        "B": "No. make bootstrap provides the dependencies for a non-LTO build. The default build is now LTO=1, which needs a tightly matched Clang + lld toolchain at the LLVM version Rust was built with, and bootstrap does not install it. Install those LTO dependencies manually, or build with `make build LTO=0`. Bootstrap also will not downgrade an installed CMake 4.x.",
+        "C": "Not necessarily. make bootstrap installs system packages and may override existing tools, but it does not downgrade an installed CMake. CMake 4 fails for the modules. The README recommends the Docker build environment instead.",
+        "D": "No. The default LTO build needs a toolchain that make bootstrap does not install.",
+        "E": "not stated",
+        "F": "No. make bootstrap installs the dependencies for a non-LTO build. The default build is now LTO=1, which needs a tightly matched Clang and lld at the LLVM version Rust was built with, and bootstrap does not install those. Install them manually, or build with LTO=0. Bootstrap also won't downgrade an existing CMake 4.x."
+      }
+    },
+    {
+      "id": "cmake-version",
+      "question": "Which CMake versions can build the bundled modules?",
+      "facts": [
+        {
+          "id": "range",
+          "text": "Only CMake 3.25 to 3.31.6; CMake 4.x fails, and make bootstrap will not downgrade an existing 4.x."
+        }
+      ],
+      "answers": {
+        "A": "CMake 3.25 through 3.31.6 inclusive. CMake 4.x is not supported and the build fails with it; pin a supported version, e.g. pip3 install 'cmake==3.31.6'.",
+        "B": "CMake 3.25 up to and including 3.31.6. CMake 4.x is not supported and the build fails with it. Pin a supported version, for example pip3 install 'cmake==3.31.6'.",
+        "C": "CMake 3.25 through 3.31.6. CMake 4 fails.",
+        "D": "CMake 3.25 through 3.31.6. CMake 4.x is not supported.",
+        "E": "CMake 3.25 to 3.31.6. CMake 4.x is not supported, and make bootstrap will not downgrade it.",
+        "F": "CMake 3.25 through 3.31.6 (3.25 ≤ CMake ≤ 3.31.6). CMake 4.x is not supported and the build fails with it. Where 4.x is the default, pin a supported version, e.g. pip3 install 'cmake==3.31.6'."
+      }
+    },
+    {
+      "id": "make-test-colon",
+      "question": "Why can't you pass a module test name like file:test positionally to make test?",
+      "facts": [
+        {
+          "id": "colon",
+          "text": "GNU Make reserves ':' for rule syntax, so such names must be passed as TEST=<name>; quoting does not help."
+        }
+      ],
+      "answers": {
+        "A": "GNU Make cannot have explicit target names containing ':', because the colon is reserved for rule syntax, so make test <module> file:test fails at parse time. Shell quoting does not help. Pass the name as a variable instead: make test <module> TEST=file:test.",
+        "B": "GNU Make cannot have explicit target names containing ':', because the colon is reserved for rule syntax. A positional file:test argument is treated as a target and fails at parse time, and shell quoting does not help. Pass it as a variable instead: make test <module> TEST=file:test.",
+        "C": "not stated",
+        "D": "Test names containing ':' must be passed as TEST=... (make test <module> TEST=...) rather than positionally. The underlying reason is not stated.",
+        "E": "not stated",
+        "F": "GNU Make cannot have explicit target names containing ':' because the colon is reserved for rule syntax. A positional `file:test` argument is parsed as a goal and fails at parse time, and shell quoting doesn't help. Pass it as a variable instead: make test <module> TEST=file:test."
+      }
+    }
+  ]
+}

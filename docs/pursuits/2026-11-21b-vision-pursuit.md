@@ -1014,6 +1014,60 @@ fixture tests that include published losses. The command is
   plus the missing arms) can be started by an agent. No owner decision is
   open for this slice.
 
+## R1 slice 4: protocol version 3, and a judged Redis calibration (2026-12-06)
+
+Bead syzygy-5dhm.143. `docs/polaris-generation/BENCHMARK-v3.md` (frozen in
+`docs/evidence/syzygy-5dhm-143/protocol-freeze-v3.json`) repairs what slice
+3's calibration could not judge. The rule is
+`packages/polaris-dossier/src/benchmark-win-rule-v3.ts`, scored by
+`scripts/score_benchmark_v3.mjs`; the claim draw and tally are
+`scripts/benchmark_claim_sample_v3.py` and `scripts/benchmark_v3_tally.py`;
+every session ran through `scripts/benchmark_session.mjs`, which logs each
+turn's model, tokens and wall time.
+
+- [Observed] Order. Version 2 was frozen at `43c7e44e9` before any key. Its
+  one review (`docs/reviews/syzygy-5dhm-143/01-REVIEW-RAW.md`, verdict
+  REVISE) found the session runner left a copied agent credential readable
+  in a session's writable directory; a scan found no copy in any output.
+  Version 2 scored nothing. Version 3, with every repair, was frozen at
+  `d959c2677`; its key's digest was committed at `b39710b91` before any
+  version 3 reader, grader or checker ran.
+- [Observed] Arms on Redis at `498ecd0d`: two fresh launched dossier runs
+  (`run-47a6dba6`, 23 reader pages; `run-10114063`, 21 pages), one
+  `equal-reach` plain session (2 turns), a source reader, and the
+  artifact-alone and may-ask readers. No run asked for consent.
+- [Observed] The verdict under the frozen rule is **loss**, for both runs;
+  the weaker run is `run-47a6dba6`.
+  - Truth: loss for both. Claim errors 8 of 80 and 15 of 80 against the
+    plain arm's 0 of 80 (one-sided Fisher p 0.0033 and below 0.0001). No
+    claim was contradicted; every error is "not found".
+  - Comprehension with asking: loss for both (0.776 and 0.771 against the
+    source reader's 0.922, tolerance 0.9).
+  - Cost: loss for both (61.4M and 45.8M tokens against 3.23M, limit 10
+    times).
+  - Answer economy: loss for run 1 (50,365 tokens per correct answer against
+    38,172), pass for run 2 (37,962).
+  - Depth with asking: pass for both.
+- [Inferred] What the loss is made of. Most counted not-found claims are
+  statistics-table rows the checker says no tree can confirm (6 of 8; 9 of
+  15), and a few name paths the dossier's author could read but the
+  screened copy the checker read omits (1; 3). Both are protocol findings,
+  not proofs that the dossier is wrong, and neither changes the frozen
+  verdict.
+- [Inferred] Reported, not judged: from the artifact alone, the plain text
+  (2,788 words) answered comprehension at 0.807 and the dossier texts at
+  0.729 and 0.737; tasks 0.8 against 0.933 for both runs.
+- [Observed] The run limit `--token-budget 30000000` did not bound the
+  counted total (cache reads included), so the corpus pass budget in the
+  protocol is in a unit the runs do not keep to. This feeds
+  syzygy-5dhm.91.
+- The record, the key (published after scoring), every answer set, the
+  claim checks, the grades and the usage log are under
+  `docs/evidence/syzygy-5dhm-143/redis-calibration/`;
+  `calibration-result.json` lists the disclosures. Re-check the verdict with
+  `node scripts/score_benchmark_v3.mjs --subject <record-r1> <record-r2>
+  --check <subject.json>`.
+
 ## Known ledger and deviations
 
 - **No release gate.** The pursuit skill asks that filed work wait behind a gate the owner
