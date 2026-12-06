@@ -745,6 +745,13 @@ with a compact marker linking to it; earlier schemas keep their bytes once notes
 removed, and provider mode is unchanged.
 With the dossier computed-count basis version effective, Polaris has 41 requirements and 953 scenarios.
 
+[Dossier subsystem exploration amendment 2.102](openspec/changes/dossier-subsystem-exploration) is agent-adopted in A-417.
+Check divides the pinned tree into screened subsystems and ranks them by importing subsystems. A v31
+draft gives each subsystem a cited card or a deferral, check prints a coverage receipt, and a v31
+render publishes the subsystems page. See the
+[composition review disposition](docs/reviews/syzygy-fnry-10/R-SUBSYS-COMPOSE-2-DISPOSITION.md).
+With the dossier subsystem exploration version effective, Polaris has 41 requirements and 962 scenarios.
+
 
 **Implementation is in progress.**
 

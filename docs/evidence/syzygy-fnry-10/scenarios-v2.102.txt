@@ -1,0 +1,56 @@
+#### Scenario: A workspace monorepo is partitioned into its packages
+
+- **WHEN** a v31 draft is checked on a pinned tree holding a root `package.json`, `README.md` and `guide/intro.rst`, a `package.json` in each of `libs/core`, `libs/core/examples/demo`, `libs/cli` and `libs/web`, and the files `libs/core/src/index.ts`, `libs/cli/src/main.ts` and `libs/web/src/app.ts`
+- **THEN** the check record's `subsystemPartition` has basis `manifest` and four subsystems, in order: `subsystem-1` `.`, `subsystem-2` `libs/cli`, `subsystem-3` `libs/core` and `subsystem-4` `libs/web`, each of the last three with rules `["npm-package-manifest"]`
+- **AND** `libs/core/examples/demo` is no subsystem, its files belonging to `libs/core`, and `README.md`, `guide/intro.rst` and the root `package.json` belong to `.`
+- **AND** where the run's screen admits no file under `libs/web`, or a secret detector matches its path as a path or as text, `libs/web` names no subsystem in the record, the report or any page, `leftOut` is 1 and its files belong to `.`
+
+#### Scenario: A flat repository is one subsystem
+
+- **WHEN** a v31 draft is checked on a pinned tree holding `package.json`, `README.md`, `index.js` and `test.js`
+- **THEN** the partition has basis `whole` and one subsystem, `subsystem-1`, path `.`
+- **AND** a draft that cards or defers `subsystem-1` has no subsystem finding
+
+#### Scenario: Centrality ranks the fixture graph
+
+- **WHEN** the monorepo above is checked with an `importFacts` member whose listed edges run from the `package.json` of `libs/cli` to that of `libs/core`, from that of `libs/web` to that of `libs/core` and from that of `libs/web` to that of `libs/cli`
+- **THEN** the centralities are `libs/core` 2, `libs/cli` 1, `.` 0 and `libs/web` 0, and the ranks are `libs/core` 1, `libs/cli` 2, `.` 3 and `libs/web` 4
+- **AND** where the check record holds no `importFacts` member, or its `scanned` is 0, every centrality and rank is null and the ranking is `unknown`, never 0
+
+#### Scenario: Every subsystem needs a card or a deferral
+
+- **WHEN** a v31 draft on the monorepo above has `cards` naming `subsystem-1` and `subsystem-3` and `deferred` naming `subsystem-2`, `subsystem-3` and `subsystem-9`, in that order
+- **THEN** check reports `subsystem-duplicate` for the deferral of `subsystem-3`, `subsystem-unknown` for `subsystem-9` and `subsystem-uncovered` naming `subsystem-4` and `libs/web`
+- **AND** the check record's `subsystemCoverage` is `{"subsystems": 4, "carded": 2, "deferred": 1, "uncovered": 1}`
+
+#### Scenario: A deferral of a more central subsystem
+
+- **WHEN** a v31 draft on the ranked monorepo above cards `subsystem-1`, `subsystem-2` and `subsystem-4` and defers `subsystem-3`
+- **THEN** check reports `subsystem-deferral-order` naming `subsystem-3` (`libs/core`) and `subsystem-4` (`libs/web`), the carded subsystem of greatest rank number
+- **AND** where the ranking is `unknown` the same draft has no `subsystem-deferral-order` finding, and a draft that cards `subsystem-3` and also defers it has a `subsystem-duplicate` finding and no `subsystem-deferral-order` finding
+
+#### Scenario: A card cites outside its subsystem
+
+- **WHEN** the card of `subsystem-2` (`libs/cli`) cites `libs/core/src/index.ts`
+- **THEN** check reports `subsystem-card-scope` for that citation
+- **AND** a citation of `libs/cli/src/main.ts` in the same card is no finding
+
+#### Scenario: The subsystems page lists every subsystem with its card or deferral
+
+- **WHEN** a checked v31 draft on the ranked monorepo cards every subsystem but `subsystem-4`, which it defers by budget, and is rendered
+- **THEN** the render publishes `atlas/subsystems.html`, titled `Subsystems`, whose list holds four items in rank order, `libs/core`, `libs/cli`, `.` and `libs/web`, three holding their card's summary and responsibilities and `libs/web` holding `Deferred by budget: no reading in this run covered this subsystem.`
+- **AND** its coverage line reads `Subsystems: 4. Carded: 3. Deferred by budget: 1.`, and `machine.json` holds the check record's `subsystemPartition` member
+- **AND** where that record holds no member, or one naming a path the screen does not admit, the page is still published, reads `Partition: Unknown`, lists each card under its identity with `Path: Unknown.`, and `machine.json` holds the Unknown form
+
+#### Scenario: Scouts add no session and the brief carries no partition
+
+- **WHEN** a new run on the quantitative-figures form is briefed under this version
+- **THEN** the brief is `polaris-dossier-brief-v39`, issuing schema `polaris-dossier-local-draft-v31`, and equals brief v38 for the same run except its version line, its draft-schema line and the subsystem paragraph at its end, which names no path, unit or subsystem
+- **AND** `session-prompt` offers no scout role, and the inventory and review rules of REQ-polaris-generation-035 are unchanged
+
+#### Scenario: Earlier runs and provider output are unchanged
+
+- **WHEN** a run issued brief v38 with schema v30, a draft of schema v30, the lean form and a provider-mode run are checked and rendered under this version
+- **THEN** none has a `subsystemPartition` member, a `subsystems` page or a subsystem finding, and a `subsystems` member in a v30 draft is a field-version finding
+- **AND** the provider golden has no changed byte
+
