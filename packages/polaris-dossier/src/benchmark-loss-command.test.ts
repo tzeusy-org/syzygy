@@ -92,8 +92,10 @@ let modules: string;
 let checkout: string;
 
 beforeAll(async () => {
-  const frozen = [v1Freeze, v3Freeze, frozen1.protocol.path, frozen1.rule.path,
-    ...frozen3.parts.map(({ path }) => path), 'packages/support/src/is-record.ts', DOSSIER_POLICY_PATH];
+  // Name the v3 scorer in the fixture inputs so its changes select this command test.
+  const frozen = new Set([v1Freeze, v3Freeze, frozen1.protocol.path, frozen1.rule.path,
+    'packages/polaris-dossier/src/benchmark-win-rule-v3.ts', ...frozen3.parts.map(({ path }) => path),
+    'packages/support/src/is-record.ts', DOSSIER_POLICY_PATH]);
   const files = Object.fromEntries([command, ...frozen].map((name) => [name, readFileSync(join(root, name), 'utf8')]));
   template = gitRepo({ files: { ...files, 'package.json': '{"type":"module"}', '.gitignore': 'dist/\nnode_modules/\n' } });
   modules = tempDir('benchmark-command-modules-');
