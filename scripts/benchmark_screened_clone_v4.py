@@ -21,7 +21,9 @@ deterministic: the same tree, subject, commit and policy digest always give the 
 - Git runs with no system or global configuration, no hooks and no signing, and nothing from the tree is executed;
 - --out must not exist, and must not lie inside a Git work tree; the tree must hold no symbolic link, special file, `.git` entry or
   empty directory;
-- after the commit, every working-tree file is hashed again and compared with its blob, and the file count with the tree's.
+- after the commit, every working-tree file is hashed again and compared with its blob, and the committed paths with the tree's (as
+  sets of strings: Git orders paths by bytes, not as this script walks them);
+- the clone is built under a working name beside --out and renamed to --out only when verified, so a refusal leaves no --out.
 Prints one JSON object: the commit id, the tree id, the file and byte counts, and whether the tree holds a `.gitattributes` file. Exit 0
 when made and verified, 2 on any refusal. Nothing is fetched or sent.
 """
@@ -36,8 +38,8 @@ import sys
 import tempfile
 
 # The selftest tree's ids, computed independently from Git's object format (SHA-1 over `<type> <length>\0<body>`), not by this script.
-PINNED_COMMIT = '6ad8a9de66d4b71fe67ad4971e2699dd005867b4'
-PINNED_TREE = '03b5d3c19f16a9a532ef9c1d49390b56b4769cf8'
+PINNED_COMMIT = '1fdf10fd007bdde2e9efdbbbb54dd2fc3ef792ec'
+PINNED_TREE = '9c7f925afbb4bd5ed4914059fe3499a004c1d038'
 IDENTITY = ('Benchmark screened copy', 'screened-copy@invalid', '946684800 +0000')
 ATTRIBUTES = '* -text -eol -filter -ident -working-tree-encoding -diff -merge\n'
 
@@ -106,34 +108,43 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
     written = build.get('written') or {}
     if written.get('files') != len(paths) or written.get('bytes') != sum((tree / p).stat().st_size for p in paths):
         raise Refusal('the tree\'s file count or bytes differ from what the screened-tree build wrote')
-    shutil.copytree(tree, out, symlinks=False)
-    git(out, ['init', '-q', '--initial-branch=main'])
-    (out / '.git' / 'info').mkdir(exist_ok=True)
-    (out / '.git' / 'info' / 'attributes').write_text(ATTRIBUTES, encoding='utf-8')
-    # Each path is given as `./<path>`, so a name opening with a quote is never read as a C-quoted path.
-    listing = ''.join(f'./{path}\n' for path in paths).encode('utf-8')
-    oids = git(out, ['hash-object', '-w', '--no-filters', '--stdin-paths'], listing).split()
-    if len(oids) != len(paths):
-        raise Refusal('git hash-object did not hash every file')
-    index = ''.join(f'100644 {oid}\t{path}\0' for oid, path in zip(oids, paths)).encode('utf-8')
-    git(out, ['update-index', '-z', '--add', '--index-info'], index)
-    tree_id = git(out, ['write-tree']).strip()
-    message = f'Screened copy of {subject} at {commit}, screening policy sha256 {policy}\n'.encode('utf-8')
-    commit_id = git(out, ['commit-tree', tree_id], message).strip()
-    git(out, ['update-ref', 'refs/heads/main', commit_id])
-    # Verify: the committed tree is the working tree, byte for byte.
-    listed = {}
-    for entry in git(out, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']).split('\0'):
-        if entry:
-            meta, path = entry.split('\t', 1)
-            listed[path] = meta.split()[2]
-    if sorted(listed) != paths:
-        raise Refusal('the commit does not list exactly the tree\'s files')
-    rehashed = git(out, ['hash-object', '--no-filters', '--stdin-paths'], listing).split()
-    if any(listed[path] != oid for path, oid in zip(paths, rehashed)):
-        raise Refusal('a working-tree file differs from its committed blob')
-    if git(out, ['status', '--porcelain', '--untracked-files=all']).strip():
-        raise Refusal('the clone\'s working tree is not clean after the commit')
+    # Built beside --out under a working name and renamed only when verified, so a refusal leaves no --out behind.
+    work = out.with_name(f'.{out.name}.building')
+    if work.exists():
+        raise Refusal(f'{work} already exists')
+    shutil.copytree(tree, work, symlinks=False)
+    try:
+        git(work, ['init', '-q', '--initial-branch=main'])
+        (work / '.git' / 'info').mkdir(exist_ok=True)
+        (work / '.git' / 'info' / 'attributes').write_text(ATTRIBUTES, encoding='utf-8')
+        # Each path is given as `./<path>`, so a name opening with a quote is never read as a C-quoted path.
+        listing = ''.join(f'./{path}\n' for path in paths).encode('utf-8')
+        oids = git(work, ['hash-object', '-w', '--no-filters', '--stdin-paths'], listing).split()
+        if len(oids) != len(paths):
+            raise Refusal('git hash-object did not hash every file')
+        index = ''.join(f'100644 {oid}\t{path}\0' for oid, path in zip(oids, paths)).encode('utf-8')
+        git(work, ['update-index', '-z', '--add', '--index-info'], index)
+        tree_id = git(work, ['write-tree']).strip()
+        message = f'Screened copy of {subject} at {commit}, screening policy sha256 {policy}\n'.encode('utf-8')
+        commit_id = git(work, ['commit-tree', tree_id], message).strip()
+        git(work, ['update-ref', 'refs/heads/main', commit_id])
+        # Verify: the committed tree is the working tree, byte for byte.
+        listed = {}
+        for entry in git(work, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']).split('\0'):
+            if entry:
+                meta, path = entry.split('\t', 1)
+                listed[path] = meta.split()[2]
+        if sorted(listed) != sorted(paths):
+            raise Refusal('the commit does not list exactly the tree\'s files')
+        rehashed = git(work, ['hash-object', '--no-filters', '--stdin-paths'], listing).split()
+        if any(listed[path] != oid for path, oid in zip(paths, rehashed)):
+            raise Refusal('a working-tree file differs from its committed blob')
+        if git(work, ['status', '--porcelain', '--untracked-files=all']).strip():
+            raise Refusal('the clone\'s working tree is not clean after the commit')
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    work.rename(out)
     return {'commit': commit_id, 'tree': tree_id, 'files': len(paths), 'bytes': sum((out / p).stat().st_size for p in paths),
             'subject': subject, 'pinnedCommit': commit, 'policySha256': policy,
             'holdsGitattributes': any(p == '.gitattributes' or p.endswith('/.gitattributes') for p in paths)}
@@ -147,16 +158,17 @@ def selftest() -> int:
         (tree / 'src').mkdir(parents=True)
         (tree / 'src' / 'a.c').write_bytes(b'int a;\r\n')
         (tree / 'README.md').write_bytes(b'# r\n')
+        (tree / 'src-notes.txt').write_bytes(b'n\n')  # sorts before src/ by bytes, after it as a path
         (tree / '"quoted name.txt').write_bytes(b'q\n')
         (tree / '.gitattributes').write_bytes(b'* text eol=crlf\n*.c filter=nope\n')
-        build = {'commit': 'c' * 40, 'policySha256': 'd' * 64, 'written': {'files': 4, 'bytes': 46}}
+        build = {'commit': 'c' * 40, 'policySha256': 'd' * 64, 'written': {'files': 5, 'bytes': 48}}
         one = make(tree, 'github.com/o/r', build, root / 'one')
         # The expected ids are literals (PINNED_*): any change to the identity, the date, the message, the modes or the bytes moves them.
         if (one['commit'], one['tree']) != (PINNED_COMMIT, PINNED_TREE):
             failures.append(f"the commit or tree id moved: {one['commit']} {one['tree']}")
         if (root / 'one' / 'src' / 'a.c').read_bytes() != b'int a;\r\n':
             failures.append('a CRLF file changed')
-        if one['files'] != 4 or not one['holdsGitattributes']:
+        if one['files'] != 5 or not one['holdsGitattributes']:
             failures.append(f'counts or the attributes flag are wrong: {one}')
         other = make(tree, 'github.com/o/r', {**build, 'commit': 'e' * 40}, root / 'three')
         if other['commit'] == one['commit'] or other['tree'] != one['tree']:
@@ -166,8 +178,8 @@ def selftest() -> int:
             'short commit': lambda: make(tree, 'r', {**build, 'commit': 'c' * 12}, root / 'x1'),
             'missing tree': lambda: make(root / 'absent', 'r', build, root / 'x2'),
             'inside a work tree': lambda: make(tree, 'r', build, root / 'one' / 'nested'),
-            'a file count the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 5, 'bytes': 46}}, root / 'x4'),
-            'bytes the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 4, 'bytes': 45}}, root / 'x5'),
+            'a file count the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 6, 'bytes': 48}}, root / 'x4'),
+            'bytes the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 5, 'bytes': 47}}, root / 'x5'),
         }
         link = root / 'linked'
         shutil.copytree(tree, link)
@@ -183,6 +195,8 @@ def selftest() -> int:
                 failures.append(f'{name} was not refused')
             except Refusal:
                 pass
+        if any(p.name.startswith('x') or p.name.endswith('.building') for p in root.iterdir()):
+            failures.append(f'a refused build left a directory behind: {sorted(p.name for p in root.iterdir())}')
     print('selftest', 'FAIL' if failures else 'PASS', *failures, sep='\n  ' if failures else ' ')
     return 1 if failures else 0
 

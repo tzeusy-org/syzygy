@@ -22,8 +22,8 @@ it names as its parts:
 - what shapes the Polaris arm's text and the screened tree: `scripts/dossier_site_to_text.py`, `scripts/dossier_page_classes.json` and `scripts/dossier_pilot_screened_tree.mjs`;
 - every session prompt, under `docs/polaris-generation/benchmark-v4/`.
 
-The freeze record `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4.json`
-names each digest. The commit that adds it is the freeze. A record scored
+The freeze record `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r2.json`
+names each digest (see "Freeze history" for the first record). The commit that adds it is the freeze. A record scored
 under another digest is refused, and a change to any part is a new version.
 
 ## What changed from version 3, and why
@@ -202,3 +202,8 @@ Each finding of `docs/reviews/syzygy-5dhm.144/01-REVIEW-RAW.md` (REVISE, over
 12. The win rule's tests refuse a sensitivity share above its possible points and a negative word count.
 13. Results name each run's Syzygy commit, and a pass does not aggregate across Syzygy commits.
 14. A page break closes an open fence; setext headings are disclosed; the integration test's comment no longer says every selftest runs mutations.
+
+## Freeze history
+
+- [Observed] The first freeze, `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4.json` at commit `807071712`, bound nothing: no key, session or dossier run of this version was started under it. Building the calibration's shared clone under it was refused by the clone builder itself (`the commit does not list exactly the tree's files`): it compared Git's byte-ordered path list with its own path-ordered walk, which differ whenever a name such as `docs-x` sorts beside a directory `docs/`. Its partial output was removed.
+- The builder now compares the two path lists as sets and builds under a working name that it renames only once verified; its selftest holds a file that sorts differently in the two orders. Every part was then frozen again, in `protocol-freeze-v4-r2.json`, and the scorer reads that record. The first record is kept unedited.
