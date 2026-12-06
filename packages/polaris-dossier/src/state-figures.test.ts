@@ -558,8 +558,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'size-report.html': '81212154eb5b1dfc280048588540f32ee70d884ac8059d8399733178b3022cb5',
-      'size-report.json': 'e6957d3ce156355809c413db7194eee0fd5ee9f85489f49aeed06de534d03164',
+      'machine.json': '25d74e657e18d6367b64119f7b9502818826a54bbf560833d6f2461c02c79367',
+      'review.html': '474d339328b154b5aa6aa99969ffcccc359e55e13a24afacea0c4b14e8a87c82',
+      'size-report.html': 'bdf99256e0bfffa8967f6952868890aa11bfaf82d0bf61d643975bdd045523d0',
+      'size-report.json': 'ba7e0c5a69e5e8fd9728d1430638ae254666700f041c8de4568dd5e1500979b4',
     });
   });
 
@@ -571,8 +573,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'size-report.html': '8a5ea91fb21099a9e61c95911497875cf3caa1b4152325db6fc0ba3fdad0b511',
-      'size-report.json': 'c30cbedc2ff921b1ccd8247243a2cc114f9e5440425cb450867acd518a8d3843',
+      'machine.json': '0ac3e0f0bac9dbc3e330a6e8573c802e56a2fafe2db5baf42b1160493fb3a923',
+      'review.html': 'da3d50a273130eb57ada92d1d63b427c70b97516a901cc035618fab32a9f10fa',
+      'size-report.html': '0d6d250970a416e63135d5bf3dcaa7b2dc55af6fc0a436c7d41de35b2032df36',
+      'size-report.json': '944fabc76dd35420d6d519594a024109585af9d6638e30d2af1fa0deb8633ff3',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');
