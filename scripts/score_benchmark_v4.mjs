@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Polaris benchmark scorer, protocol version 4 (syzygy-5dhm.144). The protocol is docs/polaris-generation/BENCHMARK-v4.md; it and
-// every part it names are frozen by the digests in docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r2.json; the rule is
+// every part it names are frozen by the digests in docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r3.json; the rule is
 // packages/polaris-dossier/src/benchmark-win-rule-v4.ts.
 //
 //   node scripts/score_benchmark_v4.mjs --score <record.json> [--check <verdict.json>]
@@ -22,7 +22,7 @@ import { build } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RULE = path.join(ROOT, 'packages/polaris-dossier/src/benchmark-win-rule-v4.ts');
-const FREEZE = path.join(ROOT, 'docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r2.json');
+const FREEZE = path.join(ROOT, 'docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r3.json');
 const MAX_RECORD_BYTES = 1024 * 1024;
 
 const usage = () => {

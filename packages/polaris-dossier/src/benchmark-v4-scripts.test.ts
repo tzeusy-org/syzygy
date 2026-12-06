@@ -4,6 +4,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cloneGitDirShape, cloneStoreShape } from './clone-shape.js';
+import { openPinnedObjectReader } from './git-object-reader.js';
 
 // Benchmark protocol version 4's scripts (docs/polaris-generation/BENCHMARK-v4.md, syzygy-5dhm.144), run as a reader runs them. Each
 // Python script's selftest holds its own fixtures; this file runs them, and the sampler's three commands end to end.
@@ -64,5 +66,25 @@ describe('benchmark protocol version 4 scripts', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('--keep is a path inside --work');
     expect(fs.existsSync(path.join(scratch, 'w'))).toBe(false);
+  });
+
+  it('hands over a shared clone that a launched run\'s init admits, with every file its committed bytes', async () => {
+    const tree = path.join(scratch, 'shared-tree');
+    fs.mkdirSync(path.join(tree, 'pkg'), { recursive: true });
+    fs.writeFileSync(path.join(tree, 'pkg', 'core.py'), 'x = 1\r\n');
+    fs.writeFileSync(path.join(tree, 'pkg-notes.txt'), 'n\n');
+    fs.writeFileSync(path.join(tree, '.gitattributes'), '* text eol=crlf\n');
+    const build = path.join(scratch, 'build.json');
+    fs.writeFileSync(build, JSON.stringify({ commit: 'c'.repeat(40), policySha256: 'd'.repeat(64), written: { files: 3, bytes: 7 + 2 + 16 } }));
+    const out = path.join(scratch, 'shared');
+    const made = run('python3', [script('benchmark_screened_clone_v4.py'), '--tree', tree, '--build', build, '--subject', 'github.com/o/r', '--out', out]);
+    expect(made.stderr).toBe('');
+    const commit = (JSON.parse(made.stdout) as { commit: string }).commit;
+    expect(cloneGitDirShape(path.join(out, '.git'), commit)).toEqual({ ok: true });
+    const reader = openPinnedObjectReader({ gitDir: path.join(out, '.git'), revision: commit });
+    expect(cloneStoreShape(path.join(out, '.git'), commit, await reader.inventory())).toEqual({ ok: true });
+    expect((await reader.listTree()).map((entry) => entry.path).sort()).toEqual(['.gitattributes', 'pkg-notes.txt', 'pkg/core.py']);
+    expect(fs.readFileSync(path.join(out, 'pkg', 'core.py'), 'utf8')).toBe('x = 1\r\n');
+    expect(fs.readFileSync(path.join(out, 'pkg-notes.txt'), 'utf8')).toBe('n\n');
   });
 });

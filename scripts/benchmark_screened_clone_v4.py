@@ -13,12 +13,17 @@ byte, into --out and makes --out a Git repository with exactly one commit whose 
 (`syzygy polaris --clone <out> <url>`), the plain arm, the key, the readers and the claim checker all read the same files. The commit is
 deterministic: the same tree, subject, commit and policy digest always give the same commit id.
 - every blob is written with `git hash-object --no-filters`, so no attribute, filter or line-ending rule of the tree changes a byte;
-  `.git/info/attributes` unsets text, eol, filter, ident and working-tree-encoding for every path, so a later Git command in this
-  clone does not either;
+  in the staging repository `.git/info/attributes` unsets text, eol, filter, ident and working-tree-encoding for every path;
 - every file is mode 100644; executable bits are not kept (the screened tree writes 0644 already);
 - author and committer are fixed (`Benchmark screened copy <screened-copy@invalid>`, 2000-01-01T00:00:00Z), and the message names the
   subject, the pinned commit and the policy digest;
 - Git runs with no system or global configuration, no hooks and no signing, and nothing from the tree is executed;
+- the commit is made in a staging repository, then handed over in the form a launched run's `init` admits
+  (`packages/polaris-dossier/src/clone-shape.ts`): --out is made with `git init --template=`, the one commit is fetched into it alone
+  (`fetch --depth=1` from the staging repository) and checked out detached, so it holds no ref, remote or other object. Every file is
+  then written again from the staged bytes, so a line-ending or other attribute of the tree that a checkout applies changes nothing a
+  session reads (`git status` in such a clone may then list the file), and every file is hashed again and compared with its blob;
+  the staging repository is then removed;
 - --out must not exist, and must not lie inside a Git work tree; the tree must hold no symbolic link, special file, `.git` entry or
   empty directory;
 - after the commit, every working-tree file is hashed again and compared with its blob, and the committed paths with the tree's (as
@@ -141,10 +146,32 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
             raise Refusal('a working-tree file differs from its committed blob')
         if git(work, ['status', '--porcelain', '--untracked-files=all']).strip():
             raise Refusal('the clone\'s working tree is not clean after the commit')
+        # Hand over the form a launched run's init admits (packages/polaris-dossier/src/clone-shape.ts): a repository made with an
+        # empty template, the one commit fetched into it alone, and HEAD detached at it, with no ref, no remote and no other object.
+        final = out.with_name(f'.{out.name}.final')
+        if final.exists():
+            raise Refusal(f'{final} already exists')
+        git(out.parent, ['init', '-q', '--template=', str(final)])
+        git(final, ['fetch', '-q', '--depth=1', f'file://{work}', commit_id])
+        git(final, ['checkout', '-q', '--detach', 'FETCH_HEAD'])
+        # A checkout applies the tree's own attributes (a line-ending rule, say); the files are then written again from the staged
+        # bytes, which are the blobs, so every session reads exactly what was committed.
+        for path in paths:
+            (final / path).write_bytes((work / path).read_bytes())
+        if git(final, ['rev-parse', 'HEAD']).strip() != commit_id:
+            raise Refusal('the handed-over clone is not at the commit')
+        on_disk = sorted(p.relative_to(final).as_posix() for p in final.rglob('*') if p.is_file() and p.relative_to(final).parts[0] != '.git')
+        if on_disk != sorted(paths):
+            raise Refusal('the handed-over clone\'s files are not the tree\'s')
+        handed = git(final, ['hash-object', '--no-filters', '--stdin-paths'], listing).split()
+        if any(listed[path] != oid for path, oid in zip(paths, handed)):
+            raise Refusal('a handed-over file differs from its committed blob')
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(out.with_name(f'.{out.name}.final'), ignore_errors=True)
         raise
-    work.rename(out)
+    shutil.rmtree(work)
+    final.rename(out)
     return {'commit': commit_id, 'tree': tree_id, 'files': len(paths), 'bytes': sum((out / p).stat().st_size for p in paths),
             'subject': subject, 'pinnedCommit': commit, 'policySha256': policy,
             'holdsGitattributes': any(p == '.gitattributes' or p.endswith('/.gitattributes') for p in paths)}
@@ -168,6 +195,10 @@ def selftest() -> int:
             failures.append(f"the commit or tree id moved: {one['commit']} {one['tree']}")
         if (root / 'one' / 'src' / 'a.c').read_bytes() != b'int a;\r\n':
             failures.append('a CRLF file changed')
+        shape = subprocess.run(['git', '-C', str(root / 'one'), 'for-each-ref'], capture_output=True, text=True, env=git_env()).stdout
+        head = (root / 'one' / '.git' / 'HEAD').read_text(encoding='utf-8').strip()
+        if shape.strip() or head != PINNED_COMMIT or (root / 'one' / '.git' / 'info').exists() or (root / 'one' / '.git' / 'hooks').exists():
+            failures.append(f'the clone is not in the handed-over form (refs {shape.strip()!r}, HEAD {head})')
         if one['files'] != 5 or not one['holdsGitattributes']:
             failures.append(f'counts or the attributes flag are wrong: {one}')
         other = make(tree, 'github.com/o/r', {**build, 'commit': 'e' * 40}, root / 'three')

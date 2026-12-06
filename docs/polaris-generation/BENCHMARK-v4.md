@@ -22,8 +22,8 @@ it names as its parts:
 - what shapes the Polaris arm's text and the screened tree: `scripts/dossier_site_to_text.py`, `scripts/dossier_page_classes.json` and `scripts/dossier_pilot_screened_tree.mjs`;
 - every session prompt, under `docs/polaris-generation/benchmark-v4/`.
 
-The freeze record `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r2.json`
-names each digest (see "Freeze history" for the first record). The commit that adds it is the freeze. A record scored
+The freeze record `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r3.json`
+names each digest (see "Freeze history" for the two earlier records). The commit that adds it is the freeze. A record scored
 under another digest is refused, and a change to any part is a new version.
 
 ## What changed from version 3, and why
@@ -206,4 +206,6 @@ Each finding of `docs/reviews/syzygy-5dhm.144/01-REVIEW-RAW.md` (REVISE, over
 ## Freeze history
 
 - [Observed] The first freeze, `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4.json` at commit `807071712`, bound nothing: no key, session or dossier run of this version was started under it. Building the calibration's shared clone under it was refused by the clone builder itself (`the commit does not list exactly the tree's files`): it compared Git's byte-ordered path list with its own path-ordered walk, which differ whenever a name such as `docs-x` sorts beside a directory `docs/`. Its partial output was removed.
-- The builder now compares the two path lists as sets and builds under a working name that it renames only once verified; its selftest holds a file that sorts differently in the two orders. Every part was then frozen again, in `protocol-freeze-v4-r2.json`, and the scorer reads that record. The first record is kept unedited.
+- The builder now compares the two path lists as sets and builds under a working name that it renames only once verified; its selftest holds a file that sorts differently in the two orders. Every part was then frozen again, in `protocol-freeze-v4-r2.json` at commit `c57c373a4`. The first record is kept unedited.
+- [Observed] The second freeze bound nothing either. Both calibration dossier runs were started under it, and both stopped at the run's `init`, before any session or key, with `HEAD is not detached at 2dd795016eef…; the clone must hold the consented commit alone`: the builder's clone carried a branch ref and `.git/info/attributes`, which `packages/polaris-dossier/src/clone-shape.ts` refuses. No session was started.
+- The builder now hands over the form `init` admits: a repository made with an empty template, the one commit fetched into it alone and checked out detached, every file then rewritten from the committed bytes and hashed again. The integration test builds a clone and passes it through `cloneGitDirShape` and `cloneStoreShape`, the two checks `init` runs. Every part was frozen a third time, in `protocol-freeze-v4-r3.json`, which the scorer reads. Both earlier records are kept unedited.
