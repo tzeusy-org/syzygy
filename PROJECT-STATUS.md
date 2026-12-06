@@ -716,7 +716,7 @@ locations; the answers are advice, never graded and never a readiness condition.
 [review disposition](docs/reviews/syzygy-fnry-7/DISPOSITION.md).
 With the dossier newcomer probe version effective, Polaris has 41 requirements and 937 scenarios.
 
-[Dossier newcomer depth amendment 2.98](openspec/changes/dossier-newcomer-depth) is agent-adopted in A-408.
+[Dossier newcomer depth amendment 2.98](openspec/changes/dossier-newcomer-depth) is agent-adopted in A-409.
 Each newcomer question carries its read (30 seconds, 5 minutes or everything); a citation its read
 does not show is refused, and counted answers are reported by read, still ungraded. See the
 [review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).

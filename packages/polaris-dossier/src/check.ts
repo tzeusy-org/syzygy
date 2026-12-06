@@ -5,13 +5,14 @@ import { isRecord, sha256 } from '@syzygy/support';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
 import { hasPillarForm, SESSION_ID_PATTERN } from './draft-schema.js';
 import { executionFlags } from './execution-flags.js';
-import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
+import { openBoundBodyReads, withBodyReads } from './body-reads.js';
 import { isoOf } from './iso-of.js';
 import type { Outcome } from './outcome.js';
 import { readRunRecord } from './run-record.js';
 import { reverifyPinnedRevision } from './reverify.js';
 import { poleLimitOf, type RunConfig } from './run-config.js';
-import { placementSubjectOf, screenLoaderOf } from './screen.js';
+import { placementSubjectOf, screenLoaderOf, type DossierScreen } from './screen.js';
 import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
@@ -334,33 +335,28 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     }
     listedEntries = entries;
     if (entries !== undefined) {
-      const manifestReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      manifestFacts = await deriveManifestFacts({
-        entries, screen, consented: checked.contentClasses,
-        read: async (manifestPath) => (await manifestReader.readBlobs([manifestPath]))[0]!,
-      });
-      // Lexical import facts (version 2.39, syzygy-3efd.89): each admitted TypeScript file through a third reader on the same clone whose
-      // object bound is 256 KiB, one call per file, collapsed to units from the listing and the manifest facts just derived.
-      const importReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: IMPORT_BLOB_LIMIT });
-      importFacts = await deriveImportFacts({
-        entries, screen, consented: checked.contentClasses, manifestFacts,
-        read: async (filePath) => (await importReader.readBlobs([filePath]))[0]!,
-      });
-      // The test names (version 2.84, syzygy-5dhm.78): each candidate test file through a fourth reader on the same clone whose object
-      // bound is 1 MiB, one call per file, as the render derives its own; they feed the salience ranking of the top-unit advice alone.
-      const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
-      // Reference tables (version 2.72, syzygy-3efd.45): the recognizers the packs the brief would select declare, from the structure
-      // record's traits; each admitted file through the manifest reader, whose object bound is 1 MiB, one call per file.
-      if (structureRecord?.state === 'derived') {
-        const { traits } = structureRecord;
-        const selected = selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet);
-        const packInputs = { entries, screen, consented: checked.contentClasses, read: async (filePath: string) => (await manifestReader.readBlobs([filePath]))[0]! };
-        const derivedTables = await deriveReferenceTablesCounted(selected, packInputs);
-        referenceTables = derivedTables.tables;
-        // Harvests (version 2.75, syzygy-3efd.46): after every table, from the same selection and reader, on the 400-file bound the
-        // tables drew on first.
-        harvests = await deriveHarvests(selected, packInputs, derivedTables.reads);
+      // The check's single-blob members (syzygy-5dhm.141): every 1 MiB-bound read below, the manifests, the test names, the reference
+      // tables and the harvests, goes through one blob session of one reader bound at `MANIFEST_BLOB_LIMIT`, so the object store is opened
+      // once for all of them; the TypeScript files keep a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB).
+      const bodies = openBoundBodyReads(deps.openReader, subject.clone.path, pinned, MANIFEST_BLOB_LIMIT);
+      try {
+        ({ manifestFacts, importFacts, testNames } = await deriveCheckBodyFacts({
+          clonePath: subject.clone.path, pinned, openReader: deps.openReader, entries, screen, consented: checked.contentClasses, read: bodies.read,
+        }));
+        // Reference tables (version 2.72, syzygy-3efd.45): the recognizers the packs the brief would select declare, from the structure
+        // record's traits; each admitted file through the same session, whose object bound is 1 MiB, one call per file.
+        if (structureRecord?.state === 'derived') {
+          const { traits } = structureRecord;
+          const selected = selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet);
+          const packInputs = { entries, screen, consented: checked.contentClasses, read: bodies.read };
+          const derivedTables = await deriveReferenceTablesCounted(selected, packInputs);
+          referenceTables = derivedTables.tables;
+          // Harvests (version 2.75, syzygy-3efd.46): after every table, from the same selection and session, on the 400-file bound the
+          // tables drew on first.
+          harvests = await deriveHarvests(selected, packInputs, derivedTables.reads);
+        }
+      } finally {
+        await bodies.close();
       }
     }
   }
@@ -799,5 +795,27 @@ export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotList
     imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }
       : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },
     testNames,
+  });
+}
+
+/** The check's single-blob members, from the tree already listed (syzygy-5dhm.141). The declared manifest facts, then the lexical import
+ * facts (version 2.39, syzygy-3efd.89: each admitted TypeScript file, collapsed to units from the listing and the manifest facts just
+ * derived), then the test names (version 2.84, syzygy-5dhm.78: each candidate test file, as the render derives its own; they feed the
+ * salience ranking of the top-unit advice alone). Each file is read alone through a blob session of a reader on the clone bound as before:
+ * the manifests and test files through one session of a reader whose object bound is `MANIFEST_BLOB_LIMIT` (1 MiB), the TypeScript files
+ * through a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB), so a file over its bound is refused as it was. The 1 MiB
+ * reads go through `read` where the caller shares one (`checkSubject` always does, sharing it with the reference tables and harvests),
+ * else through a session of their own (the tests and the syzygy-5dhm.141 measurement call it without one). */
+export async function deriveCheckBodyFacts(inputs: {
+  readonly clonePath: string; readonly pinned: string; readonly openReader: CheckDeps['openReader']; readonly entries: readonly TreeEntry[];
+  readonly screen: DossierScreen; readonly consented: readonly string[] | null; readonly read?: (path: string) => Promise<VerifiedBlob>;
+}): Promise<{ readonly manifestFacts: ManifestFacts; readonly importFacts: ImportFacts; readonly testNames: TestNames }> {
+  const { clonePath, pinned, openReader, entries, screen, consented } = inputs;
+  return withBodyReads(inputs.read, () => openBoundBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT), async (read) => {
+    const manifestFacts = await deriveManifestFacts({ entries, screen, consented, read });
+    const importFacts = await withBodyReads(undefined, () => openBoundBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),
+      (imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports }));
+    const testNames = await deriveTestNames({ entries, screen, consented, read });
+    return { manifestFacts, importFacts, testNames };
   });
 }
