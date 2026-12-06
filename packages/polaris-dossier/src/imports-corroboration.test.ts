@@ -278,7 +278,7 @@ describe('imports corroboration: an import statement corroborates an imports arr
     expect(await findingsOf(WEB_CORE, migrated)).toEqual(PASSED);
     const v12 = await rendered(WEB_CORE, migrated);
     expect(sha(memberBytes(v12.record))).toBe(sha(memberBytes(v9.record)));
-    // Both packages take the banded box (version 2.103), at the plain box's bounds: with each outline read as its bounds and the shape
+    // Both packages take the banded box (version 2.105), at the plain box's bounds: with each outline read as its bounds and the shape
     // legend left out, the figure keeps its bytes.
     expect(figureOf(v12.files.get('index.html')!, 'f1')).toContain('<path class="shape-banded"');
     expect(unshaped(figureOf(v12.files.get('index.html')!, 'f1'))).toEqual(unshaped(figureOf(v9.files.get('index.html')!, 'f1')));

@@ -1,5 +1,5 @@
 /**
- * Test support for figures drawn with the shape vocabulary (REQ-polaris-generation-034 version 2.103). A model element's box is drawn in
+ * Test support for figures drawn with the shape vocabulary (REQ-polaris-generation-034 version 2.105). A model element's box is drawn in
  * its type's shape, at the bounds the plain box had, so a test about a figure's layout reads an outline's bounds whatever its shape, and a
  * parity test compares two drawings with every outline written as its bounds and the shape legend left out.
  */

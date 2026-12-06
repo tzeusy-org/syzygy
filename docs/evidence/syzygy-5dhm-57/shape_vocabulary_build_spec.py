@@ -13,7 +13,7 @@ and restoring the title and banner recovers it. Rebuilding as another version is
 import pathlib
 import sys
 
-VERSION = '2.103'
+VERSION = '2.105'
 TAG = f'polaris-dossier-shape-vocabulary-v{VERSION}'
 
 NEW_TITLE = '# Dossier shape vocabulary'

@@ -685,7 +685,7 @@ export const containmentBoxStyle = (box: ContainmentBox): string => walkBoxStyle
  * rule), its slot `CALLED_HEIGHT` taller. `attributes` are Syzygy's, built and escaped by the caller. */
 export interface BoxDecoration {
   readonly double: boolean; readonly called?: { readonly text: string; readonly attributes: string };
-  /** A model element's shape by its type (version 2.103, `dossier-element-shapes.ts`); absent, the plain box. */
+  /** A model element's shape by its type (version 2.105, `dossier-element-shapes.ts`); absent, the plain box. */
   readonly shape?: ShapeName;
 }
 export const CALLED_HEIGHT = 18;
