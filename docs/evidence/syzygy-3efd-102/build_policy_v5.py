@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
-"""Build POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json from the committed v4 bytes (syzygy-3efd.102).
+"""Build POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json (syzygy-3efd.102).
 
-Every field is v4's except: policyVersion; successor.predecessor (now v4);
+Its specification predecessor is version 4.0.0 (REQ-polaris-generation-046
+version 2.17), but it is built from version 3.0.0's bytes. Version 4.0.0 differs
+from 3.0.0 only in its D11 texts (agentSessions, rawBodyHandling.rule and the
+predecessor record), which the runtime screen does not implement: it pins
+3.0.0's source-visibility texts by digest, and 4.0.0's binding awaits F-3
+delivery of the D11 disclosure companion. Building from 3.0.0 keeps 5.0.0
+loadable by the screen that runs today. REQ-polaris-generation-033's D11
+disclosure applies whatever policy a run binds.
+
+Every field is version 3.0.0's except: policyVersion; successor.predecessor (now v4);
 successor.decisionRecords (the 2026-12-07 owner ruling this version applies);
 governance-text-by-name's governanceTextTokens (gains decision, decisions);
 contentClassification.withheldTokens (loses decision, decisions);
@@ -21,6 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 POLICIES = ROOT / ".syzygy/governance/policies"
+V3 = POLICIES / "POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json"
+V3_SHA256 = "1b9726884376922805fc8ebd973bdb4dc25ff54464264cdb995662806117a16e"
 V4 = POLICIES / "POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v4.json"
 V5 = POLICIES / "POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json"
 V4_SHA256 = "d3abcb31c98bfd303c2bf477cc461787cacf26811cb640d925da1de347246da9"
@@ -30,9 +41,11 @@ NEW_INDETERMINATE = "(governance, policy, security, conduct, doctrine and princi
 
 
 def build() -> bytes:
-    raw = V4.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != V4_SHA256:
+    if hashlib.sha256(V4.read_bytes()).hexdigest() != V4_SHA256:
         raise SystemExit("v4 bytes differ from the reviewed predecessor digest")
+    raw = V3.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != V3_SHA256:
+        raise SystemExit("v3 bytes differ from the reviewed digest")
     policy = json.loads(raw)
     policy["policyVersion"] = "dossier-declared-source/5.0.0"
     successor = policy["successor"]
@@ -41,12 +54,17 @@ def build() -> bytes:
         "sha256": V4_SHA256,
         "policyVersion": "dossier-declared-source/4.0.0",
         "relation": (
-            "Version 5.0.0 is built from version 4.0.0's bytes and differs only in policyVersion, this predecessor record, "
-            "decisionRecords, governance-text-by-name's governanceTextTokens (decision and decisions appended), withheldTokens "
+            "Version 5.0.0 follows version 4.0.0 in REQ-polaris-generation-046 but is built from version 3.0.0's bytes "
+            "(SHA-256 1b9726884376922805fc8ebd973bdb4dc25ff54464264cdb995662806117a16e), whose classification and screening "
+            "predicates version 4.0.0 kept exactly. It differs from version 3.0.0 only in policyVersion, this predecessor record, "
+            "decisionRecords, governance-text-by-name's governanceTextTokens (decision and decisions added), withheldTokens "
             "(decision and decisions removed), withheldStems (decision removed) and the indeterminate text's list of withheld "
-            "words. REQ-polaris-generation-046 determines which policy a run binds. The preceding files remain the exact policy "
-            "bytes for runs that bound them. The owner decision, reversal and readmission entries below retain the classification "
-            "provenance of versions 3.0.0 and 4.0.0."
+            "words. It keeps version 3.0.0's agentSessions and rawBodyHandling texts, which the running screen implements; version "
+            "4.0.0's D11 texts await the F-3 delivery of the raw-read disclosure, and where those texts differ SEC-2 and SEC-5 as "
+            "amended by D11 govern, with REQ-polaris-generation-033's D11 disclosure applying whatever policy a run binds. "
+            "REQ-polaris-generation-046 determines which policy a run binds. The preceding files remain the exact policy bytes for "
+            "runs that bound them. The owner decision, reversal and readmission entries below retain version 3.0.0's classification "
+            "provenance."
         ),
     }
     # Insert decisionRecords right after ownerDecision, keeping every other key's order.
