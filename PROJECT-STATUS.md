@@ -809,6 +809,18 @@ readable, `passIds` pass secret screening fail-closed (SEC-5), no `<script>` is 
 is unchanged.
 With the dossier panel calibration version effective, Polaris has 41 requirements and 982 scenarios.
 
+[Dossier R9 Pole strips and rationale cards amendment 2.110](openspec/changes/dossier-r9-pole-strips-rationale-cards) is agent-adopted in A-427.
+Each Pole page in operator-agent mode renders a `"What the tests pin down"` strip (`pole-test-strip` v1)
+selecting listed declared test names by exact token-subset overlap with the Pole's linked glossary terms
+(ranked by overlap count, path, line, name, and id, capped at 8 with remainder disclosed, each linked to
+its verified file and line); `reference/timeline.html` renders dated `"How it got here"` rationale cards
+(`changelog-rationale` v1) extracted from dated changelog entries stating a reason (`Observed`, SEC-5
+fail-closed); and brief v41 (`polaris-dossier-brief-v41`, issuing schema v31 with optional `derivedRow`
+on citations) lets the author cite a derived row (`_test-name-<n>`, `_marker-<n>`, `_release-<n>`, or
+`_rationale-<n>`) verified by `check` to its exact verified file and line (`derived-row-citation`). No
+`<script>` is added, all dynamic strings are HTML-escaped, and provider mode is unchanged.
+With the dossier R9 Pole strips and rationale cards version effective, Polaris has 41 requirements and 985 scenarios.
+
 
 **Implementation is in progress.**
 
