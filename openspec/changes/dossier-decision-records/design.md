@@ -22,8 +22,26 @@
 
 [Observed] `scripts/dossier_live_scorecard.json` is a frozen instrument whose admitted policy list ends at 4.0.0. It changes only by writing its version 2 beside it, so a run bound to 5.0.0 is listed as not scored until then. `scripts/benchmark_full_reach_clone.mjs` and `scripts/citable_share_census.mjs` measure named historical versions and keep them. Each is a follow-up, not part of this version.
 
+[Observed] The frozen benchmark protocol `docs/polaris-generation/BENCHMARK-v4.md` (its "Arms and the shared clone" step 1) names 3.0.0 as "the dossier run's own screening policy ... the policy `packages/polaris-dossier/src/policy-snapshot.ts` binds". From this version that parenthetical no longer holds. [Inferred] A campaign under that protocol that crosses this change could build its shared clone under 3.0.0 while the dossier arm's run binds 5.0.0, so the arms would see different decision-record populations. `scripts/dossier_pilot_screened_tree.mjs` reads the policy a manifest names, so a campaign can keep 3.0.0 explicitly. Changing the protocol needs its own refreeze, and that is a follow-up.
+
+[Inferred] 5.0.0 keeps 3.0.0's agent-session text, which predates D11. When F-3 delivers the D11 run-record companion, the version it binds must carry both 5.0.0's three lists and 4.0.0's D11 texts, so the stale text does not outlive F-3.
+
 ## Verification
 
-- `packages/polaris-dossier/src/screen-decision-records-v5.test.ts` writes every path's class under 3.0.0 and 5.0.0 as literals. It cross-checks the 3.0.0 literals against a run of its screen, and asserts that the changed population is exactly the decision paths. It restores the three lists and compares the policy files member for member. Its secret differential plants each detector's form and active content at paths both versions admit and at each newly admitted path beside a twin of the same class and stage, under both visibilities. It also runs the decision-record harvester over a MADR and Nygard tree.
+- `packages/polaris-dossier/src/screen-decision-records-v5.test.ts` writes every path's class under 3.0.0 and 5.0.0 as literals. It cross-checks the 3.0.0 literals against a run of its screen, and asserts that the changed population is exactly the decision paths. It restores the three lists and compares the policy files member for member. Its secret differential plants each detector's form and active content at paths both versions admit and at each newly admitted path beside a twin of the same class and stage, under both visibilities. It also runs the decision-record harvester over a MADR and Nygard tree, a titled `README.md` among the records.
 - `start-gates.test.ts` initializes a run, asserts it binds 5.0.0 and that its screen places decision records as governance text.
 - Mutation testing per changed predicate: `docs/evidence/syzygy-3efd-102/`.
+
+## Review
+
+[Observed] One fresh-context review, R-DECISION-RECORDS-1 (`docs/reviews/syzygy-3efd-102/R-DECISION-RECORDS-1-RAW.md`), over `d1ee986e8152bb24bae2e32fc9da16623a2e6896`, records `CONFIRM WITH EXCEPTIONS` (its line 2). Dispositions:
+
+1. Repaired. The successor scenario's last AND line again says a new run binds the exact 5.0.0 bytes and its record carries the D11 disclosure, scoped to new runs as 2.17's was. It no longer says "every run's record".
+2. Repaired. `docs/evidence/syzygy-3efd-102/run_mutants.py` ran on a clean tree, and its record is committed beside it with each mutant's fragments and the commit.
+3. Disclosed. The benchmark protocol v4 paragraph above names it, and the session report carries it as a follow-up. The protocol is frozen and not edited here.
+4. Repaired. The harvester test's tree holds `docs/decisions/README.md` with a title, and the test expects its card under 5.0.0 and its withholding under 3.0.0.
+5. Not repaired. The private object-id and size rule reads no changed list, and the policy differential shows its texts and the redaction rules are member for member 3.0.0's.
+6. No repair; the gap predates this version and is stated above.
+7. Carried into the adoption row: the side effects on configuration, code and run-on documentation names.
+8, 9 and 11. No repair. The status page update named in 11 lands with the adoption row.
+10. Repaired by the F-3 paragraph above.

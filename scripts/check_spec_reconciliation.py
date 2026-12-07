@@ -4711,7 +4711,7 @@ DREC_INDEX_PREFIX = f"| [`{DREC_CHANGE}`]("
 DREC_COUNT_SCOPE = "With the dossier decision records version"
 DREC_COUNT_PREFIX = f"{DREC_COUNT_SCOPE} effective, Polaris has "
 DREC_REPLACES = (POLARIS_ID + "046",)
-DREC_SUBJECTS = {DREC_SPEC: "ed4bead5cf40d1576705c6b4119fc97e499afac0c2980bd407368e2e93beb787"}
+DREC_SUBJECTS = {DREC_SPEC: "b1baaf53a9326712649bb1a2fecfb4e12c45b3c9580a5f3378fe2b9b569282f1"}
 
 
 def is_vbase_screening_row(row):

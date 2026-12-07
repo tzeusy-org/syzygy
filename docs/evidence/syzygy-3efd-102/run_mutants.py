@@ -56,12 +56,22 @@ MUTANTS = [
 ]
 
 
+# A survivor that no input can kill is recorded as equivalent, with the reason; it still counts as survived.
+EQUIVALENT = {
+    "code-withheld-token-refusal-off": (
+        "every withheldTokens word of 5.0.0 (and of 3.0.0) contains a withheldStems entry as a substring, so the stem refusal refuses "
+        "every path the token refusal refuses and disabling the token refusal changes no outcome under these lists; "
+        "screen-decision-records-v5.test.ts asserts that containment"
+    ),
+}
+
+
 def run_tests() -> tuple[int, int, str]:
     env = {**os.environ, "TMPDIR": os.environ.get("TMPDIR", "/home/orca/.tmp/policy102")}
     out = subprocess.run(["npx", "vitest", "run", "--project", "unit", *TESTS], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     text = re.sub(r"\x1b\[[0-9;]*m", "", out.stdout + out.stderr)
     failed = re.search(r"Tests\s+(\d+) failed", text)
-    passed = re.search(r"(\d+) passed", text)
+    passed = re.search(r"Tests\s+(?:\d+ failed \| )?(\d+) passed", text)
     return (int(failed[1]) if failed else 0), (int(passed[1]) if passed else 0), text
 
 
@@ -86,19 +96,24 @@ def main() -> int:
             path.write_bytes(original)
         outcome = "killed" if failed > 0 else "survived"
         print(f"{ident}: {outcome} ({failed} failed, {passed} passed)")
-        results.append({"id": ident, "file": rel, "old": old, "new": new, "outcome": outcome, "failedTests": failed, "passedTests": passed})
+        entry = {"id": ident, "file": rel, "old": old, "new": new, "outcome": outcome, "failedTests": failed, "passedTests": passed}
+        if outcome == "survived" and ident in EQUIVALENT:
+            entry["equivalent"] = EQUIVALENT[ident]
+        results.append(entry)
     record = {
         "format": "syzygy-mutation-run/1", "bead": "syzygy-3efd.102", "commit": commit,
         "command": "npx vitest run --project unit " + " ".join(TESTS),
         "baseline": "every test passed before mutation", "killRule": "killed only when vitest reports at least one failed test",
         "mutants": results,
-        "summary": {"total": len(results), "killed": sum(r["outcome"] == "killed" for r in results)},
+        "summary": {"total": len(results), "killed": sum(r["outcome"] == "killed" for r in results),
+                    "equivalent": sum("equivalent" in r for r in results)},
     }
     date = datetime.date.today().isoformat()
     out = ROOT / f"docs/evidence/syzygy-3efd-102/mutants-{date}.json"
     out.write_text(json.dumps(record, indent=2) + "\n")
     print(f"wrote {out.relative_to(ROOT)}: {record['summary']}")
-    return 0 if record["summary"]["killed"] == len(results) else 1
+    summary = record["summary"]
+    return 0 if summary["killed"] + summary["equivalent"] == len(results) else 1
 
 
 if __name__ == "__main__":

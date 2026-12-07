@@ -116,7 +116,7 @@ Scope: v1-mandatory
 
 - **WHEN** one controlled tree, draft and checked relay traffic are screened under versions 3.0.0 and 4.0.0
 - **THEN** classifications, denied paths, detector matches, exclusions, redactions and private-metadata restrictions agree
-- **AND** a run record naming version 4.0.0 is never re-screened under version 5.0.0 or migrated to it, and every run's record carries the D11 disclosure required by REQ-polaris-generation-033
+- **AND** a new run binds the exact version 5.0.0 policy bytes and its record carries the D11 disclosure required by REQ-polaris-generation-033, and a run record naming version 4.0.0 is never re-screened under version 5.0.0 or migrated to it
 
 #### Scenario: Decision records sent as governance-text
 

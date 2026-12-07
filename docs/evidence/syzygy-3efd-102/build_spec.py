@@ -127,8 +127,8 @@ REPLACEMENTS = [
     (
         "- **AND** a new run binds the exact version 4.0.0 policy bytes and its record carries the D11 disclosure required by "
         "REQ-polaris-generation-033",
-        "- **AND** a run record naming version 4.0.0 is never re-screened under version 5.0.0 or migrated to it, and every run's record "
-        "carries the D11 disclosure required by REQ-polaris-generation-033",
+        "- **AND** a new run binds the exact version 5.0.0 policy bytes and its record carries the D11 disclosure required by "
+        "REQ-polaris-generation-033, and a run record naming version 4.0.0 is never re-screened under version 5.0.0 or migrated to it",
     ),
     # 10. The new scenarios, before the Form line.
     (

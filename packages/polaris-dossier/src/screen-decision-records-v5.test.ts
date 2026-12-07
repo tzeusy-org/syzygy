@@ -54,6 +54,9 @@ describe('policy 5.0.0 is version 3.0.0 with only the ruled lists changed', () =
       sha256: createHash('sha256').update(V4_TEXT).digest('hex'),
     });
     expect(v5['successor']['decisionRecords']['ownerRuling']).toBe('Stop withholding them');
+    // Every withheld word of 5.0.0 (and of 3.0.0) contains a withheld stem, so the token refusal never decides a path the stem refusal
+    // leaves: the mutation run records disabling it in code as an equivalent mutant over these lists.
+    expect((classification['withheldTokens'] as string[]).filter(word => !(classification['withheldStems'] as string[]).some(stem => word.includes(stem)))).toEqual([]);
   });
 
   // The policy-level differential: with the ruled fields set back to version 3.0.0's values, version 5.0.0 is version 3.0.0, member for
@@ -249,6 +252,7 @@ const PACK: ShapePack = {
 const ADR_TREE: Tree = {
   'docs/decisions/0001-use-postgres.md': '# 1. Use PostgreSQL\n\n## Status\n\nAccepted\n',
   'docs/decisions/0002-cache-reads.md': '# 2. Cache reads\n',
+  'docs/decisions/README.md': '# Decisions\n\nOne file per decision.\n',
   'docs/adr/0001-record-architecture-decisions.md': '# 1. Record architecture decisions\n\n## Status\n\nAccepted\n',
   'docs/adr/0003-security-decisions.md': '# 3. Security decisions\n',
   'src/server.c': 'int main;\n',
@@ -264,23 +268,24 @@ const card = (p: string, title: string, status: string | null) => ({
   path: p, class: 'governance-text', label: 'inferred', title: { role: 'quoted-data', text: title, line: 1 },
   status: status === null ? null : { role: 'quoted-data', text: status, line: 5 },
 });
-const READ_UNDER_V5 = ['docs/adr/0001-record-architecture-decisions.md', 'docs/decisions/0001-use-postgres.md', 'docs/decisions/0002-cache-reads.md'];
+const READ_UNDER_V5 = ['docs/adr/0001-record-architecture-decisions.md', 'docs/decisions/0001-use-postgres.md', 'docs/decisions/0002-cache-reads.md', 'docs/decisions/README.md'];
 
 describe('the decision-record harvester over an ADR tree', () => {
   it('yields cards for the MADR and Nygard records under 5.0.0, and still withholds a security-decisions record', async () => {
     const { h, asked } = await harvestUnder(V5_TEXT, READ_UNDER_V5);
-    expect([h.candidates, h.withheld, h.otherClass, h.secretPathsLeftOut, h.inferred, h.unknown]).toEqual([4, 1, 0, 0, 3, 0]);
+    expect([h.candidates, h.withheld, h.otherClass, h.secretPathsLeftOut, h.inferred, h.unknown]).toEqual([5, 1, 0, 0, 4, 0]);
     expect(h.cards).toEqual([
       card('docs/adr/0001-record-architecture-decisions.md', '1. Record architecture decisions', 'Accepted'),
       card('docs/decisions/0001-use-postgres.md', '1. Use PostgreSQL', 'Accepted'),
       card('docs/decisions/0002-cache-reads.md', '2. Cache reads', null),
+      card('docs/decisions/README.md', 'Decisions', null),
     ]);
     expect(asked).toEqual(READ_UNDER_V5);
     expect(JSON.stringify(h)).not.toContain('0003-security');
   });
-  it('under 3.0.0 counts all four withheld and reads none', async () => {
+  it('under 3.0.0 counts all five withheld and reads none', async () => {
     const { h, asked } = await harvestUnder(V3_TEXT, []);
-    expect([h.candidates, h.withheld, h.inferred, h.unknown, h.cards]).toEqual([4, 4, 0, 0, []]);
+    expect([h.candidates, h.withheld, h.inferred, h.unknown, h.cards]).toEqual([5, 5, 0, 0, []]);
     expect(asked).toEqual([]);
   });
 });
