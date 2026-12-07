@@ -572,12 +572,12 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'machine.json': 'd59f6d35aef41a29321917c23c77cde8fea60f240ef235f27018cc2c8e29fa8e',
-      'reference/docs-and-code.html': 'c207ecb0fba6dbcf0cad207523c3dc5e96700bc6eb56b78db380eb14cd6b3d77',
-      // The size report measures the pages, which the D11 raw-read disclosure (syzygy-bvtl) and R24 S2 docs-and-code defaults (syzygy-5dhm.120) lengthen.
+      'machine.json': '01697220e162390f80c383db5380a5b264eea20cd4374d0b617bd9e0e5de1d6e',
+      'reference/docs-and-code.html': '479479e1d14cdd8766fd62fe9fffcc9c7d20fd2269b8c4e1c6966ec0836f302c',
+      // The size report measures the pages, which the D11 raw-read disclosure (syzygy-bvtl) and R24 S2/S3 docs-and-code reconciliation (syzygy-5dhm.120, syzygy-5dhm.121) lengthen.
       'review.html': 'fd832409a71ad2b9faa97911a73ab32a8136d2620e1da102e4189e7e75141f63',
-      'size-report.html': 'ea46d4af0ab3fcc7533e31b4b9a538f434362558bbfd9dc2d80b5b49dd8e633d',
-      'size-report.json': '1ddb020cbaf647579dca603c75bbc15b94b0cbcfa2a44e614c919883d3c77213',
+      'size-report.html': '39a0cab4a52a2cd1f4feca599d2b324764e64607546b9f6fbd2eb3123c112d6f',
+      'size-report.json': 'd58c02ec05a742dec0774e3054949149b97fe2656bb4b5e48e232a82cf4679ab',
     });
   });
 
@@ -589,11 +589,11 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'machine.json': '5f33b5b2d9b5efd003ced830ff0ee355b6c9c36decd436625942046b8488e99b',
-      'reference/docs-and-code.html': 'c207ecb0fba6dbcf0cad207523c3dc5e96700bc6eb56b78db380eb14cd6b3d77',
+      'machine.json': '05587103d7fea33efd97a3893fadb4cf8a81b0408fbe5b7519631ebf5716b6b8',
+      'reference/docs-and-code.html': '479479e1d14cdd8766fd62fe9fffcc9c7d20fd2269b8c4e1c6966ec0836f302c',
       'review.html': 'a97cf763a629c1ea08a29c355e1b9f05bafb7b5f028e4a62237685303c56d1d0',
-      'size-report.html': '9c130b19292845a19f43171d8b0a6c4fde061171940022549957613f0b17ec88',
-      'size-report.json': '8089e7bb4b8b5f83020902e0441f94b145b088c0bc08055b71b6e19993635a72',
+      'size-report.html': 'fa7badd7aaeaab801455653becb69c1e38f7dc8b4ab20edc139831451327a0a3',
+      'size-report.json': '732d271b864889ed71346bb2b1fc99816457fd9ccfdd5888d31fc6cae5ebbe82',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

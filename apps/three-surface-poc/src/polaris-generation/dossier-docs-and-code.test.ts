@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalDerivedStructure, LocalDocConfigDefaults, LocalDocsAndCode } from '@syzygy/polaris-generation-core/live';
+import type { LocalDerivedStructure, LocalDocCommandsAndFlags, LocalDocConfigDefaults, LocalDocsAndCode } from '@syzygy/polaris-generation-core/live';
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
@@ -241,5 +241,95 @@ describe('the docs-and-code reference page: configuration keys and defaults (R24
     expect(sectionOf(renderedB.get(PAGE)!)).toContain('data-doc-default-outcome="disagrees"');
     expect(JSON.parse(renderedB.get('machine.json')!).docsAndCode.configurationDefaults)
       .toEqual(JSON.parse(renderedA.get('machine.json')!).docsAndCode.configurationDefaults);
+  });
+});
+
+const CMD_DERIVED: LocalDocCommandsAndFlags = {
+  state: 'derived',
+  rule: { rule: 'doc-command-flag', ruleVersion: 1 },
+  docsComplete: true,
+  codeComplete: true,
+  codeFilesRead: 1,
+  codeFilesUnknown: 0,
+  unsupportedCodeFiles: 0,
+  tableRowsNotChecked: 1,
+  inlineCuesNotChecked: 0,
+  valuesLeftOut: 0,
+  counts: { disagrees: 1, agrees: 1, resolves: 1, documentOnly: 1, codeOnly: 1, unknown: 1 },
+  rows: [
+    {
+      id: '_doccmd-1', kind: 'flag', name: '--port', outcome: 'disagrees', epistemic: 'observed', unknownReason: null,
+      doc: { document: 'docs/cli.md', line: 8, written: 'table', value: '9000', valueType: 'integer', quote: '| `--port` | `9000` | <doc>', quoteExcerpt: false },
+      code: { language: 'javascript', path: 'src/cli.ts', line: 5, blob: BLOB, value: '8080', valueType: 'integer', quote: 'program.option("--port", "Port", 8080); // <code>' },
+    },
+    {
+      id: '_doccmd-2', kind: 'command', name: 'reindex', outcome: 'code-only', epistemic: 'observed', unknownReason: null,
+      doc: null,
+      code: { language: 'javascript', path: 'src/cli.ts', line: 3, blob: BLOB, value: null, valueType: null, quote: 'program.command("reindex");' },
+    },
+    {
+      id: '_doccmd-3', kind: 'flag', name: '--legacy-mode', outcome: 'document-only', epistemic: 'observed', unknownReason: null,
+      doc: { document: 'docs/cli.md', line: 10, written: 'code-span', value: null, valueType: null, quote: 'Use `--legacy-mode`', quoteExcerpt: true },
+      code: null,
+    },
+    {
+      id: '_doccmd-4', kind: 'flag', name: '--dyn', outcome: 'unknown', epistemic: 'unknown', unknownReason: 'code-default-not-stated',
+      doc: { document: 'docs/cli.md', line: 11, written: 'inline', value: '5', valueType: 'integer', quote: '`--dyn` (default: `5`)', quoteExcerpt: false },
+      code: { language: 'javascript', path: 'src/cli.ts', line: 6, blob: BLOB, value: null, valueType: null, quote: 'program.option("--dyn <n>", "Dyn");' },
+    },
+    {
+      id: '_doccmd-5', kind: 'flag', name: '--host', outcome: 'agrees', epistemic: 'observed', unknownReason: null,
+      doc: { document: 'docs/cli.md', line: 7, written: 'table', value: '"127.0.0.1"', valueType: 'string', quote: '| `--host` | `"127.0.0.1"` |', quoteExcerpt: false },
+      code: { language: 'javascript', path: 'src/cli.ts', line: 4, blob: BLOB, value: '"127.0.0.1"', valueType: 'string', quote: 'program.option("--host", "Host", "127.0.0.1");' },
+    },
+    {
+      id: '_doccmd-6', kind: 'command', name: 'serve', outcome: 'resolves', epistemic: 'observed', unknownReason: null,
+      doc: { document: 'docs/cli.md', line: 4, written: 'table', value: null, valueType: null, quote: '| `serve` | Start |', quoteExcerpt: false },
+      code: { language: 'javascript', path: 'src/cli.ts', line: 2, blob: BLOB, value: null, valueType: null, quote: 'program.command("serve");' },
+    },
+  ],
+  rowsNotListed: 0,
+};
+
+describe('the docs-and-code reference page: CLI commands and flags (R24 S3, syzygy-5dhm.121)', () => {
+  it('renders all 6 command/flag classes, escapes quotes, publishes machine.json, and renders partial-coverage and unknown blocks', () => {
+    if (MEMBER.state !== 'derived') throw new Error('fixture');
+    const files = site({ ...MEMBER, configurationDefaults: CFG_DERIVED, commandsAndFlags: CMD_DERIVED });
+    const page = files.get(PAGE)!;
+
+    expect(page).toContain('id="basis-docs-and-code-commands"');
+    expect(page).toContain('<tr data-epistemic="observed" data-doc-class="cmd-disagrees"><th scope="row">Disagrees (commands and flags)</th><td>1</td>');
+    expect(page).toContain('<tr data-epistemic="observed" data-doc-class="cmd-agrees"><th scope="row">Agrees (commands and flags)</th><td>1</td>');
+    expect(page).toContain('<tr data-epistemic="observed" data-doc-class="cmd-resolves"><th scope="row">Resolves (commands and flags)</th><td>1</td>');
+    expect(page).toContain('<tr data-epistemic="observed" data-doc-class="cmd-document-only"><th scope="row">Document only (commands and flags)</th><td>1</td>');
+    expect(page).toContain('<tr data-epistemic="observed" data-doc-class="cmd-code-only"><th scope="row">Code only (commands and flags)</th><td>1</td>');
+    expect(page).toContain('<tr data-epistemic="unknown" data-doc-class="cmd-unknown"><th scope="row">Unknown (commands and flags)</th><td>1</td>');
+
+    expect(page).toContain('data-doc-cmd-id="_doccmd-1" data-epistemic="observed" data-doc-cmd-outcome="disagrees" data-doc-cmd-kind="flag" data-doc-cmd-name="--port"');
+    expect(page).toContain('Document (table row) docs/cli.md at line 8 states default 9000: <q>| `--port` | `9000` | &lt;doc&gt;</q>');
+    expect(page).toContain('Code (javascript) src/cli.ts at line 5 sets default 8080: <q>program.option(&quot;--port&quot;, &quot;Port&quot;, 8080); // &lt;code&gt;</q>');
+    expect(page).toContain('data-doc-cmd-id="_doccmd-2"');
+    expect(page).toContain('data-doc-cmd-id="_doccmd-3"');
+    expect(page).toContain('data-doc-cmd-id="_doccmd-4"');
+    expect(page).toContain('data-doc-cmd-id="_doccmd-5"');
+    expect(page).toContain('data-doc-cmd-id="_doccmd-6"');
+    expect(page).not.toContain('<doc>');
+    expect(page).not.toContain('<code>');
+    expect(page).not.toContain('<script');
+
+    const machine = JSON.parse(files.get('machine.json')!) as { docsAndCode: { commandsAndFlags: LocalDocCommandsAndFlags } };
+    expect(machine.docsAndCode.commandsAndFlags).toEqual(CMD_DERIVED);
+
+    const partial = site({ ...MEMBER, commandsAndFlags: { ...CMD_DERIVED, codeComplete: false, unsupportedCodeFiles: 2 } }).get(PAGE)!;
+    expect(partial).toContain('class="docs-and-code-commands-floor"');
+    expect(partial).toContain('2 code files use a language outside rule doc-command-flag version 1');
+
+    const unknownCmd = site({ ...MEMBER, commandsAndFlags: { state: 'unknown', why: 'corrupt-object' } }).get(PAGE)!;
+    expect(unknownCmd).toContain(`CLI commands and flags at revision ${REV} are Unknown at this render: corrupt-object.`);
+
+    expect(() => site({
+      ...MEMBER,
+      commandsAndFlags: { ...CMD_DERIVED, rows: [{ ...CMD_DERIVED.rows[3]!, unknownReason: 'invented' }] },
+    })).toThrow('docs and code: a command row reason this version does not name');
   });
 });

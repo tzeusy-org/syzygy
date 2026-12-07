@@ -1,4 +1,12 @@
-import type { LocalDocConfigDefaults, LocalDocConfigRow, LocalDocRow, LocalDocsAndCode, LocalDocsFile } from '@syzygy/polaris-generation-core/live';
+import type {
+  LocalDocCommandRow,
+  LocalDocCommandsAndFlags,
+  LocalDocConfigDefaults,
+  LocalDocConfigRow,
+  LocalDocRow,
+  LocalDocsAndCode,
+  LocalDocsFile,
+} from '@syzygy/polaris-generation-core/live';
 import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
@@ -44,6 +52,18 @@ const CONFIG_ROW_REASON: Readonly<Record<string, { readonly reason: string; read
   'code-value-not-literal': { reason: 'mapping-coverage-absent', words: 'the code or configuration default is not a literal value rule limit-default version 1 reads' },
   'expression-not-evaluated': { reason: 'mapping-coverage-absent', words: 'at least one side is an arithmetic expression written differently on each side, and Syzygy evaluates no expression' },
   'incompatible-value-types': { reason: 'mapping-coverage-absent', words: 'the documented default and the code or configuration default have different value types, so comparing them lexically would guess' },
+  'value-not-comparable': { reason: 'mapping-coverage-absent', words: 'the written literal cannot be parsed into a comparable canonical value without guessing' },
+};
+/** Each command-and-flag row `unknownReason`: its RFC2-24 reason and Syzygy's words for it. */
+const COMMAND_ROW_REASON: Readonly<Record<string, { readonly reason: string; readonly words: string }>> = {
+  'code-not-fully-read': { reason: 'mapping-coverage-absent', words: 'no supported code file read defines this command or flag, and not every code file in the repository was read whole by rule doc-command-flag version 1' },
+  'docs-not-fully-read': { reason: 'mapping-coverage-absent', words: 'no admitted Markdown document read names this command or flag, and not every candidate Markdown document was read whole' },
+  'code-default-not-stated': { reason: 'mapping-coverage-absent', words: 'the command or flag is defined in code with no literal default stated on its definition, so the documented default cannot be compared lexically' },
+  'ambiguous-code-default': { reason: 'mapping-coverage-absent', words: 'more than one code definition of this flag states differing or non-literal defaults, so no single code default can be chosen lexically' },
+  'doc-value-not-literal': { reason: 'mapping-coverage-absent', words: 'the documented flag default is not a single literal value this rule compares' },
+  'code-value-not-literal': { reason: 'mapping-coverage-absent', words: 'the code flag default is not a literal value rule doc-command-flag version 1 reads' },
+  'expression-not-evaluated': { reason: 'mapping-coverage-absent', words: 'at least one side is an arithmetic expression written differently on each side, and Syzygy evaluates no expression' },
+  'incompatible-value-types': { reason: 'mapping-coverage-absent', words: 'the documented flag default and the code flag default have different value types, so comparing them lexically would guess' },
   'value-not-comparable': { reason: 'mapping-coverage-absent', words: 'the written literal cannot be parsed into a comparable canonical value without guessing' },
 };
 function lookup<T>(table: Readonly<Record<string, T>>, key: string | null, what: string): T {
@@ -121,6 +141,68 @@ function configRowEntry(row: LocalDocConfigRow, cfg: Extract<LocalDocConfigDefau
     + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; stated in ${doc.document} at line ${doc.line} and defined in no source constant or configuration file read by rule ${cfg.codeRule.rule} version ${cfg.codeRule.ruleVersion}, with every candidate file read whole; read by Syzygy by ${rulesWords} at revision ${revision}.`)}</span></li>`;
 }
 
+function commandDocPart(doc: NonNullable<LocalDocCommandRow['doc']>): string {
+  const written = doc.written === 'table' ? 'table row' : doc.written === 'inline' ? 'inline cue' : 'code span';
+  const valuePart = doc.value === null ? 'names' : `states default ${doc.value}`;
+  return `${escape(`Document (${written}) ${doc.document} at line ${doc.line} ${valuePart}:`)} <q>${escape(doc.quote)}</q>${doc.quoteExcerpt ? ` ${escape('(an exact excerpt of the line)')}` : ''}`;
+}
+
+function commandCodePart(code: NonNullable<LocalDocCommandRow['code']>): string {
+  const valuePart = code.value === null ? 'defines' : `sets default ${code.value}`;
+  return `${escape(`Code (${code.language}) ${code.path} at line ${code.line} ${valuePart}:`)} <q>${escape(code.quote)}</q>`;
+}
+
+function commandRowEntry(row: LocalDocCommandRow, cmd: Extract<LocalDocCommandsAndFlags, { state: 'derived' }>, revision: string): string {
+  const attrs = [
+    `data-doc-cmd-id="${escape(row.id)}"`,
+    `data-epistemic="${row.epistemic}"`,
+    `data-doc-cmd-outcome="${escape(row.outcome)}"`,
+    `data-doc-cmd-kind="${escape(row.kind)}"`,
+    `data-doc-cmd-name="${escape(row.name)}"`,
+    ...(row.doc === null ? [] : [`data-doc-path="${escape(row.doc.document)}"`, `data-doc-line="${row.doc.line}"`]),
+    ...(row.code === null ? [] : [`data-code-path="${escape(row.code.path)}"`, `data-code-line="${row.code.line}"`]),
+  ].join(' ');
+  const label = row.kind === 'command' ? 'Command' : 'Flag';
+  const parts = [
+    `${label} <strong>${escape(row.name)}</strong>:`,
+    ...(row.doc === null ? [] : [commandDocPart(row.doc)]),
+    ...(row.code === null ? [] : [commandCodePart(row.code)]),
+  ].join(' ');
+  const ruleWords = `rule ${cmd.rule.rule} version ${cmd.rule.ruleVersion}`;
+
+  if (row.outcome === 'unknown') {
+    const why = lookup(COMMAND_ROW_REASON, row.unknownReason, 'command row reason');
+    return `<li ${attrs} data-unknown-reason="${why.reason}">${parts} <span class="not-established">Not established.</span> ${escape(`Reconciliation of ${row.name} is Unknown: ${why.words}.`)}</li>`;
+  }
+  if (row.outcome === 'disagrees') {
+    const doc = row.doc!, code = row.code!;
+    return `<li ${attrs}>${parts} ${escape('Disagrees.')} <span class="derived-mark">Derived by Syzygy</span>`
+      + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; document ${doc.document} line ${doc.line} states ${doc.value ?? ''} while ${code.path} line ${code.line} (blob ${code.blob}) sets ${code.value ?? ''}; read by Syzygy by ${ruleWords} at revision ${revision}.`)}</span></li>`;
+  }
+  if (row.outcome === 'agrees') {
+    const doc = row.doc!, code = row.code!;
+    return `<li ${attrs}>${parts} ${escape('Agrees.')} <span class="derived-mark">Derived by Syzygy</span>`
+      + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; document ${doc.document} line ${doc.line} (${doc.value ?? ''}) matches ${code.path} line ${code.line} (blob ${code.blob}, ${code.value ?? ''}); read by Syzygy by ${ruleWords} at revision ${revision}.`)}</span></li>`;
+  }
+  if (row.outcome === 'resolves') {
+    const code = row.code!;
+    return `<li ${attrs}>${parts} ${escape('Resolves.')} <span class="derived-mark">Derived by Syzygy</span>`
+      + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; defined in ${code.path} at line ${code.line} (blob ${code.blob}) with no default value compared; read by Syzygy by ${ruleWords} at revision ${revision}.`)}</span></li>`;
+  }
+  if (row.outcome === 'code-only') {
+    const code = row.code!;
+    return `<li ${attrs}>${parts} ${escape('Code only.')} <span class="derived-mark">Derived by Syzygy</span>`
+      + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; defined in ${code.path} at line ${code.line} (blob ${code.blob}) and named in no admitted Markdown document, with every candidate document read; read by Syzygy by ${ruleWords} at revision ${revision}.`)}</span></li>`;
+  }
+  const doc = row.doc!;
+  return `<li ${attrs}>${parts} ${escape('Document only.')} <span class="derived-mark">Derived by Syzygy</span>`
+    + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; named in ${doc.document} at line ${doc.line} and defined in no code file read by ${ruleWords}, with every code file read whole; read by Syzygy by ${ruleWords} at revision ${revision}.`)}</span></li>`;
+}
+
+function commandList(rows: readonly LocalDocCommandRow[], cmd: Extract<LocalDocCommandsAndFlags, { state: 'derived' }>, revision: string): string {
+  return `<ul class="docs-and-code-commands" style="overflow-wrap:anywhere">${rows.map(row => commandRowEntry(row, cmd, revision)).join('')}</ul>`;
+}
+
 /** Rows grouped by document, in the member's order. A path or value has no space to break at, so each list wraps anywhere: the page fits
  * 390 CSS pixels. */
 function byDocument(rows: readonly LocalDocRow[], revision: string): string {
@@ -150,6 +232,8 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
   const d = member.documents, c = member.code;
   const cfg = member.configurationDefaults;
   const cfgDerived = cfg !== undefined && cfg.state === 'derived' ? cfg : undefined;
+  const cmd = member.commandsAndFlags;
+  const cmdDerived = cmd !== undefined && cmd.state === 'derived' ? cmd : undefined;
 
   const note = `<p class="map-note">${escape(`Computed by Syzygy at this render from the Markdown documents of the tree at revision ${revision} that the bound screening policy ${member.screeningPolicy.policyId} ${member.screeningPolicy.policyVersion} admits, read by rule ${member.rule.rule} version ${member.rule.ruleVersion}. `
     + 'It reads the content of each inline code span and the destination of each inline link outside fenced code, nothing else. A span is a path when it is slash-joined segments, a bare name with a listed extension, or a dotfile; an identifier when it is names joined by a dot or :: carrying an underscore, a capital after a lowercase letter, a separator or (). '
@@ -158,7 +242,10 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
     + 'A path at or under a symbolic link or a submodule is Unknown, and one naming a directory that holds only paths a secret detector matches is left out. HTML comments and indented code blocks are read as prose, and the outer link around a linked image is counted, not read. '
     + (cfgDerived !== undefined
       ? `Configuration keys and stated literal defaults in Markdown tables and inline default cues are also reconciled in both directions by rule ${cfgDerived.rule.rule} version ${cfgDerived.rule.ruleVersion} against rule ${cfgDerived.codeRule.rule} version ${cfgDerived.codeRule.ruleVersion}: matching comparable literals agree, differing comparable literals disagree with both the document line and the code line shown, undocumented code keys are code only when every candidate document was read, and undecidable rows stay Unknown. Every row is derived directly from admitted, screened repository files, never from the author's draft, so no disagreement can be hidden by the author.`
-      : 'A row says what the tree holds, never that a document is wrong; no stated value is compared, so no row agrees or disagrees, and code that no document names is not listed at this version.'))}</p>`;
+      : 'A row says what the tree holds, never that a document is wrong; no stated value is compared, so no row agrees or disagrees, and code that no document names is not listed at this version.')
+    + (cmdDerived !== undefined
+      ? ` CLI commands and flags are also reconciled in both directions by rule ${cmdDerived.rule.rule} version ${cmdDerived.rule.ruleVersion}: documented names defined in code without default comparison resolve, comparable literal defaults agree or disagree with both lines shown, absent entries are document only or code only when the opposite side was read whole, and undecidable rows stay Unknown.`
+      : ''))}</p>`;
 
   const coverage = `<p class="map-coverage" data-epistemic="observed">${escape([
     `Documents: ${counted(d.candidates, 'candidate', 'candidates')}; ${d.observed} read, ${d.unknown} Unknown; ${d.secretPathsLeftOut} left out and not named, because a secret detector matches their path; ${d.setApart} set apart as vendored or generated paths; ${counted(d.spansNotChecked, 'code span', 'code spans')} and ${counted(d.linksNotChecked, 'link', 'links')} of a form the rule does not read; ${counted(d.valuesLeftOut, 'row', 'rows')} left out because the value checks refuse it.`,
@@ -168,25 +255,40 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
     ...(cfgDerived === undefined ? [] : [
       `Configuration keys and defaults: ${counted(cfgDerived.tableRowsNotChecked, 'table row', 'table rows')} and ${counted(cfgDerived.inlineCuesNotChecked, 'inline cue', 'inline cues')} not checked; ${counted(cfgDerived.valuesLeftOut, 'row', 'rows')} left out because the value checks refuse it.`,
     ]),
+    ...(cmdDerived === undefined ? [] : [
+      `CLI commands and flags: ${counted(cmdDerived.codeFilesRead, 'supported code file', 'supported code files')} read, ${cmdDerived.codeFilesUnknown} Unknown, ${counted(cmdDerived.unsupportedCodeFiles, 'unsupported-language code file', 'unsupported-language code files')}; ${counted(cmdDerived.tableRowsNotChecked, 'table row', 'table rows')} and ${counted(cmdDerived.inlineCuesNotChecked, 'inline cue', 'inline cues')} not checked; ${counted(cmdDerived.valuesLeftOut, 'row', 'rows')} left out because the value checks refuse it.`,
+    ]),
   ].join(' '))}</p>`;
 
   const k = member.counts;
   // Version 2.101 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
   const basis: Basis = { id: 'docs-and-code', rules: [member.rule], revision, population: 'docs' };
   const configBasis: Basis | undefined = cfgDerived === undefined ? undefined : { id: 'docs-and-code-defaults', rules: [cfgDerived.rule, cfgDerived.codeRule], revision, population: 'read' };
-  const classes = cfgDerived === undefined
+  const cmdBasis: Basis | undefined = cmdDerived === undefined ? undefined : { id: 'docs-and-code-commands', rules: [cmdDerived.rule], revision, population: 'read' };
+  const cmdClassRows = cmdDerived === undefined ? ''
+    : `<tr data-epistemic="observed" data-doc-class="cmd-disagrees"><th scope="row">Disagrees (commands and flags)</th><td>${cmdDerived.counts.disagrees}</td>${basisCell(cmdBasis!)}</tr>`
+      + `<tr data-epistemic="observed" data-doc-class="cmd-agrees"><th scope="row">Agrees (commands and flags)</th><td>${cmdDerived.counts.agrees}</td>${basisCell(cmdBasis!)}</tr>`
+      + `<tr data-epistemic="observed" data-doc-class="cmd-resolves"><th scope="row">Resolves (commands and flags)</th><td>${cmdDerived.counts.resolves}</td>${basisCell(cmdBasis!)}</tr>`
+      + `<tr data-epistemic="observed" data-doc-class="cmd-document-only"><th scope="row">Document only (commands and flags)</th><td>${cmdDerived.counts.documentOnly}</td>${basisCell(cmdBasis!)}</tr>`
+      + `<tr data-epistemic="observed" data-doc-class="cmd-code-only"><th scope="row">Code only (commands and flags)</th><td>${cmdDerived.counts.codeOnly}</td>${basisCell(cmdBasis!)}</tr>`
+      + `<tr data-epistemic="unknown" data-doc-class="cmd-unknown"><th scope="row">Unknown (commands and flags)</th><td>${cmdDerived.counts.unknown}</td>${basisCell(cmdBasis!)}</tr>`;
+  const classes = cfgDerived === undefined && cmdDerived === undefined
     ? `${basisNote(basis)}<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th>${BASIS_HEAD}</tr></thead><tbody>`
       + `<tr data-epistemic="observed"><th scope="row">Resolves</th><td>${k.resolves}</td>${basisCell(basis)}</tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>${k.documentOnly}</td>${basisCell(basis)}</tr>`
       + `<tr data-epistemic="unknown"><th scope="row">Unknown</th><td>${k.unknown}</td>${basisCell(basis)}</tr></tbody></table></div>`
-    : `${basisNote(basis)}${basisNote(configBasis!)}<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th>${BASIS_HEAD}</tr></thead><tbody>`
-      + `<tr data-epistemic="observed" data-doc-class="disagrees"><th scope="row">Disagrees</th><td>${cfgDerived.counts.disagrees}</td>${basisCell(configBasis!)}</tr>`
-      + `<tr data-epistemic="observed" data-doc-class="agrees"><th scope="row">Agrees</th><td>${cfgDerived.counts.agrees}</td>${basisCell(configBasis!)}</tr>`
+    : `${basisNote(basis)}${configBasis === undefined ? '' : basisNote(configBasis)}${cmdBasis === undefined ? '' : basisNote(cmdBasis)}<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th>${BASIS_HEAD}</tr></thead><tbody>`
+      + (cfgDerived === undefined ? ''
+        : `<tr data-epistemic="observed" data-doc-class="disagrees"><th scope="row">Disagrees</th><td>${cfgDerived.counts.disagrees}</td>${basisCell(configBasis!)}</tr>`
+          + `<tr data-epistemic="observed" data-doc-class="agrees"><th scope="row">Agrees</th><td>${cfgDerived.counts.agrees}</td>${basisCell(configBasis!)}</tr>`)
       + `<tr data-epistemic="observed" data-doc-class="resolves"><th scope="row">Resolves</th><td>${k.resolves}</td>${basisCell(basis)}</tr>`
       + `<tr data-epistemic="observed" data-doc-class="document-only"><th scope="row">Document only (references)</th><td>${k.documentOnly}</td>${basisCell(basis)}</tr>`
-      + `<tr data-epistemic="observed" data-doc-class="default-document-only"><th scope="row">Document only (configuration defaults)</th><td>${cfgDerived.counts.documentOnly}</td>${basisCell(configBasis!)}</tr>`
-      + `<tr data-epistemic="observed" data-doc-class="code-only"><th scope="row">Code only</th><td>${cfgDerived.counts.codeOnly}</td>${basisCell(configBasis!)}</tr>`
+      + (cfgDerived === undefined ? ''
+        : `<tr data-epistemic="observed" data-doc-class="default-document-only"><th scope="row">Document only (configuration defaults)</th><td>${cfgDerived.counts.documentOnly}</td>${basisCell(configBasis!)}</tr>`
+          + `<tr data-epistemic="observed" data-doc-class="code-only"><th scope="row">Code only</th><td>${cfgDerived.counts.codeOnly}</td>${basisCell(configBasis!)}</tr>`)
       + `<tr data-epistemic="unknown" data-doc-class="unknown"><th scope="row">Unknown (references)</th><td>${k.unknown}</td>${basisCell(basis)}</tr>`
-      + `<tr data-epistemic="unknown" data-doc-class="default-unknown"><th scope="row">Unknown (configuration defaults)</th><td>${cfgDerived.counts.unknown}</td>${basisCell(configBasis!)}</tr>`
+      + (cfgDerived === undefined ? ''
+        : `<tr data-epistemic="unknown" data-doc-class="default-unknown"><th scope="row">Unknown (configuration defaults)</th><td>${cfgDerived.counts.unknown}</td>${basisCell(configBasis!)}</tr>`)
+      + cmdClassRows
       + '</tbody></table></div>';
 
   const read = d.files.filter(file => file.epistemic === 'observed');
@@ -204,40 +306,73 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
   const configFloor = cfgDerived !== undefined && (!cfgDerived.codeComplete || !cfgDerived.docsComplete)
     ? `<p class="docs-and-code-defaults-floor" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> ${escape(`Configuration-default reconciliation is partial (${[!cfgDerived.docsComplete ? 'not every candidate document was read' : '', !cfgDerived.codeComplete ? 'not every code or configuration candidate was read whole' : ''].filter(Boolean).join('; ')}), so absent keys on the unread side stay Unknown.`)}</p>`
     : '';
+  const cmdUnknownBlock = cmd !== undefined && cmd.state === 'unknown'
+    ? `<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`CLI commands and flags at revision ${revision} are Unknown at this render: ${cmd.why}.`)}</p>`
+    : '';
+  const cmdFloor = cmdDerived !== undefined && (!cmdDerived.codeComplete || !cmdDerived.docsComplete)
+    ? `<p class="docs-and-code-commands-floor" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> ${escape(`CLI command and flag reconciliation is partial (${[!cmdDerived.docsComplete ? 'not every candidate document was read' : '', !cmdDerived.codeComplete ? (cmdDerived.unsupportedCodeFiles > 0 ? `${counted(cmdDerived.unsupportedCodeFiles, 'code file uses', 'code files use')} a language outside rule doc-command-flag version 1 or not every code file was read whole` : 'not every code file was read whole') : ''].filter(Boolean).join('; ')}), so absent commands or flags on the unread side stay Unknown.`)}</p>`
+    : '';
 
-  const section = (outcome: LocalDocRow['outcome'], heading: string, none: string): string => {
-    const rows = member.rows.filter(row => row.outcome === outcome);
-    return `<h2>${heading}</h2>${rows.length === 0 ? `<p>${none}</p>` : byDocument(rows, revision)}`;
+  const disagreesSection = (): string => {
+    if (cfgDerived === undefined && cmdDerived === undefined) return '';
+    const cfgRows = cfgDerived === undefined ? [] : cfgDerived.rows.filter(row => row.outcome === 'disagrees');
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'disagrees');
+    if (cfgRows.length === 0 && cmdRows.length === 0) {
+      return `<h2>Disagrees</h2><p>${cmdDerived === undefined ? 'No listed configuration default disagrees.' : 'No listed configuration default or flag default disagrees.'}</p>`;
+    }
+    return `<h2>Disagrees</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}`;
   };
-  const cfgSection = (outcome: LocalDocConfigRow['outcome'], heading: string, none: string): string => {
-    if (cfgDerived === undefined) return '';
-    const rows = cfgDerived.rows.filter(row => row.outcome === outcome);
-    return `<h2>${heading}</h2>${rows.length === 0 ? `<p>${none}</p>` : configList(rows, cfgDerived, revision)}`;
+  const codeOnlySection = (): string => {
+    if (cfgDerived === undefined && cmdDerived === undefined) return '';
+    const cfgRows = cfgDerived === undefined ? [] : cfgDerived.rows.filter(row => row.outcome === 'code-only');
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'code-only');
+    if (cfgRows.length === 0 && cmdRows.length === 0) {
+      return `<h2>Code only</h2><p>${cmdDerived === undefined ? 'No listed configuration key is code only.' : 'No listed configuration key, command or flag is code only.'}</p>`;
+    }
+    return `<h2>Code only</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}`;
   };
   const docOnlySection = (): string => {
     const refRows = member.rows.filter(row => row.outcome === 'document-only');
     const cfgRows = cfgDerived === undefined ? [] : cfgDerived.rows.filter(row => row.outcome === 'document-only');
-    if (refRows.length === 0 && cfgRows.length === 0) return '<h2>Document only</h2><p>No listed row is document only.</p>';
-    return `<h2>Document only</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${refRows.length === 0 ? '' : byDocument(refRows, revision)}`;
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'document-only');
+    if (refRows.length === 0 && cfgRows.length === 0 && cmdRows.length === 0) return '<h2>Document only</h2><p>No listed row is document only.</p>';
+    return `<h2>Document only</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}${refRows.length === 0 ? '' : byDocument(refRows, revision)}`;
   };
   const unknownSection = (): string => {
     const refRows = member.rows.filter(row => row.outcome === 'unknown');
     const cfgRows = cfgDerived === undefined ? [] : cfgDerived.rows.filter(row => row.outcome === 'unknown');
-    if (refRows.length === 0 && cfgRows.length === 0) return '<h2>Unknown</h2><p>No listed row is Unknown.</p>';
-    return `<h2>Unknown</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${refRows.length === 0 ? '' : byDocument(refRows, revision)}`;
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'unknown');
+    if (refRows.length === 0 && cfgRows.length === 0 && cmdRows.length === 0) return '<h2>Unknown</h2><p>No listed row is Unknown.</p>';
+    return `<h2>Unknown</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}${refRows.length === 0 ? '' : byDocument(refRows, revision)}`;
+  };
+  const agreesSection = (): string => {
+    if (cfgDerived === undefined && cmdDerived === undefined) return '';
+    const cfgRows = cfgDerived === undefined ? [] : cfgDerived.rows.filter(row => row.outcome === 'agrees');
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'agrees');
+    if (cfgRows.length === 0 && cmdRows.length === 0) {
+      return `<h2>Agrees</h2><p>${cmdDerived === undefined ? 'No listed configuration default agrees.' : 'No listed configuration default or flag default agrees.'}</p>`;
+    }
+    return `<h2>Agrees</h2>${cfgRows.length === 0 ? '' : configList(cfgRows, cfgDerived!, revision)}${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}`;
+  };
+  const resolvesSection = (): string => {
+    const refRows = member.rows.filter(row => row.outcome === 'resolves');
+    const cmdRows = cmdDerived === undefined ? [] : cmdDerived.rows.filter(row => row.outcome === 'resolves');
+    if (refRows.length === 0 && cmdRows.length === 0) return '<h2>Resolves</h2><p>No listed row resolves.</p>';
+    return `<h2>Resolves</h2>${cmdRows.length === 0 ? '' : commandList(cmdRows, cmdDerived!, revision)}${refRows.length === 0 ? '' : byDocument(refRows, revision)}`;
   };
 
   const notListed = member.rowsNotListed === 0 ? '' : `<p>${escape(`${counted(member.rowsNotListed, 'more row is', 'more rows are')} counted in the table and not listed.`)}</p>`;
   const cfgNotListed = cfgDerived === undefined || cfgDerived.rowsNotListed === 0 ? '' : `<p>${escape(`${counted(cfgDerived.rowsNotListed, 'more configuration-default row is', 'more configuration-default rows are')} counted in the table and not listed.`)}</p>`;
+  const cmdNotListed = cmdDerived === undefined || cmdDerived.rowsNotListed === 0 ? '' : `<p>${escape(`${counted(cmdDerived.rowsNotListed, 'more command-or-flag row is', 'more command-or-flag rows are')} counted in the table and not listed.`)}</p>`;
   const files = `<h2>Files not read</h2><ul class="docs-and-code-unknown" style="overflow-wrap:anywhere">${(unknownFiles(d.files, d.unknown, 'names') + (c.read ? unknownFiles(c.files, c.unknown, 'holds') : '')) || '<li>Every candidate not left out or set apart was read.</li>'}</ul>`;
 
-  return `${open}${note}${coverage}${classes}<h2>Per document</h2>${perDoc}${floor}${configUnknownBlock}${configFloor}`
-    + `${cfgSection('disagrees', 'Disagrees', 'No listed configuration default disagrees.')}`
-    + `${cfgSection('code-only', 'Code only', 'No listed configuration key is code only.')}`
+  return `${open}${note}${coverage}${classes}<h2>Per document</h2>${perDoc}${floor}${configUnknownBlock}${configFloor}${cmdUnknownBlock}${cmdFloor}`
+    + `${disagreesSection()}`
+    + `${codeOnlySection()}`
     + `${docOnlySection()}`
     + `${unknownSection()}`
-    + `${cfgSection('agrees', 'Agrees', 'No listed configuration default agrees.')}`
-    + `${section('resolves', 'Resolves', 'No listed row resolves.')}${notListed}${cfgNotListed}${files}</section>`;
+    + `${agreesSection()}`
+    + `${resolvesSection()}${notListed}${cfgNotListed}${cmdNotListed}${files}</section>`;
 }
 
 /** `machine.json`'s `docsAndCode` member: the page and the member as the render derived it. */

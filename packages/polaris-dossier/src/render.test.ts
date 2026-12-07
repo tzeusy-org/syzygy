@@ -27,6 +27,7 @@ import { buildLocalInput, NO_RENDERER, redactedExtent, redactionDetails, renderR
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { PLANTED_DRIFT_FIXTURE, scorePlantedDrift } from './benchmark-planted-drift.js';
 import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { launchForm, sessionPrompt } from './session-handover.js';
@@ -5397,5 +5398,122 @@ describe('render: docs-and-code configuration defaults reconciliation (R24 S2, s
     const m2 = JSON.parse(site2.get('machine.json')!).docsAndCode.configurationDefaults;
     expect(m2).toEqual(m1);
     expect(m1.counts).toEqual({ agrees: 1, disagrees: 1, documentOnly: 0, codeOnly: 1, unknown: 0 });
+  });
+});
+
+describe('render: docs-and-code CLI commands/flags, Pole disagreement callout, and R1 planted-drift scoring (R24 S3, syzygy-5dhm.121)', () => {
+  it('renders PLANTED_DRIFT_FIXTURE end-to-end, scores 10/10 planted drift rows with 0 false positives, and renders Pole disagreement callouts', async () => {
+    const root = tempDir('dossier-r24s3-');
+    const origin = path.join(root, 'origin');
+    const clone = path.join(root, 'clone');
+    fs.mkdirSync(origin, { recursive: true });
+    const gitEnv = {
+      ...GIT_ENV,
+      GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+      GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      GIT_AUTHOR_DATE: '2026-12-07T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-07T00:00:00Z',
+    };
+    const runGit = (cwd: string, args: readonly string[]): string =>
+      execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    runGit(origin, ['init', '-q', '-b', 'main']);
+    runGit(origin, ['config', 'gc.auto', '0']);
+    for (const [rel, content] of PLANTED_DRIFT_FIXTURE.files.entries()) {
+      fs.mkdirSync(path.dirname(path.join(origin, rel)), { recursive: true });
+      fs.writeFileSync(path.join(origin, rel), content);
+    }
+    runGit(origin, ['add', '-A']);
+    runGit(origin, ['commit', '-q', '-m', 'seed-planted-drift']);
+    const commit = runGit(origin, ['rev-parse', 'HEAD']);
+    runGit(root, ['clone', '-q', '--no-hardlinks', origin, clone]);
+
+    const realPolicy = new Uint8Array(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
+    const screenRes = buildDossierScreen(realPolicy, true, { repository: 'repository:o-r', commit }, 'public');
+    if (!screenRes.ok) throw new Error(screenRes.why);
+    const localSources: GateSources = {
+      recordsRoot: REAL_ROOT,
+      declaredPolicy: async () => policyFixture(realPolicy),
+      repositoryIdsFor: async () => ['o-r'],
+      consentedRevisionsFor: async () => [{ label: 'fixture', commitId: commit }],
+      observationConsentFor: async (_id, revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationConsentNaming: async (revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationRecords: async () => ({ ok: true, records: [] }),
+      registryEntry: async () => OK,
+      screeningPolicy: async () => OK,
+      d9: async () => OK,
+      rfc720Ruling: async () => ({ state: 'ok', record: 'RFC7-20-RULING-FIXTURE' }),
+      projectInput: { drawerFor: async () => ({ stated: true, drawer: 'absent', record: 'PROJECT-INPUT-FIXTURE@1' }) },
+      providerStatements: NO_PROVIDER_STATEMENTS,
+    };
+    const sub: RunSubject = {
+      repository: { url: 'github.com/o/r', repositoryId: 'o-r', role: 'observed-source' },
+      clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+      pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-10-07T11:00:00.000Z' },
+      ...declaredSubjectFixture(realPolicy),
+      visibility: { value: 'public', source: 'declaration', declaredBy: 'fixture-operator', label: 'Inferred' },
+      governed: { kind: 'non-governed', because: ['fixture'] },
+      workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+    };
+
+    const runDir = path.join(root, `run-${'3'.repeat(32)}`);
+    fs.mkdirSync(runDir, { recursive: true });
+    const parsed = parseRunConfig(JSON.stringify({
+      operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+      deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+    }));
+    if (!parsed.ok) throw new Error('config refused');
+    fs.writeFileSync(path.join(runDir, 'run.json'), encodeRunRecord(parsed.config, sub));
+    fs.writeFileSync(path.join(runDir, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(runDir), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
+    const brief = await issueBrief(runDir, { sources: localSources, now: () => NOW, loadScreen: async () => screenRes });
+    if (!brief.ok) throw new Error(`${brief.refusal.reason}: ${JSON.stringify(brief.refusal.refusals ?? brief.refusal.reasons)}`);
+    fs.mkdirSync(path.join(runDir, 'drafts'), { recursive: true });
+    const r24Draft = {
+      ...draft(),
+      schemaVersion: 'polaris-dossier-local-draft-v4',
+      whySection: 'why-section',
+      pinnedRevision: commit,
+      introduction: { id: 'intro', label: 'inferred', basis: 'source', text: 'Driftwatch CLI entry point.', citations: [cite('c1', 'src/cli.ts', 1, 1)], quotations: [] },
+      sections: [
+        {
+          id: 'why-section', title: 'Why', disposition: { kind: 'produced', assetIds: ['why-section'] },
+          paragraphs: [{ id: 'p-why', label: 'inferred', basis: 'source', text: 'Overview of the CLI.', citations: [cite('c-why', 'README.md', 1, 1)], quotations: [], children: [] }],
+        },
+        {
+          id: 'cli-surface', title: 'CLI surface', disposition: { kind: 'produced', assetIds: ['cli-surface'] },
+          paragraphs: [{ id: 'p-cli', label: 'inferred', basis: 'source', text: 'CLI commands and flags live in `src/cli.ts`.', citations: [cite('c-cli', 'src/cli.ts', 1, 8)], quotations: [], children: [] }],
+        },
+      ],
+      poles: [
+        { label: 'Overview', sections: ['why-section'] },
+        { label: 'CLI and configuration', sections: ['cli-surface'] },
+      ],
+      discovery: { inspected: ['README.md', 'src/cli.ts', 'src/defaults.ts', 'docs/cli.md', 'docs/configuration.md'], selected: [], excluded: [], unresolved: [], deferred: [], stoppingReason: 'done' },
+      understanding: Object.fromEntries(UNDERSTANDING.map((k) => [k, [{ id: `u-${k}`, label: 'inferred', statement: `Fixture ${k}.`, scope: 'CLI.', citations: [cite(`cu-${k}`, 'src/cli.ts', 1, 1)] }]])),
+    };
+    fs.writeFileSync(path.join(runDir, 'drafts', 'next.json'), JSON.stringify(r24Draft, null, 2));
+    const checked = await checkDraft(runDir, {}, { sources: localSources, now: () => LATER, probe: neverProbe, loadScreen: async () => screenRes });
+    if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`check failed: ${JSON.stringify(checked)}`);
+    const res = await renderRun(runDir, { sources: localSources, now: () => LATER + 500, probe: neverProbe, loadScreen: async () => screenRes, renderer: renderLocalDossier });
+    if (!res.ok) throw new Error(res.refusal.reason);
+
+    const files = readSite(res.report.site);
+    const machine = JSON.parse(files.get('machine.json')!);
+    const score = scorePlantedDrift(machine.docsAndCode, PLANTED_DRIFT_FIXTURE);
+    expect(score.state).toBe('scored');
+    if (score.state !== 'scored') throw new Error('expected scored');
+    expect([score.found, score.total, score.falsePositives, score.controlsSatisfied, score.controlsViolated]).toEqual([10, 10, 0, 6, 0]);
+
+    // Reference page renders all command/flag rows.
+    const docsPage = files.get('reference/docs-and-code.html')!;
+    expect(docsPage).toContain('data-doc-cmd-outcome="disagrees" data-doc-cmd-kind="flag" data-doc-cmd-name="--port"');
+    expect(docsPage).toContain('data-doc-cmd-outcome="code-only" data-doc-cmd-kind="command" data-doc-cmd-name="reindex"');
+    expect(docsPage).not.toContain('<script');
+
+    // Pole page covering `src/cli.ts` surfaces BOTH the `--port` CLI flag disagreement and the `MAX_BATCH_SIZE` (`src/defaults.ts` unit match) disagreement!
+    const polePage = files.get('poles/2.html')!;
+    expect(polePage).toContain('id="docs-and-code-disagreements"');
+    expect(polePage).toContain('data-disagreement-name="--port"');
+    expect(polePage).toContain('data-disagreement-name="MAX_BATCH_SIZE"');
+    expect(polePage).toContain('href="../reference/docs-and-code.html"');
+    expect(polePage).not.toContain('<script');
   });
 });
