@@ -893,6 +893,13 @@ With the dossier fast mode version effective, Polaris has 41 requirements and 10
 Syzygy completes move R9 (`syzygy-5dhm.9`, slice 5 `syzygy-5dhm.49`) with an independent rationale scout session role (`role: "scout"` on `session-prompt` and `launch-form`, plus `scout-brief` and `scout-check`, `packages/polaris-dossier/src/rationale-scout.ts`) emitting a literal, deterministic, author-bounded packet (`scout-packet.json`, `polaris-dossier-rationale-scout-packet/1`) over Syzygy's five screened derived tables with counts-only `withheldCounts`, zero denied/secret/unconsented/draft leakage, defense-in-depth SEC-5 screening and SEC-3 non-execution rule only; validating closed candidates (`polaris-dossier-rationale-scout-v1`) fail-closed under `RUN_TREE_BOUNDS.scout` (`followLink: false`), unchanged SEC-5 screening over every string and key at any depth (`WITHHELD_SCOUT_BYTES` on match) and full citation/derived-row/quotation verification refusing every uncited, excluded, secret-flagged or out-of-range candidate; gating `scoutOfRecord` on recorded `launch-form`, intact frozen bytes and non-fast run checks (`run.json` and `brief.json`); surfacing `rationaleScoutInput` (`polaris-dossier-rationale-scout-author-input/1`, quoted-data notice) on the author's `check` report only; and refusing fast-mode runs (`stage: "fast-mode"`); standard non-scout runs and provider mode are unchanged.
 With the dossier rationale scout version effective, Polaris has 41 requirements and 1024 scenarios.
 
+[Dossier review-session liveness amendment 2.122](openspec/changes/dossier-review-session-liveness) is agent-adopted in A-442.
+A launched run ends a review step whose session owes a verdict and whose process has exited
+(`session-ended-without-verdict`) or whose window is gone (Unknown), instead of waiting out its deadline;
+its view never says `running` unless tmux says the process is alive. A reviewer whose process stays alive
+but stops working is still not detected.
+With the dossier review-session liveness version effective, Polaris has 41 requirements and 1027 scenarios.
+
 
 **Implementation is in progress.**
 
