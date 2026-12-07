@@ -51,8 +51,10 @@ REPLACEMENTS = [
         "new run under version 5.0.0, without changing the original run's files. The D11 disclosure in033 applies regardless of the "
         "screening policy version recorded for the run.\n\n"
         "Version 5.0.0 follows version 4.0.0 in this requirement and is built from version 3.0.0's bytes, whose classification and "
-        "screening predicates version 4.0.0 kept exactly. It keeps version 3.0.0's agent-session and raw-body texts. Version 4.0.0 changed "
-        "only those texts, to state the D11 boundary. Where they differ, SEC-2 and SEC-5 as amended by D11 govern, and REQ-polaris-generation-033 "
+        "screening predicates version 4.0.0 kept exactly. It keeps version 3.0.0's agent-session and raw-body texts only because the running "
+        "screen implements those texts; this retracts nothing of D11. Version 4.0.0 changed only those texts, to state the D11 boundary, and "
+        "its agent-session and raw-body texts remain the specified successor texts. The policy version that lands with the F-3 delivery of "
+        "the raw-read disclosure SHALL combine version 4.0.0's D11 texts with version 5.0.0's decision-record lists. Where they differ, SEC-2 and SEC-5 as amended by D11 govern, and REQ-polaris-generation-033 "
         "carries the D11 disclosure. Its policy-level predecessor record names version 4.0.0 with that file's SHA-256.",
     ),
     # 2. The URL overlay is read over 5.0.0.

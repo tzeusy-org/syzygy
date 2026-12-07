@@ -32,6 +32,14 @@
 - `start-gates.test.ts` initializes a run, asserts it binds 5.0.0 and that its screen places decision records as governance text.
 - Mutation testing per changed predicate: `docs/evidence/syzygy-3efd-102/`.
 
+## D11 is not retracted
+
+[Observed] The D11 clause is doctrine, `.syzygy/governance/doctrine/security.md` (SEC-2's accepted exception): "**One accepted exception: a dossier session's own reads (D11).** The authoring session of a Polaris dossier run reads the raw clone through its own agent tool, and what it reads goes to that session's model provider." It holds on two conditions: the provider is declared for the run, and "the run discloses, on every run, that the session read the raw clone unscreened and that a secret in it may have reached the provider". The same file's SEC-5 list says: "**One weakening the owner chose (D11):** a dossier session's own raw reads are not screened, and the run discloses so (SEC-2's accepted exception). Every other weakening still waits for the owner."
+
+[Inferred] 5.0.0 does not contradict it. 5.0.0 carries 3.0.0's agent-session and raw-body texts, and those texts ask more of a session than D11 does, not less. The disclosure duty is REQ-polaris-generation-033's and applies whatever policy a run binds. 4.0.0's texts remain the specified successor texts. The spec and 5.0.0's predecessor record both say that 5.0.0 carries 3.0.0's texts only because the running screen implements them. They also say that the policy version landing with F-3 combines 4.0.0's D11 texts with 5.0.0's decision-record lists.
+
+[Observed] What the runtime still lacks is D11's own condition: the run record, appendix and page disclosure of REQ-polaris-generation-033 (F-3). That gap predates this version and does not change with it.
+
 ## Version label
 
 [Observed] This version was drafted and reviewed as 2.110. Main adopted 2.110 for REQ-polaris-generation-034's question-kind coverage (A-427) before this one landed, so it was renumbered 2.111 and its reconciliation predecessor is that 2.110. Only the label changed: the requirement text, the policy and the code are the reviewed ones, apart from the repairs listed below.
