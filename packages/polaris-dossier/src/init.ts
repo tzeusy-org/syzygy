@@ -9,6 +9,7 @@ import { governedSubject, type GovernedDecision } from './governed.js';
 import type { Outcome } from './outcome.js';
 import { parseRunConfig, type RunConfigRefusal } from './run-config.js';
 import { DOSSIER_CONTENT_CLASSES, NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { createRunDirectory, stateRootViolation, type RunPorts } from './state-directory.js';
 import { isoOf } from './iso-of.js';
 import { buildDossierScreen } from './screen.js';
@@ -127,7 +128,11 @@ export async function initRun(request: InitRequest, ports: InitPorts): Promise<I
     governed: { kind: governed.kind, because: governed.because },
     workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
   };
-  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject), ports);
+  // The D11 raw-read disclosure companion (REQ-polaris-generation-033), written with the core record, so even a run that never reaches its
+  // authoring session or renders no page records it.
+  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject), ports, {
+    rawReadDisclosure: (runId) => encodeRawReadDisclosure({ runId, declaredProvider: config.config.agentProvider, authorHandoff: 'not-reached' }),
+  });
   if (!created.created) return refuse('write', created.detail);
   return { ok: true, report: {
     command: 'init', outcome: 'initialized', run: created.runDir, runId: created.runId,

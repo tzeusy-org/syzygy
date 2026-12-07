@@ -6,6 +6,8 @@ import { CLOSE_RECORD_JSON_LIMITS, CLOSE_RECORD_MAX_BYTES, USAGE_NOT_RECORDED } 
 import type { Outcome } from './outcome.js';
 import type { RunConfigRefusal } from './run-config.js';
 import { readRunRecord, type RecordedRunConfig } from './run-record.js';
+import { rawReadStatusItem } from './raw-read-disclosure.js';
+import type { LocalDisclosureItem } from '@syzygy/polaris-generation-core/live';
 import { REVIEW_PACKET_DIR, REVIEW_VERDICT_FILE, REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
 import { isoOf } from './iso-of.js';
 import { NEWCOMER_QUESTION_DEPTH, newcomerReadResults, readResultWords } from './newcomer-depth.js';
@@ -36,6 +38,8 @@ export interface StatusReport {
   /** What init recorded: the repository, the pinned revision, the start gates' records, the governed decision, the statement relied
    * on and the absent work item. Which revision the run was pinned to is shown, not verified, here; later steps verify it. */
   readonly subject: RecordedRunConfig['subject'];
+  /** The run record's D11 raw-read disclosure (REQ-polaris-generation-033): as recorded, or Unknown with the D11 channel as current policy. */
+  readonly rawReadDisclosure: LocalDisclosureItem;
   readonly state: RunState;
   readonly configuration: {
     readonly declaredBy: 'operator';
@@ -233,6 +237,7 @@ export function runStatus(runDir: string, now: () => number = Date.now): StatusR
       route: NO_ROUTE,
       principal: record.record.principal,
       subject: record.record.subject,
+      rawReadDisclosure: rawReadStatusItem(run, { runId: path.basename(run), declaredProvider: declared.agentProvider }),
       state,
       configuration: { declaredBy: 'operator', label: 'Inferred', values, modelVersionProvider: record.record.modelVersionProvider },
       steps,

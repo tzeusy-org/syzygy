@@ -36,9 +36,10 @@ const byName = (policy: Json): Json => (policy['publicSourceScope']['contentClas
 const docsRule = (policy: Json): Json => (policy['publicSourceScope']['contentClassification']['rules'] as Json[]).find(rule => Object.hasOwn(rule, 'docExcludedTokens'))!;
 
 describe('policy 5.0.0 is version 3.0.0 with only the ruled lists changed', () => {
-  it('binds new runs, and its lists are exactly the ruled ones', () => {
-    expect([DOSSIER_POLICY_PATH, DOSSIER_POLICY_VERSION]).toEqual([`${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json`, 'dossier-declared-source/5.0.0']);
-    expect([`${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json`, `${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json`].map(isEarlierPolicy)).toEqual([true, false]);
+  it('stays an exact binding of the runs that bound it, and its lists are exactly the ruled ones', () => {
+    // From specification version 2.113 (syzygy-bvtl) new runs bind 6.0.0, and 5.0.0 is an earlier version.
+    expect([DOSSIER_POLICY_PATH, DOSSIER_POLICY_VERSION]).toEqual([`${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json`, 'dossier-declared-source/6.0.0']);
+    expect([`${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json`, `${POLICIES}/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json`].map(isEarlierPolicy)).toEqual([true, true]);
     const v5 = parse(V5_TEXT);
     const classification = v5['publicSourceScope']['contentClassification'];
     expect(v5['policyVersion']).toBe('dossier-declared-source/5.0.0');

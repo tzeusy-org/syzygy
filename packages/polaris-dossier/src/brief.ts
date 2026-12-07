@@ -26,6 +26,7 @@ import { selectShapePacks, shapePackSha256, type ShapePack } from './shape-packs
 import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { briefCopyLines, type BriefCopy } from './launch-disclosure.js';
 import { issuedBriefStatement } from './launch-statements.js';
+import { rawReadGate, recordAuthorHandoff } from './raw-read-disclosure.js';
 
 /** `syzygy dossier brief <run>` (REQ-polaris-generation-033, 034, 036).
  *
@@ -464,7 +465,7 @@ export function renderBrief(input: BriefInput): string {
   ].join('\n');
 }
 
-export type BriefStage = 'run' | 'reverify' | 'issued-already' | 'launch-record' | 'doctrine' | 'question-file' | 'write';
+export type BriefStage = 'run' | 'reverify' | 'issued-already' | 'raw-read-disclosure' | 'launch-record' | 'doctrine' | 'question-file' | 'write';
 
 export interface BriefRefusal {
   readonly command: 'brief';
@@ -579,6 +580,9 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
 
   const issued = [RUN_LAYOUT.brief, RUN_LAYOUT.draftSchema, RUN_LAYOUT.briefRecord].filter((name) => fs.existsSync(path.join(run, name)));
   if (issued.length > 0) return refuse('issued-already', `the run already holds ${issued.join(', ')}: a run is briefed once, and its deadline clock has started`);
+  // The brief is the authoring handoff: no brief without the run record's D11 raw-read disclosure (REQ-polaris-generation-033).
+  const rawRead = rawReadGate(run, { runId, declaredProvider: declared.agentProvider }, 'a brief hands the run to its authoring session');
+  if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);
 
   const historical = questionFile === null || sameQuestionFile(questionFile, HISTORICAL_QUESTION_BINDING);
   if (!historical && !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING)) {
@@ -628,6 +632,9 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
     stageStatement: issuedBriefStatement({ role: 'authoring' }, copy.copy !== null),
     label: 'Inferred',
   };
+  // The handoff transition: Unknown while the brief is written, reached once it is; a brief that fails part-way leaves it Unknown.
+  const begun = recordAuthorHandoff(run, rawRead.disclosure, 'unknown');
+  if (!begun.ok) return refuse('raw-read-disclosure', `no brief is issued: ${begun.reason}`);
   try {
     fs.writeFileSync(path.join(run, RUN_LAYOUT.brief), briefText, { mode: 0o600, flag: 'wx' });
     fs.writeFileSync(path.join(run, RUN_LAYOUT.draftSchema), schemaText, { mode: 0o600, flag: 'wx' });
@@ -635,6 +642,9 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
   } catch (cause) {
     return refuse('write', `the brief could not be written (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'}); any file already written stays, and the run cannot be briefed again`);
   }
+  // The brief is written, so it is issued either way; a failed update leaves the record's handoff Unknown, and the report says so.
+  const reached = recordAuthorHandoff(run, rawRead.disclosure, 'reached');
+  const handoff = reached.ok ? [] : [`Whether this run reached its authoring session stays Unknown in its D11 raw-read disclosure: ${reached.reason}.`];
   return {
     ok: true,
     report: {
@@ -649,7 +659,7 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
       issuedAt: isoOf(issuedAt),
       deadlineEndsAt: isoOf(deadlineEnds),
       executionRule: executionRule.arm === 'sec-3' ? { arm: 'sec-3', notPermittedBecause: executionRule.notPermittedBecause } : { arm: 'permitting' },
-      disclosures: DISCLOSURES,
+      disclosures: [...DISCLOSURES, ...handoff],
     },
   };
 }

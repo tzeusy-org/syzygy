@@ -3,7 +3,7 @@ import { BoundedJsonError, QUESTION_FILE_FORMAT, parseBoundedJson, type Question
 import { isRecord, sha256 } from '@syzygy/support';
 import { dossierLocator, isNormalisedLocator } from './launch-identity.js';
 import type { SourceVisibility } from '@syzygy/polaris-generation-core/live';
-import { DOSSIER_POLICY_PATHS, type PolicyBinding } from './policy-snapshot.js';
+import { DOSSIER_POLICY_PATHS, DOSSIER_UNBOUND_D11_POLICY_PATH, UNBOUND_D11_POLICY_EXPLANATION, type PolicyBinding } from './policy-snapshot.js';
 import type { GovernedKind } from './governed.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, validateRunConfig, type RunConfig, type RunConfigRefusal } from './run-config.js';
 import { PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
@@ -208,6 +208,8 @@ function readSubject(value: unknown): RunSubject | string {
   if (typeof pinnedRevision['commit'] !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(pinnedRevision['commit'])) return 'the pinned commit is not a full commit identifier';
   if (!isText(pinnedRevision['label'])) return 'the pinned revision must name its selection label';
   if (typeof pinnedRevision['pinnedAt'] !== 'string' || !INSTANT.test(pinnedRevision['pinnedAt']) || Number.isNaN(Date.parse(pinnedRevision['pinnedAt']))) return 'pinnedAt is not a UTC instant';
+  // Version 4.0.0 was never bound by an init (syzygy-bvtl): a record naming it is refused fail-closed, with how to start a new run.
+  if (isRecord(screeningPolicy) && screeningPolicy['path'] === DOSSIER_UNBOUND_D11_POLICY_PATH) return UNBOUND_D11_POLICY_EXPLANATION;
   if (!isRecord(screeningPolicy) || !hasKeys(screeningPolicy, ['path', 'commit', 'policyId', 'policyVersion', 'sha256'])
     || typeof screeningPolicy['path'] !== 'string' || !DOSSIER_POLICY_PATHS.includes(screeningPolicy['path']) || !isText(screeningPolicy['policyId']) || !isText(screeningPolicy['policyVersion'])
     || typeof screeningPolicy['commit'] !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(screeningPolicy['commit'])
