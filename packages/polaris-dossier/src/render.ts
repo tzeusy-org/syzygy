@@ -329,7 +329,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const topUnits = topUnitCoverage(figureDoc, salience);
   // Version 2.110 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
   // from the schema's kinds of place and the units of the tree this render listed, stated on the review page after the top units. A draft
-  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.108 renders.
+  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.109 renders.
   const kindCoverage = hasPageViewForm(doc['schemaVersion']) ? questionKindCoverage(paged, figureDoc, deriveTreeFacts(derived.listedTree, secretPathOf(screen))) : undefined;
   // Version 2.105 (syzygy-5dhm.40): model-free prose measures per page, compared with the previous run of this repository, shown on review.html.
   const currentProse = proseMeasuresOfDraft(figureDoc, { ...sectionPlacement(figureDoc), deepDivePage });
