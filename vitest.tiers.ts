@@ -92,6 +92,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/body-reads.test.ts',
   'packages/polaris-dossier/src/bounded-readers.test.ts',
   'packages/polaris-dossier/src/brief.test.ts',
+  'packages/polaris-dossier/src/bundle-flow.test.ts',
   'packages/polaris-dossier/src/census.test.ts',
   'packages/polaris-dossier/src/check-record-read.test.ts',
   'packages/polaris-dossier/src/check.test.ts',

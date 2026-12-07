@@ -280,7 +280,7 @@ const lint = (text: string): string[] => [
 
 describe('agent texts (S11)', () => {
   it('reads every command synopsis from the usage text', () => {
-    expect([...SYNOPSES.keys()].sort()).toEqual(['allow-execution', 'await', 'brief', 'check', 'close', 'init', 'inventory-brief', 'inventory-check', 'launch-form', 'preflight', 'render', 'review-check', 'review-packet', 'scout-brief', 'scout-check', 'session-prompt', 'status', 'verify']);
+    expect([...SYNOPSES.keys()].sort()).toEqual(['allow-execution', 'await', 'brief', 'bundle', 'check', 'close', 'init', 'inventory-brief', 'inventory-check', 'launch-form', 'preflight', 'render', 'review-check', 'review-packet', 'scout-brief', 'scout-check', 'session-prompt', 'status', 'verify']);
     expect(SYNOPSES.get('session-prompt')!.positional).toEqual(['<run>', 'inventory|review|scout|all']);
     expect(SYNOPSES.get('await')!.positional).toEqual(['<session-dir>/']);
     expect(SYNOPSES.get('init')).toEqual({ positional: ['<clone>'], required: new Set(['--config']), options: new Map([['--url', null], ['--config', null], ['--state-root', null], ['--revision', null], ['--identity', null], ['--upstream', null], ['--visibility', ['public', 'private']], ['--fast', null]]) });

@@ -24,6 +24,7 @@ const SYNOPSES = [
   'review-packet <run> --kind fidelity|design|newcomer [--full-packet]',
   'review-check <run> [--kind fidelity|design|newcomer] [--verdict <file>]',
   'render <run>',
+  'bundle <run> --out <dir> [--site <n>]',
   'close <run> [--usage-tokens <n>] [--usage-turns <n>]',
   'status <run>',
 ];
@@ -46,6 +47,7 @@ const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   'review-packet': ['review-packet takes exactly one positional argument, the run directory', 'unknown option: -5'],
   'review-check': ['review-check takes exactly one positional argument, the run directory', 'unknown option: -5'],
   render: ['render takes exactly one argument, the run directory', 'unknown option for render: -5'],
+  bundle: ['bundle takes exactly one positional argument, the run directory', 'unknown option: -5'],
   close: ['close takes exactly one positional argument, the run directory', 'unknown option: -5'],
   status: ['status takes exactly one argument, the run directory', 'unknown option for status: -5'],
 };
