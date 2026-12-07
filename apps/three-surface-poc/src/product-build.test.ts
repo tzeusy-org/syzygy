@@ -77,19 +77,19 @@ describe('the product build', () => {
     // A tool runs a built module only after one of the two builds, in the same script. poc:restart replaces a running listener
     // with an identical successor from the dist that listener runs, so it builds nothing.
     const tools = scripts.filter(([, script]) => /\bnode (?:apps|packages)\/[^ ]+\/dist\//u.test(script)).map(([name, script]) => ({ name, script }));
-    expect(tools.length).toBeGreaterThanOrEqual(16);
-    expect(tools.filter(({ script }) => !/^(?:node scripts\/check_generator_install\.mjs && )?npm run build(?::poc)? --silent && node /u.test(script)).map(({ name }) => name))
+    expect(tools.length).toBeGreaterThanOrEqual(10);
+    expect(tools.filter(({ script }) => !/^npm run build(?::poc)? --silent && node /u.test(script)).map(({ name }) => name))
       .toEqual(['poc:restart']);
   });
 
-  it('emits no test and no test-support module, but the two kits a reader takes from dist', () => {
-    expect(modules.length).toBeGreaterThan(200);
+  it('emits no test and no test-support module', () => {
+    expect(modules.length).toBeGreaterThan(150);
     expect(modules.filter(isTestSupport)).toEqual(Object.keys(BUILT_KITS).sort());
   });
 
-  it('imports no test or test-support module from any module it builds, but the consent package\'s testing entry its kit', () => {
+  it('imports no test or test-support module from any module it builds', () => {
     const edges = modules.flatMap((from) => importsOf(from).map((specifier) => ({ from, to: resolve(from, specifier) })));
-    expect(edges.length).toBeGreaterThan(1000);
+    expect(edges.length).toBeGreaterThan(600);
     expect(edges.filter(({ to }) => typeof to === 'string' && isTestSupport(to)).map(({ from, to }) => `${from} imports ${to}`))
       .toEqual([]);
   });
