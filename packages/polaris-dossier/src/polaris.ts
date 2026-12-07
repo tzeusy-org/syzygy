@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { isArgvFault, readArgv } from './argv.js';
 import { authorRule, awaitRule, startBroker, type Broker, type BrokerResponse } from './broker.js';
@@ -13,10 +14,10 @@ import { writeLaunchRecord, writeLaunchedMarker } from './launched.js';
 import { reviewLaunchRecordName, REVIEW_CHECKS, UNCHANGED_PACKET_RECORD_LINE } from './review.js';
 import { WAITING_DENIED_TOOLS, WAITING_TOOLS } from './session-handover.js';
 import { bwrapArgs, viewFor, viewProbeRefusal, viewSha256, type ViewRole } from './session-view.js';
-import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
+import { isCheckRecordOf, readBoundedFile, readCheckRecord } from './check-record-read.js';
 import { REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
 import { isoOf } from './iso-of.js';
-import { RUN_TREE_BOUNDS, isMissingEntry, readBoundedText } from './run-tree-read.js';
+import { RUN_TREE_BOUNDS, isMissingEntry, readBoundedText, readCause } from './run-tree-read.js';
 import { agentHome, agentsRoot, readRecord } from './run-dir.js';
 import { credentialRemovalLine, removeAgentCredential, type CredentialRemoval } from './agent-credential.js';
 import { readRunRecord } from './run-record.js';
@@ -190,6 +191,8 @@ export async function runPolarisCli(argv: readonly string[], ports: CliPorts = {
     if (state.done) return refuse(`run ${state.runId} is closed`);
     if (Date.now() >= state.briefIssuedAt + state.deadlineSeconds * 1000) return refuse(`run ${state.runId} is past its deadline`);
     if (tmuxHas(state.tmuxSession)) return attachTo(state.tmuxSession);
+    const fastRefusal = fastResumeRefusal(state);
+    if (fastRefusal !== null) return refuse(fastRefusal);
   }
   let limits: string[] = [];
   if (options.mode === 'start' && options.missingLimits.length > 0) {
@@ -251,7 +254,7 @@ function parseArgs(argv: readonly string[]): Options | string {
   const stateRoot = path.resolve(values.get('--state-root') ?? process.env[STATE_ROOT_ENV] ?? path.join(os.homedir(), '.local/state/syzygy-dossier'));
   const runRef = values.get('--attach') ?? values.get('--stop') ?? values.get('--resume');
   const mode = flags.has('--supervise') ? 'supervise' : values.has('--attach') ? 'attach' : values.has('--stop') ? 'stop' : values.has('--resume') ? 'resume' : 'start';
-  if ((mode === 'attach' || mode === 'stop' || mode === 'resume') && flags.has('--fast')) return '--fast applies only when starting a new run';
+  if ((values.has('--attach') || values.has('--stop') || values.has('--resume')) && flags.has('--fast')) return '--fast applies only when starting a new run';
   if (mode === 'start' && positional.length !== 1) return 'give exactly one repository URL';
   const runId = runRef === undefined ? undefined : path.basename(path.resolve(runRef));
   return {
@@ -337,14 +340,63 @@ class Screen {
   }
 }
 
-/** Refuse resuming a fast-marked run record under a non-fast supervisor state or with non-author sessions. */
+const RESUME_UTF8 = new TextDecoder('utf-8', { fatal: true });
+const RESUME_BRIEF_JSON_LIMITS = { maxBytes: RUN_TREE_BOUNDS.record, maxNodes: 200_000, maxDepth: 16 } as const;
+
+/** Fail-closed guard when resuming a launched run:
+ * - Refuses immediately if supervisor state marks `fast: true` alongside any non-author session.
+ * - Reads `run.json` with `{ followLink: false }` and fails closed on missing, unreadable, invalid UTF-8, or invalid records.
+ * - Reads `brief.json` if present (absent only on `isMissingEntry`) with `{ followLink: false }`, failing closed on unreadable/invalid JSON or non-`true` `fast`.
+ * - If either `run.json` or `brief.json` marks `fast: true`, refuses unless `state.fast === true` and every session is an `author` session. */
 export function fastResumeRefusal(state: Pick<SupervisorState, 'run' | 'fast' | 'sessions'>): string | null {
+  const sessions = Array.isArray(state.sessions) ? state.sessions : [];
+  if (state.fast === true && sessions.some((s) => s.role !== 'author')) {
+    return 'run record is marked fast, so this run cannot be resumed as a full run or with inventory/review sessions; start a new full run instead';
+  }
+  if (typeof state.run !== 'string' || state.run.trim() === '') {
+    return `supervisor state names no run directory; failing closed on resume`;
+  }
+  const runFile = path.join(state.run, RUN_LAYOUT.config);
+  let runText: string;
   try {
-    const stored = readRunRecord(readBoundedText(path.join(state.run, RUN_LAYOUT.config), RUN_TREE_BOUNDS.runRecord));
-    if (stored.ok && stored.record.fast === true && (state.fast !== true || state.sessions.some((s) => s.role !== 'author'))) {
-      return 'run record is marked fast, so this run cannot be resumed as a full run or with inventory/review sessions; start a new full run instead';
+    runText = RESUME_UTF8.decode(readBoundedFile(runFile, RUN_TREE_BOUNDS.runRecord, { followLink: false }));
+  } catch (cause) {
+    return `run record ${RUN_LAYOUT.config} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.runRecord)}); failing closed on resume`;
+  }
+  const stored = readRunRecord(runText);
+  if (!stored.ok) {
+    return `run record ${RUN_LAYOUT.config} is invalid (${stored.detail}); failing closed on resume`;
+  }
+  let briefFast = false;
+  const briefFile = path.join(state.run, RUN_LAYOUT.briefRecord);
+  let briefBytes: Buffer | undefined;
+  try {
+    briefBytes = readBoundedFile(briefFile, RUN_TREE_BOUNDS.record, { followLink: false });
+  } catch (cause) {
+    if (!isMissingEntry(briefFile, cause)) {
+      return `brief record ${RUN_LAYOUT.briefRecord} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.record)}); failing closed on resume`;
     }
-  } catch { /* unreadable run record is refused by later step guards */ }
+  }
+  if (briefBytes !== undefined) {
+    let briefDoc: unknown;
+    try {
+      briefDoc = parseBoundedJson(RESUME_UTF8.decode(briefBytes), RESUME_BRIEF_JSON_LIMITS);
+    } catch {
+      return `brief record ${RUN_LAYOUT.briefRecord} is not valid bounded UTF-8 JSON; failing closed on resume`;
+    }
+    if (!isRecord(briefDoc)) {
+      return `brief record ${RUN_LAYOUT.briefRecord} is not a JSON object; failing closed on resume`;
+    }
+    if (Object.hasOwn(briefDoc, 'fast')) {
+      if (briefDoc['fast'] !== true) {
+        return `brief record ${RUN_LAYOUT.briefRecord} carries an invalid fast flag; failing closed on resume`;
+      }
+      briefFast = true;
+    }
+  }
+  if ((stored.record.fast === true || briefFast) && (state.fast !== true || sessions.some((s) => s.role !== 'author'))) {
+    return 'run record is marked fast, so this run cannot be resumed as a full run or with inventory/review sessions; start a new full run instead';
+  }
   return null;
 }
 

@@ -106,6 +106,7 @@ describe('fast-mode supervisor CLI and loop (R5 S4)', () => {
 
     for (const flag of ['--attach', '--stop', '--resume']) {
       expect(parsePolarisArgs([flag, 'run-123', '--fast'])).toBe('--fast applies only when starting a new run');
+      expect(parsePolarisArgs(['--supervise', flag, 'run-123', '--fast'])).toBe('--fast applies only when starting a new run');
     }
   });
 
@@ -214,9 +215,11 @@ describe('fast-mode supervisor CLI and loop (R5 S4)', () => {
     expect(limitHit.phase).toContain('blocked: draft revision 2 was refused by check');
   });
 
-  it('refuses resuming a fast-marked run record under a non-fast supervisor state or with non-author sessions', () => {
+  it('refuses resuming a fast-marked run record under a non-fast supervisor state, with non-author sessions, or under record tampering', () => {
     const runDir = tempDir('dossier-fast-resume-');
-    fs.writeFileSync(path.join(runDir, RUN_LAYOUT.config), encodeRunRecord(makeConfig(), SUBJECT, { fast: true }));
+    const runFile = path.join(runDir, RUN_LAYOUT.config);
+    const briefFile = path.join(runDir, RUN_LAYOUT.briefRecord);
+    fs.writeFileSync(runFile, encodeRunRecord(makeConfig(), SUBJECT, { fast: true }));
 
     const authorOnly = [{ role: 'author' as const, session: 1, directory: runDir, prompt: 'p', promptSha256: 'a'.repeat(64), allowedTools: null }];
     const withInventory = [...authorOnly, { role: 'inventory' as const, session: 1, directory: `${runDir}.sessions/session-1`, prompt: 'p', promptSha256: 'b'.repeat(64), allowedTools: null }];
@@ -225,5 +228,39 @@ describe('fast-mode supervisor CLI and loop (R5 S4)', () => {
     expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('cannot be resumed as a full run');
     expect(fastResumeRefusal({ run: runDir, sessions: authorOnly })).toContain('cannot be resumed as a full run');
     expect(fastResumeRefusal({ run: runDir, fast: true, sessions: withInventory })).toContain('cannot be resumed as a full run');
+
+    // Corrupt run.json fails closed (never falls through to null).
+    fs.writeFileSync(runFile, '{corrupt json');
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('failing closed on resume');
+
+    // Symlinked run.json fails closed.
+    const external = tempDir('dossier-fast-resume-ext-');
+    const extRun = path.join(external, 'run.json');
+    fs.writeFileSync(extRun, encodeRunRecord(makeConfig(), SUBJECT));
+    fs.unlinkSync(runFile);
+    fs.symlinkSync(extRun, runFile);
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('failing closed on resume');
+
+    // Missing run.json fails closed.
+    fs.unlinkSync(runFile);
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('failing closed on resume');
+
+    // Non-fast run.json with state.fast: true and non-author sessions fails closed immediately.
+    fs.writeFileSync(runFile, encodeRunRecord(makeConfig(), SUBJECT));
+    expect(fastResumeRefusal({ run: runDir, fast: true, sessions: withInventory })).toContain('cannot be resumed as a full run');
+
+    // Clean non-fast run.json with no brief.json allows non-fast resume (positive control).
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toBeNull();
+
+    // Stripped run.json (non-fast) with brief.json still carrying fast: true refuses non-fast resume.
+    fs.writeFileSync(briefFile, JSON.stringify({ fast: true }));
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('cannot be resumed as a full run');
+    expect(fastResumeRefusal({ run: runDir, fast: true, sessions: authorOnly })).toBeNull();
+
+    // Non-true fast flag or corrupt brief.json fails closed.
+    fs.writeFileSync(briefFile, JSON.stringify({ fast: false }));
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('invalid fast flag');
+    fs.writeFileSync(briefFile, '{not-json');
+    expect(fastResumeRefusal({ run: runDir, fast: false, sessions: authorOnly })).toContain('failing closed on resume');
   });
 });

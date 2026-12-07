@@ -18,7 +18,7 @@ import { recheckSessionStatement, type SessionStatementOfRecord } from './sessio
 import { type ReverifyOptions, type ReverifyRefusal } from './reverify.js';
 import type { RunConfig } from './run-config.js';
 import { readRunRecord, type RunSubject } from './run-record.js';
-import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
+import { RUN_TREE_BOUNDS, isMissingEntry, readBoundedText, readCause } from './run-tree-read.js';
 import { placementSubjectOf } from './screen.js';
 import { REVISION_FILE, RUN_LAYOUT, within } from './state-directory.js';
 import { briefCopyLines, type BriefCopy } from './launch-disclosure.js';
@@ -369,10 +369,43 @@ export type InventoryOfRecord =
 export async function inventoryOfRecord(runDir: string, recheck: { readonly sources: GateSources; readonly now: number }): Promise<InventoryOfRecord> {
   const run = path.resolve(runDir);
   const no = (why: string): InventoryOfRecord => ({ counts: false, why });
+  const runFile = path.join(run, RUN_LAYOUT.config);
+  let runBytes: Buffer | undefined;
   try {
-    const stored = readRunRecord(readBoundedText(path.join(run, RUN_LAYOUT.config), RUN_TREE_BOUNDS.runRecord));
-    if (stored.ok && stored.record.fast === true) return no('fast mode: no independent inventory is permitted or counted for a fast run');
-  } catch { /* missing or unreadable run record is handled by step guards; tests without run.json still exercise inventory checks */ }
+    runBytes = readBoundedFile(runFile, RUN_TREE_BOUNDS.runRecord, { followLink: false });
+  } catch (cause) {
+    if (!isMissingEntry(runFile, cause)) {
+      return no(`the run record ${RUN_LAYOUT.config} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.runRecord)})`);
+    }
+  }
+  if (runBytes !== undefined) {
+    let runText: string;
+    try { runText = new TextDecoder('utf-8', { fatal: true }).decode(runBytes); } catch { return no(`the run record ${RUN_LAYOUT.config} is not valid UTF-8`); }
+    const stored = readRunRecord(runText);
+    if (!stored.ok) return no(`the run record ${RUN_LAYOUT.config} is invalid`);
+    if (stored.record.fast === true) return no('fast mode: no independent inventory is permitted or counted for a fast run');
+  }
+  const briefFile = path.join(run, RUN_LAYOUT.briefRecord);
+  let briefBytes: Buffer | undefined;
+  try {
+    briefBytes = readBoundedFile(briefFile, RUN_TREE_BOUNDS.record, { followLink: false });
+  } catch (cause) {
+    if (!isMissingEntry(briefFile, cause)) {
+      return no(`the brief record ${RUN_LAYOUT.briefRecord} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.record)})`);
+    }
+  }
+  if (briefBytes !== undefined) {
+    let briefDoc: unknown;
+    try {
+      briefDoc = parseBoundedJson(new TextDecoder('utf-8', { fatal: true }).decode(briefBytes), { maxBytes: RUN_TREE_BOUNDS.record, maxNodes: 200_000, maxDepth: 16 });
+    } catch { briefDoc = undefined; }
+    if (!isRecord(briefDoc)) return no(`the brief record ${RUN_LAYOUT.briefRecord} cannot be read`);
+    if (Object.hasOwn(briefDoc, 'fast')) {
+      return briefDoc['fast'] === true
+        ? no('fast mode: no independent inventory is permitted or counted for a fast run')
+        : no(`the brief record ${RUN_LAYOUT.briefRecord} carries an invalid fast flag`);
+    }
+  }
   let names: string[];
   try { names = fs.readdirSync(path.join(run, INVENTORY_CHECKS)); } catch { return no('no inventory revision has been checked'); }
   const revisions = names.flatMap((name) => { const match = REVISION_FILE.exec(name); return match === null ? [] : [Number(match[1])]; });

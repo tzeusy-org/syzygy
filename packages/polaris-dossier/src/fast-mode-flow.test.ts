@@ -3,12 +3,14 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FAST_MODE_BANNER, PAGE_SINK_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding } from '@syzygy/polaris-generation-core/live';
+import { sha256 } from '@syzygy/support';
 import { tempDir } from '@syzygy/test-kit';
 import { runDossierCli } from './cli.js';
+import { fastRenderedSiteRefusal } from './close.js';
 import { FIXTURE_SCREEN, FIXTURE_URL, LATER, NOW, REAL_ROOT, draft, fixtureSources, fullFixtureRun, makeClone } from './full-run.testkit.js';
 import { inventoryOfRecord, openRun } from './inventory.js';
 import { renderRun, type DossierRenderer } from './render.js';
-import { designReviewOfRecord, newcomerProbeOfRecord, reviewOfRecord } from './review.js';
+import { designReviewOfRecord, newcomerProbeOfRecord, reviewOfRecord, reviewPromptRecordName } from './review.js';
 import { buildDesignPacket } from './design-review.js';
 import { buildNewcomerPacket } from './newcomer-probe.js';
 import { RUN_LAYOUT } from './state-directory.js';
@@ -236,25 +238,113 @@ describe('fast-mode end-to-end flow (R5 S4, syzygy-5dhm.34)', () => {
       });
     }
 
-    // Tampering attempt 1: strip "fast" from run.json only -> reverify refuses close because brief.json still binds fast: true.
+    // Explicit CLI refusal for `await` on a fast run (even with a planted waiting session directory & prompt record).
+    const waitingDir = path.join(`${run}.sessions`, 'fidelity-1');
+    fs.mkdirSync(waitingDir, { recursive: true });
+    fs.mkdirSync(path.join(run, RUN_LAYOUT.reviews), { recursive: true });
+    const plantedPrompt = 'planted waiting fidelity prompt';
+    fs.writeFileSync(path.join(run, RUN_LAYOUT.reviews, reviewPromptRecordName('fidelity', 1)), JSON.stringify({
+      role: 'review',
+      kind: 'fidelity',
+      session: 1,
+      mode: 'waiting',
+      directory: path.relative(path.dirname(run), waitingDir),
+      prompt: plantedPrompt,
+      promptSha256: sha256(plantedPrompt),
+    }));
+    const awaitRes = await runCli(['--json', 'await', `${waitingDir}/`], commit, LATER);
+    expect(awaitRes.exit).toBe(1);
+    expect(awaitRes.doc).toMatchObject({ command: 'await', outcome: 'refused', stage: 'fast-mode' });
+
+    // Non-true `fast` tampering in brief.json is refused fail-closed on close and inventoryOfRecord.
+    const briefFile = path.join(run, RUN_LAYOUT.briefRecord);
+    const originalBriefRaw = fs.readFileSync(briefFile, 'utf8');
+    const badBrief = JSON.parse(originalBriefRaw) as Doc;
+    badBrief['fast'] = false;
+    fs.writeFileSync(briefFile, `${JSON.stringify(badBrief, null, 2)}\n`);
+    const closeAfterBadBrief = await runCli(['--json', 'close', run], commit, LATER);
+    expect(closeAfterBadBrief.exit).toBe(1);
+    expect(closeAfterBadBrief.doc).toMatchObject({ outcome: 'refused', stage: 'reverify' });
+    expect(await inventoryOfRecord(run, { sources: fixtureSources(commit), now: LATER })).toEqual({
+      counts: false,
+      why: 'fast mode: no independent inventory is permitted or counted for a fast run',
+    });
+    fs.writeFileSync(briefFile, originalBriefRaw);
+
+    // Tampering attempt 1: strip "fast" from run.json only -> reverify refuses close and inventoryOfRecord still refuses via brief.json.
     const runFile = path.join(run, RUN_LAYOUT.config);
     const tamperedRun = JSON.parse(fs.readFileSync(runFile, 'utf8')) as Doc;
     delete tamperedRun['fast'];
     fs.writeFileSync(runFile, `${JSON.stringify(tamperedRun, null, 2)}\n`);
+    expect(await inventoryOfRecord(run, { sources: fixtureSources(commit), now: LATER })).toEqual({
+      counts: false,
+      why: 'fast mode: no independent inventory is permitted or counted for a fast run',
+    });
     const closeAfterRunEdit = await runCli(['--json', 'close', run], commit, LATER);
     expect(closeAfterRunEdit.exit).toBe(1);
     expect(closeAfterRunEdit.doc).toMatchObject({ outcome: 'refused', stage: 'reverify' });
     expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
 
-    // Tampering attempt 2: strip "fast" from BOTH run.json AND brief.json -> close still refuses because site/1/machine.json marks fastMode: true.
-    const briefFile = path.join(run, RUN_LAYOUT.briefRecord);
-    const tamperedBrief = JSON.parse(fs.readFileSync(briefFile, 'utf8')) as Doc;
+    // Tampering attempt 2: strip "fast" from BOTH run.json AND brief.json -> close still refuses via site/1/machine.json.
+    const tamperedBrief = JSON.parse(originalBriefRaw) as Doc;
     delete tamperedBrief['fast'];
     fs.writeFileSync(briefFile, `${JSON.stringify(tamperedBrief, null, 2)}\n`);
     const closeAfterBothEdits = await runCli(['--json', 'close', run], commit, LATER);
     expect(closeAfterBothEdits.exit).toBe(1);
     expect(closeAfterBothEdits.doc).toMatchObject({ outcome: 'refused', stage: 'fast-mode' });
     expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+
+    // Tampering attempts 3..7 on site/<n>/machine.json and stamped HTML (all fail closed, never writing record.json):
+    const machinePath = path.join(site, 'machine.json');
+    const originalMachineRaw = fs.readFileSync(machinePath, 'utf8');
+
+    // 3. Corrupt machine.json
+    fs.writeFileSync(machinePath, '{not valid json');
+    expect((await runCli(['--json', 'close', run], commit, LATER)).doc).toMatchObject({ outcome: 'refused', stage: 'fast-mode' });
+    expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+
+    // 4. Non-boolean fastMode (false and "yes")
+    for (const badFastMode of [false, 'yes']) {
+      const m = JSON.parse(originalMachineRaw) as Doc;
+      m['fastMode'] = badFastMode;
+      delete m['fastBanner'];
+      fs.writeFileSync(machinePath, `${JSON.stringify(m, null, 2)}\n`);
+      expect((await runCli(['--json', 'close', run], commit, LATER)).doc).toMatchObject({ outcome: 'refused', stage: 'fast-mode' });
+      expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+    }
+
+    // 5. Symlinked machine.json pointing to a clean non-fast JSON object (fails closed in both fastRenderedSiteRefusal and closeRun)
+    const extDir = tempDir('dossier-fast-machine-ext-');
+    const extMachine = path.join(extDir, 'machine.json');
+    fs.writeFileSync(extMachine, JSON.stringify({ format: 'polaris-dossier-machine/1' }));
+    fs.unlinkSync(machinePath);
+    fs.symlinkSync(extMachine, machinePath);
+    expect(fastRenderedSiteRefusal(run)).toContain('machine.json could not be read');
+    expect((await runCli(['--json', 'close', run], commit, LATER)).doc).toMatchObject({ outcome: 'refused' });
+    expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+
+    // 6. Deleted machine.json
+    fs.unlinkSync(machinePath);
+    expect((await runCli(['--json', 'close', run], commit, LATER)).doc).toMatchObject({ outcome: 'refused', stage: 'fast-mode' });
+    expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+
+    // 7. Stripped fastMode & fastBanner from machine.json while stamped fast HTML pages remain
+    const strippedMachine = JSON.parse(originalMachineRaw) as Doc;
+    delete strippedMachine['fastMode'];
+    delete strippedMachine['fastBanner'];
+    delete strippedMachine['reviewTally'];
+    fs.writeFileSync(machinePath, `${JSON.stringify(strippedMachine, null, 2)}\n`);
+    const closeAfterStrippedMachine = await runCli(['--json', 'close', run], commit, LATER);
+    expect(closeAfterStrippedMachine.exit).toBe(1);
+    expect(closeAfterStrippedMachine.doc).toMatchObject({ outcome: 'refused', stage: 'fast-mode' });
+    expect(String(closeAfterStrippedMachine.doc['reason'])).toContain('fast-mode unreviewed-draft marker found in');
+    expect(fs.existsSync(path.join(run, RUN_LAYOUT.record))).toBe(false);
+
+    // Corrupt run.json also fails closed in inventoryOfRecord.
+    fs.writeFileSync(runFile, '{corrupt json');
+    const invCorrupt = await inventoryOfRecord(run, { sources: fixtureSources(commit), now: LATER });
+    expect(invCorrupt.counts).toBe(false);
+    expect(!invCorrupt.counts && invCorrupt.why).toContain('run.json');
   });
 
   it('refuses render fail-closed if an injected renderer omits the fast banner on any HTML page', async () => {
