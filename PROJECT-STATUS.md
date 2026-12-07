@@ -866,6 +866,17 @@ On v31+ operator-agent renders (`v31`, `v32`), `renderRun` renders `#invariants-
 outside `<details>`, zero `<script>`, no new standalone page) and publishes `invariantsAndFailures` in `machine.json`; pre-v31 renders and provider mode are unchanged.
 With the dossier invariants and failure strings version effective, Polaris has 41 requirements and 1001 scenarios.
 
+[Dossier configuration keys and defaults amendment 2.116](openspec/changes/dossier-doc-config-defaults) is agent-adopted in A-434.
+Syzygy extends `docsAndCode` (v2.48) with bidirectional configuration-key and stated-default reconciliation (`doc-default` v1,
+`packages/polaris-dossier/src/doc-config-recognize.ts` and `doc-config.ts`, independently reachable per A-384) against the
+`limit-default` v1 harvest using already-read Markdown bodies with zero extra blob reads, classifying rows into `disagrees`
+(Observed, ordered first with both verified document and code lines), `agrees` (Observed), `document-only` (Observed when
+`codeComplete`), `code-only` (Observed when `docsComplete` and absent from `mentionedKeys`), and `unknown` (VIS-2) under
+unchanged SEC-5 fail-closed screening. `renderRun` renders all five classes and Unknown on `reference/docs-and-code.html`
+with dual basis notes outside `<details>`, `<h2>Disagrees</h2>` first with both HTML-escaped lines, zero `<script>`, and
+`configurationDefaults` in `machine.json` unhideable by the author; provider mode is unchanged.
+With the dossier configuration keys and defaults version effective, Polaris has 41 requirements and 1005 scenarios.
+
 
 **Implementation is in progress.**
 
