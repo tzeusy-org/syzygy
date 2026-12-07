@@ -184,23 +184,278 @@ export interface HtmlLinkScan {
   readonly ids: ReadonlySet<string>;
   readonly links: readonly HtmlLinkReference[];
   readonly forbiddenElements: readonly string[];
+  /** Exact text contents of live `div.fast-draft-banner[data-fast-mode="true"]` elements outside comments and `<template>`, present in both scripting modes. */
+  readonly fastDraftBannerTexts: readonly string[];
+  /** True if any element (in either scripting mode, including `<template>`) carries class `fast-draft-banner` or `data-fast-mode="true"`. */
+  readonly hasFastModeElement: boolean;
 }
 
-const LINK_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'poster', 'xlink:href', 'data']);
+const LINK_URL_ATTRS = new Set([
+  'href', 'src', 'action', 'formaction', 'poster', 'xlink:href', 'data',
+  'background', 'cite', 'longdesc', 'manifest',
+]);
 
+const isCssWhitespace = (code: number): boolean =>
+  code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d || code === 0x20;
+
+const isHexDigit = (code: number): boolean =>
+  (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x46) || (code >= 0x61 && code <= 0x66);
+
+const isCssIdentChar = (code: number): boolean =>
+  (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a)
+  || (code >= 0x30 && code <= 0x39) || code === 0x5f || code === 0x2d || code >= 0x80;
+
+const isNewlineCode = (code: number): boolean => code === 0x0a || code === 0x0d || code === 0x0c;
+
+/** Skip CSS whitespace and `/* ... *\/` comments in O(N); an unclosed `/*` advances straight to EOF without rescanning. */
+function skipCssWhitespaceAndComments(css: string, start: number): number {
+  let i = start;
+  const n = css.length;
+  while (i < n) {
+    if (isCssWhitespace(css.charCodeAt(i))) {
+      i += 1;
+      continue;
+    }
+    if (css.charCodeAt(i) === 0x2f && i + 1 < n && css.charCodeAt(i + 1) === 0x2a) {
+      const end = css.indexOf('*/', i + 2);
+      if (end === -1) return n;
+      i = end + 2;
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+/** Decode a CSS escape sequence starting at `\` per CSS Syntax Level 3 §4.3.7. */
+function consumeCssEscape(css: string, slashIndex: number): { readonly char: string; readonly next: number } {
+  const n = css.length;
+  let i = slashIndex + 1;
+  if (i >= n) return { char: '\uFFFD', next: i };
+  const first = css.charCodeAt(i);
+  if (isHexDigit(first)) {
+    let hex = '';
+    const limit = Math.min(n, i + 6);
+    while (i < limit && isHexDigit(css.charCodeAt(i))) {
+      hex += css[i]!;
+      i += 1;
+    }
+    if (i < n) {
+      const ws = css.charCodeAt(i);
+      if (ws === 0x0d && i + 1 < n && css.charCodeAt(i + 1) === 0x0a) i += 2;
+      else if (isCssWhitespace(ws)) i += 1;
+    }
+    const cp = Number.parseInt(hex, 16);
+    if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+      return { char: '\uFFFD', next: i };
+    }
+    return { char: String.fromCodePoint(cp), next: i };
+  }
+  const cp = css.codePointAt(i)!;
+  return { char: String.fromCodePoint(cp), next: i + (cp > 0xffff ? 2 : 1) };
+}
+
+/** Consume a CSS string literal starting at `"` or `'` in O(N), decoding CSS escapes and escaped newlines. */
+function consumeCssString(css: string, quoteIndex: number): { readonly value: string; readonly next: number } {
+  const quote = css.charCodeAt(quoteIndex);
+  const n = css.length;
+  let i = quoteIndex + 1;
+  let out = '';
+  while (i < n) {
+    const ch = css.charCodeAt(i);
+    if (ch === quote) return { value: out, next: i + 1 };
+    if (isNewlineCode(ch)) return { value: out, next: i };
+    if (ch === 0x5c) {
+      if (i + 1 >= n) return { value: out, next: n };
+      const nextCh = css.charCodeAt(i + 1);
+      if (nextCh === 0x0d && i + 2 < n && css.charCodeAt(i + 2) === 0x0a) {
+        i += 3;
+        continue;
+      }
+      if (isNewlineCode(nextCh)) {
+        i += 2;
+        continue;
+      }
+      const esc = consumeCssEscape(css, i);
+      out += esc.char;
+      i = esc.next;
+      continue;
+    }
+    out += css[i]!;
+    i += 1;
+  }
+  return { value: out, next: i };
+}
+
+/** Consume a CSS identifier starting at `start`, decoding CSS backslash escapes per §4.3.7. */
+function consumeCssIdent(css: string, start: number): { readonly value: string; readonly next: number } {
+  const n = css.length;
+  let i = start;
+  let out = '';
+  while (i < n) {
+    const ch = css.charCodeAt(i);
+    if (isCssIdentChar(ch)) {
+      out += css[i]!;
+      i += 1;
+      continue;
+    }
+    if (ch === 0x5c && i + 1 < n && !isNewlineCode(css.charCodeAt(i + 1))) {
+      const esc = consumeCssEscape(css, i);
+      out += esc.char;
+      i = esc.next;
+      continue;
+    }
+    break;
+  }
+  return { value: out, next: i };
+}
+
+/** Consume arguments of `url(...)` or `src(...)` starting at `(` in strictly O(N) time. */
+function consumeCssUrlArgs(css: string, openParenIndex: number): { readonly raw: string; readonly next: number } {
+  const n = css.length;
+  let i = skipCssWhitespaceAndComments(css, openParenIndex + 1);
+  if (i >= n) return { raw: '', next: n };
+  const ch = css.charCodeAt(i);
+  if (ch === 0x22 || ch === 0x27) {
+    const str = consumeCssString(css, i);
+    let j = skipCssWhitespaceAndComments(css, str.next);
+    if (j < n && css.charCodeAt(j) === 0x29) j += 1;
+    return { raw: str.value, next: j };
+  }
+  let raw = '';
+  while (i < n) {
+    const c = css.charCodeAt(i);
+    if (c === 0x29) return { raw: raw.trim(), next: i + 1 };
+    if (isCssWhitespace(c)) {
+      let j = skipCssWhitespaceAndComments(css, i);
+      if (j < n && css.charCodeAt(j) === 0x29) j += 1;
+      return { raw: raw.trim(), next: j };
+    }
+    if (c === 0x5c && i + 1 < n && !isNewlineCode(css.charCodeAt(i + 1))) {
+      const esc = consumeCssEscape(css, i);
+      raw += esc.char;
+      i = esc.next;
+      continue;
+    }
+    raw += css[i]!;
+    i += 1;
+  }
+  return { raw: raw.trim(), next: n };
+}
+
+/** Consume arguments of `image-set(...)` or `-webkit-image-set(...)` starting at `(` in strictly O(N) time,
+ * extracting top-level `<string>` candidates as well as nested `url(...)` / `src(...)` calls. */
+function consumeImageSetArgs(css: string, openParenIndex: number, attr: string, out: HtmlLinkReference[]): number {
+  const n = css.length;
+  let i = openParenIndex + 1;
+  let depth = 1;
+  while (i < n && depth > 0) {
+    i = skipCssWhitespaceAndComments(css, i);
+    if (i >= n) break;
+    const ch = css.charCodeAt(i);
+    if (ch === 0x29) {
+      depth -= 1;
+      i += 1;
+      continue;
+    }
+    if (ch === 0x28) {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === 0x22 || ch === 0x27) {
+      const str = consumeCssString(css, i);
+      if (depth === 1) out.push({ attr: `${attr}:image-set`, raw: str.value });
+      i = str.next;
+      continue;
+    }
+    if (isCssIdentChar(ch) || (ch === 0x5c && i + 1 < n && !isNewlineCode(css.charCodeAt(i + 1)))) {
+      const ident = consumeCssIdent(css, i);
+      const lower = ident.value.toLowerCase();
+      if (ident.next < n && css.charCodeAt(ident.next) === 0x28) {
+        if (lower === 'url' || lower === 'src') {
+          const res = consumeCssUrlArgs(css, ident.next);
+          out.push({ attr: `${attr}:image-set`, raw: res.raw });
+          i = res.next;
+          continue;
+        }
+        depth += 1;
+        i = ident.next + 1;
+        continue;
+      }
+      i = ident.next;
+      continue;
+    }
+    i += 1;
+  }
+  return i;
+}
+
+/** Single-pass O(N) CSS link extractor: handles comments, CSS string literals, §4.3.7 backslash escapes,
+ * `@import` with zero or more intervening whitespace/comments, `url(...)`, `src(...)`, `image-set(...)`, and `-webkit-image-set(...)`. */
 function extractCssLinkReferences(cssText: string, attr: string, out: HtmlLinkReference[]): void {
-  // Match every url(...) case-insensitively, handling quoted URLs (even containing ')') and empty/unquoted url().
-  const urlRe = /url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/giu;
-  let match: RegExpExecArray | null;
-  while ((match = urlRe.exec(cssText)) !== null) {
-    const inner = match[1] ?? match[2] ?? (match[3] ?? '').trim();
-    out.push({ attr, raw: inner });
+  const n = cssText.length;
+  let i = 0;
+  while (i < n) {
+    i = skipCssWhitespaceAndComments(cssText, i);
+    if (i >= n) break;
+    const ch = cssText.charCodeAt(i);
+    if (ch === 0x22 || ch === 0x27) {
+      i = consumeCssString(cssText, i).next;
+      continue;
+    }
+    if (ch === 0x40) {
+      const ident = consumeCssIdent(cssText, i + 1);
+      if (ident.value.toLowerCase() === 'import') {
+        const after = skipCssWhitespaceAndComments(cssText, ident.next);
+        if (after < n && (cssText.charCodeAt(after) === 0x22 || cssText.charCodeAt(after) === 0x27)) {
+          const str = consumeCssString(cssText, after);
+          out.push({ attr: `${attr}:@import`, raw: str.value });
+          i = str.next;
+          continue;
+        }
+        i = after;
+        continue;
+      }
+      i = ident.next;
+      continue;
+    }
+    if (isCssIdentChar(ch) || (ch === 0x5c && i + 1 < n && !isNewlineCode(cssText.charCodeAt(i + 1)))) {
+      const ident = consumeCssIdent(cssText, i);
+      const lower = ident.value.toLowerCase();
+      if (ident.next < n && cssText.charCodeAt(ident.next) === 0x28) {
+        if (lower === 'url' || lower === 'src') {
+          const res = consumeCssUrlArgs(cssText, ident.next);
+          out.push({ attr: lower === 'url' ? attr : `${attr}:${lower}`, raw: res.raw });
+          i = res.next;
+          continue;
+        }
+        if (lower === 'image-set' || lower === '-webkit-image-set') {
+          i = consumeImageSetArgs(cssText, ident.next, attr, out);
+          continue;
+        }
+      }
+      i = ident.next;
+      continue;
+    }
+    i += 1;
   }
-  // Match string-form CSS @import "..." or @import '...' (including intervening CSS comments; url(...) form is caught above).
-  const importRe = /@import(?:\s|\/\*[\s\S]*?\*\/)+(?:"([^"]*)"|'([^']*)')/giu;
-  while ((match = importRe.exec(cssText)) !== null) {
-    out.push({ attr: `${attr}:@import`, raw: match[1] ?? match[2] ?? '' });
+}
+
+/** Extract concatenated descendant text content of an element using an explicit stack (no recursion). */
+function elementTextContent(root: Tree.Element): string {
+  const parts: string[] = [];
+  const stack: Tree.ChildNode[] = [];
+  for (let i = root.childNodes.length - 1; i >= 0; i--) stack.push(root.childNodes[i]!);
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.nodeName === '#text') {
+      parts.push((node as Tree.TextNode).value);
+    } else if (isElement(node)) {
+      for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]!);
+    }
   }
+  return parts.join('');
 }
 
 function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
@@ -208,6 +463,8 @@ function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
   const ids = new Set<string>();
   const links: HtmlLinkReference[] = [];
   const forbiddenElements: string[] = [];
+  const fastDraftBannerTexts: string[] = [];
+  let hasFastModeElement = false;
 
   const stack: Array<{ readonly node: Tree.ChildNode; readonly inTemplate: boolean }> = [];
   for (let i = document.childNodes.length - 1; i >= 0; i--) {
@@ -230,11 +487,25 @@ function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
     if (tag === 'base') {
       forbiddenElements.push('base element (<base>) is forbidden in portable bundle');
     }
+    let hasFastBannerClass = false;
+    let hasFastModeAttr = false;
     for (const attr of element.attrs) {
       const fullName = (attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name).toLowerCase();
       const val = attr.value;
+      if (fullName === 'class' && val.split(ASCII_WHITESPACE).includes('fast-draft-banner')) {
+        hasFastBannerClass = true;
+        hasFastModeElement = true;
+      }
+      if (fullName === 'data-fast-mode' && val === 'true') {
+        hasFastModeAttr = true;
+        hasFastModeElement = true;
+      }
       if (fullName === 'id' && val !== '') {
         if (!inTemplate) ids.add(val);
+        continue;
+      }
+      if (tag === 'meta' && fullName === 'http-equiv' && val.trim().toLowerCase() === 'refresh') {
+        forbiddenElements.push('meta refresh (<meta http-equiv="refresh">) is forbidden in portable bundle');
         continue;
       }
       if (tag === 'iframe' && fullName === 'srcdoc') {
@@ -245,14 +516,14 @@ function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
         links.push({ attr: fullName, raw: val });
         continue;
       }
-      if (fullName === 'srcset') {
+      if (fullName === 'srcset' || fullName === 'imagesrcset') {
         const candidates = val.split(',');
         if (candidates.length === 0 || val.trim() === '') {
-          links.push({ attr: 'srcset', raw: '' });
+          links.push({ attr: fullName, raw: '' });
         } else {
           for (const candidate of candidates) {
             const token = candidate.trim().split(/[\t\n\f\r ]+/u)[0] ?? '';
-            links.push({ attr: 'srcset', raw: token });
+            links.push({ attr: fullName, raw: token });
           }
         }
         continue;
@@ -262,9 +533,12 @@ function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
         for (const token of tokens) links.push({ attr: 'ping', raw: token });
         continue;
       }
-      if (/url\s*\(/iu.test(val)) {
+      if (fullName === 'style' || val.includes('(')) {
         extractCssLinkReferences(val, fullName, links);
       }
+    }
+    if (!inTemplate && tag === 'div' && hasFastBannerClass && hasFastModeAttr) {
+      fastDraftBannerTexts.push(elementTextContent(element));
     }
     if (tag === 'style') {
       let cssText = '';
@@ -275,12 +549,13 @@ function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
     }
   }
 
-  return { ids, links, forbiddenElements };
+  return { ids, links, forbiddenElements, fastDraftBannerTexts, hasFastModeElement };
 }
 
 /** Parse an HTML document with WHATWG HTML5 parsing (`parse5`) under BOTH `scriptingEnabled: false` and `scriptingEnabled: true`,
- * returning `ids` present in both modes, the union of all URL/resource references (including `<template>` contents, `<style>` `url(...)`
- * and `@import`, `srcset`, `ping`, `<object data>`, and case-insensitive `url(...)` attributes), and any forbidden elements (`<base>`, `<iframe srcdoc>`). */
+ * returning live `ids` present in both modes, the union of all URL/resource references (including `<template>` contents, O(N) CSS
+ * `url(...)`/`src(...)`/`image-set(...)`/`@import`, `srcset`/`imagesrcset`, `ping`, and URL attributes), any forbidden elements
+ * (`<base>`, `<iframe srcdoc>`, `<meta http-equiv="refresh">`), and parsed fast-draft banner element metadata. */
 export function scanHtmlLinkStructure(html: string): HtmlLinkScan {
   const noScript = scanHtmlMode(html, false);
   const withScript = scanHtmlMode(html, true);
@@ -307,5 +582,8 @@ export function scanHtmlLinkStructure(html: string): HtmlLinkScan {
   }
 
   const forbiddenElements = [...new Set([...noScript.forbiddenElements, ...withScript.forbiddenElements])];
-  return { ids, links, forbiddenElements };
+  const scriptBannerSet = new Set(withScript.fastDraftBannerTexts);
+  const fastDraftBannerTexts = [...new Set(noScript.fastDraftBannerTexts.filter((t) => scriptBannerSet.has(t)))];
+  const hasFastModeElement = noScript.hasFastModeElement || withScript.hasFastModeElement;
+  return { ids, links, forbiddenElements, fastDraftBannerTexts, hasFastModeElement };
 }

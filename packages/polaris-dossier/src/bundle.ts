@@ -344,11 +344,12 @@ interface ExtractedLink {
 }
 
 const URI_SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/u;
+const ASCII_CONTROL_RE = /[\u0000-\u001f\u007f]/u;
 
 /** Resolve a relative POSIX path segment-by-segment, decoding per segment AFTER splitting on `/` so percent-encoded separators
- * (`%2f`, `%5c`) and traversal escapes are refused cleanly. */
+ * (`%2f`, `%5c`), ASCII control characters (C0/DEL), and traversal escapes are refused cleanly. */
 function resolveRelativeBundlePath(fromFile: string, relativePath: string): string | null {
-  if (relativePath.includes('\\') || relativePath.includes('\0') || relativePath.startsWith('/')) return null;
+  if (ASCII_CONTROL_RE.test(relativePath) || relativePath.includes('\\') || relativePath.startsWith('/')) return null;
   const fromDir = path.posix.dirname(fromFile);
   const stack: string[] = fromDir === '.' ? [] : fromDir.split('/');
   const rawSegments = relativePath.split('/');
@@ -360,7 +361,7 @@ function resolveRelativeBundlePath(fromFile: string, relativePath: string): stri
     } catch {
       return null;
     }
-    if (segment === '' || segment.includes('/') || segment.includes('\\') || segment.includes('\0')) return null;
+    if (segment === '' || ASCII_CONTROL_RE.test(segment) || segment.includes('/') || segment.includes('\\')) return null;
     if (segment === '.') continue;
     if (segment === '..') {
       if (stack.length === 0) return null;
@@ -412,25 +413,30 @@ export function auditBundleLinks(
 
   for (const link of allLinks) {
     linksChecked += 1;
-    const raw = link.raw.trim();
     const fromSafe = safe(link.fromFile);
+    const attrSafe = safe(link.attr);
+    if (ASCII_CONTROL_RE.test(link.raw)) {
+      failures.push(`${fromSafe} (${attrSafe}): link reference contains forbidden ASCII control characters`);
+      continue;
+    }
+    const raw = link.raw.trim();
     if (raw === '') {
-      failures.push(`${fromSafe} (${link.attr}): empty link reference`);
+      failures.push(`${fromSafe} (${attrSafe}): empty link reference`);
       continue;
     }
     if (raw.startsWith('/')) {
-      failures.push(`${fromSafe} (${link.attr}): non-relative root/protocol-relative reference ${JSON.stringify(safe(raw))}`);
+      failures.push(`${fromSafe} (${attrSafe}): non-relative root/protocol-relative reference ${JSON.stringify(safe(raw))}`);
       continue;
     }
     if (URI_SCHEME_RE.test(raw)) {
-      failures.push(`${fromSafe} (${link.attr}): external or URI-scheme reference ${JSON.stringify(safe(raw))} is forbidden in portable bundle`);
+      failures.push(`${fromSafe} (${attrSafe}): external or URI-scheme reference ${JSON.stringify(safe(raw))} is forbidden in portable bundle`);
       continue;
     }
     const hashAt = raw.indexOf('#');
     const pathAndQuery = hashAt === -1 ? raw : raw.slice(0, hashAt);
     const rawFragment = hashAt === -1 ? null : raw.slice(hashAt + 1);
     if (pathAndQuery.includes('?')) {
-      failures.push(`${fromSafe} (${link.attr}): query string reference ${JSON.stringify(safe(raw))} is not supported in static bundle`);
+      failures.push(`${fromSafe} (${attrSafe}): query string reference ${JSON.stringify(safe(raw))} is not supported in static bundle`);
       continue;
     }
 
@@ -440,11 +446,11 @@ export function auditBundleLinks(
     } else {
       const resolved = resolveRelativeBundlePath(link.fromFile, pathAndQuery);
       if (resolved === null) {
-        failures.push(`${fromSafe} (${link.attr}): link ${JSON.stringify(safe(raw))} escapes bundle root or is malformed`);
+        failures.push(`${fromSafe} (${attrSafe}): link ${JSON.stringify(safe(raw))} escapes bundle root or is malformed`);
         continue;
       }
       if (!knownFiles.has(resolved)) {
-        failures.push(`${fromSafe} (${link.attr}): broken relative link ${JSON.stringify(safe(raw))} -> ${safe(resolved)} does not exist`);
+        failures.push(`${fromSafe} (${attrSafe}): broken relative link ${JSON.stringify(safe(raw))} -> ${safe(resolved)} does not exist`);
         continue;
       }
       targetFile = resolved;
@@ -453,19 +459,23 @@ export function auditBundleLinks(
     if (rawFragment !== null) {
       fragmentsChecked += 1;
       if (rawFragment === '') {
-        failures.push(`${fromSafe} (${link.attr}): empty fragment in ${JSON.stringify(safe(raw))}`);
+        failures.push(`${fromSafe} (${attrSafe}): empty fragment in ${JSON.stringify(safe(raw))}`);
         continue;
       }
       let fragment: string;
       try {
         fragment = decodeURIComponent(rawFragment);
       } catch {
-        failures.push(`${fromSafe} (${link.attr}): malformed percent-encoded fragment in ${JSON.stringify(safe(raw))}`);
+        failures.push(`${fromSafe} (${attrSafe}): malformed percent-encoded fragment in ${JSON.stringify(safe(raw))}`);
+        continue;
+      }
+      if (ASCII_CONTROL_RE.test(fragment)) {
+        failures.push(`${fromSafe} (${attrSafe}): decoded fragment contains forbidden ASCII control characters`);
         continue;
       }
       const targetIds = idsByFile.get(targetFile);
       if (targetIds === undefined || !targetIds.has(fragment)) {
-        failures.push(`${fromSafe} (${link.attr}): broken fragment #${safe(fragment)} in ${safe(targetFile)}`);
+        failures.push(`${fromSafe} (${attrSafe}): broken fragment #${safe(fragment)} in ${safe(targetFile)}`);
       }
     }
   }
@@ -688,7 +698,7 @@ function readSiteStrictly(
       if (!stats.isFile()) {
         return { stage: 'site', reason: `${rel} in site/${siteNumber} is not a regular file` };
       }
-      if (!isDossierPagePath(rel)) {
+      if (ASCII_CONTROL_RE.test(rel) || !isDossierPagePath(`${BUNDLE_DOSSIER_DIR}/${rel}`)) {
         return { stage: 'site', reason: `${rel} in site/${siteNumber} is not a lawful dossier path` };
       }
       const lower = rel.toLowerCase();
@@ -722,9 +732,19 @@ function readSiteStrictly(
           return { stage: 'ablation-variant', reason: `figure-ablation marker found in ${rel} of site/${siteNumber}; ablation variants cannot be bundled` };
         }
         const csp = pageSinkCspFinding(text);
-        if (csp !== null) return { stage: 'site', reason: `${rel} in site/${siteNumber} failed CSP check: ${csp}` };
+        if (csp !== null) {
+          if (isSecretPathOrText(screen, csp)) {
+            return { stage: 'screen', reason: `${rel} in site/${siteNumber} failed CSP check and matched an unchanged SEC-5 secret detector; bundle refused fail-closed` };
+          }
+          return { stage: 'site', reason: `${rel} in site/${siteNumber} failed CSP check: ${csp}` };
+        }
         const script = pageSinkScriptFinding(text, PAGE_SINK_CONTRACT);
-        if (script !== null) return { stage: 'site', reason: `${rel} in site/${siteNumber} failed script check: ${script}` };
+        if (script !== null) {
+          if (isSecretPathOrText(screen, script)) {
+            return { stage: 'screen', reason: `${rel} in site/${siteNumber} failed script check and matched an unchanged SEC-5 secret detector; bundle refused fail-closed` };
+          }
+          return { stage: 'site', reason: `${rel} in site/${siteNumber} failed script check: ${script}` };
+        }
       }
       files.set(rel, { text, rawBytes });
     }
@@ -944,7 +964,7 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     const missingBanner: string[] = [];
     for (const [rel, rec] of siteFiles) {
       if (!rel.toLowerCase().endsWith('.html')) continue;
-      if (!rec.text.includes(BUNDLE_FAST_BANNER_MARKUP)) missingBanner.push(rel);
+      if (!scanHtmlLinkStructure(rec.text).fastDraftBannerTexts.includes(FAST_MODE_BANNER)) missingBanner.push(rel);
     }
     if (missingBanner.length > 0) {
       return refuse('fast-mode', `fast-mode site/${siteNumber} is missing required unreviewed-draft banner on ${missingBanner.length} page(s); failing closed`, missingBanner);
@@ -956,7 +976,7 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     const unexpectedFast: string[] = [];
     for (const [rel, rec] of siteFiles) {
       if (!rel.toLowerCase().endsWith('.html')) continue;
-      if (rec.text.includes('class="fast-draft-banner"') || rec.text.includes('data-fast-mode="true"') || rec.text.includes(FAST_MODE_BANNER)) {
+      if (scanHtmlLinkStructure(rec.text).hasFastModeElement) {
         unexpectedFast.push(rel);
       }
     }
@@ -1140,7 +1160,7 @@ function validateManifestEntry(value: unknown): BundleFileEntry | null {
   const p = value['path'];
   const bytes = value['bytes'];
   const digest = value['sha256'];
-  if (!isDossierPagePath(p) || p === BUNDLE_MANIFEST_FILE) return null;
+  if (typeof p !== 'string' || ASCII_CONTROL_RE.test(p) || !isDossierPagePath(p) || p === BUNDLE_MANIFEST_FILE) return null;
   if (p !== BUNDLE_PROVENANCE_PAGE) {
     if (!p.startsWith(`${BUNDLE_DOSSIER_DIR}/`)) return null;
     const lower = p.toLowerCase();
@@ -1468,11 +1488,12 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
     if (csp !== null) return { ok: false, reason: `${rel} failed CSP check: ${csp}` };
     const script = pageSinkScriptFinding(html, PAGE_SINK_CONTRACT);
     if (script !== null) return { ok: false, reason: `${rel} failed script check: ${script}` };
+    const scanned = scanHtmlLinkStructure(html);
     if (provenance.fastMode) {
-      if (!html.includes(BUNDLE_FAST_BANNER_MARKUP)) {
+      if (!scanned.fastDraftBannerTexts.includes(FAST_MODE_BANNER)) {
         return { ok: false, reason: `fast-mode bundle page ${rel} is missing the required unreviewed-draft banner` };
       }
-    } else if (html.includes('class="fast-draft-banner"') || html.includes('data-fast-mode="true"') || html.includes(FAST_MODE_BANNER)) {
+    } else if (scanned.hasFastModeElement) {
       return { ok: false, reason: `page ${rel} carries fast-mode banner markers while bundle provenance states fastMode=false` };
     }
   }

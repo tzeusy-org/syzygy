@@ -7,6 +7,7 @@ import {
   PAGE_SINK_CONTRACT,
   pageSinkCspFinding,
   pageSinkScriptFinding,
+  scanHtmlLinkStructure,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
 import { tempDir } from '@syzygy/test-kit';
@@ -299,6 +300,27 @@ describe('relative-link and fragment auditor (R13 S3)', () => {
     ['CSS @import double-quoted external', '<style>@import "https://evil.example/a.css";</style><a href="#content">ok</a>'],
     ['CSS @import single-quoted external', "<style>@import 'https://evil.example/b.css';</style><a href=\"#content\">ok</a>"],
     ['CSS @import with comment external', '<style>@import /* c */ "https://evil.example/c.css";</style><a href="#content">ok</a>'],
+    ['CSS @import no-space double-quoted external (B1)', '<style>@import"https://evil.example/nospace.css";</style><a href="#content">ok</a>'],
+    ['CSS @import no-space single-quoted external (B1)', "<style>@import'https://evil.example/nospace.css';</style><a href=\"#content\">ok</a>"],
+    ['CSS escaped u\\rl() external (B1)', '<style>body{background:u\\rl("https://evil.example/a.png")}</style><a href="#content">ok</a>'],
+    ['CSS hex-escaped u\\72 l() external (B1)', '<style>body{background:u\\72 l("https://evil.example/a.png")}</style><a href="#content">ok</a>'],
+    ['CSS escaped @im\\port external (B1)', '<style>@im\\port "https://evil.example/esc.css";</style><a href="#content">ok</a>'],
+    ['inline style escaped u\\rl() external (B1)', '<div style="background:u\\rl(\'https://evil.example/a.png\')"></div><a href="#content">ok</a>'],
+    ['CSS image-set() string external (B1)', '<style>body{background:image-set("https://evil.example/a.png" 1x)}</style><a href="#content">ok</a>'],
+    ['CSS -webkit-image-set() string external (B1)', "<style>body{background:-webkit-image-set('https://evil.example/a.png' 1x)}</style><a href=\"#content\">ok</a>"],
+    ['CSS escaped image-\\set() external (B1)', '<style>body{background:image-\\set("https://evil.example/a.png" 1x)}</style><a href="#content">ok</a>'],
+    ['CSS hex-escaped im\\61 ge-set() external (B1)', '<style>body{background:im\\61 ge-set("https://evil.example/a.png" 1x)}</style><a href="#content">ok</a>'],
+    ['inline style image-set() external (B1)', '<div style="background:image-set(\'https://evil.example/a.png\' 1x)"></div><a href="#content">ok</a>'],
+    ['CSS src() function external (B1)', '<style>body{background:src("https://evil.example/a.png")}</style><a href="#content">ok</a>'],
+    ['link imagesrcset external (B1)', '<link rel="preload" as="image" imagesrcset="https://evil.example/a.png 2x"><a href="#content">ok</a>'],
+    ['body background attr external (B1)', '<div background="https://evil.example/bg.png"></div><a href="#content">ok</a>'],
+    ['blockquote cite attr external (B1)', '<blockquote cite="https://evil.example/src">q</blockquote><a href="#content">ok</a>'],
+    ['img longdesc attr external (B1)', '<img longdesc="https://evil.example/desc" src="dossier/index.html"><a href="#content">ok</a>'],
+    ['manifest attr external (B1)', '<div manifest="https://evil.example/app.manifest"></div><a href="#content">ok</a>'],
+    ['meta http-equiv="refresh" redirect (P3)', '<meta http-equiv="refresh" content="0;url=https://evil.example"><a href="#content">ok</a>'],
+    ['meta http-equiv="REFRESH" uppercase redirect (P3)', '<meta http-equiv="REFRESH" content="0;url=https://evil.example"><a href="#content">ok</a>'],
+    ['WHATWG C0 tab scheme bypass java&#9;script: (B3)', '<a href="java&#9;script:alert(1).html">x</a>'],
+    ['WHATWG C0 leading control scheme bypass &#1;javascript: (B3)', '<a href="&#1;javascript:alert(1).html">x</a>'],
     ['template fragment external link', '<template><a href="https://evil.example">t</a></template><a href="#content">ok</a>'],
     ['fragment targeting inert template id', '<template><div id="ghost"></div></template><a href="#ghost">ghost</a>'],
     ['noscript external link', '<noscript><a href="https://evil.example">ns</a></noscript><a href="#content">ok</a>'],
@@ -317,6 +339,20 @@ describe('relative-link and fragment auditor (R13 S3)', () => {
     const files = new Map<string, string>([['index.html', minimalHtml('<p>No links at all.</p>')]]);
     const audit = auditBundleLinks(files);
     expect(audit.ok).toBe(false);
+  });
+
+  it('scans pathological CSS inputs in strictly linear O(N) time without backtracking (B1 ReDoS canary)', () => {
+    const cases = [
+      `<style>${'url('.repeat(20_000)}</style>`,
+      `<style>${'@import /*'.repeat(20_000)}</style>`,
+      `<style>${'url( '.repeat(20_000)}</style>`,
+    ];
+    for (const html of cases) {
+      const start = performance.now();
+      scanHtmlLinkStructure(html);
+      const elapsedMs = performance.now() - start;
+      expect(elapsedMs, `CSS scan took ${elapsedMs.toFixed(1)}ms on 20k pathological tokens`).toBeLessThan(200);
+    }
   });
 });
 
@@ -537,10 +573,97 @@ describe('bundleRun fail-closed behavior and review-state mapping (R13 S3)', () 
       expect(res.ok).toBe(false);
       if (!res.ok) {
         expect(res.refusal.stage).toBe('links');
-        expect(JSON.stringify(res.refusal)).not.toContain(PLANTED_SECRET);
+        expect(JSON.stringify(res.refusal).toLowerCase()).not.toContain(PLANTED_SECRET.toLowerCase());
         expect(JSON.stringify(res.refusal.details)).toContain('[withheld: SEC-5 secret match]');
       }
       expect(fs.existsSync(out)).toBe(false);
+    }
+
+    // 3. B2: Secret token inside an HTML attribute name -> refused at stage: 'links' with ZERO secret echo
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      fs.writeFileSync(
+        path.join(siteDir, 'review.html'),
+        minimalHtml(`<h1 id="review">Review</h1><div data-${PLANTED_SECRET}="url(https://evil.example/a.png)"></div>`),
+      );
+      const out = path.join(root, 'secret-attr-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.refusal.stage).toBe('links');
+        expect(JSON.stringify(res.refusal).toLowerCase()).not.toContain(PLANTED_SECRET.toLowerCase());
+        expect(JSON.stringify(res.refusal.details)).toContain('[withheld: SEC-5 secret match]');
+      }
+      expect(fs.existsSync(out)).toBe(false);
+    }
+
+    // 4. B2: Secret token inside a malformed CSP content attribute -> refused at stage: 'screen' with ZERO secret echo
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      const badCspHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${PLANTED_SECRET} 'none'"><title>T</title></head><body><main id="content">hi</main></body></html>`;
+      fs.writeFileSync(path.join(siteDir, 'review.html'), badCspHtml);
+      const out = path.join(root, 'secret-csp-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.refusal.stage).toBe('screen');
+        expect(JSON.stringify(res.refusal)).not.toContain(PLANTED_SECRET);
+      }
+      expect(fs.existsSync(out)).toBe(false);
+    }
+  });
+
+  it('enforces dossier/-prefixed path length cap (P1) and DOM-level fast-draft banner checks (P2)', async () => {
+    const deps = { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN };
+
+    // P1: Path whose rel is <= 300 chars (296 chars) but dossier/<rel> exceeds 300 chars -> refused at stage: 'site'
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      const seg = 'a'.repeat(95);
+      const longDir = path.join(siteDir, seg, seg);
+      fs.mkdirSync(longDir, { recursive: true });
+      const relFile = `${'b'.repeat(99)}.json`; // 95 + 1 + 95 + 1 + 104 = 296 chars; dossier/ adds 8 -> 304 > 300
+      fs.writeFileSync(path.join(longDir, relFile), '{}\n');
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'long-path-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('site');
+    }
+
+    // P2: Fast-mode site with commented-out banner does NOT satisfy DOM fast-draft banner check -> refused
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: true });
+      fs.writeFileSync(
+        path.join(siteDir, 'review.html'),
+        minimalHtml(`<!-- ${BUNDLE_FAST_BANNER_MARKUP} --><h1 id="review">Review</h1>`),
+      );
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'commented-banner-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
+    }
+
+    // P2: Non-fast site quoting FAST_MODE_BANNER in ordinary prose (e.g., Syzygy's own dossier) is ACCEPTED
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: false });
+      fs.writeFileSync(
+        path.join(siteDir, 'review.html'),
+        minimalHtml(`<h1 id="review">Review</h1><p>Fast mode renders the banner text: "${FAST_MODE_BANNER}".</p>`),
+      );
+      const out = path.join(root, 'quoted-banner-prose-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok, JSON.stringify(res)).toBe(true);
+      expect(verifyDossierBundle(out).ok).toBe(true);
+    }
+
+    // P2: Non-fast site carrying an actual fast-draft-banner DOM element -> refused
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: false });
+      fs.writeFileSync(
+        path.join(siteDir, 'review.html'),
+        minimalHtml(`<div class="fast-draft-banner">spoof</div><h1 id="review">Review</h1>`),
+      );
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'spoof-banner-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
     }
   });
 
