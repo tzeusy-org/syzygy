@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The runtime delivery of REQ-polaris-generation-033's D11 raw-read disclosure (version 2.17), the declared-source policy 6.0.0, and version 2.114 of REQ-polaris-generation-046 (labelled 2.113 when reviewed) (`openspec/changes/dossier-raw-read-disclosure-delivery/`), bead syzygy-bvtl, on branch `agent/syzygy-bvtl` at `efda3b1eb`, the diff from `9df2c146f`. The review establishes no adoption.
+[Observed] The runtime delivery of REQ-polaris-generation-033's D11 raw-read disclosure (version 2.17), the declared-source policy 6.0.0, and version 2.114 of REQ-polaris-generation-046 (labelled 2.113 when reviewed) (`openspec/changes/archive/polaris-v1/dossier-raw-read-disclosure-delivery/`), bead syzygy-bvtl, on branch `agent/syzygy-bvtl` at `efda3b1eb`, the diff from `9df2c146f`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

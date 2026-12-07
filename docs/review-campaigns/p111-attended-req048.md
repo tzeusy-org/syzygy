@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] Independent review covered the candidate-only addition to effective REQ-048 for the same-attempt attended view, original deadline, first state cue, safe cleanup and resume, and the usable Author question path. The exact review subjects precede protected coverage-hold v2.28. [Exact candidate delta](../../openspec/changes/polaris-dossier-attended-supervisor-view/SEMANTIC-DELTA.md), [prior attended design](p111-attended-view.md)
+[Observed] Independent review covered the candidate-only addition to effective REQ-048 for the same-attempt attended view, original deadline, first state cue, safe cleanup and resume, and the usable Author question path. The exact review subjects precede protected coverage-hold v2.28. [Exact candidate delta](../../openspec/changes/archive/polaris-v1/polaris-dossier-attended-supervisor-view/SEMANTIC-DELTA.md), [prior attended design](p111-attended-view.md)
 
 ## Last verdict of record, and where the findings landed
 

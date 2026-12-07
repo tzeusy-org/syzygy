@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.53 in `openspec/changes/dossier-walk-errata/` (an erratum of the 2.40 figure walks: the brief v24 paragraph quoted with bare quotation marks, and the walk layer over the drawing's tooltips stated as an accepted trade-off; syzygy-3efd.90), built on walk advice 2.51 at the adoption commit `5461b641d` and bound by the spec digest in the raw's scope line. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.53 in `openspec/changes/archive/polaris-v1/dossier-walk-errata/` (an erratum of the 2.40 figure walks: the brief v24 paragraph quoted with bare quotation marks, and the walk layer over the drawing's tooltips stated as an accepted trade-off; syzygy-3efd.90), built on walk advice 2.51 at the adoption commit `5461b641d` and bound by the spec digest in the raw's scope line. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

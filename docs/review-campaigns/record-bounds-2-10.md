@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-record-bounds/` (every draft and inventory check record within the read bound by a bounded form, the inventory check record read under that bound, and separate words for a derived record kept but unusable; beads syzygy-3efd.73 and syzygy-3efd.74), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-record-bounds/` (every draft and inventory check record within the read bound by a bounded form, the inventory check record read under that bound, and separate words for a derived record kept but unusable; beads syzygy-3efd.73 and syzygy-3efd.74), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

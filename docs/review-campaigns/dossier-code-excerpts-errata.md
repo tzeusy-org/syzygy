@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.56 in `openspec/changes/dossier-code-excerpts-errata/` (an erratum of the 2.54 code excerpts, and the finding-detail rule of syzygy-3efd.93 with one scenario; syzygy-3efd.94), built on view levels errata 2.55, installed at `c4465f5be` and reviewed at `92513cb39`, bound by the spec digest in the raw's subject paragraph. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.56 in `openspec/changes/archive/polaris-v1/dossier-code-excerpts-errata/` (an erratum of the 2.54 code excerpts, and the finding-detail rule of syzygy-3efd.93 with one scenario; syzygy-3efd.94), built on view levels errata 2.55, installed at `c4465f5be` and reviewed at `92513cb39`, bound by the spec digest in the raw's subject paragraph. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.54 in `openspec/changes/dossier-code-excerpts/` (a code excerpt's `highlights` and `notes` in draft schema v18, their findings, numbered lines, bands, a sentence and a list of notes on a verified excerpt, brief v26; syzygy-3efd.33), built on walk errata 2.53 and installed at `1840f37dd`, reviewed at `9505c9337`. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.54 in `openspec/changes/archive/polaris-v1/dossier-code-excerpts/` (a code excerpt's `highlights` and `notes` in draft schema v18, their findings, numbered lines, bands, a sentence and a list of notes on a verified excerpt, brief v26; syzygy-3efd.33), built on walk errata 2.53 and installed at `1840f37dd`, reviewed at `9505c9337`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

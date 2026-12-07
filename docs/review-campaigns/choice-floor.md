@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.33 in `openspec/changes/dossier-choice-floor/` (check's `readerAdvice.choiceFloor`; bead syzygy-5dhm.43), its implementation and adoption row A-321, bound by the commit in the raw's head. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.33 in `openspec/changes/archive/polaris-v1/dossier-choice-floor/` (check's `readerAdvice.choiceFloor`; bead syzygy-5dhm.43), its implementation and adoption row A-321, bound by the commit in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

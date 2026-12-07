@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.41 in `openspec/changes/dossier-migration-bounds/` (the v10 and v11 migration parity narrowed to drafts whose migrated model fits the v12 bounds, with one added scenario; syzygy-3efd.87), built on figure walks 2.40 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.41 in `openspec/changes/archive/polaris-v1/dossier-migration-bounds/` (the v10 and v11 migration parity narrowed to drafts whose migrated model fits the v12 bounds, with one added scenario; syzygy-3efd.87), built on figure walks 2.40 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

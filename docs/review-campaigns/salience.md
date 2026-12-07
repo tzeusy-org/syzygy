@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034, then numbered version 2.63 over the v2.56 code excerpts errata (rebuilt as 2.80 over the v2.65 reading depth after review, its additions unchanged but for the page's place), in `openspec/changes/dossier-salience/` (rule `salience-rank` v1, the render's `salience` member and `reference/salience.html`; bead syzygy-5dhm.77, pursuit move R19 slice 1), its implementation, evidence scripts and reconciler wiring, bound by the commit in the raw's head (proposed spec SHA-256 `31f77752db625de238fa55a6c2d7c9ac2fdd08388210bad2bc9ba8fd2314c634`). The adoption row A-360, status route, index row and tag were written after the review. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034, then numbered version 2.63 over the v2.56 code excerpts errata (rebuilt as 2.80 over the v2.65 reading depth after review, its additions unchanged but for the page's place), in `openspec/changes/archive/polaris-v1/dossier-salience/` (rule `salience-rank` v1, the render's `salience` member and `reference/salience.html`; bead syzygy-5dhm.77, pursuit move R19 slice 1), its implementation, evidence scripts and reconciler wiring, bound by the commit in the raw's head (proposed spec SHA-256 `31f77752db625de238fa55a6c2d7c9ac2fdd08388210bad2bc9ba8fd2314c634`). The adoption row A-360, status route, index row and tag were written after the review. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

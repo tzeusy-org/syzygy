@@ -4,7 +4,7 @@ Working implementation proposal for the active owner goal, prepared against
 `f4589e26aed9886a5776e5ac7a1c4fad4627fd26`. This is not an implementation
 permission, adopted specification, provider consent or completion claim.
 The candidate specification remains at
-`openspec/changes/polaris-manifesto-generation/`. The practical authoring kit is
+`openspec/changes/archive/polaris-v1/polaris-manifesto-generation/`. The practical authoring kit is
 [docs/polaris-generation](../polaris-generation/README.md).
 
 ## Full completion target

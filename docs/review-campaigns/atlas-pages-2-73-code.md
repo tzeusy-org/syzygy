@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.73, atlas pages (rules `atlas-trigger` and `atlas-cards` version 1, the `atlas` member, the atlas index and domain pages and the size and coverage page's atlas line; syzygy-3efd.48) on branch `agent/syzygy-3efd.48` at `0e9cfc77c`, against `openspec/changes/dossier-atlas-pages/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.73, atlas pages (rules `atlas-trigger` and `atlas-cards` version 1, the `atlas` member, the atlas index and domain pages and the size and coverage page's atlas line; syzygy-3efd.48) on branch `agent/syzygy-3efd.48` at `0e9cfc77c`, against `openspec/changes/archive/polaris-v1/dossier-atlas-pages/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] REQ-polaris-generation-034, reading depth (`openspec/changes/dossier-reading-depth/`, its package, row A-358 and its wiring; syzygy-3efd.51), version 2.65, on branch `agent/syzygy-3efd.51-spec` at `c28920398`, the spec hashing to `c962d847410780885ba8a9e198097e926f62a23237d05400d07ae48e5cdbde89`. The review establishes no adoption.
+[Observed] REQ-polaris-generation-034, reading depth (`openspec/changes/archive/polaris-v1/dossier-reading-depth/`, its package, row A-358 and its wiring; syzygy-3efd.51), version 2.65, on branch `agent/syzygy-3efd.51-spec` at `c28920398`, the spec hashing to `c962d847410780885ba8a9e198097e926f62a23237d05400d07ae48e5cdbde89`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

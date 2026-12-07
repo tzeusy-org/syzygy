@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-manifest-recognizers/` (declared manifest facts from five recognizers, stored as the draft check record's `manifestFacts`; bead syzygy-3efd.25), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-manifest-recognizers/` (declared manifest facts from five recognizers, stored as the draft check record's `manifestFacts`; bead syzygy-3efd.25), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

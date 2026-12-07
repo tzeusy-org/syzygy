@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] REQ-polaris-generation-034, size and coverage (`openspec/changes/dossier-size-coverage/`, its package, row A-366 and its wiring; syzygy-3efd.47), version 2.70, on branch `agent/syzygy-3efd.47-spec` at `9fdb70f18`, the spec hashing to `83d8d777b81944fb041668461986991a21694c955e4d8ef9261e68cc3df5a68b`, and the later delta `d8da33135`. The review establishes no adoption.
+[Observed] REQ-polaris-generation-034, size and coverage (`openspec/changes/archive/polaris-v1/dossier-size-coverage/`, its package, row A-366 and its wiring; syzygy-3efd.47), version 2.70, on branch `agent/syzygy-3efd.47-spec` at `9fdb70f18`, the spec hashing to `83d8d777b81944fb041668461986991a21694c955e4d8ef9261e68cc3df5a68b`, and the later delta `d8da33135`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

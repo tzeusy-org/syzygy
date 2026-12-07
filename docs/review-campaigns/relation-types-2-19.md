@@ -8,7 +8,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-relation-types/` (draft schema v9 with a relation type on every graph arrow and an optional unit on a node, rule `relation-witness` version 1, the `unit-reference` and `relation-challenged` findings, brief v15; syzygy-3efd.28), then numbered 2.18 and since renumbered 2.19, built on page subsections 2.16 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-relation-types/` (draft schema v9 with a relation type on every graph arrow and an optional unit on a node, rule `relation-witness` version 1, the `unit-reference` and `relation-challenged` findings, brief v15; syzygy-3efd.28), then numbered 2.18 and since renumbered 2.19, built on page subsections 2.16 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

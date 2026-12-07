@@ -1,7 +1,0 @@
-- purpose: What is this project for: what problem does it exist to solve?
-- beneficiary: Who is it for: who benefits from it, and how?
-- central-thesis: What is its central thesis: the one idea the rest of the project follows from?
-- important-capabilities: What are its most important capabilities: what can someone do with it?
-- architectural-choice: Name one architectural choice the project makes, and what that choice buys or costs it.
-- limit: Name one limit of the project: something it does not do, or does poorly, by design or by circumstance.
-- uncertainty: Name one thing about the project that its own documents state as uncertain, experimental, unknown or not guaranteed.

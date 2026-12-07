@@ -16,7 +16,7 @@ capability's effective composition carries.
 ## What "effective composition" means here
 
 AGENTS.md's Architecture note: "Polaris generation requirement lookup
-composes the original `openspec/changes/polaris-manifesto-generation/` with
+composes the original `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/` with
 the explicit `polaris-manifesto-understanding-amendment/` overlay." This
 script does not hard-code those two directory names. It globs every
 `openspec/changes/*/specs/polaris-generation/spec.md` file, classifies each

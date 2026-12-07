@@ -469,7 +469,7 @@ as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
 ## Delivery: syzygy-3efd.44, the CLI and library packs
 
 - [Observed] Version 2.4's shape-pack clause shipped exactly two packs and one trait rule and fixed
-  a pack's members, so the slice needed a spec: REQ-034 2.69, `openspec/changes/dossier-cli-library-packs/`,
+  a pack's members, so the slice needed a spec: REQ-034 2.69, `openspec/changes/archive/polaris-v1/dossier-cli-library-packs/`,
   built by an anchored script over state figure errata 2.68 (first over 2.83, then 2.84, each of
   which landed first) and adopted in row A-365. Its spec review, R-PACKS-SPEC-1, said REVISE (3
   blocking, 13 notes), and its code review, R44-CODE-REVIEW, CONFIRM WITH EXCEPTIONS (0 blocking,

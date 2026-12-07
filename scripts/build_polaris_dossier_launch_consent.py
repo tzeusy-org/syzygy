@@ -3,7 +3,7 @@
 
 The change holds its two ADDED requirements (REQ-polaris-generation-046 and
 047) in
-``openspec/changes/polaris-dossier-launch-consent/proposed/polaris-generation/spec.md``,
+``openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent/proposed/polaris-generation/spec.md``,
 not ``specs/``, because a file under ``specs/`` joins the Polaris effective
 composition that ``scripts/count_polaris_effective_scenarios.py`` recounts.
 Moving it there is the install step of the owner's version-tagged sign-off,
@@ -58,7 +58,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import count_polaris_effective_scenarios as counter  # noqa: E402
 import build_polaris_dossier_local_agent_mode as lam  # noqa: E402
 
-CHANGE = pathlib.Path("openspec/changes/polaris-dossier-launch-consent")
+CHANGE = pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent")
 CANDIDATE = pathlib.Path(
     ".syzygy/governance/contracts/candidates/polaris-dossier-launch-consent"
 )
@@ -238,7 +238,7 @@ def apply(root: pathlib.Path = ROOT) -> int:
 
 # --- selftest ---------------------------------------------------------------
 
-LAM_SPEC = pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md")
+LAM_SPEC = pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md")
 
 
 def _req(name: str, scenarios: int) -> str:

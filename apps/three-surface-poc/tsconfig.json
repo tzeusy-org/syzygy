@@ -20,12 +20,6 @@
       "path": "../../packages/three-surface-poc-core"
     },
     {
-      "path": "../../packages/polaris-generation-core"
-    },
-    {
-      "path": "../../packages/polaris-generation-consent"
-    },
-    {
       "path": "../../packages/support"
     }
   ]

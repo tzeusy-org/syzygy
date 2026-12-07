@@ -198,16 +198,13 @@ sweep lessons added 2026-09-23; the raw-head digest lesson the same day.
 
 ### Architecture
 
-- Polaris generation requirement lookup composes the original
-  `openspec/changes/polaris-manifesto-generation/` with the explicit
-  `polaris-manifesto-understanding-amendment/` overlay. Resolve adoption through
-  the dedicated acts; preserve reviewed source banners and predecessor bytes.
-
-- Polaris POC product goal: generalizable LLM-assisted manifesto generation across
-  projects. Butlers is a proving case; carry improvements into reusable prompts,
-  artifact/tool interfaces and authoring/validation guidance. The practical kit
-  lives at `docs/polaris-generation/README.md`; its candidate guidance is not an
-  adopted specification or permission for new source reads/provider egress.
+- Polaris v1 (the generalized generator, the dossier and Lean dossier, the
+  benchmark) was archived by owner direction on 2026-12-07 and is to be
+  rewritten. Its code is at tag `polaris-v1-final`, its specifications under
+  `openspec/changes/archive/polaris-v1/` (binding nothing), its removed
+  paths in `docs/archive/polaris-v1-removed-paths.txt`. Read it for
+  reference only; never restore a piece into the tree without an adoption.
+  The PWB `/polaris` surface of the POC app is a different line and stays.
 
 - `packages/cap1-core/`: pure domain modules; one conformance file per
   CAP1-REQ in `packages/cap1-conformance/`. One `FactModel` feeds both
@@ -219,10 +216,8 @@ sweep lessons added 2026-09-23; the raw-head digest lesson the same day.
 - `packages/support/` (`@syzygy/support`): the one `sha256`, the one
   `deepFreeze`, a shared strict `decodeUtf8` and the shared object test
   `isRecord` (non-null, not an array; it does not check the prototype)
-  (the `isoOf` formatter stays in `polaris-dossier`: the support
-  purity guard forbids `Date`), a leaf with no workspace
-  dependency, imported by the PWB core, the Polaris generation packages,
-  the dossier and the POC app. `decodeUtf8` is the one named helper, not
+  (the support purity guard forbids `Date`), a leaf with no workspace
+  dependency, imported by the PWB core and the POC app. `decodeUtf8` is the one named helper, not
   the only strict decoder: 20 `fatal: true` `TextDecoder` constructions
   remain inline or as module constants, converted by no PR yet (the sites
   are listed in `docs/evidence/syzygy-bpyt-6-3/dc3-decode-and-canonical-json-2026-10-25.json`).
@@ -236,29 +231,24 @@ sweep lessons added 2026-09-23; the raw-head digest lesson the same day.
   After a merge that adds a workspace package, run `npm ci` in every checkout
   that builds or serves from it: until the `node_modules/@syzygy/` link
   exists, the package does not resolve.
-- Three key-sorted JSON encoders are kept apart on purpose: `canonicalJson`
-  (PWB identities) drops `undefined` members and flattens any object;
-  `encodeCanonicalJson` (Polaris generation digests) refuses what it cannot
-  spell and sorts every key by code unit; cap1's own `deterministicLayer`
-  is left out of the divergence test (cap1 imports nothing shared), and
-  only `canonical-json-probe.mjs` compares it. A merge makes one encoder
-  refuse what another spells (an `undefined` member, a BigInt) or reorders
-  array-index keys, so it changes an output or a refusal: an agent adoption,
-  reported, with a row naming the changed outputs (GP-Q0 was an owner gate
-  until D10). `canonical-json-divergence.test.ts` pins the first two.
-- Markdown fences are read by three rules, kept apart on purpose: the
+- Two key-sorted JSON encoders are kept apart on purpose: `canonicalJson`
+  (PWB identities) drops `undefined` members and flattens any object, and
+  cap1's own `deterministicLayer` imports nothing shared. Merging them
+  changes an output or a refusal: an agent adoption, reported, with a row
+  naming the changed outputs. (A third, `encodeCanonicalJson`, and the
+  divergence test that pinned it left with the Polaris v1 archive.)
+- Markdown fences are read by two rules, kept apart on purpose: the
   PWB-REQ-006 profile's recognizer (`recognizeCodeContexts` in
   `markdown-code-context.ts`, the only one a clause states), which the mask,
   the extractor's `parseDoc`, the manifest's `stripFences` (the link reader
   alone also reads its code spans) and the root-index pillar reader all use
-  since `syzygy-bpyt.55`; the consent `outsideFences`; and the Polaris
-  renderer. Read fences by the recognizer, never by the mask.
+  since `syzygy-bpyt.55`; and the Polaris renderer. (A third, the consent
+  package's `outsideFences`, left with the Polaris v1 archive.) Read fences by the recognizer, never by the mask.
   `docs/evidence/syzygy-bpyt-6-3/dc3-fence-rules-2026-10-25.json` says which
   clause governed each of the five before that change, and
   `docs/evidence/syzygy-bpyt-6-3/dc3-fence-rules-addendum-2026-10-29.json`
-  what moved; `fence-rules.test.ts` pins four of them (the consent reader
-  through the probe and its own tests). Merging or "fixing" the consent
-  reader or the renderer changes what a gate accepts: adopt it with a row
+  what moved; `fence-rules.test.ts` pins four of them. Merging or "fixing"
+  the renderer changes what a gate accepts: adopt it with a row
   saying so, and take it to the owner only if it weakens secret screening
   (SEC-5). The profile ends a line at CRLF, CR and LF and keeps every
   terminator (`syzygy-bpyt.16`; the differential is in
@@ -307,10 +297,6 @@ sweep lessons added 2026-09-23; the raw-head digest lesson the same day.
 - Polaris guide links open synchronously on click; ignore the matching queued
   hashchange so it cannot undo a later collapse. Browser tests must await the
   actual hashchange and cover same-fragment clicks and history traversal.
-- Generator source requests may carry a full body and its identical full-file
-  span. Canonically validate the untrusted record before inspecting it, then
-  drop only that verified duplicate before budgeting the frozen request;
-  keeping both made a 2 MB sufficient-budget run fail before any stage.
 - For scope-hoisted epistemic tuples, inherited CSS custom properties carry
   color and symbol from the nearest scope. Competing ancestor descendant
   selectors let an outer Unknown treatment override an inner Observed scope.
@@ -394,13 +380,10 @@ sweep lessons added 2026-09-23; the raw-head digest lesson the same day.
 - `npm run typecheck` is one noEmit program over every workspace's `src/`,
   tests among them (the root `tsconfig.json`); it reads no `dist`
   declaration, so it needs no build first. Each package `tsconfig.json` is
-  the product build and excludes its tests and test-support modules; it
-  still emits two kits a reader takes from `dist` (`full-run.testkit.ts` for
-  `scripts/dossier_scale_measure.mjs`, `recorder-fixtures.testkit.ts` for the
-  consent package's `./testing` entry). TypeScript emits any module a built
-  one imports, so no other built module may import a test or test support
-  (`product-build.test.ts` lists the excludes per project and pins the one
-  import edge into test support, the consent `testing.ts`).
+  the product build and excludes its tests and test-support modules.
+  TypeScript emits any module a built one imports, so no built module may
+  import a test or test support (`product-build.test.ts` lists the excludes
+  per project and pins that there is no import edge into test support).
 - Ledger semantics: a refused read is not a counted pass; phase-B breaches
   are typed findings and do not set the degradation state; catalog
   extraction keys off the basename `v1.md`. The tailnet mount is detected

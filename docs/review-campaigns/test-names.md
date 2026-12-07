@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.38 (renumbered 2.42 after review) in `openspec/changes/dossier-test-names/` (four lexical test-name recognizers, the render's `testNames` member and `reference/test-names.html`; bead syzygy-5dhm.45), its implementation, its reconciler wiring and adoption row A-337, bound by the commit in the raw's head. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.38 (renumbered 2.42 after review) in `openspec/changes/archive/polaris-v1/dossier-test-names/` (four lexical test-name recognizers, the render's `testNames` member and `reference/test-names.html`; bead syzygy-5dhm.45), its implementation, its reconciler wiring and adoption row A-337, bound by the commit in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

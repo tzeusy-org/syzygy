@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] This review covers the code for REQ-polaris-generation-034 version 2.39 and version 2.49 (syzygy-3efd.89) on branch `agent/syzygy-3efd.89` at `a2c543350`, diffed against `e2aa8b853`. It was checked against the specs in `openspec/changes/dossier-import-facts/` and `openspec/changes/dossier-imports-corroboration/`.
+[Observed] This review covers the code for REQ-polaris-generation-034 version 2.39 and version 2.49 (syzygy-3efd.89) on branch `agent/syzygy-3efd.89` at `a2c543350`, diffed against `e2aa8b853`. It was checked against the specs in `openspec/changes/archive/polaris-v1/dossier-import-facts/` and `openspec/changes/archive/polaris-v1/dossier-imports-corroboration/`.
 
 - Version 2.39 adds the `importFacts` member of the draft check record. It comes from a token-level TypeScript scan and two resolution rules, and is collapsed to `package-manifest` units.
 - Version 2.49 adds rule `relation-witness` version 2, whose `imports` row corroborates an edge. This change adds the render, the drawing and `machine.json` for it.

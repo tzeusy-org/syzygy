@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] Version 2.75 of REQ-polaris-generation-034, decision-record harvest (`openspec/changes/dossier-decision-harvest/`, its package, build scripts and wiring; syzygy-3efd.46), on branch `agent/syzygy-3efd.46` at `64ce205a7`, the spec then hashing to `3d8522eac7128e9f99f7184e58f67519ff59e5851419a3b911d42dbbc847b0b9`. The review establishes no adoption.
+[Observed] Version 2.75 of REQ-polaris-generation-034, decision-record harvest (`openspec/changes/archive/polaris-v1/dossier-decision-harvest/`, its package, build scripts and wiring; syzygy-3efd.46), on branch `agent/syzygy-3efd.46` at `64ce205a7`, the spec then hashing to `3d8522eac7128e9f99f7184e58f67519ff59e5851419a3b911d42dbbc847b0b9`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

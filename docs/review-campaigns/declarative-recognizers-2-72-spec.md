@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] Version 2.72 of REQ-polaris-generation-034, declarative recognizers (`openspec/changes/dossier-declarative-recognizers/`, its package, build scripts and wiring; syzygy-3efd.45), on branch `agent/syzygy-3efd.45` at `cd26daa86`, the spec then hashing to `d4ba4d007a16ecabd4ff92b550347b62ca50b3eb4f6cdab08a7aa2b3b7b90cf3`. The review establishes no adoption.
+[Observed] Version 2.72 of REQ-polaris-generation-034, declarative recognizers (`openspec/changes/archive/polaris-v1/dossier-declarative-recognizers/`, its package, build scripts and wiring; syzygy-3efd.45), on branch `agent/syzygy-3efd.45` at `cd26daa86`, the spec then hashing to `d4ba4d007a16ecabd4ff92b550347b62ca50b3eb4f6cdab08a7aa2b3b7b90cf3`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

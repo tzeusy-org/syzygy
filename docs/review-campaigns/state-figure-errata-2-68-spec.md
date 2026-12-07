@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] REQ-polaris-generation-034, the state figure errata (`openspec/changes/dossier-state-figures-errata/`, its package, row A-364 and its wiring; syzygy-3efd.63), version 2.68, on branch `agent/syzygy-3efd.63-errata-spec` at `a02edf21b`, the spec hashing to `def1627119146517296acc8a7d4c25e094fadaffb88f905a46ab15028b7a2766`. The review establishes no adoption.
+[Observed] REQ-polaris-generation-034, the state figure errata (`openspec/changes/archive/polaris-v1/dossier-state-figures-errata/`, its package, row A-364 and its wiring; syzygy-3efd.63), version 2.68, on branch `agent/syzygy-3efd.63-errata-spec` at `a02edf21b`, the spec hashing to `def1627119146517296acc8a7d4c25e094fadaffb88f905a46ab15028b7a2766`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

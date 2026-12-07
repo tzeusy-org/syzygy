@@ -8,7 +8,7 @@
 
 ## What was under review
 
-[Observed] This review covered the additive P-111 composition proposal and its mapping from the six archived requirements to current effective requirements and doctrine. The historical P-111 review governs its original frozen subject. [Current composition](../../openspec/changes/polaris-dossier-one-command-run/CURRENT-COMPOSITION.md), [historical campaign](polaris-dossier-one-command-run.md)
+[Observed] This review covered the additive P-111 composition proposal and its mapping from the six archived requirements to current effective requirements and doctrine. The historical P-111 review governs its original frozen subject. [Current composition](../../openspec/changes/archive/polaris-v1/polaris-dossier-one-command-run/CURRENT-COMPOSITION.md), [historical campaign](polaris-dossier-one-command-run.md)
 
 ## Last verdict of record, and where the findings landed
 

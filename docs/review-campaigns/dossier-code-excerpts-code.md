@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.54, numbered code excerpts (schema v18 `highlights` and `notes` on a `code` element, their `code-highlight`, `code-note`, `unresolved-reference`, `schema` and `field-version` findings, the render's gutter, bands, sentence and notes list in a `code-frame`, brief v26; syzygy-3efd.33) on branch `agent/syzygy-3efd.33-code` at `9f979c3ba`, against `openspec/changes/dossier-code-excerpts/` (A-345). The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.54, numbered code excerpts (schema v18 `highlights` and `notes` on a `code` element, their `code-highlight`, `code-note`, `unresolved-reference`, `schema` and `field-version` findings, the render's gutter, bands, sentence and notes list in a `code-frame`, brief v26; syzygy-3efd.33) on branch `agent/syzygy-3efd.33-code` at `9f979c3ba`, against `openspec/changes/archive/polaris-v1/dossier-code-excerpts/` (A-345). The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

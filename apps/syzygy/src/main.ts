@@ -20,10 +20,6 @@
 //                       (env SYZYGY_PORT; default: 7477)
 //   --help              print usage and exit
 //
-// One exception to all of the above: an exact first argument `dossier`
-// hands the rest of argv to the dossier command family instead
-// (packages/polaris-dossier), which starts no daemon.
-//
 // This file is the composition root: the ONE place a clock is read (the
 // evaluation's as-of instant, injected into the pipeline — RFC2-3) and
 // the one place process signals are handled (clean shutdown on
@@ -37,8 +33,8 @@ import {
   DAEMON_CAPTURE_VERSIONS,
 } from '@syzygy/cap1-daemon';
 import { closeOnSignal, createDaemon } from '@syzygy/http-host';
-import { isArgvFault, readArgv } from '@syzygy/polaris-dossier/argv';
-import { resolvePathIntent } from '@syzygy/polaris-dossier/state-directory';
+import { isArgvFault, readArgv } from './argv.js';
+import { resolvePathIntent } from './path-intent.js';
 
 const DEFAULT_PORT = 7477;
 const DEFAULT_STATE_DIR_NAME = '.syzygy-daemon-state';
@@ -122,8 +118,8 @@ function parseCli(argv: readonly string[], env: NodeJS.ProcessEnv): CliParse {
 
 // --- Governed-plane containment by symlink reality (RTF-1) ---------------
 //
-// resolvePathIntent is the dossier state directory's, the one copy
-// (syzygy-bpyt.8.2): links are resolved component by component without
+// resolvePathIntent (path-intent.ts, syzygy-bpyt.8.2) resolves links
+// component by component without
 // requiring the target to exist, so a dangling link is judged by where it
 // would land, and a loop or an unreadable component is a named failure.
 
@@ -163,36 +159,6 @@ function governedPlaneViolation(root: string, stateDir: string): string | null {
 }
 
 async function main(): Promise<number> {
-  // `syzygy dossier …` is the operator-agent dossier command family
-  // (packages/polaris-dossier; REQ-polaris-generation-033): a local
-  // program that serves no route and starts no daemon. Only an exact
-  // first argument `dossier` reaches it; every other argv takes the
-  // daemon path below unchanged.
-  const argv = process.argv.slice(2);
-  if (argv[0] === 'dossier') {
-    const { runDossierCli } = await import('@syzygy/polaris-dossier');
-    // `render` draws through the existing multi-page dossier renderer, injected
-    // here and loaded only on this branch, so the daemon path never loads the
-    // POC app. Its operator-agent entry imports nothing from the parked
-    // provider island (island-boundary.test.ts in polaris-generation-core).
-    // TODO(syzygy-qkea.19): import it from a renderer package once
-    // the renderer stack moves out of apps/three-surface-poc.
-    const { figureLaidOutWidth, renderLocalDossier } = await import('@syzygy/three-surface-poc-app/dossier-site');
-    return runDossierCli(argv.slice(1), {
-      stdout: (text) => process.stdout.write(text),
-      stderr: (text) => process.stderr.write(text),
-    }, { renderer: renderLocalDossier, layoutFigure: figureLaidOutWidth });
-  }
-
-  // `syzygy polaris <url>` is the one-command launched run (prototype under
-  // owner direction POLARIS-DOSSIER-ONE-COMMAND-RUN-2026-10-14): it runs the
-  // `dossier` steps in process and starts the agent sessions in views.
-  if (argv[0] === 'polaris') {
-    const { runPolarisCli } = await import('@syzygy/polaris-dossier');
-    const { figureLaidOutWidth, renderLocalDossier } = await import('@syzygy/three-surface-poc-app/dossier-site');
-    return runPolarisCli(argv.slice(1), { renderer: renderLocalDossier, layoutFigure: figureLaidOutWidth });
-  }
-
   let parsed = parseCli(process.argv.slice(2), process.env);
   if (parsed.kind === 'run') {
     // Symlink reality (RTF-1): the pure lexical check in parseCli

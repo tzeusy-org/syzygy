@@ -7,7 +7,7 @@
 // failed single read, and any malformed, short or trailing output fails the
 // whole batch.
 
-import { isolatedGit } from './polaris-generation/isolated-git.js';
+import { isolatedGit } from './isolated-git.js';
 
 // Test seam: exported type the tests name; production code uses it only inside this file.
 export type GitBlobBatch = ReadonlyMap<string, Uint8Array | Error>;

@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.44 in `openspec/changes/dossier-imports-corroboration/` (rule `relation-witness` version 2: an `imports` row read from the stored lexical import facts, and a `corroborated` state that is never Observed; syzygy-3efd.86), built on migration bounds 2.43 at the adoption commit `f37929ac4` and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.44 in `openspec/changes/archive/polaris-v1/dossier-imports-corroboration/` (rule `relation-witness` version 2: an `imports` row read from the stored lexical import facts, and a `corroborated` state that is never Observed; syzygy-3efd.86), built on migration bounds 2.43 at the adoption commit `f37929ac4` and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.40, figure walks (schema v16 `walk` on a section or deep dive, its findings and `field-version` at v15 and earlier, the render's walk layer, badges, source links and step list, brief v24; syzygy-3efd.88) on branch `agent/syzygy-3efd.88` at `fb5596f21`, against `openspec/changes/dossier-figure-walks/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.40, figure walks (schema v16 `walk` on a section or deep dive, its findings and `field-version` at v15 and earlier, the render's walk layer, badges, source links and step list, brief v24; syzygy-3efd.88) on branch `agent/syzygy-3efd.88` at `fb5596f21`, against `openspec/changes/archive/polaris-v1/dossier-figure-walks/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

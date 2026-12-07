@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-import-facts/` (the check record's `importFacts` member: lexical TypeScript import facts collapsed to `package.json` units, screened bodies only, Inferred; syzygy-3efd.60), built on figure plan 2.33 and bound by the spec digest in the raw's head. It supersedes the unadopted `polaris-lexical-import-report` candidate. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-import-facts/` (the check record's `importFacts` member: lexical TypeScript import facts collapsed to `package.json` units, screened bodies only, Inferred; syzygy-3efd.60), built on figure plan 2.33 and bound by the spec digest in the raw's head. It supersedes the unadopted `polaris-lexical-import-report` candidate. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

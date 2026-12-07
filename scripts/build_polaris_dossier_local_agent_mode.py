@@ -2,7 +2,7 @@
 """Build and verify the Polaris dossier local-agent mode candidate (PR #353).
 
 The candidate holds its four ADDED requirements in
-``openspec/changes/polaris-dossier-local-agent-mode/proposed/polaris-generation/spec.md``,
+``openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/proposed/polaris-generation/spec.md``,
 not ``specs/``, because a file under ``specs/`` joins the Polaris effective
 composition that ``scripts/count_polaris_effective_scenarios.py`` recounts.
 Placing it there is the install step of the owner's version-tagged sign-off
@@ -64,7 +64,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import count_polaris_effective_scenarios as counter  # noqa: E402
 
-CHANGE = pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode")
+CHANGE = pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode")
 CANDIDATE = pathlib.Path(
     ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode"
 )

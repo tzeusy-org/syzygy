@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.70, size and coverage (rules `first-party-bytes`, `size-tier` and `size-partition` version 1, the reader's header-only `blobSizes`, the `sizeMap` member and the `reference/coverage.html` page; syzygy-3efd.47) on branch `agent/syzygy-3efd.47` at `478d0410d`, against `openspec/changes/dossier-size-coverage/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.70, size and coverage (rules `first-party-bytes`, `size-tier` and `size-partition` version 1, the reader's header-only `blobSizes`, the `sizeMap` member and the `reference/coverage.html` page; syzygy-3efd.47) on branch `agent/syzygy-3efd.47` at `478d0410d`, against `openspec/changes/archive/polaris-v1/dossier-size-coverage/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.58 in `openspec/changes/dossier-walk-coverage/` (steps and figure elements tied both ways, edge-label links and walk coverage at check, with two scenarios; syzygy-3efd.34), built on identity screening 2.57, installed at `53945de90` and reviewed at `7a22204cd`, bound by the spec digest in the raw's subject paragraph. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.58 in `openspec/changes/archive/polaris-v1/dossier-walk-coverage/` (steps and figure elements tied both ways, edge-label links and walk coverage at check, with two scenarios; syzygy-3efd.34), built on identity screening 2.57, installed at `53945de90` and reviewed at `7a22204cd`, bound by the spec digest in the raw's subject paragraph. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

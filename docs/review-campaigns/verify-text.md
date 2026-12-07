@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-033 in `openspec/changes/dossier-verify-text/` (the `syzygy dossier verify` command; bead syzygy-5dhm.23), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-033 in `openspec/changes/archive/polaris-v1/dossier-verify-text/` (the `syzygy dossier verify` command; bead syzygy-5dhm.23), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

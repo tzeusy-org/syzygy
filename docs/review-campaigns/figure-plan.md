@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-figure-plan/` (draft schema v12 with a required `figurePlan`, its `figure-plan` findings, the report-only `figureAdvice` with three advisory rules, brief v18; syzygy-3efd.40), built on containment figure 2.23 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-figure-plan/` (draft schema v12 with a required `figurePlan`, its `figure-plan` findings, the report-only `figureAdvice` with three advisory rules, brief v18; syzygy-3efd.40), built on containment figure 2.23 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

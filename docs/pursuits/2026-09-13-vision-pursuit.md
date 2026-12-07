@@ -273,11 +273,11 @@ through the feature-request funnel, never straight into execution.
   schema cannot hold (L3-F1). VIS-3: an onramp that fails on its own command is not digestible.
 - **Evidence.** `packages/polaris-generation-core/src/provider-draft.ts` lines 18, 30, 33,
   109, 131-152; `packages/polaris-generation-core/src/prompts.ts` lines 6, 18, 22;
-  `openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md` lines 52, 302
+  `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md` lines 52, 302
   and 1015; `packages/polaris-generation-core/README.md` demo command fails with TS2307 from a
   fresh checkout; `docs/polaris-generation/example.json` fails the landed validator.
 - **Prerequisite.** None; these are already-authorized generator implementation tasks that the
-  landed code missed, so confirm against `openspec/changes/polaris-manifesto-generation/tasks.md`
+  landed code missed, so confirm against `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md`
   before filing to avoid a duplicate of an unchecked task. **owner_value 5 / build_cost 2 to 3.**
 - **Slices.** (1) Install line plus CI fresh-install assertion. (2) `disposition` field on
   inventory, plan and draft; validator requires one per requested asset; regenerate the example

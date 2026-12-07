@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.48 over the v2.44 rough-edge markers, in `openspec/changes/dossier-docs-and-code/` (recognizer `doc-reference` v1, the render's `docsAndCode` member and `reference/docs-and-code.html`; bead syzygy-5dhm.119, pursuit move R24 slice 1), its implementation, evidence scripts, reconciler wiring and adoption row A-342 as first written, bound by the commit in the raw's head. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.48 over the v2.44 rough-edge markers, in `openspec/changes/archive/polaris-v1/dossier-docs-and-code/` (recognizer `doc-reference` v1, the render's `docsAndCode` member and `reference/docs-and-code.html`; bead syzygy-5dhm.119, pursuit move R24 slice 1), its implementation, evidence scripts, reconciler wiring and adoption row A-342 as first written, bound by the commit in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

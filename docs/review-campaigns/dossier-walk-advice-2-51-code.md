@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.51, walk advice (check's report member `walkAdvice`, rule `walk-step-restates-label` version 1, in `walk-advice.ts` and `check.ts`; syzygy-3efd.35) on branch `agent/syzygy-3efd.35-code` at `790bda394`, against `openspec/changes/dossier-walk-advice/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.51, walk advice (check's report member `walkAdvice`, rule `walk-step-restates-label` version 1, in `walk-advice.ts` and `check.ts`; syzygy-3efd.35) on branch `agent/syzygy-3efd.35-code` at `790bda394`, against `openspec/changes/archive/polaris-v1/dossier-walk-advice/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

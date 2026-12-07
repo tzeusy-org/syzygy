@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.33 (draft schema v14 joining the system model to the worth-knowing mark, the figure plan read by check alone with its `figure-plan` findings, the report-only `figureAdvice` with its three rules, and brief v22; syzygy-3efd.84) on branch `agent/syzygy-3efd.84` at `15440e52c`, diffed against `c68704b74`, against the spec in `openspec/changes/dossier-figure-plan/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.33 (draft schema v14 joining the system model to the worth-knowing mark, the figure plan read by check alone with its `figure-plan` findings, the report-only `figureAdvice` with its three rules, and brief v22; syzygy-3efd.84) on branch `agent/syzygy-3efd.84` at `15440e52c`, diffed against `c68704b74`, against the spec in `openspec/changes/archive/polaris-v1/dossier-figure-plan/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 
