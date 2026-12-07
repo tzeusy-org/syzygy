@@ -1,6 +1,6 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.0, adopted by agent adoption A-443
+> Tasks for `polaris-explanation` 0.2.0, adopted by agent adoption A-444
 > (2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
@@ -199,7 +199,8 @@ needs.
   conditions for ready (PEX-REQ-051).
 - [ ] 3.5 The full run record: every attempt's usage, Unknown where
   unreported, coverage on totals (PEX-REQ-052).
-- [ ] 3.6 Freeze the evaluation protocol as its own document, then branch
+- [ ] 3.6 Record the hash of the evaluation protocol
+  (`docs/polaris-explanation/EVALUATION.md`, protocol 1), then branch
   one initial draft into an unrepaired copy and a looped copy.
 
 **Acceptance, milestone 3.** AC-1 to AC-11 for PEX-REQ-030 to 032, 050,
@@ -257,9 +258,7 @@ passes.
 `76dfda3dbbe33933fa68700320ad889a3b97aa6a`, in a clone the operator
 supplies. It is the commit of the retained plain-session baseline
 (`docs/evidence/syzygy-x0j4/baseline/`), so the run and the baseline
-describe the same bytes. `[Observed]` On 2026-12-08 that directory is on
-the branch `agent/polaris-explanation-evaluation` and not yet in this
-tree. The run only reads the subject. The author session and
+describe the same bytes. The run only reads the subject. The author session and
 the coach are given the admitted set and nothing else (`design.md`, "The
 sessions"), as for any subject.
 

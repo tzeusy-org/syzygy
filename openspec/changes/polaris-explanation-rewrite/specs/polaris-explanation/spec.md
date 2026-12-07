@@ -1,6 +1,6 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.0, adopted by agent adoption A-443**
+> **Version 0.2.0, adopted by agent adoption A-444**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
 > with the tag `polaris-explanation-v0.2.0`, open to the owner's veto. The
 > row names the bytes it adopted. 0.2.0 is the first adopted version of

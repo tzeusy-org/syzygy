@@ -32,7 +32,7 @@ needs left open, not as more scenarios.
 **Baseline.** `[Observed]` Branch head `520b0b50d`
 (`agent/polaris-explanation-spec`) before the repair of review R2; the
 review read `763555677`. Doctrine last changed at `3e1fb04b5`
-(2026-11-22). Version 0.2.0 is adopted by agent adoption A-443, with the
+(2026-11-22). Version 0.2.0 is adopted by agent adoption A-444, with the
 tag `polaris-explanation-v0.2.0`; the row names the commit.
 
 ## Gates

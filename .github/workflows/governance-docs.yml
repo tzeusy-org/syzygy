@@ -395,7 +395,7 @@ jobs:
 
       # The polaris-explanation specification's own ceiling (24 requirements,
       # 40 scenarios) and coverage files, and its generated dependency union
-      # (A-443).
+      # (A-444).
       - name: check_polaris_explanation_spec
         run: python3 scripts/check_polaris_explanation_spec.py
 

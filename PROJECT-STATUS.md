@@ -90,7 +90,7 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
 - **Next:** [Observed] the rewrite has an adopted specification and no
   implementation:
   [`polaris-explanation` 0.2.0](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
-  (agent adoption A-443; 24 requirements and 39 scenarios under a stated
+  (agent adoption A-444; 24 requirements and 39 scenarios under a stated
   ceiling of 24 and 40; its
   [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
   answers each gate), written from the
@@ -543,7 +543,7 @@ python3 scripts/check_quotations.py --selftest
 python3 scripts/check_docs_review_campaign_partition.py --check   # every docs/reviews/ file in exactly one docs/review-campaigns/ fragment
 python3 scripts/check_docs_review_campaign_partition.py --selftest
 python3 scripts/build_evidence_index.py --selftest   # the on-demand docs/evidence/ index's fixtures (syzygy-bpyt.9.1)
-python3 scripts/check_polaris_explanation_spec.py   # polaris-explanation: the 24/40 ceiling, groups, warrants and coverage files agree (A-443)
+python3 scripts/check_polaris_explanation_spec.py   # polaris-explanation: the 24/40 ceiling, groups, warrants and coverage files agree (A-444)
 python3 scripts/check_polaris_explanation_spec.py --selftest
 python3 scripts/build_polaris_explanation_spec_dependencies.py --check
 python3 scripts/build_polaris_explanation_spec_dependencies.py --selftest
