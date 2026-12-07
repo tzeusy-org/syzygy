@@ -8,7 +8,7 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `b8cdd0d4f97a3665b98925195c23488e3ecd9616b1294f3dfa697053ffff5b39` — 24 requirement(s), 29 distinct authorities.
+> Source: `spec.md` sha256 `579d8c66e4b034b1f97629b58bba8072ae1016ed736c6ff47fc201b3ab3d03e0` — 24 requirement(s), 29 distinct authorities.
 
 ## doctrine (8)
 
@@ -57,7 +57,7 @@
 
 | Authority | Cited by |
 |---|---|
-| `OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07` | PEX-REQ-001, PEX-REQ-002, PEX-REQ-003, PEX-REQ-004, PEX-REQ-005, PEX-REQ-010, PEX-REQ-011, PEX-REQ-012, PEX-REQ-013, PEX-REQ-020, PEX-REQ-021, PEX-REQ-022, PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-033, PEX-REQ-034, PEX-REQ-040, PEX-REQ-041, PEX-REQ-042, PEX-REQ-050, PEX-REQ-051, PEX-REQ-052, PEX-REQ-053 |
+| `POLARIS-DIR-2026-12-07` | PEX-REQ-001, PEX-REQ-002, PEX-REQ-003, PEX-REQ-004, PEX-REQ-005, PEX-REQ-010, PEX-REQ-011, PEX-REQ-012, PEX-REQ-013, PEX-REQ-020, PEX-REQ-021, PEX-REQ-022, PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-033, PEX-REQ-034, PEX-REQ-040, PEX-REQ-041, PEX-REQ-042, PEX-REQ-050, PEX-REQ-051, PEX-REQ-052, PEX-REQ-053 |
 
 ## topology (0)
 

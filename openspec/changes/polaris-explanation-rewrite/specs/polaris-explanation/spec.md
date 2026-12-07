@@ -156,8 +156,10 @@ Reader notes, binding on how this file is read:
   (VIS-2). Every Unknown the site or the run record shows carries its
   reason.
 - **Warrants.** Each requirement ends with a `warrants` block in
-  CC-SPEC-2's six classes. `decisions` cites the recorded owner direction
-  by its file name in `.syzygy/governance/decisions/`. `contracts` lists a
+  CC-SPEC-2's six classes. `decisions` cites the recorded owner direction:
+  `POLARIS-DIR-2026-12-07` names
+  `OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md` in
+  `.syzygy/governance/decisions/`. `contracts` lists a
   clause exactly where the sweep in `CONTRACT-COVERAGE.md` found the
   requirement's oracle observing one of that clause's consequences; an
   empty list is a sweep result.
@@ -221,7 +223,7 @@ warrants:
   doctrine: [VIS-2, SEC-5]
   contracts: [RFC5-16, RFC5-17, RFC6-27]
   policies: [CC-SEC-6]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -295,7 +297,7 @@ warrants:
   doctrine: [SEC-5, SEC-2, VIS-7]
   contracts: [RFC5-15, RFC5-16, RFC5-17]
   policies: [CC-SEC-5, CC-SEC-6]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -362,7 +364,7 @@ warrants:
   doctrine: [SEC-2, SEC-5]
   contracts: [RFC3-8, RFC5-11, RFC5-13, RFC5-14, RFC5-15, RFC5-25]
   policies: [CC-SEC-2, CC-SEC-6]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -417,7 +419,7 @@ warrants:
   doctrine: [SEC-2, SEC-5]
   contracts: [RFC5-15]
   policies: [CC-SEC-2]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -460,7 +462,7 @@ warrants:
   doctrine: [SEC-3, SEC-4, VIS-5]
   contracts: [RFC1-3, RFC5-19]
   policies: [CC-SEC-3]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -519,7 +521,7 @@ warrants:
   doctrine: [SEC-3, VIS-1, VIS-7]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -569,7 +571,7 @@ warrants:
   doctrine: [VIS-1, VIS-7]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -618,7 +620,7 @@ warrants:
   doctrine: [VIS-1, VIS-7]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -668,7 +670,7 @@ warrants:
   doctrine: [VIS-1]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -727,7 +729,7 @@ warrants:
   doctrine: [VIS-7, VIS-2]
   contracts: [RFC5-17]
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -770,7 +772,7 @@ warrants:
   doctrine: [VIS-7]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -827,7 +829,7 @@ warrants:
   doctrine: [VIS-2, VIS-1, VIS-7]
   contracts: [RFC1-19]
   policies: [CC-VIZ-3]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -878,7 +880,7 @@ warrants:
   doctrine: [VIS-1, VIS-2]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -925,7 +927,7 @@ warrants:
   doctrine: [VIS-1, VIS-2]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -988,7 +990,7 @@ warrants:
   doctrine: [VIS-1, VIS-2, VIS-7]
   contracts: []
   policies: [CC-VIZ-2, CC-VIZ-3]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1060,7 +1062,7 @@ warrants:
   doctrine: [VIS-2, VIS-1, VIS-7]
   contracts: [RFC1-19, RFC1-22]
   policies: [CC-VIZ-3]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1103,7 +1105,7 @@ warrants:
   doctrine: [VIS-1, VIS-2]
   contracts: []
   policies: [CC-VIZ-3]
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1161,7 +1163,7 @@ warrants:
   doctrine: [VIS-2, VIS-1]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1209,7 +1211,7 @@ warrants:
   doctrine: [VIS-2]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1261,7 +1263,7 @@ warrants:
   doctrine: [VIS-2, VIS-1]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1329,7 +1331,7 @@ warrants:
   doctrine: [VIS-2]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1418,7 +1420,7 @@ warrants:
   doctrine: [VIS-2, VIS-1]
   contracts: [RFC1-19]
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1477,7 +1479,7 @@ warrants:
   doctrine: [VIS-2]
   contracts: [RFC4-21]
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
@@ -1523,7 +1525,7 @@ warrants:
   doctrine: [VIS-2]
   contracts: []
   policies: []
-  decisions: [OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07]
+  decisions: [POLARIS-DIR-2026-12-07]
   topology: []
   parent_requirements: []
 ```
