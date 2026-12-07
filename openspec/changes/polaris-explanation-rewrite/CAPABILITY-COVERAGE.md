@@ -1,0 +1,53 @@
+# Capability coverage — polaris-explanation
+
+> **Candidate, with the specification it covers.** It binds nothing until
+> an agent adoption row adopts that specification (VIS-4, CC-SPEC-10).
+> **CC-SPEC-11 coverage table.** The population is the obligations the
+> specification's own `## Scope` section declares, O-1 to O-33. Each is in
+> exactly one of three sets. The table is the author's; CC-SPEC-11 has it
+> confirmed by the specification's fresh-reader review, which has not run.
+
+`python3 scripts/check_polaris_explanation_spec.py` checks that every
+obligation in the specification's scope table has exactly one row here,
+that every requirement named here exists, and that every requirement is
+named by at least one row. It prints the three set sizes.
+
+| # | Obligation (label only; the scope table is the text) | Set | Requirements, non-goal or what would settle it |
+|---|---|---|---|
+| O-1 | Pin one commit and record it | covered | PEX-REQ-001 |
+| O-2 | Record admitted and excluded source; show exclusions with counts | covered | PEX-REQ-001 |
+| O-3 | Screen everything sent, kept or rendered, fail closed | covered | PEX-REQ-002 |
+| O-4 | Send only to a declared provider; record each send | covered | PEX-REQ-003 |
+| O-5 | Disclose the author session's unscreened read | covered | PEX-REQ-004 |
+| O-6 | Never execute the subject's code | covered | PEX-REQ-005 |
+| O-7 | Never write into the subject repository | covered | PEX-REQ-005 |
+| O-8 | Publish only inert static content; refuse the rest visibly | covered | PEX-REQ-010 |
+| O-9 | Publish without changing what a page claims | covered | PEX-REQ-011 |
+| O-10 | A text equivalent for every figure | covered | PEX-REQ-012 |
+| O-11 | A site that works offline | covered | PEX-REQ-013 |
+| O-12 | A primary reading route that works by keyboard | covered | PEX-REQ-013 |
+| O-13 | References resolve at the pinned commit; quotations match | covered | PEX-REQ-020 |
+| O-14 | Internal links and fragments resolve | covered | PEX-REQ-021 |
+| O-15 | A failed reference is shown as failed, at the claim | covered | PEX-REQ-022 |
+| O-16 | A resolving reference is never presented as proof | covered | PEX-REQ-022 |
+| O-17 | The opening states the supported purpose, or says none is declared | covered | PEX-REQ-030 |
+| O-18 | One representative journey | covered | PEX-REQ-031 |
+| O-19 | A figure for each required relationship; unsupported edges left out, with the gap stated | covered | PEX-REQ-032 |
+| O-20 | Kinds of statement kept apart; missing evidence is Unknown with a reason | covered | PEX-REQ-033 |
+| O-21 | For intent the run can read: intent, implementation and work kept apart, disagreement shown | covered | PEX-REQ-033 |
+| O-22 | A qualification stays with its statement | covered | PEX-REQ-034 |
+| O-23 | A six-dimension scorecard, no total, inspected scope named | covered | PEX-REQ-040, PEX-REQ-041 |
+| O-24 | An assessment is bound to the one candidate it inspected | covered | PEX-REQ-041 |
+| O-25 | At most three repairs; coverage and trust failures in full | covered | PEX-REQ-042 |
+| O-26 | The loop's bounds | covered | PEX-REQ-050 |
+| O-27 | Keep the better candidate | covered | PEX-REQ-051 |
+| O-28 | One stop reason; ready only on stated conditions | covered | PEX-REQ-051 |
+| O-29 | A run record with usage counted and missing usage Unknown | covered | PEX-REQ-052 |
+| O-30 | A new lineage at a new source commit | covered | PEX-REQ-053 |
+| O-31 | Measure whether a reader understood the subject | lawfully out of scope | NG-1 |
+| O-32 | Store a kept explanation durably, and say where | Unknown / unresolved | Q-2 is answered and a later version adds the requirement (U-6) |
+| O-33 | Read a governed subject's declared intent from its governed plane | Unknown / unresolved | Q-4 is answered and a later version adds the requirement (U-1) |
+
+**O-21 and O-33 are two obligations on purpose.** O-21 is what
+PEX-REQ-033 can be checked for today: intent a subject declares in
+admitted source. O-33 is the part the specification cannot yet state.

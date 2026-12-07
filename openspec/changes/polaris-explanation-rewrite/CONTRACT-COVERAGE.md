@@ -1,0 +1,456 @@
+# Contract coverage — polaris-explanation
+
+> **Candidate, with the specification it covers.** It binds nothing until
+> an agent adoption row adopts that specification (VIS-4, CC-SPEC-10).
+> **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
+> consequence, not per clause. A row label is for mapping only: the clause
+> text is the authority, and nothing here restates a clause normatively.
+>
+> **Every N/A below is the author's reading.** Under CC-SPEC-8 as amended
+> on 2026-11-22, the specification's own adoption row is the record for
+> each N/A row stated here with a one-line reason, once the
+> specification's fresh-reader review has read this matrix. Neither has
+> happened. Until then every Part B2 row is a belief and its consequences
+> render Unknown, never covered (VIS-2).
+
+## The reading every N/A rests on
+
+`[Inferred]` The capability reads one repository at one commit, sends
+screened content to a declared provider, and writes a static site and a
+run record. It reads nothing from the shared kernel and writes nothing to
+it: no project graph, no identified evaluation, no claim instance, no
+registered observer, no selection or query plane, and none of the three
+projection surfaces. So a clause is judged applicable where it governs a
+boundary the capability crosses whatever the kernel does: egress, secret
+screening, the trust placed in observed code, usage accounting, and what
+counts as a status claim. A clause that governs kernel entities, the
+adapter registry, the governed plane's layout or a projection surface is
+judged not applicable.
+
+**The adopting review should test that reading first.** If it is wrong,
+many Part B2 rows move together. The rows where the author is least sure
+carry **Flagged for review**.
+
+**Family note for RFC 0007.** That contract governs Polaris as the intent
+surface: a projection over the shared kernel whose narrative artifacts
+live in the governed intent namespace. This capability shares the
+codename. It projects nothing from the kernel and no requirement stores
+anything in that namespace; `design.md` leaves rebuilding the intent
+surface on this capability out of scope (NG-7). The author therefore
+reads the whole family as not applicable, and records the question as
+Q-3 in the specification. Six of its clauses describe behavior this
+specification requires on its own, under doctrine; their rows say where.
+
+## Population and denominator
+
+`[Observed]` The population is the accepted clauses of RFC 0001 to 0009:
+**325 clause identifiers**, taken from the clause rows of the generated
+`05-CONTRACT-INDEX.yaml`, leaving out its RFC 0010 and RFC 0011 rows
+(candidates, not accepted). Second method: a Python `re` sweep of the
+installed module files under `contracts/rfcs/` for bold clause
+identifiers (`\*\*(RFC\d+-\d+(?:\([a-z]\))?)`) finds 325 distinct
+identifiers for those nine contracts; 0 are in the index only and
+0 in the sweep only.
+
+Every clause was judged once and is in exactly one part. `[Observed]`
+How closely each was read differs, and the review should know it: the
+author read at length the nine Part A clauses, RFC3-8, RFC5-11, RFC5-13 and
+RFC5-18, and the Part B2 clauses RFC1-26, RFC2-7, RFC2-23 to RFC2-25,
+RFC3-16(d), RFC4-18, RFC4-19, RFC5-24, RFC6-14, RFC7-1 to RFC7-3,
+RFC7-20, RFC7-28, RFC7-34 and RFC7-39: the whole clause, or its first
+1,300 characters or more where it is longer. Every other Part B2 row was judged from the first 230 to
+250 characters of the clause and the subject of its module.
+`python3 scripts/check_polaris_explanation_spec.py` re-derives the
+population and fails if a clause is missing, repeated or in two parts.
+
+| Family | Accepted clauses | Part A (mapped) | Part B1 (applicable, uncovered) | Part B2 (believed not applicable) |
+|---|---|---|---|---|
+| RFC1 | 39 | 1 | 1 | 37 |
+| RFC2 | 27 | 0 | 0 | 27 |
+| RFC3 | 39 | 0 | 2 | 37 |
+| RFC4 | 32 | 1 | 1 | 30 |
+| RFC5 | 27 | 6 | 3 | 18 |
+| RFC6 | 28 | 1 | 1 | 26 |
+| RFC7 | 41 | 0 | 0 | 41 |
+| RFC8 | 32 | 0 | 0 | 32 |
+| RFC9 | 60 | 0 | 0 | 60 |
+| **Total** | **325** | **9** | **8** | **308** |
+
+## Part A — mapped clauses, per observable consequence
+
+`[Inferred]` One row per obligation limb of the clause that the
+capability touches, as the author read the accepted text: 35 rows over
+9 clauses, 26 covered and 9 Unknown. A limb the capability does not
+touch has no row; no method shows the limb set is complete. The clause
+set of this part is exactly the `contracts` union in the generated
+`GOVERNING-DEPENDENCIES.md`.
+
+| Clause | Consequence (label only) | Disposition | Requirements |
+|---|---|---|---|
+| RFC1-19 | A status claim needs current evidence; with none it is Unknown, never success | covered | PEX-REQ-033, PEX-REQ-051 |
+| RFC1-19 | A narrative sentence doing a badge's work is judged as a badge | covered | PEX-REQ-022, PEX-REQ-051 |
+| RFC4-21 | Usage values come only from runtime-reported or toolchain-recorded facts | covered | PEX-REQ-052 |
+| RFC4-21 | A cost computed from counts and a rate table is Inferred and labelled with its derivation | covered | PEX-REQ-052 |
+| RFC4-21 | An absent value is Unknown, never zero | covered | PEX-REQ-052 |
+| RFC4-21 | A partial aggregate states its coverage and is never shown as a complete total | covered | PEX-REQ-052 |
+| RFC4-21 | Cost measures stay independent; no composite effort number | **Unknown** — no requirement forbids a composite of usage measures | — |
+| RFC5-14 | Repository content leaves only for a provider declared for the run | covered | PEX-REQ-003 |
+| RFC5-14 | The run's record names the provider and the content classes sent | covered | PEX-REQ-003 |
+| RFC5-14 | Content whose class cannot be determined is not sent | covered | PEX-REQ-003 |
+| RFC5-14 | The content-class vocabulary is the closed list of this clause | **Unknown** — PEX-REQ-003 records content classes and binds no vocabulary | — |
+| RFC5-14 | A composite takes the highest class of what it embeds | **Unknown** — no requirement states the composite rule | — |
+| RFC5-15 | A transmission is refused unless its provider is declared for the run | covered | PEX-REQ-003 |
+| RFC5-15 | A transmission is refused unless its content passed secret screening | covered | PEX-REQ-002 |
+| RFC5-15 | Each transmission emits a record | covered | PEX-REQ-003 |
+| RFC5-15 | The authoring session's own reads are outside the check, and the run discloses them | covered | PEX-REQ-004 |
+| RFC5-15 | No other session or feature gains that exception | covered | PEX-REQ-003 |
+| RFC5-15 | Enforcement is one choke point, not several | **Unknown** — a structural property no requirement's oracle observes | — |
+| RFC5-16 | The policy is applied before content enters any store or surface | covered | PEX-REQ-002 |
+| RFC5-16 | Matching content and unclassifiable content are both excluded | covered | PEX-REQ-002 |
+| RFC5-16 | A missing or unreadable policy blocks the ingest | covered | PEX-REQ-002 |
+| RFC5-16 | The governing policy is the observing project's, never the observed source's | covered | PEX-REQ-002 |
+| RFC5-16 | The policy version is part of what identifies the screening | covered | PEX-REQ-001 |
+| RFC5-17 | An exclusion is recorded as digest, location, policy version and class, never as content | covered | PEX-REQ-001, PEX-REQ-002 |
+| RFC5-17 | Exclusions render with counts | covered | PEX-REQ-001 |
+| RFC5-17 | The redaction classes are the closed three of this clause | **Unknown** — PEX-REQ-001 records an exclusion class and binds no vocabulary | — |
+| RFC5-17 | A claim that depended on a withheld artifact renders Unknown with the excluded-content reason | **Unknown** — PEX-REQ-020 fails such a reference and PEX-REQ-033 renders Unknown with a reason, but no requirement binds that reason | — |
+| RFC5-17 | A redacted span keeps the artifact, with the redaction count on the claim | **Unknown** — no requirement distinguishes a redacted span from a withheld file | — |
+| RFC5-19 | Observed-project code is untrusted whoever owns the project, and is not run | covered | PEX-REQ-005 |
+| RFC5-25 | An egress emits a record naming act, subject, instant and outcome | covered | PEX-REQ-003 |
+| RFC5-25 | The record also names principal, credential or session identity and exposure mode | **Unknown** — PEX-REQ-003 records provider, classes, instant and outcome only | — |
+| RFC5-25 | A record holds no secret and no excluded body; a refused payload is named by digest | covered | PEX-REQ-002, PEX-REQ-003 |
+| RFC5-25 | The trail lives outside the governed tree and outside untrusted write reach | **Unknown** — no requirement names where a run record lives (Q-2) | — |
+| RFC6-27 | Excluded content renders as excluded with a count, never as absent | covered | PEX-REQ-001 |
+| RFC6-27 | Nothing derived from excluded content appears on any surface | covered | PEX-REQ-001 |
+
+## Part B1 — applicable, covered by no requirement
+
+Each of these 8 clauses renders **Unknown**. They are the specification's
+known gaps against the contracts, listed for the adopting review to cover
+with a requirement or to judge N/A.
+
+| Clause | Why it is applicable, and what is missing |
+|---|---|
+| RFC1-33 | Phase rule of a contract with an applicable clause (RFC1-19). It is discharged by this matrix and the adoption row, which no requirement's oracle observes |
+| RFC3-8 | Withdrawing a provider from a run's declaration. PEX-REQ-003 fixes the declaration before the first send and says nothing about a withdrawal during a run |
+| RFC3-33 | Phase rule of a contract with an applicable clause (RFC3-8). Discharged as RFC1-33 is |
+| RFC4-30 | Phase rule of a contract with an applicable clause (RFC4-21). Discharged as RFC1-33 is |
+| RFC5-11 | A boundary act is judged at the instant it is attempted. No requirement says what a send does after a provider is withdrawn mid-run |
+| RFC5-27 | Phase rule of a contract with applicable clauses (RFC5-14 to RFC5-17, RFC5-19, RFC5-25). Discharged as RFC1-33 is |
+| RFC5-13 | Withdrawal of a declared provider is prospective and visible. Same gap as RFC3-8 |
+| RFC6-28 | Phase rule of a contract with an applicable clause (RFC6-27). Discharged as RFC1-33 is |
+
+## Part B2 — believed not applicable
+
+`[Inferred]` 308 clauses, each with the author's one-line reason.
+
+| Clause | Why the author reads it as not applicable |
+|---|---|
+| RFC1-1 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-2 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-3 | Consent and read-only rule for a repository declared in a project. A subject is declared in none; PEX-REQ-005 forbids writing into it under SEC-4 |
+| RFC1-4 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-5 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-6 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-7 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-8 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-9 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-10 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-11 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-12 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-13 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-14 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-15 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-16 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-17 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-18 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-18(a) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-18(b) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-20 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-21 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-22 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-23 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-24 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-25 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-25(a) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-25(b) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-25(c) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-25(d) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-26 | Edges the kernel emits. The capability emits none; its own links answer to VIS-7 through PEX-REQ-021 |
+| RFC1-27 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-28 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-29 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-30 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-31 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC1-32 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
+| RFC2-12 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-13 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-14 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-15 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-16 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-17 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-18 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-19 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-19(a) | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-20 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-21 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-22 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-23 | Closed degradation vocabulary for kernel observations. A run holds no observation record. **Flagged for review**: exclusions are shown with counts under RFC5-17 |
+| RFC2-24 | Closed reason vocabulary for Unknown claim instances of the kernel. An explanation's Unknowns are not claim instances; PEX-REQ-033 requires a reason and binds no vocabulary. **Flagged for review** |
+| RFC2-25 | Closed tier vocabulary for kernel claim instances. The explanation holds none. **Flagged for review** |
+| RFC2-26 | Phase rule of a contract none of whose other clauses is applicable |
+| RFC2-1 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-2 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-3 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-4 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-5 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-6 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-7 | Inference overlay over the kernel's base graph. An explanation is not an overlay; its run record names the recipe (PEX-REQ-052) |
+| RFC2-8 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-9 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-10 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-11 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC3-15 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-15(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-16 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-16(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-16(b) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-16(c) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-16(d) | Machine-credential data for the first-generation URL dossier. The capability issues and uses no machine credential |
+| RFC3-17 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-17(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-1 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-2 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-3 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-4 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-5 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-6 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-7 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-9 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-10 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-11 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-12 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-13 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-14 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-18 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-19 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-20 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-21 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-22 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-23 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-24 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-25 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-26 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-27 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-28 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-29 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-30 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-31 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-32 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC4-18 | Execution Record of a work item's run, in the work plane. A run of this capability executes no commissioned work item; its record is PEX-REQ-052. **Flagged for review** |
+| RFC4-19 | Run envelope of that Execution Record. Same reading as RFC4-18. **Flagged for review** |
+| RFC4-20 | Optional enrichment of that Execution Record. Same reading as RFC4-18 |
+| RFC4-22 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-23 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-24 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-25 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-26 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-27 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-28 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-29 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-1 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-2 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-3 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-4 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-5 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-6 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-7 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-8 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-9 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-10 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-11 | The registered version-control adapter. Source preparation reads one commit and registers no adapter. **Flagged for review** |
+| RFC4-12 | The registered code-structure observer. Same reading as RFC4-11; exclusions are counted under RFC5-17 (PEX-REQ-001). **Flagged for review** |
+| RFC4-13 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-13(a) | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-13(b) | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-14 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-15 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-16 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-17 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC5-1 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-2 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-3 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-4 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-5 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-6 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-7 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-8 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-9 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-10 | Request admission, sessions, credentials or exposure modes. The capability serves nothing and admits no request (NG-5) |
+| RFC5-24 | Credentials Syzygy holds for its typed adapters. The capability holds none; the provider credential belongs to the operator's agent tool |
+| RFC5-26 | Revocation of credentials, sessions, consents and profile approvals. The capability has none of them |
+| RFC5-12 | Write consent for a repository the owner does not own. The capability never writes into a subject (PEX-REQ-005) |
+| RFC5-18 | The launch gate and execution profiles for observed code. The capability never launches subject code (PEX-REQ-005) |
+| RFC5-20 | The launch gate and execution profiles for observed code. The capability never launches subject code (PEX-REQ-005) |
+| RFC5-21 | The launch gate and execution profiles for observed code. The capability never launches subject code (PEX-REQ-005) |
+| RFC5-22 | The launch gate and execution profiles for observed code. The capability never launches subject code (PEX-REQ-005) |
+| RFC5-23 | The launch gate and execution profiles for observed code. The capability never launches subject code (PEX-REQ-005) |
+| RFC6-1 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-2 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-3 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-4 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-5 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-6 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-7 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-8 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-9 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-10 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-11 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-12 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-13 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-14 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-15 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-16 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-17 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-18 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-19 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-20 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-21 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-22 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-23 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-24 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-25 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC6-26 | Selection, URL, drawer or machine query plane over the kernel. The capability offers none |
+| RFC7-1 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-2 | Claim discipline of curated narrative on the intent surface (see the family note). The analogous behavior here is PEX-REQ-033, under VIS-2 |
+| RFC7-3 | Non-citability of intent-surface narrative (see the family note). NG-6 says an explanation is never authority |
+| RFC7-4 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-5 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-6 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-7 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-8 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-9 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-10 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-11 | Broken anchors on the intent surface (see the family note). The analogous behavior here is PEX-REQ-022 |
+| RFC7-11(a) | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-12 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-13 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-14 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-15 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-16 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-17 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-18 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-19 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-20 | The editorial-draft state of generated prose on the intent surface (see the family note). PEX-REQ-033 states on every page that a model session composed the account |
+| RFC7-21 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-22 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-23 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-24 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-25 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-26 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-27 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-28 | Curated diagrams on the intent surface (see the family note). The analogous behavior here is PEX-REQ-012 and PEX-REQ-032 |
+| RFC7-29 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-30 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-31 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-32 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-33 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-34 | Non-visual recoverability on the intent surface (see the family note). The analogous behavior here is PEX-REQ-012, PEX-REQ-013 and PEX-REQ-033 |
+| RFC7-35 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-36 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-37 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-38 | Phase rule of a contract none of whose other clauses is applicable |
+| RFC7-39 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-40 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC8-21 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-22 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-23 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-24 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-25 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-26 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-27 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-28 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-29 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-30 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-31 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-32 | Phase rule of a contract none of whose other clauses is applicable |
+| RFC8-1 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-2 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-3 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-4 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-5 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-6 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-7 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-8 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-9 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-10 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-11 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-12 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-13 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-14 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-15 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-16 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-17 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-18 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-19 | Cost rendering on the work surface. Absent usage is Unknown here under RFC4-21 (PEX-REQ-052) |
+| RFC8-20 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC9-46 | The map surface. The capability renders no map (NG-4) |
+| RFC9-47 | The map surface. The capability renders no map (NG-4) |
+| RFC9-47(a) | The map surface. The capability renders no map (NG-4) |
+| RFC9-48 | The map surface. The capability renders no map (NG-4) |
+| RFC9-49 | The map surface. The capability renders no map (NG-4) |
+| RFC9-50 | The map surface. The capability renders no map (NG-4) |
+| RFC9-51 | The map surface. The capability renders no map (NG-4) |
+| RFC9-52 | Phase rule of a contract none of whose other clauses is applicable |
+| RFC9-1 | The map surface. The capability renders no map (NG-4) |
+| RFC9-2 | The map surface. The capability renders no map (NG-4) |
+| RFC9-3 | The map surface. The capability renders no map (NG-4) |
+| RFC9-4 | The map surface. The capability renders no map (NG-4) |
+| RFC9-5 | The map surface. The capability renders no map (NG-4) |
+| RFC9-6 | The map surface. The capability renders no map (NG-4) |
+| RFC9-7 | The map surface. The capability renders no map (NG-4) |
+| RFC9-8 | The map surface. The capability renders no map (NG-4) |
+| RFC9-8(a) | The map surface. The capability renders no map (NG-4) |
+| RFC9-9 | The map surface. The capability renders no map (NG-4) |
+| RFC9-9(a) | The map surface. The capability renders no map (NG-4) |
+| RFC9-9(b) | The map surface. The capability renders no map (NG-4) |
+| RFC9-10 | The map surface. The capability renders no map (NG-4) |
+| RFC9-11 | The map surface. The capability renders no map (NG-4) |
+| RFC9-12 | The map surface. The capability renders no map (NG-4) |
+| RFC9-13 | The map surface. The capability renders no map (NG-4) |
+| RFC9-13(a) | The map surface. The capability renders no map (NG-4) |
+| RFC9-14 | The map surface. The capability renders no map (NG-4) |
+| RFC9-14(a) | The map surface. The capability renders no map (NG-4) |
+| RFC9-15 | The map surface. The capability renders no map (NG-4) |
+| RFC9-16 | The map surface. The capability renders no map (NG-4) |
+| RFC9-16(d) | The map surface. The capability renders no map (NG-4) |
+| RFC9-15(b) | The map surface. The capability renders no map (NG-4) |
+| RFC9-17 | The map surface. The capability renders no map (NG-4) |
+| RFC9-18 | The map surface. The capability renders no map (NG-4) |
+| RFC9-19 | The map surface. The capability renders no map (NG-4) |
+| RFC9-20 | The map surface. The capability renders no map (NG-4) |
+| RFC9-21 | The map surface. The capability renders no map (NG-4) |
+| RFC9-22 | The map surface. The capability renders no map (NG-4) |
+| RFC9-23 | The map surface. The capability renders no map (NG-4) |
+| RFC9-24 | The map surface. The capability renders no map (NG-4) |
+| RFC9-25 | The map surface. The capability renders no map (NG-4) |
+| RFC9-26 | The map surface. The capability renders no map (NG-4) |
+| RFC9-27 | The map surface. The capability renders no map (NG-4) |
+| RFC9-28 | The map surface. The capability renders no map (NG-4) |
+| RFC9-29 | The map surface. The capability renders no map (NG-4) |
+| RFC9-30 | The map surface. The capability renders no map (NG-4) |
+| RFC9-31 | The map surface. The capability renders no map (NG-4) |
+| RFC9-32 | The map surface. The capability renders no map (NG-4) |
+| RFC9-33 | The map surface. The capability renders no map (NG-4) |
+| RFC9-34 | The map surface. The capability renders no map (NG-4) |
+| RFC9-35 | The map surface. The capability renders no map (NG-4) |
+| RFC9-36 | The map surface. The capability renders no map (NG-4) |
+| RFC9-37 | The map surface. The capability renders no map (NG-4) |
+| RFC9-38 | The map surface. The capability renders no map (NG-4) |
+| RFC9-39 | The map surface. The capability renders no map (NG-4) |
+| RFC9-40 | The map surface. The capability renders no map (NG-4) |
+| RFC9-41 | The map surface. The capability renders no map (NG-4) |
+| RFC9-42 | The map surface. The capability renders no map (NG-4) |
+| RFC9-43 | The map surface. The capability renders no map (NG-4) |
+| RFC9-44 | The map surface. The capability renders no map (NG-4) |
+| RFC9-45 | The map surface. The capability renders no map (NG-4) |
