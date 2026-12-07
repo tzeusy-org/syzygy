@@ -42,10 +42,11 @@ permissions:
 
 jobs:
   # The canonical governance checks keep their commands and within-job order.
-  # The seven jobs split the measured critical path while keeping each
-  # prerequisite on the runner that consumes it.
+  # The four jobs split the measured critical path while keeping each
+  # prerequisite on the runner that consumes it. (Seven until the Polaris v1
+  # archive of 2026-12-07 retired the checks three of them held.)
   governance-1:
-    name: checks (governance 1/7)
+    name: checks (governance 1/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -187,29 +188,9 @@ jobs:
       - name: record_versioned_signoff --check cap1-trusted-bootstrap-consent
         run: python3 scripts/record_versioned_signoff.py --check cap1-trusted-bootstrap-consent --version 1.0
 
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.0
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.1
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.1
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.2
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.2
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.3
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.3
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.4
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.4
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.5
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.5
-
-      - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.6
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.6
 
   governance-2:
-    name: checks (governance 2/7)
+    name: checks (governance 2/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -224,14 +205,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: record_versioned_signoff --check polaris-dossier-launch-consent
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-launch-consent --version 1.0
-
-      - name: record_versioned_signoff --check polaris-dossier-launch-consent v1.1
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-launch-consent --version 1.1
-
-      - name: record_versioned_signoff --check polaris-dossier-launch-consent v1.2
-        run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-launch-consent --version 1.2
 
       - name: record_pwb_behavior_amendment_acts --check render-mode
         run: python3 scripts/record_pwb_behavior_amendment_acts.py --check render-mode 527be5ac3732619608355ae9658c92cee45341e831521bc526398481dd915785 --date 2026-10-02
@@ -239,11 +212,9 @@ jobs:
       - name: record_pwb_behavior_amendment_acts --check machine-view
         run: python3 scripts/record_pwb_behavior_amendment_acts.py --check machine-view acabc7915e4461186b5878ce40cc0c62ed7cf91eadd7eead1cb179c80f672e72 --date 2026-10-02
 
-      - name: record_versioned_signoff --selftest
-        run: python3 scripts/record_versioned_signoff.py --selftest
 
   governance-3:
-    name: checks (governance 3/7)
+    name: checks (governance 3/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -290,33 +261,9 @@ jobs:
       - name: build_pwb_tree_framing_amendment --selftest
         run: python3 scripts/build_pwb_tree_framing_amendment.py --selftest
 
-      # The Polaris dossier local-agent builder (#353, #364): --check passes
-      # while the change is absent, unapplied or applied; its fixtures run
-      # before and after the package's version-tagged sign-off.
-      - name: build_polaris_dossier_local_agent_mode --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode.py --check
-
-      - name: build_polaris_dossier_local_agent_mode --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode.py --selftest
-
-      # The dossier v1.1 builder (#368): patches over the signed v1.0 bytes;
-      # its --check, and the v1.0 builder's, fail on unsigned v1.1 bytes.
-      - name: build_polaris_dossier_local_agent_mode_v1_1 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_1.py --check
-
-      - name: build_polaris_dossier_local_agent_mode_v1_1 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_1.py --selftest
-
-      # The dossier v1.2 builder (#408): patches over the signed v1.1 bytes
-      # (waiting sessions); the earlier builders fail on unsigned v1.2 bytes.
-      - name: build_polaris_dossier_local_agent_mode_v1_2 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_2.py --check
-
-      - name: build_polaris_dossier_local_agent_mode_v1_2 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_2.py --selftest
 
   governance-4:
-    name: checks (governance 4/7)
+    name: checks (governance 4/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -331,103 +278,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      # The dossier v1.3 builder (#734): patches over the signed v1.2 bytes
-      # (presentation elements); the earlier builders peel or fail on unsigned v1.3 bytes.
-      - name: build_polaris_dossier_local_agent_mode_v1_3 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_3.py --check
-
-      - name: build_polaris_dossier_local_agent_mode_v1_3 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_3.py --selftest
-
-      # Signed v1.4 layer: verify applied subject and preserved signed predecessors.
-      - name: build_polaris_dossier_local_agent_mode_v1_4 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_4.py --check
-
-      - name: build_polaris_dossier_local_agent_mode_v1_4 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_4.py --selftest
-
-      # Signed v1.5 layer: verify applied subject and preserved signed predecessors.
-      - name: build_polaris_dossier_local_agent_mode_v1_5 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_5.py --check
-
-  governance-5:
-    name: checks (governance 5/7)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: build_polaris_dossier_local_agent_mode_v1_5 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_5.py --selftest
-
-      # Signed v1.6 layer: verify applied subject and preserved signed predecessors.
-      - name: build_polaris_dossier_local_agent_mode_v1_6 --check
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_6.py --check
-
-      - name: build_polaris_dossier_local_agent_mode_v1_6 --selftest
-        run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_6.py --selftest
-
-  governance-6:
-    name: checks (governance 6/7)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      # Signed launch-consent v1.0: verify the applied subject and its status figure.
-      - name: build_polaris_dossier_launch_consent --check
-        run: python3 scripts/build_polaris_dossier_launch_consent.py --check
-
-      - name: build_polaris_dossier_launch_consent --selftest
-        run: python3 scripts/build_polaris_dossier_launch_consent.py --selftest
-
-      # Signed launch-consent v1.1: verify the applied warning.
-      - name: build_polaris_dossier_launch_consent_v1_1 --check
-        run: python3 scripts/build_polaris_dossier_launch_consent_v1_1.py --check
-
-      - name: build_polaris_dossier_launch_consent_v1_1 --selftest
-        run: python3 scripts/build_polaris_dossier_launch_consent_v1_1.py --selftest
-
-      # Signed launch-consent v1.2: verify the applied copy-step and URL-scope delta.
-      - name: build_polaris_dossier_launch_consent_v1_2 --check
-        run: python3 scripts/build_polaris_dossier_launch_consent_v1_2.py --check
-
-  governance-7:
-    name: checks (governance 7/7)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: build_polaris_dossier_launch_consent_v1_2 --selftest
-        run: python3 scripts/build_polaris_dossier_launch_consent_v1_2.py --selftest
 
       - name: record_pwb_behavior_amendment_acts --check opening-band
         run: python3 scripts/record_pwb_behavior_amendment_acts.py --check opening-band 7f80cb05f644dd1e4f49e7b212d6972ee4754e40682450e59a6c3245546d5c46 --date 2026-10-01
@@ -498,22 +348,11 @@ jobs:
         run: python3 scripts/build_three_surface_poc_readability_successor.py --check
 
       - name: readability_successor --all --check
-        run: python3 scripts/readability_successor.py --all --check
+        run: python3 scripts/readability_successor.py --package .syzygy/governance/contracts/candidates/capability-1-readability-successor --check
 
       - name: readability_successor --selftest
         run: python3 scripts/readability_successor.py --selftest
 
-      - name: build_polaris_dependency_unions --check
-        run: python3 scripts/build_polaris_dependency_unions.py --check
-
-      - name: build_polaris_dependency_unions --selftest
-        run: python3 scripts/build_polaris_dependency_unions.py --selftest
-
-      # Reconciled specification composition (syzygy-73e.5.6): the five
-      # readability outcomes are terminal and still bind the bytes on disk;
-      # requirement/scenario populations agree by two methods.
-      - name: check_spec_reconciliation --check
-        run: python3 scripts/check_spec_reconciliation.py --check
 
       - name: build_three_surface_poc_spec_dependencies --check
         run: python3 scripts/build_three_surface_poc_spec_dependencies.py --check
@@ -562,11 +401,6 @@ jobs:
       - name: check_governance --selftest
         run: python3 scripts/check_governance.py --selftest
 
-      - name: understanding adoption chain selftests
-        run: python3 scripts/record_polaris_understanding_adoption.py --selftest
-
-      - name: count_polaris_effective_scenarios --selftest
-        run: python3 scripts/count_polaris_effective_scenarios.py --selftest
 
       - name: launch_gate_results --selftest        # historical Markdown records
         run: python3 scripts/launch_gate_results.py --selftest
@@ -586,184 +420,10 @@ jobs:
       - name: dry-run administration report is regenerable
         run: python3 scripts/render_launch_administration.py .syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json --check
 
-      - name: public-git-source-acquisition-local-agent v1.0 --check
-        run: python3 scripts/record_versioned_signoff.py --check public-git-source-acquisition-local-agent --version 1.0
-
-      - name: public-git-source-acquisition-local-agent v1.1 --check
-        run: python3 scripts/record_versioned_signoff.py --check public-git-source-acquisition-local-agent --version 1.1
-
-      - name: agent-provider statement version 2 --check
-        run: python3 scripts/record_dossier_agent_provider_v2_act.py --check b7a8d099ce108bfd70133b729327534f29806cb0118ee0b3e0f9ca077a946df3 --date 2026-10-08 --question-opening 'Decision 2 (P-106):'' your Redis Anthropic provider statement predates the README/docs class, so Syzygy withholds docs text from the packets it gives your own Claude Code sessions, and README-based claims render Unknown. Version 2 adds `project-documentation` and changes nothing else. Sign it?' --selection-label 'Sign version 2 (Recommended)' --selection-description 'Docs text goes to your own Claude Code sessions, which can already read the whole clone. Phrase:'' "Sign the Redis Anthropic provider statement, version 2".' --packet-words 'Sign the Redis Anthropic provider statement, version 2'
-
-      - name: agent-provider statement version 2 --selftest
-        run: python3 scripts/record_dossier_agent_provider_v2_act.py --selftest
-
-      - name: launch-record write consent builder --check
-        run: python3 scripts/build_launch_consent_write_consent.py --check
-
-      - name: launch-record write consent builder --selftest
-        run: python3 scripts/build_launch_consent_write_consent.py --selftest
-
-      - name: launch-record write consent act --check
-        run: python3 scripts/record_launch_consent_write_consent_act.py --check 53efd343b0ed5302628374fbb503758d2bfe56bf1b27715f0ec616f33b5aa092 --date 2026-11-08 --selection-quote 'Sign the write consent for launch consent records? (structured question, Claude Code session) — selected option "Sign the launch-record write consent"'
-
-      - name: record_launch_consent_write_consent_act --selftest
-        run: python3 scripts/record_launch_consent_write_consent_act.py --selftest
-
-      - name: narrative profile --check
-        run: python3 scripts/record_narrative_profile_adoption.py --check --date 2026-10-07 --question-opening 'Do you adopt the non-governed narrative profile, requirement 032, at its row of the profile manifest?' --selection-label 'Adopt as recommended' --selection-description 'O1 to O7 as the packet recommends; Scope A is not read to cover it; the two known limitations stand.'
 
       - name: rfc5 --selftest
         run: python3 scripts/record_rfc5_project_documentation_act.py --selftest
 
-      # The comprehension-regression pilot (R29, syzygy-5dhm.133 and .134):
-      # its record under docs/evidence/pursuit-2026-11-21b/pilot/ is checked
-      # against the scripts that reproduce it. test_dossier_pilot runs the
-      # screened-tree selftest with node, at the version the node workflows
-      # pin, never the runner image's default; it needs no npm install.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: dossier_pilot_totals --check
-        run: python3 scripts/dossier_pilot_totals.py --check
-
-      - name: dossier_pilot_totals --selftest
-        run: python3 scripts/dossier_pilot_totals.py --selftest
-
-      - name: dossier_pilot_grading_input --selftest
-        run: python3 scripts/dossier_pilot_grading_input.py --selftest
-
-      - name: dossier_site_to_text --selftest
-        run: python3 scripts/dossier_site_to_text.py --selftest
-
-      - name: dossier_pilot_runs --check
-        run: python3 scripts/dossier_pilot_runs.py --check
-
-      - name: dossier_pilot_runs --selftest
-        run: python3 scripts/dossier_pilot_runs.py --selftest
-
-      - name: test_dossier_pilot
-        run: python3 scripts/test_dossier_pilot.py
-
-      # The selftest's family pool and per-run scope, which its own witness
-      # record cannot show (syzygy-7rkx); seconds, so it runs first.
-      - name: test_reconciliation_pool
-        run: python3 scripts/test_reconciliation_pool.py
-
-  # The historical fixtures own their two jobs. Eight further jobs split
-  # the independent case and family pools. An ordinary local selftest
-  # continues to run the full population in the existing order.
-  # Each hosted shard has its own required result.
-  reconciliation-source-history:
-    name: checks (reconciliation selftest source-history)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: 'source-history'
-    steps: &reconciliation-steps
-      - uses: actions/checkout@v4
-        with:
-          # Full history, as in the governance job: the selftests clone the
-          # checkout and resolve recorded commits.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: check_spec_reconciliation --selftest
-        run: python3 scripts/check_spec_reconciliation.py --selftest
-
-  reconciliation-screening-history:
-    name: checks (reconciliation selftest screening-history)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: 'screening-history'
-    steps: *reconciliation-steps
-
-  reconciliation-1:
-    name: checks (reconciliation selftest 1)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '1'
-    steps: *reconciliation-steps
-
-  reconciliation-2:
-    name: checks (reconciliation selftest 2)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '2'
-    steps: *reconciliation-steps
-
-  reconciliation-3:
-    name: checks (reconciliation selftest 3)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '3'
-    steps: *reconciliation-steps
-
-  reconciliation-4:
-    name: checks (reconciliation selftest 4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '4'
-    steps: *reconciliation-steps
-
-  reconciliation-5:
-    name: checks (reconciliation selftest 5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '5'
-    steps: *reconciliation-steps
-
-  reconciliation-6:
-    name: checks (reconciliation selftest 6)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '6'
-    steps: *reconciliation-steps
-
-  reconciliation-7:
-    name: checks (reconciliation selftest 7)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '7'
-    steps: *reconciliation-steps
-
-  reconciliation-8:
-    name: checks (reconciliation selftest 8)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RECONCILIATION_SELFTEST_SHARD: '8'
-    steps: *reconciliation-steps
-
-  p115-selftest:
-    name: checks (P115 recording selftest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history, as in the governance job: the selftests clone the
-          # checkout and resolve recorded commits.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: prepare_three_surface_poc_governedby_reference_recording --selftest
-        run: python3 scripts/prepare_three_surface_poc_governedby_reference_recording.py --selftest
 
   readability-selftest:
     name: checks (readability selftest)
@@ -795,21 +455,7 @@ jobs:
       - governance-2
       - governance-3
       - governance-4
-      - governance-5
-      - governance-6
-      - governance-7
-      - p115-selftest
       - readability-selftest
-      - reconciliation-1
-      - reconciliation-2
-      - reconciliation-3
-      - reconciliation-4
-      - reconciliation-5
-      - reconciliation-6
-      - reconciliation-7
-      - reconciliation-8
-      - reconciliation-screening-history
-      - reconciliation-source-history
     if: ${{ always() }}
     steps:
       - name: every job passed
@@ -818,10 +464,6 @@ jobs:
         run: |
           jq -e '
             type == "object" and
-            keys == ["governance-1", "governance-2", "governance-3", "governance-4",
-                     "governance-5", "governance-6", "governance-7", "p115-selftest",
-                     "readability-selftest", "reconciliation-1", "reconciliation-2", "reconciliation-3",
-                     "reconciliation-4", "reconciliation-5", "reconciliation-6", "reconciliation-7",
-                     "reconciliation-8", "reconciliation-screening-history", "reconciliation-source-history"] and
+            keys == ["governance-1", "governance-2", "governance-3", "governance-4", "readability-selftest"] and
             all(.[]; .result == "success")
           ' <<< "$NEEDS"

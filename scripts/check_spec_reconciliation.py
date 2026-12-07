@@ -498,7 +498,7 @@ POC_SCENARIO_AMENDMENTS = (
 DECLARED_SOURCE_COMMIT = '182a703b2dbae97a16ae7334cd84a32b634cedc0'
 DECLARED_SOURCE_TAG = 'polaris-dossier-declared-source-model-v2.0'
 DECLARED_SOURCE_SUBJECTS = {
-    'openspec/changes/dossier-declared-source-model/proposed/polaris-generation/spec.md':
+    'openspec/changes/archive/polaris-v1/dossier-declared-source-model/proposed/polaris-generation/spec.md':
         'd17dad153f030bd935059a8b0df24286d72370b275a5fb4052de901b2af4e040',
     '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json':
         '516cb1f2dba9ceb3e55166077c0800be6022012406b9b9b5f0df25bcb73aa499',
@@ -1009,8 +1009,8 @@ VBASE_SCREENING_RETIREMENT_SUBJECTS = {
     "PROJECT-STATUS.md": "c8e60c56820ce05d383e659bae5a1a16ac510e504bbbd9274c063126b8bbe829",
     "docs/evidence/spec-readability-reconciliation-2026-10-02/census.json": "0e6773a58477242d09050bae3b48bada4feed03dae05764736a087a50a3251f8",
     "openspec/README.md": "a88cd64f2d327b636f27b33a2620b067a835675400a66334d21cf4f8409a9a7c",
-    "openspec/changes/dossier-derived-base-views/README.md": "20b2a3b4529f31e98617f9ebae0d985d543e9b5a1d0366928909cc80832c423e",
-    "openspec/changes/dossier-derived-base-views/tasks.md": "59cb16d0b2369264c3d76d3b59d207fb547df8324c41c9854a6969e507be80da",
+    "openspec/changes/archive/polaris-v1/dossier-derived-base-views/README.md": "20b2a3b4529f31e98617f9ebae0d985d543e9b5a1d0366928909cc80832c423e",
+    "openspec/changes/archive/polaris-v1/dossier-derived-base-views/tasks.md": "59cb16d0b2369264c3d76d3b59d207fb547df8324c41c9854a6969e507be80da",
 }
 VBASE_SCREENING_SUBJECTS = {
     VBASE_SCREENING_SPEC: "a784c6712ce31a9b72136be27d49a535465a8637a2493d2ef1305a28fcdbc698",
@@ -3623,9 +3623,9 @@ P5_ADVICE_COUNT_PREFIX = "With the source-example advice version effective, Pola
 P5_ADVICE_COUNT = re.compile(re.escape(P5_ADVICE_COUNT_PREFIX) + r"(\d+) requirements and (\d+) scenarios\.")
 P5_ADVICE_CANDIDATE_INDEX = '| [`polaris-source-example-advice`](changes/polaris-source-example-advice) | One immediate advisory for a known absent code selection in a supported operator-agent draft. | **Candidate.** Adoption and implementation pending | [Draft semantic delta](changes/polaris-source-example-advice/SEMANTIC-DELTA.md) |'
 P5_ADVICE_SUBJECTS = {
-    "openspec/changes/polaris-source-example-advice/proposed/polaris-generation/spec.md": "e2688ca4162bd10065fbd87dcf6134ab8263a8039dbd3de62b4eb2de85771177",
-    "openspec/changes/polaris-source-example-advice/GOVERNING-DEPENDENCIES.json": "3f6c2b317bf01c0d940f7ee7b41ce73ddb2b0cfd5aa4efe2afbfb26c4ae3efef",
-    "openspec/changes/polaris-source-example-advice/SCREENING-SUCCESSOR-DELTA.md": "77fe62bf7a02a5f91dcf32fb036b59eeb1a0621c1934bf6a091394728afa9890",
+    "openspec/changes/archive/polaris-v1/polaris-source-example-advice/proposed/polaris-generation/spec.md": "e2688ca4162bd10065fbd87dcf6134ab8263a8039dbd3de62b4eb2de85771177",
+    "openspec/changes/archive/polaris-v1/polaris-source-example-advice/GOVERNING-DEPENDENCIES.json": "3f6c2b317bf01c0d940f7ee7b41ce73ddb2b0cfd5aa4efe2afbfb26c4ae3efef",
+    "openspec/changes/archive/polaris-v1/polaris-source-example-advice/SCREENING-SUCCESSOR-DELTA.md": "77fe62bf7a02a5f91dcf32fb036b59eeb1a0621c1934bf6a091394728afa9890",
 }
 
 # The v2.37 choice floor (syzygy-5dhm.43): one MODIFIED REQ-polaris-generation-034 after
@@ -4467,22 +4467,22 @@ TECH_CRITIQUE_SUBJECTS = {
 }
 
 LEAN_DOSSIER_PREDECESSORS = (
-    ('openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md',
      'a8199646c3b7953e8c4101d70d0307813dd1b3927d0b403f76c22d280dd6a89b',
      ('REQ-polaris-generation-003',)),
-    ('openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md',
      '6841e63cda0ccdb81966a6fabbdfaf3721910df8ea04959711eb59843859ba58',
      ('REQ-polaris-generation-004', 'REQ-polaris-generation-019',)),
-    ('openspec/changes/polaris-edit-repair-deletion-accounting/proposed/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/polaris-edit-repair-deletion-accounting/proposed/polaris-generation/spec.md',
      '1f0ba725aea6c0660e2da7ffbe653fd0921452d0a1c4a11dcc8792aae5e9fa74',
      ('REQ-polaris-generation-006',)),
-    ('openspec/changes/dossier-quantitative-figures/proposed/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/dossier-quantitative-figures/proposed/polaris-generation/spec.md',
      '56b3d20860a9674f70b0e634067a9d12626fa095eb6f9cac7634a3a7fb96bfa4',
      ('REQ-polaris-generation-034',)),
-    ('openspec/changes/dossier-url-supervisor-alignment/proposed/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/dossier-url-supervisor-alignment/proposed/polaris-generation/spec.md',
      'a0202209d46672d1b99ef91fff223d9c9a7f190b0392e700c5b587ff94d100d1',
      ('REQ-polaris-generation-035',)),
-    ('openspec/changes/dossier-raw-read-disclosure/proposed/polaris-generation/spec.md',
+    ('openspec/changes/archive/polaris-v1/dossier-raw-read-disclosure/proposed/polaris-generation/spec.md',
      'a53432d787d857185b76193aa614c47d42eca39b3f9c22857935b61127ff5517',
      ('REQ-polaris-generation-036',)),
 )

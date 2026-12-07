@@ -368,6 +368,28 @@ LATER_SIGNED_INPUT_BUILDERS = (
 )
 
 
+#: The Polaris v1 archive (owner direction 2026-12-07, tag ``polaris-v1-final``).
+POLARIS_V1_ARCHIVE = Path("openspec/changes/archive/polaris-v1")
+
+
+def archived_polaris_v1_input(root: Path, path: str) -> bool:
+    """Whether ``path`` names a specification the Polaris v1 archive moved.
+
+    True only when the path is ``openspec/changes/<change>/...``, that change
+    directory is gone from ``openspec/changes/`` and the same file is a regular
+    file under the archive. An archived specification is superseded and binds
+    nothing (its README says so), so it is no longer a current governing input
+    and its bytes are not compared; the frozen package still names it, as
+    history. A path that is merely missing is not archived and still fails.
+    """
+    parts = Path(path).parts
+    if len(parts) < 4 or parts[:2] != ("openspec", "changes") or parts[2] == "archive" or ".." in parts:
+        return False
+    moved = root / POLARIS_V1_ARCHIVE / Path(*parts[2:])
+    return (not (root / "openspec" / "changes" / parts[2]).exists()
+            and not moved.is_symlink() and moved.is_file())
+
+
 def later_signed_input(root: Path, path: str, frozen: str) -> bool:
     """Whether ``path``'s current bytes are a signed later version of the frozen ones.
 
@@ -428,6 +450,8 @@ def governing_input_findings(root: Path, *, proposed_poc: bool = False) -> list[
             sha for sha, path in manifest_rows(root) if path == SUBJECTS[-1].as_posix())
     findings = []
     for path, sha in expected.items():
+        if archived_polaris_v1_input(root, path):
+            continue
         target = root / path
         try:
             # A symlinked parent must not redirect a newly captured source read.

@@ -712,6 +712,68 @@ def _d10_retired_target(target):
     return (target in D10_RETIRED_SCRIPTS or f"{target}.py" in D10_RETIRED_SCRIPTS
             or any(full.endswith("/" + target) for full in D10_RETIRED_SCRIPTS))
 
+#: The Polaris v1 archive (owner direction 2026-12-07, tag `polaris-v1-final`).
+#: Its specification changes moved, bytes unchanged, under this directory; its
+#: code, scripts and guides left the tree and are listed, one path a line, in
+#: the manifest. A reference to either is history: classified and printed
+#: under CG-1d, never silenced, like a D10-retired script. Records, reviews
+#: and evidence that name the old paths are not edited to follow the move.
+POLARIS_V1_ARCHIVE = "openspec/changes/archive/polaris-v1/"
+POLARIS_V1_REMOVED_MANIFEST = "docs/archive/polaris-v1-removed-paths.txt"
+_POLARIS_V1_CACHE = {}
+
+
+def _polaris_v1_estate(root=None):
+    """(archived change names, removed paths, their directories and tails)."""
+    root = ROOT if root is None else root
+    if root not in _POLARIS_V1_CACHE:
+        archive = os.path.join(root, POLARIS_V1_ARCHIVE)
+        names = frozenset(
+            name for name in (os.listdir(archive) if os.path.isdir(archive) else ())
+            if os.path.isdir(os.path.join(archive, name))
+            and not os.path.exists(os.path.join(root, "openspec/changes", name)))
+        manifest = os.path.join(root, POLARIS_V1_REMOVED_MANIFEST)
+        removed = set()
+        if os.path.isfile(manifest):
+            with open(manifest, encoding="utf-8") as fh:
+                removed = {line.strip() for line in fh
+                           if line.strip() and not line.startswith("#")}
+        reach = set()
+        for path in removed:
+            parts = path.split("/")
+            for i in range(len(parts)):
+                reach.add("/".join(parts[i:]))          # the path and every tail
+            for i in range(1, len(parts)):
+                reach.add("/".join(parts[:i]))          # every directory above it
+        _POLARIS_V1_CACHE[root] = (names, frozenset(reach))
+    return _POLARIS_V1_CACHE[root]
+
+
+def _polaris_v1_archived(rel, target, root=None):
+    """Why an unresolved reference is Polaris v1 history, or None.
+
+    Three arms: the citing file is itself inside the archive (its text is as
+    the tag left it); the target names `openspec/changes/<change>` for a
+    change the archive holds and `openspec/changes/` no longer does; the
+    target, less any leading `../`, is a removed path, a tail of one, or a
+    directory above one.
+    """
+    names, reach = _polaris_v1_estate(root)
+    if rel.startswith(POLARIS_V1_ARCHIVE):
+        return "cited from the Polaris v1 archive"
+    bare = target.split("#", 1)[0]
+    while bare.startswith("../") or bare.startswith("./"):
+        bare = bare.split("/", 1)[1]
+    bare = bare.rstrip("/")
+    parts = bare.split("/")
+    for lead in (("openspec", "changes"), ("changes",)):
+        if tuple(parts[:len(lead)]) == lead and len(parts) > len(lead) and parts[len(lead)] in names:
+            return "specification moved to the Polaris v1 archive"
+    if bare and bare in reach:
+        return "removed by the Polaris v1 archive"
+    return None
+
+
 SIGNED_PACKAGE_MOVED_TARGETS = {
     (f"{CANDIDATES}/polaris-dossier-local-agent-mode-v1-1/IMPACT-LEDGER.md",
      "openspec/changes/polaris-non-governed-narrative-profile/proposed/polaris-generation/spec.md"):
@@ -758,6 +820,8 @@ def cg1_links(paths, res):
             historical.append(f"{rel} -> {t} — deleted by D10 F-5")
         elif (rel, t) in SIGNED_PACKAGE_MOVED_TARGETS:
             historical.append(f"{rel} -> {t} — {SIGNED_PACKAGE_MOVED_TARGETS[(rel, t)]}")
+        elif _polaris_v1_archived(rel, t):
+            historical.append(f"{rel} -> {t} — {_polaris_v1_archived(rel, t)}")
         elif _is_frozen_lane(rel):
             # CG-1a had no frozen-lane branch at all; these passed only
             # because `_resolve` absorbed them (review RD-7, finding E-1).
@@ -3108,6 +3172,30 @@ def selftest():
                       "of it. Nothing here is accepted.\n")])
     cases.append(("CG-4b negated candidate banner exempted",
                   c.rows[0][0] == "OK"))
+
+    import tempfile as _tfpv1
+    with _tfpv1.TemporaryDirectory() as estate:
+        os.makedirs(os.path.join(estate, POLARIS_V1_ARCHIVE, "dossier-old"))
+        os.makedirs(os.path.join(estate, POLARIS_V1_ARCHIVE, "kept-change"))
+        os.makedirs(os.path.join(estate, "openspec/changes/kept-change"))
+        os.makedirs(os.path.join(estate, "docs/archive"))
+        with open(os.path.join(estate, POLARIS_V1_REMOVED_MANIFEST), "w", encoding="utf-8") as fh:
+            fh.write("# header\npackages/old-pkg/src/screen.ts\nscripts/old_tool.py\n")
+        arch = lambda rel, t: _polaris_v1_archived(rel, t, root=estate)  # noqa: E731
+        cases.append(("Polaris v1 archive: a moved change, a removed path, its tail and its directory are history",
+                      arch("docs/x.md", "openspec/changes/dossier-old/tasks.md") is not None
+                      and arch("openspec/README.md", "changes/dossier-old/") is not None
+                      and arch("docs/x.md", "../../packages/old-pkg/src/screen.ts#L3") is not None
+                      and arch("docs/x.md", "src/screen.ts") is not None
+                      and arch("docs/x.md", "packages/old-pkg") is not None
+                      and arch(POLARIS_V1_ARCHIVE + "dossier-old/tasks.md", "anything/else.md") is not None))
+        cases.append(("Polaris v1 archive: a live change, an unlisted path and a partial name stay findings",
+                      arch("docs/x.md", "openspec/changes/kept-change/tasks.md") is None
+                      and arch("docs/x.md", "openspec/changes/never-existed/tasks.md") is None
+                      and arch("docs/x.md", "packages/old-pkg/src/other.ts") is None
+                      and arch("docs/x.md", "screen") is None
+                      and arch("docs/x.md", "old-pkg/src") is None
+                      and arch("openspec/changes/archive/other/x.md", "gone.md") is None))
 
     history_dir = "docs/evidence/polaris-understanding-reconciliation-2026-09-28/"
     cases.append(("raw-review shape covers the reconciliation's history reviews only",

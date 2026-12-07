@@ -84,8 +84,8 @@ EIGHT_LINKS = (f"([v1.0 sign-off]({V10_RECORD.as_posix()});\n"
 DELTA = CANDIDATE / "SEMANTIC-DELTA.md"
 #: Changes that quote REQ-polaris-generation-033 to 036 to displace or read them.
 SIBLINGS = (
-    pathlib.Path("openspec/changes/polaris-dossier-launch-consent/specs/polaris-generation/spec.md"),
-    pathlib.Path("openspec/changes/polaris-dossier-one-command-run/proposed/polaris-generation/spec.md"),
+    pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent/specs/polaris-generation/spec.md"),
+    pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-one-command-run/proposed/polaris-generation/spec.md"),
 )
 
 sha = v11.sha

@@ -1525,8 +1525,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier().check(root),
             lambda root: dossier().apply(root),
             lambda root: dossier().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "proposed/polaris-generation/spec.md"),
         ),
         # Offered only if the owner extends Scope A to this entry at the
@@ -1587,8 +1587,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier11().check(root),
             lambda root: dossier11().apply(root),
             lambda root: dossier11().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier11().subject_bytes(root),
             options=("n6",),
@@ -1606,8 +1606,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier12().check(root),
             lambda root: dossier12().apply(root),
             lambda root: dossier12().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier12().subject_bytes(root),
         ),
@@ -1622,8 +1622,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier13().check(root),
             lambda root: dossier13().apply(root),
             lambda root: dossier13().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier13().subject_bytes(root),
         ),
@@ -1638,8 +1638,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier14().check(root),
             lambda root: dossier14().apply(root),
             lambda root: dossier14().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier14().subject_bytes(root),
         ),
@@ -1653,8 +1653,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier15().check(root),
             lambda root: dossier15().apply(root),
             lambda root: dossier15().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier15().subject_bytes(root),
         ),
@@ -1668,8 +1668,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier16().check(root),
             lambda root: dossier16().apply(root),
             lambda root: dossier16().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier16().subject_bytes(root),
         ),
@@ -1683,8 +1683,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: dossier17().check(root),
             lambda root: dossier17().apply(root),
             lambda root: dossier17().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-local-agent-mode/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: dossier17().subject_bytes(root),
         ),
@@ -1699,8 +1699,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: launch_consent().check(root),
             lambda root: launch_consent().apply(root),
             lambda root: launch_consent().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-launch-consent"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-launch-consent/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent/"
                                  "proposed/polaris-generation/spec.md"),
         ),
         # Launch-consent v1.1 patches the installed, signed v1.0 (the owner's
@@ -1716,8 +1716,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: launch_consent11().check(root),
             lambda root: launch_consent11().apply(root),
             lambda root: launch_consent11().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-launch-consent"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-launch-consent/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: launch_consent11().subject_bytes(root),
         ),
@@ -1734,8 +1734,8 @@ def real_packages() -> dict[str, Package]:
             lambda root: launch_consent12().check(root),
             lambda root: launch_consent12().apply(root),
             lambda root: launch_consent12().applied(root),
-            also=(pathlib.Path("openspec/changes/polaris-dossier-launch-consent"),),
-            subject=pathlib.Path("openspec/changes/polaris-dossier-launch-consent/"
+            also=(pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent"),),
+            subject=pathlib.Path("openspec/changes/archive/polaris-v1/polaris-dossier-launch-consent/"
                                  "specs/polaris-generation/spec.md"),
             subject_bytes=lambda root: launch_consent12().subject_bytes(root),
         ),
