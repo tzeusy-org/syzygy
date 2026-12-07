@@ -1,0 +1,489 @@
+{
+  "format": "syzygy-mutation-run/1",
+  "bead": "syzygy-bvtl",
+  "commit": "db7186fa710e3512e83b72a0207d02d0f96ccfdd",
+  "commands": {
+    "fast": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+    "render": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/render.test.ts -t D11 raw-read disclosure|carries the one sentence and the machine disclosure|keeps actual agent transmissions unobserved"
+  },
+  "environment": "TMPDIR=/home/orca/.tmp/d11disc",
+  "baseline": {
+    "rule": "every test passed before mutation",
+    "passedTests": {
+      "fast": 415,
+      "render": 6
+    }
+  },
+  "killRule": "killed only when vitest reports at least one failed test; a load or collection failure with no failed test is errored",
+  "mutants": [
+    {
+      "id": "vis-d11-any-stage",
+      "file": "packages/polaris-generation-core/src/source-visibility.ts",
+      "old": "const d11 = twoStage && key === 'agentSessions' &&",
+      "new": "const d11 = key === 'agentSessions' &&",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "vis-d11-any-key",
+      "file": "packages/polaris-generation-core/src/source-visibility.ts",
+      "old": "const d11 = twoStage && key === 'agentSessions' &&",
+      "new": "const d11 = twoStage &&",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "vis-d11-digest",
+      "file": "packages/polaris-generation-core/src/source-visibility.ts",
+      "old": "const AGENT_SESSIONS_D11 = '050d78a2",
+      "new": "const AGENT_SESSIONS_D11 = '150d78a2",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 94,
+      "passedTests": 301,
+      "failedFiles": 3
+    },
+    {
+      "id": "vis-d11-off",
+      "file": "packages/polaris-generation-core/src/source-visibility.ts",
+      "old": "if (!d11 && (typeof value",
+      "new": "if ((typeof value",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 94,
+      "passedTests": 301,
+      "failedFiles": 3
+    },
+    {
+      "id": "snap-path-v5",
+      "file": "packages/polaris-dossier/src/policy-snapshot.ts",
+      "old": "export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json';",
+      "new": "export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json';",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 14,
+      "passedTests": 401,
+      "failedFiles": 5
+    },
+    {
+      "id": "snap-version-5",
+      "file": "packages/polaris-dossier/src/policy-snapshot.ts",
+      "old": "export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/6.0.0';",
+      "new": "export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/5.0.0';",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 11,
+      "passedTests": 404,
+      "failedFiles": 5
+    },
+    {
+      "id": "snap-drop-v5-earlier",
+      "file": "packages/polaris-dossier/src/policy-snapshot.ts",
+      "old": "  [DOSSIER_DECISION_RECORDS_POLICY_PATH, DOSSIER_DECISION_RECORDS_POLICY_VERSION],\n",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 5,
+      "passedTests": 410,
+      "failedFiles": 4
+    },
+    {
+      "id": "record-v4-refusal-off",
+      "file": "packages/polaris-dossier/src/run-record.ts",
+      "old": "  if (isRecord(screeningPolicy) && screeningPolicy['path'] === DOSSIER_UNBOUND_D11_POLICY_PATH) return UNBOUND_D11_POLICY_EXPLANATION;\n",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-keys-any",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "Object.keys(v).sort().join(',') !== KEYS.join(',') || ",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-schema-any",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": " || v['schemaVersion'] !== RAW_READ_DISCLOSURE_FORMAT) {",
+      "new": ") {",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-runid-form",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "typeof runId !== 'string' || !RUN_ID.test(runId) ||",
+      "new": "typeof runId !== 'string' ||",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-provider-empty",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "declaredProvider.trim() === ''\n",
+      "new": "false\n",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-provider-max",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "    || declaredProvider.length > PROVIDER_MAX ||",
+      "new": "    ||",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-handoff-any",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": " || !AUTHOR_HANDOFFS.includes(authorHandoff as AuthorHandoff)) {",
+      "new": ") {",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-exact-form-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "  if (text !== encodeRawReadDisclosure(disclosure)) return { state: 'unreadable', why: 'it is not in the exact form init writes' };\n",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-size-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "    if (stat.size > LIMITS.maxBytes) return",
+      "new": "    if (false) return",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-isfile-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "    if (!stat.isFile()) return",
+      "new": "    if (false) return",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "read-absent-unreadable",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "    if (code === 'ENOENT') return { state: 'absent' };\n",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 5,
+      "passedTests": 410,
+      "failedFiles": 3
+    },
+    {
+      "id": "gate-runid-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "  if (read.disclosure.runId !== run.runId) return refuse(",
+      "new": "  if (false) return refuse(",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 2
+    },
+    {
+      "id": "gate-provider-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "  if (read.disclosure.declaredProvider !== run.declaredProvider) {\n    return refuse(",
+      "new": "  if (false) {\n    return refuse(",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "gate-absent-passes",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "  if (read.state === 'absent') return refuse(`the run directory holds no ${RAW_READ_DISCLOSURE_FILE}`);\n",
+      "new": "  if (read.state === 'absent') return { ok: true, disclosure: { schemaVersion: RAW_READ_DISCLOSURE_FORMAT, runId: run.runId, declaredProvider: run.declaredProvider, authorHandoff: 'not-reached' } };\n",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 2
+    },
+    {
+      "id": "status-mismatch-off",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "  if (read.disclosure.runId !== run.runId || read.disclosure.declaredProvider !== run.declaredProvider) {\n    return rawReadDisclosureUnknownItem(",
+      "new": "  if (false) {\n    return rawReadDisclosureUnknownItem(",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "transition-keeps-handoff",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "encodeRawReadDisclosure({ ...d, authorHandoff })",
+      "new": "encodeRawReadDisclosure({ ...d })",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 3,
+      "passedTests": 412,
+      "failedFiles": 2
+    },
+    {
+      "id": "transition-drops-provider",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "encodeRawReadDisclosure({ ...d, authorHandoff })",
+      "new": "encodeRawReadDisclosure({ ...d, declaredProvider: 'x', authorHandoff })",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 2
+    },
+    {
+      "id": "label-unknown-inferred",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "label: d.authorHandoff === 'unknown' ? 'Unknown' : 'Inferred' }",
+      "new": "label: 'Inferred' }",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "risk-unscreened-dropped",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "reads the raw clone unscreened, through",
+      "new": "reads the raw clone, through",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 6,
+      "passedTests": 409,
+      "failedFiles": 2
+    },
+    {
+      "id": "risk-provider-dropped",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "may have reached the run's declared provider, ${declaredProvider}. `",
+      "new": "may have reached the run's declared provider. `",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 6,
+      "passedTests": 409,
+      "failedFiles": 2
+    },
+    {
+      "id": "risk-relay-scope-dropped",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "in a URL-supervised run only '\n  + 'the relay requests Syzygy captured are recorded, scoped and attributed separately, and they are no complete account of what the session sent. '",
+      "new": "in a URL-supervised run '\n  + 'the relay requests Syzygy captured are recorded. '",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 6,
+      "passedTests": 409,
+      "failedFiles": 2
+    },
+    {
+      "id": "sentence-not-reached",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "'not-reached': 'This run has not reached the authoring session:",
+      "new": "'not-reached': 'This run reached the authoring session:",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 1
+    },
+    {
+      "id": "sentence-reached",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "reached: 'This run reached the authoring session: Syzygy issued its brief,",
+      "new": "reached: 'This run may have reached the authoring session: Syzygy issued its brief,",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 3,
+      "passedTests": 412,
+      "failedFiles": 1
+    },
+    {
+      "id": "sentence-unknown",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "unknown: 'Whether this run reached the authoring session is Unknown:",
+      "new": "unknown: 'This run reached the authoring session:",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "unknown-item-policy-dropped",
+      "file": "packages/polaris-dossier/src/raw-read-disclosure.ts",
+      "old": "text: `${why} As current policy: ${rawReadRisk(declaredProvider)}`",
+      "new": "text: why",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 2
+    },
+    {
+      "id": "init-handoff-reached",
+      "file": "packages/polaris-dossier/src/init.ts",
+      "old": "declaredProvider: config.config.agentProvider, authorHandoff: 'not-reached' })",
+      "new": "declaredProvider: config.config.agentProvider, authorHandoff: 'reached' })",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "init-companion-off",
+      "file": "packages/polaris-dossier/src/init.ts",
+      "old": "  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject), ports, {\n    rawReadDisclosure:",
+      "new": "  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject), ports, {\n    unused:",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "state-write-off",
+      "file": "packages/polaris-dossier/src/state-directory.ts",
+      "old": "  if (files.rawReadDisclosure !== undefined) {\n",
+      "new": "  if (false) {\n",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "brief-gate-off",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "  if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);\n\n  const historical",
+      "new": "  if (false) return refuse('raw-read-disclosure', 'x');\n\n  const historical",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 1
+    },
+    {
+      "id": "brief-begun-off",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "  const begun = recordAuthorHandoff(run, rawRead.disclosure, 'unknown');",
+      "new": "  const begun = { ok: true } as { ok: true } | { ok: false; reason: string };",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "brief-reached-off",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "  const reached = recordAuthorHandoff(run, rawRead.disclosure, 'reached');",
+      "new": "  const reached = { ok: true } as { ok: true } | { ok: false; reason: string };",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 414,
+      "failedFiles": 1
+    },
+    {
+      "id": "render-gate-off",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "  if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);\n  const ablationGuard",
+      "new": "  if (false) return refuse('raw-read-disclosure', 'x');\n  const ablationGuard",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/render.test.ts -t D11 raw-read disclosure|carries the one sentence and the machine disclosure|keeps actual agent transmissions unobserved",
+      "outcome": "killed",
+      "failedTests": 3,
+      "passedTests": 3,
+      "failedFiles": 1
+    },
+    {
+      "id": "render-item-off",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "    rawReadItem(opened.run, declared.agentProvider),\n",
+      "new": "",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/render.test.ts -t D11 raw-read disclosure|carries the one sentence and the machine disclosure|keeps actual agent transmissions unobserved",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 4,
+      "failedFiles": 1
+    },
+    {
+      "id": "render-boundary-pre-d11",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "export const SOURCE_SCREENING_BOUNDARY = 'Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session\\'s own reads of the raw clone are not screened (D11, disclosed below). Actual agent transmissions are not observed.';",
+      "new": "export const SOURCE_SCREENING_BOUNDARY = 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.';",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/render.test.ts -t D11 raw-read disclosure|carries the one sentence and the machine disclosure|keeps actual agent transmissions unobserved",
+      "outcome": "killed",
+      "failedTests": 1,
+      "passedTests": 5,
+      "failedFiles": 1
+    },
+    {
+      "id": "status-fixed-item",
+      "file": "packages/polaris-dossier/src/status.ts",
+      "old": "      rawReadDisclosure: rawReadStatusItem(run, { runId: path.basename(run), declaredProvider: declared.agentProvider }),",
+      "new": "      rawReadDisclosure: { id: 'raw-read-disclosure', text: '', label: 'Unknown' },",
+      "command": "node node_modules/vitest/vitest.mjs run --project unit --project integration packages/polaris-dossier/src/raw-read-disclosure.test.ts packages/polaris-dossier/src/screen-d11-policy-v6.test.ts packages/polaris-dossier/src/status.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/start-gates.test.ts packages/polaris-dossier/src/screen-decision-records-v5.test.ts packages/polaris-dossier/src/screen-source-readmission-v3.test.ts",
+      "outcome": "killed",
+      "failedTests": 2,
+      "passedTests": 413,
+      "failedFiles": 2
+    }
+  ],
+  "summary": {
+    "total": 42,
+    "killed": 42,
+    "survived": 0,
+    "errored": 0,
+    "equivalent": 0
+  }
+}
