@@ -14,7 +14,7 @@ import type { Outcome } from './outcome.js';
 import type { ReverifyOptions, ReverifyRefusal } from './reverify.js';
 import {
   PACKET_DIGEST_FILE, PACKET_FILE, UNCHANGED_PACKET_RECORD_LINE, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, isReviewKind, latestReviewSession, reviewLaunchRecordName, reviewPromptRecordName,
-  reviewSessionDirectory, unchangedPacketVerdict, writePacket, type BuiltReviewPacket, type ReviewCheckRecord, type ReviewDeps, type ReviewKind, type StandingVerdict,
+  reviewSessionDirectory, standingFidelityRoundOptions, unchangedPacketVerdict, writePacket, type BuiltReviewPacket, type FidelityPacketMode, type FidelityPacketReason, type ReviewCheckRecord, type ReviewDeps, type ReviewKind, type StandingVerdict,
 } from './review.js';
 import { AGENT_TOOLS, type AgentTool } from './run-config.js';
 import { recheckSessionStatement } from './session-statement.js';
@@ -123,6 +123,8 @@ export interface SessionPromptRequest {
   readonly tool?: string;
   readonly toolVersion?: string;
   readonly model?: string;
+  /** Force a full fidelity review packet even on a non-third round (R5 S2). */
+  readonly fullPacket?: boolean;
 }
 
 export interface HandoverDeps {
@@ -158,6 +160,10 @@ export interface SessionPromptReport {
   readonly directory: string;
   /** The digest of the review packet copied into the session directory; a review session only. */
   readonly packetSha256?: string;
+  /** Changed-blocks or full packet mode, round number, and reason for fidelity sessions (R5 S2). */
+  readonly packetMode?: FidelityPacketMode;
+  readonly packetRound?: number;
+  readonly packetReason?: FidelityPacketReason;
   readonly prompt: string;
   readonly promptSha256: string;
   readonly commands: SessionCommands;
@@ -223,7 +229,11 @@ export async function sessionPrompt(runDir: string, request: SessionPromptReques
     ({ ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage, reason, ...(reasons ? { reasons } : {}), ...(refusals ? { refusals } : {}), disclosures: PROMPT_DISCLOSURES } });
   if (request.role === 'review') {
     if (!isReviewKind(request.kind)) return refuse('role', 'a review session takes --kind fidelity, --kind design or --kind newcomer');
-  } else if (request.kind !== undefined) return refuse('role', '--kind applies to a review session only');
+    if (request.fullPacket === true && request.kind !== 'fidelity') return refuse('role', '--full-packet applies to a fidelity review session only');
+  } else {
+    if (request.kind !== undefined) return refuse('role', '--kind applies to a review session only');
+    if (request.fullPacket === true) return refuse('role', '--full-packet applies to a fidelity review session only');
+  }
   const opened = await openRun(runDir, deps.sources, now, 'no session is handed over', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   const { run, runId } = opened;
@@ -233,7 +243,7 @@ export async function sessionPrompt(runDir: string, request: SessionPromptReques
 
   const outside = sessionsRootViolation(run, opened.subject.clone.path);
   if (outside !== null) return refuse('sessions-root', outside);
-  if (request.role === 'review') return reviewSession(opened, request.kind as ReviewKind, context, deps, now, refuse);
+  if (request.role === 'review') return reviewSession(opened, request.kind as ReviewKind, context, deps, now, refuse, request.fullPacket === true);
   const session = latestInventorySession(run) + 1;
   const inventoryDir = path.join(run, RUN_LAYOUT.inventory);
   const directory = sessionDirectory(run, session);
@@ -357,31 +367,58 @@ async function unchangedReviewOutcome(
 async function reviewSession(
   opened: Extract<OpenedRun, { ok: true }>, kind: ReviewKind, context: SessionContext, deps: HandoverDeps, now: number,
   refuse: (stage: string, reason: string, reasons?: readonly string[]) => SessionPromptResult,
+  fullPacket = false,
 ): Promise<SessionPromptResult> {
   const { run, runId } = opened;
   let subject: BuiltReviewPacket, packet: ReviewCheckRecord['packet'];
+  let packetScope: { readonly mode: FidelityPacketMode; readonly round: number; readonly reason: FidelityPacketReason } | undefined;
   if (kind === 'design') {
     const site = buildStoredDesignPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
     subject = { kind: 'design', built: site };
     packet = { sha256: site.sha256, site: site.site! };
+    const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+    if (unchanged !== null) return unchanged;
   } else if (kind === 'newcomer') {
     const site = buildStoredNewcomerPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
     subject = { kind: 'newcomer', built: site };
     packet = { sha256: site.sha256, site: site.site! };
+    const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+    if (unchanged !== null) return unchanged;
   } else {
-    const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now });
+    // R5 S1 check first (when --full-packet was not explicitly requested): only rebuild when the latest validated fidelity verdict
+    // covers the current `(draftRevision, inventoryRevision)` pair.
+    if (!fullPacket) {
+      const standingOptions = standingFidelityRoundOptions(run);
+      if (standingOptions !== null) {
+        const standing = await buildFidelityPacket(opened, { ...deps, now: () => now }, standingOptions);
+        if (!standing.ok) return refuse(standing.stage, standing.reason);
+        if (standing.coverageHold !== undefined) return { ok: false, refusal: {
+          command: 'session-prompt', outcome: 'refused', ...coverageRefusal(standing.coverageHold), disclosures: PROMPT_DISCLOSURES,
+        } };
+        const unchanged = await unchangedReviewOutcome(
+          opened, { kind: 'fidelity', built: standing },
+          { sha256: standing.sha256, draftRevision: standing.draft.revision, inventoryRevision: standing.inventory.revision }, deps, now,
+        );
+        if (unchanged !== null) return unchanged;
+      }
+    }
+    const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now }, fullPacket ? { fullPacket: true } : {});
     if (!fidelity.ok) return refuse(fidelity.stage, fidelity.reason);
     // The review waits until every listed inventory entry has an outcome (version 2.28): nothing is issued or delivered.
     if (fidelity.coverageHold !== undefined) return { ok: false, refusal: {
       command: 'session-prompt', outcome: 'refused', ...coverageRefusal(fidelity.coverageHold), disclosures: PROMPT_DISCLOSURES,
     } };
     subject = { kind: 'fidelity', built: fidelity };
-    packet = { sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision };
+    const scope = fidelity.reviewScope;
+    const includeScope = scope !== undefined && (scope.round > 1 || scope.reason === 'requested-full' || scope.reason === 'prior-verdict-unavailable');
+    if (scope !== undefined) packetScope = { mode: scope.mode, round: scope.round, reason: scope.reason };
+    packet = {
+      sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision,
+      ...(includeScope ? { mode: scope.mode, round: scope.round, reason: scope.reason } : {}),
+    };
   }
-  const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
-  if (unchanged !== null) return unchanged;
   const built = subject.built;
   const session = latestReviewSession(run, kind) + 1;
   const reviewsDir = path.join(run, RUN_LAYOUT.reviews);
@@ -405,10 +442,14 @@ async function reviewSession(
   } catch (cause) {
     return refuse('write', `${kind} session ${session} could not be prepared (${errno(cause)}); anything already written stays, and the next session-prompt takes the next number`);
   }
-  logStep(run, 'session-prompt', now, { outcome: 'issued', role: 'review', kind, session, promptSha256, packetSha256: built.sha256 });
+  logStep(run, 'session-prompt', now, {
+    outcome: 'issued', role: 'review', kind, session, promptSha256, packetSha256: built.sha256,
+    ...(packetScope === undefined ? {} : { packetMode: packetScope.mode, packetRound: packetScope.round, packetReason: packetScope.reason }),
+  });
   return { ok: true, report: {
     command: 'session-prompt', outcome: 'issued', role: 'review', kind, run, session, directory, prompt, promptSha256, commands, context,
     packetSha256: built.sha256,
+    ...(packetScope === undefined ? {} : { packetMode: packetScope.mode, packetRound: packetScope.round, packetReason: packetScope.reason }),
     executionRule: { arm: 'sec-3', notPermittedBecause: ['only the authoring session\'s brief may carry the permission; this is a review session, which reads only its packet'] },
     next: `Show the operator the command and wait. The operator starts the session; never start it yourself, headless or otherwise, and never use a subagent for it. When the operator returns, ask how the session was started and run \`syzygy dossier launch-form ${run} review terminal|bang${kind === 'fidelity' ? '' : ` --kind ${kind}`}\` with the answer.`,
     disclosures: REVIEW_PROMPT_DISCLOSURES,
@@ -525,9 +566,11 @@ export async function handOver(
   const { role, fresh, ...rest } = request;
   if (role === 'all') {
     if (rest.kind !== undefined || fresh === true) return { ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage: 'role', reason: '--kind and --fresh apply to a review session only', disclosures: START_DISCLOSURES } };
+    if (rest.fullPacket === true) return { ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage: 'role', reason: '--full-packet applies to a fidelity review session only', disclosures: START_DISCLOSURES } };
     return startSessions(runDir, rest, deps);
   }
   if (role === 'inventory' && fresh === true) return { ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage: 'role', reason: '--fresh applies to a review session only', disclosures: PROMPT_DISCLOSURES } };
+  if (role === 'inventory' && rest.fullPacket === true) return { ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage: 'role', reason: '--full-packet applies to a fidelity review session only', disclosures: PROMPT_DISCLOSURES } };
   const target = path.resolve(runDir);
   if (role === 'review' && fresh !== true && isReviewKind(rest.kind) && rest.kind !== 'newcomer' && RUN_ID.test(path.basename(target)) && waitingReviewSession(target, rest.kind) !== null) {
     return deliverReview(target, rest.kind, rest, deps);
@@ -558,29 +601,54 @@ async function deliverReview(
   // A waiting session remains bound to its recorded tool and declared provider.
   const cited = await recheckSessionStatement(run, `waiting ${kind} session ${waiting.session}`, waiting.record, deps.sources, now, 'no packet is delivered');
   if (!cited.ok) return refuse('statement', cited.why);
+  if (request.fullPacket === true && kind !== 'fidelity') {
+    return refuse('role', '--full-packet applies to a fidelity review session only');
+  }
   let subject: BuiltReviewPacket, packet: ReviewCheckRecord['packet'];
   if (kind === 'design') {
     const site = buildStoredDesignPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
     subject = { kind: 'design', built: site };
     packet = { sha256: site.sha256, site: site.site! };
+    const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+    if (unchanged !== null) return unchanged;
   } else if (kind === 'newcomer') {
     const site = buildStoredNewcomerPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
     subject = { kind: 'newcomer', built: site };
     packet = { sha256: site.sha256, site: site.site! };
+    const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+    if (unchanged !== null) return unchanged;
   } else {
-    const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now });
+    if (request.fullPacket !== true) {
+      const standingOptions = standingFidelityRoundOptions(run);
+      if (standingOptions !== null) {
+        const standing = await buildFidelityPacket(opened, { ...deps, now: () => now }, standingOptions);
+        if (!standing.ok) return refuse(standing.stage, standing.reason);
+        if (standing.coverageHold !== undefined) return { ok: false, refusal: {
+          command: 'session-prompt', outcome: 'refused', ...coverageRefusal(standing.coverageHold), disclosures: DELIVERY_DISCLOSURES,
+        } };
+        const unchanged = await unchangedReviewOutcome(
+          opened, { kind: 'fidelity', built: standing },
+          { sha256: standing.sha256, draftRevision: standing.draft.revision, inventoryRevision: standing.inventory.revision }, deps, now,
+        );
+        if (unchanged !== null) return unchanged;
+      }
+    }
+    const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now }, request.fullPacket === true ? { fullPacket: true } : {});
     if (!fidelity.ok) return refuse(fidelity.stage, fidelity.reason);
     // The review waits until every listed inventory entry has an outcome (version 2.28): nothing is issued or delivered.
     if (fidelity.coverageHold !== undefined) return { ok: false, refusal: {
       command: 'session-prompt', outcome: 'refused', ...coverageRefusal(fidelity.coverageHold), disclosures: DELIVERY_DISCLOSURES,
     } };
     subject = { kind: 'fidelity', built: fidelity };
-    packet = { sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision };
+    const scope = fidelity.reviewScope;
+    const includeScope = scope !== undefined && (scope.round > 1 || scope.reason === 'requested-full' || scope.reason === 'prior-verdict-unavailable');
+    packet = {
+      sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision,
+      ...(includeScope ? { mode: scope.mode, round: scope.round, reason: scope.reason } : {}),
+    };
   }
-  const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
-  if (unchanged !== null) return unchanged;
   return deliverToWaiting(run, opened.runId, kind, waiting, subject.built, packet, now);
 }
 

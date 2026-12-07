@@ -169,6 +169,55 @@ export const fidelityVerdict = (commit: string, packetSha256: string, spans: rea
     readiness: 'ready',
   };
 };
+/** Build a valid fidelity verdict for either a full packet or a changed-blocks packet (carrying unchanged rows with exact provenance). */
+export const fidelityVerdictForPacket = (commit: string, packetSha256: string, packet: Doc): Doc => {
+  const spans = (packet['spans'] ?? []) as { id: string; path: string; startLine: number }[];
+  const base = fidelityVerdict(commit, packetSha256, spans);
+  const scope = packet['reviewScope'] as Doc | undefined;
+  if (scope?.['mode'] !== 'changed-blocks') return base;
+  const carriedBlocks = new Map<string, Doc>((scope['carriedBlocks'] as Doc[]).map((c) => [c['blockId'] as string, c]));
+  const carriedEntries = new Map<string, Doc>((scope['carriedInventoryEntries'] as Doc[]).map((c) => [c['entryId'] as string, c]));
+  return {
+    ...base,
+    schemaVersion: 'polaris-dossier-local-fidelity-verdict-v3',
+    inventoryCoverage: (base['inventoryCoverage'] as Doc[]).map((row) => {
+      const c = carriedEntries.get(row['entryId'] as string);
+      if (c === undefined) return row;
+      return {
+        entryId: c['entryId'],
+        disposition: c['priorDisposition'],
+        blockIds: c['priorBlockIds'],
+        reason: `Carried from round ${c['fromRound']} verdict ${c['fromVerdictNumber']}.`,
+        quotations: [],
+        carried: { fromRound: c['fromRound'], fromVerdictNumber: c['fromVerdictNumber'], contentSha256: c['contentSha256'] },
+      };
+    }),
+    inventoryAccuracy: (base['inventoryAccuracy'] as Doc[]).map((row) => {
+      const c = carriedEntries.get(row['entryId'] as string);
+      if (c === undefined) return row;
+      return {
+        entryId: c['entryId'],
+        accuracy: c['priorAccuracy'],
+        spanIds: [],
+        reason: `Carried from round ${c['fromRound']} verdict ${c['fromVerdictNumber']}.`,
+        quotations: [],
+        carried: { fromRound: c['fromRound'], fromVerdictNumber: c['fromVerdictNumber'], contentSha256: c['contentSha256'] },
+      };
+    }),
+    blockSupport: (base['blockSupport'] as Doc[]).map((row) => {
+      const c = carriedBlocks.get(row['blockId'] as string);
+      if (c === undefined) return row;
+      return {
+        blockId: c['blockId'],
+        verdict: c['priorVerdict'],
+        spanIds: [],
+        reason: `Carried from round ${c['fromRound']} verdict ${c['fromVerdictNumber']}.`,
+        quotations: [],
+        carried: { fromRound: c['fromRound'], fromVerdictNumber: c['fromVerdictNumber'], contentSha256: c['contentSha256'] },
+      };
+    }),
+  };
+};
 export const designVerdict = (commit: string, packetSha256: string, pages: readonly string[]): Doc => ({
   schemaVersion: 'polaris-dossier-local-design-verdict-v1',
   pinnedRevision: commit,

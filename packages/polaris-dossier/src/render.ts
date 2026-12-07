@@ -1481,6 +1481,19 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     // permission, and a reviewer that continued is disclosed under v1.1 too. Only the wait-mode steps wait on the sign-off.
     { id: 'review/fidelity/continuation', marking: 'inferred', unknownReason: null, title: fidelityContinuation!.continuing ? 'Continuing reviewer' : 'Reviewer continuity', text: fidelityContinuation!.text,
       details: [`From ${fidelityContinuation!.basis}`], sourceIds: [] },
+    ...(review.carried === undefined ? [] : [{
+      id: 'review/fidelity/carried', marking: 'inferred' as const, unknownReason: null, title: 'Carried fidelity rows',
+      text: `Round ${review.carried.round} used a changed-blocks packet: ${review.carried.blocks} claim block(s) and ${review.carried.inventoryEntries} inventory entr(ies) carried prior supported/resolved rows by canonical digest from base round ${review.carried.baseRound} (fidelity verdict ${review.carried.baseVerdictNumber}). Digest equality on rebuild is Observed; the carried reviewer judgements remain Inferred.`,
+      details: [], sourceIds: [],
+    }]),
+    ...(review.drift === undefined ? [] : [{
+      id: 'review/fidelity/drift', marking: 'inferred' as const, unknownReason: null, title: 'Third-round re-review drift',
+      text: review.drift.carriedEvaluated === 0
+        ? `Third-round full re-review compared against round ${review.drift.baseRound} (fidelity verdict ${review.drift.baseVerdictNumber}): no unchanged carried blocks were present to measure drift.`
+        : `Third-round full re-review disagreed with ${review.drift.disagreedCount} of ${review.drift.carriedEvaluated} unchanged carried block(s) from round ${review.drift.baseRound} (fidelity verdict ${review.drift.baseVerdictNumber}).`,
+      details: review.drift.disagreedBlockIds.length === 0 ? [] : [`Disagreed blocks: ${review.drift.disagreedBlockIds.join(', ')}`],
+      sourceIds: [],
+    }]),
   ] : [{ id: 'review/fidelity/none', marking: 'unknown', unknownReason: 'missing-evidence', title: 'Fidelity review', text: `No fidelity review counts for this draft: ${review.why}.`, details: [], sourceIds: [] }];
   const reviewPage: LocalPage = {
     path: 'review.html', title: 'Review',

@@ -1154,34 +1154,51 @@ export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1 = 'polaris-dossier-local-f
  * `blockSupport`, `advisory`, for an uncited judgement block. Neither is an accuracy or support judgment, and neither blocks readiness.
  * A v1 verdict still validates; the values are the same rows' widened set. */
 export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION = 'polaris-dossier-local-fidelity-verdict-v2';
+/** v3 (R5 S2, syzygy-5dhm.32): a verdict on a changed-blocks fidelity packet may record an optional `carried` provenance object
+ * `{ fromRound, fromVerdictNumber, contentSha256 }` on unchanged previously supported rows of `blockSupport`, `inventoryCoverage`
+ * and `inventoryAccuracy`. A full packet keeps v2 (`allowCarried: false`), refusing `carried`. */
+export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3 = 'polaris-dossier-local-fidelity-verdict-v3';
 export const WITHHELD_ENTRY = 'withheld';
 export const ADVISORY_ENTRY = 'advisory';
 export const DEFICIENT_SUBJECTS = Object.freeze(['discovery', 'understanding', 'clarification', 'argument', 'prose', 'asset', 'rendering'] as const);
 export const VERDICT_QUOTATION_FORM = `Write each quotation in a \`reason\` or \`message\` with the lead-in and straight double quotes, exactly: ${QUOTE_LEAD_IN} "Each command runs to completion before the next one starts." The row's \`quotations\` names, in order, the packet span each such quotation is taken from. Quoted text without the lead-in is your prose, not a quotation.`;
 
-export function localVerdictSchema(parameters: { readonly pinnedRevision: string }): DraftSchemaWithDefs {
+export function localVerdictSchema(parameters: { readonly pinnedRevision: string; readonly allowCarried?: boolean }): DraftSchemaWithDefs {
   requirePinnedRevision(parameters.pinnedRevision);
   const quotations = quotationRefs(VERDICT_QUOTATION_FORM);
+  const allowCarried = parameters.allowCarried === true;
+  const carried = object({
+    fromRound: { type: 'integer', minimum: 1, maximum: 100_000 },
+    fromVerdictNumber: { type: 'integer', minimum: 0, maximum: 100_000 },
+    contentSha256: packetSha256,
+  });
+  const carriedExtra: Record<string, DraftSchema> = allowCarried ? { carried } : {};
+  const carriedOptional = allowCarried ? ['carried'] : [];
   return { defs: {}, root: object({
-    schemaVersion: choice([LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION]),
+    schemaVersion: choice(allowCarried
+      ? [LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3]
+      : [LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION]),
     pinnedRevision: one(parameters.pinnedRevision),
     packetSha256,
     sessionId,
     inventoryCoverage: list(object({
-      entryId: handle, disposition: choice(['represented', 'justified-omission', 'unsupported', 'unresolved', WITHHELD_ENTRY]), blockIds: refs(0, 5000), reason: text, quotations,
-    }), 1, 5000),
-    inventoryAccuracy: list(object({ entryId: handle, accuracy: choice(['accurate', 'inaccurate', 'unresolved', WITHHELD_ENTRY]), spanIds: refs(0, 200), reason: text, quotations }), 1, 5000),
+      entryId: handle, disposition: choice(['represented', 'justified-omission', 'unsupported', 'unresolved', WITHHELD_ENTRY]), blockIds: refs(0, 5000), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
+    inventoryAccuracy: list(object({
+      entryId: handle, accuracy: choice(['accurate', 'inaccurate', 'unresolved', WITHHELD_ENTRY]), spanIds: refs(0, 200), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
     blockSupport: list(object({
-      blockId: handle, verdict: choice(['supported', 'anchor-does-not-support', 'unresolved', WITHHELD_ENTRY, ADVISORY_ENTRY]), spanIds: refs(0, 200), reason: text, quotations,
-    }), 1, 5000),
+      blockId: handle, verdict: choice(['supported', 'anchor-does-not-support', 'unresolved', WITHHELD_ENTRY, ADVISORY_ENTRY]), spanIds: refs(0, 200), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
     findings: list(object({ severity: choice(['blocking', 'advisory']), subject: choice(DEFICIENT_SUBJECTS), target: handle, message: text, quotations }), 0, 1000),
     readiness: choice(['ready', 'not-ready']),
   }) };
 }
 
 /** The verdict schema as the JSON Schema document the fidelity packet carries. */
-export function verdictSchemaDocument(parameters: { readonly pinnedRevision: string }): Record<string, unknown> {
-  return schemaDocument(LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION, 'Polaris dossier local-agent fidelity verdict', localVerdictSchema(parameters));
+export function verdictSchemaDocument(parameters: { readonly pinnedRevision: string; readonly allowCarried?: boolean }): Record<string, unknown> {
+  const version = parameters.allowCarried === true ? LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3 : LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION;
+  return schemaDocument(version, 'Polaris dossier local-agent fidelity verdict', localVerdictSchema(parameters));
 }
 
 /** The local-agent rendered-design verdict schema (REQ-polaris-generation-035, 006). The design review session writes it from its packet

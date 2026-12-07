@@ -75,7 +75,7 @@ Commands:
                       path-missing, quotation-not-found, unanchored, withheld) and,
                       with --out, write an annotated copy there. Writes nothing into
                       the run directory; exit 0 when checked, 1 when refused
-  session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh]
+  session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]
                       at a hand-over: make the inventory session's directory under
                       <state root>/<run id>.sessions/, beside the run directory and
                       holding only the inventory brief, print the fixed prompt and
@@ -89,7 +89,8 @@ Commands:
                       with its digest, into the review session's directory there;
                       when a session of the kind is waiting (started by all), it delivers the
                       packet to that session as its next round instead, unless
-                      --fresh is given. all, at the start of a run (v1.2, refused
+                      --fresh is given; --full-packet forces a full fidelity packet
+                      on a non-third round. all, at the start of a run (v1.2, refused
                       until it is signed off):
                       make the inventory, fidelity-review and design-review
                       session directories, write the inventory brief, and print a
@@ -120,11 +121,11 @@ Commands:
                       default) as check checks a draft, refuse one declared under the
                       authoring session's identifier, freeze it as inventory/rev-N.json
                       and write inventory/checks/rev-N.json; exit 1 on any finding
-  review-packet <run> --kind fidelity|design|newcomer
+  review-packet <run> --kind fidelity|design|newcomer [--full-packet]
                       build the fidelity packet from the latest passed draft revision
-                      and the inventory of record (the draft without its discovery
-                      account, the frozen inventory, every cited span as Syzygy reads
-                      it now, the criteria and the verdict schema), or the design
+                      and the inventory of record (after round 1, changed blocks and
+                      open findings only, with a full packet every third round or
+                      with --full-packet), or the design
                       packet from the latest site/<n>/ (every page without its
                       review-status region), write it under reviews/ with its digest
                       and print the digest
@@ -202,13 +203,15 @@ export const cliGateSources = (ports: CliPorts): GateSources => ports.sources
  * `flag` is taken out first wherever it stands, at most once. */
 type CommandArgs =
   | { readonly kind: 'one'; readonly noun: string }
-  | { readonly kind: 'options'; readonly options: readonly string[]; readonly flag?: string; readonly noun?: string };
+  | { readonly kind: 'options'; readonly options: readonly string[]; readonly flag?: string; readonly flags?: readonly string[]; readonly noun?: string };
 
 interface CommandInput {
   readonly positional: readonly string[];
   readonly values: ReadonlyMap<string, string>;
   /** Whether the command's `flag` was given. */
   readonly flag: boolean;
+  /** The boolean flags given for the command. */
+  readonly flags: ReadonlySet<string>;
 }
 
 /** What a step reads besides its arguments, beyond the gate sources and the clock: each a command asks for, as `deps` builds it. */
@@ -347,13 +350,14 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'session-prompt': {
-    synopsis: 'session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh]',
-    args: { kind: 'options', options: ['--kind', '--tool', '--tool-version', '--model'], flag: '--fresh' },
-    run: async ({ positional, values: v, flag: fresh }, ctx) => {
+    synopsis: 'session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]',
+    args: { kind: 'options', options: ['--kind', '--tool', '--tool-version', '--model'], flags: ['--fresh', '--full-packet'] },
+    run: async ({ positional, values: v, flags }, ctx) => {
       const [run, role, ...extra] = positional;
       if (run === undefined || (role !== 'inventory' && role !== 'review' && role !== 'all') || extra.length > 0) return ctx.usageError('session-prompt takes the run directory and a role, inventory, review or all');
       const result = await handOver(run, {
-        role, ...(fresh ? { fresh: true } : {}), ...(v.has('--kind') ? { kind: v.get('--kind')! } : {}), ...(v.has('--tool') ? { tool: v.get('--tool')! } : {}),
+        role, ...(flags.has('--fresh') ? { fresh: true } : {}), ...(flags.has('--full-packet') ? { fullPacket: true } : {}),
+        ...(v.has('--kind') ? { kind: v.get('--kind')! } : {}), ...(v.has('--tool') ? { tool: v.get('--tool')! } : {}),
         ...(v.has('--tool-version') ? { toolVersion: v.get('--tool-version')! } : {}), ...(v.has('--model') ? { model: v.get('--model')! } : {}),
       }, ctx.deps('openReader', 'loadScreen', 'waitModeSigned'));
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
@@ -407,12 +411,12 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'review-packet': {
-    synopsis: 'review-packet <run> --kind fidelity|design|newcomer',
-    args: { kind: 'options', options: ['--kind'], noun: RUN },
-    run: async ({ positional: [run], values }, ctx) => {
+    synopsis: 'review-packet <run> --kind fidelity|design|newcomer [--full-packet]',
+    args: { kind: 'options', options: ['--kind'], flag: '--full-packet', noun: RUN },
+    run: async ({ positional: [run], values, flag: fullPacket }, ctx) => {
       const kind = values.get('--kind');
       if (kind === undefined) return ctx.usageError('review-packet requires --kind fidelity|design|newcomer');
-      const result = await reviewPacket(run!, { kind }, ctx.deps('openReader', 'loadScreen'));
+      const result = await reviewPacket(run!, { kind, ...(fullPacket ? { fullPacket: true } : {}) }, ctx.deps('openReader', 'loadScreen'));
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
     },
   },
@@ -475,22 +479,27 @@ export async function runDossierCli(argv: readonly string[], io: CliIo, ports: C
     const read = readArgv(rest, { valued: [], dashValue: 'refuse', repeat: 'refuse', positionals: true });
     if (isArgvFault(read)) return usageError(`unknown option for ${name}: ${read.arg}`);
     if (read.positional.length !== 1) return usageError(`${name} takes exactly one argument, ${shape.noun}`);
-    return command.run({ positional: read.positional, values: read.values, flag: false }, ctx);
+    return command.run({ positional: read.positional, values: read.values, flag: false, flags: new Set() }, ctx);
   }
   let options = rest;
   let flag = false;
-  if (shape.flag !== undefined) {
-    const given = rest.filter((arg) => arg === shape.flag).length;
-    if (given > 1) return usageError(`${shape.flag} given more than once`);
-    options = rest.filter((arg) => arg !== shape.flag);
-    flag = given === 1;
+  const flagList = shape.flags ?? (shape.flag === undefined ? [] : [shape.flag]);
+  const givenFlags = new Set<string>();
+  for (const nameFlag of flagList) {
+    const given = options.filter((arg) => arg === nameFlag).length;
+    if (given > 1) return usageError(`${nameFlag} given more than once`);
+    if (given === 1) {
+      givenFlags.add(nameFlag);
+      options = options.filter((arg) => arg !== nameFlag);
+    }
   }
+  if (shape.flag !== undefined) flag = givenFlags.has(shape.flag);
   const read = readArgv(options, { valued: shape.options, dashValue: 'refuse', repeat: 'refuse', positionals: true });
   if (isArgvFault(read)) {
     return usageError(read.fault === 'unknown' ? `unknown option: ${read.arg}` : read.fault === 'repeated' ? `${read.arg} given more than once` : `${read.arg} requires a value`);
   }
   if (shape.noun !== undefined && read.positional.length !== 1) return usageError(`${name} takes exactly one positional argument, ${shape.noun}`);
-  return command.run({ positional: read.positional, values: read.values, flag }, ctx);
+  return command.run({ positional: read.positional, values: read.values, flag, flags: givenFlags }, ctx);
 }
 
 function readBounded(file: string, limit: number): string | { readonly reason: string } {
