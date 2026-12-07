@@ -87,8 +87,12 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   project-wide Butlers model with its `/polaris` surface, and every decision
   record, evidence record and retained review, which still name the old
   paths.
-- **Next:** [Unknown] the rewrite is not yet specified. No Polaris generator
-  runs from this tree today.
+- **Next:** [Observed] the rewrite has a candidate direction and no
+  specification:
+  [owner direction](.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md),
+  [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and
+  [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
+  They bind nothing. No Polaris generator runs from this tree today.
 
 The mechanics are one row of
 [`AGENT-ADOPTIONS.md`](.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
