@@ -1,21 +1,13 @@
 # Specification — polaris-explanation
 
-> **Candidate.** It binds nothing until an agent adoption row in
-> `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` adopts it (VIS-4,
-> CC-SPEC-10). No such row exists. It is written from
+> **Adopted as version 1.0 by agent adoption A-443**
+> (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
+> open to the owner's veto. It is written from
 > [the rewrite proposal](../../proposal.md) and
 > [its design boundaries](../../design.md), under
 > `.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`.
 > It inherits no requirement, identifier or vocabulary from the archived
 > `polaris-generation` capability.
->
-> **This capability is not the intent surface that contract RFC 0007 calls
-> Polaris.** That surface is a projection over the shared kernel. This
-> capability shares the codename, reads nothing from the kernel and writes
-> nothing to it (NG-11, Q-3).
->
-> Reviewed once, at commit `09ec1444b`: verdict and repairs are in
-> `docs/reviews/syzygy-x0j4/PEX-SPEC-R1-DISPOSITION.md`.
 
 ## Purpose
 
