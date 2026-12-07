@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { encodeCanonicalJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { architectureFidelityClaims } from './architecture-map.js';
+import { readBoundedFile } from './check-record-read.js';
 import {
   FULL_REVIEW_CADENCE, computeClaimBlocks, computeInventoryEntries, fullReviewScope, isForcedFullRound, selectFidelityDelta,
   type ClaimBlockRecord, type FidelityPacketMode, type FidelityPacketReason, type FidelityReviewScope,
@@ -13,7 +14,7 @@ import { pillarRows } from './pillar-check.js';
 import { APPLICABILITY_UNRESOLVED } from './pillar-review.js';
 import { FIDELITY_PACKET_FORMAT, type PacketSpan } from './review-model.js';
 import {
-  assembleFidelityDeltaPacket, assembleFidelityFullPacket, fidelityCriteriaOf,
+  assembleFidelityDeltaPacket, assembleFidelityFullPacket, fidelityCriteriaOf, scopeCriterion,
   type FidelityPacketAssemblyInput,
 } from './review-packet.js';
 import { standingBySubject } from './review-verdict.js';
@@ -44,6 +45,8 @@ const RUN_DIR_RE = /^run-[0-9a-f]{32}$/u;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
 const DELIVERY_FILE_RE = /^(fidelity|design|newcomer)-session-([1-9][0-9]*)\.delivery-([1-9][0-9]*)\.json$/u;
 const CANONICAL_LIMITS = Object.freeze({ maxBytes: 16 * 1024 * 1024, maxNodes: 1_000_000, maxDepth: 64 });
+/** Maximum single-file read bound for replay inputs (matches `RUN_TREE_BOUNDS.log` / `CHECK_RECORD_LIMITS.maxBytes`). */
+const MAX_REPLAY_FILE_BYTES = 16 * 1024 * 1024;
 
 const DISPOSITIONS = ['unsupported', 'represented', 'justified-omission', 'unresolved', 'withheld'] as const;
 type KnownDisposition = (typeof DISPOSITIONS)[number];
@@ -310,18 +313,35 @@ interface ReadTracker {
   readonly listInputs: () => readonly InputDigest[];
 }
 
+/** Walk every intermediate directory component under `stateRoot` via `lstatSync` (rejecting symlinks, absolute paths, and
+ * empty/`.`/`..` segments) before returning the normalized relative path and joined leaf path. */
+function resolveNoSymlinkPath(stateRoot: string, relativeToRoot: string): { readonly fullPath: string; readonly normalized: string } | null {
+  if (relativeToRoot === '' || path.isAbsolute(relativeToRoot)) return null;
+  const segments = relativeToRoot.split(/[\\/]/u);
+  if (segments.length === 0 || segments.some((seg) => seg === '' || seg === '.' || seg === '..')) return null;
+  let cur = stateRoot;
+  for (let i = 0; i < segments.length - 1; i++) {
+    cur = path.join(cur, segments[i]!);
+    try {
+      const stat = fs.lstatSync(cur);
+      if (!stat.isDirectory()) return null;
+    } catch {
+      return null;
+    }
+  }
+  return { fullPath: path.join(cur, segments[segments.length - 1]!), normalized: segments.join('/') };
+}
+
 function createReadTracker(stateRoot: string): ReadTracker {
   const seen = new Map<string, InputDigest>();
   return {
     readBytes(relativeToRoot: string): Uint8Array | null {
-      const fullPath = path.join(stateRoot, relativeToRoot);
+      const resolved = resolveNoSymlinkPath(stateRoot, relativeToRoot);
+      if (resolved === null) return null;
       try {
-        const stat = fs.lstatSync(fullPath);
-        if (!stat.isFile()) return null;
-        const bytes = new Uint8Array(fs.readFileSync(fullPath));
-        const normalized = relativeToRoot.split(path.sep).join('/');
-        if (!seen.has(normalized)) {
-          seen.set(normalized, { name: normalized, sha256: sha256(bytes), bytes: bytes.byteLength });
+        const bytes = new Uint8Array(readBoundedFile(resolved.fullPath, MAX_REPLAY_FILE_BYTES, { followLink: false }));
+        if (!seen.has(resolved.normalized)) {
+          seen.set(resolved.normalized, { name: resolved.normalized, sha256: sha256(bytes), bytes: bytes.byteLength });
         }
         return bytes;
       } catch {
@@ -458,9 +478,18 @@ function parseStoredFidelityPacket(rawBytes: Uint8Array, expectedSha256: string)
   ) {
     return { ok: false, why: 'stored fidelity packet has malformed draft, inventory, spans, or screeningPolicy fields' };
   }
-  const criteria = Array.isArray(packet['criteria']) && packet['criteria'].every((c): c is string => typeof c === 'string')
+  const rawCriteria = Array.isArray(packet['criteria']) && packet['criteria'].every((c): c is string => typeof c === 'string')
     ? packet['criteria']
     : fidelityCriteriaOf(runId, draftDoc);
+  // Post-R5 full packets embed `reviewScope` and append `scopeCriterion(reviewScope)` to `criteria`; strip that trailing
+  // sentence here so re-assembly via `assembleFidelityFullPacket` / `assembleFidelityDeltaPacket` never double-appends it.
+  let criteria = rawCriteria;
+  if (Object.hasOwn(packet, 'reviewScope') && isRecord(packet['reviewScope']) && rawCriteria.length > 0) {
+    const existingExtra = scopeCriterion(packet['reviewScope'] as unknown as FidelityReviewScope);
+    if (existingExtra !== null && rawCriteria[rawCriteria.length - 1] === existingExtra) {
+      criteria = rawCriteria.slice(0, -1);
+    }
+  }
   return {
     ok: true,
     value: {
@@ -543,7 +572,7 @@ function replayCoverageForRun(runId: string, tracker: ReadTracker): CoverageRepl
   if (steps === null) return { state: 'unknown', runId, why: 'steps.jsonl could not be parsed as JSON lines' };
 
   const validatedNumbers = steps
-    .filter((s) => s['step'] === 'review-check' && s['kind'] === 'fidelity' && s['outcome'] === 'validated' && typeof s['number'] === 'number' && Number.isSafeInteger(s['number']))
+    .filter((s) => s['step'] === 'review-check' && s['kind'] === 'fidelity' && s['outcome'] === 'validated' && typeof s['number'] === 'number' && Number.isSafeInteger(s['number']) && s['number'] >= 0)
     .map((s) => s['number'] as number);
   if (validatedNumbers.length === 0) return { state: 'unknown', runId, why: 'no validated fidelity verdict recorded in steps.jsonl' };
 
@@ -556,6 +585,20 @@ function replayCoverageForRun(runId: string, tracker: ReadTracker): CoverageRepl
   const packetSha256 = verdict['packetSha256'];
   if (typeof packetSha256 !== 'string' || !SHA256_HEX_RE.test(packetSha256)) {
     return { state: 'unknown', runId, why: `reviews/${verdictName} does not carry a valid packetSha256` };
+  }
+  const verdictSha256 = sha256(verdictBytes);
+  const checkBytes = tracker.readBytes(path.join(runId, 'reviews', 'checks', verdictName));
+  if (checkBytes !== null) {
+    const check = decodeJson(checkBytes);
+    if (!isRecord(check) || check['outcome'] !== 'validated') {
+      return { state: 'unknown', runId, why: `reviews/checks/${verdictName} is malformed or does not confirm validated outcome` };
+    }
+    if (isRecord(check['verdict']) && typeof check['verdict']['sha256'] === 'string' && check['verdict']['sha256'] !== verdictSha256) {
+      return { state: 'unknown', runId, why: `reviews/${verdictName} digest does not match reviews/checks/${verdictName}` };
+    }
+    if (isRecord(check['packet']) && typeof check['packet']['sha256'] === 'string' && check['packet']['sha256'] !== packetSha256) {
+      return { state: 'unknown', runId, why: `reviews/${verdictName} packetSha256 does not match reviews/checks/${verdictName}` };
+    }
   }
   if (!Array.isArray(verdict['inventoryCoverage'])) {
     return { state: 'unknown', runId, why: `reviews/${verdictName} has no inventoryCoverage array` };
@@ -694,12 +737,19 @@ interface DeliveryDescriptor {
   readonly file: string;
 }
 
+function parseIsoMs(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 function listDeliveries(stateRoot: string, runId: string): readonly DeliveryDescriptor[] {
-  const revDir = path.join(stateRoot, runId, 'reviews');
+  const runDir = path.join(stateRoot, runId);
+  const revDir = path.join(runDir, 'reviews');
   let names: string[];
   try {
-    const stat = fs.lstatSync(revDir);
-    if (!stat.isDirectory()) return [];
+    if (!fs.lstatSync(runDir).isDirectory()) return [];
+    if (!fs.lstatSync(revDir).isDirectory()) return [];
     names = fs.readdirSync(revDir);
   } catch {
     return [];
@@ -722,24 +772,62 @@ interface StoredValidatedVerdict {
   readonly number: number;
   readonly verdictSha256: string;
   readonly packetSha256: string;
+  readonly sessionNumber: number | null;
   readonly verdict: Readonly<Record<string, unknown>>;
 }
 
-function loadValidatedVerdicts(
+interface StoredCheckedVerdict {
+  readonly number: number;
+  readonly outcome: 'validated' | 'refused';
+  readonly stepIndex: number;
+  readonly checkedAtMs: number | null;
+  readonly sessionNumber: number | null;
+  readonly packetSha256: string | null;
+  readonly validated: StoredValidatedVerdict | null;
+}
+
+function loadCheckedVerdicts(
   runId: string,
   kind: 'fidelity' | 'design' | 'newcomer',
   steps: readonly Readonly<Record<string, unknown>>[],
   tracker: ReadTracker,
-): readonly StoredValidatedVerdict[] {
-  const numbers = [
-    ...new Set(
-      steps
-        .filter((s) => s['step'] === 'review-check' && s['kind'] === kind && s['outcome'] === 'validated' && typeof s['number'] === 'number' && Number.isSafeInteger(s['number']))
-        .map((s) => s['number'] as number),
-    ),
-  ].sort((a, b) => a - b);
-  const out: StoredValidatedVerdict[] = [];
+): readonly StoredCheckedVerdict[] {
+  const byNumber = new Map<number, { readonly outcome: 'validated' | 'refused'; readonly stepIndex: number; readonly stepAtMs: number | null }>();
+  steps.forEach((s, stepIndex) => {
+    if (s['step'] !== 'review-check' || s['kind'] !== kind) return;
+    const outcome = s['outcome'];
+    if (outcome !== 'validated' && outcome !== 'refused') return;
+    const num = s['number'];
+    if (typeof num !== 'number' || !Number.isSafeInteger(num) || num < 0) return;
+    byNumber.set(num, { outcome, stepIndex, stepAtMs: parseIsoMs(s['at']) });
+  });
+  const numbers = [...byNumber.keys()].sort((a, b) => a - b);
+  const out: StoredCheckedVerdict[] = [];
   for (const number of numbers) {
+    const meta = byNumber.get(number)!;
+    const checkBytes = tracker.readBytes(path.join(runId, 'reviews', 'checks', `${kind}-verdict-${number}.json`));
+    const check = checkBytes === null ? undefined : decodeJson(checkBytes);
+    const checkRecord = isRecord(check) ? check : null;
+    const checkedAtMs = parseIsoMs(checkRecord?.['checkedAt']) ?? meta.stepAtMs;
+    const sessionObj = isRecord(checkRecord?.['session']) ? checkRecord['session'] : null;
+    const sessionRaw = sessionObj?.['number'];
+    const sessionNumber = typeof sessionRaw === 'number' && Number.isSafeInteger(sessionRaw) && sessionRaw >= 1 ? sessionRaw : null;
+    const checkPacketRaw = isRecord(checkRecord?.['packet']) ? checkRecord['packet']['sha256'] : undefined;
+    const checkPacketSha = typeof checkPacketRaw === 'string' && SHA256_HEX_RE.test(checkPacketRaw) ? checkPacketRaw : null;
+
+    if (meta.outcome === 'refused') {
+      out.push({
+        number,
+        outcome: 'refused',
+        stepIndex: meta.stepIndex,
+        checkedAtMs,
+        sessionNumber,
+        packetSha256: checkPacketSha,
+        validated: null,
+      });
+      continue;
+    }
+
     const verdictBytes = tracker.readBytes(path.join(runId, 'reviews', `${kind}-verdict-${number}.json`));
     if (verdictBytes === null) continue;
     const verdict = decodeJson(verdictBytes);
@@ -748,53 +836,192 @@ function loadValidatedVerdicts(
     if (typeof packetSha256 !== 'string' || !SHA256_HEX_RE.test(packetSha256)) continue;
     const verdictSha256 = sha256(verdictBytes);
     // Cross-check against reviews/checks/<kind>-verdict-<n>.json when present (fail closed on digest tampering).
-    const checkBytes = tracker.readBytes(path.join(runId, 'reviews', 'checks', `${kind}-verdict-${number}.json`));
-    if (checkBytes !== null) {
-      const check = decodeJson(checkBytes);
-      if (isRecord(check) && isRecord(check['verdict']) && typeof check['verdict']['sha256'] === 'string' && check['verdict']['sha256'] !== verdictSha256) {
+    if (checkRecord !== null) {
+      if (checkRecord['outcome'] !== 'validated') continue;
+      if (isRecord(checkRecord['verdict']) && typeof checkRecord['verdict']['sha256'] === 'string' && checkRecord['verdict']['sha256'] !== verdictSha256) {
         continue;
       }
-      if (isRecord(check) && isRecord(check['packet']) && typeof check['packet']['sha256'] === 'string' && check['packet']['sha256'] !== packetSha256) {
+      if (checkPacketSha !== null && checkPacketSha !== packetSha256) {
         continue;
       }
     }
-    out.push({ number, verdictSha256, packetSha256, verdict });
+    const validated: StoredValidatedVerdict = { number, verdictSha256, packetSha256, sessionNumber, verdict };
+    out.push({
+      number,
+      outcome: 'validated',
+      stepIndex: meta.stepIndex,
+      checkedAtMs,
+      sessionNumber,
+      packetSha256,
+      validated,
+    });
   }
   return out;
 }
 
+interface DeliveryQueueItem {
+  readonly session: number | null;
+  readonly deliveryRound: number | null;
+  readonly packetSha256: string | null;
+  readonly deliveredAtMs: number | null;
+  readonly stepIndex: number | null;
+  readonly why?: string;
+}
+
+interface DeliveryVerdictBinding {
+  /** Latest validated verdict produced for this delivery (feeds R5 S2 `history`). */
+  readonly latestValidated: StoredValidatedVerdict | null;
+  /** Standing validated verdict at the end of this delivery (null if refused or superseded by a later refusal; feeds R5 S1). */
+  readonly standingVerdict: StoredValidatedVerdict | null;
+}
+
+function findDeliveryStepIndices(
+  kind: 'fidelity' | 'design' | 'newcomer',
+  steps: readonly Readonly<Record<string, unknown>>[],
+): ReadonlyMap<string, number> {
+  const map = new Map<string, number>();
+  steps.forEach((s, idx) => {
+    if (s['step'] !== 'session-prompt' || s['kind'] !== kind || s['outcome'] !== 'delivered') return;
+    const session = s['session'];
+    const round = s['round'];
+    if (typeof session !== 'number' || typeof round !== 'number') return;
+    const key = `${session}/${round}`;
+    if (!map.has(key)) map.set(key, idx);
+  });
+  return map;
+}
+
+/** Chronologically bind checked verdicts to deliveries without ever looking ahead into a later delivery's verdicts.
+ * Uses `steps.jsonl` delivery-to-check ordering when present, then ISO timestamps (`deliveredAt` / `checkedAt`), and finally
+ * monotonic consumption that halts on a refusal whenever a subsequent retry delivery carries the same packet digest. */
+function bindVerdictsToDeliveries(
+  queue: readonly DeliveryQueueItem[],
+  checkedVerdicts: readonly StoredCheckedVerdict[],
+): readonly DeliveryVerdictBinding[] {
+  const consumed = new Set<number>();
+  const bindings: DeliveryVerdictBinding[] = [];
+  const sessionMatches = (itemSession: number | null, verdictSession: number | null): boolean =>
+    itemSession === null || verdictSession === null || itemSession === verdictSession;
+
+  for (let idx = 0; idx < queue.length; idx++) {
+    const item = queue[idx]!;
+    if (item.packetSha256 === null) {
+      bindings.push({ latestValidated: null, standingVerdict: null });
+      continue;
+    }
+    const window: StoredCheckedVerdict[] = [];
+
+    if (item.stepIndex !== null) {
+      let nextStepIndex: number | null = null;
+      for (let j = idx + 1; j < queue.length; j++) {
+        if (queue[j]!.stepIndex !== null) { nextStepIndex = queue[j]!.stepIndex; break; }
+      }
+      for (const v of checkedVerdicts) {
+        if (consumed.has(v.number)) continue;
+        if (v.stepIndex <= item.stepIndex) continue;
+        if (nextStepIndex !== null && v.stepIndex >= nextStepIndex) continue;
+        if (!sessionMatches(item.session, v.sessionNumber)) continue;
+        consumed.add(v.number);
+        window.push(v);
+      }
+    } else if (item.deliveredAtMs !== null && checkedVerdicts.some((v) => !consumed.has(v.number) && v.checkedAtMs !== null)) {
+      let nextDeliveredAtMs: number | null = null;
+      for (let j = idx + 1; j < queue.length; j++) {
+        if (queue[j]!.deliveredAtMs !== null) { nextDeliveredAtMs = queue[j]!.deliveredAtMs; break; }
+      }
+      for (const v of checkedVerdicts) {
+        if (consumed.has(v.number)) continue;
+        if (v.checkedAtMs === null || v.checkedAtMs < item.deliveredAtMs) continue;
+        if (nextDeliveredAtMs !== null && v.checkedAtMs >= nextDeliveredAtMs) continue;
+        if (!sessionMatches(item.session, v.sessionNumber)) continue;
+        consumed.add(v.number);
+        window.push(v);
+      }
+    } else {
+      const next = queue[idx + 1];
+      const nextIsSamePacketRetry = next !== undefined
+        && next.packetSha256 === item.packetSha256
+        && sessionMatches(item.session, next.session);
+      for (const v of checkedVerdicts) {
+        if (consumed.has(v.number)) continue;
+        if (!sessionMatches(item.session, v.sessionNumber)) continue;
+        if (v.packetSha256 !== null && v.packetSha256 !== item.packetSha256) break;
+        consumed.add(v.number);
+        window.push(v);
+        if (v.outcome === 'validated') break;
+        if (v.outcome === 'refused' && nextIsSamePacketRetry) break;
+      }
+    }
+
+    const matchingValidated = window.filter((v) => v.validated !== null && v.packetSha256 === item.packetSha256);
+    const latestValidated = matchingValidated.length === 0 ? null : matchingValidated[matchingValidated.length - 1]!.validated;
+    const lastChecked = window.length === 0 ? null : window[window.length - 1]!;
+    const standingVerdict = lastChecked !== null && lastChecked.validated !== null && lastChecked.packetSha256 === item.packetSha256
+      ? lastChecked.validated
+      : null;
+    bindings.push({ latestValidated, standingVerdict });
+  }
+  return bindings;
+}
+
 function summarizeAuxiliaryDeliveries(
   runId: string,
+  kind: 'design' | 'newcomer',
   deliveries: readonly DeliveryDescriptor[],
-  validated: readonly StoredValidatedVerdict[],
+  checkedVerdicts: readonly StoredCheckedVerdict[],
+  steps: readonly Readonly<Record<string, unknown>>[],
   tracker: ReadTracker,
 ): AuxiliaryKindStopSummary {
-  const validatedByPacket = new Map<string, StoredValidatedVerdict>();
-  for (const v of validated) validatedByPacket.set(v.packetSha256, v);
-  let laterDeliveries = 0;
-  let unchangedPacketStops = 0;
-  let sameAsPreviousDelivery = 0;
-  let unknownDeliveries = 0;
-  let prevDeliveryPacket: string | null = null;
-  let latestStandingPacket: string | null = null;
-  deliveries.forEach((del, idx) => {
+  const stepBySessionRound = findDeliveryStepIndices(kind, steps);
+  const queue: DeliveryQueueItem[] = deliveries.map((del) => {
     const raw = tracker.readBytes(path.join(runId, 'reviews', del.file));
     const parsed = raw === null ? undefined : decodeJson(raw);
     const psha = isRecord(parsed) && typeof parsed['packetSha256'] === 'string' && SHA256_HEX_RE.test(parsed['packetSha256'])
       ? parsed['packetSha256']
       : null;
+    return {
+      session: del.session,
+      deliveryRound: del.round,
+      packetSha256: psha,
+      deliveredAtMs: isRecord(parsed) ? parseIsoMs(parsed['deliveredAt']) : null,
+      stepIndex: stepBySessionRound.get(`${del.session}/${del.round}`) ?? null,
+    };
+  });
+  const bindings = bindVerdictsToDeliveries(queue, checkedVerdicts);
+
+  let laterDeliveries = 0;
+  let unchangedPacketStops = 0;
+  let sameAsPreviousDelivery = 0;
+  let unknownDeliveries = 0;
+  let prevDeliveryPacket: string | null = null;
+  let prevDeliverySession: number | null = null;
+  let latestStanding: StoredValidatedVerdict | null = null;
+  queue.forEach((item, idx) => {
+    const psha = item.packetSha256;
     if (psha === null) {
       unknownDeliveries += 1;
       prevDeliveryPacket = null;
+      prevDeliverySession = null;
+      latestStanding = null;
       return;
     }
+    let stopped = false;
     if (idx > 0) {
       laterDeliveries += 1;
-      if (psha === prevDeliveryPacket) sameAsPreviousDelivery += 1;
-      if (psha === prevDeliveryPacket && latestStandingPacket === psha) unchangedPacketStops += 1;
+      const samePacket = psha === prevDeliveryPacket;
+      if (samePacket) sameAsPreviousDelivery += 1;
+      const sameSession = item.session === prevDeliverySession
+        && (latestStanding === null || latestStanding.sessionNumber === null || item.session === null || latestStanding.sessionNumber === item.session);
+      if (samePacket && sameSession && latestStanding !== null && latestStanding.packetSha256 === psha) {
+        unchangedPacketStops += 1;
+        stopped = true;
+      }
     }
     prevDeliveryPacket = psha;
-    latestStandingPacket = validatedByPacket.has(psha) ? psha : null;
+    prevDeliverySession = item.session;
+    if (!stopped) {
+      latestStanding = bindings[idx]!.standingVerdict;
+    }
   });
   return { deliveries: deliveries.length, laterDeliveries, unchangedPacketStops, sameAsPreviousDelivery, unknownDeliveries };
 }
@@ -876,12 +1103,13 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
   const designDeliveries = allDeliveries.filter((d) => d.kind === 'design');
   const newcomerDeliveries = allDeliveries.filter((d) => d.kind === 'newcomer');
 
-  const validatedFidelity = loadValidatedVerdicts(runId, 'fidelity', steps, tracker);
-  const validatedDesign = loadValidatedVerdicts(runId, 'design', steps, tracker);
-  const validatedNewcomer = loadValidatedVerdicts(runId, 'newcomer', steps, tracker);
+  const checkedFidelity = loadCheckedVerdicts(runId, 'fidelity', steps, tracker);
+  const checkedDesign = loadCheckedVerdicts(runId, 'design', steps, tracker);
+  const checkedNewcomer = loadCheckedVerdicts(runId, 'newcomer', steps, tracker);
+  const validatedFidelity = checkedFidelity.flatMap((v) => (v.validated === null ? [] : [v.validated]));
 
-  const designSummary = summarizeAuxiliaryDeliveries(runId, designDeliveries, validatedDesign, tracker);
-  const newcomerSummary = summarizeAuxiliaryDeliveries(runId, newcomerDeliveries, validatedNewcomer, tracker);
+  const designSummary = summarizeAuxiliaryDeliveries(runId, 'design', designDeliveries, checkedDesign, steps, tracker);
+  const newcomerSummary = summarizeAuxiliaryDeliveries(runId, 'newcomer', newcomerDeliveries, checkedNewcomer, steps, tracker);
 
   if (fidelityDeliveries.length === 0 && validatedFidelity.length === 0) {
     return { state: 'unknown', runId, why: 'no fidelity deliveries or validated fidelity verdicts recorded' };
@@ -889,7 +1117,8 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
 
   // Build chronological delivery queue: delivery records when present, else validated verdicts in verdict-number order.
   const sequenceBasis: 'deliveries' | 'validated-verdicts' = fidelityDeliveries.length > 0 ? 'deliveries' : 'validated-verdicts';
-  const queue: { readonly session: number | null; readonly deliveryRound: number | null; readonly packetSha256: string | null; readonly why?: string }[] = [];
+  const stepBySessionRound = findDeliveryStepIndices('fidelity', steps);
+  const queue: DeliveryQueueItem[] = [];
   if (sequenceBasis === 'deliveries') {
     for (const del of fidelityDeliveries) {
       const raw = tracker.readBytes(path.join(runId, 'reviews', del.file));
@@ -901,33 +1130,32 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
         session: del.session,
         deliveryRound: del.round,
         packetSha256: psha,
+        deliveredAtMs: isRecord(parsed) ? parseIsoMs(parsed['deliveredAt']) : null,
+        stepIndex: stepBySessionRound.get(`${del.session}/${del.round}`) ?? null,
         ...(psha === null ? { why: `delivery record reviews/${del.file} is unreadable or missing packetSha256` } : {}),
       });
     }
   } else {
     for (const v of validatedFidelity) {
-      queue.push({ session: null, deliveryRound: null, packetSha256: v.packetSha256 });
+      queue.push({ session: v.sessionNumber, deliveryRound: null, packetSha256: v.packetSha256, deliveredAtMs: null, stepIndex: null });
     }
   }
 
-  // Map packetSha256 -> validated verdicts (sorted ascending by verdict number).
-  const validatedByPacket = new Map<string, StoredValidatedVerdict[]>();
-  for (const v of validatedFidelity) {
-    const bucket = validatedByPacket.get(v.packetSha256) ?? [];
-    bucket.push(v);
-    validatedByPacket.set(v.packetSha256, bucket);
-  }
+  // Chronologically bind checked verdicts to each delivery (never looking ahead past a subsequent delivery).
+  const verdictBindings = bindVerdictsToDeliveries(queue, checkedFidelity);
 
   const rounds: DeltaReplayRound[] = [];
   const pairOrder: string[] = [];
   const historyByPair = new Map<string, PriorValidatedVerdict>();
   const subjectByPair = new Map<string, PreparedStoredSubject>();
   let prevDeliveryPacketSha256: string | null = null;
+  let prevDeliverySession: number | null = null;
   let latestStandingVerdict: StoredValidatedVerdict | null = null;
   let priorCorrupted = false;
 
   for (let idx = 0; idx < queue.length; idx++) {
     const item = queue[idx]!;
+    const binding = verdictBindings[idx]!;
     const deliveryIndex = idx + 1;
     if (item.packetSha256 === null) {
       rounds.push({
@@ -939,6 +1167,8 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
         why: item.why ?? 'missing packetSha256',
       });
       prevDeliveryPacketSha256 = null;
+      prevDeliverySession = null;
+      latestStandingVerdict = null;
       continue;
     }
     const packetSha256 = item.packetSha256;
@@ -952,8 +1182,10 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
         packetSha256,
         why: `fidelity packet for ${packetSha256.slice(0, 12)} is absent or unreadable`,
       });
-      if (validatedByPacket.has(packetSha256)) priorCorrupted = true;
+      if (binding.latestValidated !== null) priorCorrupted = true;
       prevDeliveryPacketSha256 = packetSha256;
+      prevDeliverySession = item.session;
+      latestStandingVerdict = null;
       continue;
     }
     const parsedPacket = parseStoredFidelityPacket(rawPacketBytes, packetSha256);
@@ -966,8 +1198,10 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
         packetSha256,
         why: parsedPacket.why,
       });
-      if (validatedByPacket.has(packetSha256)) priorCorrupted = true;
+      if (binding.latestValidated !== null) priorCorrupted = true;
       prevDeliveryPacketSha256 = packetSha256;
+      prevDeliverySession = item.session;
+      latestStandingVerdict = null;
       continue;
     }
     const p = parsedPacket.value;
@@ -982,7 +1216,9 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
     const baseSubject = basePairKey === null ? undefined : subjectByPair.get(basePairKey);
 
     const sameAsPreviousDelivery = deliveryIndex > 1 && prevDeliveryPacketSha256 === packetSha256;
-    const unchangedPacketStop = sameAsPreviousDelivery && latestStandingVerdict !== null && latestStandingVerdict.packetSha256 === packetSha256;
+    const sameSession = item.session === prevDeliverySession
+      && (latestStandingVerdict === null || latestStandingVerdict.sessionNumber === null || item.session === null || latestStandingVerdict.sessionNumber === item.session);
+    const unchangedPacketStop = sameAsPreviousDelivery && sameSession && latestStandingVerdict !== null && latestStandingVerdict.packetSha256 === packetSha256;
 
     // Exact decision tree matching `buildFidelityPacket` in packages/polaris-dossier/src/review-packet.ts.
     let reviewScope: FidelityReviewScope;
@@ -1113,8 +1349,7 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
       for (const e of reviewScope.openInventoryEntries) entryReasons[e.reason] += 1;
     }
 
-    const matchedVerdicts: readonly StoredValidatedVerdict[] = validatedByPacket.get(packetSha256) ?? [];
-    const latestMatched: StoredValidatedVerdict | null = matchedVerdicts.length === 0 ? null : matchedVerdicts[matchedVerdicts.length - 1]!;
+    const latestMatched: StoredValidatedVerdict | null = binding.latestValidated;
 
     rounds.push({
       state: 'replayed',
@@ -1164,8 +1399,8 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
     });
 
     prevDeliveryPacketSha256 = packetSha256;
+    prevDeliverySession = item.session;
     if (latestMatched !== null) {
-      latestStandingVerdict = latestMatched;
       if (!historyByPair.has(pairKey)) pairOrder.push(pairKey);
       const historyRound = pairOrder.indexOf(pairKey) + 1;
       historyByPair.set(pairKey, {
@@ -1178,8 +1413,9 @@ function replayDeltaForRun(stateRoot: string, runId: string, tracker: ReadTracke
         verdict: latestMatched.verdict,
       });
       subjectByPair.set(pairKey, currentSubject);
-    } else {
-      latestStandingVerdict = null;
+    }
+    if (!unchangedPacketStop) {
+      latestStandingVerdict = binding.standingVerdict;
     }
   }
 

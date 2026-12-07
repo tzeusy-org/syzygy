@@ -101,7 +101,7 @@ const record = {
 if (checkMode) {
   const stored = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
   const diffs = [];
-  for (const key of ['format', 'bead', 'label', 'coverageRule', 'fullReviewCadence', 'c_r4_replay', 'd_r5_replay', 'inputs']) {
+  for (const key of ['format', 'bead', 'label', 'modules', 'coverageRule', 'fullReviewCadence', 'c_r4_replay', 'd_r5_replay', 'inputs']) {
     if (JSON.stringify(stored[key]) !== JSON.stringify(record[key])) {
       diffs.push(`mismatch in ${key}`);
     }

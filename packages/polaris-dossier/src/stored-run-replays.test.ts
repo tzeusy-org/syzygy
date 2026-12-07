@@ -631,4 +631,347 @@ describe('stored-run-replays (syzygy-5dhm.128, R27 S2)', () => {
     // Missing pinned run fails closed.
     expect(() => runStoredRunReplays(stateRoot, { pinnedRunIds: [RUN_B] })).toThrow(/pinned run\(s\) absent/u);
   });
+
+  it('rejects symlinked intermediate directories (reviews/ and fidelity-packet-<sha>/) and never records or reads their targets', () => {
+    const stateRoot = tempDir('stored-run-replays-symlinks-');
+    const agentsDir = path.join(stateRoot, `${RUN_A}.agents`);
+    const inv1 = makeInventory([{ id: 'e-1', path: 'src/core.c', start: 10, end: 15 }]);
+    const d1 = makeDraft({});
+    // Plant valid-looking packet & verdict inside `.agents` so any symlink traversal would succeed if unguarded.
+    const pkt = writeV1Packet(agentsDir, RUN_A, 1, 1, d1, inv1);
+    writeVerdict(agentsDir, 0, pkt.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    writeDelivery(agentsDir, 'fidelity', 1, 1, pkt.packetSha256);
+
+    // Run 1: `reviews` itself is a symlink to `../run-a.agents/reviews`
+    const run1Dir = path.join(stateRoot, RUN_A);
+    fs.mkdirSync(run1Dir, { recursive: true });
+    fs.symlinkSync(path.join(agentsDir, 'reviews'), path.join(run1Dir, 'reviews'));
+    fs.writeFileSync(
+      path.join(run1Dir, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+
+    // Run 2: real `reviews/` directory, but `reviews/fidelity-packet-<sha>` is a symlink into `.agents`
+    const run2Dir = path.join(stateRoot, RUN_B);
+    writeVerdict(run2Dir, 0, pkt.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    writeDelivery(run2Dir, 'fidelity', 1, 1, pkt.packetSha256);
+    fs.symlinkSync(
+      path.join(agentsDir, 'reviews', `fidelity-packet-${pkt.packetSha256}`),
+      path.join(run2Dir, 'reviews', `fidelity-packet-${pkt.packetSha256}`),
+    );
+    fs.writeFileSync(
+      path.join(run2Dir, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+
+    const result = runStoredRunReplays(stateRoot);
+    const c1 = result.c_r4_replay.runs.find((r) => r.runId === RUN_A)!;
+    const c2 = result.c_r4_replay.runs.find((r) => r.runId === RUN_B)!;
+    expect(c1.state).toBe('unknown');
+    expect(c2.state).toBe('unknown');
+
+    const d1Run = result.d_r5_replay.runs.find((r) => r.runId === RUN_A)!;
+    expect(d1Run.state).toBe('unknown');
+    const d2Run = result.d_r5_replay.runs.find((r) => r.runId === RUN_B)!;
+    expect(d2Run.state).toBe('replayed');
+    if (d2Run.state !== 'replayed') throw new Error('unreachable');
+    expect(d2Run.unknownDeliveries).toBe(1);
+    expect(d2Run.replayedDeliveries).toBe(0);
+    expect(d2Run.rounds[0]?.state).toBe('unknown');
+
+    // Neither packet.json nor any file under symlinked reviews/ entered inputs.
+    expect(result.inputs.some((i) => i.name.includes('packet.json'))).toBe(false);
+    expect(result.inputs.some((i) => i.name.startsWith(`${RUN_A}/reviews/`))).toBe(false);
+    expect(result.inputs.some((i) => i.name.includes('.agents'))).toBe(false);
+  });
+
+  it('does not look ahead to future validated verdicts on retry-after-refusal (P1 refused -> P1 validated) and refuses unchangedPacketStop across session changes', () => {
+    const stateRoot = tempDir('stored-run-replays-chronology-');
+    const inv1 = makeInventory([{ id: 'e-1', path: 'src/core.c', start: 10, end: 15 }]);
+    const d1 = makeDraft({});
+
+    // --- RUN_A: retry-after-refusal WITH steps.jsonl session-prompt + timestamps (P1 refused -> P1 validated) ---
+    const runADir = path.join(stateRoot, RUN_A);
+    const pktA = writeV1Packet(runADir, RUN_A, 1, 1, d1, inv1);
+    writeJson(path.join(runADir, 'reviews', 'fidelity-session-1.delivery-1.json'), {
+      kind: 'fidelity', session: 1, round: 1, packetSha256: pktA.packetSha256, deliveredAt: '2026-12-01T10:00:00.000Z',
+    });
+    writeJson(path.join(runADir, 'reviews', 'checks', 'fidelity-verdict-0.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'fidelity', number: 0, outcome: 'refused',
+      checkedAt: '2026-12-01T10:05:00.000Z', session: { number: 1 }, packet: { sha256: pktA.packetSha256 },
+    });
+    writeJson(path.join(runADir, 'reviews', 'fidelity-session-1.delivery-2.json'), {
+      kind: 'fidelity', session: 1, round: 2, packetSha256: pktA.packetSha256, deliveredAt: '2026-12-01T10:10:00.000Z',
+    });
+    const v1Sha = writeVerdict(runADir, 1, pktA.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    writeJson(path.join(runADir, 'reviews', 'checks', 'fidelity-verdict-1.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'fidelity', number: 1, outcome: 'validated',
+      checkedAt: '2026-12-01T10:15:00.000Z', session: { number: 1 },
+      packet: { sha256: pktA.packetSha256 }, verdict: { sha256: v1Sha },
+    });
+    fs.writeFileSync(
+      path.join(runADir, 'steps.jsonl'),
+      [
+        { step: 'session-prompt', kind: 'fidelity', outcome: 'delivered', session: 1, round: 1, at: '2026-12-01T10:00:00.000Z' },
+        { step: 'review-check', kind: 'fidelity', number: 0, outcome: 'refused', at: '2026-12-01T10:05:00.000Z' },
+        { step: 'session-prompt', kind: 'fidelity', outcome: 'delivered', session: 1, round: 2, at: '2026-12-01T10:10:00.000Z' },
+        { step: 'review-check', kind: 'fidelity', number: 1, outcome: 'validated', at: '2026-12-01T10:15:00.000Z' },
+      ].map((row) => JSON.stringify(row)).join('\n') + '\n',
+      'utf8',
+    );
+
+    // --- RUN_B: retry-after-refusal WITHOUT timestamps or session-prompt rows (tests monotonic fallback) ---
+    const runBDir = path.join(stateRoot, RUN_B);
+    const pktB = writeV1Packet(runBDir, RUN_B, 1, 1, d1, inv1);
+    writeDelivery(runBDir, 'fidelity', 1, 1, pktB.packetSha256);
+    writeDelivery(runBDir, 'fidelity', 1, 2, pktB.packetSha256);
+    writeJson(path.join(runBDir, 'reviews', 'checks', 'fidelity-verdict-0.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'fidelity', number: 0, outcome: 'refused',
+      packet: { sha256: pktB.packetSha256 },
+    });
+    writeVerdict(runBDir, 1, pktB.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    fs.writeFileSync(
+      path.join(runBDir, 'steps.jsonl'),
+      [
+        { step: 'review-check', kind: 'fidelity', number: 0, outcome: 'refused' },
+        { step: 'review-check', kind: 'fidelity', number: 1, outcome: 'validated' },
+      ].map((row) => JSON.stringify(row)).join('\n') + '\n',
+      'utf8',
+    );
+
+    // --- RUN_UNKNOWN_EMPTY reused as cross-session repeated delivery (session 1 -> session 2, same P1!) ---
+    const runCrossDir = path.join(stateRoot, RUN_UNKNOWN_EMPTY);
+    const pktC = writeV1Packet(runCrossDir, RUN_UNKNOWN_EMPTY, 1, 1, d1, inv1);
+    writeJson(path.join(runCrossDir, 'reviews', 'fidelity-session-1.delivery-1.json'), {
+      kind: 'fidelity', session: 1, round: 1, packetSha256: pktC.packetSha256, deliveredAt: '2026-12-01T11:00:00.000Z',
+    });
+    const vc0Sha = writeVerdict(runCrossDir, 0, pktC.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    writeJson(path.join(runCrossDir, 'reviews', 'checks', 'fidelity-verdict-0.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'fidelity', number: 0, outcome: 'validated',
+      checkedAt: '2026-12-01T11:05:00.000Z', session: { number: 1 },
+      packet: { sha256: pktC.packetSha256 }, verdict: { sha256: vc0Sha },
+    });
+    writeJson(path.join(runCrossDir, 'reviews', 'fidelity-session-2.delivery-1.json'), {
+      kind: 'fidelity', session: 2, round: 1, packetSha256: pktC.packetSha256, deliveredAt: '2026-12-01T11:10:00.000Z',
+    });
+    // Also cross-session design deliveries
+    const desSha = 'f'.repeat(64);
+    writeJson(path.join(runCrossDir, 'reviews', 'design-session-1.delivery-1.json'), {
+      kind: 'design', session: 1, round: 1, packetSha256: desSha, deliveredAt: '2026-12-01T11:20:00.000Z',
+    });
+    const desV0 = writeJson(path.join(runCrossDir, 'reviews', 'design-verdict-0.json'), { packetSha256: desSha, readiness: 'ready' });
+    writeJson(path.join(runCrossDir, 'reviews', 'checks', 'design-verdict-0.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'design', number: 0, outcome: 'validated',
+      checkedAt: '2026-12-01T11:25:00.000Z', session: { number: 1 },
+      packet: { sha256: desSha }, verdict: { sha256: desV0.sha256 },
+    });
+    writeJson(path.join(runCrossDir, 'reviews', 'design-session-2.delivery-1.json'), {
+      kind: 'design', session: 2, round: 1, packetSha256: desSha, deliveredAt: '2026-12-01T11:30:00.000Z',
+    });
+    fs.writeFileSync(
+      path.join(runCrossDir, 'steps.jsonl'),
+      [
+        { step: 'session-prompt', kind: 'fidelity', outcome: 'delivered', session: 1, round: 1, at: '2026-12-01T11:00:00.000Z' },
+        { step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated', at: '2026-12-01T11:05:00.000Z' },
+        { step: 'session-prompt', kind: 'fidelity', outcome: 'delivered', session: 2, round: 1, at: '2026-12-01T11:10:00.000Z' },
+        { step: 'session-prompt', kind: 'design', outcome: 'delivered', session: 1, round: 1, at: '2026-12-01T11:20:00.000Z' },
+        { step: 'review-check', kind: 'design', number: 0, outcome: 'validated', at: '2026-12-01T11:25:00.000Z' },
+        { step: 'session-prompt', kind: 'design', outcome: 'delivered', session: 2, round: 1, at: '2026-12-01T11:30:00.000Z' },
+      ].map((row) => JSON.stringify(row)).join('\n') + '\n',
+      'utf8',
+    );
+
+    const result = runStoredRunReplays(stateRoot);
+
+    for (const runId of [RUN_A, RUN_B]) {
+      const dRun = result.d_r5_replay.runs.find((r) => r.runId === runId)!;
+      expect(dRun.state).toBe('replayed');
+      if (dRun.state !== 'replayed') throw new Error('unreachable');
+      expect(dRun.unchangedPacketStops).toBe(0);
+      const [first, second] = dRun.rounds;
+      expect(first?.state === 'replayed' && first.verdictOutcome === 'refused-or-none').toBe(true);
+      expect(second?.state === 'replayed' && second.unchangedPacketStop === false && second.verdictOutcome === 'validated' && second.validatedVerdictNumber === 1).toBe(true);
+    }
+
+    const dCross = result.d_r5_replay.runs.find((r) => r.runId === RUN_UNKNOWN_EMPTY)!;
+    expect(dCross.state).toBe('replayed');
+    if (dCross.state !== 'replayed') throw new Error('unreachable');
+    expect(dCross.unchangedPacketStops).toBe(0);
+    expect(dCross.rounds[1]?.state === 'replayed' && dCross.rounds[1].sameAsPreviousDelivery === true && dCross.rounds[1].unchangedPacketStop === false).toBe(true);
+    expect(dCross.design.sameAsPreviousDelivery).toBe(1);
+    expect(dCross.design.unchangedPacketStops).toBe(0);
+  });
+
+  it('cross-checks verdict digests in replayCoverageForRun, ignores negative verdict numbers, and avoids double-appending scopeCriterion on post-R5 full packets', () => {
+    const stateRoot = tempDir('stored-run-replays-polish-');
+    const inv1 = makeInventory([{ id: 'e-1', path: 'src/core.c', start: 10, end: 15 }]);
+    const d1 = makeDraft({});
+
+    // RUN_A: tampered reviews/checks/fidelity-verdict-0.json digest -> Replay (c) fails closed to Unknown.
+    const runADir = path.join(stateRoot, RUN_A);
+    const pktA = writeV1Packet(runADir, RUN_A, 1, 1, d1, inv1);
+    writeVerdict(runADir, 0, pktA.packetSha256, {
+      blockSupport: [],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+    });
+    writeJson(path.join(runADir, 'reviews', 'checks', 'fidelity-verdict-0.json'), {
+      format: 'polaris-dossier-review-check/1', kind: 'fidelity', number: 0, outcome: 'validated',
+      packet: { sha256: pktA.packetSha256 }, verdict: { sha256: '0'.repeat(64) },
+    });
+    fs.writeFileSync(
+      path.join(runADir, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+
+    // RUN_B: negative verdict number only -> Unknown.
+    const runBDir = path.join(stateRoot, RUN_B);
+    fs.mkdirSync(runBDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(runBDir, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: -1, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+
+    // RUN_UNKNOWN_EMPTY: post-R5 full v1 packet carrying `reviewScope` + appended `scopeCriterion` does not double-append it.
+    const runPostDir = path.join(stateRoot, RUN_UNKNOWN_EMPTY);
+    const pkt1 = writeV1Packet(runPostDir, RUN_UNKNOWN_EMPTY, 1, 1, d1, inv1);
+    writeVerdict(runPostDir, 0, pkt1.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    const baseCriteria = fidelityCriteriaOf(RUN_UNKNOWN_EMPTY, d1);
+    const extraLine = 'Full fidelity re-review (round 2, inventory revised): judge every claim block and every inventory entry afresh from this full packet; carried rows are not permitted on a full review.';
+    const postR5PacketObj: Record<string, unknown> = {
+      format: FIDELITY_PACKET_FORMAT,
+      kind: 'fidelity',
+      runId: RUN_UNKNOWN_EMPTY,
+      pinnedRevision: PIN,
+      reviewScope: {
+        mode: 'full',
+        round: 2,
+        reason: 'inventory-changed',
+        baseVerdict: null,
+        reviewBlocks: [],
+        carriedBlocks: [],
+        openInventoryEntries: [],
+        carriedInventoryEntries: [],
+        previousOpenFindings: [],
+      },
+      draft: { revision: 2, sha256: sha256(JSON.stringify(d1)), omitted: ['discovery'], document: d1 },
+      inventory: {
+        revision: 2,
+        sha256: sha256(JSON.stringify(inv1)),
+        coverage: { declaredBy: 'the inventory session', label: 'Inferred', basis: 'fixture' },
+        document: inv1,
+      },
+      spans: pkt1.spans,
+      screeningPolicy: POLICY,
+      criteria: [...baseCriteria, extraLine],
+      verdictSchema: { type: 'object' },
+    };
+    const postR5Bytes = `${JSON.stringify(postR5PacketObj, null, 2)}\n`;
+    const postR5Sha = sha256(postR5Bytes);
+    const postR5Path = path.join(runPostDir, 'reviews', `fidelity-packet-${postR5Sha}`, 'packet.json');
+    fs.mkdirSync(path.dirname(postR5Path), { recursive: true });
+    fs.writeFileSync(postR5Path, postR5Bytes, 'utf8');
+    writeDelivery(runPostDir, 'fidelity', 1, 1, pkt1.packetSha256);
+    writeDelivery(runPostDir, 'fidelity', 1, 2, postR5Sha);
+    fs.writeFileSync(
+      path.join(runPostDir, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+
+    const result = runStoredRunReplays(stateRoot);
+    const cA = result.c_r4_replay.runs.find((r) => r.runId === RUN_A)!;
+    expect(cA.state).toBe('unknown');
+    if (cA.state === 'unknown') expect(cA.why).toMatch(/digest does not match/u);
+    const cB = result.c_r4_replay.runs.find((r) => r.runId === RUN_B)!;
+    expect(cB.state).toBe('unknown');
+
+    // Verify that `rebuiltFullFile` for post-R5 round 2 matches replaying a clean v1 round 2 without duplicating `extraLine`.
+    const dPost = result.d_r5_replay.runs.find((r) => r.runId === RUN_UNKNOWN_EMPTY)!;
+    expect(dPost.state).toBe('replayed');
+    if (dPost.state !== 'replayed') throw new Error('unreachable');
+    const cleanR2Dir = tempDir('stored-run-replays-clean-r2-');
+    const cleanRun = path.join(cleanR2Dir, RUN_UNKNOWN_EMPTY);
+    const cleanPkt1 = writeV1Packet(cleanRun, RUN_UNKNOWN_EMPTY, 1, 1, d1, inv1);
+    const cleanPkt2 = writeV1Packet(cleanRun, RUN_UNKNOWN_EMPTY, 2, 2, d1, inv1);
+    writeVerdict(cleanRun, 0, cleanPkt1.packetSha256, {
+      blockSupport: [
+        { blockId: 'intro', verdict: 'supported' },
+        { blockId: 'p1', verdict: 'supported' },
+        { blockId: 'p2', verdict: 'supported' },
+      ],
+      inventoryCoverage: [{ entryId: 'e-1', disposition: 'represented', blockIds: ['p1'] }],
+      inventoryAccuracy: [{ entryId: 'e-1', accuracy: 'accurate' }],
+      readiness: 'ready',
+    });
+    writeDelivery(cleanRun, 'fidelity', 1, 1, cleanPkt1.packetSha256);
+    writeDelivery(cleanRun, 'fidelity', 1, 2, cleanPkt2.packetSha256);
+    fs.writeFileSync(
+      path.join(cleanRun, 'steps.jsonl'),
+      `${JSON.stringify({ step: 'review-check', kind: 'fidelity', number: 0, outcome: 'validated' })}\n`,
+      'utf8',
+    );
+    const cleanRes = runStoredRunReplays(cleanR2Dir);
+    const cleanD = cleanRes.d_r5_replay.runs[0]!;
+    expect(cleanD.state === 'replayed' && dPost.rounds[1]?.state === 'replayed' && cleanD.rounds[1]?.state === 'replayed'
+      && dPost.rounds[1].bytes.rebuiltFullFile === cleanD.rounds[1].bytes.rebuiltFullFile).toBe(true);
+  });
 });
