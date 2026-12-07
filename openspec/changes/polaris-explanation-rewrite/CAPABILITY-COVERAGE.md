@@ -4,8 +4,10 @@
 > an agent adoption row adopts that specification (VIS-4, CC-SPEC-10).
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-33. Each is in
-> exactly one of three sets. The table is the author's; CC-SPEC-11 has it
-> confirmed by the specification's fresh-reader review, which has not run.
+> exactly one of three sets. Review R1 confirmed the table at commit
+> `09ec1444b` as the party other than the author
+> (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, line 41); rows O-5, O-18,
+> O-19, O-21 and O-33 changed after it, in answer to its findings.
 
 `python3 scripts/check_polaris_explanation_spec.py` checks that every
 obligation in the specification's scope table has exactly one row here,
@@ -18,7 +20,7 @@ named by at least one row. It prints the three set sizes.
 | O-2 | Record admitted and excluded source; show exclusions with counts | covered | PEX-REQ-001 |
 | O-3 | Screen everything sent, kept or rendered, fail closed | covered | PEX-REQ-002 |
 | O-4 | Send only to a declared provider; record each send | covered | PEX-REQ-003 |
-| O-5 | Disclose the author session's unscreened read | covered | PEX-REQ-004 |
+| O-5 | Disclose an author session's unscreened read, wherever one occurs | covered | PEX-REQ-004 |
 | O-6 | Never execute the subject's code | covered | PEX-REQ-005 |
 | O-7 | Never write into the subject repository | covered | PEX-REQ-005 |
 | O-8 | Publish only inert static content; refuse the rest visibly | covered | PEX-REQ-010 |
@@ -31,10 +33,10 @@ named by at least one row. It prints the three set sizes.
 | O-15 | A failed reference is shown as failed, at the claim | covered | PEX-REQ-022 |
 | O-16 | A resolving reference is never presented as proof | covered | PEX-REQ-022 |
 | O-17 | The opening states the supported purpose, or says none is declared | covered | PEX-REQ-030 |
-| O-18 | One representative journey | covered | PEX-REQ-031 |
-| O-19 | A figure for each required relationship; unsupported edges left out, with the gap stated | covered | PEX-REQ-032 |
+| O-18 | One representative journey, with its branches and limits | covered | PEX-REQ-031 |
+| O-19 | Each required relationship drawn or reported missing; every unsupported drawn edge marked | covered | PEX-REQ-032 |
 | O-20 | Kinds of statement kept apart; missing evidence is Unknown with a reason | covered | PEX-REQ-033 |
-| O-21 | For intent the run can read: intent, implementation and work kept apart, disagreement shown | covered | PEX-REQ-033 |
+| O-21 | For intent declared in admitted source: intent, implementation and work kept apart, a marked disagreement shown at both sides | covered | PEX-REQ-033 |
 | O-22 | A qualification stays with its statement | covered | PEX-REQ-034 |
 | O-23 | A six-dimension scorecard, no total, inspected scope named | covered | PEX-REQ-040, PEX-REQ-041 |
 | O-24 | An assessment is bound to the one candidate it inspected | covered | PEX-REQ-041 |
@@ -46,8 +48,8 @@ named by at least one row. It prints the three set sizes.
 | O-30 | A new lineage at a new source commit | covered | PEX-REQ-053 |
 | O-31 | Measure whether a reader understood the subject | lawfully out of scope | NG-1 |
 | O-32 | Store a kept explanation durably, and say where | Unknown / unresolved | Q-2 is answered and a later version adds the requirement (U-6) |
-| O-33 | Read a governed subject's declared intent from its governed plane | Unknown / unresolved | Q-4 is answered and a later version adds the requirement (U-1) |
+| O-33 | Read a governed subject's declared intent from its governed plane | lawfully out of scope | NG-12, for this version (U-1) |
 
 **O-21 and O-33 are two obligations on purpose.** O-21 is what
-PEX-REQ-033 can be checked for today: intent a subject declares in
-admitted source. O-33 is the part the specification cannot yet state.
+PEX-REQ-033 requires in this version: intent a subject declares in
+admitted source. O-33 is what this version leaves out by NG-12.

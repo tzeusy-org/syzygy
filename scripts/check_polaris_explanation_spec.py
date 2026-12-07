@@ -10,10 +10,13 @@ What it checks, each against a stated population:
 
 1. The ceiling: at most 24 requirements and at most 40 scenarios, counted
    per group; every requirement has a Group line, a named CC-SPEC-4 form,
-   the five CC-SPEC-4 bullets and at least one scenario.
+   the five CC-SPEC-4 bullets and at least one scenario. A requirement
+   retired in place (``— (retired)`` in its heading) is not counted and
+   must hold no scenario.
 2. CONTRACT-COVERAGE.md: every accepted clause of RFC 0001-0009 in the
-   generated contract index is in exactly one part, and the Part A clause
-   set equals the union of the requirements' ``contracts`` warrants.
+   generated contract index is in exactly one part, the Part A clause set
+   equals the union of the requirements' ``contracts`` warrants, and every
+   Part A row is ``covered`` or ``N/A`` with a reason (none left Unknown).
 3. CAPABILITY-COVERAGE.md: every obligation of the specification's scope
    table has exactly one row in one of the three sets; every requirement it
    names exists; every requirement is named by at least one row.
@@ -40,6 +43,7 @@ FORMS = ("event-response", "state projection/query", "invariant", "prohibition",
 BULLETS = ("**Case**", "**Observable**", "**Oracle**", "**Oracle independence**",
            "**Falsifier**")
 SETS = ("covered", "lawfully out of scope", "Unknown / unresolved")
+RETIRED = "(retired)"
 
 REQ_HEAD = re.compile(r"^### Requirement: (PEX-REQ-\d{3}) — ", re.M)
 SCENARIO = re.compile(r"^#### Scenario: ", re.M)
@@ -75,7 +79,15 @@ def requirements(spec):
 
 
 def check_spec(spec, findings):
-    reqs = requirements(spec)
+    every = requirements(spec)
+    reqs = []
+    for rid, body in every:
+        heading = re.search(r"^### Requirement: " + rid + r" — ([^\n]*)", spec, re.M).group(1)
+        if heading.startswith(RETIRED):
+            if SCENARIO.search(body):
+                findings.append(f"{rid}: retired, but still holds a scenario")
+        else:
+            reqs.append((rid, body))
     groups = {}
     total_scenarios = 0
     for rid, body in reqs:
@@ -98,7 +110,7 @@ def check_spec(spec, findings):
         entry = groups.setdefault(name, [0, 0])
         entry[0] += 1
         entry[1] += n
-    if len(SCENARIO.findall(spec)) != total_scenarios:
+    if len(SCENARIO.findall(spec)) != sum(len(SCENARIO.findall(b)) for _r, b in every):
         findings.append("a scenario sits outside every requirement")
     if len(reqs) > MAX_REQUIREMENTS:
         findings.append(f"{len(reqs)} requirements exceed the ceiling of {MAX_REQUIREMENTS}")
@@ -152,7 +164,15 @@ def check_contracts(coverage, spec, findings):
                         f"only in warrants {sorted(union - a_set)}")
     part_a = section(coverage, "Part A") or ""
     rows = [line for line in part_a.splitlines() if CLAUSE_CELL.match(line)]
-    covered = sum(1 for line in rows if line.split(" | ")[2] == "covered")
+    covered = 0
+    for line in rows:
+        disposition = line.split(" | ")[2]
+        if disposition == "covered":
+            covered += 1
+            if not REQ_ID.search(line.split(" | ")[3]):
+                findings.append(f"Part A row covered by no named requirement: {line[:60]}")
+        elif not disposition.startswith("N/A — "):
+            findings.append(f"Part A row neither covered nor N/A with a reason: {line[:60]}")
     return len(population), {k: len(set(v)) for k, v in parts.items()}, len(rows), covered
 
 
@@ -246,6 +266,13 @@ def selftest():
          (spec, coverage.replace("\n| RFC9-2 |", "\n| RFC5-14 |", 1), table, tasks)),
         ("a contracts warrant with no Part A row",
          (spec.replace("contracts: [RFC4-21]", "contracts: [RFC4-21, RFC8-19]", 1),
+          coverage, table, tasks)),
+        ("a Part A row left Unknown",
+         (spec, coverage.replace(" | covered | PEX-REQ-005 |", " | **Unknown** | — |", 1),
+          table, tasks)),
+        ("a retired requirement that keeps a scenario",
+         (spec.replace("### Requirement: PEX-REQ-053 — ",
+                       "### Requirement: PEX-REQ-053 — (retired) ", 1),
           coverage, table, tasks)),
         ("an obligation with no coverage row",
          (spec, coverage, table.replace("\n| O-30 |", "\n| O-99 |", 1), tasks)),

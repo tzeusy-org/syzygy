@@ -8,7 +8,7 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `caa1b9255f01462adc87e1eb3c53914006b4f6e566e435cd43104b3ef56ef1d2` — 24 requirement(s), 24 distinct authorities.
+> Source: `spec.md` sha256 `e93a7133a70cea3cb6b895389d2b4f4d3b319731015cfb55443bdc0a8d923118` — 24 requirement(s), 29 distinct authorities.
 
 ## doctrine (8)
 
@@ -23,16 +23,21 @@
 | `VIS-5` | PEX-REQ-005 |
 | `VIS-7` | PEX-REQ-002, PEX-REQ-010, PEX-REQ-011, PEX-REQ-012, PEX-REQ-020, PEX-REQ-021, PEX-REQ-022, PEX-REQ-032, PEX-REQ-033 |
 
-## contracts (9)
+## contracts (14)
 
 | Authority | Cited by |
 |---|---|
+| `RFC1-3` | PEX-REQ-005 |
 | `RFC1-19` | PEX-REQ-022, PEX-REQ-033, PEX-REQ-051 |
+| `RFC1-22` | PEX-REQ-033 |
+| `RFC3-8` | PEX-REQ-003 |
 | `RFC4-21` | PEX-REQ-052 |
+| `RFC5-11` | PEX-REQ-003 |
+| `RFC5-13` | PEX-REQ-003 |
 | `RFC5-14` | PEX-REQ-003 |
 | `RFC5-15` | PEX-REQ-002, PEX-REQ-003, PEX-REQ-004 |
 | `RFC5-16` | PEX-REQ-001, PEX-REQ-002 |
-| `RFC5-17` | PEX-REQ-001, PEX-REQ-002 |
+| `RFC5-17` | PEX-REQ-001, PEX-REQ-002, PEX-REQ-020 |
 | `RFC5-19` | PEX-REQ-005 |
 | `RFC5-25` | PEX-REQ-003 |
 | `RFC6-27` | PEX-REQ-001 |

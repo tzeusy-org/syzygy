@@ -16,15 +16,20 @@
 - [x] 0.3 Account for every declared obligation
   (`CAPABILITY-COVERAGE.md`, CC-SPEC-11).
 - [x] 0.4 Generate the dependency union (`GOVERNING-DEPENDENCIES.md`).
-- [ ] 0.5 One fresh-reader review of the specification and both coverage
-  files (VIS-3, CC-SPEC-9). It tests first the reading every N/A rests
-  on, and questions Q-1 to Q-5.
+- [x] 0.5 One fresh-reader review of the specification and both coverage
+  files (VIS-3, CC-SPEC-9): R1 at commit `09ec1444b`, repaired once;
+  `docs/reviews/syzygy-x0j4/PEX-SPEC-R1-DISPOSITION.md`. No confirmation
+  round follows.
 - [ ] 0.6 Ask the owner Q-1 (whether the D11 exception covers this
   capability's author session). It is the owner's class; nothing here
   answers it.
 - [ ] 0.7 Adopt: one row in `AGENT-ADOPTIONS.md`, with a version tag.
   Register the two scripts in the verification battery in that same
-  commit, not before.
+  commit, not before. The row carries three things the warrants cannot:
+  the N/A rows of `CONTRACT-COVERAGE.md`; the version-one answer that
+  declared intent is read from the admitted set only (NG-12); and that
+  the bounds of two rounds, three repairs and one escalation are an
+  agent's design choice under VIS-4.
 
 ## 1. One mechanism end to end
 
@@ -40,8 +45,9 @@ an author session second.
   tag is decided here, by a change that names it; none is weakened.
 - [ ] 1.3 The egress check and the send record (PEX-REQ-003).
 - [ ] 1.4 The raw-read disclosure in the run record, the site and each
-  page's machine form (PEX-REQ-004). Blocked on 0.6 for any run with a
-  real author session.
+  page's machine form (PEX-REQ-004). Until the owner answers Q-1 (0.6),
+  no run gives a real author session the unscreened clone of a subject
+  that is not public; fixture candidates and stand-ins need no answer.
 - [ ] 1.5 The trap fixture: build, test and hook markers; subject
   unchanged (PEX-REQ-005).
 - [ ] 1.6 Publication: the inert allow-list, written and tested for this
@@ -109,5 +115,6 @@ needs.
   and record what the checks and the coach found.
 - [ ] 5.2 Regenerate at a new commit of a subject already explained: new
   lineage, no inherited assessment, no stale ready (PEX-REQ-053).
-- [ ] 5.3 Decide Q-2 and Q-4 by agent adoption, and add the requirements
-  for O-32 and O-33 within the ceiling.
+- [ ] 5.3 Decide Q-2 by agent adoption. The requirement count is at its
+  ceiling, so O-32 and O-33 can arrive only by amending a requirement in
+  place, or after one is retired or merged.

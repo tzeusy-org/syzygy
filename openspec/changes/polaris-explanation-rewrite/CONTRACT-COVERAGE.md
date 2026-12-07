@@ -6,12 +6,15 @@
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
 >
-> **Every N/A below is the author's reading.** Under CC-SPEC-8 as amended
+> **Every N/A below is a judgment the adoption row adopts.** Under CC-SPEC-8 as amended
 > on 2026-11-22, the specification's own adoption row is the record for
 > each N/A row stated here with a one-line reason, once the
-> specification's fresh-reader review has read this matrix. Neither has
-> happened. Until then every Part B2 row is a belief and its consequences
-> render Unknown, never covered (VIS-2).
+> specification's fresh-reader review has read this matrix. Review R1 read
+> it at commit `09ec1444b` and upheld the reading the N/A rows rest on
+> (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, F12 and F21). The N/A
+> rows of Part A were written after that review, in answer to its F11,
+> and it did not read them. No adoption row exists yet: until one does,
+> every N/A here is a candidate judgment and maps nothing (VIS-2).
 
 ## The reading every N/A rests on
 
@@ -27,9 +30,10 @@ counts as a status claim. A clause that governs kernel entities, the
 adapter registry, the governed plane's layout or a projection surface is
 judged not applicable.
 
-**The adopting review should test that reading first.** If it is wrong,
-many Part B2 rows move together. The rows where the author is least sure
-carry **Flagged for review**.
+The specification states this as non-goal NG-11. Review R1 tested the
+reading on 35 Part B2 clauses read in full and overturned none; it asked
+for RFC1-3 and RFC1-22 to be given rows, which Part A now has. Rows the
+author is least sure of still carry **Flagged for review**.
 
 **Family note for RFC 0007.** That contract governs Polaris as the intent
 surface: a projection over the shared kernel whose narrative artifacts
@@ -38,8 +42,11 @@ codename. It projects nothing from the kernel and no requirement stores
 anything in that namespace; `design.md` leaves rebuilding the intent
 surface on this capability out of scope (NG-7). The author therefore
 reads the whole family as not applicable, and records the question as
-Q-3 in the specification. Six of its clauses describe behavior this
-specification requires on its own, under doctrine; their rows say where.
+Q-3 in the specification. That holds only while no explanation is stored
+in the governed intent namespace: an answer to Q-2 that puts one there
+brings the family into force as a whole. Six of its clauses describe
+behavior this specification requires on its own, under doctrine; their
+rows say where.
 
 ## Population and denominator
 
@@ -53,102 +60,116 @@ identifiers for those nine contracts; 0 are in the index only and
 0 in the sweep only.
 
 Every clause was judged once and is in exactly one part. `[Observed]`
-How closely each was read differs, and the review should know it: the
-author read at length the nine Part A clauses, RFC3-8, RFC5-11, RFC5-13 and
-RFC5-18, and the Part B2 clauses RFC1-26, RFC2-7, RFC2-23 to RFC2-25,
-RFC3-16(d), RFC4-18, RFC4-19, RFC5-24, RFC6-14, RFC7-1 to RFC7-3,
-RFC7-20, RFC7-28, RFC7-34 and RFC7-39: the whole clause, or its first
-1,300 characters or more where it is longer. Every other Part B2 row was judged from the first 230 to
-250 characters of the clause and the subject of its module.
+How closely each was read differs: the author read at length the Part A
+clauses, RFC5-18, and the Part B2 clauses RFC1-26, RFC2-7, RFC2-23 to
+RFC2-25, RFC3-16(d), RFC4-18, RFC4-19, RFC5-24, RFC6-14, RFC7-1 to
+RFC7-3, RFC7-20, RFC7-28, RFC7-34 and RFC7-39: the whole clause, or its
+first 1,300 characters or more where it is longer. RFC1-3 and RFC1-22
+were re-read in full after review R1. Every other Part B2 row was judged
+from the first 230 to 250 characters of the clause and the subject of
+its module; review R1 read 35 of those in full.
 `python3 scripts/check_polaris_explanation_spec.py` re-derives the
 population and fails if a clause is missing, repeated or in two parts.
 
-| Family | Accepted clauses | Part A (mapped) | Part B1 (applicable, uncovered) | Part B2 (believed not applicable) |
+| Family | Accepted clauses | Part A (mapped) | Part B1 (phase rules) | Part B2 (believed not applicable) |
 |---|---|---|---|---|
-| RFC1 | 39 | 1 | 1 | 37 |
+| RFC1 | 39 | 3 | 1 | 35 |
 | RFC2 | 27 | 0 | 0 | 27 |
-| RFC3 | 39 | 0 | 2 | 37 |
+| RFC3 | 39 | 1 | 1 | 37 |
 | RFC4 | 32 | 1 | 1 | 30 |
-| RFC5 | 27 | 6 | 3 | 18 |
+| RFC5 | 27 | 8 | 1 | 18 |
 | RFC6 | 28 | 1 | 1 | 26 |
 | RFC7 | 41 | 0 | 0 | 41 |
 | RFC8 | 32 | 0 | 0 | 32 |
 | RFC9 | 60 | 0 | 0 | 60 |
-| **Total** | **325** | **9** | **8** | **308** |
+| **Total** | **325** | **14** | **5** | **306** |
 
 ## Part A — mapped clauses, per observable consequence
 
 `[Inferred]` One row per obligation limb of the clause that the
-capability touches, as the author read the accepted text: 35 rows over
-9 clauses, 26 covered and 9 Unknown. A limb the capability does not
-touch has no row; no method shows the limb set is complete. The clause
+capability touches, as the author read the accepted text: 49 rows over
+14 clauses, 40 covered and 9 N/A with a reason. No row is left
+Unknown. A limb the capability does not touch has no row; no method
+shows the limb set is complete. The clause
 set of this part is exactly the `contracts` union in the generated
 `GOVERNING-DEPENDENCIES.md`.
 
 | Clause | Consequence (label only) | Disposition | Requirements |
 |---|---|---|---|
+| RFC1-3 | An observed-source repository is read-only to Syzygy | covered | PEX-REQ-005 |
+| RFC1-3 | A recorded consent before a repository is observed | N/A — the consent limb was retired by D10; reading needs no record (VIS-4) | — |
+| RFC1-3 | With no provider to send to, the inferred layer is not computed | covered | PEX-REQ-003 |
 | RFC1-19 | A status claim needs current evidence; with none it is Unknown, never success | covered | PEX-REQ-033, PEX-REQ-051 |
 | RFC1-19 | A narrative sentence doing a badge's work is judged as a badge | covered | PEX-REQ-022, PEX-REQ-051 |
+| RFC1-22 | Statements about desired, observed and execution state are kept apart | covered | PEX-REQ-033 |
+| RFC1-22 | Execution-plane state never satisfies a desired-state claim | N/A — the capability computes no satisfaction of a declared claim; whether an authored sentence implies one is a coach judgment (U-3). **Flagged for the adopting agent**, as review R1 asked | — |
+| RFC3-8 | A provider withdrawn from a run's declaration is stopped at the next act, and history is not rewritten | covered | PEX-REQ-003 |
+| RFC3-8 | Dependent claims render Unknown at the next evaluation, and served renders carry the withdrawal label | N/A — a run holds no claim instance and serves no render (NG-5, NG-11); a withdrawal ends or narrows the run | — |
 | RFC4-21 | Usage values come only from runtime-reported or toolchain-recorded facts | covered | PEX-REQ-052 |
 | RFC4-21 | A cost computed from counts and a rate table is Inferred and labelled with its derivation | covered | PEX-REQ-052 |
 | RFC4-21 | An absent value is Unknown, never zero | covered | PEX-REQ-052 |
 | RFC4-21 | A partial aggregate states its coverage and is never shown as a complete total | covered | PEX-REQ-052 |
-| RFC4-21 | Cost measures stay independent; no composite effort number | **Unknown** — no requirement forbids a composite of usage measures | — |
+| RFC4-21 | Cost measures stay independent; no composite effort number | covered | PEX-REQ-052 |
+| RFC5-11 | An egress is judged at the instant it is attempted, so a withdrawal takes effect at the next send | covered | PEX-REQ-003 |
+| RFC5-11 | Every later served render of a dependent claim carries the withdrawal label | N/A — the capability serves no render and holds no claim instance (NG-5, NG-11) | — |
+| RFC5-13 | Withdrawal is prospective: it stops future sends and rewrites no record | covered | PEX-REQ-003 |
+| RFC5-13 | A withdrawn provider's overlays are not recomputed and admit no new challenge | N/A — the capability holds no overlay and no challenge (NG-11) | — |
 | RFC5-14 | Repository content leaves only for a provider declared for the run | covered | PEX-REQ-003 |
 | RFC5-14 | The run's record names the provider and the content classes sent | covered | PEX-REQ-003 |
 | RFC5-14 | Content whose class cannot be determined is not sent | covered | PEX-REQ-003 |
-| RFC5-14 | The content-class vocabulary is the closed list of this clause | **Unknown** — PEX-REQ-003 records content classes and binds no vocabulary | — |
-| RFC5-14 | A composite takes the highest class of what it embeds | **Unknown** — no requirement states the composite rule | — |
+| RFC5-14 | The content-class vocabulary is the closed list of this clause | covered | PEX-REQ-003 |
+| RFC5-14 | A composite takes the highest class of what it embeds | covered | PEX-REQ-003 |
+| RFC5-14 | The classification policy is honored at its adopted bytes | covered | PEX-REQ-003 |
 | RFC5-15 | A transmission is refused unless its provider is declared for the run | covered | PEX-REQ-003 |
 | RFC5-15 | A transmission is refused unless its content passed secret screening | covered | PEX-REQ-002 |
 | RFC5-15 | Each transmission emits a record | covered | PEX-REQ-003 |
 | RFC5-15 | The authoring session's own reads are outside the check, and the run discloses them | covered | PEX-REQ-004 |
 | RFC5-15 | No other session or feature gains that exception | covered | PEX-REQ-003 |
-| RFC5-15 | Enforcement is one choke point, not several | **Unknown** — a structural property no requirement's oracle observes | — |
+| RFC5-15 | Enforcement is one choke point, not several | N/A — a structural property of the implementation that no observation point of a checker shows; the review of the implementing change settles it | — |
 | RFC5-16 | The policy is applied before content enters any store or surface | covered | PEX-REQ-002 |
 | RFC5-16 | Matching content and unclassifiable content are both excluded | covered | PEX-REQ-002 |
 | RFC5-16 | A missing or unreadable policy blocks the ingest | covered | PEX-REQ-002 |
 | RFC5-16 | The governing policy is the observing project's, never the observed source's | covered | PEX-REQ-002 |
-| RFC5-16 | The policy version is part of what identifies the screening | covered | PEX-REQ-001 |
+| RFC5-16 | The policy version is part of what identifies the screening | covered | PEX-REQ-002 |
 | RFC5-17 | An exclusion is recorded as digest, location, policy version and class, never as content | covered | PEX-REQ-001, PEX-REQ-002 |
 | RFC5-17 | Exclusions render with counts | covered | PEX-REQ-001 |
-| RFC5-17 | The redaction classes are the closed three of this clause | **Unknown** — PEX-REQ-001 records an exclusion class and binds no vocabulary | — |
-| RFC5-17 | A claim that depended on a withheld artifact renders Unknown with the excluded-content reason | **Unknown** — PEX-REQ-020 fails such a reference and PEX-REQ-033 renders Unknown with a reason, but no requirement binds that reason | — |
-| RFC5-17 | A redacted span keeps the artifact, with the redaction count on the claim | **Unknown** — no requirement distinguishes a redacted span from a withheld file | — |
+| RFC5-17 | The redaction classes are the closed three of this clause | covered | PEX-REQ-001 |
+| RFC5-17 | A claim that depended on a withheld artifact carries the excluded-content reason | covered | PEX-REQ-020 |
+| RFC5-17 | A redacted span keeps the artifact, with a marker in place and the redaction counted | covered | PEX-REQ-001, PEX-REQ-002 |
 | RFC5-19 | Observed-project code is untrusted whoever owns the project, and is not run | covered | PEX-REQ-005 |
 | RFC5-25 | An egress emits a record naming act, subject, instant and outcome | covered | PEX-REQ-003 |
-| RFC5-25 | The record also names principal, credential or session identity and exposure mode | **Unknown** — PEX-REQ-003 records provider, classes, instant and outcome only | — |
+| RFC5-25 | The record names who the act was for | covered | PEX-REQ-003 |
+| RFC5-25 | The record names a credential or session identity and an exposure mode | N/A — the capability admits no request, holds no credential and exposes nothing (NG-5); PEX-REQ-003 records the session attempt instead | — |
 | RFC5-25 | A record holds no secret and no excluded body; a refused payload is named by digest | covered | PEX-REQ-002, PEX-REQ-003 |
-| RFC5-25 | The trail lives outside the governed tree and outside untrusted write reach | **Unknown** — no requirement names where a run record lives (Q-2) | — |
+| RFC5-25 | Records are integrity-verifiable evidence, kept outside the governed tree and outside untrusted write reach | N/A — this version names no storage location for any record (Q-2); the limb applies as soon as one is named, and the answer to Q-2 must meet it | — |
 | RFC6-27 | Excluded content renders as excluded with a count, never as absent | covered | PEX-REQ-001 |
-| RFC6-27 | Nothing derived from excluded content appears on any surface | covered | PEX-REQ-001 |
+| RFC6-27 | No excluded content appears on any surface, and a reference to it fails | covered | PEX-REQ-001, PEX-REQ-020 |
+| RFC6-27 | Nothing derived from excluded content appears | N/A — the capability cannot observe a paraphrase written by a session that read the unscreened clone (U-7); it applies in full to what the capability itself builds, which the row above covers | — |
 
-## Part B1 — applicable, covered by no requirement
+## Part B1 — phase rules, discharged by this matrix
 
-Each of these 8 clauses renders **Unknown**. They are the specification's
-known gaps against the contracts, listed for the adopting review to cover
-with a requirement or to judge N/A.
+These 5 clauses are the phase rules of the contracts that have an
+applicable clause. Each asks that no implementation be scheduled without
+a requirement mapping or a reviewed N/A for the contract's observable
+consequences. The specification and this matrix are that mapping; no
+requirement's oracle observes it, and none needs to.
 
-| Clause | Why it is applicable, and what is missing |
+| Clause | What discharges it |
 |---|---|
-| RFC1-33 | Phase rule of a contract with an applicable clause (RFC1-19). It is discharged by this matrix and the adoption row, which no requirement's oracle observes |
-| RFC3-8 | Withdrawing a provider from a run's declaration. PEX-REQ-003 fixes the declaration before the first send and says nothing about a withdrawal during a run |
-| RFC3-33 | Phase rule of a contract with an applicable clause (RFC3-8). Discharged as RFC1-33 is |
-| RFC4-30 | Phase rule of a contract with an applicable clause (RFC4-21). Discharged as RFC1-33 is |
-| RFC5-11 | A boundary act is judged at the instant it is attempted. No requirement says what a send does after a provider is withdrawn mid-run |
-| RFC5-27 | Phase rule of a contract with applicable clauses (RFC5-14 to RFC5-17, RFC5-19, RFC5-25). Discharged as RFC1-33 is |
-| RFC5-13 | Withdrawal of a declared provider is prospective and visible. Same gap as RFC3-8 |
-| RFC6-28 | Phase rule of a contract with an applicable clause (RFC6-27). Discharged as RFC1-33 is |
+| RFC1-33 | A requirement set and this matrix exist for the contract's applicable clauses (RFC1-3, RFC1-19, RFC1-22) |
+| RFC3-33 | As above, for RFC3-8 |
+| RFC4-30 | As above, for RFC4-21 |
+| RFC5-27 | As above, for RFC5-11, RFC5-13 to RFC5-17, RFC5-19 and RFC5-25 |
+| RFC6-28 | As above, for RFC6-27 |
 
 ## Part B2 — believed not applicable
 
-`[Inferred]` 308 clauses, each with the author's one-line reason.
+`[Inferred]` 306 clauses, each with the author's one-line reason.
 
 | Clause | Why the author reads it as not applicable |
 |---|---|
 | RFC1-1 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-2 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
-| RFC1-3 | Consent and read-only rule for a repository declared in a project. A subject is declared in none; PEX-REQ-005 forbids writing into it under SEC-4 |
 | RFC1-4 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-5 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-6 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
@@ -168,7 +189,6 @@ with a requirement or to judge N/A.
 | RFC1-18(b) | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-20 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-21 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
-| RFC1-22 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-23 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-24 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
 | RFC1-25 | Kernel graph: an entity, identity, relation, proposal or lifecycle of the shared project model, which the capability neither reads nor writes |
@@ -209,7 +229,7 @@ with a requirement or to judge N/A.
 | RFC2-8 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
 | RFC2-9 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
 | RFC2-10 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
-| RFC2-11 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
+| RFC2-11 | Evidence bound to the revision it names, for kernel evaluations. PEX-REQ-053 gives the same behavior for assessments |
 | RFC3-15 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
 | RFC3-15(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
 | RFC3-16 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
@@ -371,7 +391,7 @@ with a requirement or to judge N/A.
 | RFC8-27 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-28 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-29 | The work surface. The capability renders no work item, plan, chain or cost view |
-| RFC8-30 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-30 | The closure fallacy on the work surface. PEX-REQ-022 and PEX-REQ-051 keep a sentence from doing a badge's work here |
 | RFC8-31 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-32 | Phase rule of a contract none of whose other clauses is applicable |
 | RFC8-1 | The work surface. The capability renders no work item, plan, chain or cost view |
