@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-hero-figure/` (draft schema v10 with a required `hero`, a graph-kind overview figure or a declared omission with a reason, the `hero` finding, the hero first in the overview region, brief v16; syzygy-3efd.29), built on relation types 2.19 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-hero-figure/` (draft schema v10 with a required `hero`, a graph-kind overview figure or a declared omission with a reason, the `hero` finding, the hero first in the overview region, brief v16; syzygy-3efd.29), built on relation types 2.19 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 [Observed] Runtime review covered the schema v10 check, overview layout, separately reviewed omission, withheld draft view, machine projection, and brief v16 implementing the A-54 specification.
 

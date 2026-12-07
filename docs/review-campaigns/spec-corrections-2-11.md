@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-spec-corrections/` (the REQ-034 text corrected to the code of versions 2.9 and 2.10 and the stacked readable layout; bead syzygy-3efd.75 and two findings of the review of syzygy-3efd.70 and .66), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-spec-corrections/` (the REQ-034 text corrected to the code of versions 2.9 and 2.10 and the stacked readable layout; bead syzygy-3efd.75 and two findings of the review of syzygy-3efd.70 and .66), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

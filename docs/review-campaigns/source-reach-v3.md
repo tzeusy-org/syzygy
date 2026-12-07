@@ -6,7 +6,7 @@
 
 ## What was under review
 
-`syzygy-3efd.69`: the screening-policy successor `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json` (version 2.0.0 with the 44 Stage-2 entries a thirty-repository tree-metadata census shows placing paths re-admitted) and the MODIFIED REQ-polaris-generation-046 of version 2.13 in `openspec/changes/dossier-declared-source-readmission/`, bound by policy digest `4641f474…10aa` and spec digest `67c33f8d…4feb`.
+`syzygy-3efd.69`: the screening-policy successor `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json` (version 2.0.0 with the 44 Stage-2 entries a thirty-repository tree-metadata census shows placing paths re-admitted) and the MODIFIED REQ-polaris-generation-046 of version 2.13 in `openspec/changes/archive/polaris-v1/dossier-declared-source-readmission/`, bound by policy digest `4641f474…10aa` and spec digest `67c33f8d…4feb`.
 
 ## Last verdict of record, and where the findings landed
 

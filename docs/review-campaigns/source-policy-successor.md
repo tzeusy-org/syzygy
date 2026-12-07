@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the screening-policy successor `.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json` and the candidate MODIFIED REQ-polaris-generation-046 in `openspec/changes/dossier-declared-source-reach/` (bead syzygy-3efd.24), bound by the two digests in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the screening-policy successor `.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json` and the candidate MODIFIED REQ-polaris-generation-046 in `openspec/changes/archive/polaris-v1/dossier-declared-source-reach/` (bead syzygy-3efd.24), bound by the two digests in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

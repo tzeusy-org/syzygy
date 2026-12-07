@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.23 (draft schema v11 with the `containment` figure kind, the `containment-depth`, `containment-size` and `containment-flat` findings, nestings decided by rule `relation-witness`, the boxes-within-boxes drawing and its outline; syzygy-3efd.31) on branch `agent/syzygy-3efd.31-code` at `4812826d45d4cbd0624bd32dd1e647b4c301525a`, against the spec in `openspec/changes/dossier-containment-figure/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.23 (draft schema v11 with the `containment` figure kind, the `containment-depth`, `containment-size` and `containment-flat` findings, nestings decided by rule `relation-witness`, the boxes-within-boxes drawing and its outline; syzygy-3efd.31) on branch `agent/syzygy-3efd.31-code` at `4812826d45d4cbd0624bd32dd1e647b4c301525a`, against the spec in `openspec/changes/archive/polaris-v1/dossier-containment-figure/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

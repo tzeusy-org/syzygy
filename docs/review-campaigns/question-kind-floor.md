@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.32 in `openspec/changes/dossier-question-kind-floor/` (the `questionKinds` draft member, check's `questionKindAdvice` and brief v21; bead syzygy-5dhm.135) and its implementation, bound by the commit and spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.32 in `openspec/changes/archive/polaris-v1/dossier-question-kind-floor/` (the `questionKinds` draft member, check's `questionKindAdvice` and brief v21; bead syzygy-5dhm.135) and its implementation, bound by the commit and spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

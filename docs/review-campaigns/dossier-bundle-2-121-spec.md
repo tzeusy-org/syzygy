@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] Version 2.121 of REQ-polaris-generation-034, portable single-directory dossier bundle with provenance first page (`openspec/changes/dossier-bundle/`, row A-441, tag `polaris-dossier-bundle-v2.121`; `syzygy-5dhm.65`), reviewed at spec SHA-256 `e01e188d93c42309583a130a3ebf2b30764b9d46943f1d72acdb797b46c6386c` before one mechanical CG-1b path-syntax fix yielding committed SHA-256 `e681c81ba4f9f0b6ab646e6b34dbf19af4acebd4879d4a3e83a7d1c8a7311681` at `672834b16`. The review establishes no adoption.
+[Observed] Version 2.121 of REQ-polaris-generation-034, portable single-directory dossier bundle with provenance first page (`openspec/changes/archive/polaris-v1/dossier-bundle/`, row A-441, tag `polaris-dossier-bundle-v2.121`; `syzygy-5dhm.65`), reviewed at spec SHA-256 `e01e188d93c42309583a130a3ebf2b30764b9d46943f1d72acdb797b46c6386c` before one mechanical CG-1b path-syntax fix yielding committed SHA-256 `e681c81ba4f9f0b6ab646e6b34dbf19af4acebd4879d4a3e83a7d1c8a7311681` at `672834b16`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

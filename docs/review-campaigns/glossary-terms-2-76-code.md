@@ -10,4 +10,4 @@
 
 ## Last verdict of record, and where the findings landed
 
-[Observed] Code review 1 records `REVISE` (`syzygy-ea4w-8/REA8-CODE-REVIEW-RAW.md:2`) with two blocking findings and eight notes. Each finding's repair or answer is in the code review table of [the design](../../openspec/changes/dossier-glossary-terms/design.md); no confirmation round is run (one non-gating review under D10).
+[Observed] Code review 1 records `REVISE` (`syzygy-ea4w-8/REA8-CODE-REVIEW-RAW.md:2`) with two blocking findings and eight notes. Each finding's repair or answer is in the code review table of [the design](../../openspec/changes/archive/polaris-v1/dossier-glossary-terms/design.md); no confirmation round is run (one non-gating review under D10).

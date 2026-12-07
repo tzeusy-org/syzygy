@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.49 over the v2.48 docs and code (rebuilt by its script after the review as 2.50 over the v2.49 imports corroboration, as 2.51 over the v2.50 view levels, as 2.52 over the v2.51 walk advice, as 2.60 over the v2.54 code excerpts, and as 2.62 over the v2.61 changelog timeline), in `openspec/changes/dossier-cliffs/` (recognizer `limit-default` v1, the render's `limitsAndDefaults` member and `reference/cliffs.html`; bead syzygy-5dhm.116, pursuit move R23 slice 1), its implementation, evidence scripts and reconciler wiring before its adoption row, bound by the commit in the raw's head. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.49 over the v2.48 docs and code (rebuilt by its script after the review as 2.50 over the v2.49 imports corroboration, as 2.51 over the v2.50 view levels, as 2.52 over the v2.51 walk advice, as 2.60 over the v2.54 code excerpts, and as 2.62 over the v2.61 changelog timeline), in `openspec/changes/archive/polaris-v1/dossier-cliffs/` (recognizer `limit-default` v1, the render's `limitsAndDefaults` member and `reference/cliffs.html`; bead syzygy-5dhm.116, pursuit move R23 slice 1), its implementation, evidence scripts and reconciler wiring before its adoption row, bound by the commit in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

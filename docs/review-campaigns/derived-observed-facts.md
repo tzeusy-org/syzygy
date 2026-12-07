@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-derived-observed-facts/` (derived structural facts rendered Observed, rule `top-level-unit` version 1, and the currency policy `POLARIS-DOSSIER-DERIVED-FACT-CURRENCY-POLICY-v1`; bead syzygy-3efd.27), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-derived-observed-facts/` (derived structural facts rendered Observed, rule `top-level-unit` version 1, and the currency policy `POLARIS-DOSSIER-DERIVED-FACT-CURRENCY-POLICY-v1`; bead syzygy-3efd.27), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

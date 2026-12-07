@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-coverage-precheck/` (inventory-coverage advice on check's report and the author's justified-omission record; bead syzygy-5dhm.28), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-coverage-precheck/` (inventory-coverage advice on check's report and the author's justified-omission record; bead syzygy-5dhm.28), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

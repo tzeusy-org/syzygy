@@ -6,7 +6,7 @@
 
 ## What was under review
 
-The candidate change `openspec/changes/polaris-dossier-one-command-run/` (REQ-polaris-generation-040 to 045, with REQ-045 folded in from the cleared CLI-runner candidate), read with `decisions/POLARIS-DOSSIER-ONE-COMMAND-RUN-DIRECTION.md` and the two 2026-10-15 CLI-runner directions (P-111); egress and trust boundary; binds nothing
+The candidate change `openspec/changes/archive/polaris-v1/polaris-dossier-one-command-run/` (REQ-polaris-generation-040 to 045, with REQ-045 folded in from the cleared CLI-runner candidate), read with `decisions/POLARIS-DOSSIER-ONE-COMMAND-RUN-DIRECTION.md` and the two 2026-10-15 CLI-runner directions (P-111); egress and trust boundary; binds nothing
 
 ## Last verdict of record, and where the findings landed
 

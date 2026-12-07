@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.57 in `openspec/changes/dossier-identity-screening/` (the identity screen of syzygy-3efd.95, with one scenario), built on code excerpts errata 2.56, installed at `0c5e26ae1` and reviewed at `97c3a784e`, bound by the commit in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.57 in `openspec/changes/archive/polaris-v1/dossier-identity-screening/` (the identity screen of syzygy-3efd.95, with one scenario), built on code excerpts errata 2.56, installed at `0c5e26ae1` and reviewed at `97c3a784e`, bound by the commit in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

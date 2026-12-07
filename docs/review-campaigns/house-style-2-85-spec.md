@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] REQ-polaris-generation-034, house style (`openspec/changes/dossier-house-style/`, its package, its wiring and `packages/polaris-dossier/src/house-style.ts` with its record and tests; syzygy-5dhm.36), version 2.85, on branch `agent/syzygy-5dhm.36` at `3f2fc94d7`, the spec hashing to `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`. The review establishes no adoption.
+[Observed] REQ-polaris-generation-034, house style (`openspec/changes/archive/polaris-v1/dossier-house-style/`, its package, its wiring and `packages/polaris-dossier/src/house-style.ts` with its record and tests; syzygy-5dhm.36), version 2.85, on branch `agent/syzygy-5dhm.36` at `3f2fc94d7`, the spec hashing to `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

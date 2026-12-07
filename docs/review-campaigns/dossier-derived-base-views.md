@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034, labelled 2.NN until adoption, in `openspec/changes/dossier-derived-base-views/` (draft schema v13, in which a graph or containment view may start from the directory map or the unit map read-only, as an embedded computed visual under RFC7-28, with `hide`, `select`, `group`, `names` and cited base ends; the base findings; the computed chip; brief v19; syzygy-3efd.38), built on system model 2.24 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034, labelled 2.NN until adoption, in `openspec/changes/archive/polaris-v1/dossier-derived-base-views/` (draft schema v13, in which a graph or containment view may start from the directory map or the unit map read-only, as an embedded computed visual under RFC7-28, with `hide`, `select`, `group`, `names` and cited base ends; the base findings; the computed chip; brief v19; syzygy-3efd.38), built on system model 2.24 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

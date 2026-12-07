@@ -6,7 +6,7 @@
 
 ## What was under review
 
-Candidate OpenSpec change `openspec/changes/polaris-dossier-arbitrary-public-repo/` (PR #400, `syzygy-mzge`): standing public-repository admission, reconstructed motivations, external comparisons; binds nothing
+Candidate OpenSpec change `openspec/changes/archive/polaris-v1/polaris-dossier-arbitrary-public-repo/` (PR #400, `syzygy-mzge`): standing public-repository admission, reconstructed motivations, external comparisons; binds nothing
 
 ## Last verdict of record, and where the findings landed
 

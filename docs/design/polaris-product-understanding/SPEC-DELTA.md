@@ -6,7 +6,7 @@ All existing requirements, scenarios, safety boundaries and completion obligatio
 remain. No implementation of newly introduced behavior is authorized by this file.
 
 [Observed] Baseline: commit `cb0614a`, with the adopted specification at
-`openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md`.
+`openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md`.
 The executable intermediate records and scripted demo do not satisfy the full
 specification. In particular, independent source understanding and real-project
 quality evidence are already required by REQ-polaris-generation-006/014.

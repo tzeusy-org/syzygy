@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-spec-repairs/` (four repairs: one read bound for draft check records, derived records naming paths or rules the render does not derive, the ledger's deep-dive page name per code point, and the v7 graph byte-identity sentence; beads syzygy-3efd.72, .67, .68 and .71), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-spec-repairs/` (four repairs: one read bound for draft check records, derived records naming paths or rules the render does not derive, the ledger's deep-dive page name per code point, and the v7 graph byte-identity sentence; beads syzygy-3efd.72, .67, .68 and .71), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

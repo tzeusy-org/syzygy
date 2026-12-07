@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-computed-maps/` (three computed map pages, directory, unit and CI pipeline, and the advice class that routes figure-fit advice no draft change can clear to `run-advice.json`; beads syzygy-3efd.36 and syzygy-3efd.64), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-computed-maps/` (three computed map pages, directory, unit and CI pipeline, and the advice class that routes figure-fit advice no draft change can clear to `run-advice.json`; beads syzygy-3efd.36 and syzygy-3efd.64), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.47 in `openspec/changes/dossier-walk-advice/` (check's report member `walkAdvice`, rule `walk-step-restates-label` version 1: advice on a walk step whose paragraph adds no word to its element's label; syzygy-3efd.35), built on view levels 2.45 at the adoption commit `431f0c5a9` and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 version 2.47 in `openspec/changes/archive/polaris-v1/dossier-walk-advice/` (check's report member `walkAdvice`, rule `walk-step-restates-label` version 1: advice on a walk step whose paragraph adds no word to its element's label; syzygy-3efd.35), built on view levels 2.45 at the adoption commit `431f0c5a9` and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

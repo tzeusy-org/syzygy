@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-index-and-task-routes/` (a generated index and task routes for the operator-agent dossier; beads syzygy-5dhm.70 and syzygy-5dhm.71), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-index-and-task-routes/` (a generated index and task routes for the operator-agent dossier; beads syzygy-5dhm.70 and syzygy-5dhm.71), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

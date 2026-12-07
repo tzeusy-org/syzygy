@@ -6,7 +6,7 @@
 
 ## What was under review
 
-Polaris dossier specification version 2.46 (`openspec/changes/dossier-url-lean-run/`): REQ-polaris-generation-025 and 047 restated over URL dossier 2.1, its checker wiring, adoption row A-340 and routes.
+Polaris dossier specification version 2.46 (`openspec/changes/archive/polaris-v1/dossier-url-lean-run/`): REQ-polaris-generation-025 and 047 restated over URL dossier 2.1, its checker wiring, adoption row A-340 and routes.
 
 ## Last verdict of record, and where the findings landed
 

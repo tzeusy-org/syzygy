@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-figure-homes-and-fit/` (draft schema v5 diagram homes and stored figure-fit advice; beads syzygy-3efd.18 and syzygy-3efd.20), bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-figure-homes-and-fit/` (draft schema v5 diagram homes and stored figure-fit advice; beads syzygy-3efd.18 and syzygy-3efd.20), bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

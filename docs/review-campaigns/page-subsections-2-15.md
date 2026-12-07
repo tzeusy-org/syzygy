@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 version 2.15 in `openspec/changes/dossier-page-subsections/` (draft schema v8 with answer-led subsections, rule `one-sentence-answer`, third-level headings and an on-page contents list, brief v13; syzygy-3efd.50), built on infrastructure recognizers 2.14 and bound by the spec digest in the raw's head; and, in a second, focused review, the delta folding the 2.14 `makefile` recipe-context correction (syzygy-3efd.81) into 2.15, bound by the spec sha256 its head names. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034 version 2.15 in `openspec/changes/archive/polaris-v1/dossier-page-subsections/` (draft schema v8 with answer-led subsections, rule `one-sentence-answer`, third-level headings and an on-page contents list, brief v13; syzygy-3efd.50), built on infrastructure recognizers 2.14 and bound by the spec digest in the raw's head; and, in a second, focused review, the delta folding the 2.14 `makefile` recipe-context correction (syzygy-3efd.81) into 2.15, bound by the spec sha256 its head names. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

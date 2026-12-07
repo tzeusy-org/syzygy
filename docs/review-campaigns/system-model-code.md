@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.24 (draft schema v12 with one system model of elements and cited or derived relationships, graph and containment figures as views over it, the model and view findings, the shared-element rule, `machine.json` `model`, a pure migration from schema v10 and v11, and brief v18's paragraph as a pinned constant; syzygy-3efd.37) on branch `agent/syzygy-3efd.37-code` at `db980e4cb`, diffed against slice 1 at `4812826d4`, against the spec in `openspec/changes/dossier-system-model/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.24 (draft schema v12 with one system model of elements and cited or derived relationships, graph and containment figures as views over it, the model and view findings, the shared-element rule, `machine.json` `model`, a pure migration from schema v10 and v11, and brief v18's paragraph as a pinned constant; syzygy-3efd.37) on branch `agent/syzygy-3efd.37-code` at `db980e4cb`, diffed against slice 1 at `4812826d4`, against the spec in `openspec/changes/archive/polaris-v1/dossier-system-model/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

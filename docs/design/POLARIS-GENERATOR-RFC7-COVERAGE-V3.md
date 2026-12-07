@@ -4,7 +4,7 @@
 
 [Inferred] The seven missing limbs identified in V2 now have explicit candidate coverage. REQ-004 and **Capability bands preserve their actual content populations** name the motivating principle/decision, related capabilities, accepted contracts, topology placement, four queryably distinct SDR-3 mapping classes and adoption/amendment/dismissal history. REQ-024's **Canonical diagram-set edits are presumptively material** exercises the remaining structure-edit materiality case; the entry/walkthrough document states the same floor.
 
-The remaining applicability frontier is seven workspace/portfolio rows, grouped into three concrete proposals in [APPLICABILITY-DECISIONS.md](../../openspec/changes/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md): GNA-1 for workspace entry, GNA-2 for portfolio narrative, and GNA-3 for the portfolio boundary-table limb. They remain owner-pending, not effective. Declared project relationships and child composition remain mapped obligations.
+The remaining applicability frontier is seven workspace/portfolio rows, grouped into three concrete proposals in [APPLICABILITY-DECISIONS.md](../../openspec/changes/archive/polaris-v1/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md): GNA-1 for workspace entry, GNA-2 for portfolio narrative, and GNA-3 for the portfolio boundary-table limb. They remain owner-pending, not effective. Declared project relationships and child composition remain mapped obligations.
 
 ## Denominator and verification
 

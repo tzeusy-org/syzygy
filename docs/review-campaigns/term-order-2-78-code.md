@@ -10,4 +10,4 @@
 
 ## Last verdict of record, and where the findings landed
 
-[Observed] Code review 1 records `CONFIRM WITH EXCEPTIONS` (`syzygy-3efd-52/R52-CODE-RAW.md:2`), with no blocking finding and six notes. The Review section of [the design](../../openspec/changes/dossier-term-order/design.md) records the repair or answer for each note. No confirmation round is run: under D10 there is one review and it does not gate.
+[Observed] Code review 1 records `CONFIRM WITH EXCEPTIONS` (`syzygy-3efd-52/R52-CODE-RAW.md:2`), with no blocking finding and six notes. The Review section of [the design](../../openspec/changes/archive/polaris-v1/dossier-term-order/design.md) records the repair or answer for each note. No confirmation round is run: under D10 there is one review and it does not gate.

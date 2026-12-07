@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034, labelled 2.NN until adoption, in `openspec/changes/dossier-migration-parity/` (the 2.24 migration parity claim narrowed to leave out a graph edge either of whose end nodes renders as a withheld item, with one added scenario; syzygy-3efd.85), built on derived-base views 2.34 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The first draft of the candidate MODIFIED REQ-polaris-generation-034, labelled 2.NN until adoption, in `openspec/changes/archive/polaris-v1/dossier-migration-parity/` (the 2.24 migration parity claim narrowed to leave out a graph edge either of whose end nodes renders as a withheld item, with one added scenario; syzygy-3efd.85), built on derived-base views 2.34 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

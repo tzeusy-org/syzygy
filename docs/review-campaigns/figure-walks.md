@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/dossier-figure-walks/` (draft schema vSS with an optional `walk` on a section or deep dive, its `walk` findings, the script-free walk layer, step list and box source links, brief vBB; syzygy-3efd.32), built on figure plan 2.33 and bound by the spec digest in the raw's head. The review establishes no adoption.
+[Observed] The candidate MODIFIED REQ-polaris-generation-034 in `openspec/changes/archive/polaris-v1/dossier-figure-walks/` (draft schema vSS with an optional `walk` on a section or deep dive, its `walk` findings, the script-free walk layer, step list and box source links, brief vBB; syzygy-3efd.32), built on figure plan 2.33 and bound by the spec digest in the raw's head. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

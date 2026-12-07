@@ -33,7 +33,7 @@
     ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json",
     "packages/polaris-generation-core/src/public-source-classification.ts",
     "packages/polaris-dossier/src/screen.ts",
-    "openspec/changes/dossier-declared-source-model/"
+    "openspec/changes/archive/polaris-v1/dossier-declared-source-model/"
    ]
   },
   {
@@ -92,14 +92,14 @@
    "touches_doctrine": false,
    "what": "Widen the spec clause that reserves Observed for verified quotations so that it also covers a structural fact Syzygy derived by a declared, versioned, deterministic rule; an agent still never labels anything Observed. Conditions the reading carries: the structure record is an evidence artifact (durable, identified, integrity-verifiable, with source, capture time, scope and provenance); the derived-fact class declares a currency bound, or its claims render Unknown; a figure that mixes derived and authored elements carries machine-readable provenance and never imitates a computed map (RFC7-28); a derived fact states only what its rule matched; and nothing is derived from the size or object id of a blob withheld in a private repository. Staging is the default: tree-metadata facts first, and a recognizer's facts only once it has fixtures and a mutation run (CC-TEST-3, CC-TEST-6). Give every diagram edge a closed relation type. Check upgrades an edge to Observed only when the structure record holds a fact of the identical relation type between the same two units (an authored 'calls' is not witnessed by a manifest's 'declares a dependency'), and raises a finding when coverage was complete and no witness exists. Generate each figure's legend from the encodings it actually uses, and print a computed tally under each figure ('14 relationships: 9 derived by Syzygy, 5 cited readings, 0 unsupported').",
    "why": "Comprehension (VIS-1, second rank): today the legend offers 'Solid: observed' while the schema lets no diagram element be anything but inferred or unknown, so every figure is all-dashed and the legend describes a mark that cannot occur. Truth: hallucinated relationships are the known defect of auto-generated architecture pictures; a witnessed arrow and a printed tally are claims no other generator can make truthfully.",
-   "basis": "[Observed] trust-and-evidence.md:105 defines Observed as 'a deterministic claim with a resolvable evidence link'; its flowchart asks 'Resolvable evidence link, current and deterministic?' (line 122); lines 17-18 and 26-32 state the evidence-artifact and currency-bound conditions. [Observed] RFC7-28 (rendering-and-surface.md:101-109). [Observed] The adopted dossier spec says 'Observed is reserved for a quotation that Syzygy has verified' (openspec/changes/dossier-declared-source-model/proposed/polaris-generation/spec.md:159; the predecessor copy is line 236 of the local-agent-mode spec). [Observed] The legend string is at apps/three-surface-poc/src/polaris-generation/dossier-site.ts:545; the audit lane found all three figures of the newest run fully dashed. [Inferred] that the doctrine sentence covers derived structure: a reading, confirmed with conditions by an independent reviewer, put to the owner.",
+   "basis": "[Observed] trust-and-evidence.md:105 defines Observed as 'a deterministic claim with a resolvable evidence link'; its flowchart asks 'Resolvable evidence link, current and deterministic?' (line 122); lines 17-18 and 26-32 state the evidence-artifact and currency-bound conditions. [Observed] RFC7-28 (rendering-and-surface.md:101-109). [Observed] The adopted dossier spec says 'Observed is reserved for a quotation that Syzygy has verified' (openspec/changes/archive/polaris-v1/dossier-declared-source-model/proposed/polaris-generation/spec.md:159; the predecessor copy is line 236 of the local-agent-mode spec). [Observed] The legend string is at apps/three-surface-poc/src/polaris-generation/dossier-site.ts:545; the audit lane found all three figures of the newest run fully dashed. [Inferred] that the doctrine sentence covers derived structure: a reading, confirmed with conditions by an independent reviewer, put to the owner.",
    "slices": [
     "S1: generated legend, a locality advisory (an edge whose citations touch neither endpoint) and the tally; no schema change and no owner answer needed",
     "S2: after the owner's answer, the spec clause and solid rendering with rule provenance in the evidence view, for tree-metadata facts first",
     "S3: relation types with the exact-type witness upgrade and challenge, per recognizer once it has fixtures and a mutation run (after Q2 slice 2)"
    ],
    "integration_points": [
-    "openspec/changes/dossier-declared-source-model/proposed/polaris-generation/spec.md:159",
+    "openspec/changes/archive/polaris-v1/dossier-declared-source-model/proposed/polaris-generation/spec.md:159",
     "packages/polaris-generation-core/src/draft-schema.ts",
     "packages/polaris-dossier/src/check-derive.ts",
     "apps/three-surface-poc/src/polaris-generation/dossier-site.ts:547"
@@ -680,7 +680,7 @@
       ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json",
       "packages/polaris-generation-core/src/public-source-classification.ts",
       "packages/polaris-dossier/src/screen.ts",
-      "openspec/changes/dossier-declared-source-model/"
+      "openspec/changes/archive/polaris-v1/dossier-declared-source-model/"
      ],
      "owner_value": 5,
      "build_cost": 2,
@@ -2091,7 +2091,7 @@
      "id": "I1-F2",
      "claim": "Doctrine already lets a deterministic, derived structural fact be Observed. trust-and-evidence.md:105 says 'Observed — a deterministic claim with a resolvable evidence link'. RFC7-28 already says 'curated/computed provenance is a machine-readable attribute on every visual' and 'embedded computed visuals inherit the map surface's obligations'. What reserves Observed for verified quotations is the dossier spec: polaris-dossier-local-agent-mode spec.md:236 says 'Observed is reserved for a quotation that Syzygy has verified'. Run 3's I3-M2 said rendering derived structure as Observed 'needs an RFC7 epistemic-label amendment'. Read against these clauses it needs neither a doctrine nor an RFC amendment, only a spec amendment, which D10 made agent-decidable.",
      "label": "Inferred",
-     "basis": ".syzygy/governance/doctrine/trust-and-evidence.md:105 and :153-158 ('inferred structure stays visually distinct from observed structure'); .syzygy/governance/contracts/rfcs/RFC-0007/rendering-and-surface.md RFC7-28 (lines ~100-108); openspec/changes/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md:236; docs/pursuits/2026-11-09-vision-pursuit-data.json I3-M2. Inferred because whether a lexical derivation counts as 'deterministic' for VIS-7's identity test is a reading, not a ruling."
+     "basis": ".syzygy/governance/doctrine/trust-and-evidence.md:105 and :153-158 ('inferred structure stays visually distinct from observed structure'); .syzygy/governance/contracts/rfcs/RFC-0007/rendering-and-surface.md RFC7-28 (lines ~100-108); openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md:236; docs/pursuits/2026-11-09-vision-pursuit-data.json I3-M2. Inferred because whether a lexical derivation counts as 'deterministic' for VIS-7's identity test is a reading, not a ruling."
     },
     {
      "id": "I1-F3",
@@ -2129,7 +2129,7 @@
       "packages/polaris-dossier/src/state-directory.ts RUN_LAYOUT gains `derived/`",
       "packages/polaris-dossier/src/brief.ts: names the file and its sha256 the way it names draft.schema.json (needs a spec amendment to REQ-034's brief clause, local-agent-mode spec line 230, or delivery through `check` output as census does)",
       "polaris.ts and the skill's step list: a derive step after init",
-      "openspec/changes/polaris-dossier-local-agent-mode (or a new change): REQ for the derive stage and its coverage record"
+      "openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode (or a new change): REQ for the derive stage and its coverage record"
      ],
      "slices": [
       "S1: T0 only (tree, sizes, language mix, manifest inventory), path-only like census.ts, written to derived/structure.json and printed by `check`. It proves the seam with zero blob reads. Acceptance: Redis's src/deps/tests/modules split and its 11 workflows appear with exact paths.",
@@ -2155,7 +2155,7 @@
       "generalizable"
      ],
      "integration_points": [
-      "openspec/changes/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md:236 (label clause), and its mirror in dossier-declared-source-model/proposed/polaris-generation/spec.md:159",
+      "openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md:236 (label clause), and its mirror in dossier-declared-source-model/proposed/polaris-generation/spec.md:159",
       "packages/polaris-dossier/src/draft-schema.ts: diagram node and edge gain an optional `derived: {ref}` alternative to `citations`",
       "apps/three-surface-poc/src/polaris-generation/dossier-site.ts:536-549 (legend and the nodeList and edgeList text equivalents)",
       "check-derive.ts: a derived ref must resolve in derived/structure.json"

@@ -210,7 +210,7 @@
   {
    "label": "L3-generation-loop",
    "agent": "L3",
-   "surface": "Polaris generation loop (the product goal): packages/polaris-generation-core, apps/three-surface-poc/src/polaris-generation, docs/polaris-generation kit, openspec/changes/polaris-manifesto-generation + understanding amendment, docs/design/polaris-product-understanding",
+   "surface": "Polaris generation loop (the product goal): packages/polaris-generation-core, apps/three-surface-poc/src/polaris-generation, docs/polaris-generation kit, openspec/changes/archive/polaris-v1/polaris-manifesto-generation + understanding amendment, docs/design/polaris-product-understanding",
    "surface_short": "Generation-loop lens",
    "model": "opus",
    "tier": "weak",
@@ -2197,8 +2197,8 @@
       "packages/polaris-generation-core/src/pipeline.ts:15-24",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:33-38",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:62-63",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:12",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:20-23"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:12",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:20-23"
      ],
      "detail": "`PipelineRequest` declares `readonly sources: unknown` and `readonly readerQuestions: unknown` (pipeline.ts:22-23). [Observed] Scripted sweep: `grep -rnE \"project-shape|PocModel|three-surface-poc-core\" packages/polaris-generation-core/src/ apps/three-surface-poc/src/polaris-generation/` returns zero lines — not one module in the generator package or its app-side wiring imports anything from the observation core. Denominator: 11 files in packages/polaris-generation-core/src and 6 in apps/three-surface-poc/src/polaris-generation. The only `PipelineRequest` ever constructed is in pipeline-demo.ts:62, whose `sources` is a three-element literal array built in the same function (:33-38) with hand-written text, and whose `readerQuestions` are three hard-coded strings (:63). So the literal-extraction pipeline that knows what a project declares, and the LLM drafter that would write the manifesto, are two packages that have never met. The generation specification already requires the meeting point to be project-independent: REQ-polaris-generation-001 'Admitted project input' (spec.md:12) and its 'Two project identities' scenario (:20-23) require that 'the unchanged generator accepts each with its own project identity, source references and states' and that 'neither project name nor a compiled content hash requires an application-source edit'. No module owns that boundary today. M8 does not name it: the string 'generation' appears in the funnel only for slice 4, which the packet itself calls 'one page, not an implementation' and 'proposes no part of the LLM pipeline and writes no code'."
     },
@@ -2289,8 +2289,8 @@
       "packages/polaris-generation-core/src/pipeline.ts:15-24",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:33-38",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:62-63",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:12",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:20-23",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:12",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:20-23",
       "docs/design/POLARIS-M8-PORTABILITY-FUNNEL.md:909-925"
      ],
      "slice_plan": [
@@ -2308,7 +2308,7 @@
       "packages/polaris-generation-core/src/pipeline.ts — `PipelineRequest.sources` and `.readerQuestions` change from `unknown` to the named type",
       "packages/three-surface-poc-core/src/project-shape-model.ts and model.ts — the projection's input",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts — stops constructing sources by hand",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-001 — implemented, not amended; its 'Two project identities' scenario becomes runnable",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-001 — implemented, not amended; its 'Two project identities' scenario becomes runnable",
       "bead syzygy-mea — this is the missing half of 'deliver generalized Polaris generation'"
      ]
     },
@@ -3908,7 +3908,7 @@
   },
   {
    "label": "L3-generation-loop",
-   "surface": "Polaris generation loop (the product goal): packages/polaris-generation-core, apps/three-surface-poc/src/polaris-generation, docs/polaris-generation kit, openspec/changes/polaris-manifesto-generation + understanding amendment, docs/design/polaris-product-understanding",
+   "surface": "Polaris generation loop (the product goal): packages/polaris-generation-core, apps/three-surface-poc/src/polaris-generation, docs/polaris-generation kit, openspec/changes/archive/polaris-v1/polaris-manifesto-generation + understanding amendment, docs/design/polaris-product-understanding",
    "model": "opus",
    "tier": "weak",
    "baseline_tier": "weak",
@@ -3926,9 +3926,9 @@
       "packages/polaris-generation-core/src/pipeline.ts:22",
       "packages/polaris-generation-core/src/pipeline.ts:23",
       "packages/polaris-generation-core/src/pipeline.ts:259",
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:527",
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:583",
-      "openspec/changes/polaris-manifesto-understanding-amendment/tasks.md:19",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:527",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:583",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/tasks.md:19",
       "docs/design/polaris-product-understanding/VISION.md (product promise: 'they do not have to assemble source bundles, write the outline or select every diagram')"
      ],
      "doctrine": [
@@ -3966,7 +3966,7 @@
      "evidence": [
       "docs/design/polaris-product-understanding/EVALUATION.md (Evidence ladder: '[Observed] The current implementation has evidence at the first two levels')",
       "docs/design/polaris-product-understanding/EVALUATION.md (Separate the judgments table: eight judgements, each requiring 'independent evidence')",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:755",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:755",
       "packages/polaris-generation-core/src/provider-draft.ts:5"
      ],
      "doctrine": [
@@ -3984,7 +3984,7 @@
      "evidence": [
       "packages/polaris-generation-core/src/pipeline.ts:23",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:66",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:302",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:302",
       "docs/design/polaris-product-understanding/EVALUATION.md (Owner effort judgement, blocking finding: 'Owner must prewrite the inventory, argument or finished prose to obtain success')"
      ],
      "doctrine": [
@@ -4026,8 +4026,8 @@
      "evidence": [
       "packages/polaris-generation-core/src/pipeline.ts:22",
       "packages/polaris-generation-core/src/pipeline.ts:259",
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:527",
-      "openspec/changes/polaris-manifesto-understanding-amendment/tasks.md:19",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:527",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/tasks.md:19",
       "docs/design/polaris-product-understanding/VISION.md (Investigate before writing)"
      ],
      "slice_plan": [
@@ -4045,8 +4045,8 @@
       "packages/polaris-generation-core/src/pipeline.ts (PipelineRequest.sources, PipelinePorts.verifySources, the stage sequence at line 259)",
       "packages/polaris-generation-core/src/prompts.ts (GenerationStage union, a `discovery` instruction)",
       "packages/polaris-generation-core/src/provider-draft.ts (stageSchema/validateStage for the new stage)",
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md REQ-polaris-generation-030 (its three scenarios become the acceptance contract)",
-      "openspec/changes/polaris-manifesto-understanding-amendment/tasks.md (the first unchecked implementation obligation)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md REQ-polaris-generation-030 (its three scenarios become the acceptance contract)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/tasks.md (the first unchecked implementation obligation)",
       "packages/three-surface-poc-core/src/git-object-reader.ts (the existing metadata reader the enumerator should reuse rather than duplicate)",
       "docs/evidence/ (the run record)"
      ]
@@ -4085,7 +4085,7 @@
       "packages/polaris-generation-core/src/prompts.ts (inventory and fidelity instructions stop asking for behaviour the schema now enforces)",
       "apps/three-surface-poc/src/polaris-generation/draft-preview.ts (the `refs` renderer becomes a claim renderer)",
       "docs/polaris-generation/ARTIFACTS-AND-TOOLS.md:32 and docs/polaris-generation/example.json (the kit's own ledger row and worked example)",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-003 (source anchors) and REQ-006 (independent review)"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-003 (source anchors) and REQ-006 (independent review)"
      ]
     },
     {
@@ -4100,7 +4100,7 @@
      ],
      "evidence": [
       "docs/design/polaris-product-understanding/EVALUATION.md (Freeze a case before generating; Separate the judgments; Evidence ladder)",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:755",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:755",
       "packages/polaris-generation-core/src/prompts.test.ts:8",
       "packages/polaris-generation-core/src/pipeline.ts:254"
      ],
@@ -4120,7 +4120,7 @@
       "packages/polaris-generation-core/src/ (a new evaluation module, or a sibling package alongside it)",
       "package.json scripts (a `poc:generation-evaluate` entry beside the existing 12)",
       "packages/polaris-generation-core/src/prompts.test.ts (its digest table becomes the version key the matrix is stamped with)",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-014 (Reusable product validation) -- the runner is the instrument its scenarios need",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-014 (Reusable product validation) -- the runner is the instrument its scenarios need",
       "docs/evidence/ (the stored matrices)"
      ]
     },
@@ -4161,7 +4161,7 @@
       "packages/three-surface-poc-core/src/model.ts (the claim and evaluation identities the generator would consume)",
       "packages/polaris-generation-core/src/provider-draft.ts (sourceIds becomes claimIds)",
       "openspec/changes/polaris-project-wide-butlers-model/ (a PWB delta for the prose band's authority class)",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-003 (anchors) and REQ-004 (composition)"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-003 (anchors) and REQ-004 (composition)"
      ]
     },
     {
@@ -4194,7 +4194,7 @@
       "packages/polaris-generation-core/src/pipeline.ts (PipelinePorts.generate, ProviderReply, the usage accounting that a local model must still satisfy)",
       "apps/three-surface-poc/src/polaris-generation/ (a loopback adapter beside the synthetic fixture)",
       ".syzygy/governance/decisions/POLARIS-GENERATOR-IMPLEMENTATION-AUTHORIZATION-ACT.md (the reservation the reading interprets)",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-014 (what a real-provider run does and does not prove)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md REQ-polaris-generation-014 (what a real-provider run does and does not prove)",
       "docs/evidence/ (the run and the planted-defect battery)"
      ]
     },
@@ -4228,7 +4228,7 @@
      "integration_points": [
       "packages/polaris-generation-core/src/pipeline.ts (the dry-run path through admit / permitted / releaseUnsent, and PipelinePorts.verifySources' screening obligation)",
       "packages/polaris-generation-core/src/canonical-json.ts (digestCanonicalJson, the digest the act would name)",
-      "openspec/changes/polaris-manifesto-generation/SOURCE-POLICY.md and SECURITY-CONTRACT.md (the screening classes and the withholding rule)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/SOURCE-POLICY.md and SECURITY-CONTRACT.md (the screening classes and the withholding rule)",
       ".syzygy/governance/decisions/POLARIS-GENERATOR-IMPLEMENTATION-AUTHORIZATION-ACT.md (the reservation the eventual act would lift, for one run)",
       "docs/design/ (the dossier) and docs/evidence/ (its record)"
      ]
@@ -4244,8 +4244,8 @@
       "VIS-6"
      ],
      "evidence": [
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:583 (REQ-031, v1-mandatory, with its four scenarios)",
-      "openspec/changes/polaris-manifesto-understanding-amendment/tasks.md:20 (unchecked)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md:583 (REQ-031, v1-mandatory, with its four scenarios)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/tasks.md:20 (unchecked)",
       "packages/polaris-generation-core/src/pipeline.ts:16 (PipelineRequest has no owner-input field of any kind)",
       "docs/design/polaris-product-understanding/VISION.md (Ask questions that earn the owner's attention)",
       ".syzygy/governance/doctrine/vision.md VIS-6 (derived, with two exceptions)"
@@ -4267,7 +4267,7 @@
       "packages/polaris-generation-core/src/provider-draft.ts (the question and answer schemas)",
       "apps/three-surface-poc/src/polaris-copy.ts (a legend sentence for the attributed class, with its closed PWB-REQ-012 role)",
       "apps/three-surface-poc/src/polaris.ts and polaris-narrative.ts (where an answered Unknown renders)",
-      "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md REQ-polaris-generation-031 and REQ-009 (dependency invalidation)"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md REQ-polaris-generation-031 and REQ-009 (dependency invalidation)"
      ]
     }
    ],
@@ -5167,7 +5167,7 @@
       "openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md:128",
       "openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md:159",
       ".syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md:94-172",
-      "openspec/changes/polaris-manifesto-generation/NAVIGATION-CONTRACT.md:4-56"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/NAVIGATION-CONTRACT.md:4-56"
      ],
      "doctrine": [
       "VIS-1",
@@ -5287,7 +5287,7 @@
       ".syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md:117-122 (RFC6-3)",
       ".syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md:134-172 (RFC6-5 nine outcomes, not-applicable rule)",
       ".syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md:212-218 (RFC6-12 surface-independent URLs)",
-      "openspec/changes/polaris-manifesto-generation/NAVIGATION-CONTRACT.md:21-56",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/NAVIGATION-CONTRACT.md:21-56",
       "openspec/changes/polaris-project-wide-butlers-model/contract-coverage-matrix/RFC-0004-0006.md:199-203 (the rows that must change)",
       ".syzygy/local/pursuit-2026-09-22/capture/fresh-polaris.html: 0 of 1,460 hrefs go from a claim to a subject on another surface"
      ],
@@ -6596,7 +6596,7 @@
       "VIS-4"
      ],
      "evidence": [
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:98 ('The asset bundle SHALL distinguish source claims, supported inference and non-normative framing and preserve captured epistemic states')",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:98 ('The asset bundle SHALL distinguish source claims, supported inference and non-normative framing and preserve captured epistemic states')",
       "docs/design/polaris-product-understanding/VISION.md ('An explanation can synthesize several sources, but the resulting inference remains distinguishable from what a source explicitly declares')",
       "apps/three-surface-poc/src/polaris-copy.ts:12 (COPY_ROLES — four roles, none for composed prose); :36 (states.inferred defined)",
       ".syzygy/local/pursuit-2026-09-22/capture/fresh-polaris.html : 0 rendered Inferred claims in 729 tuples; 81.6% of the first reading is anchored-project-fact",
@@ -6618,7 +6618,7 @@
       "apps/three-surface-poc/src/polaris-narrative.ts — NarrativeClaimRole and the Inferred constructor M9 leaves unbuilt",
       "packages/polaris-generation-core/src/ — the bundle's supported-inference class is the producer",
       "openspec/changes/polaris-project-wide-butlers-model/ — PWB-REQ-012's closed role set and PWB-REQ-014's anchoring rule both bind",
-      "openspec/changes/polaris-manifesto-generation/ASSET-CONTRACT.md — the consuming contract for composed assets"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/ASSET-CONTRACT.md — the consuming contract for composed assets"
      ]
     },
     {
@@ -6632,9 +6632,9 @@
       "VIS-3"
      ],
      "evidence": [
-      "openspec/changes/polaris-manifesto-generation/ASSET-CONTRACT.md:37 (Glossary asset: term, supported explanation, aliases, block references; Unknown preserved, no invented definitions)",
-      "openspec/changes/polaris-manifesto-generation/DESIGN-ACCEPTANCE.md:43 (Terminology bar)",
-      "openspec/changes/polaris-manifesto-understanding-amendment/COVERAGE.md:17 (VISION limb naming an explanatory glossary)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/ASSET-CONTRACT.md:37 (Glossary asset: term, supported explanation, aliases, block references; Unknown preserved, no invented definitions)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/DESIGN-ACCEPTANCE.md:43 (Terminology bar)",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-understanding-amendment/COVERAGE.md:17 (VISION limb naming an explanatory glossary)",
       ".syzygy/local/pursuit-2026-09-22/capture/fresh-polaris.html : 0 occurrences of 'glossary' anywhere in the 1,501,967-byte page; 'Butlers' and 'Staffers' introduced as bolded terms at body words 136 and 177"
      ],
      "slice_plan": [

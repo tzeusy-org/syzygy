@@ -120,7 +120,7 @@ its mapping done, so the gap is recorded rather than dropped.
 
 **No amendment overlay applies to either specification.** AGENTS.md names one
 overlay composition in this estate — the Polaris *generation* requirement
-lookup, which composes `openspec/changes/polaris-manifesto-generation/` with
+lookup, which composes `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/` with
 the `polaris-manifesto-understanding-amendment/` overlay. That pairing
 governs slice 4's plane and no other slice. The PWB and Three-Surface POC
 specifications are amended **in place** by owner act rather than by overlay.
@@ -917,7 +917,7 @@ either, and routed from `docs/polaris-generation/README.md`.
 
 **Why it is worth its own slice.** The generator package is in Phase A and
 its own bound scope document states, at
-`openspec/changes/polaris-manifesto-generation/EXECUTION-PHASES.md` lines
+`openspec/changes/archive/polaris-v1/polaris-manifesto-generation/EXECUTION-PHASES.md` lines
 5–6, "The full owner-facing generator, two real projects and changed-source
 proof remain mandatory completion criteria", while Phase A "does not create
 or mutate live scheduler items, call a real provider, serve owner effect

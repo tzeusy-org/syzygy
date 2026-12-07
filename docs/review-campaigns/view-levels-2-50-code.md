@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] The code for REQ-polaris-generation-034 version 2.50, view levels (schema v17 `level` and `scope` on a graph or containment view, the `view-level`, `view-scope` and `view-scope-outside` findings, `field-version` at v12 and v14 to v16, the render's zoom links and zoom-only layer, brief v25; syzygy-3efd.39) on branch `agent/syzygy-3efd.39-code` at `26e15b7b0`, against `openspec/changes/dossier-view-levels/`. The review establishes no adoption.
+[Observed] The code for REQ-polaris-generation-034 version 2.50, view levels (schema v17 `level` and `scope` on a graph or containment view, the `view-level`, `view-scope` and `view-scope-outside` findings, `field-version` at v12 and v14 to v16, the render's zoom links and zoom-only layer, brief v25; syzygy-3efd.39) on branch `agent/syzygy-3efd.39-code` at `26e15b7b0`, against `openspec/changes/archive/polaris-v1/dossier-view-levels/`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

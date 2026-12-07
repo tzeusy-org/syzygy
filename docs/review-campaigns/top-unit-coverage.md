@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.84, then over the v2.80 salience ranking (rebuilt over the v2.83 claim-ledger equality after review, its additions unchanged), in `openspec/changes/dossier-top-unit-coverage/` (rule `top-unit-coverage` v1, check's `topUnitAdvice` member and the review page's `review-top-units` group), with its code in `packages/polaris-dossier/src/top-unit-coverage.ts`, `check.ts` and `render.ts`, at commit `4cb987cf983f4e591e52a1fc32adefc1b86db109`, proposed spec SHA-256 `110576a5d8fc2e882abfb1a47047472804f8b23b1123013c14973dc9c07a7fa6`.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.84, then over the v2.80 salience ranking (rebuilt over the v2.83 claim-ledger equality after review, its additions unchanged), in `openspec/changes/archive/polaris-v1/dossier-top-unit-coverage/` (rule `top-unit-coverage` v1, check's `topUnitAdvice` member and the review page's `review-top-units` group), with its code in `packages/polaris-dossier/src/top-unit-coverage.ts`, `check.ts` and `render.ts`, at commit `4cb987cf983f4e591e52a1fc32adefc1b86db109`, proposed spec SHA-256 `110576a5d8fc2e882abfb1a47047472804f8b23b1123013c14973dc9c07a7fa6`.
 
 ## Last verdict of record, and where the findings landed
 
