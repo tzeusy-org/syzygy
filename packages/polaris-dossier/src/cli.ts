@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isArgvFault, readArgv } from './argv.js';
 import { issueBrief } from './brief.js';
+import { bundleRun } from './bundle.js';
 import { checkDraft } from './check.js';
 import { closeRun } from './close.js';
 import { createCredentialProbe, credentialListFromEnv } from './credential-probe.js';
@@ -159,6 +160,15 @@ Commands:
                       outside the review-status region, are the pages it reviewed;
                       the draft layer requires declared provider/model provenance
                       and verified quotations; exit 1 when refused
+  bundle <run> --out <dir> [--site <n>]
+                      export one rendered site/<n>/ (latest by default) into a new
+                      portable single-directory bundle at --out with relative links,
+                      a provenance first page (index.html) naming commit, date,
+                      review state, declared provider, source policy version and
+                      digest, and content manifest digest, plus bundle-manifest.json
+                      with non-circular SHA-256 digests. Carries any fast-draft
+                      banner into the bundle; writes nothing into the run directory;
+                      opens no socket and offers no exposure beyond the tailnet
   close <run> [--usage-tokens <n>] [--usage-turns <n>]
                       verify the pinned revision again and write the run's
                       Execution Record (record.json), once, with the usage the
@@ -473,6 +483,17 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     args: { kind: 'one', noun: RUN },
     run: async ({ positional: [run] }, ctx) => {
       const result = await renderRun(run!, ctx.deps('probe', 'openReader', 'loadScreen', 'renderer'));
+      return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
+    },
+  },
+  bundle: {
+    synopsis: 'bundle <run> --out <dir> [--site <n>]',
+    args: { kind: 'options', options: ['--out', '--site'], noun: RUN },
+    run: async ({ positional: [run], values }, ctx) => {
+      const outDir = values.get('--out');
+      if (outDir === undefined) return ctx.usageError('bundle requires --out <dir>');
+      const site = values.get('--site');
+      const result = await bundleRun(run!, { outDir, ...(site === undefined ? {} : { site }) }, ctx.deps('loadScreen'));
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
     },
   },

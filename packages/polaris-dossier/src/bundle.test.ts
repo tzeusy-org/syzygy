@@ -1,0 +1,489 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  encodeCanonicalJson,
+  FAST_MODE_BANNER,
+  PAGE_SINK_CONTRACT,
+  pageSinkCspFinding,
+  pageSinkScriptFinding,
+} from '@syzygy/polaris-generation-core/live';
+import { sha256 } from '@syzygy/support';
+import { tempDir } from '@syzygy/test-kit';
+import {
+  auditBundleLinks,
+  BUNDLE_CONTENT_FORMAT,
+  BUNDLE_CSP_META,
+  BUNDLE_FAST_BANNER_MARKUP,
+  BUNDLE_MANIFEST_FILE,
+  BUNDLE_MANIFEST_FORMAT,
+  BUNDLE_PROVENANCE_PAGE,
+  bundleRun,
+  computeContentDigest,
+  computeManifestDigest,
+  renderProvenancePage,
+  verifyDossierBundle,
+  type BundleFileEntry,
+  type BundleProvenance,
+} from './bundle.js';
+import { EXIT, runDossierCli } from './cli.js';
+import { FIGURE_ABLATION_MARKER_FILE } from './benchmark-figure-ablation.js';
+import { declaredSubjectFixture, FIXTURE_POLICY, FIXTURE_SCREEN, fixtureSources, NOW, PLANTED_SECRET } from './full-run.testkit.js';
+import { parseRunConfig } from './run-config.js';
+import { encodeRunRecord, NO_WORK_ITEM_REASON, type RunSubject } from './run-record.js';
+import { RUN_LAYOUT } from './state-directory.js';
+
+const COMMIT = '498ecd0d6d007db11ddb3aea9428552598a78622';
+const PINNED_AT = '2026-10-07T10:00:00.000Z';
+const RENDERED_AT = '2026-10-07T12:01:00.000Z';
+const POLICY_SHA = 'a'.repeat(64);
+const POLICY_COMMIT = 'b'.repeat(40);
+
+function sampleProvenance(overrides: Partial<BundleProvenance> = {}): BundleProvenance {
+  return {
+    title: 'Kestrel Dossier',
+    repository: { url: 'github.com/example/kestrel', repositoryId: 'example-kestrel', role: 'observed-source' },
+    commit: COMMIT,
+    revisionLabel: 'v1.0.0',
+    date: RENDERED_AT,
+    dateBasis: 'render-step',
+    pinnedAt: PINNED_AT,
+    siteNumber: 0,
+    fastMode: false,
+    fastBanner: null,
+    reviewState: {
+      status: 'reviewed',
+      summary: 'Reviewed (fidelity review and rendered-design review counted at render; verdicts are Inferred)',
+      label: 'Inferred',
+      fidelity: { counts: true, text: 'Fidelity review: one counts, bound to packet 0000; its verdict, ready, is the review session\'s.', label: 'Inferred' },
+      design: { counts: true, text: 'Rendered-design review: one counts, bound to packet 1111; its verdict, ready, is the review session\'s.', label: 'Inferred' },
+    },
+    declaredProvider: {
+      provider: 'anthropic',
+      agentTool: 'claude-code',
+      agentToolVersion: '2.1.0',
+      model: 'claude-opus-5-5',
+      label: 'Inferred',
+    },
+    sourcePolicy: {
+      policyId: 'fixture-public-source',
+      policyVersion: '1',
+      sha256: POLICY_SHA,
+      path: '.syzygy/governance/policies/POLARIS-DOSSIER-SCREENING-POLICY-V6.json',
+      commit: POLICY_COMMIT,
+      label: 'Inferred',
+    },
+    tailnetExposure: 'none',
+    ...overrides,
+  };
+}
+
+function minimalHtml(body: string, title = 'Page', fast = false): string {
+  const banner = fast ? BUNDLE_FAST_BANNER_MARKUP : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${BUNDLE_CSP_META}<title>${title}</title><style>body{margin:0}</style></head><body>${banner}<main id="content">${body}</main></body></html>`;
+}
+
+function makeSyntheticRun(options: {
+  readonly fast?: boolean;
+  readonly reviewKind?: 'reviewed' | 'fidelity-only' | 'design-only' | 'unreviewed';
+  readonly includeSteps?: boolean;
+  readonly includeBrief?: boolean;
+  readonly title?: string;
+} = {}): { readonly root: string; readonly runDir: string; readonly cloneDir: string; readonly siteDir: string } {
+  const root = tempDir('dossier-bundle-unit-');
+  const cloneDir = path.join(root, 'clone');
+  const runDir = path.join(root, 'run-0123456789abcdef0123456789abcdef');
+  const siteDir = path.join(runDir, RUN_LAYOUT.site, '0');
+  fs.mkdirSync(cloneDir, { recursive: true });
+  fs.mkdirSync(path.join(siteDir, 'sources'), { recursive: true });
+
+  const parsed = parseRunConfig(JSON.stringify({
+    operator: 'Tzeusy',
+    agentTool: 'claude-code',
+    agentToolVersion: '2.1.0',
+    agentProvider: 'anthropic',
+    model: 'claude-opus-5-5',
+    deadline: 'PT1H',
+    agentTokenBudget: 100_000,
+    maxRepairCycles: 2,
+    maxQuestions: 2,
+    audience: 'an operator',
+    operatorIsOwner: true,
+  }));
+  if (!parsed.ok) throw new Error('bad fixture config');
+
+  const subject: RunSubject = {
+    repository: { url: 'github.com/redis/redis', repositoryId: 'redis-redis', role: 'observed-source' },
+    clone: { path: cloneDir, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+    pinnedRevision: { commit: COMMIT, label: '8.10.2', pinnedAt: PINNED_AT },
+    ...declaredSubjectFixture(FIXTURE_POLICY),
+    governed: { kind: 'non-governed', because: ['synthetic fixture'] },
+    workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+  };
+  const fast = options.fast === true;
+  fs.writeFileSync(path.join(runDir, RUN_LAYOUT.config), encodeRunRecord(parsed.config, subject, fast ? { fast: true } : undefined));
+
+  if (options.includeBrief !== false) {
+    fs.writeFileSync(path.join(runDir, RUN_LAYOUT.briefRecord), JSON.stringify({
+      format: 'polaris-dossier-brief/1',
+      issuedAt: PINNED_AT,
+      ...(fast ? { fast: true } : {}),
+    }, null, 2));
+  }
+
+  if (options.includeSteps !== false) {
+    fs.writeFileSync(
+      path.join(runDir, RUN_LAYOUT.steps),
+      `${JSON.stringify({ step: 'render', at: RENDERED_AT, outcome: 'rendered', site: 'site/0', draftRevision: 0 })}\n`,
+    );
+  }
+
+  const kind = fast ? 'unreviewed' : (options.reviewKind ?? 'reviewed');
+  const fidelityCounts = kind === 'reviewed' || kind === 'fidelity-only';
+  const designCounts = kind === 'reviewed' || kind === 'design-only';
+  const reviewStatus = [
+    fidelityCounts
+      ? { id: 'review-status/fidelity', text: 'Fidelity review: one counts, bound to packet 0000; its verdict, ready, is the review session\'s.', label: 'Inferred' }
+      : { id: 'review-status/fidelity', text: fast ? 'Fidelity review: none counts (fast mode).' : 'Fidelity review: none counts (not reviewed).', label: 'Unknown' },
+    designCounts
+      ? { id: 'review-status/design', text: 'Rendered-design review: one counts, bound to packet 1111; its verdict, ready, is the review session\'s.', label: 'Inferred' }
+      : { id: 'review-status/design', text: fast ? 'Rendered-design review: none counts (fast mode).' : 'Rendered-design review: none counts (not reviewed).', label: 'Unknown' },
+  ];
+
+  const machine: Record<string, unknown> = {
+    format: 'polaris-dossier-local-machine-view/1',
+    title: options.title ?? 'Kestrel',
+    ...(fast ? { fastMode: true, fastBanner: FAST_MODE_BANNER } : {}),
+    reviewStatus,
+  };
+  fs.writeFileSync(path.join(siteDir, 'machine.json'), `${JSON.stringify(machine, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    minimalHtml(
+      '<h1 id="top">Kestrel</h1><p><a href="sources/src.html#L1">Cite</a> · <a href="review.html">Review</a></p>'
+      + '<svg viewBox="0 0 10 10"><defs><marker id="arrow-0"></marker></defs><path d="M0 0 L5 5" marker-end="url(#arrow-0)"/></svg>',
+      'Kestrel',
+      fast,
+    ),
+  );
+  fs.writeFileSync(
+    path.join(siteDir, 'review.html'),
+    minimalHtml('<h1 id="review">Review</h1><p><a href="index.html#top">Overview</a></p>', 'Review', fast),
+  );
+  fs.writeFileSync(
+    path.join(siteDir, 'sources', 'src.html'),
+    minimalHtml('<span id="L1">line 1</span><a href="../index.html#content">Back</a>', 'Source', fast),
+  );
+
+  return { root, runDir, cloneDir, siteDir };
+}
+
+describe('non-circular bundle digest computation (R13 S3)', () => {
+  it('computes deterministic canonical contentDigest and manifestDigest independently of input order', () => {
+    const a: BundleFileEntry = { path: 'dossier/a.html', bytes: 10, sha256: '1'.repeat(64) };
+    const b: BundleFileEntry = { path: 'dossier/b.html', bytes: 20, sha256: '2'.repeat(64) };
+    const d1 = computeContentDigest([b, a]);
+    const d2 = computeContentDigest([a, b]);
+    expect(d1).toBe(d2);
+
+    const expectedContent = sha256(encodeCanonicalJson({ format: BUNDLE_CONTENT_FORMAT, files: [a, b] }, { maxBytes: 1_000_000, maxNodes: 10_000, maxDepth: 16 }));
+    expect(d1).toBe(expectedContent);
+
+    const prov = sampleProvenance();
+    const indexEntry: BundleFileEntry = { path: BUNDLE_PROVENANCE_PAGE, bytes: 100, sha256: '3'.repeat(64) };
+    const payload = { format: BUNDLE_MANIFEST_FORMAT, contentDigest: d1, provenance: prov, files: [a, b, indexEntry] };
+    const m1 = computeManifestDigest(payload);
+    const m2 = computeManifestDigest({ ...payload, provenance: { ...prov, commit: 'f'.repeat(40) } });
+    expect(m1).toMatch(/^[0-9a-f]{64}$/u);
+    expect(m1).not.toBe(m2);
+  });
+
+  it('refuses non-dossier paths or duplicate paths in computeContentDigest', () => {
+    expect(() => computeContentDigest([{ path: 'index.html', bytes: 1, sha256: '1'.repeat(64) }])).toThrow(/dossier\//u);
+    const e: BundleFileEntry = { path: 'dossier/a.html', bytes: 1, sha256: '1'.repeat(64) };
+    expect(() => computeContentDigest([e, e])).toThrow(/duplicate/u);
+  });
+});
+
+describe('provenance first page rendering (R13 S3)', () => {
+  it('renders required provenance fields, strict CSP, zero scripts, print & reduced-motion CSS, and only existing dossier links', () => {
+    const prov = sampleProvenance({ title: 'Kestrel <Engine> & "Core"' });
+    const contentDigest = 'c'.repeat(64);
+    const html = renderProvenancePage(prov, contentDigest, new Set(['index.html', 'review.html']));
+
+    expect(pageSinkCspFinding(html)).toBeNull();
+    expect(pageSinkScriptFinding(html, PAGE_SINK_CONTRACT)).toBeNull();
+    expect(html).not.toMatch(/<script\b/iu);
+    expect(html).toContain(COMMIT);
+    expect(html).toContain(RENDERED_AT);
+    expect(html).toContain(PINNED_AT);
+    expect(html).toContain(prov.reviewState.summary);
+    expect(html).toContain('anthropic');
+    expect(html).toContain('fixture-public-source');
+    expect(html).toContain(POLICY_SHA);
+    expect(html).toContain(`sha256:${contentDigest}`);
+    expect(html).toContain('Kestrel &lt;Engine&gt; &amp; &quot;Core&quot;');
+    expect(html).not.toContain('<Engine>');
+    expect(html).toContain('@media print{');
+    expect(html).toContain('color-scheme:light');
+    expect(html).toContain('@media (prefers-reduced-motion:reduce){');
+    expect(html).toContain('href="dossier/index.html"');
+    expect(html).toContain('href="dossier/review.html"');
+    expect(html).toContain(`href="${BUNDLE_MANIFEST_FILE}"`);
+    // Absent optional pages are not linked
+    expect(html).not.toContain('href="dossier/contents.html"');
+    expect(html).not.toContain('href="dossier/appendix.html"');
+    expect(html).not.toContain(FAST_MODE_BANNER);
+    expect(html).not.toContain('data-fast-mode');
+  });
+
+  it('carries exact FAST_MODE_BANNER and data-fast-mode on fast drafts', () => {
+    const prov = sampleProvenance({
+      fastMode: true,
+      fastBanner: FAST_MODE_BANNER,
+      reviewState: {
+        status: 'fast-draft-unreviewed',
+        summary: 'Unreviewed fast draft (0 independent inventory, 0 fidelity review, 0 rendered-design review)',
+        label: 'Unknown',
+        fidelity: { counts: false, text: 'Fidelity review: none counts (fast mode).', label: 'Unknown' },
+        design: { counts: false, text: 'Rendered-design review: none counts (fast mode).', label: 'Unknown' },
+      },
+    });
+    const html = renderProvenancePage(prov, 'd'.repeat(64), new Set(['index.html']));
+    expect(html).toContain(BUNDLE_FAST_BANNER_MARKUP);
+    expect(html).toContain('data-fast-mode="true"');
+    expect(html).toContain('data-review-status="fast-draft-unreviewed"');
+  });
+});
+
+describe('relative-link and fragment auditor (R13 S3)', () => {
+  it('verifies all relative links, cross-directory links, fragments, and SVG url(#id) references with exact denominators', () => {
+    const files = new Map<string, string>([
+      ['index.html', minimalHtml('<a href="dossier/index.html#top">Dossier</a><a href="bundle-manifest.json">Manifest</a>')],
+      ['dossier/index.html', minimalHtml('<h1 id="top">Top</h1><a href="sub/p.html#sec">Sub</a><svg><marker id="m1"></marker><path marker-end="url(#m1)"/></svg>')],
+      ['dossier/sub/p.html', minimalHtml('<section id="sec"><a href="../index.html#top">Up</a><a href="#sec">Self</a></section>')],
+    ]);
+    const audit = auditBundleLinks(files, [BUNDLE_MANIFEST_FILE]);
+    expect(audit).toEqual({ ok: true, htmlFilesChecked: 3, linksChecked: 6, fragmentsChecked: 5 });
+  });
+
+  it.each([
+    ['root-relative path', '<a href="/dossier/index.html">root</a>'],
+    ['protocol-relative URL', '<a href="//example.com/x.html">proto</a>'],
+    ['https URL', '<a href="https://example.com/">ext</a>'],
+    ['http URL', '<a href="http://127.0.0.1:7477/">http</a>'],
+    ['file URI', '<a href="file:///tmp/x.html">file</a>'],
+    ['javascript URI', '<a href="javascript:alert(1)">js</a>'],
+    ['data URI', '<img src="data:image/png;base64,AAAA">'],
+    ['query string', '<a href="dossier/index.html?x=1">q</a>'],
+    ['parent traversal escape', '<a href="../outside.html">escape</a>'],
+    ['missing target file', '<a href="dossier/missing.html">missing</a>'],
+    ['broken fragment', '<a href="#nonexistent">frag</a>'],
+    ['empty fragment', '<a href="#">empty-frag</a>'],
+    ['empty href', '<a href="">empty</a>'],
+    ['external CSS url', '<style>body{background:url(https://example.com/bg.png)}</style><a href="#content">ok</a>'],
+    ['broken SVG url(#id)', '<svg><path marker-end="url(#missing-marker)"/></svg>'],
+  ])('refuses %s', (_label, body) => {
+    const files = new Map<string, string>([
+      ['index.html', minimalHtml(body)],
+      ['dossier/index.html', minimalHtml('<h1 id="top">Top</h1>')],
+    ]);
+    const audit = auditBundleLinks(files, [BUNDLE_MANIFEST_FILE]);
+    expect(audit.ok).toBe(false);
+  });
+
+  it('refuses vacuous zero-link bundles', () => {
+    const files = new Map<string, string>([['index.html', minimalHtml('<p>No links at all.</p>')]]);
+    const audit = auditBundleLinks(files);
+    expect(audit.ok).toBe(false);
+  });
+});
+
+describe('bundleRun fail-closed behavior and review-state mapping (R13 S3)', () => {
+  it.each([
+    ['reviewed', 'reviewed', 'Inferred'],
+    ['fidelity-only', 'partially-reviewed', 'Unknown'],
+    ['design-only', 'partially-reviewed', 'Unknown'],
+    ['unreviewed', 'unreviewed', 'Unknown'],
+  ] as const)('maps %s run to reviewState.status=%s (label %s) and succeeds with deterministic digests', async (reviewKind, expectedStatus, expectedLabel) => {
+    const { root, runDir } = makeSyntheticRun({ reviewKind });
+    const out1 = path.join(root, 'bundle-1');
+    const out2 = path.join(root, 'bundle-2');
+
+    const r1 = await bundleRun(runDir, { outDir: out1 }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+    const r2 = await bundleRun(runDir, { outDir: out2 }, { sources: fixtureSources(COMMIT), now: () => NOW + 999_999, loadScreen: async () => FIXTURE_SCREEN });
+    expect(r1.ok, JSON.stringify(r1)).toBe(true);
+    expect(r2.ok, JSON.stringify(r2)).toBe(true);
+    if (!r1.ok || !r2.ok) return;
+
+    expect(r1.report.provenance.reviewState.status).toBe(expectedStatus);
+    expect(r1.report.provenance.reviewState.label).toBe(expectedLabel);
+    expect(r1.report.provenance.date).toBe(RENDERED_AT);
+    expect(r1.report.provenance.dateBasis).toBe('render-step');
+    // Identical across different wall-clock invocations
+    expect(r1.report.contentDigest).toBe(r2.report.contentDigest);
+    expect(r1.report.manifestDigest).toBe(r2.report.manifestDigest);
+
+    const verified = verifyDossierBundle(out1);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.linksChecked).toBeGreaterThan(0);
+      expect(verified.contentDigest).toBe(r1.report.contentDigest);
+      expect(verified.manifestDigest).toBe(r1.report.manifestDigest);
+    }
+  });
+
+  it('falls back deterministically to pinnedAt when steps.jsonl is absent, and fails closed on malformed steps.jsonl', async () => {
+    const { root, runDir } = makeSyntheticRun({ includeSteps: false });
+    const out = path.join(root, 'bundle-pinned-date');
+    const okRes = await bundleRun(runDir, { outDir: out }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+    expect(okRes.ok, JSON.stringify(okRes)).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.report.provenance.date).toBe(PINNED_AT);
+      expect(okRes.report.provenance.dateBasis).toBe('pinned-at');
+    }
+
+    fs.writeFileSync(path.join(runDir, RUN_LAYOUT.steps), '{not valid json\n');
+    const badRes = await bundleRun(runDir, { outDir: path.join(root, 'bundle-bad-steps') }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+    expect(badRes.ok).toBe(false);
+    if (!badRes.ok) expect(badRes.refusal.stage).toBe('run');
+  });
+
+  it('refuses fast-mode mismatches across run.json, brief.json, machine.json, and HTML pages fail-closed', async () => {
+    // 1. run.json non-fast, brief.json says fast: true
+    {
+      const { root, runDir } = makeSyntheticRun({ fast: false });
+      fs.writeFileSync(path.join(runDir, RUN_LAYOUT.briefRecord), JSON.stringify({ format: 'polaris-dossier-brief/1', fast: true }));
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'out') }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
+    }
+
+    // 2. run.json fast, one HTML page missing banner
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: true });
+      fs.writeFileSync(path.join(siteDir, 'review.html'), minimalHtml('<h1 id="review">Review</h1><a href="index.html">Back</a>', 'Review', false));
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'out') }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
+    }
+
+    // 3. run.json non-fast, machine.json carries fastMode
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: false });
+      const m = JSON.parse(fs.readFileSync(path.join(siteDir, 'machine.json'), 'utf8')) as Record<string, unknown>;
+      m['fastMode'] = true;
+      fs.writeFileSync(path.join(siteDir, 'machine.json'), JSON.stringify(m));
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'out') }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
+    }
+
+    // 4. run.json non-fast, HTML carries fast banner
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun({ fast: false });
+      fs.writeFileSync(path.join(siteDir, 'review.html'), minimalHtml('<h1 id="review">Review</h1><a href="index.html">Back</a>', 'Review', true));
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'out') }, { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('fast-mode');
+    }
+  });
+
+  it('refuses symlinks, path traversal, existing/overlapping --out, figure ablation, scripts, and SEC-5 secret matches fail-closed', async () => {
+    const { root, runDir, cloneDir, siteDir } = makeSyntheticRun();
+    const deps = { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN };
+
+    // Existing --out
+    const taken = path.join(root, 'taken');
+    fs.mkdirSync(taken);
+    expect((await bundleRun(runDir, { outDir: taken }, deps)).ok).toBe(false);
+
+    // --out inside <run> and inside clone
+    expect((await bundleRun(runDir, { outDir: path.join(runDir, 'nested-out') }, deps)).ok).toBe(false);
+    expect((await bundleRun(runDir, { outDir: path.join(cloneDir, 'nested-out') }, deps)).ok).toBe(false);
+
+    // Path traversal & null byte
+    expect((await bundleRun(runDir, { outDir: `${root}/../escape` }, deps)).ok).toBe(false);
+    expect((await bundleRun(`${runDir}/../other`, { outDir: path.join(root, 'ok-out') }, deps)).ok).toBe(false);
+    expect((await bundleRun(runDir, { outDir: `${root}/bad\0out` }, deps)).ok).toBe(false);
+
+    // Symlinked --out parent ancestor
+    const realParent = path.join(root, 'real-parent');
+    fs.mkdirSync(realParent);
+    const linkParent = path.join(root, 'link-parent');
+    fs.symlinkSync(realParent, linkParent);
+    const linkOut = await bundleRun(runDir, { outDir: path.join(linkParent, 'bundle') }, deps);
+    expect(linkOut.ok).toBe(false);
+    if (!linkOut.ok) expect(linkOut.refusal.stage).toBe('out');
+
+    // Symlinked run directory
+    const linkRun = path.join(root, 'link-run');
+    fs.symlinkSync(runDir, linkRun);
+    expect((await bundleRun(linkRun, { outDir: path.join(root, 'from-link-run') }, deps)).ok).toBe(false);
+
+    // Symlinked leaf file inside site/0
+    const decoy = path.join(root, 'decoy.html');
+    fs.writeFileSync(decoy, minimalHtml('<p>decoy</p>'));
+    fs.symlinkSync(decoy, path.join(siteDir, 'extra.html'));
+    expect((await bundleRun(runDir, { outDir: path.join(root, 'from-link-leaf') }, deps)).ok).toBe(false);
+    fs.unlinkSync(path.join(siteDir, 'extra.html'));
+
+    // HTML carrying <script>
+    fs.writeFileSync(path.join(siteDir, 'review.html'), `${minimalHtml('<script>alert(1)</script><a href="index.html">Back</a>')}`);
+    expect((await bundleRun(runDir, { outDir: path.join(root, 'with-script') }, deps)).ok).toBe(false);
+    fs.writeFileSync(path.join(siteDir, 'review.html'), minimalHtml('<h1 id="review">Review</h1><p><a href="index.html#top">Overview</a></p>'));
+
+    // Figure-ablation marker
+    fs.writeFileSync(path.join(siteDir, FIGURE_ABLATION_MARKER_FILE), '{}');
+    const ablation = await bundleRun(runDir, { outDir: path.join(root, 'ablation-out') }, deps);
+    expect(ablation.ok).toBe(false);
+    if (!ablation.ok) expect(ablation.refusal.stage).toBe('ablation-variant');
+    fs.unlinkSync(path.join(siteDir, FIGURE_ABLATION_MARKER_FILE));
+
+    // SEC-5 secret in provenance title -> fails closed with zero secret echo and zero output written
+    const secRun = makeSyntheticRun({ title: `Secret ${PLANTED_SECRET}` });
+    const secOut = path.join(secRun.root, 'sec-out');
+    const secRes = await bundleRun(secRun.runDir, { outDir: secOut }, deps);
+    expect(secRes.ok).toBe(false);
+    if (!secRes.ok) {
+      expect(secRes.refusal.stage).toBe('screen');
+      expect(secRes.refusal.reason).toContain('matches an unchanged SEC-5 secret detector');
+      expect(secRes.refusal.reason).not.toContain(PLANTED_SECRET);
+    }
+    expect(fs.existsSync(secOut)).toBe(false);
+  });
+
+  it('exposes no tailnet-external / serve / share / upload flag on the CLI (exit 2)', async () => {
+    const { root, runDir } = makeSyntheticRun();
+    const out = path.join(root, 'cli-out');
+    const forbiddenFlags = [
+      ['--serve'],
+      ['--port', '8080'],
+      ['--host', '0.0.0.0'],
+      ['--listen', '0.0.0.0:8080'],
+      ['--publish'],
+      ['--share'],
+      ['--upload', 'https://example.com'],
+      ['--public'],
+      ['--remote', 'origin'],
+      ['--expose'],
+    ];
+    for (const flag of forbiddenFlags) {
+      let stderr = '';
+      const code = await runDossierCli(
+        ['bundle', runDir, '--out', out, ...flag],
+        { stdout: () => {}, stderr: (t) => { stderr += t; } },
+        { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN },
+      );
+      expect(code, `flag ${flag.join(' ')} must exit 2`).toBe(EXIT.usage);
+      expect(stderr).toContain('unknown option');
+      expect(fs.existsSync(out)).toBe(false);
+    }
+
+    // Missing --out exits 2
+    let stderr = '';
+    const missingOut = await runDossierCli(['bundle', runDir], { stdout: () => {}, stderr: (t) => { stderr += t; } });
+    expect(missingOut).toBe(EXIT.usage);
+    expect(stderr).toContain('bundle requires --out <dir>');
+  });
+});
