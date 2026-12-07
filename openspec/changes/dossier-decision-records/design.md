@@ -57,3 +57,10 @@
 7. Carried into the adoption row: the side effects on configuration, code and run-on documentation names.
 8, 9 and 11. No repair. The status page update named in 11 lands with the adoption row.
 10. Repaired by the F-3 paragraph above.
+
+[Observed] Review 2, R-DECISION-RECORDS-2 (`docs/reviews/syzygy-3efd-102/R-DECISION-RECORDS-2-RAW.md`), over `bae4140b3`, records `CONFIRM WITH EXCEPTIONS` (its line 2). It asked whether 5.0.0 weakens D11 or any SEC-5 rule, and found that no detector, redaction, active-content rule, denied path, unclassifiable exclusion or fail-closed rule differs from 3.0.0, and that nothing retracts D11. Dispositions:
+
+1. Disclosed, not repaired. The ruling's record is the bead comment that the review quotes. The placements beyond decision records (configuration, code and run-on names) are named in the adoption row for the owner to veto, and the session report raises them.
+2. Carried to F-3. The policy version that lands with F-3 combines 4.0.0's texts with these lists and updates the source-visibility pins, as stated above.
+3. Pre-existing, raised to the coordinator. The runtime does not yet emit D11's disclosure (F-3). This version neither creates nor widens that gap.
+4. Deferred to the next amendment. The collapsed form "in033" is inherited from 2.17, and the full identifier follows in the next paragraph.
