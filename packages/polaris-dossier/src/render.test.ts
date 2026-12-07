@@ -5275,3 +5275,127 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     expect(lossPktJson).not.toContain(secretPassMarker);
   });
 });
+
+describe('render: docs-and-code configuration defaults reconciliation (R24 S2, syzygy-5dhm.120)', () => {
+  it('renders planted default mismatches with both lines, matching defaults as agrees, code-only keys, and prevents author draft edits from hiding disagreements', async () => {
+    const root = tempDir('dossier-r24s2-');
+    const origin = path.join(root, 'origin');
+    const clone = path.join(root, 'clone');
+    fs.mkdirSync(origin, { recursive: true });
+    const gitEnv = {
+      ...GIT_ENV,
+      GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+      GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      GIT_AUTHOR_DATE: '2026-12-07T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-07T00:00:00Z',
+    };
+    const runGit = (cwd: string, args: readonly string[]): string =>
+      execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    runGit(origin, ['init', '-q', '-b', 'main']);
+    runGit(origin, ['config', 'gc.auto', '0']);
+    const treeFiles: Record<string, string> = {
+      'README.md': [
+        '# Kestrel',
+        '',
+        '| Key | Default |',
+        '| --- | --- |',
+        '| `MAX_RETRIES` | `10` |',
+        '| `DEFAULT_PORT` | `8080` |',
+      ].join('\n') + '\n',
+      'src/app.py': [
+        'MAX_RETRIES = 5',
+        'DEFAULT_PORT = 8080',
+        'MAX_HIDDEN_LIMIT = 99',
+      ].join('\n') + '\n',
+    };
+    for (const [rel, content] of Object.entries(treeFiles)) {
+      fs.mkdirSync(path.dirname(path.join(origin, rel)), { recursive: true });
+      fs.writeFileSync(path.join(origin, rel), content);
+    }
+    runGit(origin, ['add', '-A']);
+    runGit(origin, ['commit', '-q', '-m', 'seed']);
+    const commit = runGit(origin, ['rev-parse', 'HEAD']);
+    runGit(root, ['clone', '-q', '--no-hardlinks', origin, clone]);
+
+    const realPolicy = new Uint8Array(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
+    const screenRes = buildDossierScreen(realPolicy, true, { repository: 'repository:o-r', commit }, 'public');
+    if (!screenRes.ok) throw new Error(screenRes.why);
+    const localSources: GateSources = {
+      recordsRoot: REAL_ROOT,
+      declaredPolicy: async () => policyFixture(realPolicy),
+      repositoryIdsFor: async () => ['o-r'],
+      consentedRevisionsFor: async () => [{ label: 'fixture', commitId: commit }],
+      observationConsentFor: async (_id, revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationConsentNaming: async (revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationRecords: async () => ({ ok: true, records: [] }),
+      registryEntry: async () => OK,
+      screeningPolicy: async () => OK,
+      d9: async () => OK,
+      rfc720Ruling: async () => ({ state: 'ok', record: 'RFC7-20-RULING-FIXTURE' }),
+      projectInput: { drawerFor: async () => ({ stated: true, drawer: 'absent', record: 'PROJECT-INPUT-FIXTURE@1' }) },
+      providerStatements: NO_PROVIDER_STATEMENTS,
+    };
+    const sub: RunSubject = {
+      repository: { url: 'github.com/o/r', repositoryId: 'o-r', role: 'observed-source' },
+      clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+      pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-10-07T11:00:00.000Z' },
+      ...declaredSubjectFixture(realPolicy),
+      visibility: { value: 'public', source: 'declaration', declaredBy: 'fixture-operator', label: 'Inferred' },
+      governed: { kind: 'non-governed', because: ['fixture'] },
+      workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+    };
+
+    const makeDraftWithProse = (introText: string) => ({
+      ...draft(),
+      pinnedRevision: commit,
+      introduction: { id: 'intro', label: 'inferred', basis: 'source', text: introText, citations: [cite('c1', 'src/app.py', 1, 1)], quotations: [] },
+      sections: [{
+        id: 'core-ideas', title: 'Core ideas', disposition: { kind: 'produced', assetIds: ['core-ideas'] },
+        paragraphs: [{ id: 'p1', label: 'inferred', basis: 'source', text: 'App settings live in `src/app.py`.', citations: [cite('c2', 'src/app.py', 1, 3)], quotations: [], children: [] }],
+      }],
+      discovery: { inspected: ['README.md', 'src/app.py'], selected: [], excluded: [], unresolved: [], deferred: [], stoppingReason: 'done' },
+      understanding: Object.fromEntries(UNDERSTANDING.map((k) => [k, [{ id: `u-${k}`, label: 'inferred', statement: `Fixture ${k}.`, scope: 'App.', citations: [cite(`cu-${k}`, 'src/app.py', 1, 1)] }]])),
+    });
+
+    const renderWithDraft = async (runId: string, introText: string) => {
+      const runDir = path.join(root, runId);
+      fs.mkdirSync(runDir, { recursive: true });
+      const parsed = parseRunConfig(JSON.stringify({
+        operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+        deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+      }));
+      if (!parsed.ok) throw new Error('config refused');
+      fs.writeFileSync(path.join(runDir, 'run.json'), encodeRunRecord(parsed.config, sub));
+      fs.writeFileSync(path.join(runDir, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(runDir), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
+      const brief = await issueBrief(runDir, { sources: localSources, now: () => NOW, loadScreen: async () => screenRes });
+      if (!brief.ok) throw new Error(`${brief.refusal.reason}: ${JSON.stringify(brief.refusal.refusals ?? brief.refusal.reasons)}`);
+      fs.mkdirSync(path.join(runDir, 'drafts'), { recursive: true });
+      fs.writeFileSync(path.join(runDir, 'drafts', 'next.json'), JSON.stringify(makeDraftWithProse(introText), null, 2));
+      const checked = await checkDraft(runDir, {}, { sources: localSources, now: () => LATER, probe: neverProbe, loadScreen: async () => screenRes });
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`check failed: ${JSON.stringify(checked)}`);
+      const res = await renderRun(runDir, { sources: localSources, now: () => LATER + 500, probe: neverProbe, loadScreen: async () => screenRes, renderer: renderLocalDossier });
+      if (!res.ok) throw new Error(res.refusal.reason);
+      return readSite(res.report.site);
+    };
+
+    // Draft 1 mentions MAX_RETRIES; Draft 2 omits all mention and claims there are no disagreements.
+    const site1 = await renderWithDraft(`run-${'1'.repeat(32)}`, 'MAX_RETRIES may differ from docs.');
+    const site2 = await renderWithDraft(`run-${'2'.repeat(32)}`, 'All documentation matches code with zero disagreements.');
+
+    const page1 = site1.get('reference/docs-and-code.html')!;
+    const page2 = site2.get('reference/docs-and-code.html')!;
+    expect(page1).toContain('data-doc-default-outcome="disagrees" data-doc-default-key="MAX_RETRIES" data-doc-path="README.md" data-doc-line="5" data-code-path="src/app.py" data-code-line="1"');
+    expect(page1).toContain('Document (table row) README.md at line 5 states 10: <q>| `MAX_RETRIES` | `10` |</q>');
+    expect(page1).toContain('Code (code, max) src/app.py at line 1 sets 5: <q>MAX_RETRIES = 5</q>');
+    expect(page1).toContain('data-doc-default-outcome="agrees" data-doc-default-key="DEFAULT_PORT"');
+    expect(page1).toContain('data-doc-default-outcome="code-only" data-doc-default-key="MAX_HIDDEN_LIMIT"');
+    expect(page1).not.toContain('<script');
+
+    // Anti-hiding: author editing draft prose cannot hide or change any disagreement on reference/docs-and-code.html or machine.json!
+    const section = (html: string) => html.slice(html.indexOf('<section id="docs-and-code"'), html.indexOf('</section>') + '</section>'.length);
+    expect(section(page2)).toBe(section(page1));
+    const m1 = JSON.parse(site1.get('machine.json')!).docsAndCode.configurationDefaults;
+    const m2 = JSON.parse(site2.get('machine.json')!).docsAndCode.configurationDefaults;
+    expect(m2).toEqual(m1);
+    expect(m1.counts).toEqual({ agrees: 1, disagrees: 1, documentOnly: 0, codeOnly: 1, unknown: 0 });
+  });
+});

@@ -4784,6 +4784,20 @@ INVFAIL_REPLACES = (POLARIS_ID + "034",)
 INVFAIL_SUBJECTS = {INVFAIL_SPEC: "d4380b7e113ea4fa7bc28b317f060db9f1511677b28a8d0bb7d307b6b809f8a1"}
 
 
+DOCCFG_CHANGE = "dossier-doc-config-defaults"
+DOCCFG_HOME = f"{CHANGES}/{DOCCFG_CHANGE}"
+DOCCFG_SPEC = f"{DOCCFG_HOME}/proposed/polaris-generation/spec.md"
+DOCCFG_UNION = f"{DOCCFG_HOME}/GOVERNING-DEPENDENCIES.json"
+DOCCFG_TAG = "polaris-dossier-doc-config-defaults-v2.116"
+DOCCFG_VERSION = "2.116"
+DOCCFG_STATUS_PREFIX = f"[Dossier configuration keys and defaults amendment {DOCCFG_VERSION}]({DOCCFG_HOME})"
+DOCCFG_INDEX_PREFIX = f"| [`{DOCCFG_CHANGE}`]("
+DOCCFG_COUNT_SCOPE = "With the dossier configuration keys and defaults version"
+DOCCFG_COUNT_PREFIX = f"{DOCCFG_COUNT_SCOPE} effective, Polaris has "
+DOCCFG_REPLACES = (POLARIS_ID + "034",)
+DOCCFG_SUBJECTS = {DOCCFG_SPEC: "e7cc8bd4d647a332945fd2784b0570bbf0aac00cee80d49323b95c5a33ba0589"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -8188,6 +8202,64 @@ def invfail_delta(root, findings):
     return added
 
 
+def is_doccfg_row(line):
+    return _is_reviewed_version_row(line, DOCCFG_TAG, DOCCFG_SUBJECTS)
+
+
+def doccfg_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_doccfg_row(line)]
+
+
+def doccfg_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DOCCFG_TAG,
+                                    DOCCFG_SUBJECTS, plain_revert=True)
+    return None
+
+
+def doccfg_binding(root):
+    """Select the reviewed configuration keys and defaults version (REQ-034) after v2.115 dossier invariants and failure strings."""
+    return _reviewed_version_binding(
+        root, doccfg_rows(root), doccfg_disposition,
+        version_tag=DOCCFG_TAG, subjects_map=DOCCFG_SUBJECTS, spec=DOCCFG_SPEC,
+        predecessor=invfail_binding, predecessor_label="v2.115 dossier invariants and failure strings",
+        version=f"v{DOCCFG_VERSION}", label="dossier configuration keys and defaults",
+    )
+
+
+def doccfg_delta(root, findings):
+    """Count new scenarios against the exact v2.115 REQ-034 member (dossier invariants and failure strings)."""
+    baseline = read_text(root, INVFAIL_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in DOCCFG_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in DOCCFG_REPLACES}
+    if set(current) != set(DOCCFG_REPLACES) or current != separate:
+        findings.append("POLARIS dossier configuration keys and defaults: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, DOCCFG_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, DOCCFG_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, DOCCFG_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier configuration keys and defaults: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier configuration keys and defaults: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -9710,6 +9782,14 @@ def check_outcomes(root, report):
         subjects_seen += len(INVFAIL_SUBJECTS)
     r1 += invfail_records
     r2 += invfail_subjects
+    doccfg_spec, doccfg_records, doccfg_subjects = doccfg_binding(root)
+    if doccfg_disposition(root, doccfg_rows(root)):
+        records += 2
+    elif doccfg_spec is not None or doccfg_records or doccfg_subjects:
+        records += 1
+        subjects_seen += len(DOCCFG_SUBJECTS)
+    r1 += doccfg_records
+    r2 += doccfg_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11929,6 +12009,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, invfail_spec, INVFAIL_REPLACES)
             pa += extra_a
             pb += extra_b
+        doccfg_spec, doccfg_records, doccfg_subjects = doccfg_binding(root)
+        findings += doccfg_records + doccfg_subjects
+        if doccfg_spec is not None:
+            a, extra_a = compose_figure_by_id(a, doccfg_spec, DOCCFG_REPLACES)
+            b, extra_b = compose_figure_by_name(b, doccfg_spec, DOCCFG_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -12561,6 +12648,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier invariants and failure strings: selected census projections disagree")
         selected_population = by_id
+    doccfg_spec, _records, _subjects = doccfg_binding(root)
+    if doccfg_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, doccfg_spec, DOCCFG_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, doccfg_spec, DOCCFG_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier configuration keys and defaults: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -13114,6 +13208,8 @@ def polaris_expected(root, findings):
         n_scen += rrd_delta(root, findings)
     if invfail_binding(root)[0] is not None:
         n_scen += invfail_delta(root, findings)
+    if doccfg_binding(root)[0] is not None:
+        n_scen += doccfg_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -13582,6 +13678,9 @@ def check_generated(root, pop, report):
     invfail_spec, _records, _subjects = invfail_binding(root)
     if invfail_spec is not None:
         files += tracked(root, INVFAIL_HOME)
+    doccfg_spec, _records, _subjects = doccfg_binding(root)
+    if doccfg_spec is not None:
+        files += tracked(root, DOCCFG_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -13719,7 +13818,8 @@ def check_generated(root, pop, report):
                         (drec_spec, DREC_UNION),
                         (unchanged_pkt_spec, UNCHANGED_PKT_UNION),
                         (rrd_spec, RRD_UNION),
-                        (invfail_spec, INVFAIL_UNION)):
+                        (invfail_spec, INVFAIL_UNION),
+                        (doccfg_spec, DOCCFG_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -15581,6 +15681,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in invfail_fields) or any(
                 "Agent adoption" in line for line in invfail_index_rows):
             findings.append("The dossier invariants and failure strings amendment is described as adopted while it is not in force")
+    doccfg_spec, _records, _subjects = doccfg_binding(root)
+    doccfg_fields = scoped_route_lines(status, (DOCCFG_STATUS_PREFIX,))
+    doccfg_index_rows = rows.get(DOCCFG_CHANGE, [])
+    if doccfg_spec is not None:
+        examined += 2
+        identity = doccfg_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{DOCCFG_TAG}`. |"
+        if len(doccfg_index_rows) != 1 or adoption_cell not in doccfg_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier configuration keys and defaults to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or doccfg_fields != [
+                f"{DOCCFG_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier configuration keys and defaults to {identity}")
+    elif DOCCFG_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in doccfg_fields) or any(
+                "Agent adoption" in line for line in doccfg_index_rows):
+            findings.append("The dossier configuration keys and defaults amendment is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -15776,6 +15894,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if doccfg_spec is not None:
+            if scoped_route_lines(status, (DOCCFG_COUNT_SCOPE,)) != [
+                    f"{DOCCFG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier configuration keys and defaults census")
+            want = (want[0], str(int(want[1]) - doccfg_delta(root, findings)))
+        elif scoped_route_lines(status, (DOCCFG_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier configuration keys and defaults census while it is not in force")
         if invfail_spec is not None:
             if scoped_route_lines(status, (INVFAIL_COUNT_SCOPE,)) != [
                     f"{INVFAIL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -16837,6 +16962,9 @@ def check_row_pins(root, report):
         if INVFAIL_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, INVFAIL_TAG, "dossier invariants and failure strings"):
                 findings.append(failure)
+        if DOCCFG_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, DOCCFG_TAG, "dossier configuration keys and defaults"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -17020,7 +17148,8 @@ def inputs(root):
               DREC_UNION, *DREC_SUBJECTS,
               UNCHANGED_PKT_UNION, *UNCHANGED_PKT_SUBJECTS,
               RRD_UNION, *RRD_SUBJECTS,
-              INVFAIL_UNION, *INVFAIL_SUBJECTS}
+              INVFAIL_UNION, *INVFAIL_SUBJECTS,
+              DOCCFG_UNION, *DOCCFG_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -25534,6 +25663,17 @@ def invfail_cases(tmp, witnesses, failures):
     )
 
 
+def doccfg_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-doc-config-defaults", member=DOCCFG_SPEC,
+        tag=DOCCFG_TAG, is_row=is_doccfg_row, binding=doccfg_binding,
+        count_delta=doccfg_delta, disposition=doccfg_disposition,
+        prior_version="v2.115", is_prior_row=is_invfail_row, prior_binding=invfail_binding,
+        added=4, old='capped at `DOC_CONFIG_ROWS_LISTED` (2,000)',
+        new='capped at `DOC_CONFIG_ROWS_LISTED` (2,001)', member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -27045,7 +27185,8 @@ def project_source_example_history(root):
                               and not is_drec_row(line.rstrip("\n"))
                               and not is_unchanged_pkt_row(line.rstrip("\n"))
                               and not is_rrd_row(line.rstrip("\n"))
-                              and not is_invfail_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_invfail_row(line.rstrip("\n"))
+                              and not is_doccfg_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -27085,7 +27226,8 @@ def project_source_example_history(root):
                 DREC_STATUS_PREFIX, DREC_COUNT_SCOPE,
                 UNCHANGED_PKT_STATUS_PREFIX, UNCHANGED_PKT_COUNT_SCOPE,
                 RRD_STATUS_PREFIX, RRD_COUNT_SCOPE,
-                INVFAIL_STATUS_PREFIX, INVFAIL_COUNT_SCOPE)
+                INVFAIL_STATUS_PREFIX, INVFAIL_COUNT_SCOPE,
+                DOCCFG_STATUS_PREFIX, DOCCFG_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -27103,7 +27245,7 @@ def project_source_example_history(root):
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
                                                        HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX,
-                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX, UNCHANGED_PKT_INDEX_PREFIX, RRD_INDEX_PREFIX, INVFAIL_INDEX_PREFIX)) else line
+                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX, UNCHANGED_PKT_INDEX_PREFIX, RRD_INDEX_PREFIX, INVFAIL_INDEX_PREFIX, DOCCFG_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -27791,6 +27933,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: unchanged_pkt_cases(tmp, w, f),
         lambda w, f: rrd_cases(tmp, w, f),
         lambda w, f: invfail_cases(tmp, w, f),
+        lambda w, f: doccfg_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

@@ -572,11 +572,12 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'machine.json': '6654fd8403022671036be2e87de8be78b0ba7485c43179bdc4861ed51a6c07ff',
-      // The size report measures the pages, which the D11 raw-read disclosure lengthens (syzygy-bvtl), so its bytes are re-captured.
+      'machine.json': 'd59f6d35aef41a29321917c23c77cde8fea60f240ef235f27018cc2c8e29fa8e',
+      'reference/docs-and-code.html': 'c207ecb0fba6dbcf0cad207523c3dc5e96700bc6eb56b78db380eb14cd6b3d77',
+      // The size report measures the pages, which the D11 raw-read disclosure (syzygy-bvtl) and R24 S2 docs-and-code defaults (syzygy-5dhm.120) lengthen.
       'review.html': 'fd832409a71ad2b9faa97911a73ab32a8136d2620e1da102e4189e7e75141f63',
-      'size-report.html': 'd5629e833b14d8ea7caad751c2eef6fc558ae73d9a47881986e70f8a9e252fa4',
-      'size-report.json': '938b86bd090eb3837e4543853f1dce49e009eb9dfdaf53d75fd01a3dcc6ec246',
+      'size-report.html': 'ea46d4af0ab3fcc7533e31b4b9a538f434362558bbfd9dc2d80b5b49dd8e633d',
+      'size-report.json': '1ddb020cbaf647579dca603c75bbc15b94b0cbcfa2a44e614c919883d3c77213',
     });
   });
 
@@ -588,10 +589,11 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'machine.json': 'e66bb3cfc8fa635d8bba8def15288ee6e1d5ea20ff2055e9b4fd872c66429fa2',
+      'machine.json': '5f33b5b2d9b5efd003ced830ff0ee355b6c9c36decd436625942046b8488e99b',
+      'reference/docs-and-code.html': 'c207ecb0fba6dbcf0cad207523c3dc5e96700bc6eb56b78db380eb14cd6b3d77',
       'review.html': 'a97cf763a629c1ea08a29c355e1b9f05bafb7b5f028e4a62237685303c56d1d0',
-      'size-report.html': '6e18eb2048b202b1ab70806650cd238a09a83424a443aa80213226e2794f64da',
-      'size-report.json': 'dd42539b7f494bbe5dc0276aef1ed4dc39b56f7ef9c3369207d5074235d64089',
+      'size-report.html': '9c130b19292845a19f43171d8b0a6c4fde061171940022549957613f0b17ec88',
+      'size-report.json': '8089e7bb4b8b5f83020902e0441f94b145b088c0bc08055b71b6e19993635a72',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

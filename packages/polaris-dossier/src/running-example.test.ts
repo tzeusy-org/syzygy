@@ -681,11 +681,12 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     expect(digests).toEqual({
       ...STORED_RENDER_DIGESTS,
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
-      'machine.json': 'a99b8cc1c32e675910c71748de4170e6f9082b9f81345a548c54e16eceeb9b6d',
+      'machine.json': '5104d9e67d859e6bde9ffec5e54f5d2d8f0249797d96fc6cac0227d1a7ccfd79',
+      'reference/docs-and-code.html': '9682ba25120f4cbfc5f88b79c891acf1e4d5e11f84a8fa2e4486e1f46d0680f0',
       'review.html': '816c67de090db83256587cac6943232243375612d0916751b9790ce1087775b7',
-      // The size report measures the pages, which the D11 raw-read disclosure lengthens (syzygy-bvtl), so its bytes are re-captured.
-      'size-report.html': '8d72113306cd0a3f45f9f359873c374eae37df32827ec27bc15a97a31c82ca56',
-      'size-report.json': '49ccb9e214133367ae33d6fc7c4618d1be35cef694d3a61d4c1bd6b0347bf022',
+      // The size report measures the pages, which the D11 raw-read disclosure (syzygy-bvtl) and R24 S2 docs-and-code defaults (syzygy-5dhm.120) lengthen.
+      'size-report.html': '1d3eb37ad6f68c0491b0f059e8fad4080b1907ab96ea9ec2f7ed12035020325f',
+      'size-report.json': '24e5250527cf46884a17221448f0caf2b889f0d6dbc4d5ec1082fb8f92f12208',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
