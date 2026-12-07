@@ -27,6 +27,7 @@ import { buildLocalInput, NO_RENDERER, redactedExtent, redactionDetails, renderR
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { launchForm, sessionPrompt } from './session-handover.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
@@ -211,6 +212,7 @@ async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -643,7 +645,8 @@ describe('render', () => {
   it('keeps actual agent transmissions unobserved in the disclosure', async () => {
     const run = await prepared(); const result = await renderRun(run, renderDeps()); if (!result.ok) throw new Error(result.refusal.reason);
     const machine = JSON.parse(readSite(result.report.site).get('machine.json')!);
-    expect(machine.disclosure).toContainEqual({ id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null });
+    // SEC-2 and SEC-5 as amended by D11 (syzygy-bvtl): Syzygy screens its own reads and sends; the session's own raw reads are disclosed.
+    expect(machine.disclosure).toContainEqual({ id: 'source-screening-boundary', text: 'Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session\'s own reads of the raw clone are not screened (D11, disclosed below). Actual agent transmissions are not observed.', label: null });
     expect(machine.disclosure.some((d: any) => d.id.startsWith('launch/'))).toBe(false);
   });
 
@@ -654,7 +657,7 @@ describe('render', () => {
     const files = readSite(result.report.site);
     const machine = JSON.parse(files.get('machine.json')!);
     const ids = (machine.disclosure as { id: string }[]).map((item) => item.id);
-    expect(ids).toEqual(['mode', 'agent', 'declared-content-classes', 'source-screening-boundary', 'read-account', 'execution-rule', 'reported-commands', 'no-provider-call', 'pinned-revision',
+    expect(ids).toEqual(['mode', 'agent', 'declared-content-classes', 'source-screening-boundary', 'raw-read-disclosure', 'read-account', 'execution-rule', 'reported-commands', 'no-provider-call', 'pinned-revision',
       'pinned-revision-verified', 'source-visibility', 'screening-policy-binding', 'quotations', 'stored-records', 'records-within-reach', 'unattributed-execution', 'draft-layer']);
     expect(html(files).length).toBeGreaterThan(5);
     const sentence = 'This is a draft written by claude-code with claude-opus-5-5; no human review is recorded. It has 2 Unknown claim(s).';
@@ -682,6 +685,53 @@ describe('render', () => {
       const current = file === 'appendix.html' ? ' aria-current="page"' : '';
       expect(page, file).toContain(`<li><a href="${up}appendix.html"${current}>Appendix</a></li></ol>`);
     }
+  });
+
+  // syzygy-bvtl: the D11 raw-read disclosure (REQ-polaris-generation-033 version 2.17), whose text is written here from the specification.
+  describe('the D11 raw-read disclosure', () => {
+    const D11 = 'The dossier authoring session reads the raw clone unscreened, through its own agent tool and outside Syzygy\'s checked channels (D11), '
+      + 'and a secret in the clone, in tracked, untracked or ignored files or in Git metadata, may have reached the run\'s declared provider, anthropic. '
+      + 'Syzygy does not observe that session\'s own transmissions: for an operator-started session they are Unknown; in a URL-supervised run only '
+      + 'the relay requests Syzygy captured are recorded, scoped and attributed separately, and they are no complete account of what the session sent. '
+      + 'No read completeness, actual secret transmission or verification of the agent\'s account is claimed. '
+      + 'This run reached the authoring session: Syzygy issued its brief, so the risk above applies to it.';
+    const companion = (run: string): string => path.join(run, 'raw-read-disclosure.json');
+
+    it('is in the run record, the appendix and every rendered page\'s machine form', async () => {
+      const run = await prepared();
+      expect(JSON.parse(fs.readFileSync(companion(run), 'utf8'))).toEqual({ schemaVersion: 'polaris-dossier-raw-read-disclosure/1', runId: RUN_ID, declaredProvider: 'anthropic', authorHandoff: 'reached' });
+      const result = await renderRun(run, renderDeps());
+      if (!result.ok) throw new Error(result.refusal.reason);
+      const files = readSite(result.report.site);
+      const machine = JSON.parse(files.get('machine.json')!);
+      expect(machine.disclosure.filter((item: { id: string }) => item.id === 'raw-read-disclosure')).toEqual([{ id: 'raw-read-disclosure', text: D11, label: 'Inferred' }]);
+      const pages = html(files);
+      expect(pages.length).toBeGreaterThan(5);
+      for (const [file, page] of pages) {
+        const ids = page.match(/ data-disclosure-ids="([^"]*)"/u)?.[1]?.split(' ') ?? [];
+        expect(ids.filter((id) => id === 'raw-read-disclosure'), file).toEqual(['raw-read-disclosure']);
+      }
+      const appendix = files.get('appendix.html')!;
+      expect(appendix.split('data-disclosure-id="raw-read-disclosure"').length - 1).toBe(1);
+      for (const part of ['through its own agent tool and outside Syzygy', 'in tracked, untracked or ignored files or in Git metadata', 'declared provider, anthropic.',
+        'This run reached the authoring session: Syzygy issued its brief, so the risk above applies to it.']) expect(appendix, part).toContain(part);
+    });
+
+    it.each([
+      ['missing', (run: string) => { fs.unlinkSync(companion(run)); }, 'the run directory holds no raw-read-disclosure.json'],
+      ['malformed', (run: string) => { fs.writeFileSync(companion(run), '{}\n'); }, 'the run\'s raw-read-disclosure.json cannot be read as the record init writes (it is not a polaris-dossier-raw-read-disclosure/1 record carrying exactly schemaVersion, runId, declaredProvider and authorHandoff)'],
+      ['still not-reached after the brief', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"reached"', '"not-reached"')); }, 'the run\'s raw-read-disclosure.json says the run has not reached its authoring session, though its brief was issued'],
+      ['of another provider', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"anthropic"', '"openai"')); }, 'the run\'s raw-read-disclosure.json names the provider openai, not the run\'s declared provider anthropic'],
+    ])('refuses a site when the companion is %s, writing no page and changing no record', async (_, edit, why) => {
+      const run = await prepared();
+      edit(run);
+      const before = fs.existsSync(companion(run)) ? fs.readFileSync(companion(run), 'utf8') : null;
+      const result = await renderRun(run, renderDeps());
+      expect(result.ok ? 'rendered' : [result.refusal.stage, result.refusal.reason]).toEqual(['raw-read-disclosure',
+        `REQ-polaris-generation-033 requires the D11 raw-read disclosure in the run record before a site is rendered, and ${why}; no file was changed; start a new run with dossier init, which records the disclosure`]);
+      expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
+      expect(fs.existsSync(companion(run)) ? fs.readFileSync(companion(run), 'utf8') : null).toBe(before);
+    });
   });
 
   it('says on the sources list why the agent reports choosing each source, Inferred, never a secret-named path (syzygy-pdja.15)', async () => {
@@ -1095,7 +1145,7 @@ describe('render', () => {
     const result = await renderRun(run, renderDeps({ loadScreen: async (placement) => { seen.push(placement); return SCREEN; } }));
     expect(result).toMatchObject({ ok: true });
     const commit = JSON.parse(fs.readFileSync(path.join(run, 'run.json'), 'utf8')).subject.pinnedRevision.commit as string;
-    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json' }]);
+    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json' }]);
     expect(commit).toMatch(/^[0-9a-f]{40}$/u);
   });
 
@@ -4877,6 +4927,7 @@ describe('render: prose measures on review.html and design packet (version 2.105
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -4938,6 +4989,7 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -5093,6 +5145,7 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });

@@ -11,6 +11,7 @@ import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate
 import type { PinnedObjectReader } from './git-object-reader.js';
 import { writeLaunchedMarker } from './launched.js';
 import { parseRunConfig } from './run-config.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { tempDir } from '@syzygy/test-kit';
 
@@ -41,6 +42,7 @@ const runDirectory = (operatorIsOwner = true, name = RUN_ID): string => {
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, SUBJECT));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: name, declaredProvider: 'anthropic', authorHandoff: 'not-reached' }));
   return run;
 };
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };

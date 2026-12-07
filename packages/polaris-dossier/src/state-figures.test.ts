@@ -15,6 +15,7 @@ import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
@@ -128,6 +129,7 @@ async function checked(tree: Pinned, doc: Doc): Promise<{ run: string; result: C
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(tree.commit), now: () => NOW, loadScreen: async () => SCREEN });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -435,7 +437,16 @@ const digest = (body: string): string => createHash('sha256').update(body, 'utf8
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
  * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
  * those gives back the earlier version's bytes, so nothing else moved. */
-const withoutBasis = (body: string): string => body
+/** The run disclosure as it stood before the D11 raw-read disclosure (syzygy-bvtl): the item removed from the human list, the machine
+ * narrative and every page's disclosure ids, and the screening-boundary sentence it amended put back, so a page's bytes are compared with
+ * a capture taken before that delivery and differ from it in those alone. */
+const PRE_D11_BOUNDARY = 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.';
+const withoutD11 = (body: string): string => body
+  .replace(/ raw-read-disclosure(?=[ "])/gu, '')
+  .replace(/<li data-disclosure-id="raw-read-disclosure"[^>]*>[\s\S]*?<\/li>/gu, '')
+  .replace(/(?:\n[ \t]*)?\{\s*"id": ?"raw-read-disclosure",\s*"text": ?"(?:[^"\\]|\\.)*",\s*"label": ?"[A-Za-z]+"\s*\},/gu, '')
+  .replace(/Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session(?:'|&#39;|&#x27;|&apos;)s own reads of the raw clone are not screened \(D11, disclosed below\)\. Actual agent transmissions are not observed\./gu, PRE_D11_BOUNDARY);
+const withoutBasis = (body: string): string => withoutD11(body)
   .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
   .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
@@ -562,9 +573,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
       'machine.json': '6654fd8403022671036be2e87de8be78b0ba7485c43179bdc4861ed51a6c07ff',
+      // The size report measures the pages, which the D11 raw-read disclosure lengthens (syzygy-bvtl), so its bytes are re-captured.
       'review.html': 'fd832409a71ad2b9faa97911a73ab32a8136d2620e1da102e4189e7e75141f63',
-      'size-report.html': 'aebba562f91f64ff60cec454f6869ce1e82015ed4ee1f1550b80b9cc06682daf',
-      'size-report.json': '141d09584cb6904b0e45afe14bcda5e1be193dffde3d5ec18f3c52d41df84af1',
+      'size-report.html': 'd5629e833b14d8ea7caad751c2eef6fc558ae73d9a47881986e70f8a9e252fa4',
+      'size-report.json': '938b86bd090eb3837e4543853f1dce49e009eb9dfdaf53d75fd01a3dcc6ec246',
     });
   });
 
@@ -578,8 +590,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
       'machine.json': 'e66bb3cfc8fa635d8bba8def15288ee6e1d5ea20ff2055e9b4fd872c66429fa2',
       'review.html': 'a97cf763a629c1ea08a29c355e1b9f05bafb7b5f028e4a62237685303c56d1d0',
-      'size-report.html': 'b7506cf619831a8b35d6144babfeb40df027b4007cac388c36c761bb0a2a43c3',
-      'size-report.json': 'd8cc1946c57fbeb7f7973ed318b2624e7f21f1ae2271c0d534db2ca52c909d93',
+      'size-report.html': '6e18eb2048b202b1ab70806650cd238a09a83424a443aa80213226e2794f64da',
+      'size-report.json': 'dd42539b7f494bbe5dc0276aef1ed4dc39b56f7ef9c3369207d5074235d64089',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

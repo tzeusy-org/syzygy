@@ -14,6 +14,7 @@ import { premiseFindings } from './running-example.js';
 import { paragraphsOf } from './walk.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
@@ -130,6 +131,7 @@ async function checked(tree: Pinned, doc: Doc): Promise<{ run: string; result: C
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(tree.commit), now: () => NOW, loadScreen: async () => SCREEN });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -210,7 +212,16 @@ const withoutRibbon = (page: string): string => page.replace(/<nav class="exampl
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
  * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
  * those gives back the earlier version's bytes, so nothing else moved. */
-const withoutBasis = (body: string): string => body
+/** The run disclosure as it stood before the D11 raw-read disclosure (syzygy-bvtl): the item removed from the human list, the machine
+ * narrative and every page's disclosure ids, and the screening-boundary sentence it amended put back, so a page's bytes are compared with
+ * a capture taken before that delivery and differ from it in those alone. */
+const PRE_D11_BOUNDARY = 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.';
+const withoutD11 = (body: string): string => body
+  .replace(/ raw-read-disclosure(?=[ "])/gu, '')
+  .replace(/<li data-disclosure-id="raw-read-disclosure"[^>]*>[\s\S]*?<\/li>/gu, '')
+  .replace(/(?:\n[ \t]*)?\{\s*"id": ?"raw-read-disclosure",\s*"text": ?"(?:[^"\\]|\\.)*",\s*"label": ?"[A-Za-z]+"\s*\},/gu, '')
+  .replace(/Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session(?:'|&#39;|&#x27;|&apos;)s own reads of the raw clone are not screened \(D11, disclosed below\)\. Actual agent transmissions are not observed\./gu, PRE_D11_BOUNDARY);
+const withoutBasis = (body: string): string => withoutD11(body)
   .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
   .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
@@ -659,7 +670,7 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(entry.name.endsWith('.html') ? withoutBasis(fs.readFileSync(full, 'utf8')) : fs.readFileSync(full)).digest('hex');
+        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(entry.name.endsWith('.html') ? withoutBasis(fs.readFileSync(full, 'utf8')) : entry.name === 'machine.json' ? withoutD11(fs.readFileSync(full, 'utf8')) : fs.readFileSync(full)).digest('hex');
       }
     };
     walk(out.report.site);
@@ -672,8 +683,9 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
       'machine.json': 'a99b8cc1c32e675910c71748de4170e6f9082b9f81345a548c54e16eceeb9b6d',
       'review.html': '816c67de090db83256587cac6943232243375612d0916751b9790ce1087775b7',
-      'size-report.html': 'a6969ff8f442e7f02f36bc0c9bbb2dadbf22ec84e3692e14473d60951d8d16fc',
-      'size-report.json': '9ae07d0f3e8c080227a247c5674f7e605bfc5ba8f2a2dcaf7e0153d2bead9f6b',
+      // The size report measures the pages, which the D11 raw-read disclosure lengthens (syzygy-bvtl), so its bytes are re-captured.
+      'size-report.html': '8d72113306cd0a3f45f9f359873c374eae37df32827ec27bc15a97a31c82ca56',
+      'size-report.json': '49ccb9e214133367ae33d6fc7c4618d1be35cef694d3a61d4c1bd6b0347bf022',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });

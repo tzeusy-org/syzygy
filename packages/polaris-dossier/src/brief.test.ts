@@ -16,6 +16,7 @@ import { GitObjectReadRefusal, type PinnedObjectReader } from './git-object-read
 import { writeLaunchedMarker } from './launched.js';
 import { parseRunConfig, type RunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { heldOutQuestionsIn, readKeyQuestions } from './regression-hold-out.testkit.js';
 import { tempDir } from '@syzygy/test-kit';
 import { reverifyPinnedRevision } from './reverify.js';
@@ -60,6 +61,7 @@ const runDirectory = (subject: RunSubject = SUBJECT, config: RunConfig = configO
   const run = path.join(root, name);
   fs.mkdirSync(run);
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(config, subject));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: config.agentProvider, authorHandoff: 'not-reached' }));
   return run;
 };
 const historicalRun = (subject = SUBJECT, config = configOf(), name = RUN_ID, withQuestionFile = true): string => {
@@ -899,9 +901,43 @@ describe('brief: the permitting arm off, whatever the launched marker', () => {
 });
 
 describe('brief: refused', () => {
+  // The run record and its D11 raw-read disclosure companion, the companion unchanged: a refused brief is no handoff (syzygy-bvtl).
   const nothingWritten = (run: string): void => {
-    expect(fs.readdirSync(run)).toEqual(['run.json']);
+    expect(fs.readdirSync(run)).toEqual(['raw-read-disclosure.json', 'run.json']);
+    expect(JSON.parse(fs.readFileSync(path.join(run, 'raw-read-disclosure.json'), 'utf8'))['authorHandoff']).toBe('not-reached');
   };
+
+  // syzygy-bvtl: the brief is the authoring handoff, so it needs the run record's D11 raw-read disclosure and records the transition.
+  const companion = (run: string): string => path.join(run, 'raw-read-disclosure.json');
+  const handoffOf = (run: string): unknown => JSON.parse(fs.readFileSync(companion(run), 'utf8'))['authorHandoff'];
+  it('records the authoring handoff as reached once the brief is written', async () => {
+    const run = runDirectory();
+    const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
+    expect(result.ok).toBe(true);
+    expect(fs.readFileSync(companion(run), 'utf8')).toBe(`{\n  "schemaVersion": "polaris-dossier-raw-read-disclosure/1",\n  "runId": "${RUN_ID}",\n  "declaredProvider": "anthropic",\n  "authorHandoff": "reached"\n}\n`);
+    expect(fs.readdirSync(run).filter((name) => name.startsWith('.'))).toEqual([]);
+  });
+  it.each([
+    ['missing', (run: string) => { fs.unlinkSync(companion(run)); }, 'the run directory holds no raw-read-disclosure.json'],
+    ['of another run', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace(RUN_ID, `run-${'d'.repeat(32)}`)); },
+      `the run's raw-read-disclosure.json names the run run-${'d'.repeat(32)}, not ${RUN_ID}`],
+  ])('refuses a brief when the companion is %s, writing nothing', async (_, edit, why) => {
+    const run = runDirectory();
+    edit(run);
+    const before = fs.readdirSync(run).map((name) => [name, fs.readFileSync(path.join(run, name), 'utf8')]);
+    const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
+    expect(result.ok ? 'issued' : [result.refusal.stage, result.refusal.reason]).toEqual(['raw-read-disclosure',
+      `REQ-polaris-generation-033 requires the D11 raw-read disclosure in the run record before a brief hands the run to its authoring session, and ${why}; no file was changed; start a new run with dossier init, which records the disclosure`]);
+    expect(fs.readdirSync(run).map((name) => [name, fs.readFileSync(path.join(run, name), 'utf8')])).toEqual(before);
+  });
+  it('leaves the handoff Unknown when the brief cannot be written', async () => {
+    const run = runDirectory();
+    // A dangling link where the brief goes: no brief is there yet, and the exclusive write fails.
+    fs.symlinkSync(path.join(run, 'nowhere', 'brief.md'), path.join(run, 'brief.md'));
+    const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
+    expect(result.ok ? 'issued' : result.refusal.stage).toBe('write');
+    expect(handoffOf(run)).toBe('unknown');
+  });
 
   it('refuses an unavailable committed policy and writes no brief', async () => {
     const run = runDirectory();

@@ -79,6 +79,7 @@ import { packetSpanStanding } from './review-verdict.js';
 import { citationIdsOf, isWithheldItem, type SpanStanding } from './withheld-items.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { checkFigureAblationCloseGuard } from './benchmark-figure-ablation.js';
+import { rawReadDisclosureItem, rawReadDisclosureUnknownItem, rawReadGate, readRawReadDisclosure } from './raw-read-disclosure.js';
 
 /** `syzygy dossier render <run>` (REQ-polaris-generation-033, 034, 036; design "Command surface", `render`; syzygy-qkea.10).
  *
@@ -131,7 +132,7 @@ export interface RenderDeps extends ReviewDeps {
   readonly renderer?: DossierRenderer;
 }
 
-export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'ablation-variant' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
+export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'raw-read-disclosure' | 'ablation-variant' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
 
 export interface RenderRefusal {
   readonly command: 'render';
@@ -198,6 +199,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   if (!opened.ok) return refuse(opened.stage, opened.reason, { ...(opened.reasons ? { reasons: opened.reasons } : {}), ...(opened.refusals ? { refusals: opened.refusals } : {}) });
   const { run, runId, subject, declared } = opened;
   logRun = run;
+  // No site without the run record's D11 raw-read disclosure, which every page's machine form and the appendix then carry (033).
+  // openRun has refused an unbriefed run, so the brief was issued.
+  const rawRead = rawReadGate(run, { runId, declaredProvider: declared.agentProvider, briefIssued: true }, 'a site is rendered');
+  if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);
   const ablationGuard = checkFigureAblationCloseGuard(run);
   if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);
   const pinned = subject.pinnedRevision.commit;
@@ -1655,6 +1660,16 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 /** Version 2.102's run disclosure for a v31 render, verbatim from the specification. */
 export const SCOUT_DISCLOSURE = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief\'s instruction alone.';
 
+/** What Syzygy screens, beside the D11 raw-read disclosure (SEC-2 and SEC-5 as amended by D11; REQ-polaris-generation-033 version 2.17). */
+export const SOURCE_SCREENING_BOUNDARY = 'Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session\'s own reads of the raw clone are not screened (D11, disclosed below). Actual agent transmissions are not observed.';
+
+/** The run record's D11 raw-read disclosure as the pages carry it; render refuses before this point when the companion cannot be read
+ * (`rawReadGate`), so the Unknown form is for a reader that builds pages without that gate. */
+function rawReadItem(run: string, declaredProvider: string): LocalDisclosureItem {
+  const read = readRawReadDisclosure(run);
+  return read.state === 'ok' ? rawReadDisclosureItem(read.disclosure) : rawReadDisclosureUnknownItem(read, declaredProvider);
+}
+
 function disclosureItems(inputs: {
   readonly opened: Extract<OpenedRun, { ok: true }>; readonly draftLayer: LocalDraftLayer; readonly executionList: readonly Readonly<Record<string, unknown>>[];
   readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
@@ -1671,7 +1686,8 @@ function disclosureItems(inputs: {
     { id: 'mode', text: 'Authoring mode: operator-agent. The operator\'s own agent session read the clone and wrote the draft; Syzygy pinned the revision, checked the draft and rendered these pages.', label: null },
     { id: 'agent', text: `Agent tool ${declared.agentTool} ${declared.agentToolVersion}, provider ${declared.agentProvider}, model ${declared.model}${declared.modelVersion === null ? ' (version not shown by the agent tool)' : ` ${declared.modelVersion}`}, as the operator declared them; no provider-reported model version exists in this mode.`, label: 'Inferred' },
     { id: 'declared-content-classes', text: `Eligible content classes: ${subject.contentClasses.join(', ')}; declarations, not an account of what the agent transmitted.`, label: 'Inferred' },
-    { id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null },
+    { id: 'source-screening-boundary', text: SOURCE_SCREENING_BOUNDARY, label: null },
+    rawReadItem(opened.run, declared.agentProvider),
     showAgentAccounts ? { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' }
       : { id: 'read-account', text: 'The agent’s Discovery account is unavailable with the draft.', label: 'Unknown' },
     ...(scouts ? [{ id: 'scouts', text: SCOUT_DISCLOSURE, label: 'Inferred' as const }] : []),
