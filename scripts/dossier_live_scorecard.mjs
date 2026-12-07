@@ -12,8 +12,8 @@
 //       check the questions file and print its version, whether it scores per policy, its SHA-256 (what a grade record must name), the
 //       admitted policy versions, the number of corpus entries, the kinds and the number of questions per shape. Exit 0 when valid, 1 when not
 //   node scripts/dossier_live_scorecard.mjs --score [--questions <file>] --record <run dir>/record.json ... [--grade <grade.json> ...]
-//       print the scorecard (polaris-live-scorecard/1) as JSON. Exit 0 when scored, 1 when an input is refused (fixed reasons with
-//       the input's position are printed, never an input's text or path)
+//       print the scorecard as JSON (polaris-live-scorecard/2 under the default version 2, polaris-live-scorecard/1 under version 1).
+//       Exit 0 when scored, 1 when an input is refused (fixed reasons with the input's position are printed, never an input's text or path)
 //
 // Any other fault exits 2. It reads only the files named: the questions file, the closed Execution Record of each finished run, and
 // grade records. It starts no run, asks for no consent and writes nothing. Every one of those paths passes one guard before it is

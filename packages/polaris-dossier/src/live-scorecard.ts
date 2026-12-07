@@ -7,20 +7,20 @@ import { RUN_ID } from './state-directory.js';
  * scored against frozen per-shape reader questions. A local tool, not a specification: a score is advice, never a readiness input,
  * verdict or gate. Pure: the caller reads the files (`live-scorecard-read.ts`) and hands over bytes and parsed documents.
  *
- * Inputs: the frozen questions file (`scripts/dossier_live_scorecard.json`, bound by the SHA-256 of its exact bytes), the closed
- * Execution Record (`record.json`) of each finished run, and at most one grade record per run, which a fresh grader writes as marks
- * only. Output: identifiers, counts and shares; never draft text, question text, quoted source or a clone path.
+ * Inputs: a frozen questions file (version 1 `scripts/dossier_live_scorecard.json` or version 2 `scripts/dossier_live_scorecard-v2.json`,
+ * each bound by the SHA-256 of its exact bytes), the closed Execution Record (`record.json`) of each finished run, and at most one grade
+ * record per run, which a fresh grader writes as marks only. Output: identifiers, counts and shares; never draft text, question text, quoted source or a clone path.
  *
  * Elapsed time, tokens and paired review rounds are the cost ledger's own projection (`projectCostLedgerRow`), not a second reading. A run
- * is scored only when it binds an admitted successor policy (syzygy-3efd.24); one bound to version 1, or a record of a format this module
- * does not read, is listed as not scored. A run pinned to a commit other than its corpus entry's is listed apart (`otherPin`) and left out
+ * is scored only when it binds a policy the questions file admits (syzygy-3efd.24; version 2 leaves out 1.0.0 and 4.0.0); one bound to
+ * any other, or a record of a format this module does not read, is listed as not scored. A run pinned to a commit other than its corpus entry's is listed apart (`otherPin`) and left out
  * of every share, so a share never mixes commits. An entry or kind with no graded run is Unknown, never zero (VIS-2), and carries no count
  * beside its Unknown. Refusals name inputs by position, never by their text.
  *
  * Instrument version 2 (`scripts/dossier_live_scorecard-v2.json`, format `polaris-live-scorecard-questions/2`, syzygy-9xau) keeps version 1's
  * questions and corpus, admits a different policy list and is scored apart per admitted policy: its scorecard (`polaris-live-scorecard/2`)
  * carries one set of per-entry, per-kind and corpus figures per admitted policy and no share pooled across policies, because what a run may
- * cite or read differs between them (the instrument's `policy.comparability` says how). A version 1 instrument is read and scored as before,
+ * cite, and what its site discloses, differ between them (the instrument's `policy.comparability` says how). A version 1 instrument is read and scored as before,
  * into `polaris-live-scorecard/1`.
  *
  * These questions are a separate instrument from the question file of syzygy-5dhm.21 (`packages/polaris-generation-core/src/question-file.ts`):

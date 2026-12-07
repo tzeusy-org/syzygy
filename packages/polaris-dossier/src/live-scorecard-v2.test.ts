@@ -13,7 +13,7 @@ const FIXTURES = path.join(HERE, 'live-scorecard-fixtures');
 const V1_FILE = path.resolve(HERE, '../../../scripts/dossier_live_scorecard.json');
 const V2_FILE = path.resolve(HERE, '../../../scripts/dossier_live_scorecard-v2.json');
 const V1_SHA256 = 'c48232561be257f564a7821c8b94ab4a77132f50e86c502815f2fa9f18bf6b95';
-const V2_SHA256 = '76c158a174289cf2d6d324646e50be7e2413ae217c66250333ef308a10da2aba';
+const V2_SHA256 = '6e9b118e419e5ef74e4a3c2b65e0fbb4bc111297baa5d75951d58def8727ca68';
 const POLICY = {
   v1: { path: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json', policyVersion: 'dossier-declared-source/1.0.0', sha256: '516cb1f2dba9ceb3e55166077c0800be6022012406b9b9b5f0df25bcb73aa499' },
   v2: { path: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json', policyVersion: 'dossier-declared-source/2.0.0', sha256: '8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967' },
@@ -79,10 +79,10 @@ describe('instrument version 2', () => {
     expect(Object.keys(two.policy)).toEqual(['rule', 'comparability', 'admitted']);
   });
 
-  it('says why policies are kept apart: the decision-record lists and the D11 session texts', () => {
+  it('says why policies are kept apart: the decision-record lists and the delivered D11 disclosure', () => {
     const comparability: string = json(V2_FILE).policy.comparability;
-    for (const phrase of ['partitioned by policy', 'decision and decisions', 'docs/decisions/', 'Nygard-named ADR', 'raw clone unscreened',
-      'member for member', 'This tool prints no figure across policies']) {
+    for (const phrase of ['partitioned by policy', 'decision and decisions', 'docs/decisions/', 'a Nygard ADR whose name carries decision or decisions', 'Inferred, not measured',
+      'raw clone unscreened', 'delivered raw-read disclosure', 'member for member', 'This tool prints no figure across policies']) {
       expect(comparability.includes(phrase)).toBe(true);
     }
     expect(json(V2_FILE).policy.rule.includes('4.0.0 is one no init wrote')).toBe(true);
