@@ -63,26 +63,29 @@ the same facts for the same selection at one evaluation.
     counts.
   - Disagreement is release-blocking under the trust floor.
 
-## Polaris dossier placement
+## Polaris explanation placement
 
-[Observed] The [Syzygy CLI dispatcher](../../../apps/syzygy/src/main.ts)
-routes `syzygy dossier` and `syzygy polaris` to
-the dossier command family in [`packages/polaris-dossier`](../../../packages/polaris-dossier).
-The operator-agent skill has checked-in entries in the
-[Claude Code catalog](../../../.claude/skills/polaris-dossier/SKILL.md)
-and the [Codex catalog](../../../.codex/skills/polaris-dossier/SKILL.md).
-These placements are for the dossier workflow associated with the intent and
-comprehension surface.
+[Observed] The first-generation dossier placement this section used to
+describe is archived (agent adoption A-442): its package, its commands and
+its skill are out of the tree, at the tag `polaris-v1-final`.
 
-[Observed] [A-384's direction](../../../openspec/changes/polaris-lean-rescope)
-places pinning, source admission and screening, quote checking, fidelity
-receipts and close in the dossier core. It places reading questions, page
-choice and page authoring in the skill. An independent reviewer supplies the
-rendered design verdict. [A-387's Lean local form](../../../openspec/changes/polaris-lean-dossier-successor)
-specifies this boundary for an explicitly selected run. Existing forms retain
-their recorded renderers, artifacts and review identities. See
-[Polaris implementation status](../../../PROJECT-STATUS.md#generalized-polaris-generation)
-for implementation and reader verification.
+[target] The `polaris-explanation` capability
+([specification](../../../openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md),
+[design](../../../openspec/changes/polaris-explanation-rewrite/design.md#where-it-lives))
+is placed in the implementation plane, in two places:
+
+- a workspace package, `packages/polaris-explanation`, holding the pure
+  core: source preparation, publication, the mechanical checks, the
+  scorecard intake and the loop controller;
+- an `explain` command on the one binary, `apps/syzygy`, as the composition
+  root: git reads, files, provider sessions and the clock.
+
+The core imports `packages/support` and nothing from Capability 1, the
+Three-Surface POC or the project-wide Butlers model, and none of them
+imports it. Its output is derived, kept in the operator's output directory
+outside every repository, and is never written into an observed repository
+or a governed plane. It serves the intent and comprehension surface as
+presentation and is never authority. Neither place exists yet.
 
 ## [target] vs already true
 
