@@ -472,8 +472,8 @@ describe('containment: the brief paragraph', () => {
   it('remains in brief v40, which issues schema v31', async () => {
     const { run } = await checked(A, draftOf([PARTS()]));
     const brief = fs.readFileSync(path.join(run, 'brief.md'), 'utf8');
-    expect(brief).toContain('polaris-dossier-brief-v40');
-    expect(brief).toContain('`polaris-dossier-local-draft-v31`');
+    expect(brief).toContain('polaris-dossier-brief-v41');
+    expect(brief).toContain('`polaris-dossier-local-draft-v32`');
     expect(brief.split('\n').filter((line) => line === CONTAINMENT_PARAGRAPH)).toHaveLength(1);
   });
 });

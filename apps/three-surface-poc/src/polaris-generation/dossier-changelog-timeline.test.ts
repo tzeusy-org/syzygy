@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { generationAnchorId, gitBlobObjectId } from '@syzygy/polaris-generation-core';
 import type { LocalChangelogTimeline, LocalDerivedStructure } from '@syzygy/polaris-generation-core/live';
-import { readingInput } from './dossier-reading.testkit.js';
+import { READING_SOURCE, readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
 // syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61): the release timeline reference page and its machine member. Inputs are built
@@ -118,6 +119,90 @@ describe('the release timeline reference page (version 2.61)', () => {
   it('states the member Unknown in words when the tree could not be listed', () => {
     const page = site({ format: 'polaris-dossier-changelog-timeline/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' }).get(PAGE)!;
     expect(page).toContain(`<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Which versions the changelog files at revision ${REV} name is Unknown at this render: the pinned tree could not be listed.</p>`);
+  });
+
+  it('renders dated How it got here rationale cards when rationaleCards are present, escapes HTML, and emits no script (version 2.110)', () => {
+    if (MEMBER.state !== 'derived') throw new Error('fixture');
+    const withRationales = {
+      ...MEMBER,
+      rationaleCards: [
+        {
+          id: '_rationale-1', releaseId: '_release-1', version: '2.0.0', date: '2024-03-01',
+          path: 'CHANGELOG.md', line: 6, blob: 'b'.repeat(40),
+          quote: 'Why: replaced <legacy> & old queue to prevent OOM', epistemic: 'observed' as const,
+        },
+      ],
+    };
+    const page = site(withRationales).get(PAGE)!;
+    expect(page).toContain('<section id="how-it-got-here" class="rationale-cards" aria-label="How it got here" data-rationale-rule="changelog-rationale" data-rationale-rule-version="1">');
+    expect(page).toContain('data-rationale-id="_rationale-1"');
+    expect(page).toContain('data-rationale-date="2024-03-01"');
+    expect(page).toContain('<time datetime="2024-03-01">2024-03-01</time>');
+    expect(page).toContain('Why: replaced &lt;legacy&gt; &amp; old queue to prevent OOM');
+    expect(page).toContain('<code>CHANGELOG.md:6</code>');
+    expect(page).toContain('quoted but for leading and trailing spaces and tabs and one leading list marker; read by Syzygy by rule changelog-rationale version 1');
+    expect(page).toContain('the lines under a dated heading are read only by rule changelog-rationale version 1 for the &quot;How it got here&quot; cards below.');
+    expect(page).not.toContain('<script');
+    // Without rationaleCards, #how-it-got-here is omitted and the note stays unchanged.
+    const plain = site(MEMBER).get(PAGE)!;
+    expect(plain).not.toContain('id="how-it-got-here"');
+    expect(plain).toContain('the lines under a heading are not read.');
+
+    // Refused rationale lines render inside #how-it-got-here without attributing them to refused version headings.
+    const withRefusedRationales = { ...MEMBER, rationaleValuesLeftOut: 2 };
+    const refusedPage = site(withRefusedRationales).get(PAGE)!;
+    expect(refusedPage).toContain('id="how-it-got-here"');
+    expect(refusedPage).toContain('class="rationale-cards-refused"');
+    expect(refusedPage).toContain('2 dated rationale lines are left out because the value checks refuse it');
+    expect(refusedPage).not.toContain('release-timeline-refused');
+    expect(refusedPage).not.toContain('version headings the value checks refuse');
+  });
+
+  it('links rationale cards to the exact segmented source leaf holding the line and renders plain code when no leaf holds the line (Finding #3)', () => {
+    if (MEMBER.state !== 'derived') throw new Error('fixture');
+    const input = readingInput();
+    const body = '## [2.0.0] - 2024-03-01\n- Why: seg0 reason\n\n## [1.0.0] - 2023-01-01\n- Why: seg1 reason\n';
+    const bytes = Buffer.from(body);
+    const splitAt = Buffer.from('## [2.0.0] - 2024-03-01\n- Why: seg0 reason\n\n').length;
+    const base = { ...READING_SOURCE, path: 'CHANGELOG.md', objectId: gitBlobObjectId(body) };
+    const seg0 = {
+      ...base, sourceId: 'src-aaaaaaaaaaaaaaaaaaaaaaaa', body: bytes.subarray(0, splitAt).toString('utf8'),
+      segment: { index: 0, count: 2, start: 0, end: splitAt, blobBytes: bytes.length },
+      spans: [{ anchorId: generationAnchorId(base, 0, splitAt), start: 0, end: splitAt, text: bytes.subarray(0, splitAt).toString('utf8') }],
+    };
+    const seg1 = {
+      ...base, sourceId: 'src-bbbbbbbbbbbbbbbbbbbbbbbb', body: bytes.subarray(splitAt).toString('utf8'),
+      segment: { index: 1, count: 2, start: splitAt, end: bytes.length, blobBytes: bytes.length },
+      spans: [{ anchorId: generationAnchorId(base, splitAt, bytes.length), start: 0, end: bytes.length - splitAt, text: bytes.subarray(splitAt).toString('utf8') }],
+    };
+    const anchor = input.local.sourceAnchors.get(READING_SOURCE.sourceId)!;
+    const sourceAnchors = new Map([
+      ...input.local.sourceAnchors,
+      [seg0.sourceId, { ...anchor, pathLabel: seg0.path }],
+      [seg1.sourceId, { ...anchor, pathLabel: seg1.path }],
+    ]);
+    const member: LocalChangelogTimeline = {
+      ...MEMBER,
+      rationaleCards: [
+        { id: '_rationale-1', releaseId: '_release-1', version: '2.0.0', date: '2024-03-01', path: 'CHANGELOG.md', line: 2, blob: BLOB, quote: 'Why: seg0 reason', epistemic: 'observed' },
+        { id: '_rationale-2', releaseId: '_release-1', version: '1.0.0', date: '2023-01-01', path: 'CHANGELOG.md', line: 5, blob: BLOB, quote: 'Why: seg1 reason', epistemic: 'observed' },
+        { id: '_rationale-3', releaseId: '_release-1', version: '1.0.0', date: '2023-01-01', path: 'CHANGELOG.md', line: 99, blob: BLOB, quote: 'Why: missing line', epistemic: 'observed' },
+      ],
+    };
+    const rendered = renderLocalDossier({
+      sources: [...input.sources, seg0, seg1],
+      local: { ...input.local, sourceAnchors, derivedStructure: DERIVED, changelogTimeline: member },
+    });
+    const page = rendered.files.get(PAGE)!;
+    const machine = JSON.parse(rendered.files.get('machine.json')!) as { sources: { sourceId: string; page: string }[] };
+    const seg0Route = machine.sources.find(s => s.sourceId === seg0.sourceId)?.page;
+    const seg1Route = machine.sources.find(s => s.sourceId === seg1.sourceId)?.page;
+    expect(seg0Route).toBeDefined();
+    expect(seg1Route).toBeDefined();
+    expect(page).toContain(`href="../${seg0Route}#L2"`);
+    expect(page).toContain(`href="../${seg1Route}#L5"`);
+    expect(page).toContain('<p class="rationale-card-loc"><code>CHANGELOG.md:99</code></p>');
+    expect(page).not.toContain('#L99');
   });
 
   it('refuses a file reason this version does not name', () => {
