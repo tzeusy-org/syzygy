@@ -100,20 +100,6 @@ jobs:
       - name: test tiers partition (npm run test:tiers)
         run: npm run test:tiers
 
-      # The egress records embed a carried-content table generated from the
-      # generator's code (scripts/derive_generator_sent_text.mjs). A change to
-      # the generator, or to the script, that moves the table without
-      # regenerating the records, or that makes the derivation fail, is red
-      # here. Both builders need the compiled packages and node, so they live
-      # in this workflow and not in the stdlib-only governance battery.
-      - name: public-repo admission builder --check
-        run: python3 scripts/build_public_repo_admission.py --check
-
-      - name: public egress v2 builder --check
-        run: python3 scripts/build_public_egress_v2.py --check
-
-      - name: redis-observation --check
-        run: python3 scripts/record_public_repo_admission_acts.py --check redis-observation a733220dcbc4276d396e32f51c39dcc4665e07579ecca3f0074e7e6e5a1916a4 --date 2026-10-07 --question-opening 'Do you sign the Redis observation consent, redis/OBSERVATION-CONSENT.md at its row of the public-repo admission manifest?' --selection-label 'Sign it' --selection-description 'Syzygy may read the Git objects of the four consented Redis commits and nothing else of Redis.'
 
       # Pull requests run the tests their change can reach (syzygy-qu5j): scripts/select_ci_tests.mjs prints what it
       # chose and why before any test runs, and a change it cannot bound (manifests, lockfile, test or type

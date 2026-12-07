@@ -16,7 +16,6 @@ import { evaluateBodyReadAuthority } from '@syzygy/three-surface-poc-core';
 
 import { parseGitCatFileBatch, readGitBlobsBatch, type GitBlobBatch } from './git-blob-batch.js';
 import { PWB_ACT_RECORDS, PWB_GOVERNANCE_ROOT, batchReaderFor, gitTreeReaders, lifecycleFor, loadBodyReadAuthorityInputs } from './governance-inputs.js';
-import { readSelfCorpus } from './polaris-generation/self-corpus.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url)).replace(/\/$/, '');
 const PINNED_MAIN = '133106eb0f2564f1cefddd19d11985f1b2619397';
@@ -38,7 +37,7 @@ function singleRead(object: string): Uint8Array {
 }
 
 // The same single reads, awaited one at a time. A synchronous loop over every
-// self-corpus object blocked the worker's event loop for 68 s under load, past
+// object of the (since archived) Polaris v1 self-corpus blocked the worker's event loop for 68 s under load, past
 // vitest's fixed 60 s worker RPC timeout, and failed a run whose tests all
 // passed (syzygy-w90k).
 const run = promisify(execFile);
@@ -237,49 +236,5 @@ describe('batched reads over the real tree (oracle: one git cat-file blob per ob
     expect(evaluateBodyReadAuthority(batched)).toEqual(evaluateBodyReadAuthority(single));
     const viaDefault = loadBodyReadAuthorityInputs(options);
     expect(viaDefault).toEqual(single);
-  }, REAL_TREE_TIMEOUT_MS);
-
-  it('reads the same blobs with the same bytes for the self-corpus at the pinned commit', async () => {
-    const batched = readSelfCorpus(REPO_ROOT, PINNED_MAIN);
-    const read = await singleReads(batched.sources.flatMap((source) => (source.objectId === null ? [] : [source.objectId])));
-    const requested: string[] = [];
-    const single = readSelfCorpus(REPO_ROOT, PINNED_MAIN, (_root, objects) => {
-      requested.push(...objects);
-      return new Map(objects.map((object) => [object, read(object)]));
-    });
-    expect(batched).toEqual(single);
-    expect(requested.sort()).toEqual(single.sources.map((source) => source.objectId).sort());
-  }, REAL_TREE_TIMEOUT_MS);
-
-  it('never requests a non-blob entry and refuses it as before', () => {
-    const root = tempDir('syzygy-svoj-gitlink-');
-    const run = (args: readonly string[]): string => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-    run(['init', '-q']);
-    run(['config', 'gc.auto', '0']);
-    run(['config', 'maintenance.auto', 'false']);
-    run(['config', 'user.email', 'fixture@example.invalid']);
-    run(['config', 'user.name', 'Fixture']);
-    const tracked = '.syzygy/governance/doctrine/vision.md';
-    mkdirSync(dirname(join(root, tracked)), { recursive: true });
-    writeFileSync(join(root, tracked), '# Vision\n');
-    run(['add', tracked]);
-    const gitlink = 'c'.repeat(40);
-    run(['update-index', '--add', '--cacheinfo', `160000,${gitlink},.syzygy/governance/doctrine/linked.md`]);
-    run(['commit', '-qm', 'fixture with a gitlink at a markdown path']);
-    const requested: string[] = [];
-    expect(() => readSelfCorpus(root, run(['rev-parse', 'HEAD']), (repo, objects) => { requested.push(...objects); return readGitBlobsBatch(repo, objects); }))
-      .toThrow('self-corpus-nonblob');
-    expect(requested).not.toContain(gitlink);
-    expect(requested.length).toBe(1);
-  });
-
-  it('fails the self-corpus read on a missing, unread or altered blob', async () => {
-    const requested: string[] = [];
-    readSelfCorpus(REPO_ROOT, PINNED_MAIN, (root, objects) => { requested.push(...objects); return readGitBlobsBatch(root, objects); });
-    const read = await singleReads(requested);
-    const answer = (change: (objects: readonly string[]) => Map<string, Uint8Array | Error>) => () => readSelfCorpus(REPO_ROOT, PINNED_MAIN, (_root, objects) => change(objects));
-    expect(answer((objects) => new Map(objects.map((object, index) => [object, index === 3 ? new Error('git object missing: x') : read(object)])))).toThrow('git object missing');
-    expect(answer((objects) => new Map(objects.slice(1).map((object) => [object, read(object)])))).toThrow('self-corpus-blob-unread');
-    expect(answer((objects) => new Map(objects.map((object, index) => [object, index === 0 ? bytes('# altered\n') : read(object)])))).toThrow('self-corpus-object-mismatch');
   }, REAL_TREE_TIMEOUT_MS);
 });

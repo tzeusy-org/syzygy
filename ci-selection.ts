@@ -30,7 +30,11 @@
 // A change the graph cannot bound runs every tier in full: manifests, the lockfile, test and type configuration, the
 // workflow, this selector and its runners, and a deleted or renamed workspace module.
 
-import type { ReaderInventory } from './ci-reader-inventory.js';
+/** What a registered filesystem input family answers: the reader test and the paths it reads, a named reason to run in full, or nothing. */
+export type ReaderInventory =
+  | { readonly reader: string; readonly matches: (path: string) => boolean }
+  | { readonly issue: string }
+  | undefined;
 
 /** One changed path, as `git diff --name-status` reports it. Renames and copies also list the source path. */
 export interface ChangedPath {
@@ -59,7 +63,7 @@ export const FULL_RUN_TRIGGERS: ReadonlyArray<{ readonly rule: string; readonly 
   { rule: 'test configuration', test: /^vitest[^/]*\.(ts|mts|js|mjs)$/u },
   { rule: 'package test configuration', test: /^(apps|packages)\/[^/]+\/vitest[^/]*\.(ts|mts|js|mjs)$/u },
   { rule: 'type configuration', test: /(^|\/)tsconfig[^/]*\.json$/u },
-  { rule: 'selector', test: /^(ci-(selection|reader-inventory)|read-census-canaries)\.ts$/u },
+  { rule: 'selector', test: /^(ci-selection|read-census-canaries)\.ts$/u },
   { rule: 'selector', test: /^scripts\/(select_ci_tests|run_ci_tier|check_unit_tmpdir|check_read_census)\.mjs$/u },
   { rule: 'workflow', test: /^\.github\/workflows\//u },
 ];
@@ -77,11 +81,6 @@ export const ROOTED = /new URL\(\s*['"`](\.\.\/?)+['"`]|['"`]\.\.(\/\.\.)+\/?['"
  * test reads; a pair the plan would miss fails that run until the rule covers it or a row here names it.
  */
 export const DECLARED_READERS: ReadonlyArray<{ readonly reader: string; readonly reads: RegExp; readonly why: string }> = [
-  {
-    reader: 'packages/polaris-generation-core/src/island-boundary.test.ts',
-    reads: /^(apps|packages)\/[^/]+\/src\/(?!.*\.test\.[cm]?[jt]sx?$).+\.(ts|mts|cts|tsx|js|mjs|cjs)$/u,
-    why: 'parses every workspace source module it reaches from the production entries',
-  },
   {
     reader: 'apps/three-surface-poc/src/product-build.test.ts',
     reads: /^(apps|packages)\/[^/]+\/src\/(?!.*\.test\.[cm]?[jt]sx?$).+\.(ts|mts|cts|tsx|js|mjs|cjs)$/u,

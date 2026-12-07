@@ -186,8 +186,6 @@ export function pocObserverInputsAreClean(
     'packages/http-host/',
     'packages/cap1-core/',
     'packages/support/',
-    'packages/polaris-generation-core/',
-    'packages/polaris-generation-consent/',
   ];
   return observation.changedPaths.every(
     (changedPath) =>

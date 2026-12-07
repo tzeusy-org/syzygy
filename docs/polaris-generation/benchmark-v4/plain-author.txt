@@ -1,6 +1,0 @@
-You are given one directory holding one repository at one commit: <TREE>
-Read only files under it; nothing else is available to you. Explain this repository to an engineer who is new to it and needs to understand and change it. Write the most useful explanation you can, as plain Markdown, to <OUT>. Among other things, it should let a reader answer these questions:
-
-<PUBLIC_QUESTIONS>
-
-Do not run any program. When the file is written, reply with one line saying so.

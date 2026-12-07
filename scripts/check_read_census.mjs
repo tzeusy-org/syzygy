@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { parseGitPathList, planSelection } = await import(join(ROOT, 'ci-selection.ts'));
-const { dossierCorpusReaders } = await import(join(ROOT, 'ci-reader-inventory.ts'));
 const { CANARY_TEST, CANARIES } = await import(join(ROOT, 'read-census-canaries.ts'));
 const [dir] = process.argv.slice(2);
 if (dir === undefined) throw new Error('usage: node scripts/check_read_census.mjs <census-dir> [--json <out>]');
@@ -55,10 +54,6 @@ if (canaryLine !== undefined) {
   throw new Error(`census under ${dir} has no line for ${CANARY_TEST}`);
 }
 
-// The inventory depends only on the tree, so it is read once, not once per path.
-const inventory = dossierCorpusReaders(modules, (blobPath) => {
-  try { return readFileSync(join(ROOT, blobPath)); } catch { return undefined; }
-});
 const { createVitest } = await import('vitest/node');
 const vitest = await createVitest('test', { watch: false, run: true });
 const misses = [];
@@ -74,8 +69,8 @@ try {
     deps.set(file, new Set([...found].map((path) => relative(ROOT, path).split(sep).join('/'))));
   }
   for (const [path, tests] of [...readers].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    // The same plan select_ci_tests.mjs makes, inventory included (the checkout is the tree under test).
-    const plan = planSelection([{ status: 'M', path }], () => modules, () => inventory);
+    // The same plan select_ci_tests.mjs makes (the checkout is the tree under test).
+    const plan = planSelection([{ status: 'M', path }], () => modules);
     if (plan.mode === 'full') { full += 1; continue; }
     const related = new Set(plan.related);
     for (const test of [...tests].sort()) {

@@ -24,11 +24,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const kitFile = 'packages/polaris-generation-core/src/workspace-reach.testkit.ts';
+const kitFile = 'packages/test-kit/src/workspace-reach.testkit.ts';
 const kit = await import(join(root, kitFile));
 
 // The case rows of workspace-reach.test.ts, read from its source so that each recorded expectation is the test's own.
-const testFile = 'packages/polaris-generation-core/src/workspace-reach.test.ts';
+const testFile = 'packages/test-kit/src/workspace-reach.test.ts';
 const testSource = readFileSync(join(root, testFile), 'utf8');
 const block = testSource.slice(testSource.indexOf('const CASES'), testSource.indexOf('];', testSource.indexOf('const CASES')));
 const CASES = [...block.matchAll(/\['((?:[^'\\]|\\.)*)', '(loads|refuses|warns)'\]/g)].map((match) => [match[1].replace(/\\(.)/g, '$1'), match[2]]);

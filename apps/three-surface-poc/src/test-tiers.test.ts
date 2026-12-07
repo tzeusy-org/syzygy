@@ -18,9 +18,10 @@ describe('the test tiers', () => {
     expect(new Set(TIERS.flatMap((tier) => byTier[tier]!)).size).toBe(files.length);
     // The denominator: all workspaces, and a count that a mass deletion or a tier emptied by a mistake would break.
     expect(workspaceDirectories(ROOT).length).toBeGreaterThanOrEqual(10);
-    expect(files.length).toBeGreaterThan(250);
+    // The floor was 250 until the Polaris v1 packages and their tests were archived (2026-12-07).
+    expect(files.length).toBeGreaterThan(200);
     expect(byTier['unit']!.length).toBeGreaterThan(100);
-    expect(byTier['e2e']).toEqual(expect.arrayContaining(['packages/cap1-system/src/fresh-clone.system.test.ts', 'packages/polaris-dossier/src/no-egress.test.ts']));
+    expect(byTier['e2e']).toEqual(expect.arrayContaining(['packages/cap1-system/src/fresh-clone.system.test.ts']));
     expect(byTier['live']).toHaveLength(3);
     expect(byTier['live']!.every((path) => path.endsWith('.live.test.ts'))).toBe(true);
     expect(files.filter((path) => path.endsWith('.live.test.ts'))).toEqual(byTier['live']);
