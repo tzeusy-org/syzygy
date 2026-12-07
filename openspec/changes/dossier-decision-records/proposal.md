@@ -2,7 +2,7 @@
 
 ## Why
 
-[Observed] The declared-source policy versions 3.0.0 and 4.0.0 withhold every path carrying the word `decision` or `decisions` (second-stage `withheldTokens`) or the stem `decision` (`withheldStems`). So `docs/decisions/` (MADR's default directory) and Nygard-named records such as `docs/adr/0001-record-architecture-decisions.md` are indeterminate, and the decision-record harvester of REQ-polaris-generation-034 version 2.75 counts them withheld and yields no card (R-HARVEST-SPEC-1, `syzygy-3efd.46`).
+[Observed] The declared-source policy versions 3.0.0 and 4.0.0 withhold every path carrying the word `decision` or `decisions` (second-stage `withheldTokens`) or the stem `decision` (`withheldStems`). So docs/decisions/ (MADR's default directory) and Nygard-named records such as docs/adr/0001-record-architecture-decisions.md are indeterminate, and the decision-record harvester of REQ-polaris-generation-034 version 2.75 counts them withheld and yields no card (R-HARVEST-SPEC-1, `syzygy-3efd.46`).
 
 [Observed] On 2026-12-07 the owner was asked whether such paths should stay withheld and chose "Stop withholding them" (bead `syzygy-3efd.102`, comment of 2026-12-07). The ruling: drop the decision words from the withheld lists so ADR folders are read as governance text; an agent adopts it as a new policy version; secret detection is unchanged.
 

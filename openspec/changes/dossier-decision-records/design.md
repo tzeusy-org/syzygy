@@ -2,7 +2,7 @@
 
 ## Why the words move instead of only leaving the withheld lists
 
-[Observed] A path reaches `governance-text` in the second stage only through `governance-text-by-name`, which needs a word of `governanceTextTokens`. `docs/decisions/0001-use-postgres.md` carries no such word (docs, decisions, 0001, use, postgres). Dropping `decisions` from `withheldTokens` alone would leave it indeterminate. If it were also dropped from `docExcludedTokens`, the first stage's docs-tree rule would place it as `project-documentation`, which is not what the ruling asks for.
+[Observed] A path reaches `governance-text` in the second stage only through `governance-text-by-name`, which needs a word of `governanceTextTokens`. docs/decisions/0001-use-postgres.md carries no such word (docs, decisions, 0001, use, postgres). Dropping `decisions` from `withheldTokens` alone would leave it indeterminate. If it were also dropped from `docExcludedTokens`, the first stage's docs-tree rule would place it as `project-documentation`, which is not what the ruling asks for.
 
 [Observed] `readSecondStage` (`packages/polaris-generation-core/src/public-source-classification.ts`) refuses a policy whose `governanceTextTokens` are not within `docExcludedTokens`. That is classDecision's statement that `governance-text-by-name` and `project-documentation-extended` never both match. `adr`, `rfc` and `design` sit in both lists for the same reason. So 5.0.0 adds the two words to `governanceTextTokens`, keeps them in `docExcludedTokens`, and removes them from `withheldTokens` and the stem from `withheldStems`. The first stage is unchanged, and only paths the first stage leaves indeterminate can change.
 
@@ -16,7 +16,7 @@
 
 ## Consequences beyond decision-record documents
 
-[Observed] With the stem gone, a run-on documentation name that holds it (`pkg/decisionlog.md`) is placed by `project-documentation-extended`, and a configuration or code path carrying the word (`config/decisions.yaml`, `src/app/decision.scala`) is placed by `code-content-extended`. Each body is screened as any second-stage body is: every detector, the configuration detectors, no redaction, and the active-content scan with no exemption. A path holding any other refused word, stem or evidence word stays indeterminate (`governance/decisions.json`, `docs/decision-log.md`, `reports/decision-report.md`).
+[Observed] With the stem gone, a run-on documentation name that holds it (pkg/decisionlog.md) is placed by `project-documentation-extended`, and a configuration or code path carrying the word (config/decisions.yaml, src/app/decision.scala) is placed by `code-content-extended`. Each body is screened as any second-stage body is: every detector, the configuration detectors, no redaction, and the active-content scan with no exemption. A path holding any other refused word, stem or evidence word stays indeterminate (governance/decisions.json, docs/decision-log.md, reports/decision-report.md).
 
 ## Tools that keep earlier versions on purpose
 
