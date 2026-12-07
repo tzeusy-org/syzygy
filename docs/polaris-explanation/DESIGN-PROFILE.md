@@ -1,0 +1,154 @@
+# Polaris explanation — design profile, version 1
+
+**Working guidance, never authority.** This page tells an author session
+what a good explanation looks like and tells a coach what each score
+means. It is not a requirement and not a completion oracle: no check in
+`polaris-explanation` reads it, and a high score certifies nothing. The
+specification
+(`openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md`)
+names this page by version in its reader notes, and a run's recipe carries
+that version in its identity (PEX-REQ-052). A change to an anchor is a new
+version.
+
+`[Inferred]` Version 1 is uncalibrated. It was written on 2026-12-08 from
+the owner's design bar and has been tried on no candidate (the
+specification's U-4). Milestone 2 in `tasks.md` tries it on candidates
+with known defects.
+
+## Where it comes from
+
+| Source | Used for |
+|---|---|
+| The `th-design` skill, `design-bar` subskill (last reviewed 2026-07-19) | The goal (a reader never hunts, waits or re-reads), the walkthrough questions, the tiebreak |
+| The same skill, `information-design` subskill (last reviewed 2026-07-03) | Hierarchy and density in dimensions 2 and 3 |
+| The same skill, `accessibility` subskill (last reviewed 2026-07-03) | Keyboard, contrast and semantics in dimension 6 |
+| Doctrine VIS-2 and VIS-5; craft clauses CC-VIZ-2 and CC-VIZ-3 | Truth before comprehension before presentation; Unknown stays visible |
+
+The skill is cited, not copied: where an anchor below and the skill
+disagree, the skill is the owner's bar and this page is what has to
+change. Parts of the bar that need a running interface (wait
+acknowledgement, repeat-safe controls, command palettes, motion) have no
+anchor here, because a published site is static and carries no script
+(PEX-REQ-010).
+
+## How a coach uses it
+
+- Score each dimension as a whole number from 0 to 4. The anchors below
+  describe 0, 2 and 4; give 1 or 3 when a candidate sits between two
+  anchors, and say which side it leans to.
+- Score only what was inspected. Each dimension lists the evidence a
+  score needs; without it the dimension is null, reason *unobserved*.
+  *Not-applicable* is for a dimension the candidate cannot have, and the
+  specification refuses it in two cases (PEX-REQ-040).
+- There is no total. A dimension is not traded against another, and no
+  score offsets a trust failure or a missing required relationship
+  (PEX-REQ-051). Report those in full beside the scorecard (PEX-REQ-042).
+- A score describes a reader's experience, not truth. Whether a statement
+  is right is outside this profile (U-2).
+- Rank repairs by friction times frequency: a defect on the primary
+  reading route outranks one on a deep page.
+- When two dimensions pull apart, prefer the one that protects the
+  reader's ability to follow and act, and say which was chosen.
+
+## The six dimensions
+
+### 1. Orientation
+
+Can a newcomer say, from the opening alone, what the subject is for, who
+uses it, and where to read next?
+
+| Score | Anchor |
+|---|---|
+| 0 | The opening does not say what the subject is for. A reader has to open source or a second page to find out, or the first screen is navigation and metadata |
+| 2 | The purpose is stated and supported, but a reader re-reads to place it: the audience, the main parts or the next step is missing, or sits below a block of setup detail |
+| 4 | The first screen states the purpose in the subject's own terms, names who it serves and its main parts, and offers one obvious next step into the journey. Nothing the reader came for is behind a click |
+
+**Evidence a coach needs:** the opening page as rendered at one desktop
+and one narrow viewport, first screen included; the opening's evidence
+references; the fixed reader task that asks what the subject is for.
+
+### 2. Explanation and useful depth
+
+Does the account explain how and why, at the depth a reader of this
+subject needs, without padding or gaps?
+
+| Score | Anchor |
+|---|---|
+| 0 | The pages list files, names or features without saying how one leads to another. The journey is absent, or is a table of contents |
+| 2 | The journey runs from an input to an outcome and names its steps, but depth is uneven: a hard step gets a sentence while an easy one gets a page, branches or limits are thin, or the reader must already know the vocabulary |
+| 4 | Each step says what happens, why, and what it hands to the next. Terms are introduced before use. Depth follows difficulty. Branches, limits and Unknowns are stated where a reader meets them, and nothing is there only to look thorough |
+
+**Evidence a coach needs:** the journey page or pages in full text; the
+required-relationship list as the coach judges it; at least two of the
+fixed reader tasks attempted from the pages alone.
+
+### 3. Information structure
+
+Is each page ordered so that a reader finds the main point first and can
+skip what they do not need?
+
+| Score | Anchor |
+|---|---|
+| 0 | Headings do not describe their sections, or the main point of a page sits in its middle. Long undivided text, or many fragments with no order |
+| 2 | Pages have a visible hierarchy, but it does not match importance: a caveat outranks the claim, lists and tables are used where the content is not a list or a table, or density swings between cramped and diluted |
+| 4 | Each page opens with its point; headings read as an outline of the argument; a qualification sits with its statement; tables hold tabular facts and prose holds reasoning. Density fits a reader who is studying, neither thinned out nor crammed |
+
+**Evidence a coach needs:** the heading outline of every inspected page;
+two inspected pages read in full; the rendered pages at one viewport.
+
+### 4. Navigation and evidence access
+
+Can a reader move through the site, and from a statement to its source,
+without hunting?
+
+| Score | Anchor |
+|---|---|
+| 0 | A reader cannot tell where they are or what comes next, or cannot get from a statement to the lines it cites. Links are unlabelled or look alike whatever they do |
+| 2 | Next and previous steps work and references resolve, but following one costs effort: the reference is far from the claim, the cited lines are not visible at the target, or returning loses the reader's place |
+| 4 | Every page shows where it sits and what follows. A reference sits at its claim, opens on the cited lines at the pinned commit, and the way back is one step. Internal, evidence and external links are told apart at a glance, the same way on every page |
+
+**Evidence a coach needs:** one reference followed from each inspected
+page and back; the site's navigation on two pages; the link check's
+recorded results (PEX-REQ-021).
+
+### 5. Visual explanation
+
+Where a relationship is easier to see than to read, is it drawn, and does
+the drawing explain?
+
+| Score | Anchor |
+|---|---|
+| 0 | A required relationship has no figure, or the figures decorate: boxes with no meaning on their edges, or a drawing that contradicts its own text |
+| 2 | Figures exist for the main relationships and their edges carry references, but they are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
+| 4 | Each required relationship has one figure that shows it at a glance. Every edge and label means one thing everywhere, the caption says what to take away, the text equivalent tells the same story, and nothing is drawn that the admitted source does not support |
+
+**Evidence a coach needs:** a capture of each inspected figure at a
+readable size; its caption and text equivalent; the required-relationship
+list. With no capture, the dimension is *unobserved*, never scored from
+the markup alone.
+
+### 6. Accessible use
+
+Can the site be read and followed by keyboard, by a screen reader and at
+a narrow width?
+
+| Score | Anchor |
+|---|---|
+| 0 | A stop on the primary reading route cannot be reached or left by keyboard, focus is invisible, or text and its background are too close to read |
+| 2 | The route works by keyboard with visible focus, but use is rough: the tab order does not follow reading order, headings or landmarks are missing or out of order, a figure's meaning rests on colour alone, or a narrow viewport needs sideways scrolling to read prose |
+| 4 | Reading order, tab order and heading order agree. Focus is always visible. Text and meaningful marks meet AA contrast. No meaning rests on colour alone. Every figure's text equivalent stands in for it, and prose reflows at a narrow width |
+
+**Evidence a coach needs:** the keyboard check's recorded results
+(PEX-REQ-013); the heading and landmark outline of the inspected pages;
+captures at a desktop and a narrow viewport. Contrast is scored only from
+measured values or a capture; otherwise say what was not observed.
+
+## What this profile does not do
+
+- It does not decide truth, completeness or readiness. *Ready within
+  inspected scope* has its own conditions (PEX-REQ-051).
+- It does not measure whether a reader understood; that is the evaluation
+  protocol's (the specification's NG-1).
+- It sets no visual style. An author may choose type, colour and layout
+  freely inside the anchors, and consistency within one site is what
+  dimensions 4 and 5 ask for.

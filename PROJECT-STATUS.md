@@ -89,9 +89,11 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   paths.
 - **Next:** [Observed] the rewrite has an adopted specification and no
   implementation:
-  [`polaris-explanation` 1.0](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
-  (agent adoption A-443; 24 requirements and 38 scenarios under a stated
-  ceiling of 24 and 40), written from the
+  [`polaris-explanation` 0.2.0](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
+  (agent adoption A-443; 24 requirements and 39 scenarios under a stated
+  ceiling of 24 and 40; its
+  [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
+  answers each gate), written from the
   [owner direction](.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md),
   the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).

@@ -1,13 +1,15 @@
 # Capability coverage — polaris-explanation
 
-> **Candidate, with the specification it covers.** It binds nothing until
-> an agent adoption row adopts that specification (VIS-4, CC-SPEC-10).
+> **Travels with the specification it covers, version 0.2.0**, and is
+> adopted with it by agent row (VIS-4, CC-SPEC-10).
 > **CC-SPEC-11 coverage table.** The population is the obligations the
-> specification's own `## Scope` section declares, O-1 to O-33. Each is in
+> specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit
 > `09ec1444b` as the party other than the author
 > (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, line 41); rows O-5, O-18,
-> O-19, O-21 and O-33 changed after it, in answer to its findings.
+> O-19, O-21 and O-33 changed after it, in answer to its findings; O-32
+> was restated and O-34 added at version 0.2.0, and no review has read
+> those two.
 
 `python3 scripts/check_polaris_explanation_spec.py` checks that every
 obligation in the specification's scope table has exactly one row here,
@@ -47,8 +49,9 @@ named by at least one row. It prints the three set sizes.
 | O-29 | A run record with usage counted and missing usage Unknown | covered | PEX-REQ-052 |
 | O-30 | A new lineage at a new source commit | covered | PEX-REQ-053 |
 | O-31 | Measure whether a reader understood the subject | lawfully out of scope | NG-1 |
-| O-32 | Store a kept explanation durably, and say where | Unknown / unresolved | Q-2 is answered and a later version adds the requirement (U-6) |
+| O-32 | Write output only under the operator's output directory, outside every repository | covered | PEX-REQ-005 |
 | O-33 | Read a governed subject's declared intent from its governed plane | lawfully out of scope | NG-12, for this version (U-1) |
+| O-34 | Commit a kept explanation into a repository or a governed plane | lawfully out of scope | NG-13 (U-6) |
 
 **O-21 and O-33 are two obligations on purpose.** O-21 is what
 PEX-REQ-033 requires in this version: intent a subject declares in

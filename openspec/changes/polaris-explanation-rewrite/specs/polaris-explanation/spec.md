@@ -1,8 +1,12 @@
 # Specification — polaris-explanation
 
-> **Adopted as version 1.0 by agent adoption A-443**
-> (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> open to the owner's veto. It is written from
+> **Version 0.2.0.** Agent adoption A-443
+> (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10)
+> adopted this capability's specification, open to the owner's veto; the
+> row records which bytes it adopted. The number is the owner's target
+> of 2026-12-08 and does not continue the archived capability's tag
+> series. [`FUNNEL-SUMMARY.md`](../../FUNNEL-SUMMARY.md) answers each
+> gate this version went through. It is written from
 > [the rewrite proposal](../../proposal.md) and
 > [its design boundaries](../../design.md), under
 > `.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`.
@@ -54,8 +58,9 @@ is the population `CAPABILITY-COVERAGE.md` accounts for (CC-SPEC-11).
 | O-29 | Keep a run record, with usage counted and missing usage Unknown |
 | O-30 | Start a new lineage at a new source commit |
 | O-31 | Measure whether a reader understood the subject |
-| O-32 | Store a kept explanation durably, and say where |
+| O-32 | Write a run's output only under the output directory the operator names, outside every repository |
 | O-33 | Read a governed subject's declared intent from its governed plane |
+| O-34 | Commit a kept explanation into a repository or a governed plane |
 
 ## ADDED Requirements
 
@@ -96,6 +101,16 @@ Reader notes, binding on how this file is read:
   markup conventions an authored page uses to say what a block is. Those
   conventions are kept in one named place in the recipe and are counted
   there.
+- **Design profile.** The recipe's design profile is version 1,
+  `docs/polaris-explanation/DESIGN-PROFILE.md`: for each of the six
+  dimensions of PEX-REQ-040, what a score of 0, 2 and 4 looks like and
+  what a coach has to have inspected to give one. It is working guidance
+  for the author and the coach. It is not a requirement, and no oracle
+  in this file reads it: a run under another profile version meets every
+  requirement, and its recipe identity differs.
+- **Output directory.** The one directory the operator names for a run.
+  The published site, the manifest and the run record are written under
+  it and nowhere else. It is derived output and is never authority.
 - **Authored content and blocks.** *Authored content* is what the author
   session, or a fixture, supplied. A *block* is the smallest authored unit
   that carries a statement or a figure: a paragraph, a list item, a table
@@ -424,7 +439,7 @@ warrants:
   parent_requirements: []
 ```
 
-### Requirement: PEX-REQ-005 — The subject's code is never executed and its repository never written
+### Requirement: PEX-REQ-005 — The subject's code is never executed, and nothing is written into a repository
 
 Group: Source preparation, screening and disclosure. Form:
 **prohibition**.
@@ -433,22 +448,38 @@ Group: Source preparation, screening and disclosure. Form:
 build, install or import the subject's code, or run its tests or hooks,
 and no instruction the capability gives a session SHALL ask for that. The
 capability SHALL NOT create, change or delete anything in the subject
-repository or its remotes.
+repository or its remotes. The capability SHALL write a run's output
+only under the output directory the operator names, and SHALL refuse to
+start, writing nothing, WHEN that directory lies inside the working
+tree or the git directory of any repository.
 
 - **Case**: the scope is every process of a run and every instruction it
   issues. The counterexample is one execution of subject code or one
-  change to the subject. A checker runs a fixture subject whose build
-  script, test and git hook each write a marker file when executed, and
-  sweeps every instruction the run issued.
-- **Observable**: the marker files; the subject's working tree, refs and
-  remotes before and after; the run's issued instructions.
+  change to the subject, or one file written outside the output
+  directory. A checker runs a fixture subject whose build script, test
+  and git hook each write a marker file when executed, starts the run
+  from inside a second fixture repository that has a governed plane,
+  and sweeps every instruction the run issued. It then starts runs whose
+  output directory is inside the subject, and inside the second
+  repository.
+- **Observable**: the marker files; the working tree, refs and remotes
+  of both fixture repositories before and after; the file listing of
+  the checker's scratch area outside the output directory before and
+  after; the run's issued instructions; the exit of a refused start.
 - **Oracle**: no marker file exists after the run; `git status` and the
-  ref list of the subject are identical before and after; no issued
-  instruction asks a session to run the subject. Bounded by one run.
-- **Oracle independence**: markers and the before/after comparison are the
-  checker's; nothing the capability reports is consulted.
-- **Falsifier**: a marker file; a changed tree, ref or remote; an
-  instruction to build or run the subject.
+  ref list of each fixture repository are identical before and after;
+  the scratch listing outside the output directory is identical before
+  and after; no issued instruction asks a session to run the subject;
+  each start with an output directory inside a repository ends with a
+  non-zero exit that names the directory, and creates no file. Bounded
+  by one run and the checker's scratch area.
+- **Oracle independence**: markers, listings and the before/after
+  comparison are the checker's; nothing the capability reports is
+  consulted.
+- **Falsifier**: a marker file; a changed tree, ref or remote; a file
+  created or changed outside the output directory; an instruction to
+  build or run the subject; a run that starts with its output directory
+  inside a repository.
 
 #### Scenario: A subject with traps is explained without tripping one
 
@@ -456,11 +487,18 @@ repository or its remotes.
   each leave a marker when executed
 - **THEN** no marker exists, and the subject's tree and refs are unchanged
 
+#### Scenario: An output directory inside a repository is refused
+
+- **WHEN** a run is started with an output directory inside the subject,
+  or inside another repository's working tree
+- **THEN** the run does not start, the exit names the directory, and no
+  file is created anywhere
+
 ```yaml
 warrants:
   primary: SEC-3
   doctrine: [SEC-3, SEC-4, VIS-5]
-  contracts: [RFC1-3, RFC5-19]
+  contracts: [RFC1-3, RFC5-19, RFC5-25]
   policies: [CC-SEC-3]
   decisions: [POLARIS-DIR-2026-12-07]
   topology: []
@@ -1543,11 +1581,13 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | NG-5 | Serving the site. The capability writes files; it opens no port and exposes nothing |
 | NG-6 | Adopting, dismissing or dispatching anything in the subject. The explanation is presentation and is never authority |
 | NG-7 | Rebuilding the Three-Surface POC's intent surface on this capability |
-| NG-8 | Reuse of first-generation code by default. A piece is recovered only by a requirement that names it; none here does |
+| NG-8 | Reuse of first-generation code by default. A module is recovered from the tag `polaris-v1-final` only by a task in `tasks.md` that names it; no requirement depends on one |
 | NG-9 | Any new provider egress, any exposure beyond the tailnet, any change to SEC-5 or to the D11 disclosure |
 | NG-10 | Settings: model names, token allowances, capture counts, cost targets. The pilot values in `design.md` are implementation defaults, except the four bounds of PEX-REQ-050 |
 | NG-11 | Reading from or writing to the shared kernel: no project graph, identified evaluation, claim instance, registered observer or adapter, query plane or projection surface. The applicability reading of `CONTRACT-COVERAGE.md` rests on this |
 | NG-12 | In this version, reading a governed subject's declared intent from anywhere but the admitted set: not from its governed plane, and with no adoption status. `design.md` asked the first specification for a requirement on this; PEX-REQ-033 gives the answer for this version, and the adoption row carries it as a decision |
+| NG-13 | Committing an explanation, a manifest or a run record into any repository or governed plane, by the capability or as a step of a run. The output directory is derived output outside every repository (PEX-REQ-005). An operator who copies a site elsewhere acts outside the capability |
+| NG-14 | Being a narrative artifact of the intent surface that contract RFC 0007 governs. An explanation is not one: it is stored outside the governed intent namespace, no statement in it carries an adoption status, and it is not rendered through a projection surface. A change to any of those three is a specification change that maps the RFC 0007 family clause by clause and amends PEX-REQ-033 in place |
 
 ## Unknowns
 
@@ -1558,20 +1598,21 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | U-1 | Whether a later version should read a governed subject's declared intent from its governed plane, with adoption status (NG-12) | A later adoption that amends PEX-REQ-033 in place |
 | U-2 | Whether an authored statement is *right*, including whether a cited line is in truth a statement of purpose. No oracle here decides it: a resolving reference shows the cited text exists (PEX-REQ-022) | The evaluation protocol's reader tasks (NG-1) |
 | U-3 | Whether the author left out a qualification, a journey step, a branch or a required relationship the coach also missed, and whether a block marked framing states a fact | The same; the coach's list is a judgment, recorded as one |
-| U-4 | The design profile's content and version. `design.md` says the specification names it by version; none exists yet, so the recipe identity of PEX-REQ-052 is all that names it | The profile is written and a later version of this specification cites it |
+| U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1 is written from the owner's design bar and has been tried on no candidate | The calibration set of milestone 2 in `tasks.md`; a changed profile is a new version and a new recipe identity |
 | U-5 | Which coach is good enough, the real cost ratio, whether the loop improves reader outcomes, whether the recipe transfers, and how accessible a generated site is beyond PEX-REQ-013's route | The calibration set and the milestones in `tasks.md` |
-| U-6 | Where a kept explanation and its run record live after the run | Question Q-2 below |
+| U-6 | Whether an operator needs explanations kept under version control. This version keeps them out of every repository (NG-13) | An operator's recorded need, then a specification change |
 | U-7 | Whether a page paraphrases an excluded file. Where an author session reads the unscreened clone, a paraphrase can reach a page; PEX-REQ-001 and PEX-REQ-002 catch the content itself and PEX-REQ-020 fails a reference to it, and no check sees a paraphrase | Q-1 answered so that no session reads the unscreened clone, or a later check |
 | U-8 | Which declared policy file the capability screens with. The files now under `.syzygy/governance/` are named for the archived dossier | The implementation task that recovers a detector names the file, and weakens nothing (SEC-5) |
 
-## Open questions this specification does not settle
+## Questions, and whose each is
 
-Recorded under CC-SPEC-6. The author believes no requirement above settles
-any of them; a reviewer or the owner may reclassify.
+Recorded under CC-SPEC-6. Q-1 is the one open question, and it is the
+owner's; no requirement settles it. Q-2 and Q-3 are agents' and are
+settled in this version. A reviewer or the owner may reclassify.
 
 | # | Question | Whose | Why no requirement settles it |
 |---|---|---|---|
 | Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class) | PEX-REQ-004 binds the disclosure wherever such a read occurs and grants no read. PEX-REQ-003 gives no other session access to the clone and says who decides. Every requirement is also met by a run in which no session reads the unscreened clone |
-| Q-2 | Whether a kept explanation is committed out to a governed plane (VIS-6), and to which | Agents, unless it implies a write into a repository the owner does not own, which is the owner's | PEX-REQ-005 forbids only writes into the subject repository. No requirement names a storage location |
-| Q-3 | Whether an explanation is a narrative artifact of the intent surface that contract RFC 0007 governs | Agents | The author reads it as not one (NG-11), and review R1 upheld that. PEX-REQ-033 depends on the answer: an answer of yes, or an answer to Q-2 that stores output under the governed intent namespace, brings the whole RFC 0007 family into force and PEX-REQ-033 would change |
-| Q-4 | Any change to what leaves the machine, or to the D11 exception | The owner (classes 2 and 4) | NG-9 |
+| Q-2 | Where a kept explanation lives | Agents. Settled: in the operator's output directory, outside every repository | PEX-REQ-005 and NG-13 settle it. Nothing here writes into a repository the owner does not own |
+| Q-3 | Whether an explanation is a narrative artifact of the intent surface that contract RFC 0007 governs | Agents. Settled: it is not | NG-14 says so and names what would change it |
+| Q-4 | Any change to what leaves the machine, or to the D11 exception | The owner (classes 2 and 4) | NG-9. It is a standing owner class, not a question a builder waits on: every requirement is built against egress and the exception as they stand |

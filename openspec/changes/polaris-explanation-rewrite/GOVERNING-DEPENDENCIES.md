@@ -8,7 +8,7 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `579d8c66e4b034b1f97629b58bba8072ae1016ed736c6ff47fc201b3ab3d03e0` — 24 requirement(s), 29 distinct authorities.
+> Source: `spec.md` sha256 `4fc8c49c1958df66665cbb190b5a8b6b1902b63d65d23e715ec88403375efbb0` — 24 requirement(s), 29 distinct authorities.
 
 ## doctrine (8)
 
@@ -39,7 +39,7 @@
 | `RFC5-16` | PEX-REQ-001, PEX-REQ-002 |
 | `RFC5-17` | PEX-REQ-001, PEX-REQ-002, PEX-REQ-020 |
 | `RFC5-19` | PEX-REQ-005 |
-| `RFC5-25` | PEX-REQ-003 |
+| `RFC5-25` | PEX-REQ-003, PEX-REQ-005 |
 | `RFC6-27` | PEX-REQ-001 |
 
 ## policies (6)

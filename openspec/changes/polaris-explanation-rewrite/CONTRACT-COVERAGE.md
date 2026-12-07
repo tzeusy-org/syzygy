@@ -13,8 +13,10 @@
 > it at commit `09ec1444b` and upheld the reading the N/A rows rest on
 > (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, F12 and F21). The N/A
 > rows of Part A were written after that review, in answer to its F11,
-> and it did not read them. No adoption row exists yet: until one does,
-> every N/A here is a candidate judgment and maps nothing (VIS-2).
+> and it did not read them; the RFC5-25 storage rows changed again at
+> version 0.2.0. `FUNNEL-SUMMARY.md` lists those rows as what the next
+> review must read. Until it has, each of them is a judgment no reader
+> has checked (VIS-2).
 
 ## The reading every N/A rests on
 
@@ -41,10 +43,11 @@ live in the governed intent namespace. This capability shares the
 codename. It projects nothing from the kernel and no requirement stores
 anything in that namespace; `design.md` leaves rebuilding the intent
 surface on this capability out of scope (NG-7). The author therefore
-reads the whole family as not applicable, and records the question as
-Q-3 in the specification. That holds only while no explanation is stored
-in the governed intent namespace: an answer to Q-2 that puts one there
-brings the family into force as a whole. Six of its clauses describe
+reads the whole family as not applicable, and the specification says so
+as non-goal NG-14. That holds because PEX-REQ-005 keeps a run's output
+out of every repository, so no explanation is stored in the governed
+intent namespace; NG-14 names the three changes that would bring the
+family into force as a whole. Six of its clauses describe
 behavior this specification requires on its own, under doctrine; their
 rows say where.
 
@@ -87,8 +90,8 @@ population and fails if a clause is missing, repeated or in two parts.
 ## Part A — mapped clauses, per observable consequence
 
 `[Inferred]` One row per obligation limb of the clause that the
-capability touches, as the author read the accepted text: 49 rows over
-14 clauses, 40 covered and 9 N/A with a reason. No row is left
+capability touches, as the author read the accepted text: 50 rows over
+14 clauses, 41 covered and 9 N/A with a reason. No row is left
 Unknown. A limb the capability does not touch has no row; no method
 shows the limb set is complete. The clause
 set of this part is exactly the `contracts` union in the generated
@@ -141,7 +144,8 @@ set of this part is exactly the `contracts` union in the generated
 | RFC5-25 | The record names who the act was for | covered | PEX-REQ-003 |
 | RFC5-25 | The record names a credential or session identity and an exposure mode | N/A — the capability admits no request, holds no credential and exposes nothing (NG-5); PEX-REQ-003 records the session attempt instead | — |
 | RFC5-25 | A record holds no secret and no excluded body; a refused payload is named by digest | covered | PEX-REQ-002, PEX-REQ-003 |
-| RFC5-25 | Records are integrity-verifiable evidence, kept outside the governed tree and outside untrusted write reach | N/A — this version names no storage location for any record (Q-2); the limb applies as soon as one is named, and the answer to Q-2 must meet it | — |
+| RFC5-25 | Records are kept outside the governed tree | covered | PEX-REQ-005 |
+| RFC5-25 | Records are integrity-verifiable evidence, outside untrusted write reach | N/A — the run record is derived output in the operator's own output directory (PEX-REQ-005), not a trail the kernel keeps, and this version adds no integrity mechanism to it. **Flagged for review**: a reader may hold this a gap and not an inapplicability | — |
 | RFC6-27 | Excluded content renders as excluded with a count, never as absent | covered | PEX-REQ-001 |
 | RFC6-27 | No excluded content appears on any surface, and a reference to it fails | covered | PEX-REQ-001, PEX-REQ-020 |
 | RFC6-27 | Nothing derived from excluded content appears | N/A — the capability cannot observe a paraphrase written by a session that read the unscreened clone (U-7); it applies in full to what the capability itself builds, which the row above covers | — |
@@ -230,43 +234,43 @@ requirement's oracle observes it, and none needs to.
 | RFC2-9 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
 | RFC2-10 | Kernel evaluation machinery: snapshots, evaluations, claim instances, challenges or reconciliation. A run is not an identified evaluation and holds no claim instance |
 | RFC2-11 | Evidence bound to the revision it names, for kernel evaluations. PEX-REQ-053 gives the same behavior for assessments |
-| RFC3-15 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-15(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-16 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-16(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-16(b) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-16(c) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-15 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-15(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-16 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-16(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-16(b) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-16(c) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
 | RFC3-16(d) | Machine-credential data for the first-generation URL dossier. The capability issues and uses no machine credential |
-| RFC3-17 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-17(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-1 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-2 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-3 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-4 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-5 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-6 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-7 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-9 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-10 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-11 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-12 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-13 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-14 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-18 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-19 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-20 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-21 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-22 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-23 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-24 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-25 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-26 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-27 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-28 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-29 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-30 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-31 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
-| RFC3-32 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane (Q-2) |
+| RFC3-17 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-17(a) | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-1 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-2 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-3 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-4 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-5 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-6 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-7 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-9 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-10 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-11 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-12 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-13 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-14 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-18 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-19 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-20 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-21 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-22 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-23 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-24 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-25 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-26 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-27 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-28 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-29 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-30 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-31 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
+| RFC3-32 | Governed-plane layout, manifests, governance homes, migration or project nesting. No requirement places an artifact in a governed plane, and PEX-REQ-005 keeps output out of every repository (NG-13) |
 | RFC4-18 | Execution Record of a work item's run, in the work plane. A run of this capability executes no commissioned work item; its record is PEX-REQ-052. **Flagged for review** |
 | RFC4-19 | Run envelope of that Execution Record. Same reading as RFC4-18. **Flagged for review** |
 | RFC4-20 | Optional enrichment of that Execution Record. Same reading as RFC4-18 |

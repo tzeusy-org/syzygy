@@ -1,9 +1,12 @@
 # Polaris explanation rewrite — design boundaries
 
-**Candidate. It binds nothing.** This page fixes the boundaries the
-specification is drafted against, and separates what is settled by doctrine
-or the owner from what the specification stage still has to decide. The
-[proposal](proposal.md) says what a reader gets.
+**Design notes for `polaris-explanation` 0.2.0. Never authority:** the
+[specification](specs/polaris-explanation/spec.md) states what is
+required, and this page says how the capability is placed and shaped so
+that a builder has no open design question. It separates what doctrine or
+the owner settled from what agents decided. The [proposal](proposal.md)
+says what a reader gets; the [funnel summary](FUNNEL-SUMMARY.md) answers
+each gate.
 
 ## What governs
 
@@ -12,11 +15,153 @@ or the owner from what the specification stage still has to decide. The
 | Doctrine | Truth before comprehension before presentation; Unknown; three states; SEC-1…5 and D11 | `.syzygy/governance/doctrine/` |
 | Owner direction | Archive the first generation; start from a high baseline; specifications first | `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md` |
 | This change | The capability `polaris-explanation`, written new | `openspec/changes/polaris-explanation-rewrite/` |
-| Design bar | The owner's design skill, applied through one compact Polaris profile | named in the specification by version |
+| Design bar | The owner's design skill, applied through one compact profile | `docs/polaris-explanation/DESIGN-PROFILE.md`, version 1; working guidance, not a requirement |
 
 The archived `polaris-generation` capability is not a layer. Where the new
 specification wants something the old one said, it says it again in its own
 requirement.
+
+## Where it lives
+
+The capability lives in the implementation plane, in two places.
+
+```mermaid
+flowchart LR
+    subgraph bin["apps/syzygy (the one binary)"]
+        cmd["explain command<br/>composition root: git read, files,<br/>provider sessions, clock"]
+        daemon["Capability 1 daemon entry"]
+    end
+    core["packages/polaris-explanation<br/>pure core"]
+    support["packages/support"]
+    cap1["cap1-*, three-surface-poc-core,<br/>the PWB pipeline, http-host"]
+    cmd --> core
+    core --> support
+    daemon --> cap1
+    core -. "no import, either way" .- cap1
+```
+
+*Figure: the command composes the pure core; the core and the older
+capabilities do not import each other.*
+
+| Part | Path | Holds | May import |
+|---|---|---|---|
+| Pure core | `packages/polaris-explanation` (`@syzygy/polaris-explanation`), a new workspace package | Screening decisions, the publication allow-list, reference and link checks, assessment intake, the keep rule, the stop-reason table, the run record's shape. Inputs in, values out: no file, network, clock or process access | `packages/support` and its own siblings only |
+| Command | `apps/syzygy`, a new `explain` command beside the daemon entry | The composition root: reading the pinned commit's objects, writing the output directory, starting the author and coach sessions, the one egress check, the clock | The pure core, `packages/support`, node built-ins |
+| Design profile | `docs/polaris-explanation/` | Working guidance the recipe names by version | — |
+| Output | The operator's output directory | The site, the manifest, the run record | — |
+
+Rules a guard test pins, in the manner of
+`packages/test-kit/src/workspace-reach.test.ts` and
+`packages/support/src/support-purity.test.ts`:
+
+- The core imports nothing from Capability 1 (`cap1-*`), the Three-Surface
+  POC (`three-surface-poc-core`, `apps/three-surface-poc`), the PWB
+  pipeline or `http-host`, and none of them imports the core.
+- The command imports nothing from the daemon's modules, and the daemon
+  entry nothing from the command. They share a binary, not a code path:
+  the command opens no port (NG-5).
+- Nothing is recovered from the tag `polaris-v1-final` except by a task in
+  `tasks.md` that names the module. A recovered module enters the new
+  package under its own tests and keeps no first-generation identifier.
+
+**What the topology bundle says.** The one page that places an
+intent-surface generator is
+`.syzygy/map/topology-candidates/03-kernel-and-surfaces.md`, section
+"Polaris dossier placement". [Observed] It routes `syzygy dossier` and
+`syzygy polaris` through the dispatcher in `apps/syzygy/src/main.ts` to
+`packages/polaris-dossier`. That package is archived and the directory is
+gone from this tree, so the section describes the first generation. This
+placement keeps what that section got right — one binary, a dispatcher
+entry, a core package — and differs in three ways: a new package, a new
+command name, and no operator-agent skill as a component. The bundle is a
+candidate and is not edited here; bringing that section up to date is a
+separate adoption.
+
+**Contracts changed: none.** The capability reads nothing from the shared
+kernel and writes nothing to it (NG-11), adds no HTTP route and no
+governed file.
+
+## A run's states
+
+```mermaid
+stateDiagram-v2
+    [*] --> Prepare
+    Prepare --> Author: pinned, screened, budget recorded
+    Author --> Publish: a candidate
+    Publish --> Check: pages admitted or refused
+    Check --> Assess: results recorded
+    Assess --> Decide: assessment, valid or invalid
+    Decide --> Repair: kept, repairs named, a round remains
+    Repair --> Publish: a later candidate
+    Decide --> Stop: loop ended
+    Prepare --> Stop: input unreadable
+    Author --> Stop: provider refused
+    Publish --> Stop: no candidate published
+    Assess --> Stop: provider refused
+    Repair --> Stop: step does not fit the budget
+    Stop --> [*]
+```
+
+*Figure: one run, from preparation to one recorded stop. Any step that
+sends can also end the run on the budget (PEX-REQ-050).*
+
+| State | Does | Requirements |
+|---|---|---|
+| Prepare | Refuses an output directory inside a repository; pins the commit; screens; records the admitted set, the exclusions and the budget | 001, 002, 005, 050 |
+| Author | One author session writes pages, figures and references; each send passes the egress check | 003, 004 |
+| Publish | Admits the closed construct list, refuses the rest by whole page, adds the shell | 010, 011 |
+| Check | References, quotations, links, text equivalents, offline and keyboard routes, the opening, the journey, kinds, qualifications | 012, 013, 020–022, 030–034 |
+| Assess | One coach session reads the rendered candidate; the scorecard is taken in, valid or invalid | 040, 041 |
+| Decide | Applies the ordered keep rule; ends the loop or names at most three repairs | 042, 051 |
+| Repair | The author session receives the repairs with the full gap lists | 042, 050 |
+| Stop | Records exactly one stop reason and closes the run record | 051, 052 |
+
+The loop ends when a valid assessment of the kept candidate names no
+repair, when two rounds are used, or when a round's candidate is not kept.
+The stop reason is then the first row that applies:
+
+| Order | Stop reason | Reached from |
+|---|---|---|
+| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, or a provider refused or unreachable) |
+| 2 | *budget exhausted* | Any state whose next step does not fit, or whose reported usage passed the budget |
+| 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, or a check on it is recorded as not run |
+| 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |
+| 5 | *plateau* | Decide, when the loop ended and it does not |
+
+The diagram and tables restate PEX-REQ-050 and PEX-REQ-051 for a builder;
+where they differ, the requirements win.
+
+## Where an explanation is kept
+
+An explanation is derived output. It is kept in the operator's output
+directory, outside every repository: the site, its manifest and the run
+record, one directory per run. The capability refuses to start when that
+directory is inside any working tree or git directory (PEX-REQ-005). It
+never writes into the subject (SEC-4) or into a governed plane, and
+committing an explanation is a non-goal of 0.2.0 (NG-13). The run record
+therefore sits outside the governed tree; it carries no integrity
+mechanism in this version, and the contract matrix flags that row.
+
+Trade-off considered: committing sites beside the specification would give
+them history and review, and would make every explanation a governed
+artifact whose adoption status someone has to decide. Nothing in the
+milestones needs that, so the cheaper rule stands until an operator
+records a need (U-6).
+
+## Not an RFC 0007 narrative artifact
+
+An explanation is not a narrative artifact of the intent surface that
+contract RFC 0007 governs. It is stored outside the governed intent
+namespace, no statement in it carries an adoption status, and it is not
+rendered through a projection surface. Any one of these would change
+that, and each is a specification change that maps the RFC 0007 family
+clause by clause first (NG-14):
+
+- storing an explanation in a governed intent namespace;
+- giving an authored statement an adoption status, or reading declared
+  intent from a governed plane (U-1, NG-12);
+- rendering an explanation through the Three-Surface POC's intent surface
+  (NG-7).
 
 ## Components and what each must not become
 
@@ -90,7 +235,7 @@ relationships that need one.
 - **Publication contract.** The author writes static HTML, CSS and SVG. The
   adapter admits them through an inert allow-list written and tested for
   this capability. A first-generation module may be recovered from the tag
-  for that purpose by a requirement that names it.
+  for that purpose by a task that names it.
 - **Screening and pinning.** The requirements are restated in the new
   specification. Which existing detector code is recovered is an
   implementation choice, and no recovered detector is weakened (SEC-5).
@@ -103,11 +248,16 @@ relationships that need one.
 
 ## Open, and whose it is
 
+Nothing in this table blocks a builder. The one owner question, Q-1,
+holds back only a real author session on a subject that is not public
+(`tasks.md` 1.4).
+
 | Question | Whose |
 |---|---|
+| Q-1: whether the D11 exception covers this capability's author session | The owner (secrets class); open, and nothing here presupposes an answer |
 | Which model is a good enough coach at what cost | Agents; settled by a calibration set |
 | Whether guided steps beat a static figure for a given mechanism | Agents; one information-matched ablation when a decision needs it |
-| Where the governed-project (three-state) account reads its declared intent | Agents; a requirement in the first specification |
+| Where the governed-project (three-state) account reads its declared intent | Agents; settled for 0.2.0: the admitted set only (PEX-REQ-033, NG-12) |
 | Whether the Three-Surface POC's own intent surface is rebuilt on this capability | Agents, later; out of scope here |
 | Any change to the D11 exception or to what leaves the machine | The owner (classes 2 and 4) |
 
