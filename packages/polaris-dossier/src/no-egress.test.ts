@@ -141,6 +141,7 @@ describe('the S10 bundle takes each workspace package from the source its entry 
       '@syzygy/polaris-dossier/gate-sources': 'packages/polaris-dossier/src/gate-sources.ts',
       '@syzygy/polaris-dossier/git-object-reader': 'packages/polaris-dossier/src/git-object-reader.ts',
       '@syzygy/polaris-dossier/init': 'packages/polaris-dossier/src/init.ts',
+      '@syzygy/polaris-dossier/invariants-and-failures': 'packages/polaris-dossier/src/invariants-and-failures.ts',
       '@syzygy/polaris-dossier/inventory': 'packages/polaris-dossier/src/inventory.ts',
       '@syzygy/polaris-dossier/reference-tables': 'packages/polaris-dossier/src/reference-tables.ts',
       '@syzygy/polaris-dossier/review': 'packages/polaris-dossier/src/review.ts',

@@ -857,6 +857,15 @@ machine form and the appendix carry it. New runs bind declared-source policy 6.0
 no detector or fail-closed rule changes, runs keep the policy they bound, and a record naming 4.0.0 is refused.
 With the dossier raw-read disclosure delivery version effective, Polaris has 41 requirements and 997 scenarios.
 
+[Dossier invariants and failure strings amendment 2.115](openspec/changes/dossier-invariants-and-failures) is agent-adopted in A-433.
+Syzygy derives two additional pure lexical operating-envelope harvests per unit (`assertion-call` v1 and `failure-string` v1 across nine supported
+languages plus the explicit C/C++ `*assert*` project-macro rule and error-code enums), independently reachable via
+`@syzygy/polaris-dossier/invariants-and-failures`, with SEC-5 fail-closed screening (secret paths left out unnamed before branching on language,
+whole-body and per-row value/secret checks), explicit `unsupportedLanguages` Unknowns (`no-language-call-list`), and three-state VIS-2 `harvestStatus`.
+On v31+ operator-agent renders (`v31`, `v32`), `renderRun` renders `#invariants-and-failures` inside `reference/cliffs.html` (with `#basis-envelope-units`
+outside `<details>`, zero `<script>`, no new standalone page) and publishes `invariantsAndFailures` in `machine.json`; pre-v31 renders and provider mode are unchanged.
+With the dossier invariants and failure strings version effective, Polaris has 41 requirements and 1001 scenarios.
+
 
 **Implementation is in progress.**
 
