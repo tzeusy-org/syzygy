@@ -14,7 +14,7 @@ import type { Outcome } from './outcome.js';
 import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, type ReverifyResult } from './reverify.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, poleLimitOf, type RunConfig } from './run-config.js';
 import { HOUSE_STYLE, renderHouseStyle } from './house-style.js';
-import { DERIVED_ROW_CITATION_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
+import { PURPOSE_LIMITS_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
 import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
@@ -88,7 +88,7 @@ import { rawReadGate, recordAuthorHandoff } from './raw-read-disclosure.js';
  * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
  * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
 const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
-export const BRIEF_VERSION = DERIVED_ROW_CITATION_BRIEF_VERSION;
+export const BRIEF_VERSION = PURPOSE_LIMITS_BRIEF_VERSION;
 /** The paragraph brief v41 places immediately after the subsystem paragraph (REQ-polaris-generation-034 version 2.110, syzygy-5dhm.48). */
 export const DERIVED_ROW_CITATION_PARAGRAPH = 'Citing derived rows. Where a claim rests on a row Syzygy derived — a declared test name (`_test-name-<n>`), a rough-edge marker (`_marker-<n>`), a changelog release heading (`_release-<n>`), or a dated rationale card (`_rationale-<n>`) — you may name that row\'s identity in the citation\'s optional `derivedRow` field alongside its `path`, `startLine`, and `endLine`. `syzygy dossier check` verifies that `derivedRow` resolves to an existing listed row in the derived table and that `path`, `startLine`, and `endLine` match that row\'s exact verified file and line (`startLine === line` and `endLine === line`); a missing row, an Unknown derived table, or a mismatched path or line is a repair finding.';
 /** The paragraph brief v39 places at its end (REQ-polaris-generation-034 version 2.102, syzygy-fnry.10), the requirement's text verbatim. It
@@ -164,6 +164,10 @@ export const EXCERPT_PARAGRAPH = 'Where a section or deep dive explains how a me
 /** The paragraph brief v21 adds immediately after the worth-knowing paragraph, in the requirement's words (version 2.32). It carries no
  * project content and none of the comprehension key's questions. */
 export const QUESTION_KINDS_PARAGRAPH = 'A newcomer asks six kinds of question about each major part of a project: `purpose` (what it is for), `structure` (how its parts fit), `mechanism` (how it works), `rationale` (why it is built this way), `change` (where to change something) and `limits` (what it does not do and how it fails). In `questionKinds`, list each Inferred claim block that answers one: `{"blockId": "<the block\'s id>", "kinds": [...]}`, naming only the kinds it answers. Check counts these rows for the whole repository and for each top-level directory holding at least one twentieth of the files, a block counting for each such directory it cites a file inside, and advises the kinds no block answers there. It is advice, never a finding: write a block for a missing kind where the part has something to say, and never declare a kind a block does not answer. The rows are never rendered.';
+
+/** The paragraph brief v42 places immediately after the question-kinds paragraph (REQ-polaris-generation-034 version 2.121, syzygy-5dhm.150),
+ * the requirement's text verbatim. It names no path or unit: the units reach the author through check's `questionKindCoverageAdvice`. */
+export const PURPOSE_LIMITS_PARAGRAPH = 'Purpose and limits per major unit. In the section that covers the `purpose` pillar, give each major unit that `questionKindCoverageAdvice` lists in the JSON result of `syzygy dossier check <run>` one Inferred sentence saying what the unit is for and what not to do there, citing one file inside that unit; for vendored code, say that it is vendored, that it is not edited here, and how it is upgraded. List that block in `questionKinds` with `purpose` and `limits`. The advice counts citations, a floor and never a finding: where the clone does not show what a unit is for, say so and mark it Unknown rather than guess.';
 
 /** The paragraph brief v19 adds immediately after the Poles paragraph, in the requirement's words (version 2.26). It carries no project
  * content. */
@@ -378,6 +382,7 @@ export function renderBrief(input: BriefInput): string {
     '',
     QUESTION_KINDS_PARAGRAPH,
     '',
+    ...(historical ? [] : [PURPOSE_LIMITS_PARAGRAPH, '']),
     '## Task routes',
     '',
     TASK_ROUTES_RULE,

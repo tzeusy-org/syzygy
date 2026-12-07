@@ -146,7 +146,7 @@ describe('designCriteria', () => {
   });
 });
 
-// syzygy-5dhm.150 (REQ-polaris-generation-034 version 2.112): the rendered-design review turns each purpose or limits gap of the review
+// syzygy-5dhm.150 (REQ-polaris-generation-034 version 2.121): the rendered-design review turns each purpose or limits gap of the review
 // page's question-kind coverage group into an advisory finding. Expected values are literals, never read from the module.
 describe('the question-kind gap criterion', () => {
   const GAP_CRITERION_START = 'Question kinds: the Review page\'s "Question kinds per major unit" group names, for each major unit, the kinds of newcomer question no place of the dossier answers. For each purpose or limits gap it names, give one advisory finding against index.html, deficient subject understanding, whose message begins "question-kind gap:"';

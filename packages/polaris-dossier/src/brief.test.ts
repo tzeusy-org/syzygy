@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DERIVED_ROW_CITATION_PARAGRAPH, DOSSIER_GUIDANCE, DOSSIER_GUIDANCE_VERSION, issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, renderBrief, SUBSYSTEM_PARAGRAPH, VOICE_RULES } from './brief.js';
+import { DERIVED_ROW_CITATION_PARAGRAPH, PURPOSE_LIMITS_PARAGRAPH, DOSSIER_GUIDANCE, DOSSIER_GUIDANCE_VERSION, issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, renderBrief, SUBSYSTEM_PARAGRAPH, VOICE_RULES } from './brief.js';
 import { HOUSE_STYLE, renderHouseStyle } from './house-style.js';
 import { runDossierCli } from './cli.js';
 import { readSec3 } from './doctrine-quote.js';
@@ -136,7 +136,7 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v41', schemaVersion: 'polaris-dossier-local-draft-v32',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v42', schemaVersion: 'polaris-dossier-local-draft-v32',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
@@ -168,7 +168,7 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v41', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v42', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
       schemaVersion: 'polaris-dossier-local-draft-v32', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       effectivePoleLimit: 6, questionFile: { format: 'polaris-question-file/1', version: 2, sha256: '6a972d1150030b58102857a9f651f6b30811b4ac61645854fe597b151db4c944' },
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
@@ -182,13 +182,17 @@ describe('brief: issued', () => {
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
   });
 
-  it('refuses substitutions in the issued v40 schema file and digest after verifying its unmodified binding, and keeps retained v39 valid', async () => {
+  it('refuses substitutions in the issued v42 schema file and digest after verifying its unmodified binding, and keeps retained v39, v40 and v41 valid', async () => {
     const run = runDirectory();
     const ports = { sources: sources(), openReader: tree(), now: () => NOW };
     expect((await issueBrief(run, ports)).ok).toBe(true);
     const reverify = () => reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() });
     expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true, subsystemBrief: true, derivedRowBrief: true });
     const record = JSON.parse(read(run, 'brief.json'));
+    // A retained brief v41 run (version 2.111) binds the same schema v32 and still reverifies with every flag (syzygy-5dhm.150).
+    fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify({ ...record, briefVersion: 'polaris-dossier-brief-v41' }));
+    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true, subsystemBrief: true, derivedRowBrief: true });
+    fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify(record));
     const text = read(run, 'draft.schema.json');
     const file = path.join(run, 'draft.schema.json');
     // Stored v40 (and v39) runs carry the exact pre-v41 v31 draft.schema.json omitting `derivedRow` and still reverify cleanly.
@@ -247,6 +251,24 @@ describe('brief: issued', () => {
     fs.writeFileSync(rebound, JSON.stringify(record));
     expect(await reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() }))
       .toMatchObject({ ok: false, refusals: expect.arrayContaining([expect.objectContaining({ code: 'declared-changed' })]) });
+  });
+
+  // syzygy-5dhm.150: brief v42 asks for one purpose-and-limits sentence per major unit, right after the question-kinds
+  // paragraph; the historical brief v35 keeps its bytes. The expected text is a literal, never read from the module.
+  it('places the purpose-and-limits paragraph once, after the question-kinds paragraph, in the current brief only', async () => {
+    const PURPOSE_LIMITS = 'Purpose and limits per major unit. In the section that covers the `purpose` pillar, give each major unit that `questionKindCoverageAdvice` lists in the JSON result of `syzygy dossier check <run>` one Inferred sentence saying what the unit is for and what not to do there, citing one file inside that unit; for vendored code, say that it is vendored, that it is not edited here, and how it is upgraded. List that block in `questionKinds` with `purpose` and `limits`. The advice counts citations, a floor and never a finding: where the clone does not show what a unit is for, say so and mark it Unknown rather than guess.';
+    const ports = { sources: sources(), openReader: tree(), now: () => NOW };
+    const run = runDirectory();
+    expect((await issueBrief(run, ports)).ok).toBe(true);
+    const brief = read(run, 'brief.md');
+    expect(brief.split(PURPOSE_LIMITS)).toHaveLength(2);
+    expect(brief).toContain(`\`limits\` (what it does not do and how it fails).`);
+    const kinds = brief.indexOf('A newcomer asks six kinds of question');
+    expect(brief.slice(kinds).split('\n\n')[1]).toBe(PURPOSE_LIMITS);
+    expect(brief.slice(kinds).split('\n\n')[2]).toBe('## Task routes');
+    const old = historicalRun(SUBJECT, configOf(), RUN_ID, false);
+    expect((await issueBrief(old, ports)).ok).toBe(true);
+    expect(read(old, 'brief.md')).not.toContain('Purpose and limits per major unit.');
   });
 
   it('keeps a run with no question-file binding on the historical brief and rejects a foreign exact shape', async () => {
@@ -443,8 +465,9 @@ describe('brief: issued', () => {
   it('teaches house style by twelve pairs in brief v40, drops the replaced rules, and is shorter than brief v39 for the same run (version 2.104, syzygy-5dhm.36)', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
-    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v41', schemaVersion: 'polaris-dossier-local-draft-v32' } });
-    const brief = read(run, 'brief.md');
+    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v42', schemaVersion: 'polaris-dossier-local-draft-v32' } });
+    // Brief v42 (syzygy-5dhm.150) adds one paragraph after the question-kinds paragraph; reverse it and its version line to read brief v41.
+    const brief = read(run, 'brief.md').replace(`${PURPOSE_LIMITS_PARAGRAPH}\n\n`, '').replace('- Brief version: `polaris-dossier-brief-v42`', '- Brief version: `polaris-dossier-brief-v41`');
     expect(brief).toContain(`\n\n${SUBSYSTEM_PARAGRAPH}\n\n${DERIVED_ROW_CITATION_PARAGRAPH}\n`);
     const citationSchema = JSON.parse(read(run, 'draft.schema.json')).$defs.citation;
     expect(citationSchema.properties.derivedRow).toMatchObject({

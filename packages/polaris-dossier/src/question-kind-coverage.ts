@@ -200,7 +200,7 @@ export const questionKindCoverageReport = (coverage: QuestionKindCoverage): Ques
 const unitWords = (unit: string): string => (unit === WHOLE_REPOSITORY ? 'the whole repository' : `${unit}/`);
 const kindList = (kinds: readonly string[]): string => (kinds.length <= 1 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`);
 
-/** The review page group's id, which the rendered review page carries as the section's `id` (the design criteria read it, version 2.112). */
+/** The review page group's id, which the rendered review page carries as the section's `id` (the design criteria read it, version 2.121). */
 export const QUESTION_KIND_GROUP_ID = 'review-question-kinds';
 
 /** The review page's group (version 2.110): one Inferred item counting the gaps, one detail per major unit; an Unknown coverage is one

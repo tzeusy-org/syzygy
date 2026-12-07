@@ -164,12 +164,12 @@ export function recomposedStandards(standards: BriefStandards | undefined): { re
   return { ok: true, standards: composed };
 }
 
-/** The criterion a design packet carries when its review page states the question-kind coverage (version 2.112, syzygy-5dhm.150): the
+/** The criterion a design packet carries when its review page states the question-kind coverage (version 2.121, syzygy-5dhm.150): the
  * reviewer turns each purpose or limits gap into an advisory finding, so the author's revision pass sees it. Never blocking: the coverage
  * counts citations, a floor, never a judgement of the prose. A packet whose review page has no such group carries the criteria as before. */
 export const QUESTION_KIND_GAP_CRITERION = 'Question kinds: the Review page\'s "Question kinds per major unit" group names, for each major unit, the kinds of newcomer question no place of the dossier answers. For each purpose or limits gap it names, give one advisory finding against index.html, deficient subject understanding, whose message begins "question-kind gap:", names the unit and the kind, and asks for one sentence in the section that covers the purpose pillar saying what that unit is for and what not to do there, citing a file inside it. Never make such a finding blocking: the coverage counts citations, a floor, never a judgement of the prose. When the group says the coverage is Unknown, give no such finding.';
 
-/** Whether a design packet's files include a review page that states the question-kind coverage group (version 2.112). */
+/** Whether a design packet's files include a review page that states the question-kind coverage group (version 2.121). */
 export const statesQuestionKindCoverage = (files: ReadonlyMap<string, string>): boolean => files.get('review.html')?.includes(`id="${QUESTION_KIND_GROUP_ID}"`) === true;
 
 /** The criteria the design packet carries: Syzygy's own text, with the reader standards the brief carried (version 1's by default). */
