@@ -15,6 +15,7 @@ import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, 
 import { withoutProseMeasures, type ReadingLedger } from './reading-ledger.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { deriveManifestFacts } from './manifest-facts.js';
 import { DEFAULT_PACK, injectedPackSet, type ShapePack } from './shape-packs.js';
@@ -136,6 +137,7 @@ async function briefedRun(over: Record<string, unknown> = {}, clone: string = cl
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   return run;
@@ -230,7 +232,7 @@ describe('check: the screen subject', () => {
     writeDraft(run, JSON.stringify(valid(), null, 2));
     const seen: unknown[] = [];
     report(await checkDraft(run, {}, deps({ loadScreen: async (placement) => { seen.push(placement); return SCREEN; } })));
-    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json' }]);
+    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json' }]);
   });
 });
 
@@ -2899,5 +2901,22 @@ describe('check: source-example advice', () => {
       findings: [expect.objectContaining({ kind: 'check-record-bound' })], readingDifference: { state: 'unknown' } } });
     if (!bounded.ok) throw new Error(bounded.refusal.reason);
     expect(bounded.report).not.toHaveProperty('sourceExampleAdvice');
+  });
+
+  it('rejects derivedRow on a pre-v32 draft (v13 schema stays unchanged, Finding #1)', async () => {
+    const preV32Draft = drafted(draft => {
+      draft.sections[0].paragraphs[0].citations.push({
+        id: 'c-derived-test',
+        path: 'src/kestrel.c',
+        startLine: 1,
+        endLine: 1,
+        derivedRow: '_test-name-1',
+      });
+    });
+    const res = report(await runCheck(preV32Draft));
+    expect(res.findings).toContainEqual(expect.objectContaining({
+      kind: 'schema',
+      at: '$.sections[0].paragraphs[0].citations[1].derivedRow',
+    }));
   });
 });

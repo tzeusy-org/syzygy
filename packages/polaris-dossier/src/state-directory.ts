@@ -28,11 +28,15 @@ export const RUN_LAYOUT = Object.freeze({
   /** The derived-structure record of each checked draft revision, `rev-<n>.json` (REQ-polaris-generation-034 version 2.3). */
   derived: 'derived',
   inventory: 'inventory',
+  /** Rationale scout sessions, frozen candidate revisions, and check records (R9 S5, syzygy-5dhm.49). */
+  scout: 'scout',
   reviews: 'reviews',
   site: 'site',
   record: 'record.json',
   launched: 'launched.json',
   launchDisclosure: 'launch.json',
+  /** The run record's D11 raw-read disclosure companion beside `run.json` (REQ-polaris-generation-033, `raw-read-disclosure.ts`). */
+  rawReadDisclosure: 'raw-read-disclosure.json',
   /** Stored benchmark scorecard record for this run (REQ-polaris-generation-034 version 2.106). */
   benchmarkScorecard: 'benchmark-scorecard.json',
 });
@@ -118,7 +122,8 @@ export type CreateRunResult =
  * The directory is the operator's alone (mode 0700) and the configuration file 0600. An existing run
  * directory is never reused. Nothing is written anywhere else. */
 export function createRunDirectory(
-  stateRoot: string, clone: string, configJson: string, ports: RunPorts = {}, files: { readonly launchDisclosure?: string } = {},
+  stateRoot: string, clone: string, configJson: string, ports: RunPorts = {},
+  files: { readonly launchDisclosure?: string; readonly rawReadDisclosure?: (runId: string) => string } = {},
 ): CreateRunResult {
   const violation = stateRootViolation(stateRoot, clone);
   if (violation !== null) return { created: false, detail: violation };
@@ -132,6 +137,9 @@ export function createRunDirectory(
     return { created: false, detail: `run directory ${runDir} could not be created (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
   }
   fs.writeFileSync(path.join(runDir, RUN_LAYOUT.config), configJson, { mode: 0o600, flag: 'wx' });
+  if (files.rawReadDisclosure !== undefined) {
+    fs.writeFileSync(path.join(runDir, RUN_LAYOUT.rawReadDisclosure), files.rawReadDisclosure(runId), { mode: 0o600, flag: 'wx' });
+  }
   if (files.launchDisclosure !== undefined) {
     fs.writeFileSync(path.join(runDir, RUN_LAYOUT.launchDisclosure), files.launchDisclosure, { mode: 0o600, flag: 'wx' });
   }

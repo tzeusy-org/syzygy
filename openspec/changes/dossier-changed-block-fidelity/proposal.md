@@ -1,0 +1,11 @@
+# Proposal: Dossier changed-block fidelity packets (REQ-polaris-generation-035 v2.117)
+
+## Motivation
+
+Pursuit 2026-11-21b move R5 (`syzygy-5dhm.5`, slice 2 `syzygy-5dhm.32`): after round 1, fidelity review packets today re-send every unchanged supported claim block and every unchanged resolved inventory entry on every repair cycle. Because a review binds to exact canonical bytes, carrying previously supported unchanged rows forward by canonical content digest—while re-reviewing every new, changed, or open-finding block and forcing a full re-review every third round and on request—cuts redundant review work without weakening truth, coverage, or SEC-5 screening.
+
+## Proposed change
+
+1. **Canonical block and inventory entry digests (`fidelity-delta.ts`):** Compute deterministic canonical digests (`polaris-dossier-block-digest/1` and `polaris-dossier-inventory-entry-digest/1`, `encodeCanonicalJson` + SHA-256) over every claim-bearing field of the screened block/entry, contextual element fields (table headers, analogy likeness), withheld standing, and resolved cited spans (excluding ephemeral `span-N` indices).
+2. **Changed-block packets after round 1 with third-round full cadence and `--full-packet` (`review-packet.ts`, `session-handover.ts`, `cli.ts`):** Round 1 stays a byte-identical v1 full packet; rounds `round % 3 === 0` (3, 6, 9, ...) force a full re-review (`third-round-full`); `--full-packet` forces full on request (`requested-full`); non-third rounds after round 1 build `polaris-dossier-fidelity-packet/2` containing `reviewBlocks`, `carriedBlocks` provenance, `openInventoryEntries`, `carriedInventoryEntries`, re-screened `previousOpenFindings`, and slimmed `spans`.
+3. **Fail-closed carried verdict rows, drift, R5 S1 interaction, and disclosure (`draft-schema.ts`, `review-verdict.ts`, `review.ts`, `render.ts`):** Introduce `polaris-dossier-local-fidelity-verdict-v3` (changed-blocks packets only), refuse (`invalid-carried-row`) any carried row on a full packet or any forged/mismatched/ineligible carried row against frozen disk artifacts, compute third-round `drift`, preserve R5 S1 unchanged-packet stop and SEC-5 verdict screening, and disclose carried rows and drift on `review.html`.

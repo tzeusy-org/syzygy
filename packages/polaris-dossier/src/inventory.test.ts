@@ -18,6 +18,7 @@ import { writeLaunchedMarker } from './launched.js';
 import { latestChecks, limitStop } from './polaris.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { launchForm, sessionPrompt, shellQuote } from './session-handover.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
@@ -110,6 +111,7 @@ async function runWithDrafts(authoring: readonly (string | null)[] = ['author-1'
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'));
@@ -814,7 +816,7 @@ describe('what the review will not see (syzygy-mea.3)', () => {
     const brief = await buildInventoryBrief(opened, 1, sources(), LATER, { loadScreen: async (subject) => { asked.push(subject); return SCREEN; } });
     if (!brief.ok) throw new Error(brief.reason);
     // The repository id is the bare `redis-redis`; the placement subject is the consent form.
-    expect(asked).toEqual([{ repository: 'repository:redis-redis', commit: opened.subject.pinnedRevision.commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json' }]);
+    expect(asked).toEqual([{ repository: 'repository:redis-redis', commit: opened.subject.pinnedRevision.commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json' }]);
   });
 
   it('never names a path both a denied-path rule and a secret detector match in the inventory brief (round-2 review finding 1)', async () => {

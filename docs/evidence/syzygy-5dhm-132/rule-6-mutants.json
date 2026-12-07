@@ -1,7 +1,7 @@
 {
   "format": "rule-6-mutants/1",
-  "commit": "0b9335ccd93fb8d601f5cf81cd44563948c5695a",
-  "check": "npx vitest run --project integration --project unit packages/polaris-dossier/src/question-kind-coverage.test.ts packages/polaris-dossier/src/check.test.ts packages/polaris-dossier/src/render.test.ts -t question-kind|2.107|carries the legend and the evidence-view target once per narrative page|page types, as check does",
+  "commit": "7a0fed5ebccd3b996e311651b98675ffdefe24b9",
+  "check": "npx vitest run --project integration --project unit packages/polaris-dossier/src/question-kind-coverage.test.ts packages/polaris-dossier/src/check.test.ts packages/polaris-dossier/src/render.test.ts -t question-kind|2.110|carries the legend and the evidence-view target once per narrative page|page types, as check does",
   "baseline": {
     "exit": 0,
     "failed": 0,

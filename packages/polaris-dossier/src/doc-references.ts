@@ -2,8 +2,19 @@ import { unconsentedClass } from './class-gate.js';
 import { CENSUS_LISTED_LIMIT, shownPath } from './census.js';
 import { secretOrUnder, vendoredOrGeneratedPath } from './derive.js';
 import { DOC_REFERENCE, LANGUAGE_BY_EXTENSION } from './derive-rules.js';
+import {
+  DOC_COMMANDS_CODE_READ_LIMIT,
+  reconcileDocCommandsAndFlags,
+  type CodeCliItem,
+  type DocCommandDocumentReading,
+  type DocCommandsAndFlags,
+} from './doc-commands.js';
+import { cliLanguageOf, recognizeCodeCommandsAndFlags, recognizeDocCommandsAndFlags, unsupportedCliLanguageOf } from './doc-commands-recognize.js';
+import { reconcileDocConfigDefaults, type DocConfigDefaults, type DocConfigDocumentReading } from './doc-config.js';
+import { recognizeDocConfigDefaults } from './doc-config-recognize.js';
 import { recognizeDocReferences, type DocCandidate, type ReferenceWritten } from './doc-references-recognize.js';
 import { BLOB_MODES, GitObjectReadRefusal, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
+import type { LimitsAndDefaults } from './limits.js';
 import { MANIFEST_BLOB_LIMIT, MANIFEST_PATH_LIMIT, MANIFEST_VALUE_LIMIT, type ManifestInputs } from './manifest-facts.js';
 import { markerLanguageOf } from './rough-edges-recognize.js';
 import { secretPathOf } from './screen.js';
@@ -94,6 +105,10 @@ export type DocsAndCode =
       readonly counts: { readonly resolves: number; readonly documentOnly: number; readonly unknown: number };
       readonly rows: readonly DocRow[];
       readonly rowsNotListed: number;
+      /** Bidirectional configuration-key and default reconciliation (R24 slice 2, syzygy-5dhm.120), derived when `limits` is provided. */
+      readonly configurationDefaults?: DocConfigDefaults;
+      /** Bidirectional CLI command and flag reconciliation (R24 slice 3, syzygy-5dhm.121), derived when `commandsAndFlags` is enabled. */
+      readonly commandsAndFlags?: DocCommandsAndFlags;
     }
   | { readonly format: typeof DOCS_AND_CODE_FORMAT; readonly state: 'unknown'; readonly why: string };
 
@@ -174,7 +189,16 @@ async function readBody({ path, id }: Entry, inputs: ManifestInputs): Promise<Re
 interface Pending { readonly document: string; readonly candidate: DocCandidate }
 interface Found { readonly path: string; readonly line: number; readonly blob: string; readonly searched: IdentifierSearched }
 
-export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAndCode> {
+export interface DocsAndCodeInputs extends ManifestInputs {
+  /** Optional limits-and-defaults harvest (`limits.ts`); when supplied, configuration keys and defaults are reconciled in both directions
+   * over the already-read Markdown documents with no extra blob reads. */
+  readonly limits?: LimitsAndDefaults;
+  /** When true, also harvests CLI commands and flags from admitted code files and reconciles them in both directions over the
+   * already-read Markdown documents (R24 slice 3, syzygy-5dhm.121). */
+  readonly commandsAndFlags?: boolean;
+}
+
+export async function deriveDocsAndCode(inputs: DocsAndCodeInputs): Promise<DocsAndCode> {
   const { screen } = inputs;
   const isSecretPath = secretPathOf(screen);
   const refusedValue = (value: string): boolean => value.length === 0 || value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || screen.screenBody(value) === 'secret-detector-match';
@@ -245,6 +269,8 @@ export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAnd
   const docCandidates = blobs.filter((entry) => isDocument(entry.path));
   const docs = dispose(docCandidates, inputs, isSecretPath, DOC_READ_LIMIT);
   const pending: Pending[] = [];
+  const configReadings: DocConfigDocumentReading[] = [];
+  const commandReadings: DocCommandDocumentReading[] = [];
   const read: { path: string; valuesLeftOut: number }[] = [];
   const docUnknown = [...docs.unknown];
   let spansNotChecked = 0, linksNotChecked = 0, valuesLeftOut = 0;
@@ -253,6 +279,30 @@ export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAnd
     if (!body.ok) { docUnknown.push(unknownEntry(entry.path, body.reason)); continue; }
     const recognized = recognizeDocReferences(body.text, entry.path);
     if (!recognized.ok) { docUnknown.push(unknownEntry(entry.path, 'unparsed', recognized.parseFault)); continue; }
+    if (inputs.limits !== undefined) {
+      const configRec = recognizeDocConfigDefaults(body.text);
+      if (configRec.ok) {
+        configReadings.push({
+          document: entry.path,
+          candidates: configRec.candidates,
+          mentionedKeys: configRec.mentionedKeys,
+          tableRowsNotChecked: configRec.tableRowsNotChecked,
+          inlineCuesNotChecked: configRec.inlineCuesNotChecked,
+        });
+      }
+    }
+    if (inputs.commandsAndFlags === true) {
+      const cmdRec = recognizeDocCommandsAndFlags(body.text);
+      if (cmdRec.ok) {
+        commandReadings.push({
+          document: entry.path,
+          candidates: cmdRec.candidates,
+          mentionedNames: cmdRec.mentionedNames,
+          tableRowsNotChecked: cmdRec.tableRowsNotChecked,
+          inlineCuesNotChecked: cmdRec.inlineCuesNotChecked,
+        });
+      }
+    }
     spansNotChecked += recognized.spansNotChecked;
     linksNotChecked += recognized.linksNotChecked;
     let leftOut = 0;
@@ -273,11 +323,15 @@ export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAnd
   const code = dispose(codeCandidates, inputs, isSecretPath, CODE_READ_LIMIT);
   const codeUnknown = [...code.unknown];
   const found = new Map<string, Found>(), foundInText = new Map<string, Found>();
+  const readCodeBodies = new Map<string, { readonly text: string; readonly blob: string }>();
   let searched = 0;
   if (wanted.size > 0) {
     for (const entry of code.toRead) {
       const body = await readBody(entry, inputs);
       if (!body.ok) { codeUnknown.push(unknownEntry(entry.path, body.reason)); continue; }
+      if (inputs.commandsAndFlags === true && cliLanguageOf(entry.path) !== undefined) {
+        readCodeBodies.set(entry.path, { text: body.text, blob: body.blob });
+      }
       const language = markerLanguageOf(entry.path);
       let text = body.text;
       if (language !== undefined) {
@@ -353,6 +407,50 @@ export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAnd
     id: `_docref-${index + 1}`, document, line: candidate.line, quote: candidate.quote, quoteExcerpt: candidate.quoteExcerpt, written: candidate.written, value: candidate.value,
     form: candidate.form, outcome, epistemic: outcome === 'unknown' ? 'unknown' : 'observed', unknownReason, resolution,
   }));
+  const configurationDefaults = inputs.limits === undefined ? undefined : reconcileDocConfigDefaults({
+    readings: configReadings,
+    docsComplete: docs.secretPathsLeftOut === 0 && docUnknown.length === 0,
+    limits: inputs.limits,
+    screen,
+  });
+  let commandsAndFlags: DocCommandsAndFlags | undefined;
+  if (inputs.commandsAndFlags === true) {
+    let unsupportedCodeFiles = 0;
+    let extraSecretCodePaths = 0;
+    const cliCodeCandidates: Entry[] = [];
+    for (const entry of blobs) {
+      if (cliLanguageOf(entry.path) !== undefined) {
+        cliCodeCandidates.push(entry);
+      } else if (!vendoredOrGeneratedPath(entry.path) && unsupportedCliLanguageOf(entry.path) !== undefined) {
+        if (secretOrUnder(entry.path.split('/'), isSecretPath)) extraSecretCodePaths++;
+        else unsupportedCodeFiles++;
+      }
+    }
+    const cliDisp = dispose(cliCodeCandidates, inputs, isSecretPath, DOC_COMMANDS_CODE_READ_LIMIT);
+    let cliCodeUnknown = cliDisp.unknown.length;
+    let cliCodeRead = 0;
+    const cliItems: CodeCliItem[] = [];
+    for (const entry of cliDisp.toRead) {
+      const lang = cliLanguageOf(entry.path)!;
+      const cached = readCodeBodies.get(entry.path);
+      const body = cached !== undefined ? { ok: true as const, ...cached } : await readBody(entry, inputs);
+      if (!body.ok) { cliCodeUnknown++; continue; }
+      const rec = recognizeCodeCommandsAndFlags(body.text, lang);
+      if (!rec.ok) { cliCodeUnknown++; continue; }
+      cliCodeRead++;
+      for (const item of rec.items) cliItems.push({ ...item, path: entry.path, blob: body.blob });
+    }
+    commandsAndFlags = reconcileDocCommandsAndFlags({
+      docReadings: commandReadings,
+      docsComplete: docs.secretPathsLeftOut === 0 && docUnknown.length === 0,
+      codeItems: cliItems,
+      codeFilesRead: cliCodeRead,
+      codeFilesUnknown: cliCodeUnknown,
+      codeSecretPathsLeftOut: cliDisp.secretPathsLeftOut + extraSecretCodePaths,
+      unsupportedCodeFiles,
+      screen,
+    });
+  }
   return {
     format: DOCS_AND_CODE_FORMAT, state: 'derived',
     screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
@@ -367,6 +465,8 @@ export async function deriveDocsAndCode(inputs: ManifestInputs): Promise<DocsAnd
       files: wanted.size > 0 ? codeUnknown.slice(0, CENSUS_LISTED_LIMIT) : [], filesNotListed: wanted.size > 0 ? Math.max(0, codeUnknown.length - CENSUS_LISTED_LIMIT) : 0,
     },
     counts: tally(rows), rows: listed, rowsNotListed: rows.length - listed.length,
+    ...(configurationDefaults === undefined ? {} : { configurationDefaults }),
+    ...(commandsAndFlags === undefined ? {} : { commandsAndFlags }),
   };
 }
 

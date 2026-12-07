@@ -4,8 +4,9 @@ import { OWNER_TOPICS, type OwnerTopic, type ReaderQuestion } from './topics.js'
 
 /** The question file (syzygy-5dhm.21, R1 slice 1): the one place the reader questions that reach a Polaris dossier's authoring, reader and
  * comparison roles are written, in two parts. A second, separate instrument exists for another purpose: the live scorecard's per-shape
- * grader questions (`scripts/dossier_live_scorecard.json`, syzygy-3efd.57) score finished runs across repository shapes for a grader alone,
- * never reach an author or a comparison arm, and are bound by their own digest, so they are written there and not here.
+ * grader questions (`scripts/dossier_live_scorecard.json`, syzygy-3efd.57, and its version 2 `scripts/dossier_live_scorecard-v2.json`,
+ * syzygy-9xau) score finished runs across repository shapes for a grader alone, never reach an author or a comparison arm, and are bound by
+ * their own digest, so they are written there and not here.
  *
  * The public part holds every question an author may be told: the operator brief's four topics, the provider profile's five reader
  * questions (which the reader test and the comparison scorecard also read) and the kit's seven evaluation questions. The held-out part holds, per

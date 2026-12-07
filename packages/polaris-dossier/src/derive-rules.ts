@@ -216,6 +216,35 @@ export const DOC_REFERENCE = {
   outcomes: ['resolves', 'document-only', 'unknown'],
 } as const;
 
+/** The configuration-key and default recognizer and reconciler (syzygy-5dhm.120, pursuit move R24 slice 2), version 1: documented
+ * configuration keys and their stated literal defaults read lexically from Markdown pipe tables and inline default cues outside fenced
+ * code (`doc-config-recognize.ts`), reconciled in both directions against the limits-and-defaults harvest of rule `limit-default` v1
+ * (`doc-config.ts`). It reads bodies, so it is outside `DERIVE_RULES`. A change to a form, value comparison or outcome rule is a new
+ * version. */
+export const DOC_DEFAULT = {
+  id: 'doc-default', version: 1,
+  written: ['table', 'inline'],
+  outcomes: ['disagrees', 'agrees', 'document-only', 'code-only', 'unknown'],
+} as const;
+
+/** The CLI command and flag recognizer and reconciler (syzygy-5dhm.121, pursuit move R24 slice 3), version 1: documented CLI
+ * commands/subcommands and `--flag` / `-f` options read lexically from Markdown pipe tables, inline cues and inline code spans outside
+ * fenced code (`doc-commands-recognize.ts`), reconciled in both directions against CLI definitions harvested lexically from admitted
+ * source files (`doc-commands.ts`). Outside `DERIVE_RULES`. A change to a candidate extension, lexical pattern or outcome rule is a new
+ * version. */
+export const DOC_COMMAND_FLAG = {
+  id: 'doc-command-flag', version: 1,
+  written: ['table', 'inline', 'code-span'],
+  kinds: ['command', 'flag'],
+  outcomes: ['disagrees', 'agrees', 'resolves', 'document-only', 'code-only', 'unknown'],
+  languages: {
+    javascript: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'],
+    python: ['.py'],
+    go: ['.go'],
+    rust: ['.rs'],
+  },
+} as const;
+
 /** The limits-and-defaults recognizer (REQ-polaris-generation-034 version 2.62, syzygy-5dhm.116), version 1: the named limit constants one
  * admitted source file defines with a literal value, read lexically through the test-name lexer's code text (so a definition in a comment or
  * a string is never one), and the entries one admitted configuration file sets (`limits-*.ts`). It reads bodies, so it is outside
@@ -263,6 +292,104 @@ export const COMMITTED_PROFILE = {
     'collapsed-stacks': ['.folded.txt', '.collapsed.txt', '.stacks.txt', '.folded', '.collapsed', '.stacks'],
     'pprof-text': ['.pprof.txt', '.pprof'],
     'speedscope-json': ['.speedscope.json'],
+  },
+} as const;
+
+/** Source-language extensions shared by the operating-envelope assertion and failure-string recognizers (syzygy-5dhm.117). */
+const ENVELOPE_LANGUAGE_EXTENSIONS = {
+  python: ['.py'],
+  javascript: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'],
+  go: ['.go'],
+  java: ['.java'],
+  c: ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh'],
+  rust: ['.rs'],
+  kotlin: ['.kt', '.kts'],
+  swift: ['.swift'],
+  csharp: ['.cs'],
+} as const;
+
+/** The assertion-call recognizer (syzygy-5dhm.117, R23 S2), version 1: assertion calls and statements matched lexically in the code text
+ * of admitted source files from closed, versioned per-language call-name lists (plus the explicit `*assert*` project-macro call-name rule
+ * for C and C++). A call name outside its language's closed list (and outside `*assert*` on C/C++) yields nothing. Outside `DERIVE_RULES`.
+ * A change to a candidate extension, call list or pattern is a new version. */
+export const ASSERTION_CALL = {
+  id: 'assertion-call', version: 1,
+  languages: {
+    python: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.python, keywords: ['assert'], calls: ['invariant'], memberCalls: [], macros: [], allowAssertPattern: false },
+    javascript: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.javascript, keywords: [], calls: ['assert', 'invariant'], memberCalls: ['console.assert', 'assert.ok', 'assert.strictEqual', 'assert.deepStrictEqual'], macros: [], allowAssertPattern: false },
+    go: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.go, keywords: [], calls: ['assert', 'invariant'], memberCalls: [], macros: [], allowAssertPattern: false },
+    java: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.java, keywords: ['assert'], calls: ['invariant'], memberCalls: ['Objects.requireNonNull', 'Preconditions.checkState', 'Preconditions.checkArgument', 'Preconditions.checkNotNull'], macros: [], allowAssertPattern: false },
+    c: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.c, keywords: [], calls: ['assert', 'static_assert', '_Static_assert', 'invariant'], memberCalls: [], macros: [], allowAssertPattern: true },
+    rust: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.rust, keywords: [], calls: [], memberCalls: [], macros: ['assert!', 'assert_eq!', 'assert_ne!', 'debug_assert!', 'debug_assert_eq!', 'debug_assert_ne!'], allowAssertPattern: false },
+    kotlin: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.kotlin, keywords: [], calls: ['assert', 'require', 'requireNotNull', 'check', 'checkNotNull', 'invariant'], memberCalls: [], macros: [], allowAssertPattern: false },
+    swift: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.swift, keywords: [], calls: ['assert', 'assertionFailure', 'precondition', 'preconditionFailure', 'invariant'], memberCalls: [], macros: [], allowAssertPattern: false },
+    csharp: { extensions: ENVELOPE_LANGUAGE_EXTENSIONS.csharp, keywords: [], calls: ['invariant'], memberCalls: ['Debug.Assert', 'Trace.Assert', 'Contract.Assert', 'Contract.Requires', 'Contract.Ensures'], macros: [], allowAssertPattern: false },
+  },
+  matchRules: ['closed-list', 'assert-name-pattern'],
+} as const;
+
+/** The failure-string recognizer (syzygy-5dhm.117, R23 S2), version 1: plain string literals passed directly to closed, versioned per-language
+ * error-returning, panic and error/warn log calls, plus members of error-code enums, read lexically from admitted source files. A call name
+ * outside its language's closed list yields nothing. Outside `DERIVE_RULES`. A change to a candidate extension, call list or enum pattern
+ * is a new version. */
+export const FAILURE_STRING = {
+  id: 'failure-string', version: 1,
+  kinds: ['error', 'panic', 'log', 'error-enum'],
+  languages: {
+    python: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.python,
+      error: ['ValueError', 'TypeError', 'RuntimeError', 'KeyError', 'IndexError', 'OSError', 'IOError', 'PermissionError', 'TimeoutError', 'NotImplementedError', 'FileNotFoundError', 'ConnectionError', 'AttributeError', 'Exception'],
+      panic: ['sys.exit', 'os._exit'],
+      log: ['logging.error', 'logging.warning', 'logging.warn', 'logging.critical', 'logging.exception', 'logger.error', 'logger.warning', 'logger.warn', 'logger.critical', 'logger.exception', 'log.error', 'log.warning', 'log.warn', 'log.critical', 'log.exception', 'warnings.warn'],
+    },
+    javascript: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.javascript,
+      error: ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'URIError', 'AggregateError'],
+      panic: ['assert.fail'],
+      log: ['console.error', 'console.warn', 'logger.error', 'logger.warn', 'logger.fatal', 'log.error', 'log.warn', 'log.fatal'],
+    },
+    go: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.go,
+      error: ['errors.New', 'fmt.Errorf'],
+      panic: ['panic', 'log.Fatal', 'log.Fatalf', 'log.Fatalln', 'log.Panic', 'log.Panicf', 'log.Panicln'],
+      log: ['slog.Error', 'slog.Warn', 'log.Error', 'log.Warn', 'logger.Error', 'logger.Warn', 'logger.Errorf', 'logger.Warnf'],
+    },
+    java: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.java,
+      error: ['IllegalArgumentException', 'IllegalStateException', 'UnsupportedOperationException', 'NullPointerException', 'IOException', 'RuntimeException', 'SecurityException', 'TimeoutException', 'Exception'],
+      panic: ['AssertionError', 'InternalError'],
+      log: ['logger.error', 'logger.warn', 'log.error', 'log.warn', 'LOG.error', 'LOG.warn', 'LOGGER.error', 'LOGGER.warn', 'logger.severe', 'logger.warning'],
+    },
+    c: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.c,
+      error: ['perror', 'std::runtime_error', 'std::invalid_argument', 'std::logic_error', 'std::out_of_range', 'std::overflow_error'],
+      panic: ['serverPanic', 'panic', 'fatal', 'die', 'err', 'errx'],
+      log: ['warn', 'warnx', 'log_error', 'log_warn', 'LOG_ERROR', 'LOG_WARN'],
+    },
+    rust: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.rust,
+      error: ['Err', 'anyhow!', 'bail!', 'format_err!'],
+      panic: ['panic!', 'unreachable!', 'unimplemented!'],
+      log: ['log::error!', 'log::warn!', 'tracing::error!', 'tracing::warn!', 'error!', 'warn!'],
+    },
+    kotlin: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.kotlin,
+      error: ['error', 'IllegalArgumentException', 'IllegalStateException', 'UnsupportedOperationException', 'IOException', 'RuntimeException'],
+      panic: ['AssertionError'],
+      log: ['logger.error', 'logger.warn', 'log.error', 'log.warn'],
+    },
+    swift: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.swift,
+      error: ['NSError'],
+      panic: ['fatalError', 'preconditionFailure', 'assertionFailure'],
+      log: ['logger.error', 'logger.fault', 'logger.warning', 'logger.critical'],
+    },
+    csharp: {
+      extensions: ENVELOPE_LANGUAGE_EXTENSIONS.csharp,
+      error: ['InvalidOperationException', 'ArgumentException', 'ArgumentNullException', 'ArgumentOutOfRangeException', 'NotSupportedException', 'NotImplementedException', 'IOException', 'TimeoutException', 'Exception'],
+      panic: ['Environment.FailFast'],
+      log: ['logger.LogError', 'logger.LogWarning', 'logger.LogCritical', '_logger.LogError', '_logger.LogWarning', '_logger.LogCritical', 'Trace.TraceError', 'Trace.TraceWarning'],
+    },
   },
 } as const;
 

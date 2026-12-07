@@ -30,6 +30,12 @@ const DECLARED_VISIBILITY_TEXTS = {
 } as const;
 /** sha256 of the dossier declared-source policy 2.0.0's `unchanged`: the declared-source text with configurationDetectors named. */
 const UNCHANGED_TWO_STAGE = 'c33ff41059f398812be0f2e226231111ca2cb38ce49dc0890a841c1da2bcafd8';
+/** sha256 of the dossier declared-source policy 4.0.0's `agentSessions`, which 6.0.0 carries byte for byte: the D11 boundary (a dossier
+ * authoring session's own reads use the raw clone unscreened, and the run discloses so; REQ-polaris-generation-033 and -046, syzygy-bvtl).
+ * It is read only beside the two-stage class decision, in place of the declared-source `agentSessions`; every other text keeps its one pin.
+ * The text states what the session does and what the run discloses; no screen outcome reads it, so admitting it changes no detector, no
+ * classification and no fail-closed rule. */
+const AGENT_SESSIONS_D11 = '050d78a2d1fdb01b5be4d81b326c52079c9fd656514b48c33c94ed96a1565eca';
 const VISIBILITY_KEYS = ['values', 'admitted', 'rule', 'privateSourceRules', 'unchanged', 'agentSessions', 'consequence', 'consentRecordMetadata'] as const;
 
 /** The two owner-act records whose form states public (`sourceVisibility.rule`), by path. */
@@ -65,7 +71,8 @@ export function readSourceVisibility(scope: unknown, twoStage = false): SourceVi
   const texts = twoStage ? { ...DECLARED_VISIBILITY_TEXTS, unchanged: UNCHANGED_TWO_STAGE } : declared ? DECLARED_VISIBILITY_TEXTS : VISIBILITY_TEXTS;
   for (const key of Object.keys(VISIBILITY_TEXTS) as (keyof typeof VISIBILITY_TEXTS)[]) {
     const value = sv[key];
-    if (typeof value !== 'string' || sha256(value) !== texts[key]) return refuse(`${key} is not the text this screen implements`);
+    const d11 = twoStage && key === 'agentSessions' && typeof value === 'string' && sha256(value) === AGENT_SESSIONS_D11;
+    if (!d11 && (typeof value !== 'string' || sha256(value) !== texts[key])) return refuse(`${key} is not the text this screen implements`);
   }
   const rule = sv['rule'] as string;
   if (texts === VISIBILITY_TEXTS && !PUBLIC_BY_FORM_ACTS.every(file => rule.includes(file))) return refuse('rule does not name the acts this screen reads as public by form');

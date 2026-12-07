@@ -7,12 +7,25 @@ import { isRecord, sha256 } from '@syzygy/support';
 /** The dossier successor is versioned separately from the PWB/provider policy.
  * Its screening predicates are preserved; its admission provenance follows D10.
  *
- * From specification version 2.13 (REQ-polaris-generation-046, adoption row A-42) every new run binds version 3.0.0, version 2.0.0 with
- * the Stage-2 entries a census re-admitted. Versions 1.0.0 and 2.0.0 stay committed and unedited, and each stays the binding of every run
- * whose record names it: such a run is screened under it, never re-screened under another version, and a step of it that can no longer
- * read it as its binding refuses with `restartExplanation`. */
-export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
-export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/3.0.0';
+ * From specification version 2.114 (REQ-polaris-generation-046, syzygy-bvtl) every new run binds version 6.0.0: version 5.0.0's bytes with
+ * version 4.0.0's two D11 texts (`agentSessions` and the scope's `rawBodyHandling.rule`), delivered with the raw-read disclosure of
+ * REQ-polaris-generation-033 (`raw-read-disclosure.ts`). Its classification and screening predicates are version 5.0.0's, member for member.
+ *
+ * Version 5.0.0 (specification version 2.112, syzygy-3efd.102) stays the exact binding of every run whose record names it. Version 4.0.0
+ * (specification version 2.17) was never bound by any run this code started, so a record naming it cannot be one `init` wrote: it is
+ * refused with `UNBOUND_D11_POLICY_EXPLANATION`, never read as a binding. Versions 1.0.0 to 5.0.0 stay committed and unedited, and each of
+ * 1.0.0, 2.0.0, 3.0.0 and 5.0.0 stays the binding of every run whose record names it: such a run is screened under it, never re-screened
+ * under another version, and a step of it that can no longer read it as its binding refuses with `restartExplanation`. */
+export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json';
+export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/6.0.0';
+/** Version 2.112's binding, 5.0.0: version 3.0.0's texts with the decision-record lists. */
+export const DOSSIER_DECISION_RECORDS_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json';
+export const DOSSIER_DECISION_RECORDS_POLICY_VERSION = 'dossier-declared-source/5.0.0';
+/** Version 2.17's specified binding, 4.0.0, which no run this code started binds. */
+export const DOSSIER_UNBOUND_D11_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v4.json';
+/** Version 2.13's binding, 3.0.0: version 2.0.0 with the Stage-2 entries a census re-admitted. */
+export const DOSSIER_READMISSION_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
+export const DOSSIER_READMISSION_POLICY_VERSION = 'dossier-declared-source/3.0.0';
 /** Version 2.6's binding, 2.0.0: the two-stage class decision before the re-admission. */
 export const DOSSIER_REACH_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json';
 export const DOSSIER_REACH_POLICY_VERSION = 'dossier-declared-source/2.0.0';
@@ -21,6 +34,8 @@ export const DOSSIER_PREDECESSOR_POLICY_PATH = '.syzygy/governance/policies/POLA
 export const DOSSIER_PREDECESSOR_POLICY_VERSION = 'dossier-declared-source/1.0.0';
 /** Each earlier policy a run record may still bind, by path, with its version. */
 const EARLIER_POLICIES: ReadonlyMap<string, string> = new Map([
+  [DOSSIER_DECISION_RECORDS_POLICY_PATH, DOSSIER_DECISION_RECORDS_POLICY_VERSION],
+  [DOSSIER_READMISSION_POLICY_PATH, DOSSIER_READMISSION_POLICY_VERSION],
   [DOSSIER_REACH_POLICY_PATH, DOSSIER_REACH_POLICY_VERSION],
   [DOSSIER_PREDECESSOR_POLICY_PATH, DOSSIER_PREDECESSOR_POLICY_VERSION],
 ]);
@@ -35,6 +50,11 @@ export const isEarlierPolicy = (boundPath: string): boolean => EARLIER_POLICIES.
 export const restartExplanation = (why: string, boundPath: string): string =>
   `this run is bound to the screening policy ${boundPath} (${EARLIER_POLICIES.get(boundPath) ?? 'an unknown version'}), which can no longer be read as its binding (${why}); `
   + `a run is never re-screened under another version or moved to it, so start a new run, which binds ${DOSSIER_POLICY_PATH} (${DOSSIER_POLICY_VERSION})`;
+/** Why a run record naming version 4.0.0 is refused (syzygy-bvtl): no `init` ever bound it, so the record is not one Syzygy wrote, and it is
+ * never read as a binding, re-screened or migrated. */
+export const UNBOUND_D11_POLICY_EXPLANATION = `the run record names the screening policy ${DOSSIER_UNBOUND_D11_POLICY_PATH} (dossier-declared-source/4.0.0), `
+  + 'which no run init created ever bound, so the record is not one Syzygy wrote; it is not read as a binding, re-screened or migrated, and '
+  + `no file was changed; start a new run, which binds ${DOSSIER_POLICY_PATH} (${DOSSIER_POLICY_VERSION})`;
 const MAX_POLICY_BYTES = 2_097_152;
 
 export interface PolicyBinding {

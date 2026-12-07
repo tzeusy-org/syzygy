@@ -190,11 +190,14 @@ describe('init: a declared pinned source', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.report.subject).toMatchObject({ repository: { repositoryId: 'redis-redis', role: 'observed-source' }, pinnedRevision: { commit: commits.U, label: 'detached HEAD' },
-      visibility: { value: 'private', source: 'conservative-default', label: 'Inferred' }, screeningPolicy: { policyVersion: 'dossier-declared-source/3.0.0' } });
+      visibility: { value: 'private', source: 'conservative-default', label: 'Inferred' }, screeningPolicy: { policyVersion: 'dossier-declared-source/6.0.0' } });
     expect(Object.keys(result.report.subject).filter(key => key.toLowerCase().includes('repository'))).toEqual(['repository']);
-    expect(fs.readdirSync(result.report.run)).toEqual(['run.json']);
+    // The /2 core and its D11 raw-read disclosure companion, written at init with the session not reached (syzygy-bvtl).
+    expect(fs.readdirSync(result.report.run)).toEqual(['raw-read-disclosure.json', 'run.json']);
     expect(fs.readdirSync(stateRoot)).toHaveLength(1);
     expect(JSON.parse(fs.readFileSync(path.join(result.report.run, 'run.json'), 'utf8')).format).toBe('polaris-dossier-run/2');
+    expect(fs.readFileSync(path.join(result.report.run, 'raw-read-disclosure.json'), 'utf8')).toBe('{\n  "schemaVersion": "polaris-dossier-raw-read-disclosure/1",\n'
+      + '  "runId": "run-0123456789abcdef0123456789abcdef",\n  "declaredProvider": "anthropic",\n  "authorHandoff": "not-reached"\n}\n');
     expect(gitIn(clone, 'status', '--porcelain', '--ignored')).toBe('');
   });
 
@@ -894,7 +897,7 @@ describe('the package gate sources answer whether another act\'s observation con
 describe('the declared-source policy successor 2.0.0 and runs bound to its predecessor', () => {
   const V1 = fs.readFileSync(path.join(REAL_ROOT, DOSSIER_PREDECESSOR_POLICY_PATH));
   const RESTART = (why: string): string => `this run is bound to the screening policy .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json (dossier-declared-source/1.0.0), which can no longer be read as its binding (${why}); `
-    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json (dossier-declared-source/3.0.0)';
+    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json (dossier-declared-source/6.0.0)';
   const commitFile = (root: string, rel: string, bytes: Buffer | null, message: string): void => {
     if (bytes === null) gitIn(root, 'rm', '-q', rel);
     else { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), bytes); gitIn(root, 'add', rel); }
@@ -919,7 +922,7 @@ describe('the declared-source policy successor 2.0.0 and runs bound to its prede
     const out = await init(); if (!out.result.ok) throw new Error(out.result.refusal.reason);
     const subject = out.result.report.subject;
     expect([subject.screeningPolicy.path, subject.screeningPolicy.policyVersion, subject.contentClasses]).toEqual([
-      '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json', 'dossier-declared-source/3.0.0', ['code-content', 'project-documentation', 'governance-text']]);
+      '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json', 'dossier-declared-source/6.0.0', ['code-content', 'project-documentation', 'governance-text']]);
     const stored = JSON.parse(fs.readFileSync(path.join(out.result.report.run, 'run.json'), 'utf8'));
     expect(stored.subject.contentClasses).toEqual(['code-content', 'project-documentation', 'governance-text']);
     const load = await loadDossierScreen(out.root, NOW, placementSubjectOf(subject));
@@ -962,7 +965,7 @@ describe('the declared-source policy successor 2.0.0 and runs bound to its prede
 describe('the declared-source policy 3.0.0 and runs bound to version 2.0.0', () => {
   const V2 = fs.readFileSync(path.join(REAL_ROOT, DOSSIER_REACH_POLICY_PATH));
   const RESTART = (why: string): string => `this run is bound to the screening policy .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json (dossier-declared-source/2.0.0), which can no longer be read as its binding (${why}); `
-    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json (dossier-declared-source/3.0.0)';
+    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json (dossier-declared-source/6.0.0)';
   const commitFile = (root: string, rel: string, bytes: Buffer | null, message: string): void => {
     if (bytes === null) gitIn(root, 'rm', '-q', rel);
     else { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), bytes); gitIn(root, 'add', rel); }
@@ -983,15 +986,19 @@ describe('the declared-source policy 3.0.0 and runs bound to version 2.0.0', () 
     return { run, root: out.root, subject: record.subject };
   };
 
-  it('a new run binds 3.0.0, and its screen places a re-admitted format', async () => {
+  it('a new run binds 6.0.0 (5.0.0 from version 2.112, 3.0.0 before it), and its screen places a re-admitted format', async () => {
     const out = await init(); if (!out.result.ok) throw new Error(out.result.refusal.reason);
     const subject = out.result.report.subject;
     expect([subject.screeningPolicy.path, subject.screeningPolicy.policyVersion]).toEqual([
-      '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json', 'dossier-declared-source/3.0.0']);
+      '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json', 'dossier-declared-source/6.0.0']);
     const load = await loadDossierScreen(out.root, NOW, placementSubjectOf(subject));
     if (!load.ok) throw new Error(load.why);
     expect(['src/app/Main.scala', 'design/storage.adoc', 'src/app/main.vb'].map(p => load.screen.screenPath(p) ?? `${load.screen.contentClass(p)}/${load.screen.stageOf(p)}`))
       .toEqual(['code-content/2', 'governance-text/2', 'unknown-extraction-class']);
+    // syzygy-3efd.102: 5.0.0, and 6.0.0 with its lists, places decision records as governance-text and keeps every other refusal.
+    expect(['docs/decisions/0001-use-postgres.md', 'docs/adr/0001-record-architecture-decisions.md', 'governance/decisions.json', 'docs/decision-log.md']
+      .map(p => load.screen.screenPath(p) ?? `${load.screen.contentClass(p)}/${load.screen.stageOf(p)}`))
+      .toEqual(['governance-text/2', 'governance-text/2', 'unknown-extraction-class', 'unknown-extraction-class']);
   });
 
   it('a run bound to 2.0.0 continues under it, never under 3.0.0', async () => {

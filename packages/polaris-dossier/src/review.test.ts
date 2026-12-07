@@ -17,6 +17,7 @@ import { checkInventory, inventoryOfRecord, openRun } from './inventory.js';
 import { buildFidelityPacket, fidelityCriteria, reviewCheck, reviewOfRecord, reviewPacket, type ReviewDeps } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen, type ScreenLoad } from './screen.js';
 import { launchForm, sessionPrompt } from './session-handover.js';
 import { recheckSessionStatement } from './session-statement.js';
@@ -176,6 +177,7 @@ async function prepared(inventoryTool?: 'codex', edit?: (d: Doc) => void): Promi
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   const submitted = draft();
@@ -268,6 +270,7 @@ const writeVerdict = (dir: string, doc: unknown): string => {
 async function reviewSessionOf(run: string): Promise<string> {
   const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => SCREEN });
   if (!result.ok) throw new Error(result.refusal.reason);
+  if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
   return result.report.directory;
 }
 const opened = async (run: string) => { const o = await openRun(run, sources(), LATER, 'test'); if (!o.ok) throw new Error(o.reason); return o; };
@@ -295,7 +298,7 @@ describe('review-packet --kind fidelity', () => {
     if (!result.ok) throw new Error(result.refusal.reason);
     const commit = JSON.parse(fs.readFileSync(path.join(run, 'run.json'), 'utf8')).subject.pinnedRevision.commit as string;
     expect(commit).toMatch(/^[0-9a-f]{40}$/u);
-    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(worldPolicy()).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json' }]);
+    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(worldPolicy()).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json' }]);
   });
 
   it('carries no authoring exchange, read account or excluded byte', async () => {
@@ -346,6 +349,7 @@ describe('session-prompt review --kind fidelity', () => {
     const run = await prepared();
     const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => SCREEN });
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
     const dir = path.join(path.dirname(run), `${RUN_ID}.sessions`, 'fidelity-1');
     const expected = expectedPacket(run);
     expect(result.report).toMatchObject({ role: 'review', kind: 'fidelity', session: 1, directory: dir, packetSha256: sha256(expected) });
@@ -816,6 +820,7 @@ describe('session tool and declared provider binding', () => {
     const run = await prepared();
     const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity', tool: 'codex' }, { sources: sources(), now: () => LATER, loadScreen: screenOf });
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
     expect(result.report.context).toMatchObject({ agentTool: 'codex', provider: 'anthropic', overridden: ['agentTool'] });
     expect(result.report.context).not.toHaveProperty('providerStatement');
     expect(result.report.commands.terminal).toContain('codex');

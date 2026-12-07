@@ -54,6 +54,13 @@ describe('status (REQ-polaris-generation-033)', () => {
       route: 'none: the dossier commands serve no route, accept no network request and hold no credential that authenticates to Syzygy',
       principal: { name: 'Tzeusy', declaredBy: 'operator', credentialIdentity: 'Unknown' },
       subject: SUBJECT,
+      // No raw-read-disclosure.json: a historical run, so the disclosure is Unknown and D11 is explained as current policy (syzygy-bvtl).
+      rawReadDisclosure: { id: 'raw-read-disclosure', label: 'Unknown', text: 'The run directory holds no raw-read-disclosure.json. A run initialised before Syzygy recorded the D11 raw-read disclosure carries none, and for any other run it was removed or lost, so what this run recorded of it is Unknown. '
+        + 'As current policy: The dossier authoring session reads the raw clone unscreened, through its own agent tool and outside Syzygy\'s checked channels (D11), '
+        + 'and a secret in the clone, in tracked, untracked or ignored files or in Git metadata, may have reached the run\'s declared provider, openai. '
+        + 'Syzygy does not observe that session\'s own transmissions: for an operator-started session they are Unknown; in a URL-supervised run only '
+        + 'the relay requests Syzygy captured are recorded, scoped and attributed separately, and they are no complete account of what the session sent. '
+        + 'No read completeness, actual secret transmission or verification of the agent\'s account is claimed.' },
       state: 'configured',
       configuration: {
         declaredBy: 'operator',

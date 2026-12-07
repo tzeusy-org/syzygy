@@ -2,7 +2,7 @@ import { DESIGN_TOKENS_CSS } from '../design-tokens.js';
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
-  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
+  CONTAINMENT_KIND, DOSSIER_FORMAT, FAST_MODE_BANNER, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
@@ -14,15 +14,17 @@ import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
 import { TEST_NAMES_LEGEND, TEST_NAMES_PAGE, testNamesMachine, testNamesPage } from './dossier-test-names.js';
 import { ROUGH_EDGES_LEGEND, ROUGH_EDGES_PAGE, roughEdgesMachine, roughEdgesPage } from './dossier-rough-edges.js';
-import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
+import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, RATIONALE_CARDS_CSS, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
+import { POLE_TEST_STRIP_CSS, poleGlossaryTerms, renderPoleTestStrip, selectPoleTestStrip } from './dossier-pole-test-strip.js';
+import { POLE_DISAGREEMENTS_CSS, renderPoleDisagreementsCallout, selectPoleDisagreements } from './dossier-pole-disagreements.js';
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
-import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
+import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage, invariantsAndFailuresMachine } from './dossier-cliffs.js';
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
 import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dossier-size-coverage.js';
 import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { SUBSYSTEMS_PAGE, subsystemsMachine, subsystemsPage } from './dossier-subsystems.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
-import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { FAST_MODE_BANNER_CSS, LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
@@ -340,6 +342,8 @@ interface PageChrome {
   readonly mainAttributes: string;
   readonly region: (path: string) => string;
   readonly pageTurn: (path: string) => string;
+  /** Emitted only on fast-mode renders (R5 S4): absent on full runs and provider mode. */
+  readonly fastBanner?: string;
 }
 
 interface DossierNavLink { readonly path: string; readonly title: string }
@@ -406,8 +410,8 @@ function page(title: string, path: string, nav: string, main: string, chrome?: P
   const turn = chrome?.pageTurn(path) ?? '';
   const column = turn === '' ? `${content}${printNotes}` : `<div class="reading-column">${content}${turn}${printNotes}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${DRAFT_PREVIEW_CSP_META}<title>${escape(title)}</title><style>${DESIGN_TOKENS_CSS}
-${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}
-</style></head><body><a class="skip" href="#content">Skip to content</a><div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
+${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}${chrome?.fastBanner === undefined ? '' : FAST_MODE_BANNER_CSS}
+</style></head><body><a class="skip" href="#content">Skip to content</a>${chrome?.fastBanner ?? ''}<div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
 }
 
 export interface DossierStop { readonly reason: string; readonly shown: string; readonly lastStage: string | null }
@@ -519,6 +523,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const quotable = input.sources.filter(source => !source.exclusion.excluded && source.classificationBasis === 'body' && source.spans.length > 0);
   const sourcePaths = new Map(quotable.map(source => [source.sourceId, sourceRoute(source)]));
   const numberedSources = local === undefined ? undefined : sourceLines(quotable);
+  /** Find the rendered source page holding `line` of `filePath` (checking `numberedSources` across segmented/partial leaves). */
+  const sourcePageForLine = (filePath: string, line: number): string | undefined => {
+    if (numberedSources === undefined) return undefined;
+    for (const source of quotable) {
+      if (source.path !== filePath) continue;
+      const spans = numberedSources.get(source.sourceId);
+      if (spans !== undefined && [...spans.values()].some(rows => rows.some(row => row.number === line))) {
+        return sourcePaths.get(source.sourceId);
+      }
+    }
+    return undefined;
+  };
   const sourcePieces = new Map<string, GenerationSource[]>();
   const fileIdentity = (source: GenerationSource): string => generationSourceIdentity({ ...source, objectId: source.objectId! });
   if (numberedSources !== undefined) for (const source of quotable) {
@@ -1570,6 +1586,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const releaseTimeline = local?.derivedStructure !== undefined && local.changelogTimeline !== undefined ? { derived: local.derivedStructure, member: local.changelogTimeline } : undefined;
   // Version 2.62: the cliffs reference page, after the release timeline page, under the same condition on its own member.
   const cliffs = local?.derivedStructure !== undefined && local.limitsAndDefaults !== undefined ? { derived: local.derivedStructure, member: local.limitsAndDefaults } : undefined;
+  // R23 S2 (syzygy-5dhm.117): assertion calls and failure strings, rendered inside the cliffs page and published in machine.json when present.
+  const invariantsAndFailures = local?.derivedStructure !== undefined && local.invariantsAndFailures !== undefined ? local.invariantsAndFailures : undefined;
   // Version 2.80: the salience reference page, after the cliffs page, under the same condition on its own member.
   const salience = local?.derivedStructure !== undefined && local.salience !== undefined ? { derived: local.derivedStructure, member: local.salience } : undefined;
   // Version 2.70: the size and coverage reference page, after the salience page, under the same condition on its own member.
@@ -1636,14 +1654,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const unknownClaims = local === undefined || withheld ? 0
     : [...local.blocks.values()].filter(b => b.marking === 'unknown').length + diagramUnknowns.length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
+  const fastMode = local?.fastMode === true;
   const runSentence = local === undefined ? '' : withheld
     ? 'The draft layer of this dossier is Unknown, so none of the agent\'s draft is shown; no human review is recorded.'
-    : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
+    : fastMode
+      ? `This is a fast draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; nothing reviewed (0 independent inventory, 0 fidelity review, 0 rendered-design review).${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`
+      : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
   const runIdentifiers = reportIdentifiers(escape);
   const reportRunSentence = hasAccountReport ? runIdentifiers.text(runSentence) : runSentence;
   const reportRunRecords = runIdentifiers.details();
   const chrome: PageChrome | undefined = local === undefined ? undefined : {
-    notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
+    notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : fastMode ? 'Operator-agent fast draft — not reviewed or adopted; no promotion path' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
+    ...(fastMode ? { fastBanner: `<div class="fast-draft-banner" role="note" data-fast-mode="true">${escape(FAST_MODE_BANNER)}</div>` } : {}),
     // Dossier spec v1.5: one sentence of human text and a link to the appendix, which holds the disclosure in human form; the machine form
     // stays whole on every page, as these attributes read with the machine view.
     disclosure: (path: string) => {
@@ -1655,7 +1677,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     },
     mainAttributes: `${local.draftLayer.state === 'editorial-draft'
       ? ` data-draft-state="editorial-draft" data-inference-model="${escape(local.draftLayer.inferenceProvenance.modelIdentity)}" data-inference-model-version="${escape(local.draftLayer.inferenceProvenance.modelVersion ?? 'not shown by the agent tool')}"`
-      : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"`,
+      : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"${fastMode ? ' data-fast-mode="true"' : ''}`,
     region: regionMarkup(local.reviewStatus, escape, hasAccountReport),
     pageTurn,
   };
@@ -1959,7 +1981,29 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         ? `<p class="pole-why"><a href="${escape(href(at, 'index.html', `section-${id}`))}">${escape(section.title)}</a> is on the overview.</p>`
         : sectionMarkup(at, section, draft.sections.indexOf(section));
     }).join('');
-    add(at, 1, pole.label, `<section id="pole" data-reading-level="1" data-pole="${escape(at)}"${poleHueAttr(pole.hue)}><span class="eyebrow">Part of <a href="${escape(href(at, 'index.html'))}">${escape(draft.title)}</a></span><h1>${escape(pole.label)}</h1>${bannerFor(`run-stopped/pole/${at}`)}${callout}${pageContents(rendered)}${body}</section>`);
+    const linkedTerms = new Set(glossaryShown.filter(entry => entry.page === at).map(entry => entry.id));
+    const poleTerms = local !== undefined ? poleGlossaryTerms(local.glossary, linkedTerms) : [];
+    const testStrip = !withheld && local !== undefined && testNames !== undefined
+      ? renderPoleTestStrip(
+        selectPoleTestStrip(testNames.member, poleTerms),
+        testNames.derived.revision,
+        test => {
+          const src = sourcePageForLine(test.path, test.line);
+          return src !== undefined ? href(at, src, `L${test.line}`) : href(at, TEST_NAMES_PAGE.path, `test-name-${test.id}`);
+        },
+        href(at, TEST_NAMES_PAGE.path),
+      )
+      : '';
+    const poleCitedPaths = new Set(quotable.filter(source => citedOn.get(source.sourceId)?.has(at)).map(source => source.path));
+    const disagreementCallout = !withheld && local !== undefined && docsAndCode !== undefined
+      ? renderPoleDisagreementsCallout(
+        selectPoleDisagreements(docsAndCode.member, poleCitedPaths, poleTerms),
+        docsAndCode.derived.revision,
+        href(at, DOCS_AND_CODE_PAGE.path),
+      )
+      : '';
+    const poleCss = [testStrip === '' ? '' : POLE_TEST_STRIP_CSS, disagreementCallout === '' ? '' : POLE_DISAGREEMENTS_CSS].filter(Boolean).join('');
+    add(at, 1, pole.label, `<section id="pole" data-reading-level="1" data-pole="${escape(at)}"${poleHueAttr(pole.hue)}><span class="eyebrow">Part of <a href="${escape(href(at, 'index.html'))}">${escape(draft.title)}</a></span><h1>${escape(pole.label)}</h1>${bannerFor(`run-stopped/pole/${at}`)}${callout}${disagreementCallout}${pageContents(rendered)}${body}${testStrip}</section>`, poleCss);
   }
 
   // --- deep dives
@@ -2112,10 +2156,23 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (roughEdges !== undefined) add(ROUGH_EDGES_PAGE.path, 1, ROUGH_EDGES_PAGE.title, roughEdgesPage(roughEdges.member, roughEdges.derived.revision));
   // --- the docs-and-code reference page (version 2.48), after the rough-edges page.
   if (docsAndCode !== undefined) add(DOCS_AND_CODE_PAGE.path, 1, DOCS_AND_CODE_PAGE.title, docsAndCodePage(docsAndCode.member, docsAndCode.derived.revision));
-  // --- the release timeline reference page (version 2.61), after the docs-and-code page.
-  if (releaseTimeline !== undefined) add(CHANGELOG_TIMELINE_PAGE.path, 1, CHANGELOG_TIMELINE_PAGE.title, changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision));
-  // --- the cliffs reference page (version 2.62), after the release timeline page.
-  if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision));
+  // --- the release timeline reference page (version 2.61, rationale cards version 2.110), after the docs-and-code page.
+  if (releaseTimeline !== undefined) {
+    const hasRationales = releaseTimeline.member.state === 'derived'
+      && ((releaseTimeline.member.rationaleCards?.length ?? 0) > 0 || (releaseTimeline.member.rationaleValuesLeftOut ?? 0) > 0);
+    add(
+      CHANGELOG_TIMELINE_PAGE.path,
+      1,
+      CHANGELOG_TIMELINE_PAGE.title,
+      changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision, (filePath, line) => {
+        const src = sourcePageForLine(filePath, line);
+        return src === undefined ? undefined : href(CHANGELOG_TIMELINE_PAGE.path, src, `L${line}`);
+      }),
+      hasRationales ? RATIONALE_CARDS_CSS : '',
+    );
+  }
+  // --- the cliffs reference page (version 2.62; extended with invariants and failure strings in version 2.115), after the release timeline page.
+  if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision, invariantsAndFailures));
   // --- the salience reference page (version 2.80), after the cliffs page.
   if (salience !== undefined) add(SALIENCE_PAGE.path, 1, SALIENCE_PAGE.title, saliencePage(salience.member, salience.derived.revision));
   // --- the size and coverage reference page (version 2.70), after the salience page.
@@ -2155,11 +2212,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (local !== undefined) {
     const counts = local.counts;
     const draftCount = (value: number): number | string => reportDraftUnavailable ? 'Unknown' : value;
-    const countRows: [string, string][] = counts === undefined ? [] : [
-      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`],
-      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`],
-      ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`],
-      ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`],
+    const countRows: [string, string][] = [
+      ...(counts === undefined ? [] : [
+        ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`] as [string, string],
+        ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`] as [string, string],
+        ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`] as [string, string],
+        ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`] as [string, string],
+      ]),
+      ...(fastMode ? [['reviews-completed', 'Reviews completed: 0 (nothing reviewed — fast draft: no independent inventory, no fidelity or design review).'] as [string, string]] : []),
     ];
     const questions = hero === undefined ? openQuestionClaims(APPENDIX) : !withheld && draft.unresolved.length > 0
       ? `<p><a href="${href(APPENDIX, from, 'open-questions')}">Read the open questions in the overview.</a></p>` : '';
@@ -2167,6 +2227,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const knownClaims = draftCount(unknownClaims);
     const lead = hasAccountReport ? reportLead('The run disclosure, the argument’s evidence counts and its open questions.', [
       { label: 'Open questions', value: knownQuestions }, { label: 'Unknown claims', value: knownClaims },
+      ...(fastMode ? [{ label: 'Reviewed', value: '0 (fast draft, not reviewed)' }] : []),
     ], escape) : '';
     add(APPENDIX, 1, 'Appendix', `<section id="appendix"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Appendix</h1>${lead}<p>${escape(reportRunSentence)}</p>`
       + `<section id="appendix-disclosure" class="run-disclosure" aria-label="${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}"><h2>${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}</h2>${disclosureList(local.disclosure, escape, hasAccountReport)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
@@ -2230,6 +2291,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     files.set(LOCAL_MACHINE_VIEW, `${JSON.stringify({
       format: 'polaris-dossier-local-machine-view/1',
       title,
+      ...(fastMode ? {
+        fastMode: true,
+        fastBanner: FAST_MODE_BANNER,
+        reviewTally: {
+          reviewed: false,
+          inventory: 0,
+          fidelity: 0,
+          design: 0,
+          newcomer: 0,
+          status: 'not-reviewed',
+        },
+      } : {}),
       draftLayer: local.draftLayer,
       ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
       ...(flamegraphView === undefined ? {} : { profileFlamegraphs: flamegraphView }),
@@ -2247,6 +2320,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(docsAndCode === undefined ? {} : { docsAndCode: docsAndCodeMachine(docsAndCode.member) }),
       ...(releaseTimeline === undefined ? {} : { changelogTimeline: changelogTimelineMachine(releaseTimeline.member) }),
       ...(cliffs === undefined ? {} : { limitsAndDefaults: cliffsMachine(cliffs.member) }),
+      ...(invariantsAndFailures === undefined ? {} : { invariantsAndFailures: invariantsAndFailuresMachine(invariantsAndFailures) }),
       ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
       ...(sizeCoverage === undefined ? {} : { sizeMap: sizeCoverageMachine(sizeCoverage.member) }),
       ...(atlas === undefined ? {} : { atlas: atlasMachine(atlas) }),

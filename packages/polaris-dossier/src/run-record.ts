@@ -3,7 +3,7 @@ import { BoundedJsonError, QUESTION_FILE_FORMAT, parseBoundedJson, type Question
 import { isRecord, sha256 } from '@syzygy/support';
 import { dossierLocator, isNormalisedLocator } from './launch-identity.js';
 import type { SourceVisibility } from '@syzygy/polaris-generation-core/live';
-import { DOSSIER_POLICY_PATHS, type PolicyBinding } from './policy-snapshot.js';
+import { DOSSIER_POLICY_PATHS, DOSSIER_UNBOUND_D11_POLICY_PATH, UNBOUND_D11_POLICY_EXPLANATION, type PolicyBinding } from './policy-snapshot.js';
 import type { GovernedKind } from './governed.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, validateRunConfig, type RunConfig, type RunConfigRefusal } from './run-config.js';
 import { PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
@@ -65,10 +65,14 @@ export interface RecordedRunConfig {
    * by every init since 2.27; null for a record written before, whose question file is Unknown. Inferred, like the rest of the record. */
   readonly questionFile: QuestionFileBinding | null;
   readonly defaultPoleLimit?: typeof CURRENT_DEFAULT_POLE_LIMIT;
+  /** Fast mode (R5 S4, syzygy-5dhm.34): an unreviewed fast draft (author, deterministic layers and check only; no independent inventory,
+   * no fidelity or design review, banner on every page, close refuses to present it as reviewed, no promotion path). Absent for full runs. */
+  readonly fast?: true;
 }
 
 export function recordRunConfig(
-  config: RunConfig, subject: RunSubject, questionFile: QuestionFileBinding | null, defaultPoleLimit?: typeof CURRENT_DEFAULT_POLE_LIMIT,
+  config: RunConfig, subject: RunSubject, questionFile: QuestionFileBinding | null,
+  defaultPoleLimit?: typeof CURRENT_DEFAULT_POLE_LIMIT, fast?: true,
 ): RecordedRunConfig {
   return {
     format: RUN_RECORD_FORMAT,
@@ -81,6 +85,7 @@ export function recordRunConfig(
     subject,
     questionFile,
     ...(defaultPoleLimit === undefined ? {} : { defaultPoleLimit }),
+    ...(fast === true ? { fast: true as const } : {}),
   };
 }
 
@@ -100,10 +105,14 @@ function declaredInput(config: RunConfig): Record<string, unknown> {
   return input;
 }
 
-export function encodeRunRecord(config: RunConfig, subject: RunSubject): string {
+export function encodeRunRecord(config: RunConfig, subject: RunSubject, options?: { readonly fast?: boolean }): string {
   // Written only in the normalised form (046, line 17); the legacy form is read, never written.
   if (!isNormalisedLocator(subject.repository.url)) throw new Error('a run record carries the normalised URL only');
-  const record = recordRunConfig(config, subject, PILLAR_QUESTION_BINDING, config.poleLimit === null ? CURRENT_DEFAULT_POLE_LIMIT : undefined);
+  const record = recordRunConfig(
+    config, subject, PILLAR_QUESTION_BINDING,
+    config.poleLimit === null ? CURRENT_DEFAULT_POLE_LIMIT : undefined,
+    options?.fast === true ? true : undefined,
+  );
   return `${JSON.stringify({ ...record, declared: declaredInput(config) }, null, 2)}\n`;
 }
 
@@ -116,6 +125,8 @@ const RECORD_KEYS = ['declared', 'declaredBy', 'format', 'label', 'mode', 'model
 /** Since 2.27 a record also names its question file; one written before carries the eight keys above and is read with it Unknown. */
 const RECORD_KEYS_WITH_QUESTION_FILE = [...RECORD_KEYS.slice(0, 7), 'questionFile', ...RECORD_KEYS.slice(7)];
 const RECORD_KEYS_WITH_POLE_DEFAULT = [...RECORD_KEYS_WITH_QUESTION_FILE, 'defaultPoleLimit'].sort();
+const RECORD_KEYS_WITH_FAST = [...RECORD_KEYS_WITH_QUESTION_FILE, 'fast'].sort();
+const RECORD_KEYS_WITH_POLE_DEFAULT_AND_FAST = [...RECORD_KEYS_WITH_POLE_DEFAULT, 'fast'].sort();
 
 /** A recorded question-file binding, validated in full; a description of the fault otherwise. */
 export function readQuestionFileBinding(value: unknown): QuestionFileBinding | string {
@@ -143,11 +154,19 @@ export function readRunRecord(text: string): ReadRunRecordResult {
   }
   const keys = Object.keys(fields).sort();
   const hasDefault = Object.hasOwn(fields, 'defaultPoleLimit');
-  const expected = hasDefault ? [RECORD_KEYS_WITH_POLE_DEFAULT] : [RECORD_KEYS, RECORD_KEYS_WITH_QUESTION_FILE];
+  const hasFast = Object.hasOwn(fields, 'fast');
+  const expected = hasFast
+    ? [hasDefault ? RECORD_KEYS_WITH_POLE_DEFAULT_AND_FAST : RECORD_KEYS_WITH_FAST]
+    : hasDefault ? [RECORD_KEYS_WITH_POLE_DEFAULT] : [RECORD_KEYS, RECORD_KEYS_WITH_QUESTION_FILE];
   if (!expected.some((shape) => keys.join(',') === shape.join(','))) {
-    const fieldsExpected = hasDefault ? RECORD_KEYS_WITH_POLE_DEFAULT.join(', ')
-      : `${RECORD_KEYS_WITH_QUESTION_FILE.join(', ')} (questionFile absent only in a record written before it)`;
+    const fieldsExpected = hasFast
+      ? (hasDefault ? RECORD_KEYS_WITH_POLE_DEFAULT_AND_FAST : RECORD_KEYS_WITH_FAST).join(', ')
+      : hasDefault ? RECORD_KEYS_WITH_POLE_DEFAULT.join(', ')
+        : `${RECORD_KEYS_WITH_QUESTION_FILE.join(', ')} (questionFile absent only in a record written before it)`;
     return { ok: false, detail: `run.json carries fields ${keys.join(', ')}; expected ${fieldsExpected}` };
+  }
+  if (hasFast && fields['fast'] !== true) {
+    return { ok: false, detail: 'run.json fast must be true when present; omit it for a full run' };
   }
   if (fields['format'] !== RUN_RECORD_FORMAT || fields['mode'] !== 'operator-agent' || fields['declaredBy'] !== 'operator'
     || fields['label'] !== 'Inferred' || fields['modelVersionProvider'] !== NO_PROVIDER_MODEL_VERSION) {
@@ -169,7 +188,7 @@ export function readRunRecord(text: string): ReadRunRecordResult {
     || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING))) {
     return { ok: false, detail: 'run.json defaultPoleLimit requires value 6, the exact version 2 question file and no declared Pole limit' };
   }
-  return { ok: true, record: recordRunConfig(config.config, subject, questionFile, hasDefault ? CURRENT_DEFAULT_POLE_LIMIT : undefined) };
+  return { ok: true, record: recordRunConfig(config.config, subject, questionFile, hasDefault ? CURRENT_DEFAULT_POLE_LIMIT : undefined, hasFast ? true : undefined) };
 }
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -208,6 +227,8 @@ function readSubject(value: unknown): RunSubject | string {
   if (typeof pinnedRevision['commit'] !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(pinnedRevision['commit'])) return 'the pinned commit is not a full commit identifier';
   if (!isText(pinnedRevision['label'])) return 'the pinned revision must name its selection label';
   if (typeof pinnedRevision['pinnedAt'] !== 'string' || !INSTANT.test(pinnedRevision['pinnedAt']) || Number.isNaN(Date.parse(pinnedRevision['pinnedAt']))) return 'pinnedAt is not a UTC instant';
+  // Version 4.0.0 was never bound by an init (syzygy-bvtl): a record naming it is refused fail-closed, with how to start a new run.
+  if (isRecord(screeningPolicy) && screeningPolicy['path'] === DOSSIER_UNBOUND_D11_POLICY_PATH) return UNBOUND_D11_POLICY_EXPLANATION;
   if (!isRecord(screeningPolicy) || !hasKeys(screeningPolicy, ['path', 'commit', 'policyId', 'policyVersion', 'sha256'])
     || typeof screeningPolicy['path'] !== 'string' || !DOSSIER_POLICY_PATHS.includes(screeningPolicy['path']) || !isText(screeningPolicy['policyId']) || !isText(screeningPolicy['policyVersion'])
     || typeof screeningPolicy['commit'] !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(screeningPolicy['commit'])

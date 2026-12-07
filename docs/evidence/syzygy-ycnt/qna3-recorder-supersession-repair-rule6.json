@@ -1,0 +1,130 @@
+{
+  "subject": "scripts/record_polaris_understanding_adoption.py",
+  "commit": "a5ead22dd30877dd6499bfd230f78dae30f75a1b",
+  "command": "python3 scripts/record_polaris_understanding_adoption.py --selftest",
+  "note": "review-repair round (RYCNT): commit is HEAD before the repair commit; subjects are the working-tree bytes with the repair applied, digests in subjectSha256",
+  "subjectSha256": "fc934e90d8cb44239acddee9f181a7d02416bf49f5160290ddb49a38b3d1858b",
+  "mutants": [
+    {
+      "id": "only-rebindable-retired",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "require(retired is not None and path in REBINDABLE,",
+      "new": "require(retired is not None,",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: superseded run, wrong refusal: candidate input drift: docs/evidence/polaris-understanding-reconciliation-2026-09-28/technical-record-template.json; wanted review retired by changed input: docs/evidence/polaris-understanding-reconciliation-2026-09-28/techn"
+      ]
+    },
+    {
+      "id": "collect-only-when-asked-input",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "require(retired is not None and path in REBINDABLE,",
+      "new": "require(path in REBINDABLE,",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "AttributeError: 'NoneType' object has no attribute 'append'"
+      ]
+    },
+    {
+      "id": "one-recorder-binding",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "require(retired is not None and len(bindings) == 1,",
+      "new": "require(retired is not None,",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "AssertionError: superseded run accepted: superseded-two-recorder-bindings"
+      ]
+    },
+    {
+      "id": "collect-only-when-asked-recorder",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "require(retired is not None and len(bindings) == 1,",
+      "new": "require(len(bindings) == 1,",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "AttributeError: 'NoneType' object has no attribute 'append'"
+      ]
+    },
+    {
+      "id": "recorder-collected",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "        retired.append(SCRIPT)",
+      "new": "        pass",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: superseded recorder population: ['.syzygy/governance/doctrine/vision.md']"
+      ]
+    },
+    {
+      "id": "input-collected",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "                retired.append(path)",
+      "new": "                pass",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: superseded vision population: []"
+      ]
+    },
+    {
+      "id": "history-review-passes-retired",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "    history_review(evidence, retired)\n",
+      "new": "    history_review(evidence)\n",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: latest history review does not bind the current recorder: docs/evidence/polaris-understanding-reconciliation-2026-09-28/HISTORY-REVIEW-10-RAW.md"
+      ]
+    },
+    {
+      "id": "gate-always-collects",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "    retired = [] if d10 else None\n",
+      "new": "    retired = []\n",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "AssertionError: a moved vision.md accepted without D10 in effect"
+      ]
+    },
+    {
+      "id": "d10-always-in-effect",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "    return d10.state(root) == 'recorded'\n",
+      "new": "    return True\n",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: D10 read as in effect in a tree with no record"
+      ]
+    },
+    {
+      "id": "d10-no-helper-true",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "    if not helper.is_file():\n        return False\n    spec = importlib.util.spec_from_file_location('d10_supersession', helper)",
+      "new": "    if True:\n        return True\n    spec = importlib.util.spec_from_file_location('d10_supersession', helper)",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: D10 read as in effect in a tree with no record"
+      ]
+    },
+    {
+      "id": "report-without-d10-statement",
+      "file": "scripts/record_polaris_understanding_adoption.py",
+      "old": "'. GOVERNANCE-SIMPLIFICATION-D10 is in effect (its record is '",
+      "new": "'. D10 (its record is '",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "FAIL exact digest reconciliation unresolved: superseded report: SUPERSEDED record_polaris_understanding_adoption.py --check: review retired by changed input: .syzygy/governance/doctrine/vision.md. D10 (its record is present and verifies); the owner act this recorder describes stays as history (RFC3-"
+      ]
+    }
+  ]
+}

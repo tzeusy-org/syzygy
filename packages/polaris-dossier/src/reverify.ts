@@ -9,13 +9,13 @@ import { buildDossierScreen } from './screen.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
 import { readQuestionFileBinding, readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
-import { ARCHITECTURE_BRIEF_VERSION, HOUSE_STYLE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, QUANTITATIVE_BRIEF_VERSION, SUBSYSTEM_BRIEF_VERSION, sameQuestionFile } from './pillars.js';
+import { ARCHITECTURE_BRIEF_VERSION, DERIVED_ROW_CITATION_BRIEF_VERSION, HOUSE_STYLE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, QUANTITATIVE_BRIEF_VERSION, SUBSYSTEM_BRIEF_VERSION, sameQuestionFile } from './pillars.js';
 import { poleLimitOf } from './run-config.js';
 import type { QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { RUN_LAYOUT } from './state-directory.js';
 import {
   LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29,
-  LOCAL_DRAFT_SCHEMA_VERSION_V30, LOCAL_DRAFT_SCHEMA_VERSION_V31, draftSchemaDocument,
+  LOCAL_DRAFT_SCHEMA_VERSION_V30, LOCAL_DRAFT_SCHEMA_VERSION_V31, LOCAL_DRAFT_SCHEMA_VERSION_V32, draftSchemaDocument,
 } from './draft-schema.js';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
 
@@ -42,8 +42,10 @@ export type ReverifyResult =
     /** Recognized body classes eligible for artifacts; the screen must still classify each path and screen every body. */
     readonly contentClasses: readonly string[] | null;
     readonly quantitativeBrief?: true;
-    /** The run was issued brief v39 and schema v31 (version 2.102). */
+    /** The run was issued brief v39+ and schema v31+ (version 2.102). */
     readonly subsystemBrief?: true;
+    /** The run was issued brief v41 and schema v32 (version 2.110). */
+    readonly derivedRowBrief?: true;
     readonly disclosures: readonly string[];
   }
   | {
@@ -73,6 +75,7 @@ const BOUND_DRAFT_SCHEMAS = new Map([
   [QUANTITATIVE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V30],
   [SUBSYSTEM_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V31],
   [HOUSE_STYLE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V31],
+  [DERIVED_ROW_CITATION_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V32],
 ] as const);
 
 function matchesBriefSchema(run: string, fields: Record<string, unknown>, pin: string, maxQuestions: number): boolean {
@@ -94,7 +97,7 @@ function matchesBriefSchema(run: string, fields: Record<string, unknown>, pin: s
 const BRIEF_RECORD_LIMITS = Object.freeze({ maxBytes: 262_144, maxNodes: 4096, maxDepth: 8 });
 
 /** The agent tool and provider the brief record states, once the run is briefed (R-POLARIS-DOSSIER-S3-GATES-2 finding 6). */
-function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly quantitativeBrief?: true; readonly subsystemBrief?: true; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
+function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly fast?: true; readonly quantitativeBrief?: true; readonly subsystemBrief?: true; readonly derivedRowBrief?: true; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
   let text: string;
   try {
     // The reader rule under 262,144 bytes (syzygy-3efd.76).
@@ -116,24 +119,29 @@ function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state
   const sourceBinding = (record as Record<string, unknown>)['sourceBindingSha256'];
   if (typeof sourceBinding !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceBinding)) return { state: 'invalid', why: 'it states no declared-source binding' };
   const fields = record as Record<string, unknown>;
+  if (Object.hasOwn(fields, 'fast') && fields['fast'] !== true) {
+    return { state: 'invalid', why: 'its fast mode flag is invalid' };
+  }
+  const fast = fields['fast'] === true ? { fast: true as const } : {};
   if (!matchesBriefSchema(run, fields, commit, maxQuestions)) {
     return { state: 'invalid', why: 'its bound draft schema version, digest or file differs' };
   }
   const version = fields['briefVersion'];
-  if (version !== PILLAR_BRIEF_VERSION && version !== ARCHITECTURE_BRIEF_VERSION && version !== QUANTITATIVE_BRIEF_VERSION && version !== SUBSYSTEM_BRIEF_VERSION && version !== HOUSE_STYLE_BRIEF_VERSION) {
+  if (version !== PILLAR_BRIEF_VERSION && version !== ARCHITECTURE_BRIEF_VERSION && version !== QUANTITATIVE_BRIEF_VERSION && version !== SUBSYSTEM_BRIEF_VERSION && version !== HOUSE_STYLE_BRIEF_VERSION && version !== DERIVED_ROW_CITATION_BRIEF_VERSION) {
     if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
       return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
     }
-    return { state: 'ok', tool, provider, commit, sourceBinding };
+    return { state: 'ok', tool, provider, commit, sourceBinding, ...fast };
   }
   const questionFile = readQuestionFileBinding(fields['questionFile']);
   const poleLimit = fields['effectivePoleLimit'];
   if (typeof questionFile === 'string' || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING) || typeof poleLimit !== 'number' || !Number.isSafeInteger(poleLimit) || poleLimit < 1) {
     return { state: 'invalid', why: 'it cannot establish the recorded question file and effective Pole limit' };
   }
-  return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit },
-    ...(version === QUANTITATIVE_BRIEF_VERSION || version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}),
-    ...(version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION ? { subsystemBrief: true as const } : {}) };
+  return { state: 'ok', tool, provider, commit, sourceBinding, ...fast, pillarBinding: { questionFile, poleLimit },
+    ...(version === QUANTITATIVE_BRIEF_VERSION || version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION || version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}),
+    ...(version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION || version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { subsystemBrief: true as const } : {}),
+    ...(version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { derivedRowBrief: true as const } : {}) };
 }
 
 export async function reverifyPinnedRevision(runDir: string, sources: GateSources, now: number, options: ReverifyOptions = {}): Promise<ReverifyResult> {
@@ -193,6 +201,9 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
       : sameQuestionFile(read.record.questionFile, binding.questionFile)
         && poleLimitOf(declared, read.record.defaultPoleLimit) === binding.poleLimit;
     if (!matches) refusals.push({ code: 'declared-changed', reason: 'the run question file or effective Pole limit differs from the bound brief' });
+    if ((read.record.fast === true) !== (briefed.fast === true)) {
+      refusals.push({ code: 'declared-changed', reason: 'the run fast mode differs from the bound brief; a fast run cannot be promoted to a full run, start a new run instead' });
+    }
   }
   if (refusals.length > 0) return refuse();
   let paths: readonly string[];
@@ -216,6 +227,7 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
     contentClasses: subject.contentClasses,
     ...(briefed.state === 'ok' && briefed.quantitativeBrief ? { quantitativeBrief: true as const } : {}),
     ...(briefed.state === 'ok' && briefed.subsystemBrief ? { subsystemBrief: true as const } : {}),
+    ...(briefed.state === 'ok' && briefed.derivedRowBrief ? { derivedRowBrief: true as const } : {}),
     disclosures: DISCLOSURES,
   };
 }

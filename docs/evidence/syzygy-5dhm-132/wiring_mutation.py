@@ -1,4 +1,4 @@
-"""Rule-6 wiring mutants for syzygy-5dhm.132 (REQ-polaris-generation-034 version 2.107, the QKCOV family).
+"""Rule-6 wiring mutants for syzygy-5dhm.132 (REQ-polaris-generation-034 version 2.110, the QKCOV family).
 
 Usage: python3 docs/evidence/syzygy-5dhm-132/wiring_mutation.py <out.json>
 Applies each mutant (an exact, unique old -> new fragment) to the reconciler or the counter, runs the named check with the adoption row
@@ -13,20 +13,20 @@ CHECK = ['python3', R, '--check']
 SELFTEST = ['python3', R, '--selftest']  # R2: --check cannot see the chain while both predecessors are in force
 COUNT = ['python3', C, '--check']
 MUTANTS = [
-    ('R1-subject-digest-wrong', R, 'QKCOV_SUBJECTS = {QKCOV_SPEC: "2', 'QKCOV_SUBJECTS = {QKCOV_SPEC: "0', CHECK),
-    ('R2-predecessor-unchained', R, 'predecessor=scorecard_binding, predecessor_label="v2.106 dossier benchmark scorecard"',
-     'predecessor=prose_binding, predecessor_label="v2.105 dossier prose measures"', SELFTEST),
+    ('R1-subject-digest-wrong', R, 'QKCOV_SUBJECTS = {QKCOV_SPEC: "e', 'QKCOV_SUBJECTS = {QKCOV_SPEC: "0', CHECK),
+    ('R2-predecessor-unchained', R, 'predecessor=panel_cal_binding, predecessor_label="v2.109 dossier panel calibration"',
+     'predecessor=scorecard_binding, predecessor_label="v2.106 dossier benchmark scorecard"', SELFTEST),
     ('R3-delta-not-counted', R, '    if qkcov_binding(root)[0] is not None:\n        n_scen += qkcov_delta(root, findings)\n', '', CHECK),
     ('R4-census-not-composed', R, '            a, extra_a = compose_figure_by_id(a, qkcov_spec, QKCOV_REPLACES)\n',
      '            extra_a = []\n', CHECK),
     ('R5-index-route-unchecked', R, 'adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{QKCOV_TAG}`. |"',
-     'adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{SCORECARD_TAG}`. |"', CHECK),
+     'adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{PANEL_CAL_TAG}`. |"', CHECK),
     ('R6-status-count-scope-wrong', R, 'QKCOV_COUNT_SCOPE = "With the dossier question-kind coverage version"',
      'QKCOV_COUNT_SCOPE = "With the dossier question-kind coverage release"', CHECK),
-    ('R7-delta-baseline-wrong', R, '    baseline = read_text(root, SCORECARD_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in QKCOV_REPLACES}',
-     '    baseline = read_text(root, PROSE_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in QKCOV_REPLACES}', CHECK),
-    ('C1-counter-reader-skipped', C, '    before = _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.QKCOV_COUNT_SCOPE,))',
-     '    return _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.QKCOV_COUNT_SCOPE,))', COUNT),
+    ('R7-delta-baseline-wrong', R, '    baseline = read_text(root, PANEL_CAL_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in QKCOV_REPLACES}',
+     '    baseline = read_text(root, SCORECARD_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in QKCOV_REPLACES}', CHECK),
+    ('C1-counter-reader-skipped', C, '    before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.QKCOV_COUNT_SCOPE,))',
+     '    return _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.QKCOV_COUNT_SCOPE,))', COUNT),
     ('C2-counter-source-dropped', C, '                        (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root))):\n', '                        ):\n', COUNT),
 ]
 

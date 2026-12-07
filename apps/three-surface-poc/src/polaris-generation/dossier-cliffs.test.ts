@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalDerivedStructure, LocalLimitsAndDefaults } from '@syzygy/polaris-generation-core/live';
+import type { LocalDerivedStructure, LocalInvariantsAndFailures, LocalLimitsAndDefaults } from '@syzygy/polaris-generation-core/live';
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
@@ -42,9 +42,20 @@ const MEMBER: LocalLimitsAndDefaults = {
   ],
   rowsNotListed: 0,
 };
-const site = (limitsAndDefaults: LocalLimitsAndDefaults | undefined, structure: LocalDerivedStructure | null = derived) => {
+const site = (
+  limitsAndDefaults: LocalLimitsAndDefaults | undefined, structure: LocalDerivedStructure | null = derived,
+  invariantsAndFailures?: LocalInvariantsAndFailures,
+) => {
   const input = readingInput();
-  return renderLocalDossier({ ...input, local: { ...input.local, ...(structure === null ? {} : { derivedStructure: structure }), ...(limitsAndDefaults === undefined ? {} : { limitsAndDefaults }) } }).files;
+  return renderLocalDossier({
+    ...input,
+    local: {
+      ...input.local,
+      ...(structure === null ? {} : { derivedStructure: structure }),
+      ...(limitsAndDefaults === undefined ? {} : { limitsAndDefaults }),
+      ...(invariantsAndFailures === undefined ? {} : { invariantsAndFailures }),
+    },
+  }).files;
 };
 
 describe('the cliffs reference page (version 2.62)', () => {
@@ -134,5 +145,118 @@ describe('the cliffs reference page (version 2.62)', () => {
       for (const [, text] of files) { expect(text).not.toContain('cliffs'); expect(text).not.toContain('limitsAndDefaults'); }
     }
     expect([...site(undefined)]).toEqual([...before]);
+  });
+});
+
+const ENVELOPE: LocalInvariantsAndFailures = {
+  format: 'polaris-dossier-invariants-and-failures/1', state: 'derived', screeningPolicy: POLICY, unitRule: { rule: 'top-level-unit', ruleVersion: 1 },
+  recognizer: {
+    assertionRule: { rule: 'assertion-call', ruleVersion: 1 },
+    failureRule: { rule: 'failure-string', ruleVersion: 1 },
+    candidates: 4, secretPathsLeftOut: 0, setApart: 0, observed: 2, unknown: 1, valuesLeftOut: 0, assertions: 2, failureStrings: 2,
+    harvestStatus: { assertions: 'observed', failureStrings: 'observed' },
+    unsupportedLanguages: [{ language: 'Ruby', files: 1, epistemic: 'unknown', unknownReason: 'no-language-call-list' }],
+    files: [
+      { path: 'main.py', language: 'python', epistemic: 'observed', unknownReason: null, parseFault: null, assertions: 1, failureStrings: 1, valuesLeftOut: 0 },
+      { path: 'src/server.c', language: 'c', epistemic: 'observed', unknownReason: null, parseFault: null, assertions: 1, failureStrings: 1, valuesLeftOut: 0 },
+      { path: 'src/bad.c', language: 'c', epistemic: 'unknown', unknownReason: 'unparsed', parseFault: 'unterminated', assertions: null, failureStrings: null, valuesLeftOut: null },
+    ],
+    filesNotListed: 0,
+  },
+  units: [
+    { unit: null, files: 1, assertions: 1, failureStrings: 1, byFailureKind: { error: 1, panic: 0, log: 0, 'error-enum': 0 } },
+    { unit: 'src', files: 1, assertions: 1, failureStrings: 1, byFailureKind: { error: 0, panic: 1, log: 0, 'error-enum': 0 } },
+  ],
+  unitsNotListed: 0,
+  assertions: [
+    { id: '_assertion-1', language: 'python', call: 'assert', matchRule: 'closed-list', path: 'main.py', line: 1, unit: null, blob: BLOB, quote: 'assert x > 0', epistemic: 'observed' },
+    { id: '_assertion-2', language: 'c', call: 'serverAssert', matchRule: 'assert-name-pattern', path: 'src/server.c', line: 5, unit: 'src', blob: BLOB, quote: 'serverAssert(n > 0);', epistemic: 'observed' },
+  ],
+  assertionsNotListed: 0,
+  failureStrings: [
+    { id: '_failure-1', language: 'python', kind: 'error', call: 'ValueError', message: 'bad <arg>', path: 'main.py', line: 2, unit: null, blob: BLOB, quote: 'raise ValueError("bad <arg>")', epistemic: 'observed' },
+    { id: '_failure-2', language: 'c', kind: 'panic', call: 'serverPanic', message: 'corrupt state', path: 'src/server.c', line: 9, unit: 'src', blob: BLOB, quote: 'serverPanic("corrupt state");', epistemic: 'observed' },
+  ],
+  failureStringsNotListed: 0,
+};
+
+describe('invariants and failure strings on the cliffs reference page (syzygy-5dhm.117)', () => {
+  it('renders per-unit counts with basis, verified assertion and failure rows, unsupported languages and Unknown files, and publishes machine.json', () => {
+    const files = site(MEMBER, derived, ENVELOPE);
+    const page = files.get(PAGE)!;
+    expect(page).toContain('<section id="invariants-and-failures"><h2>Invariants and failure strings</h2>');
+    expect(page).toContain('id="basis-envelope-units"');
+    expect(page).toContain('<td class="row-basis"><a href="#basis-envelope-units">assertion-call 1, failure-string 1, top-level-unit 1 · ccccccc · admitted files read</a></td>');
+    expect(page).toContain('data-unsupported-language="Ruby"');
+    expect(page).toContain('Ruby (1 file): no closed assertion or failure-string call-name list exists for this language in version 1, so its invariants and failure strings are Unknown.');
+    expect(page).toContain('data-assertion-id="_assertion-1"');
+    expect(page).toContain('data-assertion-id="_assertion-2"');
+    expect(page).toContain('data-failure-id="_failure-1"');
+    expect(page).toContain('<code>bad &lt;arg&gt;</code>');
+    expect(page).not.toContain('<arg>');
+    expect(page).toContain('data-envelope-path="src/bad.c" data-envelope-file-reason="unparsed, unterminated"');
+    expect(page).toContain('What 2 candidate files that were not read write is counted in no row');
+    expect(page).not.toContain('<script');
+    const machine = JSON.parse(files.get('machine.json')!) as { invariantsAndFailures: { page: string; state: string; assertions: unknown[]; failureStrings: unknown[] } };
+    expect([machine.invariantsAndFailures.page, machine.invariantsAndFailures.state, machine.invariantsAndFailures.assertions.length, machine.invariantsAndFailures.failureStrings.length])
+      .toEqual([PAGE, 'derived', 2, 2]);
+  });
+
+  it('distinguishes clean none-found from Unknown when zero rows are listed, and handles state unknown', () => {
+    if (ENVELOPE.state !== 'derived') throw new Error('fixture');
+    const cleanEmpty: LocalInvariantsAndFailures = {
+      ...ENVELOPE,
+      recognizer: { ...ENVELOPE.recognizer, unknown: 0, assertions: 0, failureStrings: 0, unsupportedLanguages: [], harvestStatus: { assertions: 'none-found', failureStrings: 'none-found' }, files: ENVELOPE.recognizer.files.filter((f) => f.epistemic === 'observed') },
+      assertions: [], failureStrings: [],
+    };
+    const pClean = site(MEMBER, derived, cleanEmpty).get(PAGE)!;
+    expect(pClean).toContain('None found in the 2 supported source files read by rule assertion-call version 1.');
+    expect(pClean).toContain('None found in the 2 supported source files read by rule failure-string version 1.');
+
+    const incompleteEmpty: LocalInvariantsAndFailures = {
+      ...ENVELOPE,
+      recognizer: { ...ENVELOPE.recognizer, assertions: 0, failureStrings: 0, harvestStatus: { assertions: 'unknown', failureStrings: 'unknown' } },
+      assertions: [], failureStrings: [],
+    };
+    const pInc = site(MEMBER, derived, incompleteEmpty).get(PAGE)!;
+    expect(pInc).toContain('No assertion was listed, and coverage is incomplete (2 read, 2 not read), so whether assertions exist is Unknown.');
+    expect(pInc).toContain('No failure string was listed, and coverage is incomplete (2 read, 2 not read), so whether failure strings exist is Unknown.');
+
+    const refusedOnlyEmpty: LocalInvariantsAndFailures = {
+      ...ENVELOPE,
+      recognizer: {
+        ...ENVELOPE.recognizer,
+        unknown: 0,
+        secretPathsLeftOut: 0,
+        unsupportedLanguages: [],
+        valuesLeftOut: 1,
+        assertions: 0,
+        failureStrings: 0,
+        harvestStatus: { assertions: 'unknown', failureStrings: 'unknown' },
+        files: ENVELOPE.recognizer.files.filter((f) => f.epistemic === 'observed'),
+      },
+      assertions: [],
+      failureStrings: [],
+    };
+    const pRefused = site(MEMBER, derived, refusedOnlyEmpty).get(PAGE)!;
+    expect(pRefused).toContain('1 row whose text failed the value or secret checks was left out, so each count is of the files read and never a total.');
+    expect(pRefused).toContain('No assertion was listed, and coverage is incomplete (2 read, 0 not read, 1 row left out by value checks), so whether assertions exist is Unknown.');
+    expect(pRefused).toContain('No failure string was listed, and coverage is incomplete (2 read, 0 not read, 1 row left out by value checks), so whether failure strings exist is Unknown.');
+
+    const pUnk = site(MEMBER, derived, { format: 'polaris-dossier-invariants-and-failures/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' }).get(PAGE)!;
+    expect(pUnk).toContain(`Which assertion calls and failure strings the files at revision ${REV} write is Unknown at this render: the pinned tree could not be listed.`);
+  });
+
+  it('refuses unrecognized failure kinds, match rules or file reasons', () => {
+    if (ENVELOPE.state !== 'derived') throw new Error('fixture');
+    expect(() => site(MEMBER, derived, { ...ENVELOPE, failureStrings: [{ ...ENVELOPE.failureStrings[0]!, kind: 'guessed' }] })).toThrow('invariants-and-failures: a failure kind this version does not name');
+    expect(() => site(MEMBER, derived, { ...ENVELOPE, assertions: [{ ...ENVELOPE.assertions[0]!, matchRule: 'guessed' }] })).toThrow('invariants-and-failures: an assertion match rule this version does not name');
+    expect(() => site(MEMBER, derived, { ...ENVELOPE, recognizer: { ...ENVELOPE.recognizer, files: [{ ...ENVELOPE.recognizer.files[2]!, unknownReason: 'guessed' }] } })).toThrow('invariants-and-failures: a file reason this version does not name');
+  });
+
+  it('leaves existing cliffs bytes untouched when invariantsAndFailures is absent', () => {
+    const without = site(MEMBER, derived);
+    expect(without.get(PAGE)).not.toContain('invariants-and-failures');
+    expect(JSON.parse(without.get('machine.json')!) as Record<string, unknown>).not.toHaveProperty('invariantsAndFailures');
   });
 });
