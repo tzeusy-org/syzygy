@@ -3457,7 +3457,7 @@ def _later_row_predicates(adoption, keep: tuple[str, ...]) -> list[tuple[str, Ca
     tag constant but the declared source's own (v2.0, which has no row predicate) must have its
     predicate, so an amendment whose predicate escapes the naming convention names itself here.
     """
-    names = sorted(name for name in dir(adoption) if re.fullmatch(r"is_[a-z_]+_row", name))
+    names = sorted(name for name in dir(adoption) if re.fullmatch(r"is_[a-z0-9_]+_row", name))
     tags = sorted(name for name in dir(adoption) if re.fullmatch(r"[A-Z0-9_]+_TAG", name))
     paired = {name: name[3:-4].upper() + "_TAG" for name in names}
     unpaired_tags = sorted(set(tags) - set(paired.values()) - {"DECLARED_SOURCE_TAG"})
