@@ -98,6 +98,8 @@ export type ChangelogTimeline =
       readonly timelines: readonly ChangelogTimelineFile[];
       readonly rationaleCards?: readonly ChangelogRationaleCard[];
       readonly rationaleCardsNotListed?: number;
+      /** Rationale lines under admitted listed dated headings refused by the value/SEC-5 checks; separate from `valuesLeftOut` (headings). */
+      readonly rationaleValuesLeftOut?: number;
     }
   | { readonly format: typeof CHANGELOG_TIMELINE_FORMAT; readonly state: 'unknown'; readonly why: string };
 
@@ -149,7 +151,8 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
   }
 
   // One timeline per file with an entry, in path order; the first CHANGELOG_LISTED entries in that order are listed, the rest counted.
-  let budget = CHANGELOG_LISTED, next = 1;
+  // Rationale lines are screened and counted strictly for admitted listed dated headings, separate from `valuesLeftOut` (headings).
+  let budget = CHANGELOG_LISTED, next = 1, rationaleValuesLeftOut = 0;
   const allRationales: Omit<ChangelogRationaleCard, 'id'>[] = [];
   const timelines: ChangelogTimelineFile[] = outcomes
     .filter((o) => o.kept.length > 0)
@@ -161,6 +164,7 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
       for (const r of o.rationales) {
         const releaseId = releaseIdByLine.get(r.headingLine);
         if (releaseId === undefined) continue;
+        if (refusedValue(r.quote)) { rationaleValuesLeftOut++; continue; }
         allRationales.push({ releaseId, version: r.version, date: r.date, path: o.entry.path, line: r.line, blob: o.blob!, quote: r.quote, epistemic: 'observed' });
       }
       const dates = o.kept.flatMap((k) => (k.date === null ? [] : [k.date])).sort(byCodeUnit);
@@ -183,6 +187,7 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
     timelines,
     ...(rationaleCards.length === 0 ? {} : { rationaleCards }),
     ...(rationaleCardsNotListed === 0 ? {} : { rationaleCardsNotListed }),
+    ...(rationaleValuesLeftOut === 0 ? {} : { rationaleValuesLeftOut }),
   };
 }
 
@@ -211,11 +216,8 @@ async function readOne({ path, id }: Pick<TreeEntry, 'path' | 'id'>, form: Chang
     if (refusedValue(raw.quote)) leftOut++;
     else kept.push({ version: raw.version, writtenDate: raw.writtenDate, date: raw.date, line: raw.line, quote: raw.quote });
   }
-  const rationales: RawRationaleLine[] = [];
-  for (const raw of recognizeChangelogRationales(text, form)) {
-    if (refusedValue(raw.quote)) leftOut++;
-    else rationales.push(raw);
-  }
+  const keptHeadingLines = new Set(kept.map((k) => k.line));
+  const rationales = recognizeChangelogRationales(text, form).filter((raw) => keptHeadingLines.has(raw.headingLine));
   return { entry: { path, form, epistemic: 'observed', unknownReason: null, entries: kept.length, valuesLeftOut: leftOut }, read: true, blob: blob.id, kept, rationales };
 }
 

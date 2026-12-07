@@ -44,6 +44,7 @@ export function neededDerivedRowTables(citations: readonly DerivedRowCitationLik
   let roughEdges = false;
   let changelogTimeline = false;
   for (const { value } of citations) {
+    if (!Object.hasOwn(value, 'derivedRow')) continue;
     const row = value['derivedRow'];
     if (typeof row !== 'string') continue;
     const kind = derivedRowKindOf(row);
@@ -144,7 +145,7 @@ export function derivedRowCitationFindings(
         kind: 'derived-row-citation',
         at,
         ...about,
-        detail: `derived row ${rawId} resolves to ${target.path}:${target.line}, not ${String(citedPath)}:${String(startLine)}-${String(endLine)}`,
+        detail: `derived row ${rawId} resolves to ${target.path} line ${target.line}, which does not match this citation's path or line range`,
       });
     }
   }

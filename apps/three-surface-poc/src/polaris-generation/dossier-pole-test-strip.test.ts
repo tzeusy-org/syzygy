@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { generationAnchorId, gitBlobObjectId } from '@syzygy/polaris-generation-core';
 import type { LocalDerivedStructure, LocalPageItem, LocalTestName, LocalTestNames } from '@syzygy/polaris-generation-core/live';
-import { readingInput } from './dossier-reading.testkit.js';
+import { READING_SOURCE, readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 import {
   POLE_TEST_STRIP_LIMIT,
@@ -155,5 +156,68 @@ describe('pole-test-strip v1: literal strip membership by glossary-term overlap'
     const pole3 = site.files.get('poles/3.html')!;
     expect(pole3).not.toContain('id="what-the-tests-pin-down"');
     expect(pole3).not.toContain('.pole-test-strip');
+  });
+
+  it('links segmented source files to the exact segment holding the line and falls back when no rendered leaf holds the line (Finding #3)', () => {
+    const input = readingInput();
+    const rev = 'c'.repeat(40);
+    const derivedStructure: LocalDerivedStructure = {
+      state: 'derived', revision: rev, recordRevision: rev, capturedAt: '2026-11-22T09:30:00.000Z',
+      recordText: '{}\n', sha256: 'd'.repeat(64), currencyPolicy: null, unitsNotListed: 0,
+      facts: [{ id: '_tree-root', fact: 'tree-root', rule: 'top-level-unit', ruleVersion: 1, epistemic: 'observed', unknownReason: null, path: '.', count: 1, to: null }],
+      tree: { files: 1, rootFiles: 1, unitsListed: 0, unitFiles: 0, unitsNotListed: 0, secretPathsLeftOut: 0, submodules: 0 }, countsMatch: true,
+    };
+    const body = 'line1\nline2\nline3\nline4\nline5\n';
+    const bytes = Buffer.from(body);
+    const splitAt = Buffer.from('line1\nline2\n').length;
+    const base = { ...READING_SOURCE, path: 'tests/sync.test.ts', objectId: gitBlobObjectId(body) };
+    const seg0 = {
+      ...base, sourceId: 'src-111111111111111111111111', body: bytes.subarray(0, splitAt).toString('utf8'),
+      segment: { index: 0, count: 2, start: 0, end: splitAt, blobBytes: bytes.length },
+      spans: [{ anchorId: generationAnchorId(base, 0, splitAt), start: 0, end: splitAt, text: bytes.subarray(0, splitAt).toString('utf8') }],
+    };
+    const seg1 = {
+      ...base, sourceId: 'src-222222222222222222222222', body: bytes.subarray(splitAt).toString('utf8'),
+      segment: { index: 1, count: 2, start: splitAt, end: bytes.length, blobBytes: bytes.length },
+      spans: [{ anchorId: generationAnchorId(base, splitAt, bytes.length), start: 0, end: bytes.length - splitAt, text: bytes.subarray(splitAt).toString('utf8') }],
+    };
+    const anchor = input.local.sourceAnchors.get(READING_SOURCE.sourceId)!;
+    const sourceAnchors = new Map([
+      ...input.local.sourceAnchors,
+      [seg0.sourceId, { ...anchor, pathLabel: seg0.path }],
+      [seg1.sourceId, { ...anchor, pathLabel: seg1.path }],
+    ]);
+    const testNames = derivedNames([
+      testName('_test-name-1', 'replicaOnSeg0', 'tests/sync.test.ts', 2), // line 2 is on seg0 (NOT seg1!)
+      testName('_test-name-2', 'replicaOnSeg1', 'tests/sync.test.ts', 4), // line 4 is on seg1
+      testName('_test-name-3', 'replicaMissingLine', 'tests/sync.test.ts', 99), // line 99 is in no rendered leaf
+    ]);
+    const site = renderLocalDossier({
+      sources: [...input.sources, seg0, seg1],
+      local: {
+        ...input.local,
+        sourceAnchors,
+        derivedStructure,
+        testNames,
+        poles: {
+          whySection: 'one',
+          poles: [
+            { label: 'Why', sections: ['one', 'three', 'five', 'six', 'seven', 'nine', 'eight'] },
+            { label: 'Replication', sections: ['two', 'four'] },
+          ],
+        },
+      },
+    });
+    const pole2 = site.files.get('poles/2.html')!;
+    const machine = JSON.parse(site.files.get('machine.json')!) as { sources: { sourceId: string; page: string }[] };
+    const seg0Route = machine.sources.find(s => s.sourceId === seg0.sourceId)?.page;
+    const seg1Route = machine.sources.find(s => s.sourceId === seg1.sourceId)?.page;
+    expect(seg0Route).toBeDefined();
+    expect(seg1Route).toBeDefined();
+    expect(seg0Route).not.toBe(seg1Route);
+    expect(pole2).toContain(`href="../${seg0Route}#L2"`);
+    expect(pole2).toContain(`href="../${seg1Route}#L4"`);
+    expect(pole2).toContain('href="../reference/test-names.html#test-name-_test-name-3"');
+    expect(pole2).not.toContain('#L99');
   });
 });

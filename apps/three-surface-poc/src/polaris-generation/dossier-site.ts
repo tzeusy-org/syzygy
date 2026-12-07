@@ -519,8 +519,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const sectionHref = (from: string, id: string): string => href(from, sectionPage(id), `section-${id}`);
   const quotable = input.sources.filter(source => !source.exclusion.excluded && source.classificationBasis === 'body' && source.spans.length > 0);
   const sourcePaths = new Map(quotable.map(source => [source.sourceId, sourceRoute(source)]));
-  const sourcePageByPath = new Map(quotable.map(source => [source.path, sourcePaths.get(source.sourceId)!]));
   const numberedSources = local === undefined ? undefined : sourceLines(quotable);
+  /** Find the rendered source page holding `line` of `filePath` (checking `numberedSources` across segmented/partial leaves). */
+  const sourcePageForLine = (filePath: string, line: number): string | undefined => {
+    if (numberedSources === undefined) return undefined;
+    for (const source of quotable) {
+      if (source.path !== filePath) continue;
+      const spans = numberedSources.get(source.sourceId);
+      if (spans !== undefined && [...spans.values()].some(rows => rows.some(row => row.number === line))) {
+        return sourcePaths.get(source.sourceId);
+      }
+    }
+    return undefined;
+  };
   const sourcePieces = new Map<string, GenerationSource[]>();
   const fileIdentity = (source: GenerationSource): string => generationSourceIdentity({ ...source, objectId: source.objectId! });
   if (numberedSources !== undefined) for (const source of quotable) {
@@ -1967,7 +1978,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         selectPoleTestStrip(testNames.member, poleGlossaryTerms(local.glossary, linkedTerms)),
         testNames.derived.revision,
         test => {
-          const src = sourcePageByPath.get(test.path);
+          const src = sourcePageForLine(test.path, test.line);
           return src !== undefined ? href(at, src, `L${test.line}`) : href(at, TEST_NAMES_PAGE.path, `test-name-${test.id}`);
         },
         href(at, TEST_NAMES_PAGE.path),
@@ -2128,13 +2139,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (docsAndCode !== undefined) add(DOCS_AND_CODE_PAGE.path, 1, DOCS_AND_CODE_PAGE.title, docsAndCodePage(docsAndCode.member, docsAndCode.derived.revision));
   // --- the release timeline reference page (version 2.61, rationale cards version 2.110), after the docs-and-code page.
   if (releaseTimeline !== undefined) {
-    const hasRationales = releaseTimeline.member.state === 'derived' && (releaseTimeline.member.rationaleCards?.length ?? 0) > 0;
+    const hasRationales = releaseTimeline.member.state === 'derived'
+      && ((releaseTimeline.member.rationaleCards?.length ?? 0) > 0 || (releaseTimeline.member.rationaleValuesLeftOut ?? 0) > 0);
     add(
       CHANGELOG_TIMELINE_PAGE.path,
       1,
       CHANGELOG_TIMELINE_PAGE.title,
       changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision, (filePath, line) => {
-        const src = sourcePageByPath.get(filePath);
+        const src = sourcePageForLine(filePath, line);
         return src === undefined ? undefined : href(CHANGELOG_TIMELINE_PAGE.path, src, `L${line}`);
       }),
       hasRationales ? RATIONALE_CARDS_CSS : '',

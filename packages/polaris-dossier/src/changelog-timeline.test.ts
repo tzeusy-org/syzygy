@@ -176,6 +176,9 @@ describe('changelogTimeline: changelog-heading v1 under declared-source policy 2
       '',
       '## [1.9.0] - 2025-11-01',
       '- Rationale: dropped legacy parser due to quadratic backtracking',
+      '- Swapped queue backend (reason: bounded tail latency)',
+      '- Disabled auto-flush; rationale: too slow on cold disks',
+      '- Trailing bare reason:',
     ].join('\n');
     const f = fixture({ 'CHANGELOG.md': changelog }, ['CHANGELOG.md']);
     const m = derived(await derive(f));
@@ -195,18 +198,43 @@ describe('changelogTimeline: changelog-heading v1 under declared-source policy 2
         path: 'CHANGELOG.md', line: 15, blob: idOf('CHANGELOG.md'),
         quote: 'Rationale: dropped legacy parser due to quadratic backtracking', epistemic: 'observed',
       },
+      {
+        id: '_rationale-4', releaseId: '_release-3', version: '1.9.0', date: '2025-11-01',
+        path: 'CHANGELOG.md', line: 16, blob: idOf('CHANGELOG.md'),
+        quote: 'Swapped queue backend (reason: bounded tail latency)', epistemic: 'observed',
+      },
+      {
+        id: '_rationale-5', releaseId: '_release-3', version: '1.9.0', date: '2025-11-01',
+        path: 'CHANGELOG.md', line: 17, blob: idOf('CHANGELOG.md'),
+        quote: 'Disabled auto-flush; rationale: too slow on cold disks', epistemic: 'observed',
+      },
     ]);
+    expect(m.rationaleValuesLeftOut).toBeUndefined();
+    expect(m.recognizer.valuesLeftOut).toBe(0);
 
-    // Secret-matching rationale line is withheld fail-closed and counted in valuesLeftOut.
+    // Secret-matching rationale line is withheld fail-closed and counted separately in rationaleValuesLeftOut (NOT heading valuesLeftOut);
+    // a rationale under a refused heading is neither admitted nor counted in rationaleValuesLeftOut.
     const quoteMatching: DossierScreen = {
       ...V2,
       screenTargetBody: () => ({ kind: 'admitted' }),
-      screenBody: (value: string) => (value.includes('SECRET_VAL') ? 'secret-detector-match' : V2.screenBody(value)),
+      screenBody: (value: string) => (value.includes('SECRET_VAL') || value.includes('9.9.9') ? 'secret-detector-match' : V2.screenBody(value)),
     };
-    const fSec = fixture({ 'CHANGELOG.md': '## [1.0.0] - 2025-01-01\n- Why: leaked SECRET_VAL here\n- Why: safe reason\n' }, ['CHANGELOG.md']);
+    const fSec = fixture({
+      'CHANGELOG.md': [
+        '## [9.9.9] - 2025-02-01',
+        '- Why: under a refused heading with SECRET_VAL',
+        '',
+        '## [1.0.0] - 2025-01-01',
+        '- Why: leaked SECRET_VAL here',
+        `- Why: ${'x'.repeat(300)}`,
+        '- Why: safe reason',
+      ].join('\n'),
+    }, ['CHANGELOG.md']);
     const mSec = derived(await deriveChangelogTimeline({ entries: fSec.entries, screen: quoteMatching, consented: CONSENTED, read: fSec.read }));
     expect(mSec.rationaleCards?.map(c => c.quote)).toEqual(['Why: safe reason']);
-    expect(mSec.recognizer.valuesLeftOut).toBe(1);
+    expect(mSec.recognizer.valuesLeftOut).toBe(1); // strictly the 1 refused version heading (9.9.9)
+    expect(mSec.timelines[0]!.valuesLeftOut).toBe(1);
+    expect(mSec.rationaleValuesLeftOut).toBe(2); // secret-matching + >200-char rationale lines under admitted 1.0.0
     expect(JSON.stringify(mSec)).not.toContain('SECRET_VAL');
   });
 });

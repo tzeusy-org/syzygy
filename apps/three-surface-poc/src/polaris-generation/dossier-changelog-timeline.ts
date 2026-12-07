@@ -74,7 +74,7 @@ function rationaleCardItem(
     + `<p class="rationale-card-head"><time datetime="${escape(card.date)}">${escape(card.date)}</time> · <strong>${escape(card.version)}</strong> <span class="derived-mark">Derived by Syzygy</span></p>`
     + `<p class="rationale-card-quote"><q>${escape(card.quote)}</q></p>`
     + `<p class="rationale-card-loc">${loc}</p>`
-    + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; line ${card.line} of ${card.path}, blob ${card.blob}, quoted verbatim; read by Syzygy by rule changelog-rationale version 1 at revision ${revision}.`)}</span></li>`;
+    + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; line ${card.line} of ${card.path}, blob ${card.blob}, quoted but for leading and trailing spaces and tabs and one leading list marker; read by Syzygy by rule changelog-rationale version 1 at revision ${revision}.`)}</span></li>`;
 }
 
 function rationaleCardsSection(
@@ -83,13 +83,17 @@ function rationaleCardsSection(
   linkFor?: (filePath: string, line: number) => string | undefined,
 ): string {
   const cards = member.rationaleCards ?? [];
-  if (cards.length === 0) return '';
+  const refusedCount = member.rationaleValuesLeftOut ?? 0;
+  if (cards.length === 0 && refusedCount === 0) return '';
+  const list = cards.length === 0 ? '' : `<ol class="rationale-card-list">${cards.map(card => rationaleCardItem(card, revision, linkFor)).join('')}</ol>`;
   const more = (member.rationaleCardsNotListed ?? 0) === 0 ? ''
     : `<p>${escape(`${counted(member.rationaleCardsNotListed!, 'more dated rationale entry is', 'more dated rationale entries are')} counted and not listed.`)}</p>`;
+  const refused = refusedCount === 0 ? ''
+    : `<p class="rationale-cards-refused" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> ${escape(`${counted(refusedCount, 'dated rationale line is', 'dated rationale lines are')} left out because the value checks refuse it, so these cards are not every rationale line the admitted changelog entries write.`)}</p>`;
   return `<section id="how-it-got-here" class="rationale-cards" aria-label="How it got here" data-rationale-rule="changelog-rationale" data-rationale-rule-version="1">`
     + `<h2>How it got here</h2>`
     + `<p class="map-coverage" data-epistemic="observed">${escape(`${counted(cards.length, 'dated rationale card', 'dated rationale cards')} extracted by rule changelog-rationale version 1 from dated changelog entries that state a reason.`)}</p>`
-    + `<ol class="rationale-card-list">${cards.map(card => rationaleCardItem(card, revision, linkFor)).join('')}</ol>${more}</section>`;
+    + `${list}${more}${refused}</section>`;
 }
 
 /** The page's main content: its section, from the member and the revision of the derived record the render holds. */
@@ -103,9 +107,13 @@ export function changelogTimelinePage(
     return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`Which versions the changelog files at revision ${revision} name is Unknown at this render: the pinned tree could not be listed.`)}</p></section>`;
   }
   const r = member.recognizer;
+  const hasRationales = (member.rationaleCards?.length ?? 0) > 0 || (member.rationaleValuesLeftOut ?? 0) > 0;
+  const bodyReadClause = hasRationales
+    ? 'the lines under a dated heading are read only by rule changelog-rationale version 1 for the "How it got here" cards below.'
+    : 'the lines under a heading are not read.';
   const note = `<p class="map-note">${escape(`Computed by Syzygy at this render from the changelog and release-notes files of the tree at revision ${revision} that the bound screening policy ${member.screeningPolicy.policyId} ${member.screeningPolicy.policyVersion} admits, read by rule ${r.rule} version ${r.ruleVersion}. `
     + 'A file is a candidate by its name, CHANGELOG, CHANGES, HISTORY, NEWS, RELEASES, RELEASE-NOTES, RELEASE_NOTES or RELEASENOTES in any case, and is read as Markdown, reStructuredText or plain text by its extension. '
-    + 'An entry is a heading whose whole text names a version, with or without a date; the lines under a heading are not read. Each heading is quoted from the file, and each file\'s entries keep its order. '
+    + `An entry is a heading whose whole text names a version, with or without a date; ${bodyReadClause} Each heading is quoted from the file, and each file's entries keep its order. `
     + 'A heading naming another product\'s version, such as a sub-heading `Django 4.2` under a release, is read as an entry too. '
     + 'An entry says what the file writes, never that the version was released, or released on that date: no tag, commit or registry is read.')}</p>`;
   const clauses = [

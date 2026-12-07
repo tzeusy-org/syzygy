@@ -85,7 +85,36 @@ describe('derived-row-citation: check verifies derivedRow resolves to its exact 
       ['derived-row-citation', '$.c[3].derivedRow', 'c4'],
       ['derived-row-citation', '$.c[4].derivedRow', 'c5'],
     ]);
-    expect(findings[0]!.detail).toContain('tests/auth.test.ts:18');
+    expect(findings[0]!.detail).toContain('tests/auth.test.ts line 18');
     expect(findings[3]!.detail).toContain('roughEdges is Unknown');
+  });
+
+  it('never echoes untrusted or denied citation paths, handles null-prototype paths safely, and ignores inherited derivedRow properties', () => {
+    const nullProtoPath = Object.create(null);
+    const inherited = Object.create({ derivedRow: '_marker-1' }) as Record<string, unknown>;
+    inherited['id'] = 'c-inh';
+    inherited['path'] = 'src/app.ts';
+    inherited['startLine'] = 1;
+    inherited['endLine'] = 1;
+    expect(neededDerivedRowTables([{ at: '$.inh', value: inherited }])).toEqual({
+      testNames: false, roughEdges: false, changelogTimeline: false,
+    });
+
+    const findings = derivedRowCitationFindings(
+      [
+        { at: '$.c[0]', value: { id: 'c-env', path: '.env', startLine: 1, endLine: 1, derivedRow: '_test-name-1' } },
+        { at: '$.c[1]', value: { id: 'c-key', path: 'keys/server.pem', startLine: 1, endLine: 1, derivedRow: '_test-name-1' } },
+        { at: '$.c[2]', value: { id: 'c-np', path: nullProtoPath, startLine: 1, endLine: 1, derivedRow: '_test-name-1' } },
+        { at: '$.inh', value: inherited },
+      ],
+      { testNames: TEST_NAMES, roughEdges: ROUGH_EDGES, changelogTimeline: CHANGELOG },
+    );
+    expect(findings).toHaveLength(3);
+    for (const f of findings) {
+      expect(f.kind).toBe('derived-row-citation');
+      expect(f.detail).not.toContain('.env');
+      expect(f.detail).not.toContain('server.pem');
+      expect(f.detail).toContain('tests/auth.test.ts line 18');
+    }
   });
 });

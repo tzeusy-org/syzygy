@@ -133,7 +133,7 @@ export function recognizeChangelog(text: string, form: ChangelogForm): RawEntry[
 /** Rule `changelog-rationale` v1 (REQ-polaris-generation-034 version 2.110, syzygy-5dhm.48): explicit reason prefix or causal cue on a
  * body line under a dated version heading. */
 export const RATIONALE_PREFIX = /^(?:Why|Rationale|Reason|Motivation)\s*:\s*\S/iu;
-export const RATIONALE_CUE = /\b(?:because|so that|in order to|due to|to prevent|to avoid|rationale:|reason:)\b/iu;
+export const RATIONALE_CUE = /\b(?:(?:because|so that|in order to|due to|to prevent|to avoid)\b|(?:rationale|reason):\s*\S)/iu;
 
 export interface RawRationaleLine {
   /** 1-based line number of the parent dated version heading in the file. */

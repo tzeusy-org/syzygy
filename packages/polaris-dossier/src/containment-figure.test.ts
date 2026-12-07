@@ -473,7 +473,7 @@ describe('containment: the brief paragraph', () => {
     const { run } = await checked(A, draftOf([PARTS()]));
     const brief = fs.readFileSync(path.join(run, 'brief.md'), 'utf8');
     expect(brief).toContain('polaris-dossier-brief-v41');
-    expect(brief).toContain('`polaris-dossier-local-draft-v31`');
+    expect(brief).toContain('`polaris-dossier-local-draft-v32`');
     expect(brief.split('\n').filter((line) => line === CONTAINMENT_PARAGRAPH)).toHaveLength(1);
   });
 });
