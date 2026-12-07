@@ -1,4 +1,4 @@
-# Design: raw-read disclosure delivery and declared-source policy 6.0.0 (version 2.113)
+# Design: raw-read disclosure delivery and declared-source policy 6.0.0 (version 2.114)
 
 ## The disclosure, as version 2.17 states it
 
@@ -47,3 +47,7 @@
 5. Disclosed, pre-existing: `scripts/dossier_live_scorecard.json` admits policies up to 4.0.0, so runs bound to 5.0.0 or 6.0.0 are listed as not scored until its version 2 instrument. A follow-up, as version 2.112 already recorded.
 6. Repaired. The test title no longer names an undecodable body.
 7. No repair; the note confirms 4.0.0 stays unreachable as a binding.
+
+## Version label
+
+[Observed] This version was drafted and reviewed as 2.113. Main then adopted 2.113 for REQ-polaris-generation-035's unchanged-packet stop (A-430), which touches neither REQ-polaris-generation-046 nor a policy file, so this one was renumbered 2.114 with that 2.113 as its reconciliation predecessor. Only the label changed.

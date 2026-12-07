@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the version 2.113 REQ-polaris-generation-046 member (syzygy-bvtl) from its predecessor's bytes.
+"""Build the version 2.114 REQ-polaris-generation-046 member (syzygy-bvtl) from its predecessor's bytes.
 
 The predecessor is the MODIFIED REQ-polaris-generation-046 of the decision-records amendment, version 2.112 (A-429), read from its
 adopted tag. The block runs from its heading to the end of that spec. The script copies it and applies each replacement below at an
@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 PREDECESSOR = "openspec/changes/dossier-decision-records/proposed/polaris-generation/spec.md"
 PREDECESSOR_TAG = "polaris-dossier-decision-records-v2.112"
-VERSION = "2.113"
+VERSION = "2.114"
 CHANGE = ROOT / "openspec/changes/dossier-raw-read-disclosure-delivery"
 OUT = CHANGE / "proposed/polaris-generation/spec.md"
 DIFF = CHANGE / "REQUIREMENTS.diff"

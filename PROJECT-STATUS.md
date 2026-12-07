@@ -838,6 +838,16 @@ New runs bind the declared-source policy 5.0.0, under which paths whose names ca
 ruling of 2026-12-07 ("Stop withholding them"); no detector or fail-closed rule changes, and runs keep the policy they bound.
 With the dossier decision records version effective, Polaris has 41 requirements and 991 scenarios.
 
+[Dossier unchanged-packet stop amendment 2.113](openspec/changes/dossier-unchanged-packet-stop) is agent-adopted in A-430.
+Before dispatching a review session or waiting-session round for any review kind (`fidelity`, `design` or `newcomer`),
+Syzygy compares the rebuilt packet's 64-hex SHA-256 digest with the same review kind's latest validated checked verdict
+and stops fail-closed with `outcome: "unchanged"`, `dispatched: false`, `recordLine: "unchanged, previous verdict stands"`
+and exact standing-verdict provenance (never fabricating a new session or inflating `stepMeasures` round counts) when the
+exact packet bytes, intact verdict, prompt/launch-form/session-statement bindings, latest session and waiting delivery all hold;
+any 1-byte packet change, different review kind, or invalid/uncounted prior round dispatches normally, and `review-packet`,
+rendered pages and provider mode are unchanged.
+With the dossier unchanged-packet stop version effective, Polaris has 41 requirements and 995 scenarios.
+
 
 **Implementation is in progress.**
 

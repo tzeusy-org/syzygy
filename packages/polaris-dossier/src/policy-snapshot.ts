@@ -7,7 +7,7 @@ import { isRecord, sha256 } from '@syzygy/support';
 /** The dossier successor is versioned separately from the PWB/provider policy.
  * Its screening predicates are preserved; its admission provenance follows D10.
  *
- * From specification version 2.113 (REQ-polaris-generation-046, syzygy-bvtl) every new run binds version 6.0.0: version 5.0.0's bytes with
+ * From specification version 2.114 (REQ-polaris-generation-046, syzygy-bvtl) every new run binds version 6.0.0: version 5.0.0's bytes with
  * version 4.0.0's two D11 texts (`agentSessions` and the scope's `rawBodyHandling.rule`), delivered with the raw-read disclosure of
  * REQ-polaris-generation-033 (`raw-read-disclosure.ts`). Its classification and screening predicates are version 5.0.0's, member for member.
  *

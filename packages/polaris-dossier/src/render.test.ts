@@ -253,7 +253,8 @@ async function handedPacket(run: string, editInventory?: (inv: Doc) => void) {
   if (!packet.ok) throw new Error(packet.refusal.reason);
   const review = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
   if (!review.ok) throw new Error(review.refusal.reason);
-  return { packet, review };
+  if (review.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${review.report.recordLine}`);
+  return { packet, review: { ok: true as const, report: review.report } };
 }
 
 /** The renderer, recording what it was given. */
@@ -1473,6 +1474,7 @@ async function designReviewed(run: string, edit: (v: Doc) => Doc = (v) => v, lau
   if (!rendered.ok) throw new Error(rendered.refusal.reason);
   const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
   if (!handed.ok) throw new Error(handed.refusal.reason);
+  if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
   const digest = handed.report.packetSha256!;
   fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(edit(designVerdict(digest, htmlPages(rendered.report.site))), null, 2));
   const checked = await reviewCheck(run, { kind: 'design' }, hand());
@@ -1736,6 +1738,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const result = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${result.report.recordLine}`);
     const dir = path.join(path.dirname(run), `${RUN_ID}.sessions`, 'design-1');
     expect(result.report).toMatchObject({ role: 'review', kind: 'design', session: 1, directory: dir, packetSha256: sha(expectedDesignPacket(run, rendered.report.site)) });
     expect(fs.readdirSync(dir).sort()).toEqual(['packet.json', 'packet.sha256']);
@@ -1878,6 +1881,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const pages = htmlPages(rendered.report.site);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(edit(designVerdict(handed.report.packetSha256!, pages), pages), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
@@ -1899,6 +1903,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const tokens = new Map<string, string>();
     const tokenFor = (value: string): string => {
       if (!tokens.has(value)) tokens.set(value, `${['gh', 'p_'].join('')}${String(tokens.size).padStart(4, '0')}${'d'.repeat(32)}`);
@@ -1928,6 +1933,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site)), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, { ...hand(), loadScreen: async () => ({ ok: false as const, why: 'no screen in this test' }) });
     expect(checked).toMatchObject({ ok: false, refusal: { stage: 'screen', reason: 'the screen cannot be loaded, so no verdict is checked: no screen in this test' } });
@@ -1942,6 +1948,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const token = `${['gh', 'p_'].join('')}0077${'p'.repeat(32)}`;
     const v = designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site));
     const leaky: Doc = { ...v, pageReview: v.pageReview.map((row: Doc, i: number) => (i === 0 ? { ...row, reason: `Legible; see ${token}.` } : row)) };
@@ -1960,6 +1967,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const digest = handed.report.packetSha256!;
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(designVerdict(digest, htmlPages(rendered.report.site)), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());

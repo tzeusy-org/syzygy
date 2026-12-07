@@ -270,6 +270,7 @@ const writeVerdict = (dir: string, doc: unknown): string => {
 async function reviewSessionOf(run: string): Promise<string> {
   const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => SCREEN });
   if (!result.ok) throw new Error(result.refusal.reason);
+  if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
   return result.report.directory;
 }
 const opened = async (run: string) => { const o = await openRun(run, sources(), LATER, 'test'); if (!o.ok) throw new Error(o.reason); return o; };
@@ -348,6 +349,7 @@ describe('session-prompt review --kind fidelity', () => {
     const run = await prepared();
     const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => SCREEN });
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
     const dir = path.join(path.dirname(run), `${RUN_ID}.sessions`, 'fidelity-1');
     const expected = expectedPacket(run);
     expect(result.report).toMatchObject({ role: 'review', kind: 'fidelity', session: 1, directory: dir, packetSha256: sha256(expected) });
@@ -818,6 +820,7 @@ describe('session tool and declared provider binding', () => {
     const run = await prepared();
     const result = await sessionPrompt(run, { role: 'review', kind: 'fidelity', tool: 'codex' }, { sources: sources(), now: () => LATER, loadScreen: screenOf });
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${result.report.recordLine}`);
     expect(result.report.context).toMatchObject({ agentTool: 'codex', provider: 'anthropic', overridden: ['agentTool'] });
     expect(result.report.context).not.toHaveProperty('providerStatement');
     expect(result.report.commands.terminal).toContain('codex');

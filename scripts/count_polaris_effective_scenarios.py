@@ -1690,6 +1690,27 @@ def dossier_drec_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_unchanged_pkt_amendment(root: Path) -> str | None:
+    """Require the reviewed unchanged-packet stop version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.unchanged_pkt_binding(root)
+    label = "dossier unchanged-packet stop adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.unchanged_pkt_rows(root)[0]
+        path = adoption.UNCHANGED_PKT_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.UNCHANGED_PKT_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.UNCHANGED_PKT_TAG, "dossier unchanged-packet stop"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def dossier_rrd_amendment(root: Path) -> str | None:
     """Require the reviewed raw-read disclosure delivery version and verify its history pin."""
     import check_spec_reconciliation as adoption
@@ -1858,6 +1879,7 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root)),
                         (adoption.R9_STRIPS_SPEC, dossier_r9_strips_amendment(root)),
                         (adoption.DREC_SPEC, dossier_drec_amendment(root)),
+                        (adoption.UNCHANGED_PKT_SPEC, dossier_unchanged_pkt_amendment(root)),
                         (adoption.RRD_SPEC, dossier_rrd_amendment(root))):
         if text is not None:
             sources.append((label, text))
@@ -1998,6 +2020,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_qkcov_amendment(root)
     dossier_r9_strips_amendment(root)
     dossier_drec_amendment(root)
+    dossier_unchanged_pkt_amendment(root)
     dossier_rrd_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
@@ -2030,6 +2053,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.QKCOV_SUBJECTS,
         *adoption.R9_STRIPS_SUBJECTS,
         *adoption.DREC_SUBJECTS,
+        *adoption.UNCHANGED_PKT_SUBJECTS,
         *adoption.RRD_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
@@ -2160,7 +2184,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_drec_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    before = _read_unchanged_pkt_status(root, screening_state=screening_state, source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.RRD_COUNT_SCOPE,))
     if dossier_rrd_amendment(root) is None:
@@ -2176,6 +2200,29 @@ def read_status_assertion(root: Path, *, screening_state: str,
     figure = int(match[1]), int(match[2])
     if findings or figure != (before[0], before[1] + delta):
         raise ScenarioCountError(f"{path} dossier raw-read disclosure delivery count differs from its source members")
+    return figure
+
+
+def _read_unchanged_pkt_status(root: Path, *, screening_state: str,
+                      source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_drec_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.UNCHANGED_PKT_COUNT_SCOPE,))
+    if dossier_unchanged_pkt_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier unchanged-packet stop count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.UNCHANGED_PKT_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.unchanged_pkt_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier unchanged-packet stop count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier unchanged-packet stop count differs from its source members")
     return figure
 
 
@@ -3868,6 +3915,7 @@ AMENDMENT_LABELS = (
     ("dossier_qkcov", "qkcov", "dossier question-kind coverage"),
     ("dossier_r9_strips", "r9_strips", "dossier R9 Pole strips and rationale cards"),
     ("dossier_drec", "drec", "dossier decision records"),
+    ("dossier_unchanged_pkt", "unchanged_pkt", "dossier unchanged-packet stop"),
     ("dossier_rrd", "rrd", "dossier raw-read disclosure delivery"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),

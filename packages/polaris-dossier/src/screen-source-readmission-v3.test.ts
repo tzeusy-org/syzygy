@@ -182,7 +182,7 @@ describe('version 2.0.0 outcomes preserved', () => {
 });
 
 // A step's screen loader refuses an applied screen whose bytes differ from the run's binding; for a run bound to an earlier version the
-// refusal is the restart explanation naming that version and the one new runs bind (6.0.0 from specification version 2.113, syzygy-bvtl;
+// refusal is the restart explanation naming that version and the one new runs bind (6.0.0 from specification version 2.114, syzygy-bvtl;
 // 5.0.0 from version 2.112, syzygy-3efd.102, and 3.0.0 before it, both now earlier versions).
 describe('the step screen loader for a run bound to an earlier version', () => {
   const RESTART = (bound: string, version: string): string => `this run is bound to the screening policy ${bound} (${version}), which can no longer be read as its binding (the applied screen differs from the policy bytes bound to this run); `

@@ -1,4 +1,4 @@
-# Dossier raw-read disclosure delivery and declared-source policy 6.0.0 (REQ-polaris-generation-046 version 2.113)
+# Dossier raw-read disclosure delivery and declared-source policy 6.0.0 (REQ-polaris-generation-046 version 2.114)
 
 [Inferred] Semantic delta over `openspec/changes/dossier-decision-records` (version 2.112, A-429, tag `polaris-dossier-decision-records-v2.112`) for bead `syzygy-bvtl`. It lands with the runtime delivery of REQ-polaris-generation-033's D11 raw-read disclosure (version 2.17, `openspec/changes/dossier-raw-read-disclosure`) and binds the declared-source policy 6.0.0 that version 2.112 required of that delivery. Consult the agent adoption ledger for binding status.
 

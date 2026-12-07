@@ -8,7 +8,7 @@ import { readSourceVisibility } from '@syzygy/polaris-generation-core/live';
 import { DOSSIER_POLICY_PATH, DOSSIER_POLICY_PATHS, DOSSIER_POLICY_VERSION, isEarlierPolicy } from './policy-snapshot.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 
-// syzygy-bvtl: the declared-source policy 6.0.0 (REQ-polaris-generation-046 from specification version 2.113). Version 2.112 says the
+// syzygy-bvtl: the declared-source policy 6.0.0 (REQ-polaris-generation-046 from specification version 2.114). Version 2.112 says the
 // policy that lands with the F-3 delivery of the raw-read disclosure combines version 4.0.0's D11 texts with version 5.0.0's lists; this
 // is it. Every expected class and outcome below is a literal written from the policy texts, path by path and body by body, never computed
 // by the screen under test; the version-5.0.0 screen is run beside it as the cross-check. Planted values are fake and assembled from pieces.

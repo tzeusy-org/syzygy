@@ -1,4 +1,4 @@
-# Proposal: raw-read disclosure delivery and declared-source policy 6.0.0 (version 2.113)
+# Proposal: raw-read disclosure delivery and declared-source policy 6.0.0 (version 2.114)
 
 ## Why
 
@@ -10,7 +10,7 @@
 
 - Runtime (implementation plane, `packages/polaris-dossier/`): init writes the companion with `authorHandoff` `not-reached`; the brief, which is the authoring handoff, records `unknown` before it writes and `reached` after; brief and render refuse a missing, malformed or mismatched companion with REQ-polaris-generation-033's refusal and change no file; render carries the disclosure in every page's machine form and the appendix; status reports it, or Unknown with D11 as current policy for a run initialised before the companion existed. This delivers version 2.17 as written and changes no requirement text of REQ-polaris-generation-033 or -036.
 - A new committed policy, `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json` (`dossier-declared-source/6.0.0`): version 5.0.0's bytes with `agentSessions` and `rawBodyHandling.rule` replaced by version 4.0.0's. Versions 1.0.0 to 5.0.0 are not edited.
-- REQ-polaris-generation-046 version 2.113: new runs bind 6.0.0; 5.0.0 stays an exact binding; a run record naming 4.0.0, which no init bound, is refused with a restart explanation. Two new scenarios cover the differential and the 4.0.0 record.
+- REQ-polaris-generation-046 version 2.114: new runs bind 6.0.0; 5.0.0 stays an exact binding; a run record naming 4.0.0, which no init bound, is refused with a restart explanation. Two new scenarios cover the differential and the 4.0.0 record.
 - The source-visibility screen accepts version 4.0.0's `agentSessions` text beside the two-stage class decision only.
 
 ## What does not change
