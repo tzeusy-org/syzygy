@@ -1,11 +1,10 @@
 # Tasks — polaris-explanation
 
-> **Candidate.** No task below is authorized: the owner's direction of
-> 2026-12-07 puts specifications first, and no rewrite code is written
-> before an agent adoption row adopts the specification (VIS-4,
-> CC-SPEC-10). Tasks are keyed to requirements and grouped by the five
-> milestones in `design.md`. A milestone ends with what was observed, not
-> with a claim that the capability works.
+> The specification is adopted (agent adoption A-443, 2026-12-08), and the
+> adoption authorizes its implementation (VIS-4, CC-SPEC-10). Tasks are
+> keyed to requirements and grouped by the five milestones in `design.md`.
+> A milestone ends with what was observed, not with a claim that the
+> capability works.
 
 ## 0. Before adoption
 
@@ -23,7 +22,7 @@
 - [ ] 0.6 Ask the owner Q-1 (whether the D11 exception covers this
   capability's author session). It is the owner's class; nothing here
   answers it.
-- [ ] 0.7 Adopt: one row in `AGENT-ADOPTIONS.md`, with a version tag.
+- [x] 0.7 Adopt: one row in `AGENT-ADOPTIONS.md`, with a version tag.
   Register the two scripts in the verification battery in that same
   commit, not before. The row carries three things the warrants cannot:
   the N/A rows of `CONTRACT-COVERAGE.md`; the version-one answer that
