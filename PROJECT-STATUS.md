@@ -195,6 +195,8 @@ authority and no model yet called on the current path.
     [Raw-read disclosure amendment 2.17](openspec/changes/dossier-raw-read-disclosure) is agent-adopted in A-51.
     It updates REQ-polaris-generation-033, -036 and -046 and binds the version 4.0.0 declared-source policy.
     The disclosure and policy binding require runtime delivery in F-3.
+    *(2026-12-07: stale. The disclosure is delivered by the raw-read disclosure delivery amendment 2.114 (A-431),
+    and new runs bind declared-source policy 6.0.0, not 4.0.0, which no run init ever bound.)*
     *(2026-11-23: the predecessor figure "473 scenarios" is superseded by that
     amendment. All 39 identities remain.)*
     [Relation types amendment 2.19](openspec/changes/dossier-relation-types) is agent-adopted in A-52.
@@ -847,6 +849,13 @@ exact packet bytes, intact verdict, prompt/launch-form/session-statement binding
 any 1-byte packet change, different review kind, or invalid/uncounted prior round dispatches normally, and `review-packet`,
 rendered pages and provider mode are unchanged.
 With the dossier unchanged-packet stop version effective, Polaris has 41 requirements and 995 scenarios.
+
+[Dossier raw-read disclosure delivery amendment 2.114](openspec/changes/dossier-raw-read-disclosure-delivery) is agent-adopted in A-431.
+Every dossier run now records the D11 raw-read disclosure of REQ-polaris-generation-033 in a companion beside its run record from init,
+so a run that renders no page still carries it; brief and render refuse a run without a valid companion, and every rendered page's
+machine form and the appendix carry it. New runs bind declared-source policy 6.0.0 (version 5.0.0's lists with version 4.0.0's D11 texts);
+no detector or fail-closed rule changes, runs keep the policy they bound, and a record naming 4.0.0 is refused.
+With the dossier raw-read disclosure delivery version effective, Polaris has 41 requirements and 997 scenarios.
 
 
 **Implementation is in progress.**

@@ -5,6 +5,6 @@
 - [x] Deliver REQ-polaris-generation-033's companion, gate and disclosure in `packages/polaris-dossier/` and bind 6.0.0 in `policy-snapshot.ts`.
 - [x] Tests with literal expectations: `raw-read-disclosure.test.ts`, `screen-d11-policy-v6.test.ts`, the D11 blocks in `render.test.ts` and `brief.test.ts`.
 - [x] Mutate each changed predicate and record the kills in `docs/evidence/syzygy-bvtl/`.
-- [ ] Fresh-context review; retain the raw under `docs/reviews/syzygy-bvtl/` and dispose it.
+- [x] Fresh-context review; retain the raw under `docs/reviews/syzygy-bvtl/` and dispose it.
 - [x] Register the version in `scripts/check_spec_reconciliation.py` and `scripts/count_polaris_effective_scenarios.py`.
-- [ ] Adopt with an `AGENT-ADOPTIONS.md` row and the tag `polaris-dossier-raw-read-disclosure-delivery-v2.114`; update `PROJECT-STATUS.md` and `openspec/README.md`.
+- [x] Adopt with an `AGENT-ADOPTIONS.md` row (A-431) naming the tag `polaris-dossier-raw-read-disclosure-delivery-v2.114`; update `PROJECT-STATUS.md` and `openspec/README.md`.
