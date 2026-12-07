@@ -182,20 +182,22 @@ describe('version 2.0.0 outcomes preserved', () => {
 });
 
 // A step's screen loader refuses an applied screen whose bytes differ from the run's binding; for a run bound to an earlier version the
-// refusal is the restart explanation naming that version and 3.0.0.
+// refusal is the restart explanation naming that version and the one new runs bind (5.0.0 from specification version 2.110,
+// syzygy-3efd.102; 3.0.0 before it, which is now an earlier version).
 describe('the step screen loader for a run bound to an earlier version', () => {
   const RESTART = (bound: string, version: string): string => `this run is bound to the screening policy ${bound} (${version}), which can no longer be read as its binding (the applied screen differs from the policy bytes bound to this run); `
-    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json (dossier-declared-source/3.0.0)';
+    + 'a run is never re-screened under another version or moved to it, so start a new run, which binds .syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json (dossier-declared-source/5.0.0)';
   it.each([
+    ['.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json', 'dossier-declared-source/3.0.0'],
     ['.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json', 'dossier-declared-source/2.0.0'],
     ['.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json', 'dossier-declared-source/1.0.0'],
   ])('bound to %s, refuses with the restart explanation', async (bound, version) => {
     const loader = screenLoaderOf(async () => ({ ok: true, screen: screenOf(V3) }), '/nonexistent', 0);
     expect(await loader({ ...SUBJECT, policyPath: bound, policySha256: 'f'.repeat(64) })).toEqual({ ok: false, why: RESTART(bound, version) });
   });
-  it('bound to 3.0.0, refuses with the plain reason', async () => {
+  it('bound to 5.0.0, the version new runs bind, refuses with the plain reason', async () => {
     const loader = screenLoaderOf(async () => ({ ok: true, screen: screenOf(V3) }), '/nonexistent', 0);
-    expect(await loader({ ...SUBJECT, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json', policySha256: 'f'.repeat(64) }))
+    expect(await loader({ ...SUBJECT, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json', policySha256: 'f'.repeat(64) }))
       .toEqual({ ok: false, why: 'the applied screen differs from the policy bytes bound to this run' });
   });
 });

@@ -1627,6 +1627,27 @@ def dossier_panel_cal_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_drec_amendment(root: Path) -> str | None:
+    """Require the reviewed decision-records version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.drec_binding(root)
+    label = "dossier decision records adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.drec_rows(root)[0]
+        path = adoption.DREC_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.DREC_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.DREC_TAG, "dossier decision records"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1770,7 +1791,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.PROSE_SPEC, dossier_prose_amendment(root)),
                         (adoption.SCORECARD_SPEC, dossier_scorecard_amendment(root)),
                         (adoption.SHPV_SPEC, shape_vocabulary_amendment(root)),
-                        (adoption.PANEL_CAL_SPEC, dossier_panel_cal_amendment(root))):
+                        (adoption.PANEL_CAL_SPEC, dossier_panel_cal_amendment(root)),
+                        (adoption.DREC_SPEC, dossier_drec_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1907,6 +1929,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_scorecard_amendment(root)
     shape_vocabulary_amendment(root)
     dossier_panel_cal_amendment(root)
+    dossier_drec_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1935,6 +1958,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.SCORECARD_SUBJECTS,
         *adoption.SHPV_SUBJECTS,
         *adoption.PANEL_CAL_SUBJECTS,
+        *adoption.DREC_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -2038,6 +2062,29 @@ def _read_shpv_status(root: Path, *, screening_state: str,
 
 
 def read_status_assertion(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.DREC_COUNT_SCOPE,))
+    if dossier_drec_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier decision records count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.DREC_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.drec_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier decision records count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier decision records count differs from its source members")
+    return figure
+
+
+def _read_panel_cal_status(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
@@ -3677,6 +3724,7 @@ AMENDMENT_LABELS = (
     ("dossier_scorecard", "scorecard", "dossier benchmark scorecard"),
     ("shape_vocabulary", "shpv", "shape vocabulary"),
     ("dossier_panel_cal", "panel_cal", "dossier panel calibration"),
+    ("dossier_drec", "drec", "dossier decision records"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

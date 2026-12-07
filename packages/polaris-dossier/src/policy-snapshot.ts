@@ -7,12 +7,18 @@ import { isRecord, sha256 } from '@syzygy/support';
 /** The dossier successor is versioned separately from the PWB/provider policy.
  * Its screening predicates are preserved; its admission provenance follows D10.
  *
- * From specification version 2.13 (REQ-polaris-generation-046, adoption row A-42) every new run binds version 3.0.0, version 2.0.0 with
- * the Stage-2 entries a census re-admitted. Versions 1.0.0 and 2.0.0 stay committed and unedited, and each stays the binding of every run
- * whose record names it: such a run is screened under it, never re-screened under another version, and a step of it that can no longer
- * read it as its binding refuses with `restartExplanation`. */
-export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
-export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/3.0.0';
+ * From specification version 2.110 (REQ-polaris-generation-046, syzygy-3efd.102) every new run binds version 5.0.0: the declared-source policy
+ * with decision and decisions moved from the withheld words into governanceTextTokens and the decision stem dropped, so a decision-record
+ * tree (docs/decisions/, a Nygard-named ADR) is governance-text. It is built from version 3.0.0's bytes: version 4.0.0 (specification
+ * version 2.17) changed only D11 texts this screen does not implement, and no run this code started binds it, so a record naming it stays
+ * unreadable. Versions 1.0.0 to 3.0.0 stay committed and unedited, and each stays the binding of every run whose record names it: such a
+ * run is screened under it, never re-screened under another version, and a step of it that can no longer read it as its binding refuses
+ * with `restartExplanation`. */
+export const DOSSIER_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json';
+export const DOSSIER_POLICY_VERSION = 'dossier-declared-source/5.0.0';
+/** Version 2.13's binding, 3.0.0: version 2.0.0 with the Stage-2 entries a census re-admitted. */
+export const DOSSIER_READMISSION_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
+export const DOSSIER_READMISSION_POLICY_VERSION = 'dossier-declared-source/3.0.0';
 /** Version 2.6's binding, 2.0.0: the two-stage class decision before the re-admission. */
 export const DOSSIER_REACH_POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json';
 export const DOSSIER_REACH_POLICY_VERSION = 'dossier-declared-source/2.0.0';
@@ -21,6 +27,7 @@ export const DOSSIER_PREDECESSOR_POLICY_PATH = '.syzygy/governance/policies/POLA
 export const DOSSIER_PREDECESSOR_POLICY_VERSION = 'dossier-declared-source/1.0.0';
 /** Each earlier policy a run record may still bind, by path, with its version. */
 const EARLIER_POLICIES: ReadonlyMap<string, string> = new Map([
+  [DOSSIER_READMISSION_POLICY_PATH, DOSSIER_READMISSION_POLICY_VERSION],
   [DOSSIER_REACH_POLICY_PATH, DOSSIER_REACH_POLICY_VERSION],
   [DOSSIER_PREDECESSOR_POLICY_PATH, DOSSIER_PREDECESSOR_POLICY_VERSION],
 ]);

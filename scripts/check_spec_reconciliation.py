@@ -4700,6 +4700,20 @@ PANEL_CAL_REPLACES = (POLARIS_ID + "034",)
 PANEL_CAL_SUBJECTS = {PANEL_CAL_SPEC: "d017eb6a0f4ac04f54b1226dc793a7e4333e77a4306bfee081d1cf3b51211572"}
 
 
+DREC_CHANGE = "dossier-decision-records"
+DREC_HOME = f"{CHANGES}/{DREC_CHANGE}"
+DREC_SPEC = f"{DREC_HOME}/proposed/polaris-generation/spec.md"
+DREC_UNION = f"{DREC_HOME}/GOVERNING-DEPENDENCIES.json"
+DREC_TAG = "polaris-dossier-decision-records-v2.110"
+DREC_VERSION = "2.110"
+DREC_STATUS_PREFIX = f"[Dossier decision records amendment {DREC_VERSION}]({DREC_HOME})"
+DREC_INDEX_PREFIX = f"| [`{DREC_CHANGE}`]("
+DREC_COUNT_SCOPE = "With the dossier decision records version"
+DREC_COUNT_PREFIX = f"{DREC_COUNT_SCOPE} effective, Polaris has "
+DREC_REPLACES = (POLARIS_ID + "046",)
+DREC_SUBJECTS = {DREC_SPEC: "ed4bead5cf40d1576705c6b4119fc97e499afac0c2980bd407368e2e93beb787"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -7756,6 +7770,64 @@ def panel_cal_delta(root, findings):
     return added
 
 
+def is_drec_row(line):
+    return _is_reviewed_version_row(line, DREC_TAG, DREC_SUBJECTS)
+
+
+def drec_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_drec_row(line)]
+
+
+def drec_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DREC_TAG,
+                                    DREC_SUBJECTS, plain_revert=True)
+    return None
+
+
+def drec_binding(root):
+    """Select the reviewed decision-records version (REQ-046) after v2.109 dossier panel calibration."""
+    return _reviewed_version_binding(
+        root, drec_rows(root), drec_disposition,
+        version_tag=DREC_TAG, subjects_map=DREC_SUBJECTS, spec=DREC_SPEC,
+        predecessor=panel_cal_binding, predecessor_label="v2.109 dossier panel calibration",
+        version=f"v{DREC_VERSION}", label="dossier decision records",
+    )
+
+
+def drec_delta(root, findings):
+    """Count new scenarios against the exact v2.17 REQ-046 member (raw-read disclosure)."""
+    baseline = read_text(root, RAW_READ_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in DREC_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in DREC_REPLACES}
+    if set(current) != set(DREC_REPLACES) or current != separate:
+        findings.append("POLARIS dossier decision records: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, DREC_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, DREC_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, DREC_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier decision records: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier decision records: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -9230,6 +9302,14 @@ def check_outcomes(root, report):
         subjects_seen += len(PANEL_CAL_SUBJECTS)
     r1 += panel_cal_records
     r2 += panel_cal_subjects
+    drec_spec, drec_records, drec_subjects = drec_binding(root)
+    if drec_disposition(root, drec_rows(root)):
+        records += 2
+    elif drec_spec is not None or drec_records or drec_subjects:
+        records += 1
+        subjects_seen += len(DREC_SUBJECTS)
+    r1 += drec_records
+    r2 += drec_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11407,6 +11487,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, panel_cal_spec, PANEL_CAL_REPLACES)
             pa += extra_a
             pb += extra_b
+        drec_spec, drec_records, drec_subjects = drec_binding(root)
+        findings += drec_records + drec_subjects
+        if drec_spec is not None:
+            a, extra_a = compose_figure_by_id(a, drec_spec, DREC_REPLACES)
+            b, extra_b = compose_figure_by_name(b, drec_spec, DREC_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -11976,6 +12063,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier panel calibration: selected census projections disagree")
         selected_population = by_id
+    drec_spec, _records, _subjects = drec_binding(root)
+    if drec_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, drec_spec, DREC_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, drec_spec, DREC_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier decision records: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -12517,6 +12611,8 @@ def polaris_expected(root, findings):
         n_scen += shpv_delta(root, findings)
     if panel_cal_binding(root)[0] is not None:
         n_scen += panel_cal_delta(root, findings)
+    if drec_binding(root)[0] is not None:
+        n_scen += drec_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -12967,6 +13063,9 @@ def check_generated(root, pop, report):
     panel_cal_spec, _records, _subjects = panel_cal_binding(root)
     if panel_cal_spec is not None:
         files += tracked(root, PANEL_CAL_HOME)
+    drec_spec, _records, _subjects = drec_binding(root)
+    if drec_spec is not None:
+        files += tracked(root, DREC_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -13098,7 +13197,8 @@ def check_generated(root, pop, report):
                         (hsty_spec, HSTY_UNION),
                         (prose_spec, PROSE_UNION),
                         (scorecard_spec, SCORECARD_UNION), (shpv_spec, SHPV_UNION),
-                        (panel_cal_spec, PANEL_CAL_UNION)):
+                        (panel_cal_spec, PANEL_CAL_UNION),
+                        (drec_spec, DREC_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -14852,6 +14952,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in panel_cal_fields) or any(
                 "Agent adoption" in line for line in panel_cal_index_rows):
             findings.append("The dossier panel calibration is described as adopted while it is not in force")
+    drec_spec, _records, _subjects = drec_binding(root)
+    drec_fields = scoped_route_lines(status, (DREC_STATUS_PREFIX,))
+    drec_index_rows = rows.get(DREC_CHANGE, [])
+    if drec_spec is not None:
+        examined += 2
+        identity = drec_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{DREC_TAG}`. |"
+        if len(drec_index_rows) != 1 or adoption_cell not in drec_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier decision records to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or drec_fields != [
+                f"{DREC_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier decision records to {identity}")
+    elif DREC_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in drec_fields) or any(
+                "Agent adoption" in line for line in drec_index_rows):
+            findings.append("The dossier decision records amendment is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -15047,6 +15165,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if drec_spec is not None:
+            if scoped_route_lines(status, (DREC_COUNT_SCOPE,)) != [
+                    f"{DREC_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier decision records census")
+            want = (want[0], str(int(want[1]) - drec_delta(root, findings)))
+        elif scoped_route_lines(status, (DREC_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier decision records census while it is not in force")
         if panel_cal_spec is not None:
             if scoped_route_lines(status, (PANEL_CAL_COUNT_SCOPE,)) != [
                     f"{PANEL_CAL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -16048,6 +16173,9 @@ def check_row_pins(root, report):
         if PANEL_CAL_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, PANEL_CAL_TAG, "dossier panel calibration"):
                 findings.append(failure)
+        if DREC_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, DREC_TAG, "dossier decision records"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -16225,7 +16353,8 @@ def inputs(root):
               HSTY_UNION, *HSTY_SUBJECTS,
               PROSE_UNION, *PROSE_SUBJECTS,
               SCORECARD_UNION, *SCORECARD_SUBJECTS, SHPV_UNION, *SHPV_SUBJECTS,
-              PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS}
+              PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS,
+              DREC_UNION, *DREC_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -24673,6 +24802,17 @@ def panel_cal_cases(tmp, witnesses, failures):
     )
 
 
+def drec_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-decision-records", member=DREC_SPEC,
+        tag=DREC_TAG, is_row=is_drec_row, binding=drec_binding,
+        count_delta=drec_delta, disposition=drec_disposition,
+        prior_version="v2.109", is_prior_row=is_panel_cal_row, prior_binding=panel_cal_binding,
+        added=2, old="each is admitted as `governance-text` by `governance-text-by-name`, may be cited, and Syzygy sends it to the declared provider only as `governance-text`\n- **AND** a decision-record harvester",
+        new="each is admitted as `project-documentation` by `governance-text-by-name`, may be cited, and Syzygy sends it to the declared provider only as `governance-text`\n- **AND** a decision-record harvester", member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -26178,7 +26318,8 @@ def project_source_example_history(root):
                               and not is_prose_row(line.rstrip("\n"))
                               and not is_scorecard_row(line.rstrip("\n"))
                               and not is_shpv_row(line.rstrip("\n"))
-                              and not is_panel_cal_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_panel_cal_row(line.rstrip("\n"))
+                              and not is_drec_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -26212,7 +26353,8 @@ def project_source_example_history(root):
                 HSTY_STATUS_PREFIX, HSTY_COUNT_SCOPE,
                 PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE,
                 SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE, SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE,
-                PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE)
+                PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE,
+                DREC_STATUS_PREFIX, DREC_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -26229,7 +26371,7 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX, DREC_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -26911,6 +27053,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: scorecard_cases(tmp, w, f),
         lambda w, f: shpv_cases(tmp, w, f),
         lambda w, f: panel_cal_cases(tmp, w, f),
+        lambda w, f: drec_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)
