@@ -19,6 +19,8 @@ const PARENT_FREEZE_SHA256 = '0fb0a498ce51cb3686a8403b152fa1fd95220048e680bdf4e5
 const POLICY_PATH = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
 const POLICY_VERSION = 'dossier-declared-source/3.0.0';
 const POLICY_SHA256 = '1b9726884376922805fc8ebd973bdb4dc25ff54464264cdb995662806117a16e';
+// The addendum's own digest, pinned here and in the freeze record; an edit to the addendum changes both by hand.
+const PINNED_ADDENDUM_SHA256 = '1506187288997e6e3d3458beab2f8f33e2df9a4ea81b763e8c6420d3ea328726';
 const STALE_CLAUSE = "the dossier run's own screening policy (`.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json`, "
   + '`dossier-declared-source/3.0.0`, the policy `packages/polaris-dossier/src/policy-snapshot.ts` binds)';
 
@@ -64,6 +66,7 @@ describe('benchmark source-policy pin addendum, version 1', () => {
     });
     expect(freeze.pinnedPolicy).toEqual({ path: POLICY_PATH, policyVersion: POLICY_VERSION, sha256: POLICY_SHA256 });
     expect(freeze.parts.map((part) => [part.role, part.path])).toEqual([['protocol-addendum', ADDENDUM_PATH]]);
-    expect(sha256(read(ADDENDUM_PATH))).toBe(freeze.parts[0]!.sha256);
+    expect(freeze.parts[0]!.sha256).toBe(PINNED_ADDENDUM_SHA256);
+    expect(sha256(read(ADDENDUM_PATH))).toBe(PINNED_ADDENDUM_SHA256);
   });
 });

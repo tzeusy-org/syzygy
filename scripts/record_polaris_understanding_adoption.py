@@ -682,7 +682,7 @@ def history_reviews(evidence):
 def history_review(evidence, retired=None):
     """The latest retained history review must confirm this recorder's current bytes.
 
-    With `retired` a list (doctrine amendment D10 in effect; see `superseded_inputs`),
+    With `retired` a list (doctrine amendment D10 in effect; see the note above `d10_in_effect`),
     a recorder that moved after that review is collected there instead of refused."""
     reviews = history_reviews(evidence)
     require(reviews, 'no history review binds the current recorder')
@@ -807,6 +807,12 @@ def check(root, retired=None):
 # every other refusal (a missing record, a changed fixed input, a malformed
 # review) still FAILs. Without D10 in effect nothing is collected. --selftest
 # never collects unless a case asks for it.
+#
+# The cost, stated: once vision.md and this recorder are both collected (they
+# are, since this change), --check no longer detects a later edit to either,
+# including an edit that deletes predicates from this file. Only the fixed
+# inputs and code review guard them. The battery and CI never ran --check, so
+# their meaning does not move.
 def d10_in_effect(root=ROOT):
     """True when doctrine amendment D10 is recorded and verifies in `root`."""
     import importlib.util
@@ -822,8 +828,20 @@ def d10_in_effect(root=ROOT):
 def superseded_report(retired, c1):
     """The one line --check prints when it collected retired inputs."""
     return ('SUPERSEDED record_polaris_understanding_adoption.py --check: review retired by changed input: '
-            + ', '.join(sorted(set(retired))) + '. The owner act this recorder describes stays as history '
-            '(RFC3-16 as amended by D10); every other predicate passed; C1 ' + c1 + '.')
+            + ', '.join(sorted(set(retired))) + '. GOVERNANCE-SIMPLIFICATION-D10 is in effect (its record is '
+            'present and verifies); the owner act this recorder describes stays as history (RFC3-16 as amended '
+            'by D10); every other predicate passed; C1 ' + c1 + '.')
+
+
+def run_check(evidence, d10):
+    """--check's line over `evidence`; collects retirements only when `d10` is True."""
+    retired = [] if d10 else None
+    c1 = check_evidence(evidence, retired)
+    if retired:
+        return superseded_report(retired, c1)
+    return ('PASS owner direction observed; exact digest reconciled: 8 historical rows, 7 unchanged, REQ-004 '
+            'adoption/current bytes; 31 requirements/182 scenarios; C1 ' + c1 + '. Technical evidence does not '
+            'perform adoption or grant permission.')
 
 
 def documentation_after_images(evidence):
@@ -1293,9 +1311,21 @@ def reconciliation_selftest():
     retired = []
     check_evidence(fixture, retired)
     require(retired == [vision_literal], 'superseded vision population: ' + repr(retired))
-    report = superseded_report(retired, c1)
-    require(report.startswith('SUPERSEDED ') and 'review retired by changed input: ' + vision_literal + '.' in report,
-            'superseded report: ' + report)
+    report = run_check(fixture, True)
+    require(report.startswith('SUPERSEDED ') and 'review retired by changed input: ' + vision_literal + '.' in report
+            and 'GOVERNANCE-SIMPLIFICATION-D10 is in effect' in report, 'superseded report: ' + report)
+    # The gate: without D10 in effect the same tree still FAILs, and a tree
+    # with no D10 record is never read as one with D10 in effect.
+    try:
+        run_check(fixture, False)
+    except ValueError as exc:
+        require('review retired by changed input: ' + vision_literal in str(exc), 'gate refusal: ' + str(exc))
+        witnesses.append({'commit': commit, 'path': VISION, 'operation': 'superseded-gate-without-d10',
+                          'old': None, 'new': None, 'refusal': str(exc)})
+    else:
+        raise AssertionError('a moved vision.md accepted without D10 in effect')
+    with tempfile.TemporaryDirectory() as empty:
+        require(d10_in_effect(Path(empty)) is False, 'D10 read as in effect in a tree with no record')
     def still_refused(reason, operation, path):
         try:
             check_evidence(fixture, [])
@@ -1749,12 +1779,7 @@ def main():
             render_reconciliation(ROOT)
             print('Rendered reviewed technical supplement only; apply reviewed documentation patch before --check')
         else:
-            retired = [] if d10_in_effect() else None
-            c1 = check(ROOT, retired)
-            if retired:
-                print(superseded_report(retired, c1))
-                return 0
-            print('PASS owner direction observed; exact digest reconciled: 8 historical rows, 7 unchanged, REQ-004 adoption/current bytes; 31 requirements/182 scenarios; C1 ' + c1 + '. Technical evidence does not perform adoption or grant permission.')
+            print(run_check(Evidence(ROOT), d10_in_effect()))
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
         print('FAIL exact digest reconciliation unresolved: ' + str(exc), file=sys.stderr)
         return 1

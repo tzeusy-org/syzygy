@@ -10,4 +10,4 @@
 
 ## Last verdict of record, and where the findings landed
 
-[Observed] The fresh-context review returned `REVISE` (`syzygy-ycnt/RYCNT-REVIEW-RAW.md:2`), with one blocking finding and nine notes. [Review](../reviews/syzygy-ycnt/RYCNT-REVIEW-RAW.md) [Disposition](../reviews/syzygy-ycnt/RYCNT-DISPOSITION.md)
+[Observed] The fresh-context review returned `REVISE` (`syzygy-ycnt/RYCNT-REVIEW-RAW.md:2`), with one blocking finding and nine notes. Findings 1 to 9 were repaired; finding 10 needed no change. [Review](../reviews/syzygy-ycnt/RYCNT-REVIEW-RAW.md) [Disposition](../reviews/syzygy-ycnt/RYCNT-DISPOSITION.md)
