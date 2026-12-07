@@ -171,7 +171,6 @@ authority and no model yet called on the current path.
     It replaces REQ-polaris-generation-046 again (11 to 13 scenarios) and binds the screening-policy successor
     `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json` (44 Stage-2 entries re-admitted on a thirty-repository census);
     its code change (bind 3.0.0 for new runs) is not yet landed, and until it lands runs stay on the policy they bound.
-    *(2026-12-07: stale. New runs bound 3.0.0 before 2.111; from 2.111 (A-428) they bind 5.0.0.)*
     *(2026-11-22: the predecessor figure "430 scenarios" is superseded by that
     amendment; all 39 identities remain.)*
     [Infrastructure recognizers amendment 2.14](openspec/changes/dossier-infrastructure-recognizers) is agent-adopted in A-46.
@@ -817,11 +816,20 @@ answers as a gap; the review page states it after the top-unit coverage. Report 
 never zero, before schema v24 or with no listed tree; earlier schemas and provider mode keep their bytes.
 With the dossier question-kind coverage version effective, Polaris has 41 requirements and 986 scenarios.
 
-[Dossier decision records amendment 2.111](openspec/changes/dossier-decision-records) is agent-adopted in A-428.
-New runs bind the declared-source policy 5.0.0, under which paths whose names carry decision or decisions
-(MADR and Nygard ADR records) are governance text the decision-record harvester reads, per the owner's
-ruling of 2026-12-07 ("Stop withholding them"); no detector or fail-closed rule changes, and runs keep the policy they bound.
-With the dossier decision records version effective, Polaris has 41 requirements and 988 scenarios.
+[Dossier R9 Pole strips and rationale cards amendment 2.111](openspec/changes/dossier-r9-pole-strips-rationale-cards) is agent-adopted in A-428.
+Each Pole page in operator-agent mode renders a `"What the tests pin down"` strip (`pole-test-strip` v1)
+selecting listed declared test names by exact token-subset overlap with the Pole's linked glossary terms
+(ranked by overlap count, path, line, name, and id, capped at 8 with remainder disclosed, each linked to
+a rendered source leaf holding that line or to its test-names row); `reference/timeline.html` renders
+dated `"How it got here"` rationale cards (`changelog-rationale` v1) extracted from admitted listed dated
+changelog entries stating a reason (`Observed`, SEC-5 fail-closed, refused rationale lines tracked
+separately in `rationaleValuesLeftOut`); and brief v41 (`polaris-dossier-brief-v41`, issuing schema
+`polaris-dossier-local-draft-v32` with optional `derivedRow` on citations while keeping v2–v31 and
+local-inventory schemas unchanged) lets the author cite a derived row (`_test-name-<n>`, `_marker-<n>`,
+`_release-<n>`, or `_rationale-<n>`) verified by `check` to its exact verified file and line
+(`derived-row-citation`, never echoing untrusted paths). No `<script>` is added, all dynamic strings are
+HTML-escaped, and provider mode is unchanged.
+With the dossier R9 Pole strips and rationale cards version effective, Polaris has 41 requirements and 989 scenarios.
 
 
 **Implementation is in progress.**

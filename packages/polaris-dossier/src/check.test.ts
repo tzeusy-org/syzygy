@@ -2900,4 +2900,21 @@ describe('check: source-example advice', () => {
     if (!bounded.ok) throw new Error(bounded.refusal.reason);
     expect(bounded.report).not.toHaveProperty('sourceExampleAdvice');
   });
+
+  it('rejects derivedRow on a pre-v32 draft (v13 schema stays unchanged, Finding #1)', async () => {
+    const preV32Draft = drafted(draft => {
+      draft.sections[0].paragraphs[0].citations.push({
+        id: 'c-derived-test',
+        path: 'src/kestrel.c',
+        startLine: 1,
+        endLine: 1,
+        derivedRow: '_test-name-1',
+      });
+    });
+    const res = report(await runCheck(preV32Draft));
+    expect(res.findings).toContainEqual(expect.objectContaining({
+      kind: 'schema',
+      at: '$.sections[0].paragraphs[0].citations[1].derivedRow',
+    }));
+  });
 });

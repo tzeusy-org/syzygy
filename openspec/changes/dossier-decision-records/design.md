@@ -1,4 +1,4 @@
-# Design: decision records as governance text (version 2.111)
+# Design: decision records as governance text (version 2.112)
 
 ## Why the words move instead of only leaving the withheld lists
 
@@ -42,7 +42,7 @@
 
 ## Version label
 
-[Observed] This version was drafted and reviewed as 2.110. Main adopted 2.110 for REQ-polaris-generation-034's question-kind coverage (A-427) before this one landed, so it was renumbered 2.111 and its reconciliation predecessor is that 2.110. Only the label changed: the requirement text, the policy and the code are the reviewed ones, apart from the repairs listed below.
+[Observed] This version was drafted and first reviewed as 2.110, and reviewed again as 2.111. Main then adopted 2.110 for REQ-polaris-generation-034's question-kind coverage (A-427) and 2.111 for REQ-polaris-generation-034's R9 Pole strips and rationale cards (A-428). This one was renumbered 2.112, and its reconciliation predecessor is that 2.111. Neither of those versions touches REQ-polaris-generation-046 or a policy file. Only the label changed: the requirement text, the policy and the code are the reviewed ones, apart from the repairs listed below.
 
 ## Review
 

@@ -3657,7 +3657,7 @@ describe('the operator pillar map (v28)', () => {
     expect(record.subsystemPartition).toEqual(WHOLE);
     expect(record.subsystemCoverage).toEqual({ subsystems: 1, carded: 0, deferred: 1, uncovered: 0 });
     expect((checked.report as Doc).subsystemPartition).toEqual(WHOLE);
-    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v40');
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v41');
     expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).not.toContain('subsystem-1');
 
     const rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
@@ -3671,6 +3671,73 @@ describe('the operator pillar map (v28)', () => {
     expect(rendered.files.has('contents.html')).toBe(false);
     expect(rendered.files.get('glossary.html')!.split('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>')).toHaveLength(3);
     expect(page.split('<li><a href="../reference/coverage.html">Size and coverage</a></li><li><a href="../atlas/subsystems.html" aria-current="page">Subsystems</a></li>')).toHaveLength(3);
+  });
+
+  it('verifies v32 derivedRow citations against derived test names and never leaks denied paths into check report or record (version 2.110, Findings #1 & #2)', async () => {
+    fixturePolicy = policy(['.c', '.txt', '.ts']);
+    const testPath = 'src/bucket.test.ts';
+    const testBytes = Buffer.from("import { it } from 'vitest';\nit('pins token bucket limit', () => {});\n", 'utf8');
+    const testOid = createHash('sha1').update(`blob ${testBytes.length}\0`).update(testBytes).digest('hex');
+    const envPath = '.env';
+    const pemPath = 'keys/server.pem';
+    const secretPath = `docs/${['gh', 'p_'].join('')}${'k'.repeat(24)}.txt`;
+    const dummyOid = 'e'.repeat(40);
+    const withVirtualFiles = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const real = openPinnedObjectReader(options);
+      const blob = { path: testPath, mode: '100644' as const, id: testOid, bytes: testBytes };
+      return {
+        ...real,
+        algorithm: real.algorithm,
+        listTree: async () => [
+          ...await real.listTree(),
+          { path: testPath, mode: '100644', id: testOid },
+          { path: envPath, mode: '100644', id: dummyOid },
+          { path: pemPath, mode: '100644', id: dummyOid },
+          { path: secretPath, mode: '100644', id: dummyOid },
+        ],
+        readBlobs: async (paths: readonly string[]) => {
+          const rest = paths.filter(p => p !== testPath);
+          const fromReal = rest.length === 0 ? [] : await real.readBlobs(rest);
+          return paths.includes(testPath) ? [...fromReal, blob] : fromReal;
+        },
+        openBlobSession: () => {
+          const session = real.openBlobSession!();
+          return {
+            readBlob: async (p: string) => (p === testPath ? blob : session.readBlob(p)),
+            close: () => session.close(),
+          };
+        },
+      } as PinnedObjectReader;
+    };
+    const v32With = (citation: Doc): Doc => {
+      const doc = v31(DEFERRED);
+      doc.schemaVersion = 'polaris-dossier-local-draft-v32';
+      doc.sections[0].paragraphs[0].citations.push(citation);
+      return doc;
+    };
+    const good = await started(v32With({ id: 'c-derived-ok', path: testPath, startLine: 2, endLine: 2, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!good.checked.ok) throw new Error(good.checked.refusal.reason);
+    expect(good.checked.report.findings).toEqual([]);
+    expect(good.checked.report.outcome).toBe('passed');
+
+    const badLine = await started(v32With({ id: 'c-derived-line', path: testPath, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!badLine.checked.ok) throw new Error(badLine.checked.refusal.reason);
+    expect(badLine.checked.report.findings).toContainEqual(expect.objectContaining({ kind: 'derived-row-citation', citationId: 'c-derived-line' }));
+
+    for (const denied of [envPath, pemPath]) {
+      const leaked = await started(v32With({ id: 'c-derived-denied', path: denied, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+      if (!leaked.checked.ok) throw new Error(leaked.checked.refusal.reason);
+      const finding = leaked.checked.report.findings.find(f => f.kind === 'derived-row-citation' && f.citationId === 'c-derived-denied');
+      expect(finding).toBeDefined();
+      expect(finding!.detail).not.toContain(denied);
+      expect(JSON.stringify(leaked.checked.report.findings)).not.toContain(denied);
+      const storedRecord = JSON.parse(fs.readFileSync(path.join(leaked.run, 'checks', 'rev-0.json'), 'utf8')) as Doc;
+      expect(JSON.stringify(storedRecord.findings)).not.toContain(denied);
+    }
+    const secretLeaked = await started(v32With({ id: 'c-derived-secret', path: secretPath, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!secretLeaked.checked.ok) throw new Error(secretLeaked.checked.refusal.reason);
+    expect(JSON.stringify(secretLeaked.checked.report)).not.toContain(secretPath);
+    expect(fs.readFileSync(path.join(secretLeaked.run, 'checks', 'rev-0.json'), 'utf8')).not.toContain(secretPath);
   });
 
   it('discloses in the appendix of a v31 render that scouts may have been used, unobserved, and on no v30 render', async () => {

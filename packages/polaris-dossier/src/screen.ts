@@ -292,7 +292,7 @@ export function buildDossierScreen(policy: Uint8Array, projectDocumentationEnabl
  * observation-consent visibility carrier is consulted. */
 export async function loadDossierScreen(root: string, _now: number, subject: DossierScreenSubject | null = null): Promise<ScreenLoad> {
   // A run is screened under the policy file its record binds (REQ-polaris-generation-046 from version 2.13): one bound to an earlier
-  // version stays under it, and refuses with the restart explanation when it can no longer be read as that binding; a new step binds 5.0.0 (from version 2.111).
+  // version stays under it, and refuses with the restart explanation when it can no longer be read as that binding; a new step binds 5.0.0 (from version 2.112).
   const bound = subject?.policyPath ?? DOSSIER_POLICY_PATH;
   const predecessor = isEarlierPolicy(bound);
   const snapshot = readCommittedPolicy(root, bound);

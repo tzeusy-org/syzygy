@@ -1,4 +1,4 @@
-# Decision records 2.111, specification and code
+# Decision records 2.112, specification and code
 
 ## Patterns
 
@@ -7,7 +7,7 @@
 
 ## What was under review
 
-[Observed] Version 2.111 (labelled 2.110 when reviewed) of REQ-polaris-generation-046, decision records as governance text (`openspec/changes/dossier-decision-records/`), the declared-source policy 5.0.0, the runtime binding and its tests (syzygy-3efd.102), on branch `agent/syzygy-3efd.102` at `d1ee986e8`, the spec then hashing to `ed4bead5cf40d1576705c6b4119fc97e499afac0c2980bd407368e2e93beb787`. The review establishes no adoption.
+[Observed] Version 2.112 (labelled 2.110 in review 1 and 2.111 in review 2) of REQ-polaris-generation-046, decision records as governance text (`openspec/changes/dossier-decision-records/`), the declared-source policy 5.0.0, the runtime binding and its tests (syzygy-3efd.102), on branch `agent/syzygy-3efd.102` at `d1ee986e8`, the spec then hashing to `ed4bead5cf40d1576705c6b4119fc97e499afac0c2980bd407368e2e93beb787`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

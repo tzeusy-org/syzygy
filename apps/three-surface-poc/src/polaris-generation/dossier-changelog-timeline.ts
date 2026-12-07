@@ -1,4 +1,5 @@
-import type { LocalChangelogEntry, LocalChangelogFile, LocalChangelogTimeline, LocalChangelogTimelineFile } from '@syzygy/polaris-generation-core/live';
+import type { LocalChangelogEntry, LocalChangelogFile, LocalChangelogRationaleCard, LocalChangelogTimeline, LocalChangelogTimelineFile } from '@syzygy/polaris-generation-core/live';
+import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The release timeline reference page (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47): the version headings recognizer
@@ -55,16 +56,64 @@ function timelineOf(file: LocalChangelogTimelineFile, revision: string): string 
     + (file.listed.length === 0 ? '' : `<ol class="release-timeline">${file.listed.map(entry => entryItem(entry, file, revision)).join('')}</ol>`) + notListed + refused;
 }
 
+/** Page-local CSS for dated rationale cards, emitted only on `reference/timeline.html` when cards are present. */
+export const RATIONALE_CARDS_CSS = `.rationale-cards{margin:${tokens.spacing.panelGap} ${tokens.spacing.none}}.rationale-card-list{list-style:none;padding:${tokens.spacing.none};display:grid;gap:${tokens.spacing.medium}}`
+  + `.rationale-card{background:var(--accent-tint);border:${tokens.line.hairline} solid var(--line);border-left:${tokens.line.emphasis} solid var(--accent);border-radius:${tokens.radius.panel};padding:${tokens.spacing.medium} ${tokens.spacing.standard}}`
+  + `.rationale-card-head{display:flex;flex-wrap:wrap;gap:${tokens.spacing.small};align-items:baseline;margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.labelGap}}.rationale-card-quote{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.labelGap}}.rationale-card-loc{margin:${tokens.spacing.none};font-size:${tokens.type.compact};color:var(--muted)}`;
+
+function rationaleCardItem(
+  card: LocalChangelogRationaleCard,
+  revision: string,
+  linkFor?: (filePath: string, line: number) => string | undefined,
+): string {
+  const target = linkFor?.(card.path, card.line);
+  const loc = target === undefined
+    ? `<code>${escape(`${card.path}:${card.line}`)}</code>`
+    : `<a href="${escape(target)}"><code>${escape(`${card.path}:${card.line}`)}</code></a>`;
+  return `<li id="rationale-${escape(card.id)}" class="rationale-card" data-rationale-id="${escape(card.id)}" data-release-id="${escape(card.releaseId)}" data-rationale-date="${escape(card.date)}" data-rationale-path="${escape(card.path)}" data-rationale-line="${card.line}" data-epistemic="observed"${WRAP}>`
+    + `<p class="rationale-card-head"><time datetime="${escape(card.date)}">${escape(card.date)}</time> · <strong>${escape(card.version)}</strong> <span class="derived-mark">Derived by Syzygy</span></p>`
+    + `<p class="rationale-card-quote"><q>${escape(card.quote)}</q></p>`
+    + `<p class="rationale-card-loc">${loc}</p>`
+    + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; line ${card.line} of ${card.path}, blob ${card.blob}, quoted but for leading and trailing spaces and tabs and one leading list marker; read by Syzygy by rule changelog-rationale version 1 at revision ${revision}.`)}</span></li>`;
+}
+
+function rationaleCardsSection(
+  member: Extract<LocalChangelogTimeline, { state: 'derived' }>,
+  revision: string,
+  linkFor?: (filePath: string, line: number) => string | undefined,
+): string {
+  const cards = member.rationaleCards ?? [];
+  const refusedCount = member.rationaleValuesLeftOut ?? 0;
+  if (cards.length === 0 && refusedCount === 0) return '';
+  const list = cards.length === 0 ? '' : `<ol class="rationale-card-list">${cards.map(card => rationaleCardItem(card, revision, linkFor)).join('')}</ol>`;
+  const more = (member.rationaleCardsNotListed ?? 0) === 0 ? ''
+    : `<p>${escape(`${counted(member.rationaleCardsNotListed!, 'more dated rationale entry is', 'more dated rationale entries are')} counted and not listed.`)}</p>`;
+  const refused = refusedCount === 0 ? ''
+    : `<p class="rationale-cards-refused" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> ${escape(`${counted(refusedCount, 'dated rationale line is', 'dated rationale lines are')} left out because the value checks refuse it, so these cards are not every rationale line the admitted changelog entries write.`)}</p>`;
+  return `<section id="how-it-got-here" class="rationale-cards" aria-label="How it got here" data-rationale-rule="changelog-rationale" data-rationale-rule-version="1">`
+    + `<h2>How it got here</h2>`
+    + `<p class="map-coverage" data-epistemic="observed">${escape(`${counted(cards.length, 'dated rationale card', 'dated rationale cards')} extracted by rule changelog-rationale version 1 from dated changelog entries that state a reason.`)}</p>`
+    + `${list}${more}${refused}</section>`;
+}
+
 /** The page's main content: its section, from the member and the revision of the derived record the render holds. */
-export function changelogTimelinePage(member: LocalChangelogTimeline, revision: string): string {
+export function changelogTimelinePage(
+  member: LocalChangelogTimeline,
+  revision: string,
+  linkFor?: (filePath: string, line: number) => string | undefined,
+): string {
   const open = `<section id="release-timeline" data-reading-level="1" data-topics=""><h1>${CHANGELOG_TIMELINE_PAGE.title}</h1>`;
   if (member.state !== 'derived') {
     return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`Which versions the changelog files at revision ${revision} name is Unknown at this render: the pinned tree could not be listed.`)}</p></section>`;
   }
   const r = member.recognizer;
+  const hasRationales = (member.rationaleCards?.length ?? 0) > 0 || (member.rationaleValuesLeftOut ?? 0) > 0;
+  const bodyReadClause = hasRationales
+    ? 'the lines under a dated heading are read only by rule changelog-rationale version 1 for the "How it got here" cards below.'
+    : 'the lines under a heading are not read.';
   const note = `<p class="map-note">${escape(`Computed by Syzygy at this render from the changelog and release-notes files of the tree at revision ${revision} that the bound screening policy ${member.screeningPolicy.policyId} ${member.screeningPolicy.policyVersion} admits, read by rule ${r.rule} version ${r.ruleVersion}. `
     + 'A file is a candidate by its name, CHANGELOG, CHANGES, HISTORY, NEWS, RELEASES, RELEASE-NOTES, RELEASE_NOTES or RELEASENOTES in any case, and is read as Markdown, reStructuredText or plain text by its extension. '
-    + 'An entry is a heading whose whole text names a version, with or without a date; the lines under a heading are not read. Each heading is quoted from the file, and each file\'s entries keep its order. '
+    + `An entry is a heading whose whole text names a version, with or without a date; ${bodyReadClause} Each heading is quoted from the file, and each file's entries keep its order. `
     + 'A heading naming another product\'s version, such as a sub-heading `Django 4.2` under a release, is read as an entry too. '
     + 'An entry says what the file writes, never that the version was released, or released on that date: no tag, commit or registry is read.')}</p>`;
   const clauses = [
@@ -88,7 +137,8 @@ export function changelogTimelinePage(member: LocalChangelogTimeline, revision: 
     + (unknownNotListed === 0 ? '' : `<li>${escape(`${counted(unknownNotListed, 'more file whose timeline is Unknown is', 'more files whose timeline is Unknown are')} counted and not listed.`)}</li>`);
   const unknown = `<h2>Files whose timeline is Unknown</h2><ul class="release-timeline-unknown">${unknownItems === '' ? `<li>${r.candidates === 0 ? 'No candidate file.' : 'Every candidate file not left out or set apart was read for headings.'}</li>` : unknownItems}</ul>`;
 
-  return `${open}${note}${coverage}${floor}${timelines}${unknown}</section>`;
+  const rationales = rationaleCardsSection(member, revision, linkFor);
+  return `${open}${note}${coverage}${floor}${rationales}${timelines}${unknown}</section>`;
 }
 
 /** `machine.json`'s `changelogTimeline` member: the page and the member as the render derived it. */

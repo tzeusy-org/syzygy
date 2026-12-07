@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the version 2.111 REQ-polaris-generation-046 member (syzygy-3efd.102) from its predecessor's bytes.
+"""Build the version 2.112 REQ-polaris-generation-046 member (syzygy-3efd.102) from its predecessor's bytes.
 
 The predecessor is the MODIFIED REQ-polaris-generation-046 of the raw-read disclosure amendment, version 2.17 (A-51), read from its
 adopted tag. The block runs from its heading to the end of that spec. The script copies it and applies each replacement below at an
@@ -22,7 +22,7 @@ DELTA = CHANGE / "SEMANTIC-DELTA.md"
 POLICY_DIR = ".syzygy/governance/policies/"
 HEAD = (
     "# Dossier decision records as governance text\n\n"
-    "Candidate version 2.111. One MODIFIED requirement, REQ-polaris-generation-046, whose complete text below replaces its version 2.17 "
+    "Candidate version 2.112. One MODIFIED requirement, REQ-polaris-generation-046, whose complete text below replaces its version 2.17 "
     "text. It applies the owner's ruling of 2026-12-07 on decision records through the declared-source policy 5.0.0, and binds by its "
     "agent adoption row and version tag.\n\n"
     "## MODIFIED Requirements\n\n"
@@ -42,7 +42,7 @@ REPLACEMENTS = [
         "bindings for runs that recorded them. Syzygy SHALL NOT silently re-screen or migrate an existing run. A dependent step that cannot "
         "verify its original binding SHALL refuse, name that binding and explain how to start a new run under version 4.0.0, without "
         "changing the original run's files. The D11 disclosure in033 applies regardless of the screening policy version recorded for the run.",
-        "From version 2.111, initialization SHALL bind, for every run it creates, the committed screening policy "
+        "From version 2.112, initialization SHALL bind, for every run it creates, the committed screening policy "
         f"{V5_PATH} (policy identity `polaris-butlers-project-shape-secrets`, version `dossier-declared-source/5.0.0`) under "
         "REQ-polaris-generation-033's policy-capture rule. It SHALL bind its path, identity, version and SHA-256 of its exact committed "
         "bytes and refuse a missing, malformed or drifted binding. The committed policy bytes of versions 1.0.0, 2.0.0, 3.0.0 and 4.0.0 "
@@ -62,7 +62,7 @@ REPLACEMENTS = [
         "the bound URL origin/species policy (`POLARIS-DOSSIER-URL-ORIGIN-SPECIES-POLICY-v1`) SHALL be read over version 4.0.0 for runs "
         "that bind it. Version 4.0.0 has the exact classification and screening predicates of version 3.0.0.",
         "the bound URL origin/species policy (`POLARIS-DOSSIER-URL-ORIGIN-SPECIES-POLICY-v1`) SHALL be read over the base version the "
-        "run binds: version 4.0.0 for a run that bound it, and version 5.0.0 for a run created from version 2.111. Version 4.0.0 has the "
+        "run binds: version 4.0.0 for a run that bound it, and version 5.0.0 for a run created from version 2.112. Version 4.0.0 has the "
         "exact classification and screening predicates of version 3.0.0. Version 5.0.0 has them too, except the three lists the "
         "decision-record paragraph below names.",
     ),
@@ -207,7 +207,7 @@ def predecessor_block() -> str:
 def requirements_diff(text: str) -> str:
     old = predecessor_block().splitlines(keepends=True)
     new = text[len(HEAD):].splitlines(keepends=True)
-    lines = difflib.unified_diff(old, new, "protected REQ-polaris-generation-046 (v2.17)", "candidate REQ-polaris-generation-046 (v2.111)",
+    lines = difflib.unified_diff(old, new, "protected REQ-polaris-generation-046 (v2.17)", "candidate REQ-polaris-generation-046 (v2.112)",
                                  n=0, lineterm="")
     return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
 
@@ -231,7 +231,7 @@ def semantic_delta(text: str, diff: str) -> str:
     policy = {v: sha((ROOT / f"{POLICY_DIR}POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v{v}.json").read_bytes()) for v in (3, 4, 5)}
     count = lambda block: sum(1 for line in block.splitlines() if line.startswith("#### Scenario:"))
     return (
-        "# Decision records 2.111 semantic delta\n\n"
+        "# Decision records 2.112 semantic delta\n\n"
         "[Inferred] Normative change. It applies the owner's ruling of 2026-12-07 (\"Stop withholding them\", bead syzygy-3efd.102) as an "
         "agent-adopted declared-source policy version, and changes no secret detector or fail-closed rule.\n\n"
         "## Specification\n\n"
