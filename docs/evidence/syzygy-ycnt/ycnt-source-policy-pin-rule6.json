@@ -1,0 +1,132 @@
+{
+  "subject": "packages/polaris-dossier/src/benchmark-source-policy-pin.test.ts",
+  "commit": "8a2000aaf9b0dd274ed8843d15755d3984b964ad",
+  "note": "commit is the parent of the task-1 change; subjects are the working-tree bytes, digests below",
+  "subjectSha256": {
+    "packages/polaris-dossier/src/benchmark-source-policy-pin.test.ts": "d5baf1b7c882c4cc93bf1e405f590687ee7be293b4e6f5847c0df7226c2f8b9a",
+    "docs/polaris-generation/BENCHMARK-SOURCE-POLICY-PIN-v1.md": "fed8357d9f1b976d4aec43068235ba7257edeb87b623b78c07cd99fa0475f799",
+    "docs/evidence/syzygy-ycnt/source-policy-pin-freeze-v1.json": "27b4654691cc108ce763604c6b393b7f7fd8fc6103425171837c6c829ce27200"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/benchmark-source-policy-pin.test.ts",
+  "mutants": [
+    {
+      "id": "parent-protocol-byte",
+      "file": "docs/polaris-generation/BENCHMARK-v4.md",
+      "old": "# Polaris benchmark protocol and win rule, version 4\n",
+      "new": "# Polaris benchmark protocol and win rule, version 4 \n",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > binds over the unchanged protocol version 4 and its fifth freeze 7ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "parent-freeze-byte",
+      "file": "docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json",
+      "old": "{",
+      "new": "{ ",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > binds over the unchanged protocol version 4 and its fifth freeze 7ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "parent-clause-reworded",
+      "file": "docs/polaris-generation/BENCHMARK-v4.md",
+      "old": "the policy `packages/polaris-dossier/src/policy-snapshot.ts` binds)",
+      "new": "the policy `packages/polaris-dossier/src/policy-snapshot.ts` bound)",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > binds over the unchanged protocol version 4 and its fifth freeze 7ms",
+        "\u00d7 benchmark source-policy pin addendum, version 1 > quotes the stale clause exactly as the parent protocol still says it 2ms",
+        "Tests  2 failed | 2 passed (4)"
+      ]
+    },
+    {
+      "id": "addendum-quote-dropped",
+      "file": "docs/polaris-generation/BENCHMARK-SOURCE-POLICY-PIN-v1.md",
+      "old": "> the dossier run's own screening policy",
+      "new": "> the dossier run's screening policy",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > quotes the stale clause exactly as the parent protocol still says it 6ms",
+        "\u00d7 benchmark source-policy pin addendum, version 1 > is frozen by its record, which names the parent, the pin and the addendum by digest 3ms",
+        "Tests  2 failed | 2 passed (4)"
+      ]
+    },
+    {
+      "id": "addendum-edited-after-freeze",
+      "file": "docs/polaris-generation/BENCHMARK-SOURCE-POLICY-PIN-v1.md",
+      "old": "## The pin\n",
+      "new": "## The pin (edited)\n",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > is frozen by its record, which names the parent, the pin and the addendum by digest 7ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "policy-v3-byte",
+      "file": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json",
+      "old": "{",
+      "new": "{ ",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > pins the committed, unedited policy 3.0.0, which the runtime still names 7ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "runtime-readmission-version",
+      "file": "packages/polaris-dossier/src/policy-snapshot.ts",
+      "old": "export const DOSSIER_READMISSION_POLICY_VERSION = 'dossier-declared-source/3.0.0';",
+      "new": "export const DOSSIER_READMISSION_POLICY_VERSION = 'dossier-declared-source/3.0.1';",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > pins the committed, unedited policy 3.0.0, which the runtime still names 5ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "freeze-pin-version",
+      "file": "docs/evidence/syzygy-ycnt/source-policy-pin-freeze-v1.json",
+      "old": "\"policyVersion\": \"dossier-declared-source/3.0.0\"",
+      "new": "\"policyVersion\": \"dossier-declared-source/6.0.0\"",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > is frozen by its record, which names the parent, the pin and the addendum by digest 6ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    },
+    {
+      "id": "freeze-parent-path",
+      "file": "docs/evidence/syzygy-ycnt/source-policy-pin-freeze-v1.json",
+      "old": "\"protocolPath\": \"docs/polaris-generation/BENCHMARK-v4.md\"",
+      "new": "\"protocolPath\": \"docs/polaris-generation/BENCHMARK-v3.md\"",
+      "replace": "first occurrence",
+      "exit": 1,
+      "killed": true,
+      "output": [
+        "\u00d7 benchmark source-policy pin addendum, version 1 > is frozen by its record, which names the parent, the pin and the addendum by digest 7ms",
+        "Tests  1 failed | 3 passed (4)"
+      ]
+    }
+  ]
+}
