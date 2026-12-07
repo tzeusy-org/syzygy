@@ -145,3 +145,55 @@ describe('designCriteria', () => {
     );
   });
 });
+
+// syzygy-5dhm.150 (REQ-polaris-generation-034 version 2.112): the rendered-design review turns each purpose or limits gap of the review
+// page's question-kind coverage group into an advisory finding. Expected values are literals, never read from the module.
+describe('the question-kind gap criterion', () => {
+  const GAP_CRITERION_START = 'Question kinds: the Review page\'s "Question kinds per major unit" group names, for each major unit, the kinds of newcomer question no place of the dossier answers. For each purpose or limits gap it names, give one advisory finding against index.html, deficient subject understanding, whose message begins "question-kind gap:"';
+  const REVIEW_WITH_GROUP = page('<section id="review-top-units"><h2>Top units</h2></section><section id="review-question-kinds"><h2>Question kinds per major unit</h2><p>10 of 18 pairs of a major unit and a question kind are answered by some place of the reading content; 8 are coverage gaps.</p></section>');
+  const REVIEW_WITHOUT_GROUP = page('<section id="review-top-units"><h2>Top units</h2></section>');
+  const files = (review: string | undefined): Map<string, string> => new Map([
+    ['index.html', page('<p>Overview.</p>')], ...(review === undefined ? [] : [['review.html', review] as [string, string]]),
+    ['dossier.json', '{"pages":[]}\n'], ['machine.json', machine([])],
+  ]);
+  const input = (site: ReadonlyMap<string, string>) => ({ run: '/state/run-x', runId: 'run-x', pinnedRevision: 'a'.repeat(40), audience: 'an operator', files: site });
+  const criteriaOf = (site: ReadonlyMap<string, string>): readonly string[] => {
+    const built = buildDesignPacket(input(site));
+    if (!built.ok) throw new Error(built.reason);
+    return (JSON.parse(built.bytes) as { criteria: string[] }).criteria;
+  };
+
+  it('is carried, once and before the pages instruction, when the review page states the group', () => {
+    const criteria = criteriaOf(files(REVIEW_WITH_GROUP));
+    const at = criteria.findIndex((line) => line.startsWith(GAP_CRITERION_START));
+    expect(at).toBeGreaterThan(-1);
+    expect(criteria.filter((line) => line.startsWith('Question kinds:'))).toHaveLength(1);
+    expect(criteria[at + 1]!.startsWith('Pages: for every HTML page of the packet')).toBe(true);
+    expect(criteria[at]).toContain('Never make such a finding blocking');
+    expect(criteria[at]).toContain('When the group says the coverage is Unknown, give no such finding.');
+    expect(criteria[at]).toContain('citing a file inside it');
+  });
+
+  it('is absent, and every other criterion byte unchanged, when the review page has no such group or there is no review page', () => {
+    const without = criteriaOf(files(REVIEW_WITHOUT_GROUP));
+    const none = criteriaOf(files(undefined));
+    expect(without.some((line) => line.startsWith('Question kinds:'))).toBe(false);
+    expect(none).toEqual(without);
+    expect(criteriaOf(files(REVIEW_WITH_GROUP)).filter((line) => !line.startsWith('Question kinds:'))).toEqual(without);
+    expect(designCriteria('/state/run-x', 'an operator')).toEqual(without);
+  });
+
+  it('reads only the review page, and only the group\'s own id attribute', () => {
+    // The group's heading as prose, or its id on another page, is not the group.
+    const prose = page('<p>The Question kinds per major unit group, id review-question-kinds, is described here.</p>');
+    expect(criteriaOf(files(prose)).some((line) => line.startsWith('Question kinds:'))).toBe(false);
+    const elsewhere = new Map([...files(REVIEW_WITHOUT_GROUP), ['sources/a.html', page('<section id="review-question-kinds"></section>')]]);
+    expect(criteriaOf(elsewhere).some((line) => line.startsWith('Question kinds:'))).toBe(false);
+  });
+
+  it('changes the packet digest only for a packet whose review page states the group', () => {
+    const a = buildDesignPacket(input(files(REVIEW_WITHOUT_GROUP)));
+    const b = buildDesignPacket(input(files(REVIEW_WITH_GROUP)));
+    expect(a.ok && b.ok && a.sha256 !== b.sha256).toBe(true);
+  });
+});

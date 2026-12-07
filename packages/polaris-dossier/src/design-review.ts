@@ -13,6 +13,7 @@ import { READER_STANDARDS, READER_STANDARDS_SHA256, READER_STANDARDS_VERSION, co
 import { SHIPPED_PACKS, type ShapePack } from './shape-packs.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { FIGURE_ABLATION_MARKER_FILE, inspectAblationMarkerPath, isNoFiguresVariantHtml } from './benchmark-figure-ablation.js';
+import { QUESTION_KIND_GROUP_ID } from './question-kind-coverage.js';
 
 /** The rendered-design review's packet and verdict (REQ-polaris-generation-035; design decision 5). Pure of the run's records: the
  * orchestration (`review-packet`, `review-check`, `render`) lives in `review.ts` and `render.ts`.
@@ -163,8 +164,16 @@ export function recomposedStandards(standards: BriefStandards | undefined): { re
   return { ok: true, standards: composed };
 }
 
+/** The criterion a design packet carries when its review page states the question-kind coverage (version 2.112, syzygy-5dhm.150): the
+ * reviewer turns each purpose or limits gap into an advisory finding, so the author's revision pass sees it. Never blocking: the coverage
+ * counts citations, a floor, never a judgement of the prose. A packet whose review page has no such group carries the criteria as before. */
+export const QUESTION_KIND_GAP_CRITERION = 'Question kinds: the Review page\'s "Question kinds per major unit" group names, for each major unit, the kinds of newcomer question no place of the dossier answers. For each purpose or limits gap it names, give one advisory finding against index.html, deficient subject understanding, whose message begins "question-kind gap:", names the unit and the kind, and asks for one sentence in the section that covers the purpose pillar saying what that unit is for and what not to do there, citing a file inside it. Never make such a finding blocking: the coverage counts citations, a floor, never a judgement of the prose. When the group says the coverage is Unknown, give no such finding.';
+
+/** Whether a design packet's files include a review page that states the question-kind coverage group (version 2.112). */
+export const statesQuestionKindCoverage = (files: ReadonlyMap<string, string>): boolean => files.get('review.html')?.includes(`id="${QUESTION_KIND_GROUP_ID}"`) === true;
+
 /** The criteria the design packet carries: Syzygy's own text, with the reader standards the brief carried (version 1's by default). */
-export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }, hasReport = false): readonly string[] {
+export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }, hasReport = false, hasKindCoverage = false): readonly string[] {
   const named = standards.packs === null ? `${READER_STANDARDS_VERSION}, sha256 ${READER_STANDARDS_SHA256}`
     : `${READER_STANDARDS_VERSION}, technology dimensions from shape packs ${standards.packs.join(', ')}, sha256 ${standards.sha256}`;
   return [
@@ -176,6 +185,7 @@ export function designCriteria(runDir: string, audience: string, standards: Comp
     `Judge every page against the reader standards that follow too (${named}). For each standard a page fails, give a finding against that page whose message begins with the standard's identifier (RS-1 to RS-25), advisory unless the page cannot be followed; judge the technology-choices standards (RS-11, RS-12) on the page that holds, or should hold, that table. Where a standard and a criterion above differ, the criterion governs.`,
     standards.text,
     ...(hasReport ? ['Run reports: the About this run navigation reaches How this dossier was made, Review, Size report and the final Appendix. Check that every available account is reachable by a stable section link; the report and each part begin with their answer and population counts; agent-reported and observed records stay distinct; comparison rows use labelled tables and long lists use counted disclosure; record identifiers stay reachable behind disclosure. Check keyboard access without script. An absent draft or review keeps its Unknown and reason.'] : []),
+    ...(hasKindCoverage ? [QUESTION_KIND_GAP_CRITERION] : []),
     'Pages: for every HTML page of the packet, give one pageReview row saying whether its rendering is acceptable, deficient or unresolved, with your reason.',
     `Findings: give every finding its severity (blocking or advisory), its deficient subject (${DEFICIENT_SUBJECTS.join(', ')}), the packet page it concerns as \`page\`, and a message. Declare \`readiness\` ready only when no finding is blocking and every page is acceptable.`,
     'Quote nothing in a reason or message: name the page and describe what you see. No span of this packet verifies a quotation, so Syzygy refuses a design verdict that carries one in the lead-in form.',
@@ -233,7 +243,7 @@ export function buildDesignPacket(input: { readonly run: string; readonly runId:
       excluded: `the element of every HTML page marked data-review-status-region="${REVIEW_STATUS_REGION}", and the ${MACHINE_VIEW_REGION_MEMBER} member of ${MACHINE_VIEW_FILE}: the only part a later render may change without retiring this review`,
     },
     files: [...outside.files].map(([file, content]) => ({ path: file, sha256: sha256(content), content })),
-    criteria: designCriteria(input.run, input.audience, standards.standards, outside.files.has('how-this-dossier-was-made.html')),
+    criteria: designCriteria(input.run, input.audience, standards.standards, outside.files.has('how-this-dossier-was-made.html'), statesQuestionKindCoverage(outside.files)),
     verdictSchema: designVerdictSchemaDocument({ pinnedRevision: input.pinnedRevision }),
   };
   const bytes = `${JSON.stringify(packet, null, 2)}\n`;

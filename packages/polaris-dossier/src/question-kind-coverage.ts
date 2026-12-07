@@ -200,13 +200,16 @@ export const questionKindCoverageReport = (coverage: QuestionKindCoverage): Ques
 const unitWords = (unit: string): string => (unit === WHOLE_REPOSITORY ? 'the whole repository' : `${unit}/`);
 const kindList = (kinds: readonly string[]): string => (kinds.length <= 1 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`);
 
+/** The review page group's id, which the rendered review page carries as the section's `id` (the design criteria read it, version 2.112). */
+export const QUESTION_KIND_GROUP_ID = 'review-question-kinds';
+
 /** The review page's group (version 2.110): one Inferred item counting the gaps, one detail per major unit; an Unknown coverage is one
  * Unknown item with its reason, never a count of zero. */
 export function questionKindCoverageGroup(coverage: QuestionKindCoverage): LocalPageGroup {
   const heading = 'Question kinds per major unit';
   const note = `By rule \`${QUESTION_KIND_COVERAGE.id}\` version ${QUESTION_KIND_COVERAGE.version}, over the whole repository and each top-level directory holding at least 1 in ${MAJOR_UNIT_SHARE} of the listed files (at most ${MAJOR_UNIT_LIMIT}); what a place answers is decided from the schema's kinds of place alone, never its words. Inferred.`;
   if (coverage.state !== 'derived') {
-    return { id: 'review-question-kinds', heading, note, empty: 'None.', items: [{ id: 'review/question-kinds/unknown', marking: 'unknown', unknownReason: 'missing-evidence', title: 'Question-kind coverage',
+    return { id: QUESTION_KIND_GROUP_ID, heading, note, empty: 'None.', items: [{ id: 'review/question-kinds/unknown', marking: 'unknown', unknownReason: 'missing-evidence', title: 'Question-kind coverage',
       text: `Which kinds of newcomer question this dossier answers per major unit is Unknown at this render: ${coverage.why}.`, details: [], sourceIds: [] }] };
   }
   const pairs = coverage.units.length * coverage.kinds.length;
@@ -216,7 +219,7 @@ export function questionKindCoverageGroup(coverage: QuestionKindCoverage): Local
     ...coverage.units.map((unit) => `${unitWords(unit.unit)}: ${unit.gaps.length === 0 ? 'every kind answered' : `gaps: ${kindList(unit.gaps)}`}`),
     ...(coverage.majorUnits.unitsNotListed > 0 ? [`${coverage.majorUnits.unitsNotListed} top-level ${coverage.majorUnits.unitsNotListed === 1 ? 'directory was' : 'directories were'} not listed, so the major units may leave ${coverage.majorUnits.unitsNotListed === 1 ? 'it' : 'them'} out`] : []),
   ];
-  return { id: 'review-question-kinds', heading, note, empty: 'None.', items: [{ id: 'review/question-kinds/count', marking: 'inferred', unknownReason: null, title: 'Question-kind coverage', text, details, sourceIds: [] }] };
+  return { id: QUESTION_KIND_GROUP_ID, heading, note, empty: 'None.', items: [{ id: 'review/question-kinds/count', marking: 'inferred', unknownReason: null, title: 'Question-kind coverage', text, details, sourceIds: [] }] };
 }
 
 /** The pages with the group on the review page, after the top-unit coverage group (version 2.110). */
