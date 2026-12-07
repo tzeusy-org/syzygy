@@ -17,13 +17,22 @@ import { RUN_ID } from './state-directory.js';
  * of every share, so a share never mixes commits. An entry or kind with no graded run is Unknown, never zero (VIS-2), and carries no count
  * beside its Unknown. Refusals name inputs by position, never by their text.
  *
+ * Instrument version 2 (`scripts/dossier_live_scorecard-v2.json`, format `polaris-live-scorecard-questions/2`, syzygy-9xau) keeps version 1's
+ * questions and corpus, admits a different policy list and is scored apart per admitted policy: its scorecard (`polaris-live-scorecard/2`)
+ * carries one set of per-entry, per-kind and corpus figures per admitted policy and no share pooled across policies, because what a run may
+ * cite or read differs between them (the instrument's `policy.comparability` says how). A version 1 instrument is read and scored as before,
+ * into `polaris-live-scorecard/1`.
+ *
  * These questions are a separate instrument from the question file of syzygy-5dhm.21 (`packages/polaris-generation-core/src/question-file.ts`):
  * that file holds the questions that reach authoring, reader and comparison roles; these are grader-only, per repository shape, and
  * never reach an author. */
 
 export const QUESTIONS_FORMAT = 'polaris-live-scorecard-questions/1';
+/** Version 2's format: the admitted policies are distinct by path and by version, and each is scored apart. */
+export const QUESTIONS_FORMAT_PARTITIONED = 'polaris-live-scorecard-questions/2';
 export const GRADE_FORMAT = 'polaris-live-scorecard-grade/1';
 export const SCORECARD_FORMAT = 'polaris-live-scorecard/1';
+export const SCORECARD_FORMAT_PARTITIONED = 'polaris-live-scorecard/2';
 export const MARKS = ['answered', 'partial', 'missed'] as const;
 export type Mark = (typeof MARKS)[number];
 export const GRADER_KINDS = ['model-session', 'person'] as const;
@@ -41,6 +50,8 @@ export interface AdmittedPolicy { readonly path: string; readonly policyVersion:
 export interface Questions {
   readonly sha256: string;
   readonly version: number;
+  /** Whether figures are computed per admitted policy (format 2) or pooled over every admitted policy (format 1). */
+  readonly partitioned: boolean;
   readonly kinds: readonly string[];
   readonly admitted: readonly AdmittedPolicy[];
   readonly corpus: readonly CorpusEntry[];
@@ -48,6 +59,7 @@ export interface Questions {
 }
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= 1024;
+const prose = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value.length <= 8192;
 const keysAre = (value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean =>
   Object.keys(value).sort().join(',') === [...keys].sort().join(',');
 
@@ -55,7 +67,10 @@ const keysAre = (value: Readonly<Record<string, unknown>>, keys: readonly string
 export function readQuestions(bytes: Uint8Array, doc: unknown): { ok: true; questions: Questions } | { ok: false; faults: string[] } {
   const faults: string[] = [];
   const fail = (fault: string) => ({ ok: false as const, faults: [...faults, fault] });
-  if (!isRecord(doc) || doc['format'] !== QUESTIONS_FORMAT) return fail(`format must be ${QUESTIONS_FORMAT}`);
+  if (!isRecord(doc) || (doc['format'] !== QUESTIONS_FORMAT && doc['format'] !== QUESTIONS_FORMAT_PARTITIONED)) {
+    return fail(`format must be ${QUESTIONS_FORMAT} or ${QUESTIONS_FORMAT_PARTITIONED}`);
+  }
+  const partitioned = doc['format'] === QUESTIONS_FORMAT_PARTITIONED;
   if (!Number.isSafeInteger(doc['version']) || (doc['version'] as number) < 1) return fail('version must be a positive integer');
   if (!Array.isArray(doc['marks']) || doc['marks'].join(',') !== MARKS.join(',')) return fail(`marks must be exactly ${MARKS.join(', ')}`);
   const kinds = doc['kinds'];
@@ -65,11 +80,16 @@ export function readQuestions(bytes: Uint8Array, doc: unknown): { ok: true; ques
   const policy = doc['policy'];
   const admittedRaw = isRecord(policy) ? policy['admitted'] : undefined;
   if (!Array.isArray(admittedRaw) || admittedRaw.length === 0) return fail('policy.admitted must list at least one policy');
+  if (partitioned && !prose(isRecord(policy) ? policy['comparability'] : undefined)) return fail('policy.comparability must say why figures are kept apart');
   const admitted: AdmittedPolicy[] = [];
   for (const [index, row] of admittedRaw.entries()) {
     if (!isRecord(row) || !keysAre(row, ['path', 'policyVersion', 'sha256']) || !text(row['path']) || !text(row['policyVersion'])
       || typeof row['sha256'] !== 'string' || !HEX64.test(row['sha256'])) {
       faults.push(`policy.admitted[${index}] must carry exactly a path, policyVersion and SHA-256`);
+      continue;
+    }
+    if (partitioned && admitted.some((other) => other.path === row['path'] || other.policyVersion === row['policyVersion'])) {
+      faults.push(`policy.admitted[${index}] repeats a path or a policyVersion`);
       continue;
     }
     admitted.push({ path: row['path'], policyVersion: row['policyVersion'], sha256: row['sha256'] });
@@ -112,7 +132,7 @@ export function readQuestions(bytes: Uint8Array, doc: unknown): { ok: true; ques
     corpus.push({ id: row['id'], repository: url, commit: row['commit'], shape: row['shape'] });
   }
   if (faults.length > 0) return { ok: false, faults };
-  return { ok: true, questions: { sha256: sha256(bytes), version: doc['version'] as number, kinds, admitted, corpus, shapes } };
+  return { ok: true, questions: { sha256: sha256(bytes), version: doc['version'] as number, partitioned, kinds, admitted, corpus, shapes } };
 }
 
 /** What the scorecard takes from one closed Execution Record. */
@@ -190,6 +210,42 @@ const tallied = (tally: Tally, why: string) => {
 
 type Reader = { readonly state: 'graded'; readonly grader: Grade['grader'] } & Tally | { readonly state: 'unknown'; readonly why: string };
 
+interface ScoredRun { readonly facts: RunFacts; readonly entry: CorpusEntry; readonly reader: Reader; readonly byKind: Map<string, Tally> }
+const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The per-entry, per-kind and corpus figures over one set of scored runs (every admitted policy's in format 1, one policy's in format 2). */
+function figures(questions: Questions, scored: readonly ScoredRun[], otherPin: readonly { readonly entry: string }[]) {
+  const entries = questions.corpus.map((entry) => {
+    const mine = scored.filter((run) => run.entry.id === entry.id);
+    const graded = mine.filter((run) => run.reader.state === 'graded');
+    const tally = graded.reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
+    return {
+      entry: entry.id, shape: entry.shape, scoredRuns: mine.length, gradedRuns: graded.length,
+      otherPinRuns: otherPin.filter((run) => run.entry === entry.id).length,
+      ...tallied(tally, mine.length === 0 ? 'no-scored-run' : 'no-graded-run'),
+    };
+  });
+  const byKind = questions.kinds.map((kind) => {
+    const contributing = scored.filter((run) => run.byKind.has(kind));
+    const tally = contributing.reduce((sum, run) => add(sum, run.byKind.get(kind)!), EMPTY);
+    return { kind, gradedRuns: contributing.length, ...tallied(tally, 'no-graded-question-of-this-kind') };
+  });
+  const total = scored.filter((run) => run.reader.state === 'graded').reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
+  return {
+    entries,
+    byKind,
+    corpus: {
+      entries: entries.length,
+      entriesScored: entries.filter((entry) => entry.scoredRuns > 0).length,
+      entriesGraded: entries.filter((entry) => entry.gradedRuns > 0).length,
+      scoredRuns: scored.length,
+      gradedRuns: scored.filter((run) => run.reader.state === 'graded').length,
+      otherPinRuns: otherPin.length,
+      ...tallied(total, 'no-graded-run'),
+    },
+  };
+}
+
 export const SCORECARD_BASIS = 'Computed from the closed Execution Records and grade records supplied; every stored value is Inferred, and a model grader\'s marks are Inferred. Advice only: never a readiness input, verdict or gate.';
 
 export function scoreLiveCorpus(questions: Questions, records: readonly unknown[], grades: readonly unknown[]):
@@ -222,15 +278,15 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
   if (refusals.length > 0) return { ok: false, refusals };
 
   const entryOf = new Map(questions.corpus.map((entry) => [entry.repository, entry]));
-  const otherPin: { runId: string; entry: string }[] = [];
-  const scored: { facts: RunFacts; entry: CorpusEntry; reader: Reader; byKind: Map<string, Tally> }[] = [];
+  const otherPin: { runId: string; entry: string; policyVersion: string }[] = [];
+  const scored: ScoredRun[] = [];
   for (const facts of runs) {
     const entry = entryOf.get(facts.repository);
     if (entry === undefined) { notScored.push({ runId: facts.runId, why: 'repository-not-in-corpus' }); continue; }
     const admitted = questions.admitted.some((policy) => policy.path === facts.policy.path
       && policy.policyVersion === facts.policy.policyVersion && policy.sha256 === facts.policy.sha256);
     if (!admitted) { notScored.push({ runId: facts.runId, why: 'policy-not-admitted' }); continue; }
-    if (facts.commit !== entry.commit) { otherPin.push({ runId: facts.runId, entry: entry.id }); continue; }
+    if (facts.commit !== entry.commit) { otherPin.push({ runId: facts.runId, entry: entry.id, policyVersion: facts.policy.policyVersion }); continue; }
     const shapeQuestions = questions.shapes.get(entry.shape)!;
     const grade = gradeOf.get(facts.runId);
     const byKind = new Map<string, Tally>();
@@ -252,54 +308,47 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
     scored.push({ facts, entry, reader, byKind });
   }
 
-  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   scored.sort((a, b) => order(a.entry.id, b.entry.id) || order(a.facts.runId, b.facts.runId));
   notScored.sort((a, b) => order(a.runId, b.runId));
   otherPin.sort((a, b) => order(a.entry, b.entry) || order(a.runId, b.runId));
   const scoredIds = new Set(scored.map((run) => run.facts.runId));
   const gradesUnused = [...gradeOf.keys()].filter((runId) => !scoredIds.has(runId)).sort(order);
-  const entries = questions.corpus.map((entry) => {
-    const mine = scored.filter((run) => run.entry.id === entry.id);
-    const graded = mine.filter((run) => run.reader.state === 'graded');
-    const tally = graded.reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
+  const head = {
+    label: 'Inferred',
+    basis: SCORECARD_BASIS,
+    questions: { version: questions.version, sha256: questions.sha256 },
+    supplied: { records: records.length, grades: grades.length },
+    runs: scored.map(({ facts, entry, reader }) => ({
+      runId: facts.runId, entry: entry.id, shape: entry.shape, policyVersion: facts.policy.policyVersion,
+      elapsedMs: facts.ledger.elapsedMs, tokens: facts.ledger.tokens, pairedReviewRounds: facts.ledger.pairedReviewRounds, reader,
+    })),
+  };
+  if (!questions.partitioned) {
     return {
-      entry: entry.id, shape: entry.shape, scoredRuns: mine.length, gradedRuns: graded.length,
-      otherPinRuns: otherPin.filter((run) => run.entry === entry.id).length,
-      ...tallied(tally, mine.length === 0 ? 'no-scored-run' : 'no-graded-run'),
+      ok: true,
+      scorecard: {
+        format: SCORECARD_FORMAT,
+        ...head,
+        otherPin: otherPin.map(({ runId, entry }) => ({ runId, entry })),
+        notScored,
+        gradesUnused: { count: gradesUnused.length, runIds: gradesUnused },
+        ...figures(questions, scored, otherPin),
+      },
     };
-  });
-  const byKind = questions.kinds.map((kind) => {
-    const contributing = scored.filter((run) => run.byKind.has(kind));
-    const tally = contributing.reduce((sum, run) => add(sum, run.byKind.get(kind)!), EMPTY);
-    return { kind, gradedRuns: contributing.length, ...tallied(tally, 'no-graded-question-of-this-kind') };
-  });
-  const total = scored.filter((run) => run.reader.state === 'graded').reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
+  }
   return {
     ok: true,
     scorecard: {
-      format: SCORECARD_FORMAT,
-      label: 'Inferred',
-      basis: SCORECARD_BASIS,
-      questions: { version: questions.version, sha256: questions.sha256 },
-      supplied: { records: records.length, grades: grades.length },
-      runs: scored.map(({ facts, entry, reader }) => ({
-        runId: facts.runId, entry: entry.id, shape: entry.shape, policyVersion: facts.policy.policyVersion,
-        elapsedMs: facts.ledger.elapsedMs, tokens: facts.ledger.tokens, pairedReviewRounds: facts.ledger.pairedReviewRounds, reader,
-      })),
+      format: SCORECARD_FORMAT_PARTITIONED,
+      ...head,
       otherPin,
       notScored,
       gradesUnused: { count: gradesUnused.length, runIds: gradesUnused },
-      entries,
-      byKind,
-      corpus: {
-        entries: entries.length,
-        entriesScored: entries.filter((entry) => entry.scoredRuns > 0).length,
-        entriesGraded: entries.filter((entry) => entry.gradedRuns > 0).length,
-        scoredRuns: scored.length,
-        gradedRuns: scored.filter((run) => run.reader.state === 'graded').length,
-        otherPinRuns: otherPin.length,
-        ...tallied(total, 'no-graded-run'),
-      },
+      partitions: questions.admitted.map(({ policyVersion }) => ({
+        policyVersion,
+        ...figures(questions, scored.filter((run) => run.facts.policy.policyVersion === policyVersion),
+          otherPin.filter((run) => run.policyVersion === policyVersion)),
+      })),
     },
   };
 }
