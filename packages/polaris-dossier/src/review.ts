@@ -80,6 +80,7 @@ export async function reviewPacket(runDir: string, request: { readonly kind: str
   if (request.fullPacket === true && request.kind !== 'fidelity') return refuse('kind', '--full-packet applies to a fidelity review packet only');
   const opened = await openRun(runDir, deps.sources, now, 'no review packet is built', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, undefined, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no review packet may be built, and there is no promotion path — start a new full run instead', undefined, opened.run);
   if (request.kind === 'design' || request.kind === 'newcomer') {
     const kind = request.kind;
     const site = kind === 'design' ? buildStoredDesignPacket(opened) : buildStoredNewcomerPacket(opened);
@@ -207,6 +208,7 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const opened = await openRun(runDir, deps.sources, now, 'no verdict is checked', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, undefined, opened.refusals);
   const { run, runId } = opened;
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no review verdict may be checked, and there is no promotion path — start a new full run instead', undefined, run);
   const session = latestReviewSession(run, kind);
   if (session === 0) return refuse('session', `no ${kind} review session has been handed over: the operator starts it from \`syzygy dossier session-prompt ${run} review --kind ${kind}\`, and a verdict from any other session is not checked`, undefined, run);
 
@@ -472,6 +474,7 @@ export function standingFidelityRoundOptions(run: string): FidelityPacketOptions
  * rebuilds now from the current frozen subject, under an identifier neither the authoring nor the inventory session declares, written in
  * a session whose launch form is recorded against that session's prompt. */
 export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, deps: ReviewDeps): Promise<ReviewOfRecord> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no fidelity review is run or counted for a fast draft' };
   const { run } = opened;
   const roundOptions = latestFidelityRoundOptions(run);
   if (roundOptions === null) return { counts: false, why: 'no fidelity verdict has been checked' };
@@ -548,6 +551,7 @@ export type DesignReviewOfRecord =
 export async function designReviewOfRecord(
   opened: Extract<OpenedRun, { ok: true }>, built: Extract<DesignPacketBuild, { ok: true }>, recheck: Pick<ReviewDeps, 'sources' | 'now'>,
 ): Promise<DesignReviewOfRecord> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no rendered-design review is run or counted for a fast draft' };
   const { run } = opened;
   const checked = await latestCheckedVerdict(run, 'design', (verdict, number) => {
     const problems = validateDesignVerdict(verdict, built, opened.subject.pinnedRevision.commit, authoringSessionIds(run).ids);
@@ -573,6 +577,7 @@ export async function designReviewOfRecord(
 export async function newcomerProbeOfRecord(
   opened: Extract<OpenedRun, { ok: true }>, built: Extract<NewcomerPacketBuild, { ok: true }>, recheck: Pick<ReviewDeps, 'sources' | 'now'>,
 ): Promise<NewcomerProbeState> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no newcomer probe is run or counted for a fast draft' };
   const { run } = opened;
   if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'newcomer') === 0) return { counts: false, why: 'no newcomer answers have been checked' };
   const checked = await latestCheckedVerdict(run, 'newcomer', (answers, number) => {

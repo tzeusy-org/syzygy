@@ -237,6 +237,7 @@ export async function sessionPrompt(runDir: string, request: SessionPromptReques
   const opened = await openRun(runDir, deps.sources, now, 'no session is handed over', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   const { run, runId } = opened;
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no independent inventory or review session may be handed over, and there is no promotion path — start a new full run instead');
   const contextOf = await sessionContextOf(opened, request, deps.sources, now);
   if ('stage' in contextOf) return refuse(contextOf.stage, contextOf.reason);
   const context = contextOf;
@@ -508,6 +509,7 @@ export async function startSessions(runDir: string, request: Omit<SessionPromptR
   const opened = await openRun(runDir, deps.sources, now, 'no session is started', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   const { run, runId } = opened;
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no waiting inventory or review sessions may be started, and there is no promotion path — start a new full run instead');
   const context = await sessionContextOf(opened, request, deps.sources, now);
   if ('stage' in context) return refuse(context.stage, context.reason);
   const outside = sessionsRootViolation(run, opened.subject.clone.path);
@@ -593,6 +595,7 @@ async function deliverReview(
   }
   const opened = await openRun(run, deps.sources, now, 'no packet is delivered', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no review packet may be delivered, and there is no promotion path — start a new full run instead');
   const waiting = waitingReviewSession(run, kind);
   if (waiting === null) return refuse('session', `no ${kind} session is waiting`);
   const recorded = waiting.record['context'];
@@ -704,6 +707,7 @@ export async function launchForm(runDir: string, request: LaunchFormRequest, dep
   const opened = await openRun(runDir, deps.sources, now, 'no launch form is recorded', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   const { run } = opened;
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no inventory or review launch form may be recorded, and there is no promotion path — start a new full run instead');
   const noun = role === 'inventory' ? 'inventory session' : `${kind} session`;
   const session = role === 'inventory' ? latestInventorySession(run) : latestReviewSession(run, kind);
   if (session === 0) return refuse('session', `no ${noun} has been handed over: run \`syzygy dossier session-prompt ${run} ${role === 'inventory' ? 'inventory' : `review --kind ${kind}`}\` first`);

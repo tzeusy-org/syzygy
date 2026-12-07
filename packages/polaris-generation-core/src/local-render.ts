@@ -13,6 +13,8 @@ import type { DossierDraft, DraftParagraph, EpistemicMarking } from './draft-mod
 
 /** The one named region of every page that a later render may change without retiring a rendered-design review. */
 export const REVIEW_STATUS_REGION = 'review-status';
+/** Exact banner printed on every rendered HTML page of a fast-mode run (R5 S4, syzygy-5dhm.34). */
+export const FAST_MODE_BANNER = 'Draft, not reviewed: no independent inventory, no fidelity or design review' as const;
 /** The region's opening tag, exactly as the renderer writes it. */
 export const REVIEW_STATUS_REGION_OPEN = `<aside class="review-status" data-review-status-region="${REVIEW_STATUS_REGION}" aria-label="Review status">`;
 /** The region item carrying the run's one cost line (REQ-polaris-generation-033 version 2.45): the review page's region alone shows it. */
@@ -1125,6 +1127,9 @@ export interface LocalRenderInput {
    * `passesBy` names. The ribbon renders from it alone, and only where every step's paragraph is drawn on its page. Absent for every
    * other draft, so its pages and machine view keep their bytes. */
   readonly runningExample?: { readonly title: string; readonly steps: readonly { readonly block: string; readonly page: string }[]; readonly passedBy: readonly string[] };
+  /** Fast mode (R5 S4, syzygy-5dhm.34): when true, every rendered HTML page carries `FAST_MODE_BANNER`, the tally and machine view
+   * show nothing reviewed and mark the run fast. Absent for full runs so non-fast pages and provider golden stay byte-identical. */
+  readonly fastMode?: true;
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep

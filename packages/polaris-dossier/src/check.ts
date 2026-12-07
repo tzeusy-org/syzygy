@@ -217,6 +217,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     });
   }
   const { subject, declared } = checked.record;
+  if (plan.command === 'inventory-check' && checked.record.fast === true) {
+    return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no independent inventory may be checked, and there is no promotion path — start a new full run instead');
+  }
   const pinned = subject.pinnedRevision.commit;
 
   const issued = briefIssuedAt(run, pinned, noun);

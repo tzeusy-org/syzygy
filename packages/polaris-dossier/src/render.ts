@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  backtickSpans, COST_STATUS_ID, NEWCOMER_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
+  backtickSpans, COST_STATUS_ID, FAST_MODE_BANNER, NEWCOMER_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
   type LocalBase, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalPage, type LocalPageItem, type LocalPillar, type LocalRenderInput, type LocalSegment, type WithheldNote,
   type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
@@ -154,6 +154,7 @@ export interface RenderReport {
   readonly run: string;
   readonly site: string;
   readonly draftRevision: number;
+  readonly fast?: true;
   readonly draftLayer: { readonly state: 'editorial-draft' } | { readonly state: 'unknown'; readonly reason: 'missing-declaration' | 'unconsented-source-or-provider'; readonly why: readonly string[] };
   readonly fidelityReview: { readonly counts: true; readonly packetSha256: string; readonly label: 'Observed' } | { readonly counts: false; readonly why: string };
   /** The rendered-design review, decided from the design packet of these pages; its digest is what a design verdict must name. */
@@ -426,6 +427,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   if (pagesMissing.length > 0 || appendix === undefined || !appendix.includes('class="run-disclosure"') || !files.has('machine.json')) {
     return refuse('render', `the rendered site does not carry the run disclosure: the one sentence and machine form on every page, the appendix and the machine view (${[...pagesMissing, ...(appendix === undefined ? ['appendix.html'] : [])].join(', ') || 'machine.json'})`);
   }
+  if (opened.fast === true) {
+    const missingBanner = [...files].filter(([file, html]) => file.endsWith('.html') && !(html.includes('class="fast-draft-banner"') && html.includes(FAST_MODE_BANNER))).map(([file]) => file);
+    if (missingBanner.length > 0) {
+      return refuse('render', `fast-mode rendered site is missing the required unreviewed-draft banner on page(s): ${missingBanner.join(', ')}`);
+    }
+  }
   // The code-content exemption (policy version 3) and the project-documentation exemption (version 5) admitted some bodies without the
   // active-content scan. Each holds at these pages only while they meet the renderCondition (version 7's text); where that cannot be confirmed,
   // each such body is scanned as before for these pages, and one with a finding is excluded whole here: a quoted or cited body cannot
@@ -455,6 +462,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
     run,
     site,
     draftRevision: draftRev.revision,
+    ...(opened.fast ? { fast: true as const } : {}),
     draftLayer: built.local.draftLayer.state === 'editorial-draft' ? { state: 'editorial-draft' } : built.local.draftLayer,
     fidelityReview: review.counts ? { counts: true, packetSha256: review.packetSha256, label: 'Observed' } : { counts: false, why: review.why },
     designReview: design.counts ? { counts: true, packetSha256: design.packetSha256, label: 'Observed' } : { counts: false, packetSha256: reviewed.sha256, why: design.why },
@@ -1495,13 +1503,26 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       sourceIds: [],
     }]),
   ] : [{ id: 'review/fidelity/none', marking: 'unknown', unknownReason: 'missing-evidence', title: 'Fidelity review', text: `No fidelity review counts for this draft: ${review.why}.`, details: [], sourceIds: [] }];
+  const fastMode = opened.fast === true;
   const reviewPage: LocalPage = {
     path: 'review.html', title: 'Review',
     intro: 'The fidelity review of record. Only the packet Syzygy rebuilt, its digest and that the verdict names it are Observed; everything the verdict says is the review session\'s, Inferred. That the session read the packet unaltered, or had nothing else, is not observable.',
-    report: { answer: review.counts ? 'The counted fidelity reviewer gives the verdict and records any findings.' : `Fidelity remains Unknown because no verdict counts at this render (${review.why}).`, counts: [
-      { label: 'Fidelity verdict', value: review.counts ? (review.verdict.readiness === 'ready' ? 'Ready (Inferred)' : 'Not ready (Inferred)') : 'Unknown' },
-      { label: 'Recorded findings', value: review.counts ? review.verdict.findingCount : 'Unknown' },
-    ] },
+    report: {
+      answer: fastMode
+        ? 'Fast draft, not reviewed: no independent inventory, no fidelity review and no rendered-design review ran for this run; nothing is reviewed.'
+        : review.counts ? 'The counted fidelity reviewer gives the verdict and records any findings.' : `Fidelity remains Unknown because no verdict counts at this render (${review.why}).`,
+      counts: fastMode
+        ? [
+          { label: 'Reviewed', value: '0 (fast draft, not reviewed)' },
+          { label: 'Independent inventory', value: 'Not run (fast mode)' },
+          { label: 'Fidelity review', value: 'Not run (fast mode)' },
+          { label: 'Rendered-design review', value: 'Not run (fast mode)' },
+        ]
+        : [
+          { label: 'Fidelity verdict', value: review.counts ? (review.verdict.readiness === 'ready' ? 'Ready (Inferred)' : 'Not ready (Inferred)') : 'Unknown' },
+          { label: 'Recorded findings', value: review.counts ? review.verdict.findingCount : 'Unknown' },
+        ],
+    },
     groups: [
       { id: 'review-fidelity', heading: 'Fidelity review', note: 'Rebuilt and bound at this render.', empty: 'None.', items: reviewItems },
       // This page is part of what the design review reviews, so it never states that review's status: only the region does.
@@ -1575,6 +1596,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     sources,
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
+      ...(opened.fast ? { fastMode: true as const } : {}),
       ...(pillars === undefined ? {} : { pillars }),
       ...(subsystemCards === undefined ? {} : { subsystemCards }),
       sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
@@ -1717,6 +1739,7 @@ function disclosureItems(inputs: {
   const commands = executionList.map((entry) => clean(text(entry['command']) ?? ''));
   const items: LocalDisclosureItem[] = [
     { id: 'mode', text: 'Authoring mode: operator-agent. The operator\'s own agent session read the clone and wrote the draft; Syzygy pinned the revision, checked the draft and rendered these pages.', label: null },
+    ...(opened.fast ? [{ id: 'fast-mode', text: `${FAST_MODE_BANNER}. Fast mode runs author, deterministic layers and check only; the run record is marked fast, close refuses to record it as reviewed, and there is no promotion path — replace with a full run for reviewed delivery.`, label: 'Inferred' as const }] : []),
     { id: 'agent', text: `Agent tool ${declared.agentTool} ${declared.agentToolVersion}, provider ${declared.agentProvider}, model ${declared.model}${declared.modelVersion === null ? ' (version not shown by the agent tool)' : ` ${declared.modelVersion}`}, as the operator declared them; no provider-reported model version exists in this mode.`, label: 'Inferred' },
     { id: 'declared-content-classes', text: `Eligible content classes: ${subject.contentClasses.join(', ')}; declarations, not an account of what the agent transmitted.`, label: 'Inferred' },
     { id: 'source-screening-boundary', text: SOURCE_SCREENING_BOUNDARY, label: null },

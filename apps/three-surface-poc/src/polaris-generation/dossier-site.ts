@@ -2,7 +2,7 @@ import { DESIGN_TOKENS_CSS } from '../design-tokens.js';
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
-  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
+  CONTAINMENT_KIND, DOSSIER_FORMAT, FAST_MODE_BANNER, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
@@ -24,7 +24,7 @@ import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dos
 import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { SUBSYSTEMS_PAGE, subsystemsMachine, subsystemsPage } from './dossier-subsystems.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
-import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { FAST_MODE_BANNER_CSS, LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
@@ -342,6 +342,8 @@ interface PageChrome {
   readonly mainAttributes: string;
   readonly region: (path: string) => string;
   readonly pageTurn: (path: string) => string;
+  /** Emitted only on fast-mode renders (R5 S4): absent on full runs and provider mode. */
+  readonly fastBanner?: string;
 }
 
 interface DossierNavLink { readonly path: string; readonly title: string }
@@ -408,8 +410,8 @@ function page(title: string, path: string, nav: string, main: string, chrome?: P
   const turn = chrome?.pageTurn(path) ?? '';
   const column = turn === '' ? `${content}${printNotes}` : `<div class="reading-column">${content}${turn}${printNotes}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${DRAFT_PREVIEW_CSP_META}<title>${escape(title)}</title><style>${DESIGN_TOKENS_CSS}
-${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}
-</style></head><body><a class="skip" href="#content">Skip to content</a><div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
+${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}${chrome?.fastBanner === undefined ? '' : FAST_MODE_BANNER_CSS}
+</style></head><body><a class="skip" href="#content">Skip to content</a>${chrome?.fastBanner ?? ''}<div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
 }
 
 export interface DossierStop { readonly reason: string; readonly shown: string; readonly lastStage: string | null }
@@ -1652,14 +1654,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const unknownClaims = local === undefined || withheld ? 0
     : [...local.blocks.values()].filter(b => b.marking === 'unknown').length + diagramUnknowns.length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
+  const fastMode = local?.fastMode === true;
   const runSentence = local === undefined ? '' : withheld
     ? 'The draft layer of this dossier is Unknown, so none of the agent\'s draft is shown; no human review is recorded.'
-    : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
+    : fastMode
+      ? `This is a fast draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; nothing reviewed (0 independent inventory, 0 fidelity review, 0 rendered-design review).${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`
+      : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
   const runIdentifiers = reportIdentifiers(escape);
   const reportRunSentence = hasAccountReport ? runIdentifiers.text(runSentence) : runSentence;
   const reportRunRecords = runIdentifiers.details();
   const chrome: PageChrome | undefined = local === undefined ? undefined : {
-    notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
+    notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : fastMode ? 'Operator-agent fast draft — not reviewed or adopted; no promotion path' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
+    ...(fastMode ? { fastBanner: `<div class="fast-draft-banner" role="note" data-fast-mode="true">${escape(FAST_MODE_BANNER)}</div>` } : {}),
     // Dossier spec v1.5: one sentence of human text and a link to the appendix, which holds the disclosure in human form; the machine form
     // stays whole on every page, as these attributes read with the machine view.
     disclosure: (path: string) => {
@@ -1671,7 +1677,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     },
     mainAttributes: `${local.draftLayer.state === 'editorial-draft'
       ? ` data-draft-state="editorial-draft" data-inference-model="${escape(local.draftLayer.inferenceProvenance.modelIdentity)}" data-inference-model-version="${escape(local.draftLayer.inferenceProvenance.modelVersion ?? 'not shown by the agent tool')}"`
-      : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"`,
+      : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"${fastMode ? ' data-fast-mode="true"' : ''}`,
     region: regionMarkup(local.reviewStatus, escape, hasAccountReport),
     pageTurn,
   };
@@ -2206,11 +2212,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (local !== undefined) {
     const counts = local.counts;
     const draftCount = (value: number): number | string => reportDraftUnavailable ? 'Unknown' : value;
-    const countRows: [string, string][] = counts === undefined ? [] : [
-      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`],
-      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`],
-      ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`],
-      ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`],
+    const countRows: [string, string][] = [
+      ...(counts === undefined ? [] : [
+        ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`] as [string, string],
+        ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`] as [string, string],
+        ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`] as [string, string],
+        ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`] as [string, string],
+      ]),
+      ...(fastMode ? [['reviews-completed', 'Reviews completed: 0 (nothing reviewed — fast draft: no independent inventory, no fidelity or design review).'] as [string, string]] : []),
     ];
     const questions = hero === undefined ? openQuestionClaims(APPENDIX) : !withheld && draft.unresolved.length > 0
       ? `<p><a href="${href(APPENDIX, from, 'open-questions')}">Read the open questions in the overview.</a></p>` : '';
@@ -2218,6 +2227,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const knownClaims = draftCount(unknownClaims);
     const lead = hasAccountReport ? reportLead('The run disclosure, the argument’s evidence counts and its open questions.', [
       { label: 'Open questions', value: knownQuestions }, { label: 'Unknown claims', value: knownClaims },
+      ...(fastMode ? [{ label: 'Reviewed', value: '0 (fast draft, not reviewed)' }] : []),
     ], escape) : '';
     add(APPENDIX, 1, 'Appendix', `<section id="appendix"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Appendix</h1>${lead}<p>${escape(reportRunSentence)}</p>`
       + `<section id="appendix-disclosure" class="run-disclosure" aria-label="${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}"><h2>${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}</h2>${disclosureList(local.disclosure, escape, hasAccountReport)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
@@ -2281,6 +2291,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     files.set(LOCAL_MACHINE_VIEW, `${JSON.stringify({
       format: 'polaris-dossier-local-machine-view/1',
       title,
+      ...(fastMode ? {
+        fastMode: true,
+        fastBanner: FAST_MODE_BANNER,
+        reviewTally: {
+          reviewed: false,
+          inventory: 0,
+          fidelity: 0,
+          design: 0,
+          newcomer: 0,
+          status: 'not-reviewed',
+        },
+      } : {}),
       draftLayer: local.draftLayer,
       ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
       ...(flamegraphView === undefined ? {} : { profileFlamegraphs: flamegraphView }),

@@ -97,7 +97,7 @@ function matchesBriefSchema(run: string, fields: Record<string, unknown>, pin: s
 const BRIEF_RECORD_LIMITS = Object.freeze({ maxBytes: 262_144, maxNodes: 4096, maxDepth: 8 });
 
 /** The agent tool and provider the brief record states, once the run is briefed (R-POLARIS-DOSSIER-S3-GATES-2 finding 6). */
-function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly quantitativeBrief?: true; readonly subsystemBrief?: true; readonly derivedRowBrief?: true; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
+function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly fast?: true; readonly quantitativeBrief?: true; readonly subsystemBrief?: true; readonly derivedRowBrief?: true; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
   let text: string;
   try {
     // The reader rule under 262,144 bytes (syzygy-3efd.76).
@@ -119,6 +119,10 @@ function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state
   const sourceBinding = (record as Record<string, unknown>)['sourceBindingSha256'];
   if (typeof sourceBinding !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceBinding)) return { state: 'invalid', why: 'it states no declared-source binding' };
   const fields = record as Record<string, unknown>;
+  if (Object.hasOwn(fields, 'fast') && fields['fast'] !== true) {
+    return { state: 'invalid', why: 'its fast mode flag is invalid' };
+  }
+  const fast = fields['fast'] === true ? { fast: true as const } : {};
   if (!matchesBriefSchema(run, fields, commit, maxQuestions)) {
     return { state: 'invalid', why: 'its bound draft schema version, digest or file differs' };
   }
@@ -127,14 +131,14 @@ function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state
     if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
       return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
     }
-    return { state: 'ok', tool, provider, commit, sourceBinding };
+    return { state: 'ok', tool, provider, commit, sourceBinding, ...fast };
   }
   const questionFile = readQuestionFileBinding(fields['questionFile']);
   const poleLimit = fields['effectivePoleLimit'];
   if (typeof questionFile === 'string' || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING) || typeof poleLimit !== 'number' || !Number.isSafeInteger(poleLimit) || poleLimit < 1) {
     return { state: 'invalid', why: 'it cannot establish the recorded question file and effective Pole limit' };
   }
-  return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit },
+  return { state: 'ok', tool, provider, commit, sourceBinding, ...fast, pillarBinding: { questionFile, poleLimit },
     ...(version === QUANTITATIVE_BRIEF_VERSION || version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION || version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}),
     ...(version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION || version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { subsystemBrief: true as const } : {}),
     ...(version === DERIVED_ROW_CITATION_BRIEF_VERSION ? { derivedRowBrief: true as const } : {}) };
@@ -197,6 +201,9 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
       : sameQuestionFile(read.record.questionFile, binding.questionFile)
         && poleLimitOf(declared, read.record.defaultPoleLimit) === binding.poleLimit;
     if (!matches) refusals.push({ code: 'declared-changed', reason: 'the run question file or effective Pole limit differs from the bound brief' });
+    if ((read.record.fast === true) !== (briefed.fast === true)) {
+      refusals.push({ code: 'declared-changed', reason: 'the run fast mode differs from the bound brief; a fast run cannot be promoted to a full run, start a new run instead' });
+    }
   }
   if (refusals.length > 0) return refuse();
   let paths: readonly string[];

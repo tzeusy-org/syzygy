@@ -269,6 +269,7 @@ export interface BriefInput {
   readonly readerStandards?: ComposedStandards;
   readonly historical?: boolean;
   readonly effectivePoleLimit?: number;
+  readonly fast?: boolean;
 }
 
 /** The sentence before the reader standards that names what the heading's digest is of: the skill's reference file for version 1's
@@ -299,6 +300,7 @@ export function renderBrief(input: BriefInput): string {
     `- Pinned revision: \`${commit}\` (${input.revisionLabel ?? 'pinned commit'})`,
     ...(input.copy === null ? [`- Clone: \`${subject.clone.path}\`, declared at init (Inferred); use this exact read location`] : briefCopyLines(input.copy)),
     `- Draft schema: \`${schemaVersion}\`, in \`${RUN_LAYOUT.draftSchema}\` beside this brief (sha256 \`${input.schemaSha256}\`)`,
+    ...(input.fast === true ? ['- Run mode: fast (unreviewed draft: author, deterministic layers and check only; no independent inventory, no fidelity or design review, and no promotion path to a reviewed run)'] : []),
     `- Issued: ${isoOf(input.issuedAt)}, on Syzygy's clock`,
     '',
     `Write one dossier of this repository at the pinned revision. Your draft names that revision in \`pinnedRevision\` and the schema version in \`schemaVersion\`; a draft naming another revision is refused. Write it to \`${RUN_LAYOUT.drafts}/next.json\` in the run directory and run \`syzygy dossier check <run>\`; repair every finding and check again. Write nothing else of Syzygy's: Syzygy re-checks everything it relies on.`,
@@ -606,7 +608,8 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
   const standards = composeReaderStandards(selection.packs);
   const schemaText = `${JSON.stringify(draftSchemaDocument({ pinnedRevision: subject.pinnedRevision.commit, maxQuestions: declared.maxQuestions }, schemaVersion), null, 2)}\n`;
   const schemaSha256 = sha256(schemaText);
-  const briefText = renderBrief({ runId, subject, declared, issuedAt, schemaSha256, executionRule, revisionLabel: checked.revision.label, copy: copy.copy, readerStandards: standards, historical, effectivePoleLimit });
+  const fast = checked.record.fast === true;
+  const briefText = renderBrief({ runId, subject, declared, issuedAt, schemaSha256, executionRule, revisionLabel: checked.revision.label, copy: copy.copy, readerStandards: standards, historical, effectivePoleLimit, ...(fast ? { fast: true } : {}) });
   const deadlineEnds = issuedAt + declared.deadline.seconds * 1000;
   const record = {
     format: BRIEF_RECORD_FORMAT,
@@ -614,6 +617,7 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
     reviewReportLayout: COMBINED_REVIEW_REPORT_LAYOUT,
     role: 'authoring',
     runId,
+    ...(fast ? { fast: true as const } : {}),
     pinnedRevision: subject.pinnedRevision.commit,
     sourceBindingSha256: sourceBindingSha256(subject),
     schemaVersion,
