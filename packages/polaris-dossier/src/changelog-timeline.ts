@@ -1,6 +1,6 @@
 import { unconsentedClass } from './class-gate.js';
 import { shownPath } from './census.js';
-import { changelogFormOf, recognizeChangelog, type ChangelogForm } from './changelog-recognize.js';
+import { changelogFormOf, recognizeChangelog, recognizeChangelogRationales, type ChangelogForm, type RawRationaleLine } from './changelog-recognize.js';
 import { secretOrUnder, vendoredOrGeneratedPath } from './derive.js';
 import { CHANGELOG_HEADING } from './derive-rules.js';
 import { BLOB_MODES, GitObjectReadRefusal, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
@@ -25,6 +25,8 @@ export const CHANGELOG_TIMELINE_FORMAT = 'polaris-dossier-changelog-timeline/1';
 export const CHANGELOG_READ_LIMIT = 200;
 /** How many entries the member lists, across every timeline. */
 export const CHANGELOG_LISTED = 2_000;
+/** How many dated rationale cards the member lists, across every timeline (version 2.110, syzygy-5dhm.48). */
+export const CHANGELOG_RATIONALE_LISTED = 200;
 
 export type ChangelogUnknownReason =
   | 'path-not-citable' | 'symbolic-link' | 'denied-path' | 'unknown-extraction-class' | 'class-not-consented' | 'over-read-limit'
@@ -76,6 +78,17 @@ export interface ChangelogTimelineFile {
   /** Version headings of this file the value checks refused, so in no timeline. */
   readonly valuesLeftOut: number;
 }
+export interface ChangelogRationaleCard {
+  readonly id: string;
+  readonly releaseId: string;
+  readonly version: string;
+  readonly date: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
 export type ChangelogTimeline =
   | {
       readonly format: typeof CHANGELOG_TIMELINE_FORMAT;
@@ -83,6 +96,8 @@ export type ChangelogTimeline =
       readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
       readonly recognizer: ChangelogRecognizer;
       readonly timelines: readonly ChangelogTimelineFile[];
+      readonly rationaleCards?: readonly ChangelogRationaleCard[];
+      readonly rationaleCardsNotListed?: number;
     }
   | { readonly format: typeof CHANGELOG_TIMELINE_FORMAT; readonly state: 'unknown'; readonly why: string };
 
@@ -91,11 +106,11 @@ const CONTROL = /[\u0000-\u001f\u007f]/u;
 const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 type Kept = Omit<ChangelogEntry, 'id' | 'epistemic'>;
-interface Outcome { readonly entry: ChangelogFileEntry; readonly read: boolean; readonly blob: string | null; readonly kept: readonly Kept[] }
+interface Outcome { readonly entry: ChangelogFileEntry; readonly read: boolean; readonly blob: string | null; readonly kept: readonly Kept[]; readonly rationales: readonly RawRationaleLine[] }
 
 const unknownFile = (path: string, form: ChangelogForm, reason: ChangelogUnknownReason, read: boolean): Outcome => ({
   entry: { path: reason === 'path-not-citable' ? shownPath(path) : path, form, epistemic: 'unknown', unknownReason: reason, entries: null, valuesLeftOut: null },
-  read, blob: null, kept: [],
+  read, blob: null, kept: [], rationales: [],
 });
 
 export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<ChangelogTimeline> {
@@ -135,12 +150,19 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
 
   // One timeline per file with an entry, in path order; the first CHANGELOG_LISTED entries in that order are listed, the rest counted.
   let budget = CHANGELOG_LISTED, next = 1;
+  const allRationales: Omit<ChangelogRationaleCard, 'id'>[] = [];
   const timelines: ChangelogTimelineFile[] = outcomes
     .filter((o) => o.kept.length > 0)
     .sort((a, b) => byCodeUnit(a.entry.path, b.entry.path))
     .map((o) => {
       const listed = o.kept.slice(0, budget).map((k): ChangelogEntry => ({ id: `_release-${next++}`, ...k, epistemic: 'observed' }));
       budget -= listed.length;
+      const releaseIdByLine = new Map(listed.map((e) => [e.line, e.id]));
+      for (const r of o.rationales) {
+        const releaseId = releaseIdByLine.get(r.headingLine);
+        if (releaseId === undefined) continue;
+        allRationales.push({ releaseId, version: r.version, date: r.date, path: o.entry.path, line: r.line, blob: o.blob!, quote: r.quote, epistemic: 'observed' });
+      }
       const dates = o.kept.flatMap((k) => (k.date === null ? [] : [k.date])).sort(byCodeUnit);
       return {
         path: o.entry.path, form: o.entry.form, blob: o.blob!, entries: o.kept.length, dated: dates.length,
@@ -148,6 +170,8 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
         valuesLeftOut: o.entry.valuesLeftOut ?? 0,
       };
     });
+  const rationaleCards: ChangelogRationaleCard[] = allRationales.slice(0, CHANGELOG_RATIONALE_LISTED).map((r, i) => ({ id: `_rationale-${i + 1}`, ...r }));
+  const rationaleCardsNotListed = allRationales.length - rationaleCards.length;
   return {
     format: CHANGELOG_TIMELINE_FORMAT, state: 'derived',
     screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
@@ -157,6 +181,8 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
       files: files.slice(0, CHANGELOG_READ_LIMIT), filesNotListed: Math.max(0, files.length - CHANGELOG_READ_LIMIT),
     },
     timelines,
+    ...(rationaleCards.length === 0 ? {} : { rationaleCards }),
+    ...(rationaleCardsNotListed === 0 ? {} : { rationaleCardsNotListed }),
   };
 }
 
@@ -185,7 +211,12 @@ async function readOne({ path, id }: Pick<TreeEntry, 'path' | 'id'>, form: Chang
     if (refusedValue(raw.quote)) leftOut++;
     else kept.push({ version: raw.version, writtenDate: raw.writtenDate, date: raw.date, line: raw.line, quote: raw.quote });
   }
-  return { entry: { path, form, epistemic: 'observed', unknownReason: null, entries: kept.length, valuesLeftOut: leftOut }, read: true, blob: blob.id, kept };
+  const rationales: RawRationaleLine[] = [];
+  for (const raw of recognizeChangelogRationales(text, form)) {
+    if (refusedValue(raw.quote)) leftOut++;
+    else rationales.push(raw);
+  }
+  return { entry: { path, form, epistemic: 'observed', unknownReason: null, entries: kept.length, valuesLeftOut: leftOut }, read: true, blob: blob.id, kept, rationales };
 }
 
 /** The member when the pinned tree cannot be listed: Unknown, with the reader's refusal reason, and no file or entry. */

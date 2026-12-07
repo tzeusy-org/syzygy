@@ -27,6 +27,8 @@ export const QUANTITATIVE_BRIEF_VERSION = 'polaris-dossier-brief-v38';
 export const SUBSYSTEM_BRIEF_VERSION = 'polaris-dossier-brief-v39';
 /** Brief v40 (REQ-polaris-generation-034 version 2.104, syzygy-5dhm.36): brief v39 issuing draft schema v31, with house style v1 and readability v7. */
 export const HOUSE_STYLE_BRIEF_VERSION = 'polaris-dossier-brief-v40';
+/** Brief v41 (REQ-polaris-generation-034 version 2.110, syzygy-5dhm.48): brief v40 issuing draft schema v31, with the derived-row citation paragraph. */
+export const DERIVED_ROW_CITATION_BRIEF_VERSION = 'polaris-dossier-brief-v41';
 
 /** Version 2 changes the operator's public brief questions. The provider and evaluator keep version 1's inputs. */
 export const PILLAR_QUESTION_FILE: QuestionFile = deepFreeze({

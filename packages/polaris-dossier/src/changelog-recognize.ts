@@ -129,3 +129,62 @@ export function recognizeChangelog(text: string, form: ChangelogForm): RawEntry[
   }
   return entries;
 }
+
+/** Rule `changelog-rationale` v1 (REQ-polaris-generation-034 version 2.110, syzygy-5dhm.48): explicit reason prefix or causal cue on a
+ * body line under a dated version heading. */
+export const RATIONALE_PREFIX = /^(?:Why|Rationale|Reason|Motivation)\s*:\s*\S/iu;
+export const RATIONALE_CUE = /\b(?:because|so that|in order to|due to|to prevent|to avoid|rationale:|reason:)\b/iu;
+
+export interface RawRationaleLine {
+  /** 1-based line number of the parent dated version heading in the file. */
+  readonly headingLine: number;
+  readonly version: string;
+  readonly date: string;
+  /** 1-based line number of the rationale line in the file. */
+  readonly line: number;
+  readonly quote: string;
+}
+
+/** Extract dated rationale lines under dated version headings (rule `changelog-rationale` v1). Skips Markdown fenced code blocks,
+ * setext/rST underline lines, and undated headings. Pure. */
+export function recognizeChangelogRationales(text: string, form: ChangelogForm): RawRationaleLine[] {
+  const lines = linesOf(text);
+  const headings = form === 'markdown' ? markdownHeadings(lines) : form === 'rst' ? rstHeadings(lines) : textHeadings(lines);
+  const versionHeadings: { readonly index: number; readonly version: string; readonly date: string | null; readonly underline: boolean }[] = [];
+  for (const [index, heading] of headings) {
+    const m = VERSION_HEADING.exec(heading.trim());
+    if (m === null) continue;
+    const writtenDate = m[2] ?? null;
+    const date = writtenDate === null ? null : calendarDate(writtenDate);
+    const next = lines[index + 1];
+    const underline = (form === 'markdown' && next !== undefined && SETEXT_UNDERLINE.test(next) && !ATX.test(lines[index]!))
+      || (form === 'rst' && next !== undefined && RST_UNDERLINE.test(next));
+    versionHeadings.push({ index, version: m[1]!, date, underline });
+  }
+  const out: RawRationaleLine[] = [];
+  for (let h = 0; h < versionHeadings.length; h++) {
+    const current = versionHeadings[h]!;
+    if (current.date === null) continue;
+    const start = current.index + (current.underline ? 2 : 1);
+    const end = h + 1 < versionHeadings.length ? versionHeadings[h + 1]!.index : lines.length;
+    let fence: { readonly char: string; readonly length: number } | null = null;
+    for (let i = start; i < end; i++) {
+      const rawLine = lines[i]!;
+      if (form === 'markdown') {
+        if (fence !== null) {
+          const close = /^ {0,3}(`+|~+)[ \t]*$/u.exec(rawLine);
+          if (close !== null && close[1]![0] === fence.char && close[1]!.length >= fence.length) fence = null;
+          continue;
+        }
+        const open = FENCE_OPEN.exec(rawLine);
+        if (open !== null && !(open[1]![0] === '`' && open[2]!.includes('`'))) { fence = { char: open[1]![0]!, length: open[1]!.length }; continue; }
+      }
+      const trimmed = rawLine.replace(/^[ \t]+|[ \t]+$/gu, '').replace(/^[-*+][ \t]+/u, '').replace(/^[ \t]+/u, '');
+      if (trimmed.length === 0) continue;
+      if (RATIONALE_PREFIX.test(trimmed) || RATIONALE_CUE.test(trimmed)) {
+        out.push({ headingLine: current.index + 1, version: current.version, date: current.date, line: i + 1, quote: trimmed });
+      }
+    }
+  }
+  return out;
+}

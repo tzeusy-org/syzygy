@@ -158,4 +158,55 @@ describe('changelogTimeline: changelog-heading v1 under declared-source policy 2
   it('is Unknown with the reader refusal when the tree cannot be listed', () => {
     expect(changelogTimelineUnknown('corrupt-object')).toEqual({ format: 'polaris-dossier-changelog-timeline/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' });
   });
+
+  it('extracts dated rationale cards under dated version headings, skips undated/fenced lines, and withholds secret-matching lines fail-closed (version 2.110)', async () => {
+    const changelog = [
+      '# Changelog',
+      '',
+      '## [2.1.0] - 2026-04-12',
+      '- Why: switched to bounded queues to prevent memory exhaustion',
+      '- Added retry jitter because synchronized retries caused thundering herds',
+      '- Plain feature line with no reason',
+      '```md',
+      'Why: inside a fenced code block so never extracted',
+      '```',
+      '',
+      '## [2.0.0]',
+      '- Why: undated heading never produces a dated rationale card',
+      '',
+      '## [1.9.0] - 2025-11-01',
+      '- Rationale: dropped legacy parser due to quadratic backtracking',
+    ].join('\n');
+    const f = fixture({ 'CHANGELOG.md': changelog }, ['CHANGELOG.md']);
+    const m = derived(await derive(f));
+    expect(m.rationaleCards).toEqual([
+      {
+        id: '_rationale-1', releaseId: '_release-1', version: '2.1.0', date: '2026-04-12',
+        path: 'CHANGELOG.md', line: 4, blob: idOf('CHANGELOG.md'),
+        quote: 'Why: switched to bounded queues to prevent memory exhaustion', epistemic: 'observed',
+      },
+      {
+        id: '_rationale-2', releaseId: '_release-1', version: '2.1.0', date: '2026-04-12',
+        path: 'CHANGELOG.md', line: 5, blob: idOf('CHANGELOG.md'),
+        quote: 'Added retry jitter because synchronized retries caused thundering herds', epistemic: 'observed',
+      },
+      {
+        id: '_rationale-3', releaseId: '_release-3', version: '1.9.0', date: '2025-11-01',
+        path: 'CHANGELOG.md', line: 15, blob: idOf('CHANGELOG.md'),
+        quote: 'Rationale: dropped legacy parser due to quadratic backtracking', epistemic: 'observed',
+      },
+    ]);
+
+    // Secret-matching rationale line is withheld fail-closed and counted in valuesLeftOut.
+    const quoteMatching: DossierScreen = {
+      ...V2,
+      screenTargetBody: () => ({ kind: 'admitted' }),
+      screenBody: (value: string) => (value.includes('SECRET_VAL') ? 'secret-detector-match' : V2.screenBody(value)),
+    };
+    const fSec = fixture({ 'CHANGELOG.md': '## [1.0.0] - 2025-01-01\n- Why: leaked SECRET_VAL here\n- Why: safe reason\n' }, ['CHANGELOG.md']);
+    const mSec = derived(await deriveChangelogTimeline({ entries: fSec.entries, screen: quoteMatching, consented: CONSENTED, read: fSec.read }));
+    expect(mSec.rationaleCards?.map(c => c.quote)).toEqual(['Why: safe reason']);
+    expect(mSec.recognizer.valuesLeftOut).toBe(1);
+    expect(JSON.stringify(mSec)).not.toContain('SECRET_VAL');
+  });
 });

@@ -120,6 +120,31 @@ describe('the release timeline reference page (version 2.61)', () => {
     expect(page).toContain(`<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Which versions the changelog files at revision ${REV} name is Unknown at this render: the pinned tree could not be listed.</p>`);
   });
 
+  it('renders dated How it got here rationale cards when rationaleCards are present, escapes HTML, and emits no script (version 2.110)', () => {
+    if (MEMBER.state !== 'derived') throw new Error('fixture');
+    const withRationales = {
+      ...MEMBER,
+      rationaleCards: [
+        {
+          id: '_rationale-1', releaseId: '_release-1', version: '2.0.0', date: '2024-03-01',
+          path: 'CHANGELOG.md', line: 6, blob: 'b'.repeat(40),
+          quote: 'Why: replaced <legacy> & old queue to prevent OOM', epistemic: 'observed' as const,
+        },
+      ],
+    };
+    const page = site(withRationales).get(PAGE)!;
+    expect(page).toContain('<section id="how-it-got-here" class="rationale-cards" aria-label="How it got here" data-rationale-rule="changelog-rationale" data-rationale-rule-version="1">');
+    expect(page).toContain('data-rationale-id="_rationale-1"');
+    expect(page).toContain('data-rationale-date="2024-03-01"');
+    expect(page).toContain('<time datetime="2024-03-01">2024-03-01</time>');
+    expect(page).toContain('Why: replaced &lt;legacy&gt; &amp; old queue to prevent OOM');
+    expect(page).toContain('<code>CHANGELOG.md:6</code>');
+    expect(page).toContain('rule changelog-rationale version 1');
+    expect(page).not.toContain('<script');
+    // Without rationaleCards, #how-it-got-here is omitted.
+    expect(site(MEMBER).get(PAGE)!).not.toContain('id="how-it-got-here"');
+  });
+
   it('refuses a file reason this version does not name', () => {
     if (MEMBER.state !== 'derived') throw new Error('fixture');
     const odd = { ...MEMBER, recognizer: { ...MEMBER.recognizer, files: [{ ...MEMBER.recognizer.files[2]!, unknownReason: 'unparsed' }] } };

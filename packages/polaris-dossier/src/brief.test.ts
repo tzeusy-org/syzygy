@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DOSSIER_GUIDANCE, DOSSIER_GUIDANCE_VERSION, issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, renderBrief, VOICE_RULES } from './brief.js';
+import { DERIVED_ROW_CITATION_PARAGRAPH, DOSSIER_GUIDANCE, DOSSIER_GUIDANCE_VERSION, issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, renderBrief, SUBSYSTEM_PARAGRAPH, VOICE_RULES } from './brief.js';
 import { HOUSE_STYLE, renderHouseStyle } from './house-style.js';
 import { runDossierCli } from './cli.js';
 import { readSec3 } from './doctrine-quote.js';
@@ -125,7 +125,7 @@ describe('brief: issued', () => {
     const run = runDirectory();
     expect((await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW })).ok).toBe(true);
     const brief = read(run, 'brief.md');
-    expect(brief.endsWith(`\n\n${paragraph}\n`)).toBe(true);
+    expect(brief.endsWith(`\n\n${paragraph}\n\n${DERIVED_ROW_CITATION_PARAGRAPH}\n`)).toBe(true);
     expect(brief.split(paragraph)).toHaveLength(2);
     expect(paragraph).not.toMatch(/subsystem-\d|libs\/|package\.json/u);
   });
@@ -133,7 +133,7 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v40', schemaVersion: 'polaris-dossier-local-draft-v31',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v41', schemaVersion: 'polaris-dossier-local-draft-v31',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
@@ -165,7 +165,7 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v40', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v41', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
       schemaVersion: 'polaris-dossier-local-draft-v31', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       effectivePoleLimit: 6, questionFile: { format: 'polaris-question-file/1', version: 2, sha256: '6a972d1150030b58102857a9f651f6b30811b4ac61645854fe597b151db4c944' },
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
@@ -418,8 +418,17 @@ describe('brief: issued', () => {
   it('teaches house style by twelve pairs in brief v40, drops the replaced rules, and is shorter than brief v39 for the same run (version 2.104, syzygy-5dhm.36)', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
-    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v40', schemaVersion: 'polaris-dossier-local-draft-v31' } });
+    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v41', schemaVersion: 'polaris-dossier-local-draft-v31' } });
     const brief = read(run, 'brief.md');
+    expect(brief).toContain(`\n\n${SUBSYSTEM_PARAGRAPH}\n\n${DERIVED_ROW_CITATION_PARAGRAPH}\n`);
+    const citationSchema = JSON.parse(read(run, 'draft.schema.json')).$defs.citation;
+    expect(citationSchema.properties.derivedRow).toEqual({
+      type: 'string',
+      pattern: '^_(?:test-name|marker|release|rationale)-[1-9][0-9]*$',
+      minLength: 1,
+      maxLength: 64,
+    });
+    expect(citationSchema.required).not.toContain('derivedRow');
     const houseStyleBlock = renderHouseStyle(HOUSE_STYLE);
     expect(brief).toContain(`\n\n${houseStyleBlock}\n\n## Labelling rules\n`);
     expect(brief.indexOf('## The understanding record')).toBeLessThan(brief.indexOf('## House style (`polaris-dossier-house-style-v1`)'));
@@ -439,17 +448,20 @@ describe('brief: issued', () => {
     expect(brief).not.toContain('## Readability (`polaris-dossier-readability-v6`)');
     expect(READABILITY_GUIDANCE.split('\n').map((line) => line.slice(0, 3))).toEqual(['1. ', '2. ', '3. ', '4. ']);
     expect(brief).toContain('steps, a diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)');
-    // Exact brief v39 for the same run: reverse only the four v40 changes and compare word counts directly.
+    // Exact brief v40 and v39 for the same run: reverse only the v41 and v40 changes and compare word counts directly.
     const voiceSection = ['## Voice', '', voiceIntro, '', VOICE_RULES].join('\n');
-    const v39 = brief
+    const v40 = brief
+      .replace('- Brief version: `polaris-dossier-brief-v41`', '- Brief version: `polaris-dossier-brief-v40`')
+      .replace(`\n\n${DERIVED_ROW_CITATION_PARAGRAPH}`, '');
+    const v39 = v40
       .replace('- Brief version: `polaris-dossier-brief-v40`', '- Brief version: `polaris-dossier-brief-v39`')
       .replace('Where the brief, its readability guidance and house style,', 'Where the brief, its readability and voice rules,')
       .replace(houseStyleBlock, voiceSection)
       .replace('## Readability (`polaris-dossier-readability-v7`)', '## Readability (`polaris-dossier-readability-v6`)')
       .replace(READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6);
     const words = (text: string): number => text.split(/\s+/u).filter((word) => word !== '').length;
-    expect(words(brief)).toBeLessThan(words(v39));
-    expect(words(v39) - words(brief)).toBe(31);
+    expect(words(v40)).toBeLessThan(words(v39));
+    expect(words(v39) - words(v40)).toBe(31);
   });
 
   // syzygy-bpyt.8.1: the guidance is the brief's own text, no longer cut from the provider pipeline's author prompt at load. These are

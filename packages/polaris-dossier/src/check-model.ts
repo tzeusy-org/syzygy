@@ -94,6 +94,8 @@ export type CheckFindingKind =
   | 'pillar-section-duplicate' | 'pillar-section' | 'pillar-section-route'
   // Version 2.102 (schema v31): the subsystem coverage rule.
   | 'subsystem-unknown' | 'subsystem-duplicate' | 'subsystem-uncovered' | 'subsystem-card-scope' | 'subsystem-deferral-order'
+  // Version 2.110 (brief v41): a citation naming a derived row that is missing, Unknown, or disagrees on path/line.
+  | 'derived-row-citation'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
 

@@ -3655,7 +3655,7 @@ describe('the operator pillar map (v28)', () => {
     expect(record.subsystemPartition).toEqual(WHOLE);
     expect(record.subsystemCoverage).toEqual({ subsystems: 1, carded: 0, deferred: 1, uncovered: 0 });
     expect((checked.report as Doc).subsystemPartition).toEqual(WHOLE);
-    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v40');
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v41');
     expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).not.toContain('subsystem-1');
 
     const rendered = await renderedPillars(await prepared(v31(DEFERRED), false));

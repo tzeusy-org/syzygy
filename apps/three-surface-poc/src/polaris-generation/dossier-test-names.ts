@@ -67,7 +67,7 @@ function unknownReasonCounts(member: Extract<LocalTestNames, { state: 'derived' 
 
 function nameEntry(name: LocalTestName, revision: string): string {
   const what = name.kind === 'suite' ? 'Suite' : 'Test';
-  return `<li data-test-name-id="${escape(name.id)}" data-epistemic="inferred" data-test-name-kind="${name.kind}" data-test-name-rule="${escape(name.rule)}" data-test-name-rule-version="${name.ruleVersion}" data-test-name-path="${escape(name.path)}" data-test-name-line="${name.line}">`
+  return `<li id="test-name-${escape(name.id)}" data-test-name-id="${escape(name.id)}" data-epistemic="inferred" data-test-name-kind="${name.kind}" data-test-name-rule="${escape(name.rule)}" data-test-name-rule-version="${name.ruleVersion}" data-test-name-path="${escape(name.path)}" data-test-name-line="${name.line}">`
     + `${escape(`${what} ${name.name}, in ${name.path} at line ${name.line}.`)} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(`Evidence: label Inferred; declared in ${name.path}, line ${name.line}; read by Syzygy by rule ${name.rule} version ${name.ruleVersion} at revision ${revision}. A declared name, never a claim that the test runs or passes.`)}</span></li>`;
 }
 

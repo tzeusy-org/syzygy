@@ -28,6 +28,9 @@ import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './invento
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
 import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
+import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
+import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeline } from './changelog-timeline.js';
+import { derivedRowCitationFindings, neededDerivedRowTables } from './derived-row-citation.js';
 import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
 import { derivedRecordFile, encodeDerivedRecord, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
@@ -309,6 +312,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
   // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
   let testNames: TestNames | undefined;
+  // Version 2.110 (syzygy-5dhm.48): roughEdges and changelogTimeline are derived lazily only when a citation carries `derivedRow`.
+  let roughEdges: RoughEdges | undefined, changelogTimeline: ChangelogTimeline | undefined;
+  const draftCitations = plan.command === 'check' && parseFault === null && isRecord(doc) ? collectCitations(doc) : [];
+  const neededDerived = neededDerivedRowTables(draftCitations);
   // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
   let referenceTables: ReferenceTables | undefined;
   // Harvests (version 2.75): only where a selected pack declares a harvester; no shipped pack does at that version.
@@ -335,6 +342,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       manifestFacts = manifestFactsUnknown(cause.reason);
       importFacts = importFactsUnknown(cause.reason);
       testNames = testNamesUnknown(cause.reason);
+      if (neededDerived.roughEdges) roughEdges = roughEdgesUnknown(cause.reason);
+      if (neededDerived.changelogTimeline) changelogTimeline = changelogTimelineUnknown(cause.reason);
       // No pack is selected without the structure record: where the pack set declares a recognizer, the member is Unknown, never omitted.
       if (packSet.some(declaresRecognizer)) referenceTables = referenceTablesUnknown(cause.reason);
       if (packSet.some(declaresHarvester)) harvests = harvestsUnknown(cause.reason);
@@ -349,6 +358,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         ({ manifestFacts, importFacts, testNames } = await deriveCheckBodyFacts({
           clonePath: subject.clone.path, pinned, openReader: deps.openReader, entries, screen, consented: checked.contentClasses, read: bodies.read,
         }));
+        if (neededDerived.roughEdges) roughEdges = await deriveRoughEdges({ entries, screen, consented: checked.contentClasses, read: bodies.read });
+        if (neededDerived.changelogTimeline) changelogTimeline = await deriveChangelogTimeline({ entries, screen, consented: checked.contentClasses, read: bodies.read });
         // Reference tables (version 2.72, syzygy-3efd.45): the recognizers the packs the brief would select declare, from the structure
         // record's traits; each admitted file through the same session, whose object bound is 1 MiB, one call per file.
         if (structureRecord?.state === 'derived') {
@@ -508,6 +519,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     const covered = subsystemCoverage(doc, subsystemPartition);
     for (const finding of covered.findings) findings.push(finding);
     subsystemReceipt = covered.coverage;
+  }
+  // Version 2.110 (syzygy-5dhm.48): verify every citation carrying `derivedRow` resolves to its exact verified file and line.
+  if (plan.command === 'check' && parseFault === null && isRecord(doc)) {
+    for (const finding of derivedRowCitationFindings(draftCitations, { testNames, roughEdges, changelogTimeline })) findings.push(finding);
   }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never

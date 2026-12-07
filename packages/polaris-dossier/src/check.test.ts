@@ -2857,4 +2857,58 @@ describe('check: source-example advice', () => {
     if (!bounded.ok) throw new Error(bounded.refusal.reason);
     expect(bounded.report).not.toHaveProperty('sourceExampleAdvice');
   });
+
+  it('verifies derivedRow citations against derived test names in check (version 2.110)', async () => {
+    const testPath = 'tests/bucket.test.ts';
+    const testBytes = Buffer.from("import { it } from 'vitest';\nit('pins token bucket limit', () => {});\n", 'utf8');
+    const testOid = createHash('sha1').update(`blob ${testBytes.length}\0`).update(testBytes).digest('hex');
+    const withTest = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const real = openPinnedObjectReader(options);
+      const blob = { path: testPath, mode: '100644' as const, id: testOid, bytes: testBytes };
+      return {
+        ...real,
+        algorithm: real.algorithm,
+        listTree: async () => [...await real.listTree(), { path: testPath, mode: '100644', id: testOid }],
+        readBlobs: async (paths: readonly string[]) => {
+          const rest = paths.filter(p => p !== testPath);
+          const fromReal = rest.length === 0 ? [] : await real.readBlobs(rest);
+          return paths.includes(testPath) ? [...fromReal, blob] : fromReal;
+        },
+        openBlobSession: () => {
+          const session = real.openBlobSession!();
+          return {
+            readBlob: async (p: string) => (p === testPath ? blob : session.readBlob(p)),
+            close: () => session.close(),
+          };
+        },
+      } as PinnedObjectReader;
+    };
+
+    const goodDraft = drafted(draft => {
+      draft.sections[0].paragraphs[0].citations.push({
+        id: 'c-derived-test',
+        path: testPath,
+        startLine: 2,
+        endLine: 2,
+        derivedRow: '_test-name-1',
+      });
+    });
+    const ok = report(await runCheck(goodDraft, { openReader: withTest }));
+    expect(ok.findings).toEqual([]);
+
+    const badLineDraft = drafted(draft => {
+      draft.sections[0].paragraphs[0].citations.push({
+        id: 'c-derived-test',
+        path: testPath,
+        startLine: 1,
+        endLine: 1,
+        derivedRow: '_test-name-1',
+      });
+    });
+    const bad = report(await runCheck(badLineDraft, { openReader: withTest }));
+    expect(bad.findings).toContainEqual(expect.objectContaining({
+      kind: 'derived-row-citation',
+      citationId: 'c-derived-test',
+    }));
+  });
 });

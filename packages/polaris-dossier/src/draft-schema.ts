@@ -486,10 +486,11 @@ export const BASE_SCHEMA: DraftSchema = object({
 /** A cited relationship's base end (version 2.35): a map and the path of the one base element it names. */
 export const BASE_END_SCHEMA: DraftSchema = object({ map: choice(BASE_MAPS), path: basePath });
 
+const derivedRowId: DraftSchema = { type: 'string', pattern: '^_(?:test-name|marker|release|rationale)-[1-9][0-9]*$', minLength: 1, maxLength: 64 };
 /** Shared definitions, written once in the document and reached by `$ref`. `marked` says whether the claim forms take the worth-knowing
  * mark (v13) or have no such member (v10 and earlier). */
 const defsOf = (marked: boolean): Readonly<Record<string, DraftSchema>> => Object.freeze({
-  citation: object({ id: handle, path: repoPath, startLine: line, endLine: line }),
+  citation: object({ id: handle, path: repoPath, startLine: line, endLine: line, derivedRow: derivedRowId }, ['derivedRow']),
   unknownReason: choice(UNKNOWN_REASONS),
   paragraph: claimForms({}, [], marked),
   block: claimForms({ children: list(ref('paragraph'), 0, 12) }, [], marked),

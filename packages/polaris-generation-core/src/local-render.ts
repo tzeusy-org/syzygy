@@ -578,6 +578,17 @@ export interface LocalChangelogTimelineFile {
   readonly entriesNotListed: number;
   readonly valuesLeftOut: number;
 }
+export interface LocalChangelogRationaleCard {
+  readonly id: string;
+  readonly releaseId: string;
+  readonly version: string;
+  readonly date: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
 export type LocalChangelogTimeline =
   | {
     readonly format: string;
@@ -585,6 +596,8 @@ export type LocalChangelogTimeline =
     readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
     readonly recognizer: LocalChangelogRecognizer;
     readonly timelines: readonly LocalChangelogTimelineFile[];
+    readonly rationaleCards?: readonly LocalChangelogRationaleCard[];
+    readonly rationaleCardsNotListed?: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The documents' paths and identifiers this render resolved itself (REQ-polaris-generation-034 version 2.48): recognizer `doc-reference`

@@ -14,7 +14,8 @@ import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
 import { TEST_NAMES_LEGEND, TEST_NAMES_PAGE, testNamesMachine, testNamesPage } from './dossier-test-names.js';
 import { ROUGH_EDGES_LEGEND, ROUGH_EDGES_PAGE, roughEdgesMachine, roughEdgesPage } from './dossier-rough-edges.js';
-import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
+import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, RATIONALE_CARDS_CSS, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
+import { POLE_TEST_STRIP_CSS, poleGlossaryTerms, renderPoleTestStrip, selectPoleTestStrip } from './dossier-pole-test-strip.js';
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
 import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
@@ -518,6 +519,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const sectionHref = (from: string, id: string): string => href(from, sectionPage(id), `section-${id}`);
   const quotable = input.sources.filter(source => !source.exclusion.excluded && source.classificationBasis === 'body' && source.spans.length > 0);
   const sourcePaths = new Map(quotable.map(source => [source.sourceId, sourceRoute(source)]));
+  const sourcePageByPath = new Map(quotable.map(source => [source.path, sourcePaths.get(source.sourceId)!]));
   const numberedSources = local === undefined ? undefined : sourceLines(quotable);
   const sourcePieces = new Map<string, GenerationSource[]>();
   const fileIdentity = (source: GenerationSource): string => generationSourceIdentity({ ...source, objectId: source.objectId! });
@@ -1959,7 +1961,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         ? `<p class="pole-why"><a href="${escape(href(at, 'index.html', `section-${id}`))}">${escape(section.title)}</a> is on the overview.</p>`
         : sectionMarkup(at, section, draft.sections.indexOf(section));
     }).join('');
-    add(at, 1, pole.label, `<section id="pole" data-reading-level="1" data-pole="${escape(at)}"${poleHueAttr(pole.hue)}><span class="eyebrow">Part of <a href="${escape(href(at, 'index.html'))}">${escape(draft.title)}</a></span><h1>${escape(pole.label)}</h1>${bannerFor(`run-stopped/pole/${at}`)}${callout}${pageContents(rendered)}${body}</section>`);
+    const linkedTerms = new Set(glossaryShown.filter(entry => entry.page === at).map(entry => entry.id));
+    const testStrip = !withheld && local !== undefined && testNames !== undefined
+      ? renderPoleTestStrip(
+        selectPoleTestStrip(testNames.member, poleGlossaryTerms(local.glossary, linkedTerms)),
+        testNames.derived.revision,
+        test => {
+          const src = sourcePageByPath.get(test.path);
+          return src !== undefined ? href(at, src, `L${test.line}`) : href(at, TEST_NAMES_PAGE.path, `test-name-${test.id}`);
+        },
+        href(at, TEST_NAMES_PAGE.path),
+      )
+      : '';
+    add(at, 1, pole.label, `<section id="pole" data-reading-level="1" data-pole="${escape(at)}"${poleHueAttr(pole.hue)}><span class="eyebrow">Part of <a href="${escape(href(at, 'index.html'))}">${escape(draft.title)}</a></span><h1>${escape(pole.label)}</h1>${bannerFor(`run-stopped/pole/${at}`)}${callout}${pageContents(rendered)}${body}${testStrip}</section>`, testStrip === '' ? '' : POLE_TEST_STRIP_CSS);
   }
 
   // --- deep dives
@@ -2112,8 +2126,20 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (roughEdges !== undefined) add(ROUGH_EDGES_PAGE.path, 1, ROUGH_EDGES_PAGE.title, roughEdgesPage(roughEdges.member, roughEdges.derived.revision));
   // --- the docs-and-code reference page (version 2.48), after the rough-edges page.
   if (docsAndCode !== undefined) add(DOCS_AND_CODE_PAGE.path, 1, DOCS_AND_CODE_PAGE.title, docsAndCodePage(docsAndCode.member, docsAndCode.derived.revision));
-  // --- the release timeline reference page (version 2.61), after the docs-and-code page.
-  if (releaseTimeline !== undefined) add(CHANGELOG_TIMELINE_PAGE.path, 1, CHANGELOG_TIMELINE_PAGE.title, changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision));
+  // --- the release timeline reference page (version 2.61, rationale cards version 2.110), after the docs-and-code page.
+  if (releaseTimeline !== undefined) {
+    const hasRationales = releaseTimeline.member.state === 'derived' && (releaseTimeline.member.rationaleCards?.length ?? 0) > 0;
+    add(
+      CHANGELOG_TIMELINE_PAGE.path,
+      1,
+      CHANGELOG_TIMELINE_PAGE.title,
+      changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision, (filePath, line) => {
+        const src = sourcePageByPath.get(filePath);
+        return src === undefined ? undefined : href(CHANGELOG_TIMELINE_PAGE.path, src, `L${line}`);
+      }),
+      hasRationales ? RATIONALE_CARDS_CSS : '',
+    );
+  }
   // --- the cliffs reference page (version 2.62), after the release timeline page.
   if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision));
   // --- the salience reference page (version 2.80), after the cliffs page.
