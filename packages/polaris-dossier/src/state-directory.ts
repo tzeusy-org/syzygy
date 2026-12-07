@@ -28,6 +28,8 @@ export const RUN_LAYOUT = Object.freeze({
   /** The derived-structure record of each checked draft revision, `rev-<n>.json` (REQ-polaris-generation-034 version 2.3). */
   derived: 'derived',
   inventory: 'inventory',
+  /** Rationale scout sessions, frozen candidate revisions, and check records (R9 S5, syzygy-5dhm.49). */
+  scout: 'scout',
   reviews: 'reviews',
   site: 'site',
   record: 'record.json',
