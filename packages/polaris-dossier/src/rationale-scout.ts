@@ -28,6 +28,7 @@ import {
   PERMITTING_ARM_ENABLED, decideExecutionRule, executionRuleSection, type ExecutionRule,
 } from './execution-rule.js';
 import { identityWords, screenFindingDetails } from './finding-names.js';
+import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { RECORDS_WITHIN_REACH, SOURCE_SCREENING_RULE, type GateSources } from './gate-sources.js';
 import {
   BLOB_MODES, GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions, type TreeEntry,
@@ -114,20 +115,34 @@ const SCOUT_KIND_GLOSS: Readonly<Record<ScoutCandidateKind, string>> = {
 };
 
 const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const COMMIT_HEX = /^[0-9a-f]{40}$/u;
+const COMMIT_HEX = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Classify a scout state directory (`scout/` or `scout/checks/`) without following symlinks. */
+export function scoutDirState(dir: string): 'absent' | 'real-dir' | 'unsafe' {
+  try {
+    const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (stat === undefined) return 'absent';
+    return stat.isSymbolicLink() || !stat.isDirectory() ? 'unsafe' : 'real-dir';
+  } catch {
+    return 'unsafe';
+  }
+}
+
 /** The highest rationale scout session number with a prompt record, or 0. */
 export function latestScoutSession(run: string): number {
+  const dir = path.join(run, RUN_LAYOUT.scout);
+  if (scoutDirState(dir) !== 'real-dir') return 0;
   let names: string[];
-  try { names = fs.readdirSync(path.join(run, RUN_LAYOUT.scout)); } catch { return 0; }
+  try { names = fs.readdirSync(dir); } catch { return 0; }
   const numbers = names.flatMap((name) => { const match = SCOUT_PROMPT_RECORD.exec(name); return match === null ? [] : [Number(match[1])]; });
   return numbers.length === 0 ? 0 : Math.max(...numbers);
 }
 
 /** Next sequential candidates revision number (0-based) under `scout/`. */
 export function nextScoutRevision(scoutDir: string): number {
+  if (scoutDirState(scoutDir) !== 'real-dir') return 0;
   let names: string[];
   try { names = fs.readdirSync(scoutDir); } catch { return 0; }
   const revisions = names.flatMap((name) => { const match = SCOUT_CANDIDATES_FILE_PATTERN.exec(name); return match === null ? [] : [Number(match[1])]; });
@@ -166,7 +181,7 @@ const SCOUT_DEFS: Readonly<Record<string, Schema>> = Object.freeze({
 });
 
 export function localScoutSchema(parameters: { readonly pinnedRevision: string; readonly packetSha256: string }): SchemaWithDefs {
-  if (!COMMIT_HEX.test(parameters.pinnedRevision)) throw new Error(`rationale-scout: pinnedRevision must be a 40-hex commit, got ${JSON.stringify(parameters.pinnedRevision)}`);
+  if (!COMMIT_HEX.test(parameters.pinnedRevision)) throw new Error(`rationale-scout: pinnedRevision must be a 40- or 64-hex commit, got ${JSON.stringify(parameters.pinnedRevision)}`);
   if (!SHA256_HEX.test(parameters.packetSha256)) throw new Error(`rationale-scout: packetSha256 must be a 64-hex digest, got ${JSON.stringify(parameters.packetSha256)}`);
   return {
     defs: SCOUT_DEFS,
@@ -468,7 +483,7 @@ export async function buildScoutPacket(
     repository: { url: subject.repository.url, repositoryId: subject.repository.repositoryId },
     pinnedRevision: pinned,
     screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
-    contentClasses: [...subject.contentClasses].sort(byCodeUnit),
+    contentClasses: [...(consented ?? subject.contentClasses)].sort(byCodeUnit),
     admittedUnits,
     withheldCounts,
     derivedTables: {
@@ -736,6 +751,9 @@ export async function scoutBrief(runDir: string, deps: ScoutDeps): Promise<Scout
   const opened = await openRun(runDir, deps.sources, now, 'no rationale scout brief is rendered', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no rationale scout brief is rendered, and there is no promotion path — start a new full run instead');
+  if (scoutDirState(path.join(opened.run, RUN_LAYOUT.scout)) === 'unsafe') {
+    return refuse('run-layout', `${RUN_LAYOUT.scout} is a symbolic link or not a directory; Syzygy refuses to read through it`);
+  }
   const session = latestScoutSession(opened.run);
   if (session === 0) return refuse('session', `no rationale scout session has been handed over: run \`syzygy dossier session-prompt ${opened.run} scout\` first`);
   const built = await buildScoutBrief(opened, session, deps.sources, now, deps);
@@ -974,13 +992,20 @@ export async function checkScout(
   const { runId, subject, declared, deadlineEnds, contentClasses } = opened;
   const pinned = subject.pinnedRevision.commit;
 
+  const scoutDir = path.join(run, RUN_LAYOUT.scout);
+  const checksDir = path.join(run, SCOUT_CHECKS);
+  if (scoutDirState(scoutDir) === 'unsafe') {
+    return refuse('run-layout', `${RUN_LAYOUT.scout} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+  }
+  if (scoutDirState(checksDir) === 'unsafe') {
+    return refuse('run-layout', `${SCOUT_CHECKS} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+  }
+
   const session = latestScoutSession(run);
   if (session === 0) {
     return refuse('session', `no rationale scout session has been handed over: the operator starts it from \`syzygy dossier session-prompt ${run} scout\`, and candidates from any other session are not checked`);
   }
 
-  const scoutDir = path.join(run, RUN_LAYOUT.scout);
-  const checksDir = path.join(run, SCOUT_CHECKS);
   const revision = nextScoutRevision(scoutDir);
   if (revision > declared.maxRepairCycles) {
     return refuse('repair-limit', `scout revision ${revision} would be repair cycle ${revision} of the ${declared.maxRepairCycles} declared; the repair-cycle limit is spent`);
@@ -1028,6 +1053,7 @@ export async function checkScout(
 
   // SEC-5: screen every string and key at any depth (or whole raw bytes when not valid JSON).
   let secretWithheld = false;
+  let withheldValues: ReadonlyMap<string, WithheldReason> = new Map();
   if (parseFault !== null) {
     const rawScreen = withheldVerdictText(rawBytes, detectorAdmit);
     if (rawScreen.length > 0) {
@@ -1037,6 +1063,7 @@ export async function checkScout(
     add({ kind: 'not-json', at: '$', detail: parseFault });
   } else {
     const screenedValues = withheldVerdictValues(doc, detectorAdmit);
+    withheldValues = screenedValues.values;
     if (screenedValues.problems.length > 0) {
       secretWithheld = true;
       for (const problem of screenedValues.problems) add({ kind: 'schema', at: problem.at, detail: problem.detail });
@@ -1133,12 +1160,15 @@ export async function checkScout(
       // Lead-in quotation checks on `summary`.
       const summary = str(candidate['summary']) ?? '';
       const leadIns = leadInQuotations(summary);
+      const named = Array.isArray(candidate['quotations']) ? candidate['quotations'] : [];
+      if (leadIns.length === 0 && named.length > 0) {
+        add({ kind: 'quotation-count', at: `${at}.quotations`, ...about, detail: `the summary carries 0 quotation(s) and quotations names ${named.length} citation(s); name one per quotation, in order` });
+      }
       if (leadIns.length > 0) {
         const spans = leadIns.filter((span) => span.terminated || span.kind !== 'lead-in-without-quote');
         for (let bare = leadIns.length - spans.length; bare > 0; bare--) {
           add({ kind: 'lead-in-without-quote', at: `${at}.summary`, ...about, detail: 'a lead-in is not followed by a straight double quote: a lead-in promises a verbatim quotation' });
         }
-        const named = Array.isArray(candidate['quotations']) ? candidate['quotations'] : [];
         if (named.length !== spans.length) {
           add({ kind: 'quotation-count', at: `${at}.quotations`, ...about, detail: `the summary carries ${spans.length} quotation(s) and quotations names ${named.length} citation(s); name one per quotation, in order` });
         }
@@ -1227,7 +1257,7 @@ export async function checkScout(
           ...(state.withheld === undefined ? {} : { redaction: blobRedaction(state.withheld, state.detectorIds!) }),
         }];
       }
-      const hideName = secretOrUnder(cited.split('/'), isSecretPath) || screen.screenPath(cited) === 'denied-path';
+      const hideName = secretOrUnder(cited.split('/'), isSecretPath) || screen.screenPath(cited) === 'denied-path' || detectorAdmit(cited) !== 'admitted';
       const outcome: ScreenExclusion = state.outcome === 'class-not-consented' ? 'unknown-extraction-class' : state.outcome;
       return [{
         path: hideName ? null : cited,
@@ -1237,7 +1267,7 @@ export async function checkScout(
       }];
     });
 
-    const safePathLabel = (cited: string): string => (secretOrUnder(cited.split('/'), isSecretPath) || screen.screenPath(cited) === 'denied-path'
+    const safePathLabel = (cited: string): string => (secretOrUnder(cited.split('/'), isSecretPath) || screen.screenPath(cited) === 'denied-path' || detectorAdmit(cited) !== 'admitted'
       ? 'the cited path' : JSON.stringify(cited));
 
     const derivedRowIndex = indexAllDerivedRows(derivedTables);
@@ -1421,7 +1451,7 @@ export async function checkScout(
         : `every session identifier declared by the ${authoring.frozen} frozen draft revision(s)`,
     },
     findings: finalFindings,
-    quotations,
+    quotations: secretWithheld ? [] : quotations,
     citedBlobs,
     screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
     credential,
@@ -1433,7 +1463,8 @@ export async function checkScout(
     label: 'Inferred',
   };
 
-  const recordText = `${JSON.stringify(record, null, 2)}\n`;
+  const storedRecord = withoutWithheldIdentities(record, withheldValues);
+  const recordText = `${JSON.stringify(storedRecord, null, 2)}\n`;
   if (Buffer.byteLength(recordText, 'utf8') > CHECK_RECORD_LIMITS.maxBytes) {
     return refuse('write', `the scout check record exceeds ${CHECK_RECORD_LIMITS.maxBytes} bytes`);
   }
@@ -1444,17 +1475,17 @@ export async function checkScout(
     return refuse('write', `scout revision ${revision} was frozen, but its check record could not be written to ${path.relative(run, checkPath)} (${errno(cause)})`);
   }
 
-  logStep(run, 'scout-check', started, { outcome, revision, findings: finalFindings.length, candidateCount: record.candidateCount });
+  logStep(run, 'scout-check', started, { outcome, revision, findings: finalFindings.length, candidateCount: storedRecord.candidateCount });
   const disclosures = credential.required ? [...SCOUT_CHECK_DISCLOSURES, CREDENTIAL_CHECK_DISCLOSURE] : SCOUT_CHECK_DISCLOSURES;
   return {
     ok: true,
-    report: {
+    report: withoutWithheldIdentities({
       command: 'scout-check',
       run,
       checkFile: checkPath,
-      ...record,
+      ...storedRecord,
       disclosures,
-    },
+    }, withheldValues),
   };
 }
 
@@ -1486,7 +1517,7 @@ export type ScoutOfRecordReader = (
 const SCOUT_RECORD_JSON_LIMITS = Object.freeze({ maxBytes: RUN_TREE_BOUNDS.record, maxNodes: 4096, maxDepth: 8 });
 
 /** Read a small scout prompt/launch record strictly as a bounded, non-symlink UTF-8 JSON object. */
-function readScoutRecordNoFollow(file: string): Readonly<Record<string, unknown>> | undefined {
+export function readScoutRecordNoFollow(file: string): Readonly<Record<string, unknown>> | undefined {
   try {
     const raw = readBoundedFile(file, RUN_TREE_BOUNDS.record, { followLink: false });
     const parsed = parseBoundedJson(STRICT_UTF8.decode(raw), SCOUT_RECORD_JSON_LIMITS);
@@ -1544,6 +1575,13 @@ export async function scoutOfRecord(
         ? no('fast mode: no rationale scout is permitted or counted for a fast run')
         : no(`the brief record ${RUN_LAYOUT.briefRecord} carries an invalid fast flag`);
     }
+  }
+
+  if (scoutDirState(path.join(run, RUN_LAYOUT.scout)) === 'unsafe') {
+    return no(`${RUN_LAYOUT.scout} is a symbolic link or not a directory; no rationale scout output is trusted`);
+  }
+  if (scoutDirState(path.join(run, SCOUT_CHECKS)) === 'unsafe') {
+    return no(`${SCOUT_CHECKS} is a symbolic link or not a directory; no rationale scout output is trusted`);
   }
 
   let names: string[];
@@ -1628,6 +1666,9 @@ export async function scoutOfRecord(
   }
   if (!isRecord(parsedDoc) || !Array.isArray(parsedDoc['candidates'])) {
     return no(`the frozen scout candidates ${frozenRel} do not hold a candidates array`);
+  }
+  if (parsedDoc['packetSha256'] !== packetSha || parsedDoc['sessionId'] !== sessionId) {
+    return no(`the frozen scout candidates ${frozenRel} do not match the packet digest or session identifier recorded by their check`);
   }
 
   const candidates: VerifiedScoutCandidate[] = [];

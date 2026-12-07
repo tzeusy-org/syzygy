@@ -13,7 +13,7 @@ import { SYZYGY_LAUNCHED, launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyOptions, ReverifyRefusal } from './reverify.js';
 import {
-  SCOUT_BRIEF_FILE, SCOUT_PACKET_DIGEST_FILE, SCOUT_PACKET_FILE, buildScoutBrief, latestScoutSession, scoutLaunchRecordName, scoutPromptRecordName, scoutSessionDirectory,
+  SCOUT_BRIEF_FILE, SCOUT_CHECKS, SCOUT_PACKET_DIGEST_FILE, SCOUT_PACKET_FILE, buildScoutBrief, latestScoutSession, readScoutRecordNoFollow, scoutDirState, scoutLaunchRecordName, scoutPromptRecordName, scoutSessionDirectory,
 } from './rationale-scout.js';
 import {
   PACKET_DIGEST_FILE, PACKET_FILE, UNCHANGED_PACKET_RECORD_LINE, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, isReviewKind, latestReviewSession, reviewLaunchRecordName, reviewPromptRecordName,
@@ -311,8 +311,14 @@ async function scoutSession(
   refuse: (stage: string, reason: string, reasons?: readonly string[]) => SessionPromptResult,
 ): Promise<SessionPromptResult> {
   const { run, runId } = opened;
-  const session = latestScoutSession(run) + 1;
   const scoutDir = path.join(run, RUN_LAYOUT.scout);
+  if (scoutDirState(scoutDir) === 'unsafe') {
+    return refuse('run-layout', `${RUN_LAYOUT.scout} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+  }
+  if (scoutDirState(path.join(run, SCOUT_CHECKS)) === 'unsafe') {
+    return refuse('run-layout', `${SCOUT_CHECKS} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+  }
+  const session = latestScoutSession(run) + 1;
   const directory = scoutSessionDirectory(run, session);
   const built = await buildScoutBrief(opened, session, deps.sources, now, deps);
   if (!built.ok) return refuse(built.stage, built.reason);
@@ -787,11 +793,20 @@ export async function launchForm(runDir: string, request: LaunchFormRequest, dep
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
   const { run } = opened;
   if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no inventory, review or rationale scout launch form may be recorded, and there is no promotion path — start a new full run instead');
+  if (role === 'scout') {
+    if (scoutDirState(path.join(run, RUN_LAYOUT.scout)) === 'unsafe') {
+      return refuse('run-layout', `${RUN_LAYOUT.scout} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+    }
+    if (scoutDirState(path.join(run, SCOUT_CHECKS)) === 'unsafe') {
+      return refuse('run-layout', `${SCOUT_CHECKS} is a symbolic link or not a directory; Syzygy refuses to read or write through it`);
+    }
+  }
   const noun = role === 'inventory' ? 'inventory session' : role === 'scout' ? 'rationale scout session' : `${kind} session`;
   const session = role === 'inventory' ? latestInventorySession(run) : role === 'scout' ? latestScoutSession(run) : latestReviewSession(run, kind);
   if (session === 0) return refuse('session', `no ${noun} has been handed over: run \`syzygy dossier session-prompt ${run} ${role === 'inventory' ? 'inventory' : role === 'scout' ? 'scout' : `review --kind ${kind}`}\` first`);
   const recordsDir = role === 'inventory' ? RUN_LAYOUT.inventory : role === 'scout' ? RUN_LAYOUT.scout : RUN_LAYOUT.reviews;
-  const prompt = readRecord(path.join(run, recordsDir, role === 'inventory' ? promptRecordName(session) : role === 'scout' ? scoutPromptRecordName(session) : reviewPromptRecordName(kind, session)));
+  const promptFile = path.join(run, recordsDir, role === 'inventory' ? promptRecordName(session) : role === 'scout' ? scoutPromptRecordName(session) : reviewPromptRecordName(kind, session));
+  const prompt = role === 'scout' ? readScoutRecordNoFollow(promptFile) : readRecord(promptFile);
   if (prompt === undefined || typeof prompt['prompt'] !== 'string' || prompt['promptSha256'] !== sha256(prompt['prompt'])) {
     return refuse('session', `the prompt record of ${noun} ${session} cannot be read or does not match its own digest`);
   }

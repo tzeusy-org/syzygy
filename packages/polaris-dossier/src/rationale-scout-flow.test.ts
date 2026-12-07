@@ -681,4 +681,136 @@ describe('rationale scout session (R9 S5, syzygy-5dhm.49)', () => {
     expect(afterInvalidFast.counts).toBe(false);
     if (!afterInvalidFast.counts) expect(afterInvalidFast.why).toContain('invalid fast flag');
   });
+
+  it('never leaks secret tokens placed in candidate.id or citation.id into scout check records or report.quotations (SEC-5)', async () => {
+    const { run, sources } = await setupRun({ authoringSessionIds: ['author-1'] });
+    const handed = await sessionPrompt(run, { role: 'scout' }, { sources, now: () => NOW });
+    expect(handed.ok).toBe(true);
+    if (!handed.ok) return;
+    const packetSha = handed.report.packetSha256!;
+    const candPath = path.join(handed.report.directory, SCOUT_CANDIDATES_FILE);
+    const probe = emptyProbe();
+
+    const secretIdDoc = {
+      ...validCandidates(packetSha),
+      candidates: [{
+        id: FAKE_SECRET_TOKEN,
+        kind: 'limit',
+        title: 'Secret in candidate and citation ids',
+        summary: 'The project states: "export const MAX_CACHE_ENTRIES = 1024;"',
+        epistemicLabel: 'inferred',
+        citations: [{ id: `${FAKE_SECRET_TOKEN}-cit`, path: 'src/cache.ts', startLine: 1, endLine: 3 }],
+        quotations: [`${FAKE_SECRET_TOKEN}-cit`],
+      }],
+    };
+    fs.writeFileSync(candPath, JSON.stringify(secretIdDoc, null, 2));
+    const res = await checkScout(run, { candidatesFile: candPath }, { sources, now: () => NOW, probe });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.report.outcome).toBe('findings');
+    expect(res.report.candidates.withheld).toBe(true);
+    expect(res.report.candidateCount).toBe(0);
+    expect(res.report.quotations).toEqual([]);
+    // Neither the returned report, nor the written check record on disk, nor the frozen candidates bytes may contain the token!
+    expect(JSON.stringify(res.report)).not.toContain(FAKE_SECRET_TOKEN);
+    const checkDisk = fs.readFileSync(res.report.checkFile, 'utf8');
+    expect(checkDisk).not.toContain(FAKE_SECRET_TOKEN);
+    const frozenBytes = fs.readFileSync(path.join(run, res.report.candidates.file));
+    expect(Buffer.compare(frozenBytes, Buffer.from(WITHHELD_SCOUT_BYTES))).toBe(0);
+    expect(frozenBytes.toString('utf8')).not.toContain(FAKE_SECRET_TOKEN);
+  });
+
+  it('refuses symlinked scout/ and scout/checks/ directories and symlinked scout/session-1.json fail-closed', async () => {
+    const probe = emptyProbe();
+
+    // Case 1: symlinked `scout/` directory before handover or check.
+    {
+      const { run, sources } = await setupRun({ authoringSessionIds: ['author-1'] });
+      const outside = tempDir('dossier-scout-outside-');
+      fs.symlinkSync(outside, path.join(run, 'scout'));
+
+      const promptRes = await sessionPrompt(run, { role: 'scout' }, { sources, now: () => NOW });
+      expect(promptRes.ok).toBe(false);
+      if (!promptRes.ok) expect(promptRes.refusal.stage).toBe('run-layout');
+
+      const checkRes = await checkScout(run, {}, { sources, now: () => NOW, probe });
+      expect(checkRes.ok).toBe(false);
+      if (!checkRes.ok) expect(checkRes.refusal.stage).toBe('run-layout');
+
+      const launchRes = await launchForm(run, { role: 'scout', form: 'terminal' }, { sources, now: () => NOW });
+      expect(launchRes.ok).toBe(false);
+      if (!launchRes.ok) expect(launchRes.refusal.stage).toBe('run-layout');
+
+      const ofRecord = await scoutOfRecord(run, { sources, now: NOW });
+      expect(ofRecord.counts).toBe(false);
+      if (!ofRecord.counts) expect(ofRecord.why).toContain('symbolic link');
+    }
+
+    // Case 2: real `scout/` with symlinked `scout/checks/` directory.
+    {
+      const { run, sources } = await setupRun({ authoringSessionIds: ['author-1'] });
+      const handed = await sessionPrompt(run, { role: 'scout' }, { sources, now: () => NOW });
+      expect(handed.ok).toBe(true);
+      if (!handed.ok) return;
+      const outsideChecks = tempDir('dossier-scout-outside-checks-');
+      fs.symlinkSync(outsideChecks, path.join(run, 'scout', 'checks'));
+
+      const checkRes = await checkScout(run, {}, { sources, now: () => NOW, probe });
+      expect(checkRes.ok).toBe(false);
+      if (!checkRes.ok) expect(checkRes.refusal.stage).toBe('run-layout');
+
+      const launchRes = await launchForm(run, { role: 'scout', form: 'terminal' }, { sources, now: () => NOW });
+      expect(launchRes.ok).toBe(false);
+      if (!launchRes.ok) expect(launchRes.refusal.stage).toBe('run-layout');
+
+      const ofRecord = await scoutOfRecord(run, { sources, now: NOW });
+      expect(ofRecord.counts).toBe(false);
+      if (!ofRecord.counts) expect(ofRecord.why).toContain('symbolic link');
+    }
+
+    // Case 3: symlinked `scout/session-1.json` prompt record -> launchForm refuses fail-closed (`followLink: false`).
+    {
+      const { run, sources } = await setupRun({ authoringSessionIds: ['author-1'] });
+      const handed = await sessionPrompt(run, { role: 'scout' }, { sources, now: () => NOW });
+      expect(handed.ok).toBe(true);
+      if (!handed.ok) return;
+      const promptPath = path.join(run, 'scout', 'session-1.json');
+      const outsidePrompt = path.join(tempDir('dossier-scout-outside-prompt-'), 'session-1.json');
+      fs.renameSync(promptPath, outsidePrompt);
+      fs.symlinkSync(outsidePrompt, promptPath);
+
+      const launchRes = await launchForm(run, { role: 'scout', form: 'terminal' }, { sources, now: () => NOW });
+      expect(launchRes.ok).toBe(false);
+      if (!launchRes.ok) expect(launchRes.refusal.stage).toBe('session');
+    }
+  });
+
+  it('refuses non-empty quotations array when summary carries zero lead-in quotations', async () => {
+    const { run, sources } = await setupRun({ authoringSessionIds: ['author-1'] });
+    const handed = await sessionPrompt(run, { role: 'scout' }, { sources, now: () => NOW });
+    expect(handed.ok).toBe(true);
+    if (!handed.ok) return;
+    const packetSha = handed.report.packetSha256!;
+    const candPath = path.join(handed.report.directory, SCOUT_CANDIDATES_FILE);
+    const probe = emptyProbe();
+
+    const orphanQuotationDoc = {
+      ...validCandidates(packetSha),
+      candidates: [{
+        id: 'cand-orphan-quotations',
+        kind: 'limit',
+        title: 'Orphan quotations array',
+        summary: 'Bounded to 1024 entries with no verbatim lead-in quotation.',
+        epistemicLabel: 'inferred',
+        citations: [{ id: 'c1', path: 'src/cache.ts', startLine: 1, endLine: 3 }],
+        quotations: ['c1'],
+      }],
+    };
+    fs.writeFileSync(candPath, JSON.stringify(orphanQuotationDoc, null, 2));
+    const res = await checkScout(run, { candidatesFile: candPath }, { sources, now: () => NOW, probe });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.report.outcome).toBe('findings');
+    expect(res.report.findings.some((f) => f.kind === 'quotation-count' && f.at === '$.candidates[0].quotations')).toBe(true);
+  });
 });
