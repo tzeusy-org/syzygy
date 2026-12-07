@@ -75,7 +75,7 @@ export function admittedPillarDraft(doc: Draft, spans: readonly PacketSpan[], wi
   }) };
 }
 
-interface ReviewedPillarCitation {
+export interface ReviewedPillarCitation {
   readonly citationId: string;
   readonly spanId: string;
   readonly path: string;
@@ -89,18 +89,44 @@ export interface PillarSupport {
   readonly blocks: ReadonlyMap<string, readonly ReviewedPillarCitation[]>;
 }
 
-/** Find supporting spans the counted review names and the same claim itself cites. */
-export function pillarSupportOf(doc: Draft, spans: readonly PacketSpan[], verdict: Draft, pinned: string): PillarSupport {
+/** Find supporting spans the counted review names and the same claim itself cites.
+ * For changed-blocks verdicts, freshly reviewed rows are matched against the packet's actual `spans` (whose `span-N` ids the
+ * reviewer named), while validly carried rows consume `carriedSupport` verified back to their originating freshly reviewed verdict. */
+export function pillarSupportOf(
+  doc: Draft,
+  spans: readonly PacketSpan[],
+  verdict: Draft,
+  pinned: string,
+  carriedSupport?: ReadonlyMap<string, readonly ReviewedPillarCitation[]>,
+): PillarSupport {
   const byCitation = spanCitations(spans);
-  const supportedRows = new Map(list(verdict['blockSupport']).filter(isRecord)
-    .filter(row => row['verdict'] === 'supported').map(row => [row['blockId'], new Set(list(row['spanIds']))]));
+  const supportedRows = new Map(
+    list(verdict['blockSupport'])
+      .filter(isRecord)
+      .filter(row => row['verdict'] === 'supported')
+      .map(row => [row['blockId'], row] as const),
+  );
   const blocks = new Map<string, ReviewedPillarCitation[]>();
   for (const { value } of pillarRows(doc)) {
     const reason = value['notApplicable'];
     const id = isRecord(reason) ? text(reason['id']) : undefined;
     if (!isRecord(reason) || id === undefined) continue;
-    const named = supportedRows.get(id);
-    if (named === undefined) continue;
+    const row = supportedRows.get(id);
+    if (row === undefined) continue;
+    if (Object.hasOwn(row, 'carried')) {
+      const carried = carriedSupport?.get(id);
+      if (carried === undefined || carried.length === 0) continue;
+      const own = list(reason['citations']).filter(isRecord).flatMap(citation => {
+        const citationId = text(citation['id']);
+        if (citationId === undefined) return [];
+        const matched = carried.find(c => c.citationId === citationId
+          && c.path === citation['path'] && c.startLine === citation['startLine'] && c.endLine === citation['endLine']);
+        return matched === undefined ? [] : [matched];
+      });
+      if (own.length > 0) blocks.set(id, own);
+      continue;
+    }
+    const named = new Set(list(row['spanIds']));
     const own = list(reason['citations']).filter(isRecord).flatMap(citation => {
       const citationId = text(citation['id']);
       const span = citationId === undefined ? undefined : byCitation.get(citationId);

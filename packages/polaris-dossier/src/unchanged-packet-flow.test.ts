@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
 import { runDossierCli, type CliPorts } from './cli.js';
 import {
-  FIXTURE_SCREEN, FIXTURE_URL, LATER, NOW, REAL_ROOT, designVerdict, draft, fidelityVerdict, fixtureSources, inventory, makeClone, type Doc,
+  FIXTURE_SCREEN, FIXTURE_URL, LATER, NOW, REAL_ROOT, designVerdict, draft, fidelityVerdict, fidelityVerdictForPacket, fixtureSources, inventory, makeClone, type Doc,
 } from './full-run.testkit.js';
 import { NEWCOMER_ANSWERS_SCHEMA, newcomerQuestions } from './newcomer-probe.js';
 import {
@@ -291,7 +291,7 @@ describe('the unchanged-packet stop end-to-end (syzygy-5dhm.31)', () => {
     const f4 = await h.cli(['session-prompt', h.run, 'review', '--kind', 'fidelity']);
     expect(f4).toMatchObject({ outcome: 'issued', kind: 'fidelity', session: 4 });
     const packet4 = readJson(path.join(f4['directory'] as string, 'packet.json'));
-    write(path.join(f4['directory'] as string, 'verdict.json'), fidelityVerdict(h.commit, f4['packetSha256'] as string, packet4['spans'] as { id: string; path: string; startLine: number }[]));
+    write(path.join(f4['directory'] as string, 'verdict.json'), fidelityVerdictForPacket(h.commit, f4['packetSha256'] as string, packet4));
     await h.cli(['review-check', h.run, '--kind', 'fidelity']);
     await h.cli(['launch-form', h.run, 'review', 'terminal', '--kind', 'fidelity']);
     await h.cli(['render', h.run]);

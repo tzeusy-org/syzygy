@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runDossierCli, type CliPorts } from './cli.js';
-import { FIXTURE_SCREEN, FIXTURE_URL, LATER, NOW, REAL_ROOT, designVerdict, draft, fidelityVerdict, fixtureSources, inventory, makeClone, type Doc } from './full-run.testkit.js';
+import { FIXTURE_SCREEN, FIXTURE_URL, LATER, NOW, REAL_ROOT, designVerdict, draft, fidelityVerdict, fidelityVerdictForPacket, fixtureSources, inventory, makeClone, type Doc } from './full-run.testkit.js';
 import type { GateSources, ProviderStatementRecord } from './gate-sources.js';
 import type { DossierRenderer } from './render.js';
 import { deliverToWaiting, deliveryUsageNote, readStdinBytes, resolveSessionDirectory, sessionDirectoryRefusal, signoffRecordHolds, specNamesVersion, waitModeRefusal, waitModeSignedIn, waitModeStatus, waitingReviewSession } from './waiting-sessions.js';
@@ -125,7 +125,7 @@ async function reviewRound(h: Harness, round: number, sessionId = 'reviewer-1'):
   const delivered = await h.cli(['session-prompt', h.run, 'review', '--kind', 'fidelity']);
   const awaited = await h.cli(['await', `${dir}/`, ...(round === 1 ? [] : ['--round', String(round)])]);
   const packet = readJson(path.join(dir, `round-${round}`, 'packet.json'));
-  h.world.stdin = JSON.stringify({ ...fidelityVerdict(h.commit, awaited.doc['sha256'], packet.spans), sessionId });
+  h.world.stdin = JSON.stringify({ ...fidelityVerdictForPacket(h.commit, awaited.doc['sha256'], packet), sessionId });
   const submitted = await h.cli(['await', `${dir}/`, '--submit', `round-${round}/verdict.json`, '--stdin']);
   return { delivered: delivered.doc, awaited: awaited.doc, submitted: submitted.doc };
 }
@@ -1288,7 +1288,7 @@ describe('a reviewer that continues across revisions', () => {
     const fresh = await h.cli(['session-prompt', h.run, 'review', '--kind', 'fidelity', '--fresh']);
     const dir = fresh.doc['directory'] as string;
     const packet = readJson(path.join(dir, 'packet.json'));
-    write(path.join(dir, 'verdict.json'), fidelityVerdict(h.commit, fresh.doc['packetSha256'], packet.spans));
+    write(path.join(dir, 'verdict.json'), fidelityVerdictForPacket(h.commit, fresh.doc['packetSha256'], packet));
     expect((await h.cli(['review-check', h.run, '--kind', 'fidelity'])).exit).toBe(0);
     await h.cli(['launch-form', h.run, 'review', 'terminal', '--kind', 'fidelity']);
     const rendered = await h.cli(['render', h.run]);
@@ -1303,7 +1303,7 @@ describe('a reviewer that continues across revisions', () => {
     await h.cli(['check', h.run]);
     const fresh = await h.cli(['session-prompt', h.run, 'review', '--kind', 'fidelity', '--fresh']);
     const dir = fresh.doc['directory'] as string;
-    write(path.join(dir, 'verdict.json'), { ...fidelityVerdict(h.commit, fresh.doc['packetSha256'], readJson(path.join(dir, 'packet.json')).spans), sessionId: 'reviewer-2' });
+    write(path.join(dir, 'verdict.json'), { ...fidelityVerdictForPacket(h.commit, fresh.doc['packetSha256'], readJson(path.join(dir, 'packet.json'))), sessionId: 'reviewer-2' });
     await h.cli(['review-check', h.run, '--kind', 'fidelity']);
     await h.cli(['launch-form', h.run, 'review', 'terminal', '--kind', 'fidelity']);
     const page = reviewPage((await h.cli(['render', h.run])).doc['site']);

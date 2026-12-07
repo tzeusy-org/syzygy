@@ -6,6 +6,8 @@ import { type GateSources } from './gate-sources.js';
 import { GitObjectReadRefusal, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { sessionsRoot } from './inventory.js';
 import type { CoverageHold } from './coverage-hold.js';
+import type { FidelityPacketMode, FidelityPacketReason, FidelityReviewScope, PriorValidatedVerdict, ThirdRoundDrift } from './fidelity-delta.js';
+import type { ReviewedPillarCitation } from './pillar-review.js';
 import type { CurrencyPolicy } from './derived-record.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
@@ -82,8 +84,26 @@ export type PacketBuild =
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent
      * when it may. It never changes the packet's bytes; `review-check` and the review of record ignore it. */
     readonly coverageHold?: CoverageHold;
+    /** Changed-block review scope and round metadata (R5 S2, syzygy-5dhm.32). */
+    readonly reviewScope?: FidelityReviewScope;
+    /** Full resolved spans over the whole draft and inventory before changed-blocks filtering (used for withheld standing & pillar support). */
+    readonly allSpans?: readonly PacketSpan[];
+    /** Canonical content digest per claim block in the current draft (R5 S2). */
+    readonly blockDigests?: ReadonlyMap<string, string>;
+    /** The immediate prior counted fidelity verdict when `reviewScope.baseVerdict` is non-null (used for third-round drift calculation). */
+    readonly priorBaseVerdict?: PriorValidatedVerdict;
+    /** Verified originating citation spans for carried pillar `notApplicable` blocks on a changed-blocks packet (R5 S2). */
+    readonly carriedPillarSupport?: ReadonlyMap<string, readonly ReviewedPillarCitation[]>;
   }
   | { readonly ok: false; readonly stage: 'draft' | 'inventory' | 'screen' | 'object-read'; readonly reason: string; readonly objectRead?: ReturnType<GitObjectReadRefusal['toJSON']> };
+
+/** Options for building a fidelity review packet (R5 S2, syzygy-5dhm.32). */
+export interface FidelityPacketOptions {
+  /** Force a full fidelity packet even on a non-third round. */
+  readonly fullPacket?: boolean;
+  /** Consider only prior validated fidelity verdicts strictly below this verdict number (used when rebuilding an existing verdict's own round). */
+  readonly beforeVerdictNumber?: number;
+}
 
 export interface ReviewDeps {
   readonly sources: GateSources;
@@ -102,7 +122,9 @@ export type ReviewProblemKind =
   // v1.5: a `withheld` or `advisory` row on an entry it does not fit, or such an entry marked accurate or supported.
   | 'withheld-entry' | 'advisory-entry'
   // 2.82: a newcomer question with no answer.
-  | 'answer-incomplete';
+  | 'answer-incomplete'
+  // R5 S2 (syzygy-5dhm.32): a carried row on a full packet, for a changed/open block or entry, or with mismatched provenance/digest.
+  | 'invalid-carried-row';
 
 /** Why a verdict does not count. It never carries quoted text or any byte of a blob. */
 export interface ReviewProblem { readonly kind: ReviewProblemKind; readonly at: string; readonly detail: string }
@@ -116,13 +138,19 @@ export interface ReviewCheckRecord {
   readonly outcome: 'validated' | 'refused';
   readonly verdict: { readonly file: string; readonly sha256: string; readonly bytes: number; readonly packetSha256Named: string | null };
   /** The packet rebuilt at the check: from the frozen draft and inventory (fidelity), or from the latest site (design). */
-  readonly packet: { readonly sha256: string; readonly draftRevision: number; readonly inventoryRevision: number } | { readonly sha256: string; readonly site: number };
+  readonly packet:
+    | { readonly sha256: string; readonly draftRevision: number; readonly inventoryRevision: number; readonly mode?: FidelityPacketMode; readonly round?: number; readonly reason?: FidelityPacketReason }
+    | { readonly sha256: string; readonly site: number };
   readonly session: {
     readonly number: number; readonly sessionId: string | null; readonly declaredBy: 'the review session'; readonly label: 'Inferred';
     readonly distinctFrom: string;
   };
   readonly problems: readonly ReviewProblem[];
   readonly readiness: { readonly declared: 'ready' | 'not-ready' | null; readonly blocking: boolean | null; readonly basis: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
+  /** Summary of carried verdict rows when a changed-blocks fidelity verdict validates (R5 S2). */
+  readonly carried?: { readonly blocks: number; readonly inventoryEntries: number; readonly baseVerdictNumber: number; readonly baseRound: number };
+  /** Drift reported by a third-round full re-review against the prior round's carried verdicts (R5 S2). */
+  readonly drift?: ThirdRoundDrift;
   readonly counts: string;
   readonly label: 'Inferred';
 }
