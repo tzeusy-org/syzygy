@@ -877,6 +877,10 @@ with dual basis notes outside `<details>`, `<h2>Disagrees</h2>` first with both 
 `configurationDefaults` in `machine.json` unhideable by the author; provider mode is unchanged.
 With the dossier configuration keys and defaults version effective, Polaris has 41 requirements and 1005 scenarios.
 
+[Dossier changed-block fidelity packets amendment 2.117](openspec/changes/dossier-changed-block-fidelity) is agent-adopted in A-437.
+After round 1 (which remains a byte-identical `polaris-dossier-fidelity-packet/1` full packet), Syzygy builds changed-blocks fidelity packets (`polaris-dossier-fidelity-packet/2`, `packages/polaris-dossier/src/fidelity-delta.ts`, `review-packet.ts`, `review-verdict.ts`, `review.ts`, `session-handover.ts`, `cli.ts`, `render.ts`) carrying only new, changed, or previously open-finding claim blocks, open or covering-block-changed inventory entries, re-screened previous open findings, and slimmed cited spans, while unchanged previously supported rows carry forward by canonical content digest (`polaris-dossier-local-fidelity-verdict-v3`) verified fail-closed (`invalid-carried-row`) against frozen prior disk artifacts. Every third fidelity round (`round % 3 === 0`) and explicit `--full-packet` force a full re-review, third-round full reviews record and disclose a drift figure on `review.html` alongside carried-row disclosures, tampered base inputs fail closed (`prior-verdict-unavailable`), and R5 S1 unchanged-packet stop, SEC-5 verdict screening, round 1 packet bytes, and provider mode are unchanged.
+With the dossier changed-block fidelity packets version effective, Polaris has 41 requirements and 1010 scenarios.
+
 
 **Implementation is in progress.**
 
