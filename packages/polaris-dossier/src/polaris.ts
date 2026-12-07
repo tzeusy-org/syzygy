@@ -20,6 +20,7 @@ import { RUN_TREE_BOUNDS, isMissingEntry, readBoundedText } from './run-tree-rea
 import { agentHome, agentsRoot, readRecord } from './run-dir.js';
 import { credentialRemovalLine, removeAgentCredential, type CredentialRemoval } from './agent-credential.js';
 import { SESSION_ROLES } from './session-usage.js';
+import { designPacketKey, fidelityPacketKey, parsePaneState, paneWord, reviewWindowWord, ReviewSessionWatch, type PaneObservation, type ReviewRole, type ReviewStall, type StallCause } from './session-liveness.js';
 
 /** `syzygy polaris <url>`: the one-command dossier run, stated by the adopted REQ-polaris-generation-048 ("Declared URL dossier
  * supervisor"; first built from the one-command-run candidates of `polaris-dossier-one-command-run/` as a prototype under owner direction
@@ -142,6 +143,11 @@ export interface SupervisorState {
   /** After a blocking fidelity verdict: the revisions each side asked to repair must exceed before the next delivery. */
   pendingRepair?: PendingRepair;
   launches: { role: ViewRole; pid: number | null; at: string; argvSha256: string; viewSha256: string }[];
+  /** Review packets whose delivery succeeded, as `fidelity:<draft>/<inventory>` and `design:<site>` (syzygy-5dhm.149). Absent in a
+   * state written before then: no packet is known to be owed a verdict, so the run waits as it did. */
+  reviewPacketsSent?: string[];
+  /** Why the run's loop ended a review step whose session can no longer return its verdict (syzygy-5dhm.149); cleared on resume. */
+  reviewEnded?: { role: ReviewRole; owedFor: string; cause: StallCause; at: string; phase: string };
   stopped?: string; done?: string;
 }
 
@@ -324,6 +330,7 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   if (previous !== null) {
     state = previous;
     delete state.stopped;
+    delete state.reviewEnded;
     screen.event(`resuming ${state.runId}`);
   } else {
     if (options.missingLimits.length > 0) return fail(`run limits not declared: ${options.missingLimits.join(' ')}; start the run with syzygy polaris, which asks for them`);
@@ -333,6 +340,7 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   }
   saveState(options.stateRoot, state);
   const brokers = new Map<ViewRole, Broker>();
+  const brokerCalls = new Map<ViewRole, number>();
   const onExit = (): void => {
     // The window is going away, so a copy left behind is reported on stderr, where the operator's terminal or log still sees it.
     const removals = endRoleSessions(state.run, state.tmuxSession);
@@ -348,12 +356,12 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   let launchRefusal: string | null = null;
   try {
     for (const plan of state.sessions) {
-      launchRefusal = launchSession(options, ports, state, plan, brokers, screen);
+      launchRefusal = launchSession(options, ports, state, plan, brokers, brokerCalls, screen);
       if (launchRefusal !== null) break;
     }
     if (launchRefusal === null) {
       saveState(options.stateRoot, state);
-      return await loop(options, ports, state, screen);
+      return await loop(options, ports, state, screen, brokerCalls);
     }
   } catch (cause) {
     const removals = endRoleSessions(state.run, state.tmuxSession);
@@ -618,7 +626,7 @@ export function sessionClaudeArgs(plan: Pick<SessionPlan, 'role' | 'prompt' | 'a
   return claudeArgs;
 }
 
-function launchSession(options: Options, ports: CliPorts, state: SupervisorState, plan: SessionPlan, brokers: Map<ViewRole, Broker>, screen: Screen): string | null {
+function launchSession(options: Options, ports: CliPorts, state: SupervisorState, plan: SessionPlan, brokers: Map<ViewRole, Broker>, brokerCalls: Map<ViewRole, number>, screen: Screen): string | null {
   const executable = claudeExecutable();
   const agentHome = prepareAgentHome(state.run, plan.role, plan.directory, state.clone);
   const shimDir = prepareShim(state.run);
@@ -632,6 +640,7 @@ function launchSession(options: Options, ports: CliPorts, state: SupervisorState
   const rule = plan.role === 'author' ? authorRule(state.run) : awaitRule(plan.directory);
   brokers.get(plan.role)?.close();
   brokers.set(plan.role, startBroker(socket, rule, async (argv, stdin): Promise<BrokerResponse> => {
+    brokerCalls.set(plan.role, Date.now());
     const result = await step(argv.slice(1), ports, stdin);
     if (plan.role !== 'author' || argv[1] !== 'help') screen.event(`${plan.role}: syzygy ${argv.slice(0, 3).join(' ')}… → exit ${result.exit}`);
     return { stdout: result.stdout, stderr: result.stderr, exit: result.exit };
@@ -647,6 +656,8 @@ function launchSession(options: Options, ports: CliPorts, state: SupervisorState
   const started = Date.now();
   const r = spawnSync('tmux', ['new-window', '-d', '-t', state.tmuxSession, '-n', plan.role, '--', ...argv], { encoding: 'utf8' });
   if (r.status !== 0) return `tmux could not start the ${plan.role} session: ${r.stderr.trim()}`;
+  // Keep the window when its process exits, so the run can see that it exited and with what status (syzygy-5dhm.149).
+  spawnSync('tmux', ['set-option', '-w', '-t', window, 'remain-on-exit', 'on'], { stdio: 'ignore' });
   const pidText = spawnSync('tmux', ['list-panes', '-t', window, '-F', '#{pane_pid}'], { encoding: 'utf8' }).stdout.trim();
   const pid = /^\d+$/.test(pidText) ? Number(pidText) : null;
   const vsha = viewSha256(spec);
@@ -792,11 +803,10 @@ function latestSite(run: string): number | null {
   } catch { return null; }
 }
 
-function paneState(state: SupervisorState, role: ViewRole): string {
+/** What tmux says of one role session's window: alive, exited with a status, gone, or Unknown where tmux's answer says none of these. */
+function paneState(state: SupervisorState, role: ViewRole): PaneObservation {
   const out = spawnSync('tmux', ['list-panes', '-t', `${state.tmuxSession}:${role}`, '-F', '#{pane_dead} #{pane_dead_status}'], { encoding: 'utf8' });
-  if (out.status !== 0) return 'gone';
-  const [dead, status] = out.stdout.trim().split(' ');
-  return dead === '1' ? `exited (${status})` : 'running';
+  return parsePaneState(out.status, out.stdout ?? '', out.stderr ?? '');
 }
 
 function tell(state: SupervisorState, role: ViewRole, message: string): void {
@@ -834,8 +844,22 @@ export function blockingWhy(run: string, kind: 'fidelity' | 'design', n: number)
   return parts.length > 0 ? parts.join('; ') : 'the reviewer declared it not ready';
 }
 
-async function loop(options: Options, ports: CliPorts, state: SupervisorState, screen: Screen): Promise<number> {
+/** Record a review packet as sent, so its role owes a verdict for it, only where its delivery succeeded (syzygy-5dhm.149). */
+export function recordReviewDelivery(state: Pick<SupervisorState, 'reviewPacketsSent'>, key: string, exit: number): void {
+  if (exit !== 0) return;
+  const sent = (state.reviewPacketsSent ??= []);
+  if (!sent.includes(key)) sent.push(key);
+}
+
+/** Record why the loop ended a review step, in the supervisor's state, and return the phase the run ends with. */
+export function recordReviewEnded(state: Pick<SupervisorState, 'reviewEnded'>, stall: ReviewStall, at: Date): string {
+  state.reviewEnded = { role: stall.role, owedFor: stall.owedFor, cause: stall.cause, at: at.toISOString(), phase: stall.phase };
+  return stall.phase;
+}
+
+async function loop(options: Options, ports: CliPorts, state: SupervisorState, screen: Screen, brokerCalls: ReadonlyMap<ViewRole, number>): Promise<number> {
   const run = state.run;
+  const watch = new ReviewSessionWatch((role) => paneState(state, role));
   let phase = 'drafting';
   const maxRepairCycles = readMaxRepairCycles(run);
   // A refused delivery is retried on later polls, a few times, then left for the operator (the event stays in the log).
@@ -905,6 +929,7 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
           screen.event(r.exit === 0 ? `delivered the fidelity packet for draft revision ${passedDraft} and inventory revision ${inventoryRevision}`
             : `fidelity delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
           const pair = `${passedDraft}/${inventoryRevision}`;
+          recordReviewDelivery(state, fidelityPacketKey(passedDraft, inventoryRevision), r.exit);
           if (r.exit === 0 || giveUp(`fidelity-${pair}`)) {
             (state.fidelityDeliveredPairs ??= []).push(pair); state.fidelityDeliveredFor.push(passedDraft); delete state.pendingRepair;
             saveState(options.stateRoot, state);
@@ -945,6 +970,7 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
     if (fidelityState === 'ready' && siteNow !== undefined && siteNow >= 0 && !state.designDeliveredFor.includes(siteNow)) {
       const r = await step(['--json', 'session-prompt', run, 'review', '--kind', 'design'], ports);
       screen.event(r.exit === 0 ? `delivered the design packet for site ${siteNow}` : `design delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
+      recordReviewDelivery(state, designPacketKey(siteNow), r.exit);
       if (r.exit === 0 || giveUp(`design-${siteNow}`)) { state.designDeliveredFor.push(siteNow); saveState(options.stateRoot, state); }
     }
     if (designState === 'blocking' && !state.notified.includes(`design-${design!.n}`)) {
@@ -960,6 +986,16 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
       phase = `closed — dossier at ${run}/${RUN_LAYOUT.site}/${site}/`;
       break;
     }
+    // A review session that owes a verdict and whose process is gone can never return it: end the step with its cause rather than
+    // wait out the deadline (syzygy-5dhm.149). Only tmux's word on the window and the supervisor's own delivery record are read.
+    const watched = watch.poll({
+      passedDraft, inventoryRevision, heldPair, fidelityState, site: siteNow ?? null, designState, sent: state.reviewPacketsSent ?? [],
+    });
+    if (watched.stall !== null) {
+      phase = recordReviewEnded(state, watched.stall, new Date());
+      saveState(options.stateRoot, state);
+      break;
+    }
     const repairing = state.pendingRepair === undefined ? null : [state.pendingRepair.draftAbove !== undefined ? 'author' : null, state.pendingRepair.inventoryAbove !== undefined ? 'inventory' : null].filter((x) => x !== null).join(' and ');
     phase = repairing !== null && repairing !== '' ? `${repairing} repairing after fidelity review` : passedDraft === null ? 'drafting (author)' : !inventory.counts ? 'waiting for the inventory'
       : heldPair ? 'fidelity review waiting for inventory coverage' : fidelityState === 'none' ? 'fidelity review' : fidelityState === 'blocking' ? 'author repairing after fidelity review'
@@ -971,7 +1007,8 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
       `draft     ${draft === null ? 'no revision checked' : `revision ${draft.n}: ${String(draft.doc['outcome'])}`}`,
       `inventory ${inventory.counts ? `counts (revision ${inventory.revision})` : inventory.why}`,
       `fidelity  ${fidelityState}${fidelity ? ` (verdict ${fidelity.n})` : ''}    design ${designState}${design ? ` (verdict ${design.n})` : ''}    site ${site ?? '—'}`,
-      `windows   ${(['author', 'inventory', 'fidelity', 'design'] as const).map((role) => `${role}: ${paneState(state, role)}`).join('   ')}`,
+      `windows   ${(['author', 'inventory'] as const).map((role) => `${role}: ${paneWord(paneState(state, role))}`).join('   ')}`,
+      `reviews   ${(['fidelity', 'design'] as const).map((role) => `${role}: ${reviewWindowWord(watched.panes.get(role)!, watched.owed[role] !== null, brokerCalls.get(role), Date.now())}`).join('   ')}`,
       `stop      syzygy polaris --stop ${state.runId}`,
       OWNER_LINE,
     ]);
