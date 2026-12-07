@@ -10,7 +10,7 @@ import { cliGateSources, runDossierCli, STATE_ROOT_ENV, type CliPorts } from './
 import { COVERAGE_NOTICE_ATTEMPTS, CoverageHoldNotices, submitCoverageNotice, type CoverageNoticeAttempt, type CoverageRevisionPair, type CoverageSend } from './coverage-hold.js';
 import { INVENTORY_CHECKS, inventoryOfRecord, launchRecordName } from './inventory.js';
 import { writeLaunchRecord, writeLaunchedMarker } from './launched.js';
-import { reviewLaunchRecordName, REVIEW_CHECKS } from './review.js';
+import { reviewLaunchRecordName, REVIEW_CHECKS, UNCHANGED_PACKET_RECORD_LINE } from './review.js';
 import { WAITING_DENIED_TOOLS, WAITING_TOOLS } from './session-handover.js';
 import { bwrapArgs, viewFor, viewProbeRefusal, viewSha256, type ViewRole } from './session-view.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
@@ -130,6 +130,24 @@ export interface SessionPlan {
   readonly allowedTools: readonly string[] | null;
 }
 
+export interface CarriedVerdictRecord {
+  readonly kind: 'fidelity' | 'design';
+  readonly subjectKey: string;
+  readonly draftRevision?: number;
+  readonly inventoryRevision?: number;
+  readonly site?: number;
+  readonly verdictNumber: number;
+  readonly session: number;
+  readonly round: number | null;
+  readonly packetSha256: string;
+  readonly recordLine: typeof UNCHANGED_PACKET_RECORD_LINE;
+}
+
+export interface UnchangedReviewsState {
+  fidelity?: Record<string, CarriedVerdictRecord>;
+  design?: Record<string, CarriedVerdictRecord>;
+}
+
 export interface SupervisorState {
   format: 'polaris-supervisor/1';
   run: string; runId: string; tmuxSession: string; clone: string; url: string; model: string; authorSkipPermissions: boolean;
@@ -139,6 +157,8 @@ export interface SupervisorState {
   /** Fidelity packets delivered, as `<draft revision>/<inventory revision>`. Absent in a state written before syzygy-1z8m.4: resuming
    * such a run delivers the current pair once more (one extra review round, accepted; it then records the pair). */
   fidelityDeliveredPairs?: string[];
+  /** Review dispatches stopped because the rebuilt packet digest equaled the standing previous verdict's digest (syzygy-5dhm.31, R5 S1). */
+  unchangedReviews?: UnchangedReviewsState;
   /** After a blocking fidelity verdict: the revisions each side asked to repair must exceed before the next delivery. */
   pendingRepair?: PendingRepair;
   launches: { role: ViewRole; pid: number | null; at: string; argvSha256: string; viewSha256: string }[];
@@ -706,6 +726,88 @@ export function inventoryRepairMessage(inventoryRevision: number, entries: Repai
     + '. Revise those entries: cite files the review can see (spans screening withheld cannot be confirmed), or remove an entry no such file supports. Then submit the revised inventory with the same syzygy dossier await --submit command; the revision counts against the run\'s repair-cycle limit.';
 }
 
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
+
+/** Extract a validated unchanged-packet stop from a `session-prompt review` JSON report, or null when the step dispatched a review or
+ * carries no valid standing-verdict provenance (syzygy-5dhm.31, R5 S1). Binds the carried subject key from `doc.packet`. */
+export function unchangedFromStep(doc: Record<string, unknown> | null, kind: 'fidelity' | 'design'): CarriedVerdictRecord | null {
+  if (doc === null || doc['command'] !== 'session-prompt' || doc['outcome'] !== 'unchanged' || doc['role'] !== 'review' || doc['kind'] !== kind) return null;
+  if (doc['dispatched'] !== false || doc['recordLine'] !== UNCHANGED_PACKET_RECORD_LINE) return null;
+  const packetSha256 = doc['packetSha256'];
+  if (typeof packetSha256 !== 'string' || !SHA256_HEX.test(packetSha256)) return null;
+  const packet = doc['packet'];
+  if (!isRecord(packet) || packet['sha256'] !== packetSha256) return null;
+  const prev = doc['previousVerdict'];
+  if (!isRecord(prev) || prev['packetSha256'] !== packetSha256) return null;
+  const verdictNumber = prev['number'], session = prev['session'], round = prev['round'];
+  if (typeof verdictNumber !== 'number' || !Number.isSafeInteger(verdictNumber) || verdictNumber < 0) return null;
+  if (typeof session !== 'number' || !Number.isSafeInteger(session) || session < 1) return null;
+  if (round !== null && (typeof round !== 'number' || !Number.isSafeInteger(round) || round < 1)) return null;
+  if (kind === 'fidelity') {
+    const draftRevision = packet['draftRevision'], inventoryRevision = packet['inventoryRevision'];
+    if (typeof draftRevision !== 'number' || !Number.isSafeInteger(draftRevision) || draftRevision < 0) return null;
+    if (typeof inventoryRevision !== 'number' || !Number.isSafeInteger(inventoryRevision) || inventoryRevision < 0) return null;
+    return {
+      kind, subjectKey: `${draftRevision}/${inventoryRevision}`, draftRevision, inventoryRevision,
+      verdictNumber, session, round, packetSha256, recordLine: UNCHANGED_PACKET_RECORD_LINE,
+    };
+  }
+  const site = packet['site'];
+  if (typeof site !== 'number' || !Number.isSafeInteger(site) || site < 0) return null;
+  return {
+    kind, subjectKey: String(site), site,
+    verdictNumber, session, round, packetSha256, recordLine: UNCHANGED_PACKET_RECORD_LINE,
+  };
+}
+
+/** Record an unchanged-packet stop on the supervisor state so subsequent polls resolve the standing verdict by exact digest. */
+export function recordUnchangedDispatch(state: Pick<SupervisorState, 'unchangedReviews'>, kind: 'fidelity' | 'design', key: string, carried: CarriedVerdictRecord): void {
+  const bucket = (state.unchangedReviews ??= {});
+  const map = (bucket[kind] ??= {});
+  map[key] = carried;
+}
+
+/** The supervisor screen event line for an unchanged-packet stop, carrying the literal record line and prior verdict provenance. */
+export function formatUnchangedEvent(kind: 'fidelity' | 'design', subject: string, carried: CarriedVerdictRecord): string {
+  return `${kind} review for ${subject}: ${UNCHANGED_PACKET_RECORD_LINE} (verdict ${carried.verdictNumber}, session ${carried.session}, packet ${carried.packetSha256.slice(0, 12)})`;
+}
+
+/** Resolve the supervisor's current verdict state for a review kind: direct match against the subject revision/site, or a carried
+ * verdict recorded for an unchanged packet whose exact packet digest and verdict number still match the latest validated check record. */
+export function supervisorVerdictState(
+  kind: 'fidelity' | 'design',
+  rec: { readonly n: number; readonly doc: Record<string, unknown> } | null,
+  subject: { readonly draftRevision?: number | null; readonly inventoryRevision?: number | null; readonly site?: number | null },
+  unchanged?: UnchangedReviewsState,
+): { readonly state: 'none' | 'blocking' | 'ready'; readonly carried: boolean } {
+  if (rec === null || rec.doc['outcome'] !== 'validated') return { state: 'none', carried: false };
+  if (rec.doc['kind'] !== undefined && rec.doc['kind'] !== kind) return { state: 'none', carried: false };
+  const packet = isRecord(rec.doc['packet']) ? rec.doc['packet'] : undefined;
+  let direct = false;
+  let subjectKey: string;
+  if (kind === 'fidelity') {
+    if (subject.draftRevision == null || subject.inventoryRevision == null) return { state: 'none', carried: false };
+    direct = packet?.['draftRevision'] === subject.draftRevision && packet?.['inventoryRevision'] === subject.inventoryRevision;
+    subjectKey = `${subject.draftRevision}/${subject.inventoryRevision}`;
+  } else {
+    if (subject.site == null) return { state: 'none', carried: false };
+    direct = packet?.['site'] === subject.site;
+    subjectKey = String(subject.site);
+  }
+  const kindBucket = isRecord(unchanged) ? unchanged[kind] : undefined;
+  const rawCarried = isRecord(kindBucket) ? kindBucket[subjectKey] : undefined;
+  const carriedRecord = isRecord(rawCarried) ? rawCarried : undefined;
+  const carriedMatch = !direct && carriedRecord !== undefined
+    && carriedRecord['kind'] === kind
+    && carriedRecord['verdictNumber'] === rec.n
+    && carriedRecord['recordLine'] === UNCHANGED_PACKET_RECORD_LINE
+    && typeof packet?.['sha256'] === 'string' && SHA256_HEX.test(packet['sha256'])
+    && carriedRecord['packetSha256'] === packet['sha256'];
+  if (!direct && !carriedMatch) return { state: 'none', carried: false };
+  const readiness = isRecord(rec.doc['readiness']) ? rec.doc['readiness'] : undefined;
+  return { state: readiness?.['blocking'] === false ? 'ready' : 'blocking', carried: carriedMatch };
+}
+
 /** Whether the fidelity packet for this draft and inventory pair is due: not yet delivered, and every side asked to repair has moved. */
 export function fidelityDeliveryDue(passedDraft: number | null, inventoryRevision: number | null, pending: PendingRepair | undefined, delivered: readonly string[]): boolean {
   if (passedDraft === null || inventoryRevision === null || delivered.includes(`${passedDraft}/${inventoryRevision}`)) return false;
@@ -866,19 +968,14 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
     const fidelity = latestRecord(path.join(run, REVIEW_CHECKS), /^fidelity-verdict-(\d+)\.json$/, readReviewCheck);
     const design = latestRecord(path.join(run, REVIEW_CHECKS), /^design-verdict-(\d+)\.json$/, readReviewCheck);
     const site = draft !== null && draft.doc['outcome'] === 'passed' ? (state.siteFor[String(draft.n)] ?? null) : null;
-    const verdictFor = (rec: typeof fidelity, key: 'draftRevision' | 'site', value: number | null): 'none' | 'blocking' | 'ready' => {
-      if (rec === null || value === null || rec.doc['outcome'] !== 'validated') return 'none';
-      const packet = rec.doc['packet'] as Record<string, unknown> | undefined;
-      if (packet?.[key] !== value) return 'none';
-      return (rec.doc['readiness'] as Record<string, unknown> | undefined)?.['blocking'] === false ? 'ready' : 'blocking';
-    };
     // A draft revision n is repair cycle n (check.ts); once the declared limit is reached, a not-ready verdict cannot be repaired.
     const repairsSpent = draft !== null && draft.n >= maxRepairCycles;
     const inventoryRevision = inventory.counts ? inventory.revision : null;
-    // A fidelity verdict is current only while both revisions its packet was built from are (syzygy-1z8m.4).
-    const fidelityState = fidelity !== null && (fidelity.doc['packet'] as Record<string, unknown> | undefined)?.['inventoryRevision'] !== inventoryRevision
-      ? 'none' : verdictFor(fidelity, 'draftRevision', passedDraft);
-    const designState = verdictFor(design, 'site', site);
+    // A fidelity verdict is current only while both revisions its packet was built from are (syzygy-1z8m.4), or carried over an unchanged packet (R5 S1).
+    const fidelityResolution = supervisorVerdictState('fidelity', fidelity, { draftRevision: passedDraft, inventoryRevision }, state.unchangedReviews);
+    const designResolution = supervisorVerdictState('design', design, { site }, state.unchangedReviews);
+    const fidelityState = fidelityResolution.state;
+    const designState = designResolution.state;
 
     // An inventory submitted before the author froze a draft is refused unchecked (no author session to compare against yet); once a
     // draft passes, tell the inventory session once to resubmit.
@@ -902,11 +999,18 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
         if (r.doc?.['stage'] === 'coverage' && r.exit !== 0) {
           screen.event('fidelity coverage refusal has no valid revision pair or entry descriptions');
         } else {
-          screen.event(r.exit === 0 ? `delivered the fidelity packet for draft revision ${passedDraft} and inventory revision ${inventoryRevision}`
-            : `fidelity delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
-          const pair = `${passedDraft}/${inventoryRevision}`;
+          const carried = r.exit === 0 ? unchangedFromStep(r.doc, 'fidelity') : null;
+          const pair = carried !== null ? carried.subjectKey : `${passedDraft}/${inventoryRevision}`;
+          const deliveredDraft = carried?.draftRevision ?? passedDraft;
+          if (carried !== null) {
+            recordUnchangedDispatch(state, 'fidelity', pair, carried);
+            screen.event(formatUnchangedEvent('fidelity', `draft revision ${carried.draftRevision} and inventory revision ${carried.inventoryRevision}`, carried));
+          } else {
+            screen.event(r.exit === 0 ? `delivered the fidelity packet for draft revision ${passedDraft} and inventory revision ${inventoryRevision}`
+              : `fidelity delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
+          }
           if (r.exit === 0 || giveUp(`fidelity-${pair}`)) {
-            (state.fidelityDeliveredPairs ??= []).push(pair); state.fidelityDeliveredFor.push(passedDraft); delete state.pendingRepair;
+            (state.fidelityDeliveredPairs ??= []).push(pair); state.fidelityDeliveredFor.push(deliveredDraft); delete state.pendingRepair;
             saveState(options.stateRoot, state);
           }
         }
@@ -923,17 +1027,19 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
       break;
     }
     if (designState === 'blocking' && repairsSpent) { phase = `blocked: design verdict ${design!.n} is not ready (${blockingWhy(run, 'design', design!.n)}) and all ${maxRepairCycles} repair cycles are spent${cycleBreakdown(run)}`; break; }
-    if (sides !== null && !state.notified.includes(`fidelity-${fidelity!.n}`)) {
+    const fidelityNotifyKey = fidelityResolution.carried ? `fidelity-${fidelity!.n}-pair-${passedDraft}/${inventoryRevision}` : `fidelity-${fidelity?.n ?? ''}`;
+    if (sides !== null && !state.notified.includes(fidelityNotifyKey)) {
+      const unchangedNote = fidelityResolution.carried ? ` The fidelity packet is ${UNCHANGED_PACKET_RECORD_LINE} (verdict ${fidelity!.n}).` : '';
       if (sides.author) {
-        tellAuthor(state, `Syzygy: the fidelity review of draft revision ${passedDraft} is not ready (${blockingWhy(run, 'fidelity', fidelity!.n)}). Read ${run}/${RUN_LAYOUT.reviews}/fidelity-verdict-${fidelity!.n}.json, repair the draft in ${RUN_LAYOUT.drafts}/next.json, and run syzygy dossier check ${run} again.${sides.inventory.length > 0 ? ' The inventory entries it could not confirm are the inventory session\'s to repair; Syzygy has told it.' : ''}`);
-        screen.event(`told the author: fidelity verdict ${fidelity!.n} blocks`);
+        tellAuthor(state, `Syzygy: the fidelity review of draft revision ${passedDraft} is not ready (${blockingWhy(run, 'fidelity', fidelity!.n)}).${unchangedNote} Read ${run}/${RUN_LAYOUT.reviews}/fidelity-verdict-${fidelity!.n}.json, repair the draft in ${RUN_LAYOUT.drafts}/next.json, and run syzygy dossier check ${run} again.${sides.inventory.length > 0 ? ' The inventory entries it could not confirm are the inventory session\'s to repair; Syzygy has told it.' : ''}`);
+        screen.event(`told the author: fidelity verdict ${fidelity!.n} blocks${fidelityResolution.carried ? ' (unchanged packet)' : ''}`);
       }
       if (sides.inventory.length > 0) {
         tell(state, 'inventory', inventoryRepairMessage(inventoryRevision!, sides.inventory));
         screen.event(`told the inventory session: ${sides.inventory.length} entr${sides.inventory.length === 1 ? 'y' : 'ies'} not confirmed by fidelity verdict ${fidelity!.n}`);
       }
       state.pendingRepair = { ...(sides.author ? { draftAbove: passedDraft! } : {}), ...(sides.inventory.length > 0 ? { inventoryAbove: inventoryRevision! } : {}) };
-      state.notified.push(`fidelity-${fidelity!.n}`); saveState(options.stateRoot, state);
+      state.notified.push(fidelityNotifyKey); saveState(options.stateRoot, state);
     }
     if (fidelityState === 'ready' && passedDraft !== null && state.siteFor[String(passedDraft)] === undefined) {
       screen.event(`rendering draft revision ${passedDraft}`);
@@ -944,13 +1050,22 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
     const siteNow = passedDraft === null ? undefined : state.siteFor[String(passedDraft)];
     if (fidelityState === 'ready' && siteNow !== undefined && siteNow >= 0 && !state.designDeliveredFor.includes(siteNow)) {
       const r = await step(['--json', 'session-prompt', run, 'review', '--kind', 'design'], ports);
-      screen.event(r.exit === 0 ? `delivered the design packet for site ${siteNow}` : `design delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
-      if (r.exit === 0 || giveUp(`design-${siteNow}`)) { state.designDeliveredFor.push(siteNow); saveState(options.stateRoot, state); }
+      const carried = r.exit === 0 ? unchangedFromStep(r.doc, 'design') : null;
+      const deliveredSite = carried?.site ?? siteNow;
+      if (carried !== null) {
+        recordUnchangedDispatch(state, 'design', carried.subjectKey, carried);
+        screen.event(formatUnchangedEvent('design', `site ${deliveredSite}`, carried));
+      } else {
+        screen.event(r.exit === 0 ? `delivered the design packet for site ${siteNow}` : `design delivery refused: ${r.doc ? String(r.doc['reason']) : r.stderr.trim()}`);
+      }
+      if (r.exit === 0 || giveUp(`design-${deliveredSite}`)) { state.designDeliveredFor.push(deliveredSite); saveState(options.stateRoot, state); }
     }
-    if (designState === 'blocking' && !state.notified.includes(`design-${design!.n}`)) {
-      tellAuthor(state, `Syzygy: the rendered-design review of site ${site} is not ready (${blockingWhy(run, 'design', design!.n)}). Read ${run}/${RUN_LAYOUT.reviews}/design-verdict-${design!.n}.json, repair the draft in ${RUN_LAYOUT.drafts}/next.json, and run syzygy dossier check ${run} again.`);
-      state.notified.push(`design-${design!.n}`); saveState(options.stateRoot, state);
-      screen.event(`told the author: design verdict ${design!.n} blocks`);
+    const designNotifyKey = designResolution.carried ? `design-${design!.n}-site-${site}` : `design-${design?.n ?? ''}`;
+    if (designState === 'blocking' && !state.notified.includes(designNotifyKey)) {
+      const unchangedNote = designResolution.carried ? ` The design packet is ${UNCHANGED_PACKET_RECORD_LINE} (verdict ${design!.n}).` : '';
+      tellAuthor(state, `Syzygy: the rendered-design review of site ${site} is not ready (${blockingWhy(run, 'design', design!.n)}).${unchangedNote} Read ${run}/${RUN_LAYOUT.reviews}/design-verdict-${design!.n}.json, repair the draft in ${RUN_LAYOUT.drafts}/next.json, and run syzygy dossier check ${run} again.`);
+      state.notified.push(designNotifyKey); saveState(options.stateRoot, state);
+      screen.event(`told the author: design verdict ${design!.n} blocks${designResolution.carried ? ' (unchanged packet)' : ''}`);
     }
     if (fidelityState === 'ready' && designState === 'ready') {
       screen.event('closing the run');
@@ -970,7 +1085,7 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
       `deadline  ${isoOf(deadline)} (${Math.floor(left / 3_600_000)}h${Math.floor((left % 3_600_000) / 60_000)}m left)`,
       `draft     ${draft === null ? 'no revision checked' : `revision ${draft.n}: ${String(draft.doc['outcome'])}`}`,
       `inventory ${inventory.counts ? `counts (revision ${inventory.revision})` : inventory.why}`,
-      `fidelity  ${fidelityState}${fidelity ? ` (verdict ${fidelity.n})` : ''}    design ${designState}${design ? ` (verdict ${design.n})` : ''}    site ${site ?? '—'}`,
+      `fidelity  ${fidelityState}${fidelity ? ` (verdict ${fidelity.n}${fidelityResolution.carried ? ', unchanged' : ''})` : ''}    design ${designState}${design ? ` (verdict ${design.n}${designResolution.carried ? ', unchanged' : ''})` : ''}    site ${site ?? '—'}`,
       `windows   ${(['author', 'inventory', 'fidelity', 'design'] as const).map((role) => `${role}: ${paneState(state, role)}`).join('   ')}`,
       `stop      syzygy polaris --stop ${state.runId}`,
       OWNER_LINE,

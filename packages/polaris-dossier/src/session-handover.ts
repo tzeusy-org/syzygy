@@ -13,14 +13,14 @@ import { SYZYGY_LAUNCHED, launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyOptions, ReverifyRefusal } from './reverify.js';
 import {
-  PACKET_DIGEST_FILE, PACKET_FILE, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, isReviewKind, latestReviewSession, reviewLaunchRecordName, reviewPromptRecordName,
-  reviewSessionDirectory, writePacket, type ReviewDeps, type ReviewKind,
+  PACKET_DIGEST_FILE, PACKET_FILE, UNCHANGED_PACKET_RECORD_LINE, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, isReviewKind, latestReviewSession, reviewLaunchRecordName, reviewPromptRecordName,
+  reviewSessionDirectory, unchangedPacketVerdict, writePacket, type BuiltReviewPacket, type ReviewCheckRecord, type ReviewDeps, type ReviewKind, type StandingVerdict,
 } from './review.js';
 import { AGENT_TOOLS, type AgentTool } from './run-config.js';
 import { recheckSessionStatement } from './session-statement.js';
 import { RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import {
-  DELIVERY_DISCLOSURES, PLAIN_PATH, WAITING_MODE, WAIT_MODE_DIRECTION, WAIT_TIMEOUT_ADVICE, deliverToWaiting, stdinHandOver, waitModeRefusal, waitingReviewSession,
+  DELIVERY_DISCLOSURES, PLAIN_PATH, WAITING_MODE, WAIT_MODE_DIRECTION, WAIT_TIMEOUT_ADVICE, deliverToWaiting, latestDeliveryRecord, stdinHandOver, waitModeRefusal, waitingReviewSession,
   type DeliveryReport,
 } from './waiting-sessions.js';
 
@@ -167,7 +167,45 @@ export interface SessionPromptReport {
   readonly disclosures: readonly string[];
 }
 
-export type SessionPromptResult = Outcome<SessionPromptReport, HandoverRefusal>;
+export interface UnchangedReviewReport {
+  readonly command: 'session-prompt';
+  readonly outcome: 'unchanged';
+  readonly role: 'review';
+  readonly kind: ReviewKind;
+  readonly run: string;
+  readonly dispatched: false;
+  readonly packetSha256: string;
+  readonly packet: ReviewCheckRecord['packet'];
+  readonly recordLine: typeof UNCHANGED_PACKET_RECORD_LINE;
+  readonly previousVerdict: {
+    readonly number: number;
+    readonly file: string;
+    readonly sha256: string;
+    readonly session: number;
+    readonly round: number | null;
+    readonly packetSha256: string;
+    readonly sessionId: StandingVerdict['sessionId'];
+    readonly launchForm: StandingVerdict['launchForm'];
+    readonly readiness: StandingVerdict['readiness'];
+    readonly blocking: StandingVerdict['blocking'];
+    readonly label: 'Inferred';
+  };
+  readonly observed: {
+    readonly packetSha256: string;
+    readonly previousPacketSha256: string;
+    readonly digestsEqual: true;
+    readonly label: 'Observed';
+  };
+  readonly next: string;
+  readonly disclosures: readonly string[];
+}
+
+export type SessionPromptResult = Outcome<SessionPromptReport | UnchangedReviewReport, HandoverRefusal>;
+
+export const UNCHANGED_REVIEW_DISCLOSURES = [
+  RECORDS_WITHIN_REACH,
+  'Syzygy rebuilt the review packet at this step and confirmed that the latest validated verdict of the same review kind still stands for those exact packet bytes, with its recorded launch form, prompt record and session statement; no review session or round was dispatched. The packet digest comparison is Observed; the standing verdict and its provenance remain Inferred.',
+];
 
 const PROMPT_DISCLOSURES = [
   RECORDS_WITHIN_REACH,
@@ -177,6 +215,8 @@ const PROMPT_DISCLOSURES = [
 ];
 
 /** `syzygy dossier session-prompt <run> inventory|review [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>]`. */
+export async function sessionPrompt(runDir: string, request: SessionPromptRequest & { readonly role: 'inventory' }, deps: HandoverDeps): Promise<Outcome<SessionPromptReport, HandoverRefusal>>;
+export async function sessionPrompt(runDir: string, request: SessionPromptRequest, deps: HandoverDeps): Promise<SessionPromptResult>;
 export async function sessionPrompt(runDir: string, request: SessionPromptRequest, deps: HandoverDeps): Promise<SessionPromptResult> {
   const now = deps.now();
   const refuse = (stage: string, reason: string, reasons?: readonly string[], refusals?: readonly ReverifyRefusal[]): SessionPromptResult =>
@@ -278,19 +318,58 @@ const REVIEW_PROMPT_DISCLOSURES = [
   'The agent tool, version and model of the review session are the operator\'s declaration, labelled Inferred.',
 ];
 
-/** The review half of `session-prompt`: build the packet of the kind now, write it under `reviews/`, copy it into the next session's
- * directory of that kind under the sessions root, and record the prompt. */
+/** Before dispatching a review session or waiting-session round, check whether the latest validated verdict of the same review kind
+ * still stands for the exact rebuilt packet digest (syzygy-5dhm.31, R5 S1). When it does, log one record line and dispatch nothing. */
+async function unchangedReviewOutcome(
+  opened: Extract<OpenedRun, { ok: true }>, subject: BuiltReviewPacket, packet: ReviewCheckRecord['packet'], deps: HandoverDeps, now: number,
+): Promise<Outcome<UnchangedReviewReport, HandoverRefusal> | null> {
+  const { run } = opened;
+  const { kind, built } = subject;
+  const latestSession = latestReviewSession(run, kind);
+  const check = await unchangedPacketVerdict(opened, subject, {
+    sources: deps.sources, now: () => now, latestDelivery: latestDeliveryRecord(run, kind, latestSession),
+  });
+  if (!check.unchanged) return null;
+  const { previous, recordLine } = check;
+  logStep(run, 'session-prompt', now, {
+    outcome: 'unchanged', role: 'review', kind, packetSha256: built.sha256,
+    previousVerdictNumber: previous.number, previousSession: previous.session,
+    ...(previous.round === null ? {} : { previousRound: previous.round }),
+    recordLine,
+  });
+  return { ok: true, report: {
+    command: 'session-prompt', outcome: 'unchanged', role: 'review', kind, run, dispatched: false,
+    packetSha256: built.sha256, packet, recordLine,
+    previousVerdict: {
+      number: previous.number, file: previous.file, sha256: previous.sha256,
+      session: previous.session, round: previous.round, packetSha256: previous.packetSha256,
+      sessionId: previous.sessionId, launchForm: previous.launchForm,
+      readiness: previous.readiness, blocking: previous.blocking, label: previous.label,
+    },
+    observed: { packetSha256: built.sha256, previousPacketSha256: previous.packetSha256, digestsEqual: true, label: 'Observed' },
+    next: `${kind} packet ${built.sha256}: ${recordLine} (${kind} verdict ${previous.number}, session ${previous.session}). No review session was dispatched.`,
+    disclosures: UNCHANGED_REVIEW_DISCLOSURES,
+  } };
+}
+
+/** The review half of `session-prompt`: build the packet of the kind now, stop if the standing previous verdict already covers the exact
+ * digest, otherwise write it under `reviews/`, copy it into the next session's directory of that kind under the sessions root, and record the prompt. */
 async function reviewSession(
   opened: Extract<OpenedRun, { ok: true }>, kind: ReviewKind, context: SessionContext, deps: HandoverDeps, now: number,
   refuse: (stage: string, reason: string, reasons?: readonly string[]) => SessionPromptResult,
 ): Promise<SessionPromptResult> {
   const { run, runId } = opened;
-  let built: { readonly bytes: string; readonly sha256: string }, packet: Readonly<Record<string, unknown>>;
-  if (kind === 'design' || kind === 'newcomer') {
-    const site = kind === 'design' ? buildStoredDesignPacket(opened) : buildStoredNewcomerPacket(opened);
+  let subject: BuiltReviewPacket, packet: ReviewCheckRecord['packet'];
+  if (kind === 'design') {
+    const site = buildStoredDesignPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
-    built = site;
-    packet = { sha256: site.sha256, site: site.site };
+    subject = { kind: 'design', built: site };
+    packet = { sha256: site.sha256, site: site.site! };
+  } else if (kind === 'newcomer') {
+    const site = buildStoredNewcomerPacket(opened);
+    if (!site.ok) return refuse(site.stage, site.reason);
+    subject = { kind: 'newcomer', built: site };
+    packet = { sha256: site.sha256, site: site.site! };
   } else {
     const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now });
     if (!fidelity.ok) return refuse(fidelity.stage, fidelity.reason);
@@ -298,9 +377,12 @@ async function reviewSession(
     if (fidelity.coverageHold !== undefined) return { ok: false, refusal: {
       command: 'session-prompt', outcome: 'refused', ...coverageRefusal(fidelity.coverageHold), disclosures: PROMPT_DISCLOSURES,
     } };
-    built = fidelity;
+    subject = { kind: 'fidelity', built: fidelity };
     packet = { sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision };
   }
+  const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+  if (unchanged !== null) return unchanged;
+  const built = subject.built;
   const session = latestReviewSession(run, kind) + 1;
   const reviewsDir = path.join(run, RUN_LAYOUT.reviews);
   const directory = reviewSessionDirectory(run, kind, session);
@@ -439,7 +521,7 @@ export async function startSessions(runDir: string, request: Omit<SessionPromptR
  * when one is waiting and `fresh` is not asked; otherwise hand over one session at once, as signed in v1.1. */
 export async function handOver(
   runDir: string, request: Omit<SessionPromptRequest, 'role'> & { readonly role: 'inventory' | 'review' | 'all'; readonly fresh?: boolean }, deps: HandoverDeps,
-): Promise<Outcome<SessionPromptReport | StartSessionsReport | DeliveryReport, HandoverRefusal>> {
+): Promise<Outcome<SessionPromptReport | StartSessionsReport | DeliveryReport | UnchangedReviewReport, HandoverRefusal>> {
   const { role, fresh, ...rest } = request;
   if (role === 'all') {
     if (rest.kind !== undefined || fresh === true) return { ok: false, refusal: { command: 'session-prompt', outcome: 'refused', stage: 'role', reason: '--kind and --fresh apply to a review session only', disclosures: START_DISCLOSURES } };
@@ -457,7 +539,7 @@ export async function handOver(
  * the provider statement must cover, as when it was started; a delivery takes no new tool, version or model. */
 async function deliverReview(
   run: string, kind: ReviewKind, request: Omit<SessionPromptRequest, 'role'>, deps: HandoverDeps,
-): Promise<Outcome<DeliveryReport, HandoverRefusal>> {
+): Promise<Outcome<DeliveryReport | UnchangedReviewReport, HandoverRefusal>> {
   const now = deps.now();
   const refuse = (stage: string, reason: string, reasons?: readonly string[], refusals?: readonly ReverifyRefusal[]) =>
     ({ ok: false as const, refusal: { command: 'session-prompt' as const, outcome: 'refused' as const, stage, reason, ...(reasons ? { reasons } : {}), ...(refusals ? { refusals } : {}), disclosures: DELIVERY_DISCLOSURES } });
@@ -476,12 +558,17 @@ async function deliverReview(
   // A waiting session remains bound to its recorded tool and declared provider.
   const cited = await recheckSessionStatement(run, `waiting ${kind} session ${waiting.session}`, waiting.record, deps.sources, now, 'no packet is delivered');
   if (!cited.ok) return refuse('statement', cited.why);
-  let built: { readonly bytes: string; readonly sha256: string }, packet: Readonly<Record<string, unknown>>;
-  if (kind === 'design' || kind === 'newcomer') {
-    const site = kind === 'design' ? buildStoredDesignPacket(opened) : buildStoredNewcomerPacket(opened);
+  let subject: BuiltReviewPacket, packet: ReviewCheckRecord['packet'];
+  if (kind === 'design') {
+    const site = buildStoredDesignPacket(opened);
     if (!site.ok) return refuse(site.stage, site.reason);
-    built = site;
-    packet = { sha256: site.sha256, site: site.site };
+    subject = { kind: 'design', built: site };
+    packet = { sha256: site.sha256, site: site.site! };
+  } else if (kind === 'newcomer') {
+    const site = buildStoredNewcomerPacket(opened);
+    if (!site.ok) return refuse(site.stage, site.reason);
+    subject = { kind: 'newcomer', built: site };
+    packet = { sha256: site.sha256, site: site.site! };
   } else {
     const fidelity = await buildFidelityPacket(opened, { ...deps, now: () => now });
     if (!fidelity.ok) return refuse(fidelity.stage, fidelity.reason);
@@ -489,10 +576,12 @@ async function deliverReview(
     if (fidelity.coverageHold !== undefined) return { ok: false, refusal: {
       command: 'session-prompt', outcome: 'refused', ...coverageRefusal(fidelity.coverageHold), disclosures: DELIVERY_DISCLOSURES,
     } };
-    built = fidelity;
+    subject = { kind: 'fidelity', built: fidelity };
     packet = { sha256: fidelity.sha256, draftRevision: fidelity.draft.revision, inventoryRevision: fidelity.inventory.revision };
   }
-  return deliverToWaiting(run, opened.runId, kind, waiting, built, packet, now);
+  const unchanged = await unchangedReviewOutcome(opened, subject, packet, deps, now);
+  if (unchanged !== null) return unchanged;
+  return deliverToWaiting(run, opened.runId, kind, waiting, subject.built, packet, now);
 }
 
 export interface LaunchFormRequest {

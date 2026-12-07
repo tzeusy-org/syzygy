@@ -13,11 +13,14 @@ import { CLASS_NOT_CONSENTED } from './class-gate.js';
 import { type ScreenExclusion, type ScreenLoader } from './screen.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS } from './run-tree-read.js';
+import type { SessionStatementOfRecord } from './session-statement.js';
 
 /** The review step's formats, file naming, packet, problem and check-result types; split out of `review.ts` unchanged. */
 
 export const FIDELITY_PACKET_FORMAT = 'polaris-dossier-fidelity-packet/1';
 export const REVIEW_CHECK_FORMAT = 'polaris-dossier-review-check/1';
+/** The one record line written when a review packet's digest equals the standing previous round's for the same review kind (R5 S1). */
+export const UNCHANGED_PACKET_RECORD_LINE = 'unchanged, previous verdict stands' as const;
 export const PACKET_FILE = 'packet.json';
 export const PACKET_DIGEST_FILE = 'packet.sha256';
 export const VERDICT_FILE = 'verdict.json';
@@ -139,3 +142,30 @@ export interface ReviewObserved {
 }
 /** What stays Inferred however the verdict validates (REQ-polaris-generation-035). */
 export interface ReviewInferred { readonly basis: readonly string[]; readonly label: 'Inferred' }
+
+/** The latest delivery record of a waiting review session, fail-closed when the highest round's record cannot be read. */
+export type LatestDeliveryState =
+  | { readonly state: 'none' }
+  | { readonly state: 'unreadable'; readonly round: number }
+  | { readonly state: 'recorded'; readonly round: number; readonly packetSha256: string };
+
+/** A previous round's completed, validated verdict that still stands for an unchanged packet digest of the same review kind (R5 S1). */
+export interface StandingVerdict {
+  readonly kind: ReviewKind;
+  readonly number: number;
+  readonly file: string;
+  readonly sha256: string;
+  readonly session: number;
+  readonly round: number | null;
+  readonly packetSha256: string;
+  readonly sessionId: { readonly value: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
+  readonly launchForm: { readonly value: 'terminal' | 'bang' | 'syzygy-launched'; readonly declaredBy: 'operator' | 'syzygy'; readonly label: 'Inferred' | 'Observed' };
+  readonly readiness: 'ready' | 'not-ready' | null;
+  readonly blocking: boolean | null;
+  readonly providerStatement: SessionStatementOfRecord | null;
+  readonly label: 'Inferred';
+}
+
+export type UnchangedPacketCheck =
+  | { readonly unchanged: true; readonly recordLine: typeof UNCHANGED_PACKET_RECORD_LINE; readonly previous: StandingVerdict }
+  | { readonly unchanged: false; readonly why: string };

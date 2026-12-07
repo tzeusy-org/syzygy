@@ -13,7 +13,7 @@ import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
 import { recheckSessionStatement, type SessionStatementOfRecord } from './session-statement.js';
 import { REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
-import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, SUBJECT_JSON_LIMITS, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
+import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, SUBJECT_JSON_LIMITS, UNCHANGED_PACKET_RECORD_LINE, type LatestDeliveryState, type PacketBuild, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, type StandingVerdict, type UnchangedPacketCheck, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, NEWCOMER_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, parseSubject, writePacket } from './review-packet.js';
 import { answersOfRecord, newcomerBlocking, validateNewcomerAnswers, type NewcomerPacketBuild, type NewcomerProbeState } from './newcomer-probe.js';
 import { pillarSupportOf, type PillarSupport } from './pillar-review.js';
@@ -25,8 +25,8 @@ import { isWithheldItem } from './withheld-items.js';
 import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
-export { FIDELITY_PACKET_FORMAT, REVIEW_CHECK_FORMAT, PACKET_FILE, PACKET_DIGEST_FILE, VERDICT_FILE, REVIEW_KINDS, isReviewKind, REVIEW_CHECKS, packetDirName, verdictFileName, reviewSessionDirName, reviewPromptRecordName, reviewLaunchRecordName, reviewSessionDirectory, latestReviewSession } from './review-model.js';
-export type { ReviewKind, PacketSpan, SpanRedaction, SpanCitation, PacketBuild, ReviewDeps, ReviewProblemKind, ReviewProblem, ReviewCheckRecord, ReviewCheckResult, ReviewObserved, ReviewInferred } from './review-model.js';
+export { FIDELITY_PACKET_FORMAT, REVIEW_CHECK_FORMAT, UNCHANGED_PACKET_RECORD_LINE, PACKET_FILE, PACKET_DIGEST_FILE, VERDICT_FILE, REVIEW_KINDS, isReviewKind, REVIEW_CHECKS, packetDirName, verdictFileName, reviewSessionDirName, reviewPromptRecordName, reviewLaunchRecordName, reviewSessionDirectory, latestReviewSession } from './review-model.js';
+export type { ReviewKind, PacketSpan, SpanRedaction, SpanCitation, PacketBuild, ReviewDeps, ReviewProblemKind, ReviewProblem, ReviewCheckRecord, ReviewCheckResult, ReviewObserved, ReviewInferred, LatestDeliveryState, StandingVerdict, UnchangedPacketCheck } from './review-model.js';
 export { fidelityCriteria, latestPassedDraft, buildFidelityPacket, writePacket, buildStoredDesignPacket, buildStoredNewcomerPacket } from './review-packet.js';
 export { validateVerdict } from './review-verdict.js';
 
@@ -322,10 +322,13 @@ export type ReviewOfRecord =
 
 type CheckedVerdict =
   | {
-    readonly ok: true; readonly number: number; readonly session: number; readonly verdict: Readonly<Record<string, unknown>>; readonly form: 'terminal' | 'bang' | 'syzygy-launched';
+    readonly ok: true; readonly number: number; readonly session: number; readonly verdict: Readonly<Record<string, unknown>>; readonly verdictSha256: string;
+    readonly checkPacketSha256: string | null; readonly form: 'terminal' | 'bang' | 'syzygy-launched';
     readonly providerStatement: SessionStatementOfRecord | null;
   }
   | { readonly ok: false; readonly why: string };
+
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
 /** The latest checked verdict of a kind, validated, its frozen bytes unchanged, written in a session whose launch form is recorded against
  * that session's prompt and whose cited per-project statement still governs the session's pair at `now` (`recheckSessionStatement`).
@@ -337,13 +340,14 @@ async function latestCheckedVerdict(
   const number = nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), kind) - 1;
   if (number < 0) return no(`no ${kind} verdict has been checked`);
   const check = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName(kind, number)));
-  if (check === undefined || check['format'] !== REVIEW_CHECK_FORMAT || check['number'] !== number) return no(`the result of ${kind} verdict ${number} cannot be read`);
+  if (check === undefined || check['format'] !== REVIEW_CHECK_FORMAT || check['kind'] !== kind || check['number'] !== number) return no(`the result of ${kind} verdict ${number} cannot be read`);
   if (check['outcome'] !== 'validated') return no(`${kind} verdict ${number} failed validation`);
   const frozen = path.join(RUN_LAYOUT.reviews, verdictFileName(kind, number));
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(readBoundedFile(path.join(run, frozen), RUN_TREE_BOUNDS.verdict)); } catch (cause) { return no(`the frozen verdict ${frozen} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.verdict)})`); }
   const recorded = isRecord(check['verdict']) ? check['verdict'] : {};
-  if (recorded['file'] !== frozen || recorded['sha256'] !== sha256(bytes)) return no(`the frozen verdict ${frozen} is not the bytes its check recorded`);
+  const verdictSha256 = sha256(bytes);
+  if (recorded['file'] !== frozen || recorded['sha256'] !== verdictSha256) return no(`the frozen verdict ${frozen} is not the bytes its check recorded`);
   const verdict = parseSubject(bytes);
   if (verdict === undefined) return no(`the frozen verdict ${frozen} is not one bounded JSON object`);
   const stale = packetCheck(verdict, number);
@@ -363,7 +367,9 @@ async function latestCheckedVerdict(
   }
   const statement = await recheckSessionStatement(run, `${kind} session ${session}`, prompt!, recheck.sources, recheck.now());
   if (!statement.ok) return no(statement.why);
-  return { ok: true, number, session, verdict, form: form['value'] as 'terminal' | 'bang' | 'syzygy-launched', providerStatement: statement.statement };
+  const checkPacket = isRecord(check['packet']) ? check['packet'] : {};
+  const checkPacketSha256 = typeof checkPacket['sha256'] === 'string' && SHA256_HEX.test(checkPacket['sha256']) ? checkPacket['sha256'] : null;
+  return { ok: true, number, session, verdict, verdictSha256, checkPacketSha256, form: form['value'] as 'terminal' | 'bang' | 'syzygy-launched', providerStatement: statement.statement };
 }
 
 /** How many of the rebuilt packet's inventory entries are withheld items. */
@@ -474,6 +480,76 @@ export async function newcomerProbeOfRecord(
   }, recheck);
   if (!checked.ok) return { counts: false, why: checked.why };
   return { counts: true, number: checked.number, session: checked.session, packetSha256: built.sha256, answers: answersOfRecord(checked.verdict), depthMarked: built.depthMarked };
+}
+
+export type BuiltReviewPacket =
+  | { readonly kind: 'fidelity'; readonly built: Extract<PacketBuild, { ok: true }> }
+  | { readonly kind: 'design'; readonly built: Extract<DesignPacketBuild, { ok: true }> }
+  | { readonly kind: 'newcomer'; readonly built: Extract<NewcomerPacketBuild, { ok: true }> };
+
+/** The unchanged-packet stop (syzygy-5dhm.31, R5 S1): before dispatching a review, check whether the latest completed verdict of the
+ * same review kind already validates against the exact rebuilt packet bytes (matching SHA-256 in both the check record and the frozen
+ * verdict, intact frozen bytes, valid launch form, prompt record and session statement, no newer session of the same kind, and no
+ * later or unreadable waiting-session delivery naming another digest). When it stands, dispatch nothing and record
+ * `'unchanged, previous verdict stands'`; any failure, mismatch or missing provenance returns `{ unchanged: false }` so a fresh review
+ * dispatches. */
+export async function unchangedPacketVerdict(
+  opened: Extract<OpenedRun, { ok: true }>,
+  subject: BuiltReviewPacket,
+  deps: Pick<ReviewDeps, 'sources' | 'now'> & { readonly latestDelivery?: LatestDeliveryState },
+): Promise<UnchangedPacketCheck> {
+  const { run } = opened;
+  const { kind, built } = subject;
+  if (!SHA256_HEX.test(built.sha256)) return { unchanged: false, why: 'the built packet has no valid SHA-256 digest' };
+  const latestSession = latestReviewSession(run, kind);
+  if (latestSession === 0) return { unchanged: false, why: `no ${kind} review session has been handed over` };
+  const checked = await latestCheckedVerdict(run, kind, (verdict, number) => {
+    const problems = subject.kind === 'fidelity'
+      ? validateVerdict(verdict, subject.built, authoringSessionIds(run).ids)
+      : subject.kind === 'design'
+        ? validateDesignVerdict(verdict, subject.built, opened.subject.pinnedRevision.commit, authoringSessionIds(run).ids)
+        : validateNewcomerAnswers(verdict, subject.built, seenSessionIds(run));
+    return problems.length === 0 ? undefined : `${kind} verdict ${number} does not validate against the current packet (${problems.map((problem) => problem.kind).join(', ')})`;
+  }, deps);
+  if (!checked.ok) return { unchanged: false, why: checked.why };
+  if (checked.checkPacketSha256 !== built.sha256) {
+    return { unchanged: false, why: `${kind} verdict ${checked.number}'s check record does not name the current packet digest` };
+  }
+  if (latestSession !== checked.session) {
+    return { unchanged: false, why: `a newer ${kind} review session (${latestSession}) was handed over after verdict ${checked.number}'s session (${checked.session})` };
+  }
+  let round: number | null = null;
+  if (deps.latestDelivery !== undefined) {
+    if (deps.latestDelivery.state === 'unreadable') {
+      return { unchanged: false, why: `the latest delivery record (round ${deps.latestDelivery.round}) of ${kind} session ${checked.session} cannot be read` };
+    }
+    if (deps.latestDelivery.state === 'recorded') {
+      if (deps.latestDelivery.packetSha256 !== built.sha256) {
+        return { unchanged: false, why: `the latest delivered ${kind} round (${deps.latestDelivery.round}) named another packet digest` };
+      }
+      round = deps.latestDelivery.round;
+    }
+  }
+  const sessionId = declaredSessionId(checked.verdict);
+  if (sessionId === null) return { unchanged: false, why: `${kind} verdict ${checked.number} declares no session identifier` };
+  const previous: StandingVerdict = {
+    kind,
+    number: checked.number,
+    file: path.join(RUN_LAYOUT.reviews, verdictFileName(kind, checked.number)),
+    sha256: checked.verdictSha256,
+    session: checked.session,
+    round,
+    packetSha256: built.sha256,
+    sessionId: { value: sessionId, declaredBy: 'the review session', label: 'Inferred' },
+    launchForm: checked.form === 'syzygy-launched'
+      ? { value: checked.form, declaredBy: 'syzygy', label: 'Observed' }
+      : { value: checked.form, declaredBy: 'operator', label: 'Inferred' },
+    readiness: kind === 'newcomer' ? null : (checked.verdict['readiness'] as 'ready' | 'not-ready'),
+    blocking: kind === 'newcomer' ? null : kind === 'design' ? designBlocking(checked.verdict) : derivedBlocking(checked.verdict),
+    providerStatement: checked.providerStatement,
+    label: 'Inferred',
+  };
+  return { unchanged: true, recordLine: UNCHANGED_PACKET_RECORD_LINE, previous };
 }
 
 export { LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION };

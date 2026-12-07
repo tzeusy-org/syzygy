@@ -4742,6 +4742,20 @@ DREC_REPLACES = (POLARIS_ID + "046",)
 DREC_SUBJECTS = {DREC_SPEC: "10ee6340f09998b3cb343bb5257cf0f28aadf04083a4b9610ffbc845acd1b110"}
 
 
+UNCHANGED_PKT_CHANGE = "dossier-unchanged-packet-stop"
+UNCHANGED_PKT_HOME = f"{CHANGES}/{UNCHANGED_PKT_CHANGE}"
+UNCHANGED_PKT_SPEC = f"{UNCHANGED_PKT_HOME}/proposed/polaris-generation/spec.md"
+UNCHANGED_PKT_UNION = f"{UNCHANGED_PKT_HOME}/GOVERNING-DEPENDENCIES.json"
+UNCHANGED_PKT_TAG = "polaris-dossier-unchanged-packet-stop-v2.113"
+UNCHANGED_PKT_VERSION = "2.113"
+UNCHANGED_PKT_STATUS_PREFIX = f"[Dossier unchanged-packet stop amendment {UNCHANGED_PKT_VERSION}]({UNCHANGED_PKT_HOME})"
+UNCHANGED_PKT_INDEX_PREFIX = f"| [`{UNCHANGED_PKT_CHANGE}`]("
+UNCHANGED_PKT_COUNT_SCOPE = "With the dossier unchanged-packet stop version"
+UNCHANGED_PKT_COUNT_PREFIX = f"{UNCHANGED_PKT_COUNT_SCOPE} effective, Polaris has "
+UNCHANGED_PKT_REPLACES = (POLARIS_ID + "035",)
+UNCHANGED_PKT_SUBJECTS = {UNCHANGED_PKT_SPEC: "1382afb560fc3c0cf4226755c201747f899dbd2aa9ad6734c06aef494d3e805c"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -7972,6 +7986,64 @@ def drec_delta(root, findings):
     return added
 
 
+def is_unchanged_pkt_row(line):
+    return _is_reviewed_version_row(line, UNCHANGED_PKT_TAG, UNCHANGED_PKT_SUBJECTS)
+
+
+def unchanged_pkt_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_unchanged_pkt_row(line)]
+
+
+def unchanged_pkt_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), UNCHANGED_PKT_TAG,
+                                    UNCHANGED_PKT_SUBJECTS, plain_revert=True)
+    return None
+
+
+def unchanged_pkt_binding(root):
+    """Select the reviewed unchanged-packet stop version (REQ-035) after v2.112 dossier decision records."""
+    return _reviewed_version_binding(
+        root, unchanged_pkt_rows(root), unchanged_pkt_disposition,
+        version_tag=UNCHANGED_PKT_TAG, subjects_map=UNCHANGED_PKT_SUBJECTS, spec=UNCHANGED_PKT_SPEC,
+        predecessor=drec_binding, predecessor_label="v2.112 dossier decision records",
+        version=f"v{UNCHANGED_PKT_VERSION}", label="dossier unchanged-packet stop",
+    )
+
+
+def unchanged_pkt_delta(root, findings):
+    """Count new scenarios against the exact v2.99 REQ-035 member (page chrome)."""
+    baseline = read_text(root, PCHROME_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in UNCHANGED_PKT_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in UNCHANGED_PKT_REPLACES}
+    if set(current) != set(UNCHANGED_PKT_REPLACES) or current != separate:
+        findings.append("POLARIS dossier unchanged-packet stop: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, UNCHANGED_PKT_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, UNCHANGED_PKT_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, UNCHANGED_PKT_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier unchanged-packet stop: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier unchanged-packet stop: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -9470,6 +9542,14 @@ def check_outcomes(root, report):
         subjects_seen += len(DREC_SUBJECTS)
     r1 += drec_records
     r2 += drec_subjects
+    unchanged_pkt_spec, unchanged_pkt_records, unchanged_pkt_subjects = unchanged_pkt_binding(root)
+    if unchanged_pkt_disposition(root, unchanged_pkt_rows(root)):
+        records += 2
+    elif unchanged_pkt_spec is not None or unchanged_pkt_records or unchanged_pkt_subjects:
+        records += 1
+        subjects_seen += len(UNCHANGED_PKT_SUBJECTS)
+    r1 += unchanged_pkt_records
+    r2 += unchanged_pkt_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11668,6 +11748,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, drec_spec, DREC_REPLACES)
             pa += extra_a
             pb += extra_b
+        unchanged_pkt_spec, unchanged_pkt_records, unchanged_pkt_subjects = unchanged_pkt_binding(root)
+        findings += unchanged_pkt_records + unchanged_pkt_subjects
+        if unchanged_pkt_spec is not None:
+            a, extra_a = compose_figure_by_id(a, unchanged_pkt_spec, UNCHANGED_PKT_REPLACES)
+            b, extra_b = compose_figure_by_name(b, unchanged_pkt_spec, UNCHANGED_PKT_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -12279,6 +12366,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier decision records: selected census projections disagree")
         selected_population = by_id
+    unchanged_pkt_spec, _records, _subjects = unchanged_pkt_binding(root)
+    if unchanged_pkt_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, unchanged_pkt_spec, UNCHANGED_PKT_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, unchanged_pkt_spec, UNCHANGED_PKT_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier unchanged-packet stop: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -12826,6 +12920,8 @@ def polaris_expected(root, findings):
         n_scen += r9_strips_delta(root, findings)
     if drec_binding(root)[0] is not None:
         n_scen += drec_delta(root, findings)
+    if unchanged_pkt_binding(root)[0] is not None:
+        n_scen += unchanged_pkt_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -13285,6 +13381,9 @@ def check_generated(root, pop, report):
     drec_spec, _records, _subjects = drec_binding(root)
     if drec_spec is not None:
         files += tracked(root, DREC_HOME)
+    unchanged_pkt_spec, _records, _subjects = unchanged_pkt_binding(root)
+    if unchanged_pkt_spec is not None:
+        files += tracked(root, UNCHANGED_PKT_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -13419,7 +13518,8 @@ def check_generated(root, pop, report):
                         (panel_cal_spec, PANEL_CAL_UNION),
                         (qkcov_spec, QKCOV_UNION),
                         (r9_strips_spec, R9_STRIPS_UNION),
-                        (drec_spec, DREC_UNION)):
+                        (drec_spec, DREC_UNION),
+                        (unchanged_pkt_spec, UNCHANGED_PKT_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -15227,6 +15327,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in drec_fields) or any(
                 "Agent adoption" in line for line in drec_index_rows):
             findings.append("The dossier decision records amendment is described as adopted while it is not in force")
+    unchanged_pkt_spec, _records, _subjects = unchanged_pkt_binding(root)
+    unchanged_pkt_fields = scoped_route_lines(status, (UNCHANGED_PKT_STATUS_PREFIX,))
+    unchanged_pkt_index_rows = rows.get(UNCHANGED_PKT_CHANGE, [])
+    if unchanged_pkt_spec is not None:
+        examined += 2
+        identity = unchanged_pkt_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{UNCHANGED_PKT_TAG}`. |"
+        if len(unchanged_pkt_index_rows) != 1 or adoption_cell not in unchanged_pkt_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier unchanged-packet stop to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or unchanged_pkt_fields != [
+                f"{UNCHANGED_PKT_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier unchanged-packet stop to {identity}")
+    elif UNCHANGED_PKT_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in unchanged_pkt_fields) or any(
+                "Agent adoption" in line for line in unchanged_pkt_index_rows):
+            findings.append("The dossier unchanged-packet stop is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -15422,6 +15540,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if unchanged_pkt_spec is not None:
+            if scoped_route_lines(status, (UNCHANGED_PKT_COUNT_SCOPE,)) != [
+                    f"{UNCHANGED_PKT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier unchanged-packet stop census")
+            want = (want[0], str(int(want[1]) - unchanged_pkt_delta(root, findings)))
+        elif scoped_route_lines(status, (UNCHANGED_PKT_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier unchanged-packet stop census while it is not in force")
         if drec_spec is not None:
             if scoped_route_lines(status, (DREC_COUNT_SCOPE,)) != [
                     f"{DREC_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -16453,6 +16578,9 @@ def check_row_pins(root, report):
         if DREC_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, DREC_TAG, "dossier decision records"):
                 findings.append(failure)
+        if UNCHANGED_PKT_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, UNCHANGED_PKT_TAG, "dossier unchanged-packet stop"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -16633,7 +16761,8 @@ def inputs(root):
               PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS,
               QKCOV_UNION, *QKCOV_SUBJECTS,
               R9_STRIPS_UNION, *R9_STRIPS_SUBJECTS,
-              DREC_UNION, *DREC_SUBJECTS}
+              DREC_UNION, *DREC_SUBJECTS,
+              UNCHANGED_PKT_UNION, *UNCHANGED_PKT_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -25114,6 +25243,17 @@ def drec_cases(tmp, witnesses, failures):
     )
 
 
+def unchanged_pkt_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-unchanged-packet-stop", member=UNCHANGED_PKT_SPEC,
+        tag=UNCHANGED_PKT_TAG, is_row=is_unchanged_pkt_row, binding=unchanged_pkt_binding,
+        count_delta=unchanged_pkt_delta, disposition=unchanged_pkt_disposition,
+        prior_version="v2.112", is_prior_row=is_drec_row, prior_binding=drec_binding,
+        added=4, old='append one step-log line with `outcome: "unchanged"` and `recordLine: "unchanged, previous verdict stands"`',
+        new='append two step-log lines with `outcome: "unchanged"` and `recordLine: "unchanged, previous verdict stands"`', member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -26622,7 +26762,8 @@ def project_source_example_history(root):
                               and not is_panel_cal_row(line.rstrip("\n"))
                               and not is_qkcov_row(line.rstrip("\n"))
                               and not is_r9_strips_row(line.rstrip("\n"))
-                              and not is_drec_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_drec_row(line.rstrip("\n"))
+                              and not is_unchanged_pkt_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -26659,7 +26800,8 @@ def project_source_example_history(root):
                 PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE,
                 QKCOV_STATUS_PREFIX, QKCOV_COUNT_SCOPE,
                 R9_STRIPS_STATUS_PREFIX, R9_STRIPS_COUNT_SCOPE,
-                DREC_STATUS_PREFIX, DREC_COUNT_SCOPE)
+                DREC_STATUS_PREFIX, DREC_COUNT_SCOPE,
+                UNCHANGED_PKT_STATUS_PREFIX, UNCHANGED_PKT_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -26677,7 +26819,7 @@ def project_source_example_history(root):
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
                                                        HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX,
-                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX)) else line
+                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX, UNCHANGED_PKT_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -27362,6 +27504,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: qkcov_cases(tmp, w, f),
         lambda w, f: r9_strips_cases(tmp, w, f),
         lambda w, f: drec_cases(tmp, w, f),
+        lambda w, f: unchanged_pkt_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)
