@@ -63,6 +63,12 @@ uses it, and where to read next?
 | 2 | The purpose is stated and supported, but a reader re-reads to place it: the audience, the main parts or the next step is missing, or sits below a block of setup detail |
 | 4 | The first screen states the purpose in the subject's own terms, names who it serves and its main parts, and offers one obvious next step into the journey. Nothing the reader came for is behind a click |
 
+A subject that declares no purpose is not a 0. The opening that says so
+in the fixed form, followed by a marked inference of what the subject is
+for, is scored on these same anchors as a declared purpose. An opening
+that asserts a purpose the source does not declare is never the better
+one.
+
 **Evidence a coach needs:** the opening page as rendered at one desktop
 and one narrow viewport, first screen included; the opening's evidence
 references; the fixed reader task that asks what the subject is for.
@@ -122,10 +128,13 @@ the drawing explain?
 | 2 | Figures exist for the main relationships and their edges carry references, but they are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
 | 4 | Each required relationship has one figure that shows it at a glance. Every edge and label means one thing everywhere, the caption says what to take away, the text equivalent tells the same story, and nothing is drawn that the admitted source does not support |
 
-**Evidence a coach needs:** a capture of each inspected figure at a
-readable size; its caption and text equivalent; the required-relationship
-list. With no capture, the dimension is *unobserved*, never scored from
-the markup alone.
+**Evidence a coach needs:** a capture of at least one figure at a
+readable size; every figure's markup, caption and text equivalent; the
+required-relationship list. The score rests on the figures captured, and
+the assessment names them; the others are read for coverage and for
+their text only. With no capture at all, the dimension is *unobserved*,
+never scored from the markup alone. A figure is in the inspected scope
+by its markup and text equivalent, with or without a capture.
 
 ### 6. Accessible use
 

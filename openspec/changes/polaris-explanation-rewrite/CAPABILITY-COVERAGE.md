@@ -1,15 +1,16 @@
 # Capability coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.0**, and is
-> adopted with it by agent row (VIS-4, CC-SPEC-10).
+> **Travels with the specification it covers, version 0.2.0**, adopted
+> with it by agent adoption A-443 (VIS-4, CC-SPEC-10).
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit
 > `09ec1444b` as the party other than the author
 > (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, line 41); rows O-5, O-18,
 > O-19, O-21 and O-33 changed after it, in answer to its findings; O-32
-> was restated and O-34 added at version 0.2.0, and no review has read
-> those two.
+> was restated and O-34 added at version 0.2.0, and review R2 read those
+> two at commit `763555677`. O-4 was restated on 2026-12-08 in answer to
+> R2, and no review has read that row.
 
 `python3 scripts/check_polaris_explanation_spec.py` checks that every
 obligation in the specification's scope table has exactly one row here,
@@ -21,7 +22,7 @@ named by at least one row. It prints the three set sizes.
 | O-1 | Pin one commit and record it | covered | PEX-REQ-001 |
 | O-2 | Record admitted and excluded source; show exclusions with counts | covered | PEX-REQ-001 |
 | O-3 | Screen everything sent, kept or rendered, fail closed | covered | PEX-REQ-002 |
-| O-4 | Send only to a declared provider; record each send | covered | PEX-REQ-003 |
+| O-4 | Send only to a declared provider; give a session only checked content; record each send | covered | PEX-REQ-003 |
 | O-5 | Disclose an author session's unscreened read, wherever one occurs | covered | PEX-REQ-004 |
 | O-6 | Never execute the subject's code | covered | PEX-REQ-005 |
 | O-7 | Never write into the subject repository | covered | PEX-REQ-005 |

@@ -59,7 +59,11 @@ Rules a guard test pins, in the manner of
   pipeline or `http-host`, and none of them imports the core.
 - The command imports nothing from the daemon's modules, and the daemon
   entry nothing from the command. They share a binary, not a code path:
-  the command opens no port (NG-5).
+  the command opens no port (NG-5). `apps/syzygy/src/main.ts` is today
+  the daemon entry and no dispatcher. It becomes one: a first argument of
+  `explain` loads the command's module, and anything else loads the
+  daemon entry, moved to its own module unchanged. The dispatcher is the
+  one module that may name both, and it imports neither statically.
 - Nothing is recovered from the tag `polaris-v1-final` except by a task in
   `tasks.md` that names the module. A recovered module enters the new
   package under its own tests and keeps no first-generation identifier.
@@ -67,15 +71,10 @@ Rules a guard test pins, in the manner of
 **What the topology bundle says.** The one page that places an
 intent-surface generator is
 `.syzygy/map/topology-candidates/03-kernel-and-surfaces.md`, section
-"Polaris dossier placement". [Observed] It routes `syzygy dossier` and
-`syzygy polaris` through the dispatcher in `apps/syzygy/src/main.ts` to
-`packages/polaris-dossier`. That package is archived and the directory is
-gone from this tree, so the section describes the first generation. This
-placement keeps what that section got right — one binary, a dispatcher
-entry, a core package — and differs in three ways: a new package, a new
-command name, and no operator-agent skill as a component. The bundle is a
-candidate and is not edited here; bringing that section up to date is a
-separate adoption.
+"Polaris explanation placement". [Observed] Since commit `520b0b50d` it
+places this capability as this page does, as a target, and says the
+first-generation dossier placement is archived. The bundle is a
+candidate.
 
 **Contracts changed: none.** The capability reads nothing from the shared
 kernel and writes nothing to it (NG-11), adds no HTTP route and no
@@ -85,14 +84,19 @@ governed file.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Prepare
+    [*] --> Start
+    Start --> [*]: refused, no run (output directory)
+    Start --> Prepare
     Prepare --> Author: pinned, screened, budget recorded
     Author --> Publish: a candidate
     Publish --> Check: pages admitted or refused
     Check --> Assess: results recorded
     Assess --> Decide: assessment, valid or invalid
-    Decide --> Repair: kept, repairs named, a round remains
+    Decide --> Repair: kept, valid assessment, repairs named, a round remains
+    Decide --> Escalate: the assessment names a question, none asked yet
+    Escalate --> Repair: answer recorded
     Repair --> Publish: a later candidate
+    Repair --> Decide: no candidate, so not kept
     Decide --> Stop: loop ended
     Prepare --> Stop: input unreadable
     Author --> Stop: provider refused
@@ -103,22 +107,28 @@ stateDiagram-v2
 ```
 
 *Figure: one run, from preparation to one recorded stop. Any step that
-sends can also end the run on the budget (PEX-REQ-050).*
+sends can also end the run on the budget (PEX-REQ-050). A refused start
+is not a run. A run whose process is ended from outside reaches no state
+here: its record reads as incomplete.*
+
+The loop has ended at *Decide* when the kept candidate has no valid
+assessment, when its valid assessment names no repair, when two rounds
+are used, or when the round's candidate was not kept.
 
 | State | Does | Requirements |
 |---|---|---|
-| Prepare | Refuses an output directory inside a repository; pins the commit; screens; records the admitted set, the exclusions and the budget | 001, 002, 005, 050 |
-| Author | One author session writes pages, figures and references; each send passes the egress check | 003, 004 |
+| Start | Refuses an output directory that is not empty or is inside a repository, before any run record exists | 005 |
+| Prepare | Pins the commit in the operator's clone; screens; records the admitted set, the exclusions, the declaration and the budget | 001, 002, 003, 050 |
+| Author | One author session, in a working directory that holds only the admitted set, writes pages, figures and references; the hand-over is recorded as a send | 003, 004 |
 | Publish | Admits the closed construct list, refuses the rest by whole page, adds the shell | 010, 011 |
-| Check | References, quotations, links, text equivalents, offline and keyboard routes, the opening, the journey, kinds, qualifications | 012, 013, 020–022, 030–034 |
+| Check | References, quotations, links, text equivalents, offline and keyboard routes, the opening, the journey, kinds, qualifications. Each failure is a trust failure of its class | 012, 013, 020–022, 030–034 |
 | Assess | One coach session reads the rendered candidate; the scorecard is taken in, valid or invalid | 040, 041 |
-| Decide | Applies the ordered keep rule; ends the loop or names at most three repairs | 042, 051 |
+| Decide | Applies the ordered keep rule (assessed, trust by class, coverage, dimensions); ends the loop or names at most three repairs | 042, 051 |
+| Escalate | At most once in a run: one further session answers the one question a valid assessment names; the answer goes to the author beside the repairs | 050 |
 | Repair | The author session receives the repairs with the full gap lists | 042, 050 |
 | Stop | Records exactly one stop reason and closes the run record | 051, 052 |
 
-The loop ends when a valid assessment of the kept candidate names no
-repair, when two rounds are used, or when a round's candidate is not kept.
-The stop reason is then the first row that applies:
+The stop reason is the first row that applies:
 
 | Order | Stop reason | Reached from |
 |---|---|---|
@@ -139,8 +149,32 @@ record, one directory per run. The capability refuses to start when that
 directory is inside any working tree or git directory (PEX-REQ-005). It
 never writes into the subject (SEC-4) or into a governed plane, and
 committing an explanation is a non-goal of 0.2.0 (NG-13). The run record
-therefore sits outside the governed tree; it carries no integrity
-mechanism in this version, and the contract matrix flags that row.
+therefore sits outside the governed tree. No session can write it, it
+holds the digest of every published file, and the command prints the
+closed record's digest (PEX-REQ-052); nothing signs it (U-9).
+
+The directory holds, for one run:
+
+| Path | What |
+|---|---|
+| `site/` | The published site |
+| `manifest.json` | Candidate, source and recipe identity; page and asset paths with digests; evidence references |
+| `run-record.json` | The run record, written as the run goes |
+| `candidates/<identity>/` | Each candidate's authored files and rendered site, kept or not |
+| `work/<attempt>/` | One session attempt's working directory: `source/` (the admitted set), `recipe/`, what the session was handed, and `out/`, the only place its result is read from |
+
+**How this reads VIS-6.** `[Inferred]` VIS-6 has content Syzygy authors
+committed out to a governed plane, and forbids a fact that lives only
+inside Syzygy. The agents' reading is that an explanation is neither.
+It is presentation handed to the operator: Syzygy keeps no store of it
+and reads none back, and no truth, status, adoption or work depends on
+it (VIS-5, NG-6). It is not a promoted annotation or an attributed
+answer, because nothing in it is promoted, attributed to the project or
+answered on the project's behalf. The run record's facts (usage,
+assessments, the stop reason) are about one run and are kept with that
+run's output, as a build log is. This is a reading, not a ruling: if the
+owner holds that an explanation is authored content in VIS-6's sense, it
+is a doctrine question and NG-13 changes.
 
 Trade-off considered: committing sites beside the specification would give
 them history and review, and would make every explanation a governed
@@ -162,6 +196,77 @@ clause by clause first (NG-14):
   intent from a governed plane (U-1, NG-12);
 - rendering an explanation through the Three-Surface POC's intent surface
   (NG-7).
+
+## The command
+
+`syzygy explain`, a batch command: it reads its inputs, runs once and
+exits. It asks no question and takes no consent.
+
+| Input | Meaning |
+|---|---|
+| `--repo <path>` | A local clone the operator supplies. The command fetches nothing and never clones; a subject given as a URL is cloned by the operator first |
+| `--commit <revision>` | Resolved in that clone to exactly one commit, the pin |
+| `--out <dir>` | The output directory: absent or empty, outside every repository, one per run |
+| `--declaration <file>` | The run's declaration, outside the output directory: the providers and, for each, the content classes it may receive. The command reads it again before every send, so the operator withdraws a provider by editing it |
+| `--budget <number>` and `--budget-measure <name>` | The run's budget in one usage measure the session tool reports; the default measure is output tokens |
+| `--recipe <dir>` | The recipe; the default is the one shipped in the package |
+| `--stand-in <dir>` | Recorded session results used in place of real sessions, for the checker and the conformance tests |
+
+The command exits 0 when a run stops with any of the five stop reasons,
+and prints the stop reason and, last, the record's digest. It exits
+non-zero on a refused start and on its own fault. There is no input that
+gives a session the clone.
+
+## The recipe
+
+Recipe version 1 lives in the package, under
+`packages/polaris-explanation/recipe/`, and its identity is one digest
+over these files. Changing any of them is a new recipe.
+
+| Part | File | What it holds |
+|---|---|---|
+| Author instructions | `author.md` | What to write and in what order: the opening, one journey, the figures for the relationships a diagram explains better, evidence references on every statement of a referenced kind. They start from what the retained plain session did well (`docs/evidence/syzygy-x0j4/baseline/`) and add only the conventions below; the task that writes them records which skill and version that session ran under |
+| Repair instructions | `repair.md` | How to apply at most three repairs to an earlier candidate without touching what was not asked |
+| Coach instructions | `coach.md` | How to read a rendered candidate against the reader tasks and the profile, and the shape of the assessment to return |
+| Fixed reader tasks | `reader-tasks.md` | Five questions a newcomer should be able to answer from the site alone: what the subject is for; how one input becomes an outcome; what changes on one named branch; where one statement comes from; one thing the site says is not known. They are the coach's, and are not the evaluation protocol's held-out tasks (NG-1) |
+| Markup conventions | `conventions.md` | The one named place: how an authored page marks a block's kind or framing, an evidence reference and its quotation, a figure with its caption and text equivalent, a gap statement, a marked disagreement and the journey's steps. Publication and the checks read exactly these |
+| Admitted constructs | `constructs.json` | The closed list publication admits (PEX-REQ-010) |
+| Design profile | named by version | `docs/polaris-explanation/DESIGN-PROFILE.md`, version 1 |
+| Rubric and settings | `settings.json` | The six dimensions' names, the bounds of PEX-REQ-050, the per-step ceilings, the capture count, the wall-clock and turn limits |
+
+The fixed forms and required sentences are not in the recipe. They are
+constants of the core, the same in every run.
+
+## The sessions
+
+A session is one child process of the command per attempt. The core never
+starts one: it decides, and the command runs.
+
+| Question | Answer |
+|---|---|
+| Which agent tool | The Claude Code command-line tool in its non-interactive mode, one process per attempt, with structured output. `[Inferred]` The exact options are confirmed against the installed tool by the task that builds the runner; another tool that meets the rows below may replace it by a recipe setting |
+| Working directory | `work/<attempt>/` under the output directory, built by the command before the process starts. It holds `source/` (a copy of the admitted set and nothing else of the subject), `recipe/`, and what this session is handed. The process starts there and is given no other directory |
+| How source reaches the author | Only as `source/`. No session is given the operator's clone, in any configuration this version defines, so no unscreened read occurs and Q-1 does not arise |
+| Tools the session has | Reading and searching files, and writing files, all confined to the working directory. No shell or other execution tool, no web fetch or search, no connector, no sub-session. So a session cannot run the subject (SEC-3) and reaches no destination but its provider (PEX-REQ-003) |
+| The send record | Written before the process starts: the provider, the classes of everything in the working directory, the attempt, the instant. A process is not started without it; this is the one choke point |
+| What the author returns | Files under `out/`: pages, styles and figures in the recipe's conventions. Nothing else is read |
+| What the coach is handed | The rendered candidate's pages as text; up to three viewport captures; the check results; the reader tasks; the profile; the relationship lists of earlier valid assessments |
+| What the coach returns | One file, `assessment.json` under `out/`: six dimensions with a score or a reasoned null; the inspected scope; each required relationship with its disposition; the trust failures it saw; at most three repairs of seven parts; at most one question for escalation |
+| What the escalation returns | One file, `answer.md` under `out/`, recorded with the assessment and handed to the author |
+| Where usage is read | From the tool's final structured result: the model and each usage measure as reported. A figure the tool did not report is Unknown, and the step is charged at its ceiling |
+| A stalled or expired session | Each attempt has a wall-clock limit and a turn limit from the settings. Past either, the command ends the process. That ends the step: it is charged, it is not tried again, and its result is no candidate, or an invalid assessment |
+| A provider that refuses or cannot be reached | The run stops *evidence or access blocked* |
+| The tool's own state | Its transcript and settings stay where the tool keeps them, outside the output directory. The run record names that place, or Unknown. They hold nothing but what the working directory held |
+| Stand-in mode | The same interface with a recorded `out/` in place of a process. Every conformance test uses it. PEX-REQ-004's configured fixtures, in which an author has the unscreened clone, exist in this mode only |
+
+**Captures and the inspected scope.** A page or figure is in an
+assessment's inspected scope when the coach read its text, its markup
+and, for a figure, its caption and text equivalent. A capture is needed
+only to score *visual explanation* for the figures captured, and the
+assessment names them. So three captures limit what the visual score
+rests on, not which stops were inspected, and a site with many figures
+can still be *ready within inspected scope*. A candidate has one
+assessment.
 
 ## Components and what each must not become
 
@@ -219,7 +324,7 @@ explanation or figure never turns its dimension into not-applicable.
 
 | Setting | Starting value |
 |---|---|
-| Repair rounds | at most two per generation request |
+| Repair rounds | at most two per run |
 | Repairs handed to the author | at most three per round |
 | Escalation | at most one, for a named question, inside the same budget |
 | Coach intake | about 8,000 text tokens and three viewport captures |
@@ -230,7 +335,7 @@ The capture count limits one assessment packet. It is not a limit on how
 many figures an explanation may have, and it does not shrink the set of
 relationships that need one.
 
-## Decided for the specification stage
+## Decided
 
 - **Publication contract.** The author writes static HTML, CSS and SVG. The
   adapter admits them through an inert allow-list written and tested for
@@ -249,8 +354,9 @@ relationships that need one.
 ## Open, and whose it is
 
 Nothing in this table blocks a builder. The one owner question, Q-1,
-holds back only a real author session on a subject that is not public
-(`tasks.md` 1.4).
+does not arise in this version: no session is given the unscreened
+clone, whatever the subject. Whether one ever may be is the owner's,
+under SEC-5 and D11.
 
 | Question | Whose |
 |---|---|

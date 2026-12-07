@@ -121,11 +121,16 @@ did not run is Unknown, not a pass.
 - No generated script, simulation runtime or 3D scene. Orrery's spatial
   mandate is separate and unchanged.
 - No reuse of first-generation code by default. A piece is recovered from
-  the tag only when a requirement of the new specification needs it and
-  names it.
+  the tag only when a task of the new specification's `tasks.md` names
+  it.
 - No new provider egress, no exposure beyond the tailnet, no change to
-  SEC-5 or to the D11 disclosure. The author session's own raw reads remain
-  the disclosed exception, on every run.
+  SEC-5 or to the D11 disclosure. Version 0.2.0 gives no session the
+  unscreened clone: the author and the coach read the admitted set only.
+  Whether an author session may ever read raw source under the D11
+  exception is the owner's question, and a run that had such a read
+  would disclose it. (This sentence said until 2026-12-08 that raw reads
+  "remain the disclosed exception, on every run"; that presupposed the
+  owner's answer and is withdrawn.)
 
 [Design](design.md) sets the boundaries the specification will be written
 against and lists what is still open.

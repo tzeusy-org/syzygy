@@ -265,7 +265,7 @@ def selftest():
         ("a clause placed in two parts",
          (spec, coverage.replace("\n| RFC9-2 |", "\n| RFC5-14 |", 1), table, tasks)),
         ("a contracts warrant with no Part A row",
-         (spec.replace("contracts: [RFC4-21]", "contracts: [RFC4-21, RFC8-19]", 1),
+         (spec.replace("contracts: [RFC1-19]", "contracts: [RFC1-19, RFC8-19]", 1),
           coverage, table, tasks)),
         ("a Part A row left Unknown",
          (spec, coverage.replace(" | covered | PEX-REQ-005 |", " | **Unknown** | — |", 1),

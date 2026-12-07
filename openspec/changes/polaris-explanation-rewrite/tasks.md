@@ -1,8 +1,9 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.0. The specification is adopted by
-> agent row (A-443, 2026-12-08), and the adoption authorizes its
-> implementation (VIS-4, CC-SPEC-10). Tasks are keyed to requirements and
+> Tasks for `polaris-explanation` 0.2.0, adopted by agent adoption A-443
+> (2026-12-08); the adoption authorizes its implementation (VIS-4,
+> CC-SPEC-10). Task numbers are identifiers, not an order: within a
+> milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
 > what was observed, not with a claim that the capability works. Each
 > milestone carries its acceptance contract, and the last section says
@@ -14,26 +15,29 @@ Drawn from the craft-and-care policies
 (`.syzygy/governance/policies/craft-and-care/`). Clauses are cited by
 identifier; the clause text is the authority and is not restated here.
 `[Inferred]` Each clause was matched to its row from its heading and
-opening statement, and no review has read the matching.
+opening statement. Review R2 read the openings of the cited clauses and
+found one mismatch of subject, since removed; no one has read the
+clauses in full against these rows.
 
 | # | A task is done when | Bar |
 |---|---|---|
 | AC-1 | Each requirement it names has a conformance test whose name carries the identifier (`PEX-REQ-NNN`), one test file per requirement | CC-TEST-5, CC-BAR-2 |
 | AC-2 | Every expected value in a conformance test is a literal written in the test. No test imports an expectation, a constant or a fixture's expected output from the module under test; fixtures supply inputs only | `[Inferred]` Craft is silent; the practice of `packages/cap1-conformance` |
-| AC-3 | Each test observes only the requirement's three observation points: the published files, the run record, the network boundary. It reads no internal state | CC-SPEC-4 (oracle independence) |
+| AC-3 | Each test observes only what the requirement's own Observable line names: the published files, the run record and the network boundary, and, where that line says so, the command's exit and output, the checker's scratch area, a fixture repository's git state or a working directory. It reads no internal state | CC-SPEC-4 (oracle independence) |
 | AC-4 | Each falsifier the requirement lists has one mutation that makes its test fail. The evidence record stores each mutant's `old` and `new` fragment, the commit it ran at, the subject file's digest and the outcome; a mutant that reports zero tests counts as survived | Verification rules 6 and 11; CC-TEST-2 |
 | AC-5 | Unknown and absence paths have their own tests: missing usage, a missing policy, an unobserved dimension, an empty admitted set | CC-TEST-6, CC-PROV-5 |
 | AC-6 | The tests run offline, with stand-in sessions, twice with identical results; a test that cannot is quarantined and named, never retried to green | CC-TEST-4 |
 | AC-7 | The egress check and the screening call are each reached by a test that removes them and sees the conformance test fail | CC-SEC-2, CC-SEC-5 |
-| AC-8 | No record, fixture or log holds a secret-shaped value or an excluded body; a refused payload appears by digest | CC-SEC-6 |
+| AC-8 | No record, fixture or log holds a real secret or an excluded body; a refused payload appears by digest. Planted secret-shaped strings in fixtures are synthetic, and are marked as such where they are defined | CC-SEC-6 |
 | AC-9 | The guard test of `design.md` ("Where it lives") passes: the core imports only `packages/support`, and nothing imports the core but the command | `[Inferred]` Craft is silent; the practice of `packages/support/src/support-purity.test.ts` |
 | AC-10 | `npm run check` passes while working and `npm run check:all` before the pull request; the change gets its independent review where its class requires one | CC-BAR-2, CC-BAR-4, CC-REV-1 |
 | AC-11 | The milestone's evidence record under `docs/evidence/` names the commit, the subject and the subject's digest, and says what was not checked | CC-TEST-2, CC-OBS-3 |
 
 Tests place in the tiers of `vitest.tiers.ts`: conformance tests over
 fixtures in the hermetic unit tier; a run of the built command over a
-fixture subject in the integration tier; nothing in the default tiers
-reaches a provider or the network.
+fixture subject in the integration tier; PEX-REQ-013's test, which
+drives a headless browser, in the e2e tier; nothing in any tier reaches
+a provider or the network.
 
 ## 0. Before adoption
 
@@ -50,14 +54,20 @@ reaches a provider or the network.
   round follows.
 - [ ] 0.6 Ask the owner Q-1 (whether the D11 exception covers this
   capability's author session). It is the owner's class; nothing here
-  answers it.
+  answers it, and no task below waits for the answer, because this
+  version gives no session the unscreened clone.
 - [x] 0.8 Take the specification through the feature-request funnel for
   version 0.2.0: `FUNNEL-SUMMARY.md`, the placement and the run's state
   machine in `design.md`, design profile version 1, storage and the
   RFC 0007 question settled (NG-13, NG-14).
-- [ ] 0.9 One fresh-reader review of what 0.2.0 changed, the nine N/A
-  rows of `CONTRACT-COVERAGE.md` Part A among it (`FUNNEL-SUMMARY.md`
-  lists them). One round; no confirmation round follows.
+- [x] 0.9 One fresh-reader review of what 0.2.0 changed, the nine N/A
+  rows of `CONTRACT-COVERAGE.md` Part A among it: R2 at commit
+  `763555677`, repaired once;
+  `docs/reviews/syzygy-x0j4/PEX-SPEC-R2-DISPOSITION.md`. No confirmation
+  round follows (D10).
+- [x] 0.10 Bring the topology section that places an intent-surface
+  generator up to date: done by commit `520b0b50d`
+  (`.syzygy/map/topology-candidates/03-kernel-and-surfaces.md`).
 - [x] 0.7 Adopt: one row in `AGENT-ADOPTIONS.md`, with a version tag.
   Register the two scripts in the verification battery in that same
   commit, not before. The row carries three things the warrants cannot:
@@ -80,16 +90,18 @@ an author session second.
   tag is decided here, by a change that names it; none is weakened.
 - [ ] 1.3 The egress check and the send record (PEX-REQ-003).
 - [ ] 1.4 The raw-read disclosure in the run record, the site and each
-  page's machine form (PEX-REQ-004). Until the owner answers Q-1 (0.6),
-  no run gives a real author session the unscreened clone of a subject
-  that is not public; fixture candidates and stand-ins need no answer.
+  page's machine form (PEX-REQ-004). The configured fixtures run with
+  a stand-in author only: no input of the command gives a session
+  started on a provider the unscreened clone, for any subject.
 - [ ] 1.0 Create the workspace package `packages/polaris-explanation`
-  and the `explain` command on `apps/syzygy`, with the guard test of
-  `design.md` ("Where it lives"). Run `npm ci` in every checkout that
-  builds from the tree afterwards.
+  and the `explain` command on `apps/syzygy`: `main.ts` becomes the
+  dispatcher and the daemon entry moves to its own module unchanged
+  (`design.md`, "Where it lives" and "The command"), with the guard
+  test. Run `npm ci` in every checkout that builds from the tree
+  afterwards.
 - [ ] 1.5 The trap fixture: build, test and hook markers; subject
-  unchanged; an output directory inside a repository refused; nothing
-  written outside the output directory (PEX-REQ-005).
+  unchanged; the six refused starts; nothing written outside the output
+  directory (PEX-REQ-005).
 - [ ] 1.6 Publication: the inert allow-list, written and tested for this
   capability, with visible refusal (PEX-REQ-010).
 - [ ] 1.7 Publication preserves authored content; the shell is
@@ -105,18 +117,41 @@ an author session second.
 - [ ] 1.13 Statement kinds, Unknown with a reason, the authorship
   statement, and qualifications in their blocks (PEX-REQ-033,
   PEX-REQ-034).
-- [ ] 1.14 A minimal run record for a run with no loop (PEX-REQ-052).
+- [ ] 1.14 A minimal run record for a run with no loop: written as the
+  run goes, incomplete until a stop, unwritable by a session, with the
+  file digests and the printed record digest (PEX-REQ-052).
+- [ ] 1.15 The command's inputs and the output directory's layout as
+  `design.md` gives them ("The command", "Where an explanation is
+  kept"), the declaration file re-read before every send included.
+- [ ] 1.16 Recipe version 1, first half (`design.md`, "The recipe"): the
+  markup conventions in their one named place, the admitted constructs,
+  the settings, and the author and repair instructions. Record which
+  skill and version the retained baseline session ran under, and start
+  the author instructions from it.
+- [ ] 1.17 The session runner, stand-in mode: builds a working directory
+  that holds only the admitted set, writes the send record before the
+  start, reads the result from `out/` only (`design.md`, "The
+  sessions"; PEX-REQ-003).
+- [ ] 1.18 The session runner, real mode: one child process per attempt
+  of the agent tool, confined to the working directory, with no
+  execution, web or connector tool; the wall-clock and turn limits; usage
+  read from the tool's final result. Confirm each option against the
+  installed tool and record what was confirmed. One real author attempt
+  on the reference subject for one mechanism ends milestone 1.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test
-holds one refused fixture per construct outside the closed list and one
-admitted fixture per construct inside it (CC-SEC-1); the keyboard and
+holds one refused fixture per refusal class the run record names and
+one admitted fixture per construct inside the closed list; the keyboard and
 offline checks run in a headless browser with focus emulation on and
 the network disabled, and the record says which browser build
 (CC-TEST-2); the secret fixtures use synthetic secret-shaped strings
 only (CC-SEC-5). Observed at the end: one fixture candidate published
 for one mechanism of the reference subject, every check result
-recorded, no provider reached.
+recorded, no provider reached; then one real author attempt (1.18)
+whose working directory, listed by the checker, holds no file outside
+the admitted set and the recipe, and whose process was seen to reach no
+destination but the declared provider (CC-SEC-2).
 
 ## 2. Calibrate one coach
 
@@ -126,6 +161,12 @@ recorded, no provider reached.
   (PEX-REQ-041).
 - [ ] 2.3 Repairs: at most three, seven parts each, with relationship
   coverage and trust failures in full beside them (PEX-REQ-042).
+- [ ] 2.6 Recipe version 1, second half: the coach instructions, the
+  five fixed reader tasks and the shape of `assessment.json`
+  (`design.md`, "The recipe" and "The sessions").
+- [ ] 2.7 The coach's packet: pages as text, at most three captures, the
+  check results and the earlier relationship lists; and the escalation
+  session with its one question and one answer (PEX-REQ-050).
 - [ ] 2.4 A calibration set of candidates with known defects, and a
   record of what one coach finds on it. This settles part of U-5; it is
   not a requirement.
@@ -167,8 +208,10 @@ stop-reason table are each tested as a literal table of cases, one row
 per branch of the ordered comparison and one per stop reason, with a
 case in which two rows apply and the earlier one is recorded
 (CC-TEST-5); every budget path is tested with usage reported, usage
-missing and usage over the ceiling (CC-PROV-5, CC-TEST-6); a run killed
-between steps leaves a record that says so (CC-OBS-4).
+missing and usage over the ceiling (CC-PROV-5, CC-TEST-6); a stalled
+and an expired attempt each end their step, charged and not tried again
+(PEX-REQ-050); a run killed between steps leaves a record that reads as
+incomplete, with no stop reason (PEX-REQ-052, CC-OBS-4).
 
 ## 4. Reader confirmation
 
@@ -206,35 +249,46 @@ no assessment and no stop reason from the old one (CC-TEST-6).
 
 ## What "0.2.0 achieved" means
 
-Version 0.2.0 is called implemented when all of this is observed at one
-commit, and recorded in one evidence record that names it. Until then
-the status is "specified, not implemented", whatever passes.
+Version 0.2.0 is called implemented when A, B and C below all hold at one
+commit. Until then the status is "specified, not implemented", whatever
+passes.
 
 **The reference subject.** `psf/requests` at commit
-`b25c87d7cb8d6a18a37fa12442b5f883f9e41741` (the tag `v2.32.5`, read from
-the public remote on 2026-12-08). It is small, public and unowned by
-this project, so the run only reads it. A run on it is not held back by
-Q-1, which concerns subjects that are not public (task 1.4).
+`76dfda3dbbe33933fa68700320ad889a3b97aa6a`, in a clone the operator
+supplies. It is the commit of the retained plain-session baseline
+(`docs/evidence/syzygy-x0j4/baseline/`), so the run and the baseline
+describe the same bytes. `[Observed]` On 2026-12-08 that directory is on
+the branch `agent/polaris-explanation-evaluation` and not yet in this
+tree. The run only reads the subject. The author session and
+the coach are given the admitted set and nothing else (`design.md`, "The
+sessions"), as for any subject.
 
-| Stage | Subject and sessions | Requirements that must pass | Shows |
-|---|---|---|---|
-| A. Fixtures | Fixture subjects and fixture candidates; stand-in author and coach; no provider | All 24, by their conformance tests under AC-1 to AC-9 | Every oracle and every falsifier, mechanically |
-| B. Reference subject, fixture-first | The reference subject at its pin; a fixture candidate written by hand for one mechanism (how a request becomes a response through a session and an adapter); stand-in coach; no provider | PEX-REQ-001, 002, 005, 010 to 013, 020 to 022, 033, 034, 052 | Preparation, publication and the checks hold on real source, before any model is involved |
-| C. Reference subject, authored | The same pin; a real author session and a real coach over the whole-project account; declared provider | All 24 on this one run, each read from the published site, the run record and the egress record | The whole procedure, once, with its stop reason and counted usage |
+| | Must hold | Decided by |
+|---|---|---|
+| A. The conformance suite | Every one of the 24 requirements has its conformance test passing on fixtures with stand-in sessions, and every falsifier a requirement lists is exercised by a mutation that makes that test fail (AC-1 to AC-9). PEX-REQ-053 is shown on a fixture subject with two commits, a fixture candidate and a stand-in coach at each | The suite's result at the commit, and the mutation record |
+| B. One real run | One run of the built command on the reference subject, with a real author session and a real coach on a declared provider, ends with exactly one recorded stop reason, a published site and a complete run record. On that run the checker's own reading of the site, the run record and the boundary capture finds no falsifier of any of the 24 requirements | The run's output directory, read by the checker |
+| C. Evidence retained | The suite's result, the mutation record and the output directory of the run in B are retained under `docs/evidence/syzygy-x0j4/`, in a record that names the commit, the subject and its pin, the recipe identity and the record's printed digest | The files, at the commit |
 
-Conditions on stage C:
+How B is read:
 
-- Any of the five stop reasons is an acceptable outcome. "Achieved"
-  means the run was bounded, recorded and honest, not that the candidate
-  was *ready*.
-- PEX-REQ-053 is shown by a second preparation at the tag `v2.32.4`
-  (`021dc729f0b71a3030cefdbec7fb57a0e80a6cfd`): a new lineage with no
-  inherited assessment. It needs no second author session.
-- PEX-REQ-033's marked-disagreement limb has no instance in a subject
-  that declares no governed intent; it passes on stage A's fixture and
-  is recorded as not exercised in stage C.
-- A requirement that stage C could not exercise is listed as not
-  exercised, with the reason. It is never counted as passed.
+- **Any of the five stop reasons counts.** A run that stops *plateau*,
+  *budget exhausted* or *recipe defect* with a published site still
+  meets B. "Achieved" says the procedure was bounded, recorded and
+  honest on a real subject. It does not say the candidate was *ready*,
+  and the evidence record states the stop reason first.
+- **A published site is required.** A run that stops before any candidate
+  is published (for example *evidence or access blocked* at
+  preparation) does not meet B. It is kept in the evidence record as an
+  attempt, with its cost, and B is tried again.
+- **B does not exercise every requirement, and does not have to.** The
+  planted cases (a secret, an undeclared destination, a refused
+  construct, an overrun) are A's. For B the evidence record lists, per
+  requirement, *no falsifier observed* or *not exercised on this run*
+  with the reason. Neither is written as "passed"; A is where a
+  requirement passes.
+- **The baseline is recorded beside it.** The evidence record names the
+  baseline artifact at the same pin and its counted usage next to the
+  run's, as an observation. It is not a pass condition.
 
 Not part of "achieved": milestone 4's reader result, milestone 5's
 unfamiliar repository, any cost target, and any score. They inform

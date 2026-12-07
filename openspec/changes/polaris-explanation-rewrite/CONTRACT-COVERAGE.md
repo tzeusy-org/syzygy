@@ -1,7 +1,7 @@
 # Contract coverage — polaris-explanation
 
-> **Candidate, with the specification it covers.** It binds nothing until
-> an agent adoption row adopts that specification (VIS-4, CC-SPEC-10).
+> **Travels with the specification it covers, version 0.2.0**, adopted
+> with it by agent adoption A-443 (VIS-4, CC-SPEC-10).
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
@@ -12,11 +12,14 @@
 > specification's fresh-reader review has read this matrix. Review R1 read
 > it at commit `09ec1444b` and upheld the reading the N/A rows rest on
 > (`docs/reviews/syzygy-x0j4/PEX-SPEC-R1-RAW.md`, F12 and F21). The N/A
-> rows of Part A were written after that review, in answer to its F11,
-> and it did not read them; the RFC5-25 storage rows changed again at
-> version 0.2.0. `FUNNEL-SUMMARY.md` lists those rows as what the next
-> review must read. Until it has, each of them is a judgment no reader
-> has checked (VIS-2).
+> rows of Part A were written after that review. Review R2 read all of
+> them at commit `763555677`
+> (`docs/reviews/syzygy-x0j4/PEX-SPEC-R2-RAW.md`, its closing table): it
+> upheld six and did not uphold three (the choke point of RFC5-15, the
+> integrity and write-reach limb of RFC5-25, the derived-content limb of
+> RFC6-27). The six it upheld are the N/A rows below. The three are now
+> covered rows, four in all since one was split; as of 2026-12-08 no
+> review has read those four, nor the requirement limbs they cite.
 
 ## The reading every N/A rests on
 
@@ -90,8 +93,8 @@ population and fails if a clause is missing, repeated or in two parts.
 ## Part A — mapped clauses, per observable consequence
 
 `[Inferred]` One row per obligation limb of the clause that the
-capability touches, as the author read the accepted text: 50 rows over
-14 clauses, 41 covered and 9 N/A with a reason. No row is left
+capability touches, as the author read the accepted text: 51 rows over
+14 clauses, 45 covered and 6 N/A with a reason. No row is left
 Unknown. A limb the capability does not touch has no row; no method
 shows the limb set is complete. The clause
 set of this part is exactly the `contracts` union in the generated
@@ -128,7 +131,7 @@ set of this part is exactly the `contracts` union in the generated
 | RFC5-15 | Each transmission emits a record | covered | PEX-REQ-003 |
 | RFC5-15 | The authoring session's own reads are outside the check, and the run discloses them | covered | PEX-REQ-004 |
 | RFC5-15 | No other session or feature gains that exception | covered | PEX-REQ-003 |
-| RFC5-15 | Enforcement is one choke point, not several | N/A — a structural property of the implementation that no observation point of a checker shows; the review of the implementing change settles it | — |
+| RFC5-15 | Enforcement is one choke point: no send is observed, and no session attempt starts, without its record | covered | PEX-REQ-003 |
 | RFC5-16 | The policy is applied before content enters any store or surface | covered | PEX-REQ-002 |
 | RFC5-16 | Matching content and unclassifiable content are both excluded | covered | PEX-REQ-002 |
 | RFC5-16 | A missing or unreadable policy blocks the ingest | covered | PEX-REQ-002 |
@@ -145,10 +148,11 @@ set of this part is exactly the `contracts` union in the generated
 | RFC5-25 | The record names a credential or session identity and an exposure mode | N/A — the capability admits no request, holds no credential and exposes nothing (NG-5); PEX-REQ-003 records the session attempt instead | — |
 | RFC5-25 | A record holds no secret and no excluded body; a refused payload is named by digest | covered | PEX-REQ-002, PEX-REQ-003 |
 | RFC5-25 | Records are kept outside the governed tree | covered | PEX-REQ-005 |
-| RFC5-25 | Records are integrity-verifiable evidence, outside untrusted write reach | N/A — the run record is derived output in the operator's own output directory (PEX-REQ-005), not a trail the kernel keeps, and this version adds no integrity mechanism to it. **Flagged for review**: a reader may hold this a gap and not an inapplicability | — |
+| RFC5-25 | Records are outside untrusted write reach: no session can write the run record | covered | PEX-REQ-052 |
+| RFC5-25 | Records are integrity-verifiable: recorded digests of every published file, and a printed digest of the closed record | covered | PEX-REQ-052 |
 | RFC6-27 | Excluded content renders as excluded with a count, never as absent | covered | PEX-REQ-001 |
 | RFC6-27 | No excluded content appears on any surface, and a reference to it fails | covered | PEX-REQ-001, PEX-REQ-020 |
-| RFC6-27 | Nothing derived from excluded content appears | N/A — the capability cannot observe a paraphrase written by a session that read the unscreened clone (U-7); it applies in full to what the capability itself builds, which the row above covers | — |
+| RFC6-27 | Nothing derived from excluded content appears: a session reads only a working directory that holds none | covered | PEX-REQ-001, PEX-REQ-003 |
 
 ## Part B1 — phase rules, discharged by this matrix
 
