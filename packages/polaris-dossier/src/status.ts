@@ -33,6 +33,7 @@ export interface StatusReport {
   readonly label: 'Inferred';
   readonly basis: 'the run directory, which the agent sessions can write';
   readonly mode: 'operator-agent';
+  readonly fast?: true;
   readonly route: typeof NO_ROUTE;
   readonly principal: RecordedRunConfig['principal'];
   /** What init recorded: the repository, the pinned revision, the start gates' records, the governed decision, the statement relied
@@ -234,6 +235,7 @@ export function runStatus(runDir: string, now: () => number = Date.now): StatusR
       label: 'Inferred',
       basis: 'the run directory, which the agent sessions can write',
       mode: 'operator-agent',
+      ...(record.record.fast ? { fast: true as const } : {}),
       route: NO_ROUTE,
       principal: record.record.principal,
       subject: record.record.subject,
@@ -250,9 +252,11 @@ export function runStatus(runDir: string, now: () => number = Date.now): StatusR
             : 'not recorded; Syzygy cannot observe the agent sessions\' usage, and the run is not closed',
       },
       cost: steps.closed ? closedCost(path.join(run, RUN_LAYOUT.record)) : `${costLine(sessionUsage(run)).text} (${COST_READ_NOW})`,
-      executionRecord: steps.closed ? `written at close: ${RUN_LAYOUT.record}` : passed ? NO_RECORD_DEADLINE_PASSED : 'not written: the run is not closed',
+      executionRecord: steps.closed ? `written at close: ${RUN_LAYOUT.record}` : record.record.fast ? 'not written: fast mode runs cannot reach a reviewed close; start a new full run for reviewed delivery' : passed ? NO_RECORD_DEADLINE_PASSED : 'not written: the run is not closed',
       openFindings: NOT_RECORDED,
-      reviewsStillRequired: ['inventory', 'fidelity review', 'rendered-design review'],
+      reviewsStillRequired: record.record.fast
+        ? ['not applicable in fast mode (unreviewed draft: no independent inventory, no fidelity or design review; replace with a full run for reviewed delivery)']
+        : ['inventory', 'fidelity review', 'rendered-design review'],
       newcomerProbe: newcomerProbeLine(run),
       unrecognizedEntries: entries.filter((name) => !KNOWN_ENTRIES.has(name)),
     },

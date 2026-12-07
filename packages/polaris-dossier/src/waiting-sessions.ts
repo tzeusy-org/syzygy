@@ -602,6 +602,7 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
   const what = 'the session waits for nothing more';
   const opened = await openRun(run, deps.sources, startedAt, what, deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no waiting inventory or review session may run, and there is no promotion path — start a new full run instead');
   const self = `syzygy dossier await ${directoryArg}`;
   const resolved = resolveSessionDirectory(parent, directory);
   if (!resolved.ok) return refuse('directory', resolved.reason);
@@ -705,6 +706,7 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
   const at = deps.now();
   const reopened = await openRun(run, deps.sources, at, what, deps.openReader ? { openReader: deps.openReader } : {});
   if (!reopened.ok) return refuse(reopened.stage, reopened.reason, reopened.reasons, reopened.refusals);
+  if (reopened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no waiting inventory or review session may run, and there is no promotion path — start a new full run instead');
   const mismatch = (): AwaitResult => {
     logStep(run, 'await', at, { outcome: 'refused', stage: 'rehash', role: 'review', kind: role.kind, session: role.session, round });
     return refuse('rehash', `round ${round}'s ${PACKET_FILE} does not hash to the digest in ${DELIVERY_FILE}, ${PACKET_DIGEST_FILE} and the delivery record Syzygy wrote; do not read it: stop, and tell the operator`);

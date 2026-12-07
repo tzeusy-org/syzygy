@@ -40,6 +40,7 @@ export interface InitReport {
   readonly label: 'Inferred';
   readonly subject: RunSubject;
   readonly governed: GovernedDecision;
+  readonly fast?: true;
   readonly disclosures: readonly string[];
 }
 
@@ -55,6 +56,8 @@ export interface InitRequest {
   readonly upstream?: string;
   readonly configText: string;
   readonly stateRoot: string;
+  /** Fast mode (R5 S4): mark the run record fast (unreviewed draft; same consents and screening gates apply). */
+  readonly fast?: boolean;
 }
 
 export interface InitPorts extends RunPorts {
@@ -130,12 +133,13 @@ export async function initRun(request: InitRequest, ports: InitPorts): Promise<I
   };
   // The D11 raw-read disclosure companion (REQ-polaris-generation-033), written with the core record, so even a run that never reaches its
   // authoring session or renders no page records it.
-  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject), ports, {
+  const fast = request.fast === true;
+  const created = createRunDirectory(request.stateRoot, clonePath, encodeRunRecord(config.config, subject, fast ? { fast: true } : undefined), ports, {
     rawReadDisclosure: (runId) => encodeRawReadDisclosure({ runId, declaredProvider: config.config.agentProvider, authorHandoff: 'not-reached' }),
   });
   if (!created.created) return refuse('write', created.detail);
   return { ok: true, report: {
     command: 'init', outcome: 'initialized', run: created.runDir, runId: created.runId,
-    label: 'Inferred', subject, governed, disclosures: DISCLOSURES,
+    label: 'Inferred', subject, governed, ...(fast ? { fast: true as const } : {}), disclosures: DISCLOSURES,
   } };
 }

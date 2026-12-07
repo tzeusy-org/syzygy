@@ -20,7 +20,7 @@ const DOSSIER_OPTIONS: ArgvSpec = { valued: ['--revision', '--declare'], dashVal
 const POLARIS: ArgvSpec = {
   valued: ['--clone', '--revision', '--state-root', '--deadline', '--audience', '--model', '--repair-cycles', '--questions', '--token-budget',
     '--turn-budget', '--operator', '--attach', '--stop', '--resume', '--tmux-session'],
-  booleans: ['--author-skip-permissions', '--no-attach', '--supervise', '--help', '-h'], dashValue: 'take', repeat: 'last', positionals: true,
+  booleans: ['--author-skip-permissions', '--fast', '--no-attach', '--supervise', '--help', '-h'], dashValue: 'take', repeat: 'last', positionals: true,
 };
 
 /** The answer as plain data: a fault as it is, a read with its map and set spelled out. */

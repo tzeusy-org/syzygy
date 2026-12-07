@@ -68,7 +68,7 @@ export type AgentUsage =
   | { readonly state: 'declared'; readonly tokens: number | null; readonly turns: number | null; readonly declaredBy: 'operator'; readonly label: 'Inferred'; readonly basis: string }
   | { readonly state: 'not-recorded'; readonly text: typeof USAGE_NOT_RECORDED; readonly label: 'Unknown' };
 
-export type CloseStage = 'usage' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'ablation-variant' | 'closed-already' | 'screen' | 'capacity' | 'write';
+export type CloseStage = 'usage' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'fast-mode' | 'ablation-variant' | 'closed-already' | 'screen' | 'capacity' | 'write';
 
 export interface CloseRefusal {
   readonly command: 'close';
@@ -132,6 +132,9 @@ export async function closeRun(runDir: string, request: CloseRequest, deps: Clos
   if (!opened.ok) return refuse(opened.stage, opened.reason, { ...(opened.reasons ? { reasons: opened.reasons } : {}), ...(opened.refusals ? { refusals: opened.refusals } : {}) });
   const { run, runId, subject, declared, revision } = opened;
   logRun = run;
+  if (opened.fast === true || hasFastRenderedSite(run)) {
+    return refuse('fast-mode', 'this run is marked fast (unreviewed draft: no independent inventory, no fidelity or design review); close refuses to record a fast run as reviewed, and there is no promotion path — start a new full run instead');
+  }
   const ablationGuard = checkFigureAblationCloseGuard(run);
   if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);
   const recordFile = path.join(run, RUN_LAYOUT.record);
@@ -201,6 +204,23 @@ export async function closeRun(runDir: string, request: CloseRequest, deps: Clos
       disclosures: record.disclosures,
     },
   };
+}
+
+/** Defense-in-depth anti-promotion check: refuse close if any rendered site's `machine.json` marks the run fast,
+ * even if both `run.json` and `brief.json` were edited after render. */
+function hasFastRenderedSite(run: string): boolean {
+  const siteRoot = path.join(run, RUN_LAYOUT.site);
+  let names: string[];
+  try { names = fs.readdirSync(siteRoot); } catch { return false; }
+  for (const name of names) {
+    if (!/^(0|[1-9][0-9]*)$/u.test(name)) continue;
+    const machinePath = path.join(siteRoot, name, 'machine.json');
+    try {
+      const doc = parseBoundedJson(readBoundedText(machinePath, RUN_TREE_BOUNDS.closeRecord), CLOSE_RECORD_JSON_LIMITS);
+      if (isRecord(doc) && doc['fastMode'] === true) return true;
+    } catch { /* absent or unreadable machine.json does not claim fastMode */ }
+  }
+  return false;
 }
 
 /** The commands the latest passed draft revision reports, each screened by the secret detectors that screen every other carried text:

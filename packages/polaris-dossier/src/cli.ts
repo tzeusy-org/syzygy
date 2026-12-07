@@ -42,10 +42,14 @@ Commands:
                       is admitted and the committed screening policy is readable; no
                       consent, registry, statement or act record is read; the URL is
                       parsed, never fetched
-  init <clone> [--url <url>] --config <run.json> [--state-root <dir>] [--revision <rev>] [--identity <id>] [--upstream <url>] [--visibility public|private]
+  init <clone> [--url <url>] --config <run.json> [--state-root <dir>] [--revision <rev>] [--identity <id>] [--upstream <url>] [--visibility public|private] [--fast]
                       record a declared local source and full pinned HEAD under the
                       committed dossier screening policy. --visibility public|private
                       declares visibility; absent means conservative private treatment.
+                      --fast marks the run record fast (unreviewed draft: author,
+                      deterministic layers and check only; no inventory or review,
+                      banner on every page, close refuses and no promotion path; the
+                      same consents and screening gates apply).
                       No consent question or governance record is made. URL acquisition
                       and automatic revision selection are a separate command path.
   brief <run>         re-verify the pinned revision and issue the authoring brief
@@ -288,9 +292,9 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   init: {
-    synopsis: 'init <clone> [--url <url>] --config <run.json> [--state-root <dir>] [--revision <rev>] [--identity <id>] [--upstream <url>] [--visibility public|private]',
-    args: { kind: 'options', options: ['--url', '--config', '--state-root', '--revision', '--identity', '--upstream', '--visibility'], noun: 'the clone directory' },
-    run: async ({ positional: [clone], values }, ctx) => {
+    synopsis: 'init <clone> [--url <url>] --config <run.json> [--state-root <dir>] [--revision <rev>] [--identity <id>] [--upstream <url>] [--visibility public|private] [--fast]',
+    args: { kind: 'options', options: ['--url', '--config', '--state-root', '--revision', '--identity', '--upstream', '--visibility'], flag: '--fast', noun: 'the clone directory' },
+    run: async ({ positional: [clone], values, flag: fast }, ctx) => {
       const url = values.get('--url'), configPath = values.get('--config');
       if (configPath === undefined) return ctx.usageError('init requires --config <run.json>');
       const stateRoot = values.get('--state-root') ?? ctx.env[STATE_ROOT_ENV];
@@ -300,7 +304,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
       const configText = readBounded(configPath, RUN_CONFIG_JSON_LIMITS.maxBytes);
       if (typeof configText !== 'string') return ctx.refused({ command: 'init', outcome: 'refused', stage: 'config', reason: configText.reason, objectsRead: false });
       const optional = (name: string, key: string) => (values.get(name) === undefined ? {} : { [key]: values.get(name)! });
-      const result = await initRun({ clone: clone!, ...(url === undefined ? {} : { url }), configText, stateRoot,
+      const result = await initRun({ clone: clone!, ...(url === undefined ? {} : { url }), configText, stateRoot, ...(fast ? { fast: true } : {}),
         ...optional('--revision', 'revision'), ...optional('--identity', 'identity'), ...optional('--upstream', 'upstream'), ...optional('--visibility', 'visibility') },
       ctx.deps());
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);

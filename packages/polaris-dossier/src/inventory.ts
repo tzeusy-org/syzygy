@@ -6,7 +6,6 @@ import { isRecord, sha256 } from '@syzygy/support';
 import { QUOTATION_RULE } from './brief.js';
 import { censusSection, loadCensus, type CensusDeps, type CensusLoad } from './census.js';
 import { readBoundedFile, readCheckRecord, readFileAsSized } from './check-record-read.js';
-import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
 import { checkSubject, declaredSessionId, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckedRevision, type ExcludedQuotation, type CitedBlob, type SubjectBlock, type SubjectPlan, type SubjectReport, type SubjectRules, type VerifiedQuotation } from './check.js';
 import { readSec3 } from './doctrine-quote.js';
 import { INVENTORY_ENTRY_KINDS, INVENTORY_QUOTATION_FORM, LOCAL_INVENTORY_SCHEMA_VERSION, LOCAL_INVENTORY_SCHEMA_VERSION_V1, SESSION_ID_RULE, inventorySchemaDocument, localInventorySchema } from './draft-schema.js';
@@ -18,7 +17,8 @@ import type { Outcome } from './outcome.js';
 import { recheckSessionStatement, type SessionStatementOfRecord } from './session-statement.js';
 import { type ReverifyOptions, type ReverifyRefusal } from './reverify.js';
 import type { RunConfig } from './run-config.js';
-import type { RunSubject } from './run-record.js';
+import { readRunRecord, type RunSubject } from './run-record.js';
+import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
 import { placementSubjectOf } from './screen.js';
 import { REVISION_FILE, RUN_LAYOUT, within } from './state-directory.js';
 import { briefCopyLines, type BriefCopy } from './launch-disclosure.js';
@@ -213,6 +213,7 @@ export async function inventoryBrief(runDir: string, deps: { readonly sources: G
     ({ ok: false, refusal: { command: 'inventory-brief', outcome: 'refused', stage, reason, ...(reasons ? { reasons } : {}), ...(refusals ? { refusals } : {}), disclosures: BRIEF_DISCLOSURES } });
   const opened = await openRun(runDir, deps.sources, now, 'no inventory brief is rendered', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no independent inventory brief is rendered, and there is no promotion path — start a new full run instead');
   const session = latestInventorySession(opened.run);
   if (session === 0) return refuse('session', `no inventory session has been handed over: run \`syzygy dossier session-prompt ${opened.run} inventory\` first`);
   const built = await buildInventoryBrief(opened, session, deps.sources, now, deps);
@@ -368,6 +369,10 @@ export type InventoryOfRecord =
 export async function inventoryOfRecord(runDir: string, recheck: { readonly sources: GateSources; readonly now: number }): Promise<InventoryOfRecord> {
   const run = path.resolve(runDir);
   const no = (why: string): InventoryOfRecord => ({ counts: false, why });
+  try {
+    const stored = readRunRecord(readBoundedText(path.join(run, RUN_LAYOUT.config), RUN_TREE_BOUNDS.runRecord));
+    if (stored.ok && stored.record.fast === true) return no('fast mode: no independent inventory is permitted or counted for a fast run');
+  } catch { /* missing or unreadable run record is handled by step guards; tests without run.json still exercise inventory checks */ }
   let names: string[];
   try { names = fs.readdirSync(path.join(run, INVENTORY_CHECKS)); } catch { return no('no inventory revision has been checked'); }
   const revisions = names.flatMap((name) => { const match = REVISION_FILE.exec(name); return match === null ? [] : [Number(match[1])]; });
