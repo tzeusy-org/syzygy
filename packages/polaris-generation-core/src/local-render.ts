@@ -13,6 +13,8 @@ import type { DossierDraft, DraftParagraph, EpistemicMarking } from './draft-mod
 
 /** The one named region of every page that a later render may change without retiring a rendered-design review. */
 export const REVIEW_STATUS_REGION = 'review-status';
+/** Exact banner printed on every rendered HTML page of a fast-mode run (R5 S4, syzygy-5dhm.34). */
+export const FAST_MODE_BANNER = 'Draft, not reviewed: no independent inventory, no fidelity or design review' as const;
 /** The region's opening tag, exactly as the renderer writes it. */
 export const REVIEW_STATUS_REGION_OPEN = `<aside class="review-status" data-review-status-region="${REVIEW_STATUS_REGION}" aria-label="Review status">`;
 /** The region item carrying the run's one cost line (REQ-polaris-generation-033 version 2.45): the review page's region alone shows it. */
@@ -578,6 +580,17 @@ export interface LocalChangelogTimelineFile {
   readonly entriesNotListed: number;
   readonly valuesLeftOut: number;
 }
+export interface LocalChangelogRationaleCard {
+  readonly id: string;
+  readonly releaseId: string;
+  readonly version: string;
+  readonly date: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
 export type LocalChangelogTimeline =
   | {
     readonly format: string;
@@ -585,6 +598,9 @@ export type LocalChangelogTimeline =
     readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
     readonly recognizer: LocalChangelogRecognizer;
     readonly timelines: readonly LocalChangelogTimelineFile[];
+    readonly rationaleCards?: readonly LocalChangelogRationaleCard[];
+    readonly rationaleCardsNotListed?: number;
+    readonly rationaleValuesLeftOut?: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The documents' paths and identifiers this render resolved itself (REQ-polaris-generation-034 version 2.48): recognizer `doc-reference`
@@ -625,6 +641,94 @@ export interface LocalDocRow {
     | { readonly entry: 'identifier'; readonly path: string; readonly line: number; readonly blob: string; readonly searched: 'code-text' | 'comment-or-string' | 'file-text' }
     | null;
 }
+export interface LocalDocConfigSideDoc {
+  readonly document: string;
+  readonly line: number;
+  readonly written: 'table' | 'inline';
+  readonly value: string;
+  readonly valueType: string | null;
+  readonly quote: string;
+  readonly quoteExcerpt: boolean;
+}
+export interface LocalDocConfigSideCode {
+  readonly source: 'code' | 'config';
+  readonly kind: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly value: string | null;
+  readonly valueType: string | null;
+  readonly quote: string;
+}
+export interface LocalDocConfigRow {
+  readonly id: string;
+  readonly key: string;
+  readonly outcome: 'disagrees' | 'agrees' | 'document-only' | 'code-only' | 'unknown';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly doc: LocalDocConfigSideDoc | null;
+  readonly code: LocalDocConfigSideCode | null;
+}
+export type LocalDocConfigDefaults =
+  | {
+    readonly state: 'derived';
+    readonly rule: { readonly rule: string; readonly ruleVersion: number };
+    readonly codeRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly docsComplete: boolean;
+    readonly codeComplete: boolean;
+    readonly tableRowsNotChecked: number;
+    readonly inlineCuesNotChecked: number;
+    readonly valuesLeftOut: number;
+    readonly counts: { readonly agrees: number; readonly disagrees: number; readonly documentOnly: number; readonly codeOnly: number; readonly unknown: number };
+    readonly rows: readonly LocalDocConfigRow[];
+    readonly rowsNotListed: number;
+  }
+  | { readonly state: 'unknown'; readonly why: string };
+export interface LocalDocCommandSideDoc {
+  readonly document: string;
+  readonly line: number;
+  readonly written: 'table' | 'inline' | 'code-span';
+  readonly value: string | null;
+  readonly valueType: string | null;
+  readonly quote: string;
+  readonly quoteExcerpt: boolean;
+}
+export interface LocalDocCommandSideCode {
+  readonly language: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly value: string | null;
+  readonly valueType: string | null;
+  readonly quote: string;
+}
+export interface LocalDocCommandRow {
+  readonly id: string;
+  readonly kind: 'command' | 'flag';
+  readonly name: string;
+  readonly outcome: 'disagrees' | 'agrees' | 'resolves' | 'document-only' | 'code-only' | 'unknown';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly doc: LocalDocCommandSideDoc | null;
+  readonly code: LocalDocCommandSideCode | null;
+}
+export type LocalDocCommandsAndFlags =
+  | {
+    readonly state: 'derived';
+    readonly rule: { readonly rule: string; readonly ruleVersion: number };
+    readonly docsComplete: boolean;
+    readonly codeComplete: boolean;
+    readonly codeFilesRead: number;
+    readonly codeFilesUnknown: number;
+    readonly unsupportedCodeFiles: number;
+    readonly tableRowsNotChecked: number;
+    readonly inlineCuesNotChecked: number;
+    readonly valuesLeftOut: number;
+    readonly counts: { readonly disagrees: number; readonly agrees: number; readonly resolves: number; readonly documentOnly: number; readonly codeOnly: number; readonly unknown: number };
+    readonly rows: readonly LocalDocCommandRow[];
+    readonly rowsNotListed: number;
+  }
+  | { readonly state: 'unknown'; readonly why: string };
 export type LocalDocsAndCode =
   | {
     readonly format: string;
@@ -636,6 +740,8 @@ export type LocalDocsAndCode =
     readonly counts: { readonly resolves: number; readonly documentOnly: number; readonly unknown: number };
     readonly rows: readonly LocalDocRow[];
     readonly rowsNotListed: number;
+    readonly configurationDefaults?: LocalDocConfigDefaults;
+    readonly commandsAndFlags?: LocalDocCommandsAndFlags;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The limits and defaults this render derived itself (REQ-polaris-generation-034 version 2.62): recognizer `limit-default` v1's rows,
@@ -679,6 +785,89 @@ export type LocalLimitsAndDefaults =
     readonly unitsNotListed: number;
     readonly rows: readonly LocalLimitRow[];
     readonly rowsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The assertion calls and failure strings this render derived itself (syzygy-5dhm.117, R23 S2): recognizers `assertion-call` v1 and
+ * `failure-string` v1 over the admitted source files of the pinned tree, grouped per unit by rule `top-level-unit`. */
+export interface LocalInvariantsAndFailuresFile {
+  readonly path: string;
+  readonly language: string;
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly parseFault: string | null;
+  readonly assertions: number | null;
+  readonly failureStrings: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalUnsupportedLanguage {
+  readonly language: string;
+  readonly files: number;
+  readonly epistemic: 'unknown';
+  readonly unknownReason: 'no-language-call-list';
+}
+export interface LocalAssertionRow {
+  readonly id: string;
+  readonly language: string;
+  readonly call: string;
+  readonly matchRule: string;
+  readonly path: string;
+  readonly line: number;
+  readonly unit: string | null;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalFailureStringRow {
+  readonly id: string;
+  readonly language: string;
+  readonly kind: string;
+  readonly call: string;
+  readonly message: string;
+  readonly path: string;
+  readonly line: number;
+  readonly unit: string | null;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalInvariantsAndFailuresUnit {
+  readonly unit: string | null;
+  readonly files: number;
+  readonly assertions: number;
+  readonly failureStrings: number;
+  readonly byFailureKind: Readonly<Record<string, number>>;
+}
+export type LocalInvariantsAndFailures =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly unitRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly recognizer: {
+      readonly assertionRule: { readonly rule: string; readonly ruleVersion: number };
+      readonly failureRule: { readonly rule: string; readonly ruleVersion: number };
+      readonly candidates: number;
+      readonly secretPathsLeftOut: number;
+      readonly setApart: number;
+      readonly observed: number;
+      readonly unknown: number;
+      readonly valuesLeftOut: number;
+      readonly assertions: number;
+      readonly failureStrings: number;
+      readonly harvestStatus: {
+        readonly assertions: 'observed' | 'none-found' | 'unknown';
+        readonly failureStrings: 'observed' | 'none-found' | 'unknown';
+      };
+      readonly unsupportedLanguages: readonly LocalUnsupportedLanguage[];
+      readonly files: readonly LocalInvariantsAndFailuresFile[];
+      readonly filesNotListed: number;
+    };
+    readonly units: readonly LocalInvariantsAndFailuresUnit[];
+    readonly unitsNotListed: number;
+    readonly assertions: readonly LocalAssertionRow[];
+    readonly assertionsNotListed: number;
+    readonly failureStrings: readonly LocalFailureStringRow[];
+    readonly failureStringsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** A schema-v12 draft's model (version 2.24): identities, types, parents, bases and the views (diagram ids, in diagram order) selecting
@@ -858,6 +1047,9 @@ export interface LocalRenderInput {
   /** The limits and defaults this render derived itself (version 2.62), from which the cliffs reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly limitsAndDefaults?: LocalLimitsAndDefaults;
+  /** The assertion calls and failure strings this render derived itself (syzygy-5dhm.117, R23 S2). Rendered on the cliffs reference page
+   * and published in `machine.json` only where this and `derivedStructure` are both present, so earlier renders keep their bytes. */
+  readonly invariantsAndFailures?: LocalInvariantsAndFailures;
   /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly salience?: LocalSalience;
@@ -935,6 +1127,9 @@ export interface LocalRenderInput {
    * `passesBy` names. The ribbon renders from it alone, and only where every step's paragraph is drawn on its page. Absent for every
    * other draft, so its pages and machine view keep their bytes. */
   readonly runningExample?: { readonly title: string; readonly steps: readonly { readonly block: string; readonly page: string }[]; readonly passedBy: readonly string[] };
+  /** Fast mode (R5 S4, syzygy-5dhm.34): when true, every rendered HTML page carries `FAST_MODE_BANNER`, the tally and machine view
+   * show nothing reviewed and mark the run fast. Absent for full runs so non-fast pages and provider golden stay byte-identical. */
+  readonly fastMode?: true;
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep

@@ -1,0 +1,112 @@
+{
+  "format": "polaris-live-scorecard-questions/2",
+  "version": 2,
+  "bead": "syzygy-9xau",
+  "status": "Frozen instrument of a local tool, version 2, written beside version 1 (scripts/dossier_live_scorecard.json), which stays committed, unedited and readable: a grade written against version 1's SHA-256 still scores under version 1. Not authority and not a specification. A score is advice: never a readiness input, a verdict or a gate. Any edit to this file changes its SHA-256, so a grade written against these bytes judges no run scored under the new ones; change it only by writing version 3 beside this file. Version 2 keeps version 1's protocol, marks, kinds, corpus and questions word for word (syzygy-9xau); it changes only the admitted policies and scores each admitted policy apart (policy.comparability). A grade names one instrument's SHA-256, so a grade written against version 1 reads here as bound to other questions, and the run is graded afresh under this file. A separate instrument from the question file of syzygy-5dhm.21 (packages/polaris-generation-core/src/question-file.ts): that file holds the questions that reach authoring, reader and comparison roles; these are for a grader alone, per repository shape, and never reach an author.",
+  "protocol": {
+    "runs": "Only the owner starts a dossier run and gives its consent, in person at a terminal (REQ-polaris-generation-046). This tool starts no run, opens no run-*.agents or run-*.sessions directory and reads only the closed Execution Record (record.json) of each finished run it is given.",
+    "grading": "One fresh grader session per run, which has seen no other run's site, reads that run's rendered site and answers, for each question of the run's shape, whether the site answers it: answered (a newcomer could act on the answer with the site alone), partial (the site starts the answer but leaves a step the reader must find elsewhere) or missed. The grader writes only the marks, in a grade record (format polaris-live-scorecard-grade/1) naming the run and this file's SHA-256; no answer text, quotation or page text goes into the record. A model grader's marks are Inferred.",
+    "score": "answeredShare is answered over graded questions; partial is counted and never credited. A run pinned to a commit other than its entry's is listed apart and left out of every share. An entry or kind with no graded run is Unknown, never zero, and carries no count beside its Unknown."
+  },
+  "policy": {
+    "rule": "A run is scored only when its subject binds one of the admitted policies below, named by path, version and SHA-256: each a successor of the version 1 declared-source policy (syzygy-3efd.24). A run bound to version 1.0.0 measures the old reach, and a run record bound to version 4.0.0 is one no init wrote (REQ-polaris-generation-046 from version 2.114 refuses such a record fail-closed): both are listed as not scored. New runs bind 6.0.0 (A-431); 5.0.0 (A-429), 3.0.0 and 2.0.0 stay the binding of every run whose record names them.",
+    "comparability": "Figures are partitioned by policy: each admitted policy has its own per-entry, per-kind and corpus figures, and no share pools runs bound to different policies. Version 1 pooled 2.0.0, 3.0.0 and 4.0.0 into one share; version 2 does not, for two reasons. (a) What a run may cite differs. 3.0.0 readmitted Stage-2 entries 2.0.0 withheld (its successor.readmission). 5.0.0 (A-429, the owner's ruling on syzygy-3efd.102, \"Stop withholding them\") takes decision and decisions out of withheldTokens and decision out of withheldStems and adds both words to governanceTextTokens, so a MADR docs/decisions/ record, or a Nygard ADR whose name carries decision or decisions, that a 2.0.0 or 3.0.0 run withheld is governance-text a 5.0.0 or 6.0.0 run may cite. Such records may carry what the when and extending questions ask (Inferred, not measured), so a share over mixed policies could move with the mix of policies, not with the dossiers. (b) What the site discloses differs. 6.0.0 carries 4.0.0's two D11 texts (agentSessions and rawBodyHandling.rule) and lands with the delivered raw-read disclosure (A-431): the run record, the appendix and every page's machine form state that the authoring session read the raw clone unscreened. 5.0.0, 3.0.0 and 2.0.0 carry the earlier texts; 5.0.0 defers to D11 where the texts differ (its successor.predecessor.relation), and the runtime delivered the disclosure only from A-431, the change that binds 6.0.0. 6.0.0's classification and screening lists are 5.0.0's member for member, so those two differ in policy text and in the disclosure the site carries; whether that changes what a grader finds on the site is not measured, so they are not pooled either. Neither reason touches the questions, the marks or the grading protocol, so within one policy figures stay comparable across entries, kinds and runs. This tool prints no figure across policies.",
+    "admitted": [
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json",
+        "policyVersion": "dossier-declared-source/2.0.0",
+        "sha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967"
+      },
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json",
+        "policyVersion": "dossier-declared-source/3.0.0",
+        "sha256": "1b9726884376922805fc8ebd973bdb4dc25ff54464264cdb995662806117a16e"
+      },
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json",
+        "policyVersion": "dossier-declared-source/5.0.0",
+        "sha256": "0f52bfba629662a9d996fb996219c0a56ecca24c2d146a903a5f4509e8d3ad90"
+      },
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json",
+        "policyVersion": "dossier-declared-source/6.0.0",
+        "sha256": "2a8cf2214fe30a6989ad8cb7e7067f5c64773595e58b0cc63ba5dede31794acb"
+      }
+    ]
+  },
+  "corpus": {
+    "source": "The five repositories of syzygy-3efd.15, at the commits that record measured: docs/evidence/syzygy-3efd-15/citable-share-2026-11-21.json, SHA-256 b0ac24ec4a630378418a6a071530bc2c8f88ca54f3aa3e63f5cf95a0e784e583. corpusV2Entry names the same repository's entry in docs/polaris-generation/dossier-corpus-v2.json where it has one (null where it has none); that corpus pins its own commits and its pass rule is separate.",
+    "entries": [
+      {
+        "id": "L1",
+        "repository": "https://github.com/BurntSushi/ripgrep",
+        "commit": "4e588dd8b27693797984a71ee62aea1a9013c23b",
+        "shape": "command-line-tool",
+        "corpusV2Entry": "C03"
+      },
+      {
+        "id": "L2",
+        "repository": "https://github.com/pallets/flask",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "shape": "library",
+        "corpusV2Entry": null
+      },
+      {
+        "id": "L3",
+        "repository": "https://github.com/excalidraw/excalidraw",
+        "commit": "2c3dcc06ec807e81ab9437eceb1a8f7a3c590743",
+        "shape": "front-end-monorepo",
+        "corpusV2Entry": "C05"
+      },
+      {
+        "id": "L4",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+        "commit": "577ad620abe00da27a3a0f1e5acee041959fb3be",
+        "shape": "infrastructure-module",
+        "corpusV2Entry": "C07"
+      },
+      {
+        "id": "L5",
+        "repository": "https://github.com/ageron/handson-ml3",
+        "commit": "ef1c9f5ab11083584635b9b3a7846f49c58a6084",
+        "shape": "notebooks-and-data",
+        "corpusV2Entry": null
+      }
+    ]
+  },
+  "marks": ["answered", "partial", "missed"],
+  "kinds": ["using", "working", "when", "extending"],
+  "kindsBasis": "The four reader questions of the page kinds in openspec/changes/polaris-lean-rescope/design.md (Using it, How it works, When to use it, Extending it): a question asks what a reader needs, never which page or section carries it.",
+  "shapes": {
+    "command-line-tool": [
+      { "id": "cli-using", "kind": "using", "text": "What command do I type to get a first useful result, on what input, and what does it print?" },
+      { "id": "cli-working", "kind": "working", "text": "What happens between reading the arguments and printing the result, in the order it happens?" },
+      { "id": "cli-when", "kind": "when", "text": "When would I reach for this tool instead of a familiar alternative, and which documented limit could stop me?" },
+      { "id": "cli-extending", "kind": "extending", "text": "Where would I add a new option or behaviour, and what must the change preserve?" }
+    ],
+    "library": [
+      { "id": "lib-using", "kind": "using", "text": "What is the smallest program that uses the library to get a useful result, and what do I install first?" },
+      { "id": "lib-working", "kind": "working", "text": "What does the library do between my call and the value or response I get back?" },
+      { "id": "lib-when", "kind": "when", "text": "What kind of project is the library for, and which documented limit or trade-off affects choosing it?" },
+      { "id": "lib-extending", "kind": "extending", "text": "Where does the library let me plug in my own behaviour, and what contract must that code keep?" }
+    ],
+    "front-end-monorepo": [
+      { "id": "web-using", "kind": "using", "text": "How do I run the application locally or embed it in my own page, and what do I see first?" },
+      { "id": "web-working", "kind": "working", "text": "Which packages make up the workspace, and how does one user action travel through them to the screen?" },
+      { "id": "web-when", "kind": "when", "text": "What is the application for, and which documented limit affects using or embedding it?" },
+      { "id": "web-extending", "kind": "extending", "text": "Where would I make a change to one feature, and how does the repository check that change?" }
+    ],
+    "infrastructure-module": [
+      { "id": "iac-using", "kind": "using", "text": "What is the smallest configuration that calls the module, and what resources does it create?" },
+      { "id": "iac-working", "kind": "working", "text": "How do the module's inputs decide which resources are created and how they connect?" },
+      { "id": "iac-when", "kind": "when", "text": "What network layout is the module for, and which documented limit or cost should I plan around?" },
+      { "id": "iac-extending", "kind": "extending", "text": "Where would I add an input or resource, and how does the repository verify the change?" }
+    ],
+    "notebooks-and-data": [
+      { "id": "nb-using", "kind": "using", "text": "How do I set up an environment and run the first notebook end to end?" },
+      { "id": "nb-working", "kind": "working", "text": "How are the notebooks ordered, and what data does each one read or produce?" },
+      { "id": "nb-when", "kind": "when", "text": "Who is the collection for, and which documented requirement (hardware, data download, versions) could stop me?" },
+      { "id": "nb-extending", "kind": "extending", "text": "Where would I correct or add a notebook, and what must stay consistent with the others?" }
+    ]
+  }
+}

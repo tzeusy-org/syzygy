@@ -6,6 +6,8 @@ import { type GateSources } from './gate-sources.js';
 import { GitObjectReadRefusal, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { sessionsRoot } from './inventory.js';
 import type { CoverageHold } from './coverage-hold.js';
+import type { FidelityPacketMode, FidelityPacketReason, FidelityReviewScope, PriorValidatedVerdict, ThirdRoundDrift } from './fidelity-delta.js';
+import type { ReviewedPillarCitation } from './pillar-review.js';
 import type { CurrencyPolicy } from './derived-record.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
@@ -13,11 +15,14 @@ import { CLASS_NOT_CONSENTED } from './class-gate.js';
 import { type ScreenExclusion, type ScreenLoader } from './screen.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS } from './run-tree-read.js';
+import type { SessionStatementOfRecord } from './session-statement.js';
 
 /** The review step's formats, file naming, packet, problem and check-result types; split out of `review.ts` unchanged. */
 
 export const FIDELITY_PACKET_FORMAT = 'polaris-dossier-fidelity-packet/1';
 export const REVIEW_CHECK_FORMAT = 'polaris-dossier-review-check/1';
+/** The one record line written when a review packet's digest equals the standing previous round's for the same review kind (R5 S1). */
+export const UNCHANGED_PACKET_RECORD_LINE = 'unchanged, previous verdict stands' as const;
 export const PACKET_FILE = 'packet.json';
 export const PACKET_DIGEST_FILE = 'packet.sha256';
 export const VERDICT_FILE = 'verdict.json';
@@ -79,8 +84,26 @@ export type PacketBuild =
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent
      * when it may. It never changes the packet's bytes; `review-check` and the review of record ignore it. */
     readonly coverageHold?: CoverageHold;
+    /** Changed-block review scope and round metadata (R5 S2, syzygy-5dhm.32). */
+    readonly reviewScope?: FidelityReviewScope;
+    /** Full resolved spans over the whole draft and inventory before changed-blocks filtering (used for withheld standing & pillar support). */
+    readonly allSpans?: readonly PacketSpan[];
+    /** Canonical content digest per claim block in the current draft (R5 S2). */
+    readonly blockDigests?: ReadonlyMap<string, string>;
+    /** The immediate prior counted fidelity verdict when `reviewScope.baseVerdict` is non-null (used for third-round drift calculation). */
+    readonly priorBaseVerdict?: PriorValidatedVerdict;
+    /** Verified originating citation spans for carried pillar `notApplicable` blocks on a changed-blocks packet (R5 S2). */
+    readonly carriedPillarSupport?: ReadonlyMap<string, readonly ReviewedPillarCitation[]>;
   }
   | { readonly ok: false; readonly stage: 'draft' | 'inventory' | 'screen' | 'object-read'; readonly reason: string; readonly objectRead?: ReturnType<GitObjectReadRefusal['toJSON']> };
+
+/** Options for building a fidelity review packet (R5 S2, syzygy-5dhm.32). */
+export interface FidelityPacketOptions {
+  /** Force a full fidelity packet even on a non-third round. */
+  readonly fullPacket?: boolean;
+  /** Consider only prior validated fidelity verdicts strictly below this verdict number (used when rebuilding an existing verdict's own round). */
+  readonly beforeVerdictNumber?: number;
+}
 
 export interface ReviewDeps {
   readonly sources: GateSources;
@@ -99,7 +122,9 @@ export type ReviewProblemKind =
   // v1.5: a `withheld` or `advisory` row on an entry it does not fit, or such an entry marked accurate or supported.
   | 'withheld-entry' | 'advisory-entry'
   // 2.82: a newcomer question with no answer.
-  | 'answer-incomplete';
+  | 'answer-incomplete'
+  // R5 S2 (syzygy-5dhm.32): a carried row on a full packet, for a changed/open block or entry, or with mismatched provenance/digest.
+  | 'invalid-carried-row';
 
 /** Why a verdict does not count. It never carries quoted text or any byte of a blob. */
 export interface ReviewProblem { readonly kind: ReviewProblemKind; readonly at: string; readonly detail: string }
@@ -113,13 +138,19 @@ export interface ReviewCheckRecord {
   readonly outcome: 'validated' | 'refused';
   readonly verdict: { readonly file: string; readonly sha256: string; readonly bytes: number; readonly packetSha256Named: string | null };
   /** The packet rebuilt at the check: from the frozen draft and inventory (fidelity), or from the latest site (design). */
-  readonly packet: { readonly sha256: string; readonly draftRevision: number; readonly inventoryRevision: number } | { readonly sha256: string; readonly site: number };
+  readonly packet:
+    | { readonly sha256: string; readonly draftRevision: number; readonly inventoryRevision: number; readonly mode?: FidelityPacketMode; readonly round?: number; readonly reason?: FidelityPacketReason }
+    | { readonly sha256: string; readonly site: number };
   readonly session: {
     readonly number: number; readonly sessionId: string | null; readonly declaredBy: 'the review session'; readonly label: 'Inferred';
     readonly distinctFrom: string;
   };
   readonly problems: readonly ReviewProblem[];
   readonly readiness: { readonly declared: 'ready' | 'not-ready' | null; readonly blocking: boolean | null; readonly basis: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
+  /** Summary of carried verdict rows when a changed-blocks fidelity verdict validates (R5 S2). */
+  readonly carried?: { readonly blocks: number; readonly inventoryEntries: number; readonly baseVerdictNumber: number; readonly baseRound: number };
+  /** Drift reported by a third-round full re-review against the prior round's carried verdicts (R5 S2). */
+  readonly drift?: ThirdRoundDrift;
   readonly counts: string;
   readonly label: 'Inferred';
 }
@@ -139,3 +170,30 @@ export interface ReviewObserved {
 }
 /** What stays Inferred however the verdict validates (REQ-polaris-generation-035). */
 export interface ReviewInferred { readonly basis: readonly string[]; readonly label: 'Inferred' }
+
+/** The latest delivery record of a waiting review session, fail-closed when the highest round's record cannot be read. */
+export type LatestDeliveryState =
+  | { readonly state: 'none' }
+  | { readonly state: 'unreadable'; readonly round: number }
+  | { readonly state: 'recorded'; readonly round: number; readonly packetSha256: string };
+
+/** A previous round's completed, validated verdict that still stands for an unchanged packet digest of the same review kind (R5 S1). */
+export interface StandingVerdict {
+  readonly kind: ReviewKind;
+  readonly number: number;
+  readonly file: string;
+  readonly sha256: string;
+  readonly session: number;
+  readonly round: number | null;
+  readonly packetSha256: string;
+  readonly sessionId: { readonly value: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
+  readonly launchForm: { readonly value: 'terminal' | 'bang' | 'syzygy-launched'; readonly declaredBy: 'operator' | 'syzygy'; readonly label: 'Inferred' | 'Observed' };
+  readonly readiness: 'ready' | 'not-ready' | null;
+  readonly blocking: boolean | null;
+  readonly providerStatement: SessionStatementOfRecord | null;
+  readonly label: 'Inferred';
+}
+
+export type UnchangedPacketCheck =
+  | { readonly unchanged: true; readonly recordLine: typeof UNCHANGED_PACKET_RECORD_LINE; readonly previous: StandingVerdict }
+  | { readonly unchanged: false; readonly why: string };

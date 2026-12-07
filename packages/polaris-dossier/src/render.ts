@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  backtickSpans, COST_STATUS_ID, NEWCOMER_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
+  backtickSpans, COST_STATUS_ID, FAST_MODE_BANNER, NEWCOMER_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
   type LocalBase, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalPage, type LocalPageItem, type LocalPillar, type LocalRenderInput, type LocalSegment, type WithheldNote,
   type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
@@ -52,6 +52,7 @@ import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeli
 import { deriveSalience } from './salience.js';
 import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-references.js';
 import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js';
+import { deriveInvariantsAndFailures, invariantsAndFailuresUnknown, type InvariantsAndFailures } from './invariants-and-failures.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { evaluateChartEvidence } from './chart-evidence.js';
@@ -79,6 +80,7 @@ import { packetSpanStanding } from './review-verdict.js';
 import { citationIdsOf, isWithheldItem, type SpanStanding } from './withheld-items.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { checkFigureAblationCloseGuard } from './benchmark-figure-ablation.js';
+import { rawReadDisclosureItem, rawReadDisclosureUnknownItem, rawReadGate, readRawReadDisclosure } from './raw-read-disclosure.js';
 
 /** `syzygy dossier render <run>` (REQ-polaris-generation-033, 034, 036; design "Command surface", `render`; syzygy-qkea.10).
  *
@@ -131,7 +133,7 @@ export interface RenderDeps extends ReviewDeps {
   readonly renderer?: DossierRenderer;
 }
 
-export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'ablation-variant' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
+export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'raw-read-disclosure' | 'ablation-variant' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
 
 export interface RenderRefusal {
   readonly command: 'render';
@@ -152,6 +154,7 @@ export interface RenderReport {
   readonly run: string;
   readonly site: string;
   readonly draftRevision: number;
+  readonly fast?: true;
   readonly draftLayer: { readonly state: 'editorial-draft' } | { readonly state: 'unknown'; readonly reason: 'missing-declaration' | 'unconsented-source-or-provider'; readonly why: readonly string[] };
   readonly fidelityReview: { readonly counts: true; readonly packetSha256: string; readonly label: 'Observed' } | { readonly counts: false; readonly why: string };
   /** The rendered-design review, decided from the design packet of these pages; its digest is what a design verdict must name. */
@@ -198,6 +201,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   if (!opened.ok) return refuse(opened.stage, opened.reason, { ...(opened.reasons ? { reasons: opened.reasons } : {}), ...(opened.refusals ? { refusals: opened.refusals } : {}) });
   const { run, runId, subject, declared } = opened;
   logRun = run;
+  // No site without the run record's D11 raw-read disclosure, which every page's machine form and the appendix then carry (033).
+  // openRun has refused an unbriefed run, so the brief was issued.
+  const rawRead = rawReadGate(run, { runId, declaredProvider: declared.agentProvider, briefIssued: true }, 'a site is rendered');
+  if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);
   const ablationGuard = checkFigureAblationCloseGuard(run);
   if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);
   const pinned = subject.pinnedRevision.commit;
@@ -318,10 +325,13 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const model = hasModelForm(doc['schemaVersion']) ? localModelOf(modelDoc, drawnEnd) : undefined;
   const systemMap = hasArchitectureMapForm(doc['schemaVersion'])
     ? renderArchitecture(doc, pinned, manifestFacts, draftRev.check, derived, screen, opened.contentClasses, input) : undefined;
-  // The declared test names (version 2.38, syzygy-5dhm.45), the rough-edge markers (2.43, syzygy-5dhm.46), the documents' paths and
-  // identifiers (2.48, syzygy-5dhm.119) and the changelog timeline (2.61, syzygy-5dhm.47), each derived here the same way for its
-  // reference page, through one blob session of one bounded reader (syzygy-5dhm.138, syzygy-5dhm.141).
-  const { testNames, roughEdges, docsAndCode, changelogTimeline } = await renderBodyMembers(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page and R24 S2's
+  // bidirectional configuration-key and default reconciliation (syzygy-5dhm.120).
+  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // The declared test names (version 2.38, syzygy-5dhm.45), the rough-edge markers (2.43, syzygy-5dhm.46), the documents' paths,
+  // identifiers and config defaults (2.48 + syzygy-5dhm.120) and the changelog timeline (2.61, syzygy-5dhm.47), each derived here the
+  // same way for its reference page, through one blob session of one bounded reader (syzygy-5dhm.138, syzygy-5dhm.141).
+  const { testNames, roughEdges, docsAndCode, changelogTimeline } = await renderBodyMembers(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, limitsAndDefaults);
   // Version 2.80 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
   // and the test names above; it reads no blob.
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
@@ -355,8 +365,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const viewLevels = viewLevelsAt(walked);
   // Version 2.54: a v18 draft's code excerpts, numbered, with their highlights and notes.
   const codeMarks = codeMarksAt(walked);
-  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page.
-  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // R23 S2 (syzygy-5dhm.117): assertion-call and failure-string harvests per unit, derived here for v31+ renders so earlier renders keep their bytes.
+  const invariantsAndFailures = hasSubsystemForm(doc['schemaVersion'])
+    ? await renderInvariantsAndFailures(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader) : undefined;
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
   const evaluationBinding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
@@ -382,7 +393,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const sanitizeBenchmarkText = (value: string): string => {
     try { return screen.screenBody(value) === undefined ? value : WITHHELD_TEXT; } catch { return WITHHELD_TEXT; }
   };
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, ...(invariantsAndFailures === undefined ? {} : { invariantsAndFailures }), salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -416,6 +427,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   if (pagesMissing.length > 0 || appendix === undefined || !appendix.includes('class="run-disclosure"') || !files.has('machine.json')) {
     return refuse('render', `the rendered site does not carry the run disclosure: the one sentence and machine form on every page, the appendix and the machine view (${[...pagesMissing, ...(appendix === undefined ? ['appendix.html'] : [])].join(', ') || 'machine.json'})`);
   }
+  if (opened.fast === true) {
+    const missingBanner = [...files].filter(([file, html]) => file.endsWith('.html') && !(html.includes('class="fast-draft-banner"') && html.includes(FAST_MODE_BANNER))).map(([file]) => file);
+    if (missingBanner.length > 0) {
+      return refuse('render', `fast-mode rendered site is missing the required unreviewed-draft banner on page(s): ${missingBanner.join(', ')}`);
+    }
+  }
   // The code-content exemption (policy version 3) and the project-documentation exemption (version 5) admitted some bodies without the
   // active-content scan. Each holds at these pages only while they meet the renderCondition (version 7's text); where that cannot be confirmed,
   // each such body is scanned as before for these pages, and one with a finding is excluded whole here: a quoted or cited body cannot
@@ -445,6 +462,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
     run,
     site,
     draftRevision: draftRev.revision,
+    ...(opened.fast ? { fast: true as const } : {}),
     draftLayer: built.local.draftLayer.state === 'editorial-draft' ? { state: 'editorial-draft' } : built.local.draftLayer,
     fidelityReview: review.counts ? { counts: true, packetSha256: review.packetSha256, label: 'Observed' } : { counts: false, why: review.why },
     designReview: design.counts ? { counts: true, packetSha256: design.packetSha256, label: 'Observed' } : { counts: false, packetSha256: reviewed.sha256, why: design.why },
@@ -590,14 +608,14 @@ export function openBodyReads(clonePath: string, pinned: string, deps: Pick<Rend
 /** The render's single-blob members after its maps: test names, rough edges, docs and code, and the changelog timeline, every body read
  * through one session of one reader bound at `MANIFEST_BLOB_LIMIT` (syzygy-5dhm.141), so the object store is opened once for all four. */
 export async function renderBodyMembers(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }):
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, limits?: LimitsAndDefaults):
   Promise<{ readonly testNames: TestNames; readonly roughEdges: RoughEdges; readonly docsAndCode: DocsAndCode; readonly changelogTimeline: ChangelogTimeline }> {
   const bodies = openBodyReads(clonePath, pinned, deps);
   try {
     return {
       testNames: await renderTestNames(clonePath, pinned, deps, screen, consented, reader, bodies.read),
       roughEdges: await renderRoughEdges(clonePath, pinned, deps, screen, consented, reader, bodies.read),
-      docsAndCode: await renderDocsAndCode(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+      docsAndCode: await renderDocsAndCode(clonePath, pinned, deps, screen, consented, reader, bodies.read, limits),
       changelogTimeline: await renderChangelogTimeline(clonePath, pinned, deps, screen, consented, reader, bodies.read),
     };
   } finally {
@@ -623,7 +641,7 @@ export async function renderRoughEdges(clonePath: string, pinned: string, deps: 
  * where the caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be
  * listed. */
 export async function renderDocsAndCode(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<DocsAndCode> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>, limits?: LimitsAndDefaults): Promise<DocsAndCode> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -631,7 +649,7 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return docsAndCodeUnknown(cause.reason);
   }
-  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own }));
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own, ...(limits === undefined ? {} : { limits }), commandsAndFlags: true }));
 }
 
 /** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone; `unknown` where the tree
@@ -661,6 +679,21 @@ export async function renderLimits(clonePath: string, pinned: string, deps: Pick
   }
   const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
+}
+
+/** The render's own invariants-and-failures member (syzygy-5dhm.117, R23 S2): as `renderLimits`, through its own pinned reader whose
+ * object bound is `MANIFEST_BLOB_LIMIT`, in batches of 64 files; `unknown` where the tree cannot be listed. */
+export async function renderInvariantsAndFailures(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<InvariantsAndFailures> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return invariantsAndFailuresUnknown(cause.reason);
+  }
+  const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveInvariantsAndFailures({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
 }
 
 /** Choose the home for committed-profile flamegraphs (version 2.99): the first produced section covering the `performance-and-cost`
@@ -1456,14 +1489,40 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     // permission, and a reviewer that continued is disclosed under v1.1 too. Only the wait-mode steps wait on the sign-off.
     { id: 'review/fidelity/continuation', marking: 'inferred', unknownReason: null, title: fidelityContinuation!.continuing ? 'Continuing reviewer' : 'Reviewer continuity', text: fidelityContinuation!.text,
       details: [`From ${fidelityContinuation!.basis}`], sourceIds: [] },
+    ...(review.carried === undefined ? [] : [{
+      id: 'review/fidelity/carried', marking: 'inferred' as const, unknownReason: null, title: 'Carried fidelity rows',
+      text: `Round ${review.carried.round} used a changed-blocks packet: ${review.carried.blocks} claim block(s) and ${review.carried.inventoryEntries} inventory entr(ies) carried prior supported/resolved rows by canonical digest from base round ${review.carried.baseRound} (fidelity verdict ${review.carried.baseVerdictNumber}). Digest equality on rebuild is Observed; the carried reviewer judgements remain Inferred.`,
+      details: [], sourceIds: [],
+    }]),
+    ...(review.drift === undefined ? [] : [{
+      id: 'review/fidelity/drift', marking: 'inferred' as const, unknownReason: null, title: 'Third-round re-review drift',
+      text: review.drift.carriedEvaluated === 0
+        ? `Third-round full re-review compared against round ${review.drift.baseRound} (fidelity verdict ${review.drift.baseVerdictNumber}): no unchanged carried blocks were present to measure drift.`
+        : `Third-round full re-review disagreed with ${review.drift.disagreedCount} of ${review.drift.carriedEvaluated} unchanged carried block(s) from round ${review.drift.baseRound} (fidelity verdict ${review.drift.baseVerdictNumber}).`,
+      details: review.drift.disagreedBlockIds.length === 0 ? [] : [`Disagreed blocks: ${review.drift.disagreedBlockIds.join(', ')}`],
+      sourceIds: [],
+    }]),
   ] : [{ id: 'review/fidelity/none', marking: 'unknown', unknownReason: 'missing-evidence', title: 'Fidelity review', text: `No fidelity review counts for this draft: ${review.why}.`, details: [], sourceIds: [] }];
+  const fastMode = opened.fast === true;
   const reviewPage: LocalPage = {
     path: 'review.html', title: 'Review',
     intro: 'The fidelity review of record. Only the packet Syzygy rebuilt, its digest and that the verdict names it are Observed; everything the verdict says is the review session\'s, Inferred. That the session read the packet unaltered, or had nothing else, is not observable.',
-    report: { answer: review.counts ? 'The counted fidelity reviewer gives the verdict and records any findings.' : `Fidelity remains Unknown because no verdict counts at this render (${review.why}).`, counts: [
-      { label: 'Fidelity verdict', value: review.counts ? (review.verdict.readiness === 'ready' ? 'Ready (Inferred)' : 'Not ready (Inferred)') : 'Unknown' },
-      { label: 'Recorded findings', value: review.counts ? review.verdict.findingCount : 'Unknown' },
-    ] },
+    report: {
+      answer: fastMode
+        ? 'Fast draft, not reviewed: no independent inventory, no fidelity review and no rendered-design review ran for this run; nothing is reviewed.'
+        : review.counts ? 'The counted fidelity reviewer gives the verdict and records any findings.' : `Fidelity remains Unknown because no verdict counts at this render (${review.why}).`,
+      counts: fastMode
+        ? [
+          { label: 'Reviewed', value: '0 (fast draft, not reviewed)' },
+          { label: 'Independent inventory', value: 'Not run (fast mode)' },
+          { label: 'Fidelity review', value: 'Not run (fast mode)' },
+          { label: 'Rendered-design review', value: 'Not run (fast mode)' },
+        ]
+        : [
+          { label: 'Fidelity verdict', value: review.counts ? (review.verdict.readiness === 'ready' ? 'Ready (Inferred)' : 'Not ready (Inferred)') : 'Unknown' },
+          { label: 'Recorded findings', value: review.counts ? review.verdict.findingCount : 'Unknown' },
+        ],
+    },
     groups: [
       { id: 'review-fidelity', heading: 'Fidelity review', note: 'Rebuilt and bound at this render.', empty: 'None.', items: reviewItems },
       // This page is part of what the design review reviews, so it never states that review's status: only the region does.
@@ -1537,6 +1596,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     sources,
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
+      ...(opened.fast ? { fastMode: true as const } : {}),
       ...(pillars === undefined ? {} : { pillars }),
       ...(subsystemCards === undefined ? {} : { subsystemCards }),
       sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
@@ -1655,6 +1715,16 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 /** Version 2.102's run disclosure for a v31 render, verbatim from the specification. */
 export const SCOUT_DISCLOSURE = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief\'s instruction alone.';
 
+/** What Syzygy screens, beside the D11 raw-read disclosure (SEC-2 and SEC-5 as amended by D11; REQ-polaris-generation-033 version 2.17). */
+export const SOURCE_SCREENING_BOUNDARY = 'Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session\'s own reads of the raw clone are not screened (D11, disclosed below). Actual agent transmissions are not observed.';
+
+/** The run record's D11 raw-read disclosure as the pages carry it; render refuses before this point when the companion cannot be read
+ * (`rawReadGate`), so the Unknown form is for a reader that builds pages without that gate. */
+function rawReadItem(run: string, declaredProvider: string): LocalDisclosureItem {
+  const read = readRawReadDisclosure(run);
+  return read.state === 'ok' ? rawReadDisclosureItem(read.disclosure) : rawReadDisclosureUnknownItem(read, declaredProvider);
+}
+
 function disclosureItems(inputs: {
   readonly opened: Extract<OpenedRun, { ok: true }>; readonly draftLayer: LocalDraftLayer; readonly executionList: readonly Readonly<Record<string, unknown>>[];
   readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
@@ -1669,9 +1739,11 @@ function disclosureItems(inputs: {
   const commands = executionList.map((entry) => clean(text(entry['command']) ?? ''));
   const items: LocalDisclosureItem[] = [
     { id: 'mode', text: 'Authoring mode: operator-agent. The operator\'s own agent session read the clone and wrote the draft; Syzygy pinned the revision, checked the draft and rendered these pages.', label: null },
+    ...(opened.fast ? [{ id: 'fast-mode', text: `${FAST_MODE_BANNER}. Fast mode runs author, deterministic layers and check only; the run record is marked fast, close refuses to record it as reviewed, and there is no promotion path — replace with a full run for reviewed delivery.`, label: 'Inferred' as const }] : []),
     { id: 'agent', text: `Agent tool ${declared.agentTool} ${declared.agentToolVersion}, provider ${declared.agentProvider}, model ${declared.model}${declared.modelVersion === null ? ' (version not shown by the agent tool)' : ` ${declared.modelVersion}`}, as the operator declared them; no provider-reported model version exists in this mode.`, label: 'Inferred' },
     { id: 'declared-content-classes', text: `Eligible content classes: ${subject.contentClasses.join(', ')}; declarations, not an account of what the agent transmitted.`, label: 'Inferred' },
-    { id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null },
+    { id: 'source-screening-boundary', text: SOURCE_SCREENING_BOUNDARY, label: null },
+    rawReadItem(opened.run, declared.agentProvider),
     showAgentAccounts ? { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' }
       : { id: 'read-account', text: 'The agent’s Discovery account is unavailable with the draft.', label: 'Unknown' },
     ...(scouts ? [{ id: 'scouts', text: SCOUT_DISCLOSURE, label: 'Inferred' as const }] : []),

@@ -64,7 +64,7 @@ describe('the test-names reference page (version 2.42)', () => {
     expect(page).toContain('<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">pytest</th><th scope="col">JavaScript and TypeScript</th><th scope="col">Go</th><th scope="col">JUnit</th><th scope="col">All names</th><th scope="col">Basis</th></tr>');
     expect(page).toContain('<tr data-test-names-unit="." data-epistemic="inferred"><th scope="row">Repository root</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td>' + BASIS + '</tr>');
     expect(page).toContain('<tr data-test-names-unit="web" data-epistemic="inferred"><th scope="row">web/</th><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td>' + BASIS + '</tr>');
-    expect(page).toContain('<li data-test-name-id="_test-name-2" data-epistemic="inferred" data-test-name-kind="test" data-test-name-rule="pytest-test-name" data-test-name-rule-version="1" data-test-name-path="tests/test_api.py" data-test-name-line="2">'
+    expect(page).toContain('<li id="test-name-_test-name-2" data-test-name-id="_test-name-2" data-epistemic="inferred" data-test-name-kind="test" data-test-name-rule="pytest-test-name" data-test-name-rule-version="1" data-test-name-path="tests/test_api.py" data-test-name-line="2">'
       + 'Test test_get, in tests/test_api.py at line 2. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Inferred; declared in tests/test_api.py, line 2; '
       + `read by Syzygy by rule pytest-test-name version 1 at revision ${REV}. A declared name, never a claim that the test runs or passes.</span></li>`);
     expect(page).toContain('Suite renders &lt;b&gt;, in web/a.test.ts at line 3.');

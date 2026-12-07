@@ -138,15 +138,19 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V29 = 'polaris-dossier-local-draft-v29';
 /** v30 (REQ-polaris-generation-034 version 2.92): provenance-bound quantitative figures. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V30 = 'polaris-dossier-local-draft-v30';
 /** v31 (REQ-polaris-generation-034 version 2.102, syzygy-fnry.10): a schema-v30 draft with the required `subsystems` member, a card or a
- * `deferred-by-budget` entry for each subsystem of check's partition (subsystem-coverage.ts). Brief v39 issues it. */
+ * `deferred-by-budget` entry for each subsystem of check's partition (subsystem-coverage.ts). Brief v39 and v40 issue it. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V31 = 'polaris-dossier-local-draft-v31';
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V31;
+/** v32 (REQ-polaris-generation-034 version 2.110, syzygy-5dhm.48): a schema-v31 draft whose citation object admits an optional `derivedRow`
+ * naming a listed derived row (`_test-name-<n>`, `_marker-<n>`, `_release-<n>`, `_rationale-<n>`). Brief v41 issues it; v2..v31 and the
+ * inventory schemas stay byte-identical without `derivedRow`. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V32 = 'polaris-dossier-local-draft-v32';
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V32;
 export { CONTAINMENT_KIND, STATE_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26, LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29, LOCAL_DRAFT_SCHEMA_VERSION_V30, LOCAL_DRAFT_SCHEMA_VERSION_V31] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26, LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29, LOCAL_DRAFT_SCHEMA_VERSION_V30, LOCAL_DRAFT_SCHEMA_VERSION_V31, LOCAL_DRAFT_SCHEMA_VERSION_V32] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
-const LEGACY_SCHEMA_VERSIONS = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V30 && version !== LOCAL_DRAFT_SCHEMA_VERSION_V31));
+const LEGACY_SCHEMA_VERSIONS = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V30 && version !== LOCAL_DRAFT_SCHEMA_VERSION_V31 && version !== LOCAL_DRAFT_SCHEMA_VERSION_V32));
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LEGACY_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
   && version !== LOCAL_DRAFT_SCHEMA_VERSION_V12));
 /** Whether a draft's version has the v4 forms: v4 and every later version. */
@@ -208,7 +212,8 @@ export const hasDeploymentViewForm = (version: unknown): boolean => version === 
 export const hasPillarForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V28 || hasArchitectureMapForm(version);
 export const hasArchitectureMapForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V29 || hasChartForm(version);
 export const hasChartForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V30 || hasSubsystemForm(version);
-export const hasSubsystemForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V31;
+export const hasSubsystemForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V31 || hasDerivedRowCitationForm(version);
+export const hasDerivedRowCitationForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V32;
 export const hasIntroductionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V27 || hasPillarForm(version);
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
@@ -683,7 +688,7 @@ export const issuedDraftSchema = (parameters: DraftSchemaParameters): DraftSchem
  * document admits any value at `figurePlan`, every failure of the plan's form being a figure-plan finding (version 2.33). */
 export function draftSchemaDocument(
   parameters: DraftSchemaParameters,
-  version: typeof LOCAL_DRAFT_SCHEMA_VERSION_V27 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V28 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V29 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V30 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V31 = LOCAL_DRAFT_SCHEMA_VERSION,
+  version: typeof LOCAL_DRAFT_SCHEMA_VERSION_V27 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V28 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V29 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V30 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V31 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V32 = LOCAL_DRAFT_SCHEMA_VERSION,
 ): Record<string, unknown> {
   const { root, defs } = issuedDraftSchema(parameters);
   const object = root as ObjectSchema;
@@ -700,7 +705,8 @@ export function draftSchemaDocument(
     : withPillars({ root: { ...top, properties: { ...top.properties, schemaVersion: one(version) } }, defs: definitions }, true);
   const architecture = hasArchitectureMapForm(version) ? withArchitectureMap(schema) : schema;
   const charted = hasChartForm(version) ? withCharts(architecture, true) : architecture;
-  return schemaDocument(version, 'Polaris dossier local-agent draft', hasSubsystemForm(version) ? withSubsystems(charted, true) : charted);
+  const subsystems = hasSubsystemForm(version) ? withSubsystems(charted, true) : charted;
+  return schemaDocument(version, 'Polaris dossier local-agent draft', hasDerivedRowCitationForm(version) ? withDerivedRowCitation(subsystems, true) : subsystems);
 }
 
 /** The schema check reads a v20 draft against (version 2.64): the v14 to v19 check schema with the four HTML figure kinds. */
@@ -945,6 +951,28 @@ function withSubsystems({ root, defs }: DraftSchemaWithDefs, described = false):
 
 export const subsystemDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withSubsystems(chartDraftSchema(parameters));
 
+/** v32's optional `derivedRow` citation member (version 2.110, syzygy-5dhm.48): names a listed row of a Syzygy derived table
+ * (`_test-name-<n>`, `_marker-<n>`, `_release-<n>`, `_rationale-<n>`), verified by check against the citation's exact path and line. */
+const DERIVED_ROW_ID_SCHEMA: DraftSchema = { type: 'string', pattern: '^_(?:test-name|marker|release|rationale)-[1-9][0-9]*$', minLength: 1, maxLength: 64 };
+export const DERIVED_ROW_DESCRIPTION = 'Optional. Identity of a listed derived row (`_test-name-<n>`, `_marker-<n>`, `_release-<n>`, or `_rationale-<n>`) whose exact verified file and line (`startLine === line` and `endLine === line`) this citation rests on.';
+
+function withDerivedRowCitation({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const derivedRow = described ? { ...DERIVED_ROW_ID_SCHEMA, description: DERIVED_ROW_DESCRIPTION } : DERIVED_ROW_ID_SCHEMA;
+  return {
+    defs: {
+      ...defs,
+      citation: object({ id: handle, path: repoPath, startLine: line, endLine: line, derivedRow }, ['derivedRow']),
+    },
+    root: {
+      ...top,
+      properties: { ...top.properties, schemaVersion: one(LOCAL_DRAFT_SCHEMA_VERSION_V32) },
+    } as unknown as DraftSchema,
+  };
+}
+
+export const derivedRowDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withDerivedRowCitation(subsystemDraftSchema(parameters));
+
 /** A v23 schema's diagrams (version 2.67): every v22 form, and one for the state kind, which shares a diagram's `id`, `title`, `home`,
  * `relationship` and `disposition` and carries `states` (2 to 12, each a node's claim) and `transitions` (1 to 30, each an edge's claim
  * with `from` and `to`) in place of a graph kind's members. */
@@ -1126,34 +1154,51 @@ export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1 = 'polaris-dossier-local-f
  * `blockSupport`, `advisory`, for an uncited judgement block. Neither is an accuracy or support judgment, and neither blocks readiness.
  * A v1 verdict still validates; the values are the same rows' widened set. */
 export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION = 'polaris-dossier-local-fidelity-verdict-v2';
+/** v3 (R5 S2, syzygy-5dhm.32): a verdict on a changed-blocks fidelity packet may record an optional `carried` provenance object
+ * `{ fromRound, fromVerdictNumber, contentSha256 }` on unchanged previously supported rows of `blockSupport`, `inventoryCoverage`
+ * and `inventoryAccuracy`. A full packet keeps v2 (`allowCarried: false`), refusing `carried`. */
+export const LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3 = 'polaris-dossier-local-fidelity-verdict-v3';
 export const WITHHELD_ENTRY = 'withheld';
 export const ADVISORY_ENTRY = 'advisory';
 export const DEFICIENT_SUBJECTS = Object.freeze(['discovery', 'understanding', 'clarification', 'argument', 'prose', 'asset', 'rendering'] as const);
 export const VERDICT_QUOTATION_FORM = `Write each quotation in a \`reason\` or \`message\` with the lead-in and straight double quotes, exactly: ${QUOTE_LEAD_IN} "Each command runs to completion before the next one starts." The row's \`quotations\` names, in order, the packet span each such quotation is taken from. Quoted text without the lead-in is your prose, not a quotation.`;
 
-export function localVerdictSchema(parameters: { readonly pinnedRevision: string }): DraftSchemaWithDefs {
+export function localVerdictSchema(parameters: { readonly pinnedRevision: string; readonly allowCarried?: boolean }): DraftSchemaWithDefs {
   requirePinnedRevision(parameters.pinnedRevision);
   const quotations = quotationRefs(VERDICT_QUOTATION_FORM);
+  const allowCarried = parameters.allowCarried === true;
+  const carried = object({
+    fromRound: { type: 'integer', minimum: 1, maximum: 100_000 },
+    fromVerdictNumber: { type: 'integer', minimum: 0, maximum: 100_000 },
+    contentSha256: packetSha256,
+  });
+  const carriedExtra: Record<string, DraftSchema> = allowCarried ? { carried } : {};
+  const carriedOptional = allowCarried ? ['carried'] : [];
   return { defs: {}, root: object({
-    schemaVersion: choice([LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION]),
+    schemaVersion: choice(allowCarried
+      ? [LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3]
+      : [LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V1, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION]),
     pinnedRevision: one(parameters.pinnedRevision),
     packetSha256,
     sessionId,
     inventoryCoverage: list(object({
-      entryId: handle, disposition: choice(['represented', 'justified-omission', 'unsupported', 'unresolved', WITHHELD_ENTRY]), blockIds: refs(0, 5000), reason: text, quotations,
-    }), 1, 5000),
-    inventoryAccuracy: list(object({ entryId: handle, accuracy: choice(['accurate', 'inaccurate', 'unresolved', WITHHELD_ENTRY]), spanIds: refs(0, 200), reason: text, quotations }), 1, 5000),
+      entryId: handle, disposition: choice(['represented', 'justified-omission', 'unsupported', 'unresolved', WITHHELD_ENTRY]), blockIds: refs(0, 5000), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
+    inventoryAccuracy: list(object({
+      entryId: handle, accuracy: choice(['accurate', 'inaccurate', 'unresolved', WITHHELD_ENTRY]), spanIds: refs(0, 200), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
     blockSupport: list(object({
-      blockId: handle, verdict: choice(['supported', 'anchor-does-not-support', 'unresolved', WITHHELD_ENTRY, ADVISORY_ENTRY]), spanIds: refs(0, 200), reason: text, quotations,
-    }), 1, 5000),
+      blockId: handle, verdict: choice(['supported', 'anchor-does-not-support', 'unresolved', WITHHELD_ENTRY, ADVISORY_ENTRY]), spanIds: refs(0, 200), reason: text, quotations, ...carriedExtra,
+    }, carriedOptional), 1, 5000),
     findings: list(object({ severity: choice(['blocking', 'advisory']), subject: choice(DEFICIENT_SUBJECTS), target: handle, message: text, quotations }), 0, 1000),
     readiness: choice(['ready', 'not-ready']),
   }) };
 }
 
 /** The verdict schema as the JSON Schema document the fidelity packet carries. */
-export function verdictSchemaDocument(parameters: { readonly pinnedRevision: string }): Record<string, unknown> {
-  return schemaDocument(LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION, 'Polaris dossier local-agent fidelity verdict', localVerdictSchema(parameters));
+export function verdictSchemaDocument(parameters: { readonly pinnedRevision: string; readonly allowCarried?: boolean }): Record<string, unknown> {
+  const version = parameters.allowCarried === true ? LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION_V3 : LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION;
+  return schemaDocument(version, 'Polaris dossier local-agent fidelity verdict', localVerdictSchema(parameters));
 }
 
 /** The local-agent rendered-design verdict schema (REQ-polaris-generation-035, 006). The design review session writes it from its packet

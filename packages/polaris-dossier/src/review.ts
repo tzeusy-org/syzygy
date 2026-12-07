@@ -4,20 +4,24 @@ import { isRecord, sha256 } from '@syzygy/support';
 import { coverageRefusal, type CoverageRevisionPair } from './coverage-hold.js';
 import { isoOf } from './iso-of.js';
 import { expectedLaunch, launchFormRefusal, launchedMarkerState } from './launched.js';
-import { declaredSessionId } from './check.js';
+import { declaredSessionId, nextRevision } from './check.js';
 import { hasPillarForm, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION } from './draft-schema.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
-import { INVENTORY_INFERRED, authoringSessionIds, errno, logStep, openRun, readRecord, type OpenedRun } from './inventory.js';
+import { INVENTORY_CHECKS, INVENTORY_INFERRED, authoringSessionIds, errno, logStep, openRun, readRecord, type OpenedRun } from './inventory.js';
 import { designBlocking, validateDesignVerdict, type DesignPacketBuild } from './design-review.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
 import { recheckSessionStatement, type SessionStatementOfRecord } from './session-statement.js';
 import { REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
-import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, SUBJECT_JSON_LIMITS, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
+import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, SUBJECT_JSON_LIMITS, UNCHANGED_PACKET_RECORD_LINE, type FidelityPacketOptions, type LatestDeliveryState, type PacketBuild, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, type StandingVerdict, type UnchangedPacketCheck, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, NEWCOMER_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, parseSubject, writePacket } from './review-packet.js';
 import { answersOfRecord, newcomerBlocking, validateNewcomerAnswers, type NewcomerPacketBuild, type NewcomerProbeState } from './newcomer-probe.js';
 import { pillarSupportOf, type PillarSupport } from './pillar-review.js';
-import { derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
+import { countCarriedRows, derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
+import {
+  FIDELITY_DELTA_PACKET_FORMAT, FULL_REVIEW_CADENCE, blockContentDigest, computeThirdRoundDrift, inventoryEntryDigest, isForcedFullRound, selectFidelityDelta,
+  type FidelityPacketMode, type FidelityPacketReason, type FidelityReviewScope, type ThirdRoundDrift,
+} from './fidelity-delta.js';
 import { placementSubjectOf, screenLoaderOf } from './screen.js';
 import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictText, withheldVerdictValues } from './verdict-screen.js';
@@ -25,10 +29,12 @@ import { isWithheldItem } from './withheld-items.js';
 import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
-export { FIDELITY_PACKET_FORMAT, REVIEW_CHECK_FORMAT, PACKET_FILE, PACKET_DIGEST_FILE, VERDICT_FILE, REVIEW_KINDS, isReviewKind, REVIEW_CHECKS, packetDirName, verdictFileName, reviewSessionDirName, reviewPromptRecordName, reviewLaunchRecordName, reviewSessionDirectory, latestReviewSession } from './review-model.js';
-export type { ReviewKind, PacketSpan, SpanRedaction, SpanCitation, PacketBuild, ReviewDeps, ReviewProblemKind, ReviewProblem, ReviewCheckRecord, ReviewCheckResult, ReviewObserved, ReviewInferred } from './review-model.js';
+export { FIDELITY_PACKET_FORMAT, REVIEW_CHECK_FORMAT, UNCHANGED_PACKET_RECORD_LINE, PACKET_FILE, PACKET_DIGEST_FILE, VERDICT_FILE, REVIEW_KINDS, isReviewKind, REVIEW_CHECKS, packetDirName, verdictFileName, reviewSessionDirName, reviewPromptRecordName, reviewLaunchRecordName, reviewSessionDirectory, latestReviewSession } from './review-model.js';
+export type { ReviewKind, PacketSpan, SpanRedaction, SpanCitation, PacketBuild, FidelityPacketOptions, ReviewDeps, ReviewProblemKind, ReviewProblem, ReviewCheckRecord, ReviewCheckResult, ReviewObserved, ReviewInferred, LatestDeliveryState, StandingVerdict, UnchangedPacketCheck } from './review-model.js';
 export { fidelityCriteria, latestPassedDraft, buildFidelityPacket, writePacket, buildStoredDesignPacket, buildStoredNewcomerPacket } from './review-packet.js';
-export { validateVerdict } from './review-verdict.js';
+export { countCarriedRows, validateVerdict } from './review-verdict.js';
+export { FIDELITY_DELTA_PACKET_FORMAT, FULL_REVIEW_CADENCE, blockContentDigest, computeThirdRoundDrift, inventoryEntryDigest, isForcedFullRound, selectFidelityDelta };
+export type { FidelityPacketMode, FidelityPacketReason, FidelityReviewScope, ThirdRoundDrift };
 
 /** `syzygy dossier review-packet` and `syzygy dossier review-check` (REQ-polaris-generation-035, 006; design decision 5).
  *
@@ -53,11 +59,17 @@ export { validateVerdict } from './review-verdict.js';
 type ReviewPacketRefusal = { readonly command: 'review-packet'; readonly outcome: 'refused'; readonly stage: string; readonly reason: string; readonly reasons?: readonly string[]; readonly refusals?: readonly ReverifyRefusal[]; readonly coverage?: CoverageRevisionPair; readonly disclosures: readonly string[] };
 /** One outcome per packet kind: two `ok: true` variants, as before Outcome; one variant with a union report is wider (syzygy-bpyt.8.32). */
 export type ReviewPacketResult =
-  | Outcome<{ readonly command: 'review-packet'; readonly outcome: 'built'; readonly run: string; readonly kind: 'fidelity'; readonly packetSha256: string; readonly directory: string; readonly draftRevision: number; readonly inventoryRevision: number; readonly spans: { readonly admitted: number; readonly excluded: number }; readonly label: 'Observed'; readonly disclosures: readonly string[] }, ReviewPacketRefusal>
+  | Outcome<{
+    readonly command: 'review-packet'; readonly outcome: 'built'; readonly run: string; readonly kind: 'fidelity'; readonly packetSha256: string; readonly directory: string;
+    readonly draftRevision: number; readonly inventoryRevision: number; readonly spans: { readonly admitted: number; readonly excluded: number };
+    readonly mode?: FidelityPacketMode; readonly round?: number; readonly reason?: FidelityPacketReason;
+    readonly reviewBlocks?: number; readonly carriedBlocks?: number;
+    readonly label: 'Observed'; readonly disclosures: readonly string[];
+  }, ReviewPacketRefusal>
   | Outcome<{ readonly command: 'review-packet'; readonly outcome: 'built'; readonly run: string; readonly kind: 'design' | 'newcomer'; readonly packetSha256: string; readonly directory: string; readonly site: number; readonly pages: number; readonly label: 'Observed'; readonly disclosures: readonly string[] }, ReviewPacketRefusal>;
 
-/** `syzygy dossier review-packet <run> --kind fidelity|design|newcomer`. */
-export async function reviewPacket(runDir: string, request: { readonly kind: string }, deps: ReviewDeps): Promise<ReviewPacketResult> {
+/** `syzygy dossier review-packet <run> --kind fidelity|design|newcomer [--full-packet]`. */
+export async function reviewPacket(runDir: string, request: { readonly kind: string; readonly fullPacket?: boolean }, deps: ReviewDeps): Promise<ReviewPacketResult> {
   const now = deps.now();
   const disclosures = request.kind === 'design' ? DESIGN_PACKET_DISCLOSURES : request.kind === 'newcomer' ? NEWCOMER_PACKET_DISCLOSURES : PACKET_DISCLOSURES;
   const refuse = (stage: string, reason: string, reasons?: readonly string[], run?: string, refusals?: readonly ReverifyRefusal[]): ReviewPacketResult => {
@@ -65,8 +77,10 @@ export async function reviewPacket(runDir: string, request: { readonly kind: str
     return { ok: false, refusal: { command: 'review-packet', outcome: 'refused', stage, reason, ...(reasons ? { reasons } : {}), ...(refusals ? { refusals } : {}), disclosures } };
   };
   if (!isReviewKind(request.kind)) return refuse('kind', `--kind must be fidelity, design or newcomer, not ${JSON.stringify(request.kind)}`);
+  if (request.fullPacket === true && request.kind !== 'fidelity') return refuse('kind', '--full-packet applies to a fidelity review packet only');
   const opened = await openRun(runDir, deps.sources, now, 'no review packet is built', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, undefined, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no review packet may be built, and there is no promotion path — start a new full run instead', undefined, opened.run);
   if (request.kind === 'design' || request.kind === 'newcomer') {
     const kind = request.kind;
     const site = kind === 'design' ? buildStoredDesignPacket(opened) : buildStoredNewcomerPacket(opened);
@@ -79,7 +93,7 @@ export async function reviewPacket(runDir: string, request: { readonly kind: str
       label: 'Observed', disclosures,
     } };
   }
-  const built = await buildFidelityPacket(opened, deps);
+  const built = await buildFidelityPacket(opened, deps, request.fullPacket === true ? { fullPacket: true } : {});
   if (!built.ok) return refuse(built.stage, built.reason, undefined, opened.run);
   // The review waits until every listed inventory entry has an outcome (version 2.28): nothing is written.
   if (built.coverageHold !== undefined) {
@@ -89,11 +103,19 @@ export async function reviewPacket(runDir: string, request: { readonly kind: str
   }
   let directory: string;
   try { directory = writePacket(opened.run, 'fidelity', built); } catch (cause) { return refuse('write', `the packet could not be written (${errno(cause)})`, undefined, opened.run); }
-  logStep(opened.run, 'review-packet', now, { outcome: 'built', kind: 'fidelity', packetSha256: built.sha256 });
+  const scope = built.reviewScope;
+  logStep(opened.run, 'review-packet', now, {
+    outcome: 'built', kind: 'fidelity', packetSha256: built.sha256,
+    ...(scope === undefined ? {} : { mode: scope.mode, round: scope.round, reason: scope.reason }),
+  });
   const admitted = built.spans.filter((span) => span.outcome === 'admitted').length;
   return { ok: true, report: {
     command: 'review-packet', outcome: 'built', run: opened.run, kind: 'fidelity', packetSha256: built.sha256, directory,
     draftRevision: built.draft.revision, inventoryRevision: built.inventory.revision, spans: { admitted, excluded: built.spans.length - admitted },
+    ...(scope === undefined ? {} : {
+      mode: scope.mode, round: scope.round, reason: scope.reason,
+      reviewBlocks: scope.reviewBlocks.length, carriedBlocks: scope.carriedBlocks.length,
+    }),
     label: 'Observed', disclosures: PACKET_DISCLOSURES,
   } };
 }
@@ -174,7 +196,7 @@ const DESIGN_CHECK_DISCLOSURES = [
 /** `syzygy dossier review-check <run> [--kind fidelity|design] [--verdict <file>]`: validate the latest session's verdict of the kind
  * (fidelity by default) against the packet rebuilt now, freeze it as `reviews/<kind>-verdict-N.json` and record the result in
  * `reviews/checks/`. A verdict that fails validation is recorded and does not count. */
-export async function reviewCheck(runDir: string, request: { readonly verdictFile?: string; readonly kind?: string }, deps: ReviewDeps): Promise<ReviewCheckResult> {
+export async function reviewCheck(runDir: string, request: { readonly verdictFile?: string; readonly kind?: string; readonly fullPacket?: boolean }, deps: ReviewDeps): Promise<ReviewCheckResult> {
   const now = deps.now();
   const kind = request.kind ?? 'fidelity';
   const disclosures = kind === 'design' ? DESIGN_CHECK_DISCLOSURES : kind === 'newcomer' ? NEWCOMER_CHECK_DISCLOSURES : CHECK_DISCLOSURES;
@@ -186,6 +208,7 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const opened = await openRun(runDir, deps.sources, now, 'no verdict is checked', deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, undefined, opened.refusals);
   const { run, runId } = opened;
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no review verdict may be checked, and there is no promotion path — start a new full run instead', undefined, run);
   const session = latestReviewSession(run, kind);
   if (session === 0) return refuse('session', `no ${kind} review session has been handed over: the operator starts it from \`syzygy dossier session-prompt ${run} review --kind ${kind}\`, and a verdict from any other session is not checked`, undefined, run);
 
@@ -205,6 +228,7 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const notJson: ReviewProblem[] = [{ kind: 'not-json', at: '$', detail: 'the verdict is not one bounded UTF-8 JSON object' }];
   let problems: ReviewProblem[], blockingOf: (doc: Readonly<Record<string, unknown>>) => boolean;
   let packet: ReviewCheckRecord['packet'], distinctFrom: string, basis: string, counts: string;
+  let fidelityBuilt: Extract<PacketBuild, { ok: true }> | undefined;
   if (kind === 'newcomer') {
     const built = buildStoredNewcomerPacket(opened);
     if (!built.ok) return refuse(built.stage, `the packet cannot be rebuilt, so no answers are checked: ${built.reason}`, undefined, run);
@@ -224,11 +248,25 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
     basis = 'the verdict\'s own rows: a blocking finding or a page not acceptable';
     counts = `only once the launch form of design session ${session} is recorded, and only while a render builds from the pages it has just rendered a packet with the digest this verdict names`;
   } else {
-    const built = await buildFidelityPacket(opened, deps);
+    let built = await buildFidelityPacket(opened, deps, request.fullPacket === true ? { fullPacket: true } : {});
     if (!built.ok) return refuse(built.stage, `the packet cannot be rebuilt, so no verdict is checked: ${built.reason}`, undefined, run);
+    // If the default packet for this round is changed-blocks but the session reviewed a requested full packet (strictly stronger: zero
+    // carried rows, every block freshly judged), rebuild with `fullPacket: true` when its digest matches what the verdict names.
+    if (request.fullPacket !== true && built.reviewScope?.mode === 'changed-blocks' && verdict !== undefined && verdict['packetSha256'] !== built.sha256) {
+      const fullCandidate = await buildFidelityPacket(opened, deps, { fullPacket: true });
+      if (fullCandidate.ok && verdict['packetSha256'] === fullCandidate.sha256) {
+        built = fullCandidate;
+      }
+    }
+    fidelityBuilt = built;
     problems = verdict === undefined ? notJson : validateVerdict(verdict, built, authoringSessionIds(run).ids);
     blockingOf = derivedBlocking;
-    packet = { sha256: built.sha256, draftRevision: built.draft.revision, inventoryRevision: built.inventory.revision };
+    const scope = built.reviewScope;
+    const includeScopeMeta = scope !== undefined && (scope.round > 1 || scope.reason === 'requested-full' || scope.reason === 'prior-verdict-unavailable');
+    packet = {
+      sha256: built.sha256, draftRevision: built.draft.revision, inventoryRevision: built.inventory.revision,
+      ...(includeScopeMeta ? { mode: scope.mode, round: scope.round, reason: scope.reason } : {}),
+    };
     distinctFrom = `the authoring session's identifiers declared by the frozen draft revisions, and the inventory session's of inventory revision ${built.inventory.revision}`;
     basis = 'the verdict\'s own rows: a blocking finding, an entry neither represented nor justifiably omitted, an entry not accurate, or a block not supported';
     counts = `only once the launch form of fidelity session ${session} is recorded, and only while the packet rebuilt then has the digest this verdict names`;
@@ -258,6 +296,28 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const frozen = path.join(RUN_LAYOUT.reviews, verdictFileName(kind, number));
   const checkFile = path.join(run, REVIEW_CHECKS, verdictFileName(kind, number));
   const outcome = problems.length === 0 ? 'validated' : 'refused';
+  let carried: ReviewCheckRecord['carried'];
+  let drift: ThirdRoundDrift | undefined;
+  if (outcome === 'validated' && verdict !== undefined && fidelityBuilt !== undefined) {
+    const scope = fidelityBuilt.reviewScope;
+    if (scope?.mode === 'changed-blocks' && scope.baseVerdict !== null) {
+      const carriedCounts = countCarriedRows(verdict);
+      if (carriedCounts.blocks > 0 || carriedCounts.inventoryEntries > 0) {
+        carried = {
+          blocks: carriedCounts.blocks,
+          inventoryEntries: carriedCounts.inventoryEntries,
+          baseVerdictNumber: scope.baseVerdict.number,
+          baseRound: scope.baseVerdict.round,
+        };
+      }
+    } else if (scope?.reason === 'third-round-full' && fidelityBuilt.priorBaseVerdict !== undefined && fidelityBuilt.blockDigests !== undefined) {
+      drift = computeThirdRoundDrift({
+        base: fidelityBuilt.priorBaseVerdict,
+        currentVerdict: verdict,
+        currentBlockDigests: fidelityBuilt.blockDigests,
+      });
+    }
+  }
   // A verdict with a withheld value is frozen as a fixed document carrying none of its bytes, and the record names those bytes.
   const frozenBytes = withheld.size === 0 && !textWithheld ? bytes : WITHHELD_VERDICT_BYTES;
   const record: ReviewCheckRecord = {
@@ -275,6 +335,8 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
     },
     problems: shown,
     readiness: { declared, blocking, basis, declaredBy: 'the review session', label: 'Inferred' },
+    ...(carried === undefined ? {} : { carried }),
+    ...(drift === undefined ? {} : { drift }),
     counts: outcome === 'validated' ? counts : 'never: the verdict failed validation',
     label: 'Inferred',
   };
@@ -316,16 +378,23 @@ export type ReviewOfRecord =
     readonly launchForm: { readonly value: 'terminal' | 'bang' | 'syzygy-launched'; readonly declaredBy: 'operator' | 'syzygy'; readonly label: 'Inferred' | 'Observed' };
     /** The per-project statement the review session's work stands on now; null when the run relies on none. */
     readonly providerStatement: SessionStatementOfRecord | null;
+    /** Carried verdict summary when this review validated over a changed-blocks packet (R5 S2). */
+    readonly carried?: { readonly blocks: number; readonly inventoryEntries: number; readonly round: number; readonly baseVerdictNumber: number; readonly baseRound: number };
+    /** Third-round full re-review drift figure against the prior round's carried rows (R5 S2). */
+    readonly drift?: ThirdRoundDrift;
     readonly observed: ReviewObserved; readonly inferred: ReviewInferred; readonly label: 'Inferred';
   }
   | { readonly counts: false; readonly why: string; readonly retainedChartClaims?: ReadonlySet<string> };
 
 type CheckedVerdict =
   | {
-    readonly ok: true; readonly number: number; readonly session: number; readonly verdict: Readonly<Record<string, unknown>>; readonly form: 'terminal' | 'bang' | 'syzygy-launched';
+    readonly ok: true; readonly number: number; readonly session: number; readonly verdict: Readonly<Record<string, unknown>>; readonly verdictSha256: string;
+    readonly checkPacketSha256: string | null; readonly form: 'terminal' | 'bang' | 'syzygy-launched';
     readonly providerStatement: SessionStatementOfRecord | null;
   }
   | { readonly ok: false; readonly why: string };
+
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
 /** The latest checked verdict of a kind, validated, its frozen bytes unchanged, written in a session whose launch form is recorded against
  * that session's prompt and whose cited per-project statement still governs the session's pair at `now` (`recheckSessionStatement`).
@@ -337,13 +406,14 @@ async function latestCheckedVerdict(
   const number = nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), kind) - 1;
   if (number < 0) return no(`no ${kind} verdict has been checked`);
   const check = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName(kind, number)));
-  if (check === undefined || check['format'] !== REVIEW_CHECK_FORMAT || check['number'] !== number) return no(`the result of ${kind} verdict ${number} cannot be read`);
+  if (check === undefined || check['format'] !== REVIEW_CHECK_FORMAT || check['kind'] !== kind || check['number'] !== number) return no(`the result of ${kind} verdict ${number} cannot be read`);
   if (check['outcome'] !== 'validated') return no(`${kind} verdict ${number} failed validation`);
   const frozen = path.join(RUN_LAYOUT.reviews, verdictFileName(kind, number));
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(readBoundedFile(path.join(run, frozen), RUN_TREE_BOUNDS.verdict)); } catch (cause) { return no(`the frozen verdict ${frozen} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.verdict)})`); }
   const recorded = isRecord(check['verdict']) ? check['verdict'] : {};
-  if (recorded['file'] !== frozen || recorded['sha256'] !== sha256(bytes)) return no(`the frozen verdict ${frozen} is not the bytes its check recorded`);
+  const verdictSha256 = sha256(bytes);
+  if (recorded['file'] !== frozen || recorded['sha256'] !== verdictSha256) return no(`the frozen verdict ${frozen} is not the bytes its check recorded`);
   const verdict = parseSubject(bytes);
   if (verdict === undefined) return no(`the frozen verdict ${frozen} is not one bounded JSON object`);
   const stale = packetCheck(verdict, number);
@@ -363,22 +433,52 @@ async function latestCheckedVerdict(
   }
   const statement = await recheckSessionStatement(run, `${kind} session ${session}`, prompt!, recheck.sources, recheck.now());
   if (!statement.ok) return no(statement.why);
-  return { ok: true, number, session, verdict, form: form['value'] as 'terminal' | 'bang' | 'syzygy-launched', providerStatement: statement.statement };
+  const checkPacket = isRecord(check['packet']) ? check['packet'] : {};
+  const checkPacketSha256 = typeof checkPacket['sha256'] === 'string' && SHA256_HEX.test(checkPacket['sha256']) ? checkPacket['sha256'] : null;
+  return { ok: true, number, session, verdict, verdictSha256, checkPacketSha256, form: form['value'] as 'terminal' | 'bang' | 'syzygy-launched', providerStatement: statement.statement };
 }
 
 /** How many of the rebuilt packet's inventory entries are withheld items. */
 function withheldInventoryEntries(built: Extract<Awaited<ReturnType<typeof buildFidelityPacket>>, { ok: true }>): number {
-  const standing = standingBySubject(built.spans);
+  const standing = standingBySubject(built.allSpans ?? built.spans);
   return list(built.inventory.doc['entries']).filter(isRecord).filter((entry) => isWithheldItem(entry, standing.inventory)).length;
+}
+
+/** Determine the round-rebuild options for the latest fidelity verdict already on disk, so `reviewOfRecord` rebuilds the packet in
+ * that verdict's own round context (`beforeVerdictNumber` and whether it was a requested full packet). Never downgrades a required full round. */
+export function latestFidelityRoundOptions(run: string): FidelityPacketOptions | null {
+  const latest = nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'fidelity') - 1;
+  if (latest < 0) return null;
+  const check = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName('fidelity', latest)));
+  const packet = check !== undefined && isRecord(check['packet']) ? check['packet'] : undefined;
+  const requestedFull = packet?.['reason'] === 'requested-full';
+  return { beforeVerdictNumber: latest, ...(requestedFull ? { fullPacket: true } : {}) };
+}
+
+/** Short-circuit R5 S1 standing-packet rebuilds when the latest checked fidelity verdict is not validated or was checked against a
+ * different `(draftRevision, inventoryRevision)` pair than the current latest revisions on disk. */
+export function standingFidelityRoundOptions(run: string): FidelityPacketOptions | null {
+  const latest = nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'fidelity') - 1;
+  if (latest < 0) return null;
+  const check = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName('fidelity', latest)));
+  if (check === undefined || check['outcome'] !== 'validated') return null;
+  const packet = isRecord(check['packet']) ? check['packet'] : undefined;
+  const currentDraftRev = nextRevision(path.join(run, RUN_LAYOUT.checks)) - 1;
+  const currentInvRev = nextRevision(path.join(run, INVENTORY_CHECKS)) - 1;
+  if (packet?.['draftRevision'] !== currentDraftRev || packet?.['inventoryRevision'] !== currentInvRev) return null;
+  const requestedFull = packet?.['reason'] === 'requested-full';
+  return { beforeVerdictNumber: latest, ...(requestedFull ? { fullPacket: true } : {}) };
 }
 
 /** The fidelity review that counts, if any: the latest checked verdict, validated, its frozen bytes unchanged, naming the packet Syzygy
  * rebuilds now from the current frozen subject, under an identifier neither the authoring nor the inventory session declares, written in
  * a session whose launch form is recorded against that session's prompt. */
 export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, deps: ReviewDeps): Promise<ReviewOfRecord> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no fidelity review is run or counted for a fast draft' };
   const { run } = opened;
-  if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'fidelity') === 0) return { counts: false, why: 'no fidelity verdict has been checked' };
-  const built = await buildFidelityPacket(opened, deps);
+  const roundOptions = latestFidelityRoundOptions(run);
+  if (roundOptions === null) return { counts: false, why: 'no fidelity verdict has been checked' };
+  const built = await buildFidelityPacket(opened, deps, roundOptions);
   let retiredForCounts: string | undefined;
   const checked = await latestCheckedVerdict(run, 'fidelity', (verdict, number) => {
     if (!built.ok) return `the packet cannot be rebuilt now: ${built.reason}`;
@@ -401,6 +501,14 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
       typeof row['blockId'] === 'string' && (row['verdict'] === 'supported' || row['verdict'] === 'advisory') ? [row['blockId']] : []));
     return { counts: false, why: retiredForCounts, retainedChartClaims };
   }
+  const scope = built.reviewScope;
+  const carriedCounts = scope?.mode === 'changed-blocks' ? countCarriedRows(verdict) : null;
+  const carried = scope?.mode === 'changed-blocks' && scope.baseVerdict !== null && carriedCounts !== null && (carriedCounts.blocks > 0 || carriedCounts.inventoryEntries > 0)
+    ? { blocks: carriedCounts.blocks, inventoryEntries: carriedCounts.inventoryEntries, round: scope.round, baseVerdictNumber: scope.baseVerdict.number, baseRound: scope.baseVerdict.round }
+    : undefined;
+  const drift = scope?.reason === 'third-round-full' && built.priorBaseVerdict !== undefined && built.blockDigests !== undefined
+    ? computeThirdRoundDrift({ base: built.priorBaseVerdict, currentVerdict: verdict, currentBlockDigests: built.blockDigests })
+    : undefined;
   return {
     counts: true, kind: 'fidelity', number, session, packetSha256: built.sha256,
     verdict: {
@@ -411,11 +519,13 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
     },
     withheldInventoryEntries: withheldInventoryEntries(built),
     ...(hasPillarForm(built.draft.doc['schemaVersion']) ? {
-      pillarSupport: pillarSupportOf(built.draft.doc, built.spans, verdict, opened.subject.pinnedRevision.commit),
+      pillarSupport: pillarSupportOf(built.draft.doc, built.spans, verdict, opened.subject.pinnedRevision.commit, built.carriedPillarSupport),
     } : {}),
     sessionId: { value: declaredSessionId(verdict)!, declaredBy: 'the review session', label: 'Inferred' },
     launchForm: form === 'syzygy-launched' ? { value: form, declaredBy: 'syzygy', label: 'Observed' } : { value: form, declaredBy: 'operator', label: 'Inferred' },
     providerStatement,
+    ...(carried === undefined ? {} : { carried }),
+    ...(drift === undefined ? {} : { drift }),
     observed: { packetSha256: built.sha256, verdictNamesPacket: true, label: 'Observed' },
     inferred: { basis: REVIEW_INFERRED, label: 'Inferred' },
     label: 'Inferred',
@@ -441,6 +551,7 @@ export type DesignReviewOfRecord =
 export async function designReviewOfRecord(
   opened: Extract<OpenedRun, { ok: true }>, built: Extract<DesignPacketBuild, { ok: true }>, recheck: Pick<ReviewDeps, 'sources' | 'now'>,
 ): Promise<DesignReviewOfRecord> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no rendered-design review is run or counted for a fast draft' };
   const { run } = opened;
   const checked = await latestCheckedVerdict(run, 'design', (verdict, number) => {
     const problems = validateDesignVerdict(verdict, built, opened.subject.pinnedRevision.commit, authoringSessionIds(run).ids);
@@ -466,6 +577,7 @@ export async function designReviewOfRecord(
 export async function newcomerProbeOfRecord(
   opened: Extract<OpenedRun, { ok: true }>, built: Extract<NewcomerPacketBuild, { ok: true }>, recheck: Pick<ReviewDeps, 'sources' | 'now'>,
 ): Promise<NewcomerProbeState> {
+  if (opened.fast === true) return { counts: false, why: 'fast mode: no newcomer probe is run or counted for a fast draft' };
   const { run } = opened;
   if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'newcomer') === 0) return { counts: false, why: 'no newcomer answers have been checked' };
   const checked = await latestCheckedVerdict(run, 'newcomer', (answers, number) => {
@@ -474,6 +586,76 @@ export async function newcomerProbeOfRecord(
   }, recheck);
   if (!checked.ok) return { counts: false, why: checked.why };
   return { counts: true, number: checked.number, session: checked.session, packetSha256: built.sha256, answers: answersOfRecord(checked.verdict), depthMarked: built.depthMarked };
+}
+
+export type BuiltReviewPacket =
+  | { readonly kind: 'fidelity'; readonly built: Extract<PacketBuild, { ok: true }> }
+  | { readonly kind: 'design'; readonly built: Extract<DesignPacketBuild, { ok: true }> }
+  | { readonly kind: 'newcomer'; readonly built: Extract<NewcomerPacketBuild, { ok: true }> };
+
+/** The unchanged-packet stop (syzygy-5dhm.31, R5 S1): before dispatching a review, check whether the latest completed verdict of the
+ * same review kind already validates against the exact rebuilt packet bytes (matching SHA-256 in both the check record and the frozen
+ * verdict, intact frozen bytes, valid launch form, prompt record and session statement, no newer session of the same kind, and no
+ * later or unreadable waiting-session delivery naming another digest). When it stands, dispatch nothing and record
+ * `'unchanged, previous verdict stands'`; any failure, mismatch or missing provenance returns `{ unchanged: false }` so a fresh review
+ * dispatches. */
+export async function unchangedPacketVerdict(
+  opened: Extract<OpenedRun, { ok: true }>,
+  subject: BuiltReviewPacket,
+  deps: Pick<ReviewDeps, 'sources' | 'now'> & { readonly latestDelivery?: LatestDeliveryState },
+): Promise<UnchangedPacketCheck> {
+  const { run } = opened;
+  const { kind, built } = subject;
+  if (!SHA256_HEX.test(built.sha256)) return { unchanged: false, why: 'the built packet has no valid SHA-256 digest' };
+  const latestSession = latestReviewSession(run, kind);
+  if (latestSession === 0) return { unchanged: false, why: `no ${kind} review session has been handed over` };
+  const checked = await latestCheckedVerdict(run, kind, (verdict, number) => {
+    const problems = subject.kind === 'fidelity'
+      ? validateVerdict(verdict, subject.built, authoringSessionIds(run).ids)
+      : subject.kind === 'design'
+        ? validateDesignVerdict(verdict, subject.built, opened.subject.pinnedRevision.commit, authoringSessionIds(run).ids)
+        : validateNewcomerAnswers(verdict, subject.built, seenSessionIds(run));
+    return problems.length === 0 ? undefined : `${kind} verdict ${number} does not validate against the current packet (${problems.map((problem) => problem.kind).join(', ')})`;
+  }, deps);
+  if (!checked.ok) return { unchanged: false, why: checked.why };
+  if (checked.checkPacketSha256 !== built.sha256) {
+    return { unchanged: false, why: `${kind} verdict ${checked.number}'s check record does not name the current packet digest` };
+  }
+  if (latestSession !== checked.session) {
+    return { unchanged: false, why: `a newer ${kind} review session (${latestSession}) was handed over after verdict ${checked.number}'s session (${checked.session})` };
+  }
+  let round: number | null = null;
+  if (deps.latestDelivery !== undefined) {
+    if (deps.latestDelivery.state === 'unreadable') {
+      return { unchanged: false, why: `the latest delivery record (round ${deps.latestDelivery.round}) of ${kind} session ${checked.session} cannot be read` };
+    }
+    if (deps.latestDelivery.state === 'recorded') {
+      if (deps.latestDelivery.packetSha256 !== built.sha256) {
+        return { unchanged: false, why: `the latest delivered ${kind} round (${deps.latestDelivery.round}) named another packet digest` };
+      }
+      round = deps.latestDelivery.round;
+    }
+  }
+  const sessionId = declaredSessionId(checked.verdict);
+  if (sessionId === null) return { unchanged: false, why: `${kind} verdict ${checked.number} declares no session identifier` };
+  const previous: StandingVerdict = {
+    kind,
+    number: checked.number,
+    file: path.join(RUN_LAYOUT.reviews, verdictFileName(kind, checked.number)),
+    sha256: checked.verdictSha256,
+    session: checked.session,
+    round,
+    packetSha256: built.sha256,
+    sessionId: { value: sessionId, declaredBy: 'the review session', label: 'Inferred' },
+    launchForm: checked.form === 'syzygy-launched'
+      ? { value: checked.form, declaredBy: 'syzygy', label: 'Observed' }
+      : { value: checked.form, declaredBy: 'operator', label: 'Inferred' },
+    readiness: kind === 'newcomer' ? null : (checked.verdict['readiness'] as 'ready' | 'not-ready'),
+    blocking: kind === 'newcomer' ? null : kind === 'design' ? designBlocking(checked.verdict) : derivedBlocking(checked.verdict),
+    providerStatement: checked.providerStatement,
+    label: 'Inferred',
+  };
+  return { unchanged: true, recordLine: UNCHANGED_PACKET_RECORD_LINE, previous };
 }
 
 export { LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION };

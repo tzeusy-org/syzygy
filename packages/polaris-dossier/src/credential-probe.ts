@@ -177,7 +177,7 @@ function readableCountReason(count: number): string {
 
 export const CREDENTIAL_CHECK_DISCLOSURE = 'The adapter-credential check is an operating-system read attempt as the operator\'s user at the instant of each step; its list comes from the source it names, which the agent sessions can write. That no process the session started could read a credential between checks, after close or through privilege escalation is Inferred. An agent tool\'s permission or deny rule does not satisfy it.';
 
-export type CredentialStep = 'check' | 'inventory-check' | 'review-check' | 'render' | 'close';
+export type CredentialStep = 'check' | 'inventory-check' | 'scout-check' | 'review-check' | 'render' | 'close';
 
 export interface CredentialBreachFinding {
   readonly kind: CredentialFindingKind;

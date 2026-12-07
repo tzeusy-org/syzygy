@@ -21,20 +21,27 @@ import { RECORDS_WITHIN_REACH } from './gate-sources.js';
 import { deriveTreeFacts } from './derive.js';
 import { evaluateChartEvidence, type ChartBlob } from './chart-evidence.js';
 import { screenedChartPacket } from './chart-packet.js';
-import { BLOB_MODES, GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './git-object-reader.js';
-import { INVENTORY_INFERRED, errno, inventoryOfRecord, type OpenedRun } from './inventory.js';
+import { BLOB_MODES, GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type TreeEntry } from './git-object-reader.js';
+import { INVENTORY_CHECKS, INVENTORY_CHECK_FORMAT, INVENTORY_INFERRED, errno, inventoryOfRecord, readRecord, type OpenedRun } from './inventory.js';
+import { launchFormRefusal } from './launched.js';
+import { recheckSessionStatement } from './session-statement.js';
+import { detectorsOnly, withheldVerdictValues } from './verdict-screen.js';
+import {
+  FIDELITY_DELTA_PACKET_FORMAT, computeClaimBlocks, computeInventoryEntries, fullReviewScope, isForcedFullRound, selectFidelityDelta,
+  type ClaimBlockRecord, type FidelityReviewScope, type InventoryEntryRecord, type PriorValidatedVerdict,
+} from './fidelity-delta.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput, readLatestSite, type DesignPacketBuild } from './design-review.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import { unitOf } from './relation-witness.js';
-import { screenPillarCitationMetadata } from './pillar-check.js';
-import { admittedPillarDraft, screenedPillarDraft } from './pillar-review.js';
+import { pillarRows, screenPillarCitationMetadata } from './pillar-check.js';
+import { admittedPillarDraft, pillarSupportOf, screenedPillarDraft, type ReviewedPillarCitation } from './pillar-review.js';
 import { fidelityCoverageHold } from './coverage-hold.js';
 import { baseViewsAt, edgeRelationsAt, expandFigureModel } from './render-relations.js';
 import { standingBySubject } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf, secretPathOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { stateDiagrams } from './state-figures.js';
 import { RUN_LAYOUT } from './state-directory.js';
-import { FIDELITY_PACKET_FORMAT, PACKET_DIGEST_FILE, PACKET_FILE, type PacketBuild, type PacketSpan, type ReviewDeps, type ReviewKind, SUBJECT_JSON_LIMITS, type SpanCitation, type SpanRedaction, VERDICT_FILE, list, packetDirName, text } from './review-model.js';
+import { FIDELITY_PACKET_FORMAT, PACKET_DIGEST_FILE, PACKET_FILE, REVIEW_CHECKS, REVIEW_CHECK_FORMAT, type FidelityPacketOptions, type PacketBuild, type PacketSpan, type ReviewDeps, type ReviewKind, SUBJECT_JSON_LIMITS, type SpanCitation, type SpanRedaction, VERDICT_FILE, list, packetDirName, reviewLaunchRecordName, reviewPromptRecordName, text, verdictFileName } from './review-model.js';
 import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
 import { isWithheldItem } from './withheld-items.js';
 
@@ -145,31 +152,171 @@ export function packetDraftView(draftDoc: Readonly<Record<string, unknown>>): Re
   return draftView;
 }
 
-export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true }>, deps: ReviewDeps): Promise<PacketBuild> {
+const PRIOR_SHA256_HEX = /^[0-9a-f]{64}$/u;
+
+/** Read a historical frozen draft revision `revision`, verified against its own passing check record under the draft byte bound. */
+function readFrozenDraftRevision(run: string, revision: number): { readonly bytes: Uint8Array; readonly doc: Readonly<Record<string, unknown>> } | null {
+  let check: unknown;
+  try { check = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return null; }
+  if (!isCheckRecordOf(check, revision) || check['outcome'] !== 'passed') return null;
+  const frozen = path.join(RUN_LAYOUT.drafts, `rev-${revision}.json`);
+  let bytes: Uint8Array;
+  try { bytes = new Uint8Array(readBoundedFile(path.join(run, frozen), DRAFT_MAX_BYTES)); } catch { return null; }
+  const draft = isRecord(check['draft']) ? check['draft'] : {};
+  if (draft['file'] !== frozen || draft['sha256'] !== sha256(bytes)) return null;
+  const doc = parseSubject(bytes);
+  return doc === undefined ? null : { bytes, doc };
+}
+
+/** Read a historical frozen inventory revision `revision`, verified against its own passing check record under the inventory bound. */
+function readFrozenInventoryRevision(run: string, revision: number): { readonly sha256: string; readonly doc: Readonly<Record<string, unknown>> } | null {
+  let check: unknown;
+  try { check = readCheckRecord(path.join(run, INVENTORY_CHECKS, `rev-${revision}.json`)); } catch { return null; }
+  if (!isRecord(check) || check['format'] !== INVENTORY_CHECK_FORMAT || check['revision'] !== revision || check['outcome'] !== 'passed') return null;
+  const frozen = path.join(RUN_LAYOUT.inventory, `rev-${revision}.json`);
+  let bytes: Uint8Array;
+  try { bytes = new Uint8Array(readBoundedFile(path.join(run, frozen), RUN_TREE_BOUNDS.inventory)); } catch { return null; }
+  const inv = isRecord(check['inventory']) ? check['inventory'] : {};
+  const digest = sha256(bytes);
+  if (inv['file'] !== frozen || inv['sha256'] !== digest) return null;
+  const doc = parseSubject(bytes);
+  return doc === undefined ? null : { sha256: digest, doc };
+}
+
+/** Resolve all prior counted (validated, intact, launch-formed, statement-valid) fidelity verdicts strictly below `beforeVerdictNumber`
+ * and strictly from earlier `(draftRevision, inventoryRevision)` pairs than `currentPair`. Deduplicates by revision pair (keeping the
+ * latest counted verdict per distinct pair) so re-running `review-packet`, `review-check`, `reviewOfRecord` or R5 S1 on the same
+ * revision pair is idempotent and stays in that pair's round. If a validated, launch-formed verdict's frozen bytes were tampered or
+ * cannot be read, sets `corrupted: true` so the caller fails closed to a full review instead of rolling back to an older verdict. */
+async function priorCountedFidelityVerdicts(
+  run: string,
+  deps: Pick<ReviewDeps, 'sources' | 'now'>,
+  currentPair: readonly [number, number],
+  beforeVerdictNumber?: number,
+): Promise<{ readonly history: readonly PriorValidatedVerdict[]; readonly corrupted: boolean }> {
+  let names: string[];
+  try { names = fs.readdirSync(path.join(run, REVIEW_CHECKS)); } catch { return { history: [], corrupted: false }; }
+  const numbers = names
+    .flatMap((name) => {
+      const m = /^fidelity-verdict-(0|[1-9][0-9]*)\.json$/u.exec(name);
+      if (m === null) return [];
+      const n = Number(m[1]);
+      return beforeVerdictNumber !== undefined && n >= beforeVerdictNumber ? [] : [n];
+    })
+    .sort((a, b) => a - b);
+  const byPair = new Map<string, PriorValidatedVerdict>();
+  const pairOrder: string[] = [];
+  const currentKey = `${currentPair[0]}/${currentPair[1]}`;
+  let corrupted = false;
+  for (const n of numbers) {
+    const check = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName('fidelity', n)));
+    if (check === undefined || check['format'] !== REVIEW_CHECK_FORMAT || check['kind'] !== 'fidelity' || check['number'] !== n) continue;
+    if (check['outcome'] !== 'validated') continue;
+    const sessionRecord = isRecord(check['session']) ? check['session'] : {};
+    const session = sessionRecord['number'];
+    if (typeof session !== 'number' || !Number.isSafeInteger(session) || session < 1) continue;
+    const prompt = readRecord(path.join(run, RUN_LAYOUT.reviews, reviewPromptRecordName('fidelity', session)));
+    const promptSha = prompt !== undefined && typeof prompt['prompt'] === 'string' ? sha256(prompt['prompt']) : undefined;
+    if (promptSha === undefined || prompt!['promptSha256'] !== promptSha) continue;
+    const launch = readRecord(path.join(run, RUN_LAYOUT.reviews, reviewLaunchRecordName('fidelity', session)));
+    if (launch === undefined) continue;
+    const form = isRecord(launch['form']) ? launch['form'] : {};
+    if (launchFormRefusal(run, form) !== null || launch['role'] !== 'review' || launch['kind'] !== 'fidelity' || launch['session'] !== session || launch['promptSha256'] !== promptSha) continue;
+    const statement = await recheckSessionStatement(run, `fidelity session ${session}`, prompt!, deps.sources, deps.now());
+    if (!statement.ok) continue;
+
+    // From here on, this verdict was validated and launch-formed: any unreadability or byte tampering marks corruption (fail-closed).
+    const packet = isRecord(check['packet']) ? check['packet'] : {};
+    const draftRevision = packet['draftRevision'];
+    const inventoryRevision = packet['inventoryRevision'];
+    const packetSha256 = packet['sha256'];
+    if (
+      typeof draftRevision !== 'number' || !Number.isSafeInteger(draftRevision) || draftRevision < 0
+      || typeof inventoryRevision !== 'number' || !Number.isSafeInteger(inventoryRevision) || inventoryRevision < 0
+      || typeof packetSha256 !== 'string' || !PRIOR_SHA256_HEX.test(packetSha256)
+    ) {
+      corrupted = true;
+      continue;
+    }
+    const pairKey = `${draftRevision}/${inventoryRevision}`;
+    if (pairKey === currentKey) continue;
+    const frozen = path.join(RUN_LAYOUT.reviews, verdictFileName('fidelity', n));
+    let bytes: Uint8Array;
+    try { bytes = new Uint8Array(readBoundedFile(path.join(run, frozen), RUN_TREE_BOUNDS.verdict)); } catch {
+      corrupted = true;
+      continue;
+    }
+    const recorded = isRecord(check['verdict']) ? check['verdict'] : {};
+    const verdictSha256 = sha256(bytes);
+    if (recorded['file'] !== frozen || recorded['sha256'] !== verdictSha256) {
+      corrupted = true;
+      continue;
+    }
+    const verdict = parseSubject(bytes);
+    if (verdict === undefined) {
+      corrupted = true;
+      continue;
+    }
+    if (!byPair.has(pairKey)) pairOrder.push(pairKey);
+    const round = pairOrder.indexOf(pairKey) + 1;
+    byPair.set(pairKey, {
+      number: n,
+      round,
+      verdictSha256,
+      packetSha256,
+      draftRevision,
+      inventoryRevision,
+      verdict,
+    });
+  }
+  const history = pairOrder.map((key) => byPair.get(key)!);
+  return { history, corrupted };
+}
+
+interface PreparedFidelitySubject {
+  readonly ok: true;
+  readonly draftView: Readonly<Record<string, unknown>>;
+  readonly packetDraft: Readonly<Record<string, unknown>>;
+  readonly beforeCountLoss?: Readonly<Record<string, unknown>>;
+  readonly spans: readonly PacketSpan[];
+  readonly blobs: ReadonlyMap<string, string>;
+  readonly withheldCount: { readonly draft: number; readonly inventory: number };
+  readonly withheldUnits: ReadonlySet<object>;
+  readonly withheldReasons: WeakSet<object>;
+  readonly withheldCitations: WeakSet<object>;
+  readonly heldLabels: ReadonlySet<object>;
+  readonly withheldPillarBlocks: ReadonlySet<string>;
+  readonly modelForm: boolean;
+  readonly modelClaims: readonly Readonly<Record<string, unknown>>[];
+  readonly withheldModelLabels: ReadonlySet<string>;
+  readonly isSecretPath: (file: string) => boolean;
+  readonly encode: <T>(value: T) => string;
+  readonly claimBlocks: readonly ClaimBlockRecord[];
+  readonly inventoryEntries: readonly InventoryEntryRecord[];
+}
+
+/** Screen and resolve one (draftRevision, inventoryRevision) subject against the pinned Git tree and screen, returning both its
+ * serialized packet view and its canonical claim-block & inventory-entry digests. */
+async function prepareFidelitySubject(
+  opened: Extract<OpenedRun, { ok: true }>,
+  subjectInput: {
+    readonly draftRevision: number; readonly draftBytes: Uint8Array; readonly draftDoc: Readonly<Record<string, unknown>>;
+    readonly inventoryDoc: Readonly<Record<string, unknown>>;
+  },
+  baseScreen: DossierScreen,
+  reader: PinnedObjectReader,
+  listed: readonly TreeEntry[],
+  tree: ReadonlyMap<string, TreeEntry>,
+  deps: ReviewDeps,
+): Promise<PreparedFidelitySubject | { readonly ok: false; readonly stage: 'screen' | 'object-read'; readonly reason: string; readonly objectRead?: ReturnType<GitObjectReadRefusal['toJSON']> }> {
   const { run, runId, subject } = opened;
   const pinned = subject.pinnedRevision.commit;
-  const draftRev = latestPassedDraft(run);
-  if (!draftRev.ok) return { ok: false, stage: 'draft', reason: draftRev.reason };
-  const draftDoc = parseSubject(draftRev.bytes);
-  if (draftDoc === undefined) return { ok: false, stage: 'draft', reason: `draft revision ${draftRev.revision} is not one bounded JSON object` };
-  const counted = await inventoryOfRecord(run, { sources: deps.sources, now: deps.now() });
-  if (!counted.counts) return { ok: false, stage: 'inventory', reason: `no inventory counts, so no fidelity packet is built: ${counted.why}` };
-  let inventoryBytes: Uint8Array;
-  try { inventoryBytes = new Uint8Array(readBoundedFile(path.join(run, counted.file), RUN_TREE_BOUNDS.inventory)); } catch (cause) { return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.inventory)})` }; }
-  if (sha256(inventoryBytes) !== counted.sha256) return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} changed after it was counted` };
-  const inventoryDoc = parseSubject(inventoryBytes);
-  if (inventoryDoc === undefined) return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} is not one bounded JSON object` };
-
+  const { draftRevision, draftBytes, draftDoc, inventoryDoc } = subjectInput;
   const draftView = packetDraftView(draftDoc);
-
-  const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, deps.now())(placementSubjectOf(subject));
-  if (!screenLoad.ok) return { ok: false, stage: 'screen', reason: screenLoad.why };
-  const scopedScreen = screenPillarCitationMetadata(draftView, screenLoad.screen);
+  const scopedScreen = screenPillarCitationMetadata(draftView, baseScreen);
   if (!scopedScreen.ok) return { ok: false, stage: 'screen', reason: scopedScreen.why };
   const { screen } = scopedScreen;
   const withheldUnits = withheldDiagramUnits(draftView, screen);
-  // A v22 draft's `passesBy` reasons (version 2.66) are the author's text the packet carries to the reviewer: each is screened as any
-  // agent-written text is, and one that screening does not admit, whatever the exclusion, goes in Syzygy's words, failing closed.
   const withheldReasons = new WeakSet<object>();
   if (hasExampleForm(draftView['schemaVersion']) && isRecord(draftView[EXAMPLE_FIELD])) {
     for (const entry of Array.isArray(draftView[EXAMPLE_FIELD]['passesBy']) ? draftView[EXAMPLE_FIELD]['passesBy'] : []) {
@@ -179,6 +326,9 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   const screened = screenedPillarDraft(draftView, screen);
   if (screened === null) return { ok: false, stage: 'screen', reason: 'screening could not admit a pillar identity' };
   const isSecretPath = secretPathOf(screen);
+  if (hasWithheldHeroIdentity(draftView, isSecretPath)) {
+    return { ok: false, stage: 'screen', reason: 'the hero identity is withheld by screening' };
+  }
   const secretPaths = new Map<string, boolean>();
   const withheldCitations = new WeakSet<object>();
   const withheldCount = { draft: 0, inventory: 0 };
@@ -203,19 +353,11 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     }
   }
 
-  const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   const blobs = new Map<string, string>();
   const retainedLines = new Map<string, readonly string[]>();
   const withheldOf = new Map<string, readonly number[]>();
   const outcomes = new Map<string, ScreenExclusion | 'absent'>();
-  const tree = new Map<string, TreeEntry>();
-  let listed: readonly TreeEntry[];
-  if (hasWithheldHeroIdentity(draftView, isSecretPath)) {
-    return { ok: false, stage: 'screen', reason: 'the hero identity is withheld by screening' };
-  }
   try {
-    listed = await reader.listTree();
-    for (const entry of listed) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
     const toRead: string[] = [];
     for (const file of new Set([...cited.values()].map((span) => span.path))) {
       if (!tree.has(file)) { outcomes.set(file, 'absent'); continue; }
@@ -227,15 +369,13 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     for (const blob of toRead.length === 0 ? [] : await reader.readBlobs(toRead)) {
       let raw: string;
       try { raw = decoder.decode(blob.bytes); } catch { outcomes.set(blob.path, 'not-utf8-text'); continue; }
-      // A body retained as redacted-span keeps only its retained text here: a withheld line is never carried or used to verify a quotation.
-      const screened = screen.screenTargetBody(raw, blob.path);
-      if (screened.kind === 'excluded') outcomes.set(blob.path, screened.outcome);
-      else if (screened.kind === 'redacted') {
-        blobs.set(blob.path, retainedWithMarkers(screened.retainedLines, screened.withheld));
-        retainedLines.set(blob.path, screened.retainedLines);
-        withheldOf.set(blob.path, screened.withheld);
-      }
-      else blobs.set(blob.path, raw);
+      const screenedBody = screen.screenTargetBody(raw, blob.path);
+      if (screenedBody.kind === 'excluded') outcomes.set(blob.path, screenedBody.outcome);
+      else if (screenedBody.kind === 'redacted') {
+        blobs.set(blob.path, retainedWithMarkers(screenedBody.retainedLines, screenedBody.withheld));
+        retainedLines.set(blob.path, screenedBody.retainedLines);
+        withheldOf.set(blob.path, screenedBody.withheld);
+      } else blobs.set(blob.path, raw);
     }
   } catch (cause) {
     if (cause instanceof GitObjectReadRefusal) return { ok: false, stage: 'object-read', reason: `an object at the pinned revision could not be read: ${cause.message}`, objectRead: cause.toJSON() };
@@ -247,7 +387,6 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     const id = `span-${i + 1}`;
     const raw = blobs.get(span.path);
     const lines = raw === undefined ? [] : retainedLines.get(span.path) ?? bodyLines(raw);
-    // Screening admitted the body; whether it may reach the review session is the class gate's (`class-gate.ts`).
     const missingClass = raw === undefined ? undefined : unconsentedClass(screen.contentClass(span.path), opened.contentClasses);
     if (missingClass !== undefined) {
       return { id, path: span.path, startLine: span.startLine, endLine: span.endLine, objectId: tree.get(span.path)!.id, outcome: CLASS_NOT_CONSENTED, missingClass, citedBy: span.citedBy };
@@ -255,12 +394,8 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     if (raw !== undefined && span.startLine >= 1 && span.startLine <= span.endLine && span.endLine <= lines.length) {
       const withheld = withheldOf.get(span.path), objectId = tree.get(span.path)!.id;
       const spanText = lines.slice(span.startLine - 1, span.endLine).join('');
-      // Key order is the packet's byte order: the fields are written out, never spread from a shared base.
       if (withheld === undefined) return { id, path: span.path, startLine: span.startLine, endLine: span.endLine, objectId, outcome: 'admitted', text: spanText, citedBy: span.citedBy };
       const redaction: SpanRedaction = { redactionClass: 'redacted-span', withheldLines: withheld.length };
-      // The citedSpanRule: a span that includes a withheld line is withheld whole; an admitted span's own text is screened by every
-      // detector before it is carried, and a match withholds it. Only a Stage-1 body is ever redacted, so the span is screened with its path:
-      // the configuration detectors of the dossier policy 2.0.0 screen Stage-2 bodies and agent text, never a Stage-1 span.
       if (spanTouchesWithheld(withheld, span.startLine, span.endLine) || screen.screenBody(spanText, span.path) === 'secret-detector-match') {
         return { id, path: span.path, startLine: span.startLine, endLine: span.endLine, objectId, outcome: 'redacted-span', redaction, citedBy: span.citedBy };
       }
@@ -280,12 +415,10 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   const quantitative = hasChartForm(draftView['schemaVersion']);
   const listTree = async (): Promise<readonly TreeEntry[]> => listed;
   const derivedStructure = hasContains || quantitative ? await derivedStructureAt({
-    run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader: { listTree },
+    run, revision: draftRevision, pinned, repositoryId: subject.repository.repositoryId, reader: { listTree },
     isSecretPath, policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
   }) : undefined;
   if (hasContains && derivedStructure?.state === 'derived') {
-    // The eligible witness comes from directory metadata. Reuse the pinned listing and the
-    // render's currency check so a stale witness returns the author's claim to review.
     const bases = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
     const expanded = expandFigureModel(withArchitectureOverflow(draftView), bases);
     const standing = standingBySubject(spans).draft;
@@ -298,7 +431,7 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   let packetDraft = admittedPillarDraft(screened.doc, spans, screened.withheld);
   let beforeCountLoss: Readonly<Record<string, unknown>> | undefined;
   if (quantitative && derivedStructure !== undefined) {
-    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(deps.now()).toISOString() };
+    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftBytes), asOf: new Date(deps.now()).toISOString() };
     const admitted = new Map<string, ChartBlob>();
     for (const [file, raw] of blobs) {
       const entry = tree.get(file);
@@ -317,46 +450,493 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     }
     packetDraft = screenedChartPacket(packetDraft, charts);
   }
-  const packet = {
-    format: FIDELITY_PACKET_FORMAT,
-    kind: 'fidelity',
-    runId,
-    pinnedRevision: pinned,
-    draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), omitted: ['discovery'],
-      ...(withheldCount.draft === 0 ? {} : { withheldCitationPaths: withheldCount.draft }),
-      ...(withheldUnits.size === 0 ? {} : { withheldDiagramUnits: withheldUnits.size }), document: packetDraft },
-    inventory: {
-      revision: counted.revision, sha256: counted.sha256,
-      // The inventory's coverage account is its session's own content for the reviewer to judge, never a verified read account.
-      coverage: { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
-      ...(withheldCount.inventory === 0 ? {} : { withheldCitationPaths: withheldCount.inventory }),
-      document: inventoryDoc,
-    },
-    spans,
-    ...(modelForm ? { modelClaims: modelClaims.map(claim => claim['id']) } : {}),
-    screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
-    criteria: fidelityCriteriaOf(run, draftView),
-    verdictSchema: verdictSchemaDocument({ pinnedRevision: pinned }),
-  };
-  // Keep the frozen subjects of the verdict. Withholding applies to the serialized review copy.
-  const encode = (value: typeof packet): string => `${JSON.stringify(value, function (this: object, key, value: unknown) {
+  const encode = <T>(value: T): string => `${JSON.stringify(value, function (this: object, key, val: unknown) {
     if (key === UNIT_FIELD && withheldUnits.has(this)) return undefined;
     if (key === 'label' && heldLabels.has(this)) return 'Withheld item';
     if (key === 'reason' && withheldReasons.has(this)) return WITHHELD_REASON;
-    return key === 'path' && withheldCitations.has(this) ? null : value;
+    return key === 'path' && withheldCitations.has(this) ? null : val;
   }, 2)}\n`;
-  const bytes = encode(packet);
-  const formerBytes = beforeCountLoss === undefined ? bytes : encode({ ...packet, draft: { ...packet.draft, document: beforeCountLoss } });
-  const hold = fidelityCoverageHold({ run, draftRevision: draftRev.revision, draft: draftDoc, inventoryRevision: counted.revision, inventory: inventoryDoc }, spans, isSecretPath);
+  // Materialize the screened copies before hashing so block/entry digests never see raw secret paths or unredacted labels.
+  const screenedDraftCopy = JSON.parse(encode(packetDraft)) as Readonly<Record<string, unknown>>;
+  const screenedInventoryCopy = JSON.parse(encode(inventoryDoc)) as Readonly<Record<string, unknown>>;
+  const screenedModelClaims = modelForm ? (JSON.parse(encode(modelClaims)) as readonly Readonly<Record<string, unknown>>[]) : [];
+  const standing = standingBySubject(spans);
+  const claimBlocks = computeClaimBlocks({
+    draftDoc: screenedDraftCopy,
+    ...(modelForm ? { modelClaims: screenedModelClaims } : {}),
+    spans,
+    pinnedRevision: pinned,
+    screeningPolicySha256: screen.policySha256,
+    draftStanding: standing.draft,
+    withheldPillarBlocks: screened.withheld,
+    withheldModelLabels,
+  });
+  const inventoryEntries = computeInventoryEntries({
+    inventoryDoc: screenedInventoryCopy,
+    draftDoc: screenedDraftCopy,
+    spans,
+    pinnedRevision: pinned,
+    screeningPolicySha256: screen.policySha256,
+    inventoryStanding: standing.inventory,
+  });
   return {
-    ok: true, bytes, sha256: sha256(bytes), spans,
+    ok: true, draftView, packetDraft, ...(beforeCountLoss === undefined ? {} : { beforeCountLoss }),
+    spans, blobs, withheldCount, withheldUnits, withheldReasons, withheldCitations, heldLabels,
+    withheldPillarBlocks: screened.withheld, modelForm, modelClaims, withheldModelLabels,
+    isSecretPath, encode, claimBlocks, inventoryEntries,
+  };
+}
+
+/** Filter the full span list down to only spans referenced by `reviewBlocks` or `openInventoryEntries`, renumbered sequentially. */
+export function filterSpansForDelta(
+  allSpans: readonly PacketSpan[],
+  reviewBlocks: readonly ClaimBlockRecord[],
+  openEntries: readonly InventoryEntryRecord[],
+): PacketSpan[] {
+  const draftIds = new Set(reviewBlocks.flatMap((b) => b.citationIds));
+  const invIds = new Set(openEntries.flatMap((e) => e.citationIds));
+  const retained: PacketSpan[] = [];
+  for (const span of allSpans) {
+    const citedBy = span.citedBy.filter((ref) => (ref.subject === 'draft' ? draftIds.has(ref.citationId) : invIds.has(ref.citationId)));
+    if (citedBy.length === 0) continue;
+    const id = `span-${retained.length + 1}`;
+    retained.push({ ...span, id, citedBy });
+  }
+  return retained;
+}
+
+/** Extra criteria sentence for rounds after round 1 (changed-blocks or forced/requested full re-review). */
+export function scopeCriterion(scope: FidelityReviewScope): string | null {
+  if (scope.mode === 'changed-blocks') {
+    const base = scope.baseVerdict!;
+    return `Changed-blocks fidelity round (round ${scope.round}, based on fidelity verdict ${base.number} from round ${base.round}): freshly review every claim block in \`reviewScope.reviewBlocks\`, every inventory entry in \`reviewScope.openInventoryEntries\`, and every previous finding in \`reviewScope.previousOpenFindings\`. For unchanged blocks in \`reviewScope.carriedBlocks\` and unchanged entries in \`reviewScope.carriedInventoryEntries\`, carry their prior supported/resolved verdict forward with their exact \`carried\` provenance (\`fromRound\`, \`fromVerdictNumber\`, \`contentSha256\`) and prior outcome; never mark any block in \`reviewBlocks\` or entry in \`openInventoryEntries\` as carried.`;
+  }
+  if (scope.reason === 'third-round-full') {
+    return `Full fidelity re-review (round ${scope.round}, every third round): judge every claim block and every inventory entry afresh from this full packet; carried rows are not permitted on a full review.`;
+  }
+  if (scope.reason === 'requested-full') {
+    return `Full fidelity re-review (round ${scope.round}, requested full packet): judge every claim block and every inventory entry afresh from this full packet; carried rows are not permitted on a full review.`;
+  }
+  if (scope.reason === 'prior-verdict-unavailable') {
+    return `Full fidelity re-review (round ${scope.round}, prior round unavailable): judge every claim block and every inventory entry afresh from this full packet; carried rows are not permitted on a full review.`;
+  }
+  if (scope.reason === 'inventory-changed') {
+    return `Full fidelity re-review (round ${scope.round}, inventory revised): judge every claim block and every inventory entry afresh from this full packet; carried rows are not permitted on a full review.`;
+  }
+  return null;
+}
+
+/** For a changed-blocks packet over a v28+ draft with carried pillar `notApplicable` blocks, reconstruct and verify each carried
+ * block's originating freshly reviewed citation spans from the frozen disk artifacts of its originating round (`fromVerdictNumber`).
+ * Fails closed (omits the block) if the originating round's frozen inputs are unavailable or did not name the block's own citations. */
+async function resolveCarriedPillarSupport(input: {
+  readonly opened: Extract<OpenedRun, { ok: true }>;
+  readonly draftDoc: Readonly<Record<string, unknown>>;
+  readonly reviewScope: FidelityReviewScope;
+  readonly history: readonly PriorValidatedVerdict[];
+  readonly base: PriorValidatedVerdict;
+  readonly baseDraft: Readonly<Record<string, unknown>>;
+  readonly basePrepared: PreparedFidelitySubject;
+  readonly screen: DossierScreen;
+  readonly reader: PinnedObjectReader;
+  readonly listed: readonly TreeEntry[];
+  readonly tree: ReadonlyMap<string, TreeEntry>;
+  readonly deps: ReviewDeps;
+}): Promise<Map<string, readonly ReviewedPillarCitation[]> | undefined> {
+  const { opened, draftDoc, reviewScope, history, base, baseDraft, basePrepared, screen, reader, listed, tree, deps } = input;
+  const carriedById = new Map(reviewScope.carriedBlocks.map((entry) => [entry.blockId, entry]));
+  const targetsByOrigin = new Map<number, string[]>();
+  for (const { value } of pillarRows(draftDoc)) {
+    const reason = value['notApplicable'];
+    const id = isRecord(reason) ? text(reason['id']) : undefined;
+    if (id === undefined) continue;
+    const carried = carriedById.get(id);
+    if (carried === undefined) continue;
+    const bucket = targetsByOrigin.get(carried.fromVerdictNumber) ?? [];
+    bucket.push(id);
+    targetsByOrigin.set(carried.fromVerdictNumber, bucket);
+  }
+  if (targetsByOrigin.size === 0) return undefined;
+
+  const { run } = opened;
+  const pinned = opened.subject.pinnedRevision.commit;
+  const preparedCache = new Map<string, { readonly draftDoc: Readonly<Record<string, unknown>>; readonly prepared: PreparedFidelitySubject } | null>();
+  preparedCache.set(`${base.draftRevision}/${base.inventoryRevision}`, { draftDoc: baseDraft, prepared: basePrepared });
+
+  const prepareRevisionPair = async (
+    draftRevision: number,
+    inventoryRevision: number,
+  ): Promise<{ readonly draftDoc: Readonly<Record<string, unknown>>; readonly prepared: PreparedFidelitySubject } | null> => {
+    const key = `${draftRevision}/${inventoryRevision}`;
+    if (preparedCache.has(key)) return preparedCache.get(key)!;
+    const frozenDraft = readFrozenDraftRevision(run, draftRevision);
+    const frozenInventory = readFrozenInventoryRevision(run, inventoryRevision);
+    if (frozenDraft === null || frozenInventory === null) {
+      preparedCache.set(key, null);
+      return null;
+    }
+    const prepared = await prepareFidelitySubject(opened, {
+      draftRevision, draftBytes: frozenDraft.bytes, draftDoc: frozenDraft.doc, inventoryDoc: frozenInventory.doc,
+    }, screen, reader, listed, tree, deps);
+    const value = prepared.ok ? { draftDoc: frozenDraft.doc, prepared } : null;
+    preparedCache.set(key, value);
+    return value;
+  };
+
+  const out = new Map<string, readonly ReviewedPillarCitation[]>();
+  for (const [originNumber, blockIds] of targetsByOrigin) {
+    const originIndex = history.findIndex((entry) => entry.number === originNumber);
+    if (originIndex < 0) continue;
+    const origin = history[originIndex]!;
+    const originData = await prepareRevisionPair(origin.draftRevision, origin.inventoryRevision);
+    if (originData === null) continue;
+
+    let originSpans: readonly PacketSpan[] = originData.prepared.spans;
+    const originCheck = readRecord(path.join(run, REVIEW_CHECKS, verdictFileName('fidelity', origin.number)));
+    const originPacketMeta = isRecord(originCheck?.['packet']) ? originCheck['packet'] : undefined;
+    if (originPacketMeta?.['mode'] === 'changed-blocks') {
+      if (originIndex === 0) continue;
+      const originBase = history[originIndex - 1]!;
+      const originBaseData = await prepareRevisionPair(originBase.draftRevision, originBase.inventoryRevision);
+      if (originBaseData === null) continue;
+      const originScope = selectFidelityDelta({
+        round: origin.round,
+        currentBlocks: originData.prepared.claimBlocks,
+        currentEntries: originData.prepared.inventoryEntries,
+        baseBlocks: originBaseData.prepared.claimBlocks,
+        baseEntries: originBaseData.prepared.inventoryEntries,
+        base: originBase,
+        history: history.slice(0, originIndex),
+      });
+      const reviewIds = new Set(originScope.reviewBlocks.map((b) => b.blockId));
+      const openIds = new Set(originScope.openInventoryEntries.map((e) => e.entryId));
+      originSpans = filterSpansForDelta(
+        originData.prepared.spans,
+        originData.prepared.claimBlocks.filter((b) => reviewIds.has(b.blockId)),
+        originData.prepared.inventoryEntries.filter((e) => openIds.has(e.entryId)),
+      );
+    }
+
+    const originSupport = pillarSupportOf(originData.draftDoc, originSpans, origin.verdict, pinned);
+    for (const id of blockIds) {
+      const citations = originSupport.blocks.get(id);
+      if (citations !== undefined && citations.length > 0) out.set(id, citations);
+    }
+  }
+  return out;
+}
+
+export interface FidelityPacketAssemblyInput {
+  readonly runId: string;
+  readonly pinnedRevision: string;
+  readonly reviewScope: FidelityReviewScope;
+  readonly draft: {
+    readonly revision: number;
+    readonly sha256: string;
+    readonly withheldCitationPaths: number;
+    readonly withheldDiagramUnits: number;
+    readonly document: Readonly<Record<string, unknown>>;
+  };
+  readonly inventory: {
+    readonly revision: number;
+    readonly sha256: string;
+    readonly withheldCitationPaths: number;
+    readonly coverage?: Readonly<Record<string, unknown>>;
+    readonly document: Readonly<Record<string, unknown>>;
+  };
+  readonly spans: readonly PacketSpan[];
+  readonly claimBlocks: readonly ClaimBlockRecord[];
+  readonly inventoryEntries: readonly InventoryEntryRecord[];
+  readonly modelClaimIds?: readonly unknown[];
+  readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+  readonly baseCriteria: readonly string[];
+}
+
+/** Assemble the canonical changed-blocks fidelity packet object (`polaris-dossier-fidelity-packet/2`) and its filtered span list. */
+export function assembleFidelityDeltaPacket(input: FidelityPacketAssemblyInput): {
+  readonly packet: Record<string, unknown>;
+  readonly spans: PacketSpan[];
+} {
+  const { runId, pinnedRevision, reviewScope, draft, inventory, spans, claimBlocks, inventoryEntries, modelClaimIds, screeningPolicy, baseCriteria } = input;
+  const extraCriterion = scopeCriterion(reviewScope);
+  const reviewBlockIds = new Set(reviewScope.reviewBlocks.map((b) => b.blockId));
+  const openEntryIds = new Set(reviewScope.openInventoryEntries.map((e) => e.entryId));
+  const deltaSpans = filterSpansForDelta(
+    spans,
+    claimBlocks.filter((b) => reviewBlockIds.has(b.blockId)),
+    inventoryEntries.filter((e) => openEntryIds.has(e.entryId)),
+  );
+  const packet: Record<string, unknown> = {
+    format: FIDELITY_DELTA_PACKET_FORMAT,
+    kind: 'fidelity',
+    runId,
+    pinnedRevision,
+    reviewScope,
+    draft: {
+      revision: draft.revision,
+      sha256: draft.sha256,
+      omitted: ['discovery', 'unchanged-carried-blocks'],
+      ...(draft.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: draft.withheldCitationPaths }),
+      ...(draft.withheldDiagramUnits === 0 ? {} : { withheldDiagramUnits: draft.withheldDiagramUnits }),
+      reviewBlockIds: reviewScope.reviewBlocks.map((b) => b.blockId),
+      carriedBlockIds: reviewScope.carriedBlocks.map((b) => b.blockId),
+      ...(Object.hasOwn(draft.document, 'inventoryOmissions') ? { inventoryOmissions: draft.document['inventoryOmissions'] } : {}),
+    },
+    inventory: {
+      revision: inventory.revision,
+      sha256: inventory.sha256,
+      coverage: inventory.coverage ?? { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
+      ...(inventory.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: inventory.withheldCitationPaths }),
+      openEntryIds: reviewScope.openInventoryEntries.map((e) => e.entryId),
+      carriedEntryIds: reviewScope.carriedInventoryEntries.map((e) => e.entryId),
+    },
+    spans: deltaSpans,
+    ...(modelClaimIds === undefined ? {} : { modelClaims: modelClaimIds }),
+    screeningPolicy,
+    criteria: extraCriterion === null ? baseCriteria : [...baseCriteria, extraCriterion],
+    verdictSchema: verdictSchemaDocument({ pinnedRevision, allowCarried: true }),
+  };
+  return { packet, spans: deltaSpans };
+}
+
+/** Assemble the canonical full fidelity packet object (`polaris-dossier-fidelity-packet/1`), embedding `reviewScope` on rounds after round 1
+ * or corrupted-prior fallback while keeping clean round 1 byte-identical to v1. */
+export function assembleFidelityFullPacket(input: FidelityPacketAssemblyInput): Record<string, unknown> {
+  const { runId, pinnedRevision, reviewScope, draft, inventory, spans, modelClaimIds, screeningPolicy, baseCriteria } = input;
+  const extraCriterion = scopeCriterion(reviewScope);
+  const includeScope = reviewScope.round > 1 || reviewScope.reason === 'prior-verdict-unavailable';
+  return {
+    format: FIDELITY_PACKET_FORMAT,
+    kind: 'fidelity',
+    runId,
+    pinnedRevision,
+    ...(includeScope ? { reviewScope } : {}),
+    draft: {
+      revision: draft.revision,
+      sha256: draft.sha256,
+      omitted: ['discovery'],
+      ...(draft.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: draft.withheldCitationPaths }),
+      ...(draft.withheldDiagramUnits === 0 ? {} : { withheldDiagramUnits: draft.withheldDiagramUnits }),
+      document: draft.document,
+    },
+    inventory: {
+      revision: inventory.revision,
+      sha256: inventory.sha256,
+      // The inventory's coverage account is its session's own content for the reviewer to judge, never a verified read account.
+      coverage: inventory.coverage ?? { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
+      ...(inventory.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: inventory.withheldCitationPaths }),
+      document: inventory.document,
+    },
+    spans,
+    ...(modelClaimIds === undefined ? {} : { modelClaims: modelClaimIds }),
+    screeningPolicy,
+    criteria: includeScope && extraCriterion !== null ? [...baseCriteria, extraCriterion] : baseCriteria,
+    verdictSchema: verdictSchemaDocument({ pinnedRevision }),
+  };
+}
+
+export async function buildFidelityPacket(
+  opened: Extract<OpenedRun, { ok: true }>,
+  deps: ReviewDeps,
+  options: FidelityPacketOptions = {},
+): Promise<PacketBuild> {
+  const { run, runId, subject } = opened;
+  const pinned = subject.pinnedRevision.commit;
+  const draftRev = latestPassedDraft(run);
+  if (!draftRev.ok) return { ok: false, stage: 'draft', reason: draftRev.reason };
+  const draftDoc = parseSubject(draftRev.bytes);
+  if (draftDoc === undefined) return { ok: false, stage: 'draft', reason: `draft revision ${draftRev.revision} is not one bounded JSON object` };
+  const counted = await inventoryOfRecord(run, { sources: deps.sources, now: deps.now() });
+  if (!counted.counts) return { ok: false, stage: 'inventory', reason: `no inventory counts, so no fidelity packet is built: ${counted.why}` };
+  let inventoryBytes: Uint8Array;
+  try { inventoryBytes = new Uint8Array(readBoundedFile(path.join(run, counted.file), RUN_TREE_BOUNDS.inventory)); } catch (cause) { return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} cannot be read (${readCause(cause, RUN_TREE_BOUNDS.inventory)})` }; }
+  if (sha256(inventoryBytes) !== counted.sha256) return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} changed after it was counted` };
+  const inventoryDoc = parseSubject(inventoryBytes);
+  if (inventoryDoc === undefined) return { ok: false, stage: 'inventory', reason: `the frozen inventory ${counted.file} is not one bounded JSON object` };
+
+  const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, deps.now())(placementSubjectOf(subject));
+  if (!screenLoad.ok) return { ok: false, stage: 'screen', reason: screenLoad.why };
+  const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
+  const tree = new Map<string, TreeEntry>();
+  let listed: readonly TreeEntry[];
+  try {
+    listed = await reader.listTree();
+    for (const entry of listed) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
+  } catch (cause) {
+    if (cause instanceof GitObjectReadRefusal) return { ok: false, stage: 'object-read', reason: `an object at the pinned revision could not be read: ${cause.message}`, objectRead: cause.toJSON() };
+    throw cause;
+  }
+
+  const current = await prepareFidelitySubject(opened, {
+    draftRevision: draftRev.revision, draftBytes: draftRev.bytes, draftDoc, inventoryDoc,
+  }, screenLoad.screen, reader, listed, tree, deps);
+  if (!current.ok) return current;
+
+  const prior = await priorCountedFidelityVerdicts(run, deps, [draftRev.revision, counted.revision], options.beforeVerdictNumber);
+  const round = prior.history.length + 1;
+  const base = prior.history.length === 0 ? null : prior.history[prior.history.length - 1]!;
+  const effectiveBase = prior.corrupted ? null : base;
+  const blockDigests = new Map(current.claimBlocks.map((b) => [b.blockId, b.contentSha256]));
+
+  let reviewScope: FidelityReviewScope;
+  let carriedPillarSupport: Map<string, readonly ReviewedPillarCitation[]> | undefined;
+  if (options.fullPacket === true) {
+    reviewScope = fullReviewScope({
+      round,
+      reason: 'requested-full',
+      base: effectiveBase,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else if (prior.corrupted) {
+    reviewScope = fullReviewScope({
+      round,
+      reason: 'prior-verdict-unavailable',
+      base: null,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else if (round === 1) {
+    reviewScope = fullReviewScope({
+      round: 1,
+      reason: 'first-round',
+      base: null,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else if (isForcedFullRound(round)) {
+    reviewScope = fullReviewScope({
+      round,
+      reason: 'third-round-full',
+      base,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else if (base === null) {
+    reviewScope = fullReviewScope({
+      round,
+      reason: 'prior-verdict-unavailable',
+      base: null,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else if (counted.revision !== base.inventoryRevision) {
+    // A changed-blocks packet omits unchanged draft block text, so when the inventory itself was revised a fresh reviewer needs
+    // the full draft to judge new or edited inventory entries against every candidate block.
+    reviewScope = fullReviewScope({
+      round,
+      reason: 'inventory-changed',
+      base,
+      currentBlocks: current.claimBlocks,
+      currentEntries: current.inventoryEntries,
+    });
+  } else {
+    // Reconstruct the base round's frozen draft & inventory from disk and compute canonical block/entry digests independently.
+    const baseDraft = readFrozenDraftRevision(run, base.draftRevision);
+    const baseInventory = readFrozenInventoryRevision(run, base.inventoryRevision);
+    const basePrepared = baseDraft === null || baseInventory === null ? null : await prepareFidelitySubject(opened, {
+      draftRevision: base.draftRevision, draftBytes: baseDraft.bytes, draftDoc: baseDraft.doc, inventoryDoc: baseInventory.doc,
+    }, screenLoad.screen, reader, listed, tree, deps);
+    if (basePrepared === null || !basePrepared.ok) {
+      reviewScope = fullReviewScope({
+        round,
+        reason: 'prior-verdict-unavailable',
+        base: null,
+        currentBlocks: current.claimBlocks,
+        currentEntries: current.inventoryEntries,
+      });
+    } else {
+      reviewScope = selectFidelityDelta({
+        round,
+        currentBlocks: current.claimBlocks,
+        currentEntries: current.inventoryEntries,
+        baseBlocks: basePrepared.claimBlocks,
+        baseEntries: basePrepared.inventoryEntries,
+        base,
+        history: prior.history,
+      });
+      if (hasPillarForm(draftDoc['schemaVersion'])) {
+        carriedPillarSupport = await resolveCarriedPillarSupport({
+          opened, draftDoc, reviewScope, history: prior.history, base, baseDraft: baseDraft!.doc, basePrepared,
+          screen: screenLoad.screen, reader, listed, tree, deps,
+        });
+      }
+    }
+  }
+
+  // Defense-in-depth SEC-5 screen on any previous open findings copied from the frozen prior verdict.
+  if (reviewScope.previousOpenFindings.length > 0) {
+    const admit = detectorsOnly(screenLoad.screen);
+    if (withheldVerdictValues(reviewScope.previousOpenFindings, admit).values.size > 0) {
+      return { ok: false, stage: 'screen', reason: 'a previous open finding is withheld by screening' };
+    }
+  }
+
+  const hold = fidelityCoverageHold({ run, draftRevision: draftRev.revision, draft: draftDoc, inventoryRevision: counted.revision, inventory: inventoryDoc }, current.spans, current.isSecretPath);
+  const baseCriteria = fidelityCriteriaOf(run, current.draftView);
+  const assemblyInput: FidelityPacketAssemblyInput = {
+    runId,
+    pinnedRevision: pinned,
+    reviewScope,
+    draft: {
+      revision: draftRev.revision,
+      sha256: sha256(draftRev.bytes),
+      withheldCitationPaths: current.withheldCount.draft,
+      withheldDiagramUnits: current.withheldUnits.size,
+      document: current.packetDraft,
+    },
+    inventory: {
+      revision: counted.revision,
+      sha256: counted.sha256,
+      withheldCitationPaths: current.withheldCount.inventory,
+      document: inventoryDoc,
+    },
+    spans: current.spans,
+    claimBlocks: current.claimBlocks,
+    inventoryEntries: current.inventoryEntries,
+    ...(current.modelForm ? { modelClaimIds: current.modelClaims.map((claim) => claim['id']) } : {}),
+    screeningPolicy: { policyId: screenLoad.screen.policyId, policyVersion: screenLoad.screen.policyVersion, sha256: screenLoad.screen.policySha256 },
+    baseCriteria,
+  };
+
+  if (reviewScope.mode === 'changed-blocks') {
+    const { packet: deltaPacket, spans: deltaSpans } = assembleFidelityDeltaPacket(assemblyInput);
+    const bytes = current.encode(deltaPacket);
+    return {
+      ok: true, bytes, sha256: sha256(bytes), spans: deltaSpans, allSpans: current.spans,
+      draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), doc: draftDoc, sessionId: declaredSessionId(draftDoc) },
+      inventory: { revision: counted.revision, sha256: counted.sha256, doc: inventoryDoc, sessionId: counted.sessionId.value, session: counted.session },
+      blobs: current.blobs,
+      ...(current.withheldPillarBlocks.size === 0 ? {} : { withheldPillarBlocks: current.withheldPillarBlocks }),
+      ...(current.modelForm ? { modelClaims: current.modelClaims, withheldModelLabels: current.withheldModelLabels } : {}),
+      ...(hold === undefined ? {} : { coverageHold: hold }),
+      reviewScope,
+      blockDigests,
+      ...(effectiveBase === null ? {} : { priorBaseVerdict: effectiveBase }),
+      ...(carriedPillarSupport === undefined || carriedPillarSupport.size === 0 ? {} : { carriedPillarSupport }),
+    };
+  }
+
+  // Full packet: clean round 1 stays byte-identical to v1 (no extra top-level `reviewScope` field); later forced/requested full rounds
+  // and any corrupted-prior fallback (`prior-verdict-unavailable`) embed `reviewScope` so the digest binds explicitly to the reason.
+  const packet = assembleFidelityFullPacket(assemblyInput);
+  const bytes = current.encode(packet);
+  const formerBytes = current.beforeCountLoss === undefined ? bytes : current.encode({
+    ...packet,
+    draft: { ...(packet['draft'] as Record<string, unknown>), document: current.beforeCountLoss },
+  });
+  return {
+    ok: true, bytes, sha256: sha256(bytes), spans: current.spans, allSpans: current.spans,
     draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), doc: draftDoc, sessionId: declaredSessionId(draftDoc) },
     inventory: { revision: counted.revision, sha256: counted.sha256, doc: inventoryDoc, sessionId: counted.sessionId.value, session: counted.session },
-    blobs,
+    blobs: current.blobs,
     ...(formerBytes === bytes ? {} : { beforeCountLossSha256: sha256(formerBytes) }),
-    ...(screened.withheld.size === 0 ? {} : { withheldPillarBlocks: screened.withheld }),
-    ...(modelForm ? { modelClaims, withheldModelLabels } : {}),
+    ...(current.withheldPillarBlocks.size === 0 ? {} : { withheldPillarBlocks: current.withheldPillarBlocks }),
+    ...(current.modelForm ? { modelClaims: current.modelClaims, withheldModelLabels: current.withheldModelLabels } : {}),
     ...(hold === undefined ? {} : { coverageHold: hold }),
+    reviewScope,
+    blockDigests,
+    ...(effectiveBase === null ? {} : { priorBaseVerdict: effectiveBase }),
   };
 }
 

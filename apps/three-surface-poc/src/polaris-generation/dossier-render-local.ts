@@ -19,6 +19,12 @@ export const LOCAL_CSS = `.run-disclosure{border-block:${tokens.line.hairline} s
   + `overflow-wrap:anywhere}.evidence-anchor dt{font-weight:${tokens.type.strongWeight}}.non-normative{color:var(--muted)}`
   + `.quote-withheld,.unknown-reason,.executions,.group-note,.read-note{color:var(--muted);font-size:${tokens.type.bodySmall}}`;
 
+/** Stylesheet for the fast-mode unreviewed-draft banner (R5 S4, syzygy-5dhm.34): emitted only on fast-mode pages so non-fast and provider pages stay byte-identical. */
+export const FAST_MODE_BANNER_CSS = `.fast-draft-banner{background:var(--d-warn-tint);color:var(--ink);border:${tokens.line.hairline} solid var(--amber);`
+  + `border-left:${tokens.line.section} solid var(--amber);padding:${tokens.spacing.small} ${tokens.spacing.standard};`
+  + `margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.small};font-weight:${tokens.type.strongWeight};font-size:${tokens.type.bodySmall}}`
+  + `@media print{.fast-draft-banner{border-radius:${tokens.radius.none};box-shadow:none}}`;
+
 type Escape = (value: string) => string;
 
 const labelled = (item: LocalDisclosureItem, escape: Escape): string =>

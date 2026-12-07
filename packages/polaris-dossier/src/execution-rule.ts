@@ -17,7 +17,7 @@ import type { LaunchedMarkerState } from './launched.js';
 export const PERMITTING_ARM_ENABLED = false;
 export const PERMITTING_ARM_DISABLED_REASON = 'the permitting arm is not enabled in this build: it stays off until the execution choice (`syzygy dossier allow-execution`) and the adapter-credential probe (syzygy-qkea.5) are merged and the arm is switched on, so no brief may permit execution';
 
-export type BriefRole = 'authoring' | 'inventory' | 'review';
+export type BriefRole = 'authoring' | 'inventory' | 'review' | 'scout';
 
 /** The owner's execution choice as `allow-execution` records it (S4). */
 export interface ExecutionChoice {

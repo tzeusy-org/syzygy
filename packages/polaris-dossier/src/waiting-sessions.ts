@@ -13,7 +13,7 @@ import type { Outcome } from './outcome.js';
 import type { ReverifyOptions, ReverifyRefusal } from './reverify.js';
 import {
   PACKET_DIGEST_FILE, PACKET_FILE, REVIEW_CHECKS, isReviewKind, latestReviewSession, reviewCheck, reviewPromptRecordName, verdictFileName,
-  writePacket, type ReviewCheckResult, type ReviewDeps, type ReviewKind,
+  writePacket, type LatestDeliveryState, type ReviewCheckResult, type ReviewDeps, type ReviewKind,
 } from './review.js';
 import { placementSubjectOf, screenLoaderOf, type ScreenLoader } from './screen.js';
 import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictSubmission } from './verdict-screen.js';
@@ -263,6 +263,37 @@ export function deliveries(run: string, kind: ReviewKind, session: number): read
     const bytes = record['packetBytes'];
     return [{ round, packetSha256: record['packetSha256'], packetBytes: Number.isSafeInteger(bytes) && (bytes as number) >= 0 ? bytes as number : null }];
   }).sort((a, b) => a.round - b.round);
+}
+
+const DELIVERY_SHA256 = /^[0-9a-f]{64}$/u;
+
+/** The latest delivery record of a waiting review session, fail-closed: when the highest-numbered delivery file cannot be read or carries
+ * no valid 64-hex packet digest for its round, returns `unreadable` rather than falling back to an earlier round. */
+export function latestDeliveryRecord(run: string, kind: ReviewKind, session: number): LatestDeliveryState {
+  if (!Number.isSafeInteger(session) || session < 1) return { state: 'none' };
+  let names: string[];
+  try { names = fs.readdirSync(path.join(run, RUN_LAYOUT.reviews)); } catch { return { state: 'none' }; }
+  const pattern = DELIVERY_RECORD(kind, session);
+  let best: { round: number; name: string } | null = null;
+  for (const name of names) {
+    const match = pattern.exec(name);
+    if (match === null) continue;
+    const round = Number(match[1]);
+    if (best === null || round > best.round) best = { round, name };
+  }
+  if (best === null) return { state: 'none' };
+  if (!Number.isSafeInteger(best.round) || best.round < 1) return { state: 'unreadable', round: best.round };
+  const record = readRecord(path.join(run, RUN_LAYOUT.reviews, best.name));
+  if (
+    record === undefined
+    || record['format'] !== DELIVERY_FORMAT
+    || record['round'] !== best.round
+    || typeof record['packetSha256'] !== 'string'
+    || !DELIVERY_SHA256.test(record['packetSha256'])
+  ) {
+    return { state: 'unreadable', round: best.round };
+  }
+  return { state: 'recorded', round: best.round, packetSha256: record['packetSha256'] };
 }
 
 export interface DeliveryReport {
@@ -571,6 +602,7 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
   const what = 'the session waits for nothing more';
   const opened = await openRun(run, deps.sources, startedAt, what, deps.openReader ? { openReader: deps.openReader } : {});
   if (!opened.ok) return refuse(opened.stage, opened.reason, opened.reasons, opened.refusals);
+  if (opened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no waiting inventory or review session may run, and there is no promotion path — start a new full run instead');
   const self = `syzygy dossier await ${directoryArg}`;
   const resolved = resolveSessionDirectory(parent, directory);
   if (!resolved.ok) return refuse('directory', resolved.reason);
@@ -674,6 +706,7 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
   const at = deps.now();
   const reopened = await openRun(run, deps.sources, at, what, deps.openReader ? { openReader: deps.openReader } : {});
   if (!reopened.ok) return refuse(reopened.stage, reopened.reason, reopened.reasons, reopened.refusals);
+  if (reopened.fast === true) return refuse('fast-mode', 'this run is marked fast (unreviewed draft): no waiting inventory or review session may run, and there is no promotion path — start a new full run instead');
   const mismatch = (): AwaitResult => {
     logStep(run, 'await', at, { outcome: 'refused', stage: 'rehash', role: 'review', kind: role.kind, session: role.session, round });
     return refuse('rehash', `round ${round}'s ${PACKET_FILE} does not hash to the digest in ${DELIVERY_FILE}, ${PACKET_DIGEST_FILE} and the delivery record Syzygy wrote; do not read it: stop, and tell the operator`);

@@ -1648,6 +1648,216 @@ def dossier_qkcov_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_r9_strips_amendment(root: Path) -> str | None:
+    """Verified dossier R9 Pole strips and rationale cards text, pending or retired, or a counting refusal."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.r9_strips_binding(root)
+    label = "dossier R9 Pole strips and rationale cards adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.r9_strips_rows(root)[0]
+        path = adoption.R9_STRIPS_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.R9_STRIPS_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.R9_STRIPS_TAG, "dossier R9 Pole strips and rationale cards"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_drec_amendment(root: Path) -> str | None:
+    """Require the reviewed decision-records version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.drec_binding(root)
+    label = "dossier decision records adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.drec_rows(root)[0]
+        path = adoption.DREC_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.DREC_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.DREC_TAG, "dossier decision records"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_unchanged_pkt_amendment(root: Path) -> str | None:
+    """Require the reviewed unchanged-packet stop version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.unchanged_pkt_binding(root)
+    label = "dossier unchanged-packet stop adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.unchanged_pkt_rows(root)[0]
+        path = adoption.UNCHANGED_PKT_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.UNCHANGED_PKT_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.UNCHANGED_PKT_TAG, "dossier unchanged-packet stop"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_rrd_amendment(root: Path) -> str | None:
+    """Require the reviewed raw-read disclosure delivery version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.rrd_binding(root)
+    label = "dossier raw-read disclosure delivery adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.rrd_rows(root)[0]
+        path = adoption.RRD_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.RRD_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.RRD_TAG, "dossier raw-read disclosure delivery"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_invfail_amendment(root: Path) -> str | None:
+    """Require the reviewed invariants and failure strings version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.invfail_binding(root)
+    label = "dossier invariants and failure strings adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.invfail_rows(root)[0]
+        path = adoption.INVFAIL_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.INVFAIL_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.INVFAIL_TAG, "dossier invariants and failure strings"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_doccfg_amendment(root: Path) -> str | None:
+    """Require the reviewed configuration keys and defaults version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.doccfg_binding(root)
+    label = "dossier configuration keys and defaults adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.doccfg_rows(root)[0]
+        path = adoption.DOCCFG_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.DOCCFG_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.DOCCFG_TAG, "dossier configuration keys and defaults"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_cbfid_amendment(root: Path) -> str | None:
+    """Require the reviewed changed-block fidelity packets version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.cbfid_binding(root)
+    label = "dossier changed-block fidelity packets adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.cbfid_rows(root)[0]
+        path = adoption.CBFID_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.CBFID_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.CBFID_TAG, "dossier changed-block fidelity packets"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_doccmd_amendment(root: Path) -> str | None:
+    """Require the reviewed CLI commands and planted drift version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.doccmd_binding(root)
+    label = "dossier CLI commands and planted drift adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.doccmd_rows(root)[0]
+        path = adoption.DOCCMD_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.DOCCMD_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.DOCCMD_TAG, "dossier CLI commands and planted drift"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_fastmode_amendment(root: Path) -> str | None:
+    """Require the reviewed fast mode version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.fastmode_binding(root)
+    label = "dossier fast mode adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.fastmode_rows(root)[0]
+        path = adoption.FASTMODE_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.FASTMODE_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.FASTMODE_TAG, "dossier fast mode"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
+def dossier_scout_amendment(root: Path) -> str | None:
+    """Require the reviewed rationale scout version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.scout_binding(root)
+    label = "dossier rationale scout adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.scout_rows(root)[0]
+        path = adoption.SCOUT_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.SCOUT_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.SCOUT_TAG, "dossier rationale scout"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1792,7 +2002,17 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.SCORECARD_SPEC, dossier_scorecard_amendment(root)),
                         (adoption.SHPV_SPEC, shape_vocabulary_amendment(root)),
                         (adoption.PANEL_CAL_SPEC, dossier_panel_cal_amendment(root)),
-                        (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root))):
+                        (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root)),
+                        (adoption.R9_STRIPS_SPEC, dossier_r9_strips_amendment(root)),
+                        (adoption.DREC_SPEC, dossier_drec_amendment(root)),
+                        (adoption.UNCHANGED_PKT_SPEC, dossier_unchanged_pkt_amendment(root)),
+                        (adoption.RRD_SPEC, dossier_rrd_amendment(root)),
+                        (adoption.INVFAIL_SPEC, dossier_invfail_amendment(root)),
+                        (adoption.DOCCFG_SPEC, dossier_doccfg_amendment(root)),
+                        (adoption.CBFID_SPEC, dossier_cbfid_amendment(root)),
+                        (adoption.DOCCMD_SPEC, dossier_doccmd_amendment(root)),
+                        (adoption.FASTMODE_SPEC, dossier_fastmode_amendment(root)),
+                        (adoption.SCOUT_SPEC, dossier_scout_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1930,6 +2150,16 @@ def composition_inputs(root: Path) -> list[Path]:
     shape_vocabulary_amendment(root)
     dossier_panel_cal_amendment(root)
     dossier_qkcov_amendment(root)
+    dossier_r9_strips_amendment(root)
+    dossier_drec_amendment(root)
+    dossier_unchanged_pkt_amendment(root)
+    dossier_rrd_amendment(root)
+    dossier_invfail_amendment(root)
+    dossier_doccfg_amendment(root)
+    dossier_cbfid_amendment(root)
+    dossier_doccmd_amendment(root)
+    dossier_fastmode_amendment(root)
+    dossier_scout_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1959,6 +2189,16 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.SHPV_SUBJECTS,
         *adoption.PANEL_CAL_SUBJECTS,
         *adoption.QKCOV_SUBJECTS,
+        *adoption.R9_STRIPS_SUBJECTS,
+        *adoption.DREC_SUBJECTS,
+        *adoption.UNCHANGED_PKT_SUBJECTS,
+        *adoption.RRD_SUBJECTS,
+        *adoption.INVFAIL_SUBJECTS,
+        *adoption.DOCCFG_SUBJECTS,
+        *adoption.CBFID_SUBJECTS,
+        *adoption.DOCCMD_SUBJECTS,
+        *adoption.FASTMODE_SUBJECTS,
+        *adoption.SCOUT_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -2061,8 +2301,8 @@ def _read_shpv_status(root: Path, *, screening_state: str,
     return figure
 
 
-def read_status_assertion(root: Path, *, screening_state: str,
-                          source_example_state: str) -> tuple[int, int]:
+def _read_qkcov_status(root: Path, *, screening_state: str,
+                       source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)
@@ -2081,6 +2321,236 @@ def read_status_assertion(root: Path, *, screening_state: str,
     figure = int(match[1]), int(match[2])
     if findings or figure != (before[0], before[1] + delta):
         raise ScenarioCountError(f"{path} dossier question-kind coverage count differs from its source members")
+    return figure
+
+
+def read_status_assertion(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_fastmode_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.SCOUT_COUNT_SCOPE,))
+    if dossier_scout_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier rationale scout count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.SCOUT_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.scout_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier rationale scout count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier rationale scout count differs from its source members")
+    return figure
+
+
+def _read_fastmode_status(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_doccmd_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.FASTMODE_COUNT_SCOPE,))
+    if dossier_fastmode_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier fast mode count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.FASTMODE_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.fastmode_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier fast mode count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier fast mode count differs from its source members")
+    return figure
+
+
+def _read_doccmd_status(root: Path, *, screening_state: str,
+                        source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_cbfid_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.DOCCMD_COUNT_SCOPE,))
+    if dossier_doccmd_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier CLI commands and planted drift count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.DOCCMD_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.doccmd_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier CLI commands and planted drift count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier CLI commands and planted drift count differs from its source members")
+    return figure
+
+
+def _read_cbfid_status(root: Path, *, screening_state: str,
+                       source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_doccfg_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.CBFID_COUNT_SCOPE,))
+    if dossier_cbfid_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier changed-block fidelity packets count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.CBFID_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.cbfid_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier changed-block fidelity packets count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier changed-block fidelity packets count differs from its source members")
+    return figure
+
+
+def _read_doccfg_status(root: Path, *, screening_state: str,
+                        source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_invfail_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.DOCCFG_COUNT_SCOPE,))
+    if dossier_doccfg_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier configuration keys and defaults count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.DOCCFG_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.doccfg_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier configuration keys and defaults count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier configuration keys and defaults count differs from its source members")
+    return figure
+
+
+def _read_invfail_status(root: Path, *, screening_state: str,
+                         source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_rrd_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.INVFAIL_COUNT_SCOPE,))
+    if dossier_invfail_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier invariants and failure strings count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.INVFAIL_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.invfail_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier invariants and failure strings count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier invariants and failure strings count differs from its source members")
+    return figure
+
+
+def _read_rrd_status(root: Path, *, screening_state: str,
+                     source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_unchanged_pkt_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.RRD_COUNT_SCOPE,))
+    if dossier_rrd_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier raw-read disclosure delivery count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.RRD_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.rrd_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier raw-read disclosure delivery count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier raw-read disclosure delivery count differs from its source members")
+    return figure
+
+
+def _read_unchanged_pkt_status(root: Path, *, screening_state: str,
+                      source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_drec_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.UNCHANGED_PKT_COUNT_SCOPE,))
+    if dossier_unchanged_pkt_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier unchanged-packet stop count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.UNCHANGED_PKT_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.unchanged_pkt_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier unchanged-packet stop count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier unchanged-packet stop count differs from its source members")
+    return figure
+
+
+def _read_drec_status(root: Path, *, screening_state: str,
+                      source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_r9_strips_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.DREC_COUNT_SCOPE,))
+    if dossier_drec_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier decision records count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.DREC_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.drec_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier decision records count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier decision records count differs from its source members")
+    return figure
+
+
+def _read_r9_strips_status(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_qkcov_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.R9_STRIPS_COUNT_SCOPE,))
+    if dossier_r9_strips_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier R9 Pole strips and rationale cards count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.R9_STRIPS_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.r9_strips_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier R9 Pole strips and rationale cards count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier R9 Pole strips and rationale cards count differs from its source members")
     return figure
 
 
@@ -3410,7 +3880,7 @@ def _later_row_predicates(adoption, keep: tuple[str, ...]) -> list[tuple[str, Ca
     tag constant but the declared source's own (v2.0, which has no row predicate) must have its
     predicate, so an amendment whose predicate escapes the naming convention names itself here.
     """
-    names = sorted(name for name in dir(adoption) if re.fullmatch(r"is_[a-z_]+_row", name))
+    names = sorted(name for name in dir(adoption) if re.fullmatch(r"is_[a-z0-9_]+_row", name))
     tags = sorted(name for name in dir(adoption) if re.fullmatch(r"[A-Z0-9_]+_TAG", name))
     paired = {name: name[3:-4].upper() + "_TAG" for name in names}
     unpaired_tags = sorted(set(tags) - set(paired.values()) - {"DECLARED_SOURCE_TAG"})
@@ -3725,6 +4195,16 @@ AMENDMENT_LABELS = (
     ("shape_vocabulary", "shpv", "shape vocabulary"),
     ("dossier_panel_cal", "panel_cal", "dossier panel calibration"),
     ("dossier_qkcov", "qkcov", "dossier question-kind coverage"),
+    ("dossier_r9_strips", "r9_strips", "dossier R9 Pole strips and rationale cards"),
+    ("dossier_drec", "drec", "dossier decision records"),
+    ("dossier_unchanged_pkt", "unchanged_pkt", "dossier unchanged-packet stop"),
+    ("dossier_rrd", "rrd", "dossier raw-read disclosure delivery"),
+    ("dossier_invfail", "invfail", "dossier invariants and failure strings"),
+    ("dossier_doccfg", "doccfg", "dossier configuration keys and defaults"),
+    ("dossier_cbfid", "cbfid", "dossier changed-block fidelity packets"),
+    ("dossier_doccmd", "doccmd", "dossier CLI commands and planted drift"),
+    ("dossier_fastmode", "fastmode", "dossier fast mode"),
+    ("dossier_scout", "scout", "dossier rationale scout"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

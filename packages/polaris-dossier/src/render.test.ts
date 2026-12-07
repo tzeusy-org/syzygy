@@ -27,6 +27,8 @@ import { buildLocalInput, NO_RENDERER, redactedExtent, redactionDetails, renderR
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { PLANTED_DRIFT_FIXTURE, scorePlantedDrift } from './benchmark-planted-drift.js';
+import { encodeRawReadDisclosure } from './raw-read-disclosure.js';
 import { buildDossierScreen } from './screen.js';
 import { launchForm, sessionPrompt } from './session-handover.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
@@ -211,6 +213,7 @@ async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -251,7 +254,8 @@ async function handedPacket(run: string, editInventory?: (inv: Doc) => void) {
   if (!packet.ok) throw new Error(packet.refusal.reason);
   const review = await sessionPrompt(run, { role: 'review', kind: 'fidelity' }, { sources: sources(), now: () => LATER, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
   if (!review.ok) throw new Error(review.refusal.reason);
-  return { packet, review };
+  if (review.report.outcome !== 'issued') throw new Error(`unexpected unchanged fidelity review: ${review.report.recordLine}`);
+  return { packet, review: { ok: true as const, report: review.report } };
 }
 
 /** The renderer, recording what it was given. */
@@ -642,7 +646,8 @@ describe('render', () => {
   it('keeps actual agent transmissions unobserved in the disclosure', async () => {
     const run = await prepared(); const result = await renderRun(run, renderDeps()); if (!result.ok) throw new Error(result.refusal.reason);
     const machine = JSON.parse(readSite(result.report.site).get('machine.json')!);
-    expect(machine.disclosure).toContainEqual({ id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null });
+    // SEC-2 and SEC-5 as amended by D11 (syzygy-bvtl): Syzygy screens its own reads and sends; the session's own raw reads are disclosed.
+    expect(machine.disclosure).toContainEqual({ id: 'source-screening-boundary', text: 'Syzygy classifies and screens what it reads, builds, stores, renders and sends, and sends only to the declared provider; the authoring session\'s own reads of the raw clone are not screened (D11, disclosed below). Actual agent transmissions are not observed.', label: null });
     expect(machine.disclosure.some((d: any) => d.id.startsWith('launch/'))).toBe(false);
   });
 
@@ -653,7 +658,7 @@ describe('render', () => {
     const files = readSite(result.report.site);
     const machine = JSON.parse(files.get('machine.json')!);
     const ids = (machine.disclosure as { id: string }[]).map((item) => item.id);
-    expect(ids).toEqual(['mode', 'agent', 'declared-content-classes', 'source-screening-boundary', 'read-account', 'execution-rule', 'reported-commands', 'no-provider-call', 'pinned-revision',
+    expect(ids).toEqual(['mode', 'agent', 'declared-content-classes', 'source-screening-boundary', 'raw-read-disclosure', 'read-account', 'execution-rule', 'reported-commands', 'no-provider-call', 'pinned-revision',
       'pinned-revision-verified', 'source-visibility', 'screening-policy-binding', 'quotations', 'stored-records', 'records-within-reach', 'unattributed-execution', 'draft-layer']);
     expect(html(files).length).toBeGreaterThan(5);
     const sentence = 'This is a draft written by claude-code with claude-opus-5-5; no human review is recorded. It has 2 Unknown claim(s).';
@@ -681,6 +686,53 @@ describe('render', () => {
       const current = file === 'appendix.html' ? ' aria-current="page"' : '';
       expect(page, file).toContain(`<li><a href="${up}appendix.html"${current}>Appendix</a></li></ol>`);
     }
+  });
+
+  // syzygy-bvtl: the D11 raw-read disclosure (REQ-polaris-generation-033 version 2.17), whose text is written here from the specification.
+  describe('the D11 raw-read disclosure', () => {
+    const D11 = 'The dossier authoring session reads the raw clone unscreened, through its own agent tool and outside Syzygy\'s checked channels (D11), '
+      + 'and a secret in the clone, in tracked, untracked or ignored files or in Git metadata, may have reached the run\'s declared provider, anthropic. '
+      + 'Syzygy does not observe that session\'s own transmissions: for an operator-started session they are Unknown; in a URL-supervised run only '
+      + 'the relay requests Syzygy captured are recorded, scoped and attributed separately, and they are no complete account of what the session sent. '
+      + 'No read completeness, actual secret transmission or verification of the agent\'s account is claimed. '
+      + 'This run reached the authoring session: Syzygy issued its brief, so the risk above applies to it.';
+    const companion = (run: string): string => path.join(run, 'raw-read-disclosure.json');
+
+    it('is in the run record, the appendix and every rendered page\'s machine form', async () => {
+      const run = await prepared();
+      expect(JSON.parse(fs.readFileSync(companion(run), 'utf8'))).toEqual({ schemaVersion: 'polaris-dossier-raw-read-disclosure/1', runId: RUN_ID, declaredProvider: 'anthropic', authorHandoff: 'reached' });
+      const result = await renderRun(run, renderDeps());
+      if (!result.ok) throw new Error(result.refusal.reason);
+      const files = readSite(result.report.site);
+      const machine = JSON.parse(files.get('machine.json')!);
+      expect(machine.disclosure.filter((item: { id: string }) => item.id === 'raw-read-disclosure')).toEqual([{ id: 'raw-read-disclosure', text: D11, label: 'Inferred' }]);
+      const pages = html(files);
+      expect(pages.length).toBeGreaterThan(5);
+      for (const [file, page] of pages) {
+        const ids = page.match(/ data-disclosure-ids="([^"]*)"/u)?.[1]?.split(' ') ?? [];
+        expect(ids.filter((id) => id === 'raw-read-disclosure'), file).toEqual(['raw-read-disclosure']);
+      }
+      const appendix = files.get('appendix.html')!;
+      expect(appendix.split('data-disclosure-id="raw-read-disclosure"').length - 1).toBe(1);
+      for (const part of ['through its own agent tool and outside Syzygy', 'in tracked, untracked or ignored files or in Git metadata', 'declared provider, anthropic.',
+        'This run reached the authoring session: Syzygy issued its brief, so the risk above applies to it.']) expect(appendix, part).toContain(part);
+    });
+
+    it.each([
+      ['missing', (run: string) => { fs.unlinkSync(companion(run)); }, 'the run directory holds no raw-read-disclosure.json'],
+      ['malformed', (run: string) => { fs.writeFileSync(companion(run), '{}\n'); }, 'the run\'s raw-read-disclosure.json cannot be read as the record init writes (it is not a polaris-dossier-raw-read-disclosure/1 record carrying exactly schemaVersion, runId, declaredProvider and authorHandoff)'],
+      ['still not-reached after the brief', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"reached"', '"not-reached"')); }, 'the run\'s raw-read-disclosure.json says the run has not reached its authoring session, though its brief was issued'],
+      ['of another provider', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"anthropic"', '"openai"')); }, 'the run\'s raw-read-disclosure.json names the provider openai, not the run\'s declared provider anthropic'],
+    ])('refuses a site when the companion is %s, writing no page and changing no record', async (_, edit, why) => {
+      const run = await prepared();
+      edit(run);
+      const before = fs.existsSync(companion(run)) ? fs.readFileSync(companion(run), 'utf8') : null;
+      const result = await renderRun(run, renderDeps());
+      expect(result.ok ? 'rendered' : [result.refusal.stage, result.refusal.reason]).toEqual(['raw-read-disclosure',
+        `REQ-polaris-generation-033 requires the D11 raw-read disclosure in the run record before a site is rendered, and ${why}; no file was changed; start a new run with dossier init, which records the disclosure`]);
+      expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
+      expect(fs.existsSync(companion(run)) ? fs.readFileSync(companion(run), 'utf8') : null).toBe(before);
+    });
   });
 
   it('says on the sources list why the agent reports choosing each source, Inferred, never a secret-named path (syzygy-pdja.15)', async () => {
@@ -1094,7 +1146,7 @@ describe('render', () => {
     const result = await renderRun(run, renderDeps({ loadScreen: async (placement) => { seen.push(placement); return SCREEN; } }));
     expect(result).toMatchObject({ ok: true });
     const commit = JSON.parse(fs.readFileSync(path.join(run, 'run.json'), 'utf8')).subject.pinnedRevision.commit as string;
-    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json' }]);
+    expect(seen).toEqual([{ repository: 'repository:redis-redis', commit, visibility: 'public', policySha256: policyFixture(fixturePolicy).binding.sha256, policyPath: '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v6.json' }]);
     expect(commit).toMatch(/^[0-9a-f]{40}$/u);
   });
 
@@ -1423,6 +1475,7 @@ async function designReviewed(run: string, edit: (v: Doc) => Doc = (v) => v, lau
   if (!rendered.ok) throw new Error(rendered.refusal.reason);
   const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
   if (!handed.ok) throw new Error(handed.refusal.reason);
+  if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
   const digest = handed.report.packetSha256!;
   fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(edit(designVerdict(digest, htmlPages(rendered.report.site))), null, 2));
   const checked = await reviewCheck(run, { kind: 'design' }, hand());
@@ -1686,6 +1739,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const result = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!result.ok) throw new Error(result.refusal.reason);
+    if (result.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${result.report.recordLine}`);
     const dir = path.join(path.dirname(run), `${RUN_ID}.sessions`, 'design-1');
     expect(result.report).toMatchObject({ role: 'review', kind: 'design', session: 1, directory: dir, packetSha256: sha(expectedDesignPacket(run, rendered.report.site)) });
     expect(fs.readdirSync(dir).sort()).toEqual(['packet.json', 'packet.sha256']);
@@ -1828,6 +1882,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const pages = htmlPages(rendered.report.site);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(edit(designVerdict(handed.report.packetSha256!, pages), pages), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
@@ -1849,6 +1904,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const tokens = new Map<string, string>();
     const tokenFor = (value: string): string => {
       if (!tokens.has(value)) tokens.set(value, `${['gh', 'p_'].join('')}${String(tokens.size).padStart(4, '0')}${'d'.repeat(32)}`);
@@ -1878,6 +1934,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site)), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, { ...hand(), loadScreen: async () => ({ ok: false as const, why: 'no screen in this test' }) });
     expect(checked).toMatchObject({ ok: false, refusal: { stage: 'screen', reason: 'the screen cannot be loaded, so no verdict is checked: no screen in this test' } });
@@ -1892,6 +1949,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const token = `${['gh', 'p_'].join('')}0077${'p'.repeat(32)}`;
     const v = designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site));
     const leaky: Doc = { ...v, pageReview: v.pageReview.map((row: Doc, i: number) => (i === 0 ? { ...row, reason: `Legible; see ${token}.` } : row)) };
@@ -1910,6 +1968,7 @@ describe('rendered-design review (S9b)', () => {
     if (!rendered.ok) throw new Error(rendered.refusal.reason);
     const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
     if (!handed.ok) throw new Error(handed.refusal.reason);
+    if (handed.report.outcome !== 'issued') throw new Error(`unexpected unchanged design review: ${handed.report.recordLine}`);
     const digest = handed.report.packetSha256!;
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(designVerdict(digest, htmlPages(rendered.report.site)), null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
@@ -3657,7 +3716,7 @@ describe('the operator pillar map (v28)', () => {
     expect(record.subsystemPartition).toEqual(WHOLE);
     expect(record.subsystemCoverage).toEqual({ subsystems: 1, carded: 0, deferred: 1, uncovered: 0 });
     expect((checked.report as Doc).subsystemPartition).toEqual(WHOLE);
-    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v40');
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v41');
     expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).not.toContain('subsystem-1');
 
     const rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
@@ -3673,14 +3732,91 @@ describe('the operator pillar map (v28)', () => {
     expect(page.split('<li><a href="../reference/coverage.html">Size and coverage</a></li><li><a href="../atlas/subsystems.html" aria-current="page">Subsystems</a></li>')).toHaveLength(3);
   });
 
+  it('verifies v32 derivedRow citations against derived test names and never leaks denied paths into check report or record (version 2.110, Findings #1 & #2)', async () => {
+    fixturePolicy = policy(['.c', '.txt', '.ts']);
+    const testPath = 'src/bucket.test.ts';
+    const testBytes = Buffer.from("import { it } from 'vitest';\nit('pins token bucket limit', () => {});\n", 'utf8');
+    const testOid = createHash('sha1').update(`blob ${testBytes.length}\0`).update(testBytes).digest('hex');
+    const envPath = '.env';
+    const pemPath = 'keys/server.pem';
+    const secretPath = `docs/${['gh', 'p_'].join('')}${'k'.repeat(24)}.txt`;
+    const dummyOid = 'e'.repeat(40);
+    const withVirtualFiles = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const real = openPinnedObjectReader(options);
+      const blob = { path: testPath, mode: '100644' as const, id: testOid, bytes: testBytes };
+      return {
+        ...real,
+        algorithm: real.algorithm,
+        listTree: async () => [
+          ...await real.listTree(),
+          { path: testPath, mode: '100644', id: testOid },
+          { path: envPath, mode: '100644', id: dummyOid },
+          { path: pemPath, mode: '100644', id: dummyOid },
+          { path: secretPath, mode: '100644', id: dummyOid },
+        ],
+        readBlobs: async (paths: readonly string[]) => {
+          const rest = paths.filter(p => p !== testPath);
+          const fromReal = rest.length === 0 ? [] : await real.readBlobs(rest);
+          return paths.includes(testPath) ? [...fromReal, blob] : fromReal;
+        },
+        openBlobSession: () => {
+          const session = real.openBlobSession!();
+          return {
+            readBlob: async (p: string) => (p === testPath ? blob : session.readBlob(p)),
+            close: () => session.close(),
+          };
+        },
+      } as PinnedObjectReader;
+    };
+    const v32With = (citation: Doc): Doc => {
+      const doc = v31(DEFERRED);
+      doc.schemaVersion = 'polaris-dossier-local-draft-v32';
+      doc.sections[0].paragraphs[0].citations.push(citation);
+      return doc;
+    };
+    const good = await started(v32With({ id: 'c-derived-ok', path: testPath, startLine: 2, endLine: 2, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!good.checked.ok) throw new Error(good.checked.refusal.reason);
+    expect(good.checked.report.findings).toEqual([]);
+    expect(good.checked.report.outcome).toBe('passed');
+
+    const badLine = await started(v32With({ id: 'c-derived-line', path: testPath, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!badLine.checked.ok) throw new Error(badLine.checked.refusal.reason);
+    expect(badLine.checked.report.findings).toContainEqual(expect.objectContaining({ kind: 'derived-row-citation', citationId: 'c-derived-line' }));
+
+    for (const denied of [envPath, pemPath]) {
+      const leaked = await started(v32With({ id: 'c-derived-denied', path: denied, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+      if (!leaked.checked.ok) throw new Error(leaked.checked.refusal.reason);
+      const finding = leaked.checked.report.findings.find(f => f.kind === 'derived-row-citation' && f.citationId === 'c-derived-denied');
+      expect(finding).toBeDefined();
+      expect(finding!.detail).not.toContain(denied);
+      expect(JSON.stringify(leaked.checked.report.findings)).not.toContain(denied);
+      const storedRecord = JSON.parse(fs.readFileSync(path.join(leaked.run, 'checks', 'rev-0.json'), 'utf8')) as Doc;
+      expect(JSON.stringify(storedRecord.findings)).not.toContain(denied);
+    }
+    const secretLeaked = await started(v32With({ id: 'c-derived-secret', path: secretPath, startLine: 1, endLine: 1, derivedRow: '_test-name-1' }), undefined, { openReader: withVirtualFiles });
+    if (!secretLeaked.checked.ok) throw new Error(secretLeaked.checked.refusal.reason);
+    expect(JSON.stringify(secretLeaked.checked.report)).not.toContain(secretPath);
+    expect(fs.readFileSync(path.join(secretLeaked.run, 'checks', 'rev-0.json'), 'utf8')).not.toContain(secretPath);
+  });
+
   it('discloses in the appendix of a v31 render that scouts may have been used, unobserved, and on no v30 render', async () => {
     const SCOUTS = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief&#39;s instruction alone.';
-    const v31Files = (await renderedPillars(await prepared(v31(DEFERRED), false))).files;
-    expect([...v31Files.entries()].filter(([, html]) => html.includes(SCOUTS)).map(([name]) => name)).toEqual(['appendix.html']);
+    const v31Rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
+    expect([...v31Rendered.files.entries()].filter(([, html]) => html.includes(SCOUTS)).map(([name]) => name)).toEqual(['appendix.html']);
+    // R23 S2 (syzygy-5dhm.117): v31 and v32 renders derive invariantsAndFailures on cliffs and machine.json; pre-v31 renders keep their bytes.
+    expect(v31Rendered.machine.invariantsAndFailures).toMatchObject({ format: 'polaris-dossier-invariants-and-failures/1', state: 'derived', page: 'reference/cliffs.html' });
+    expect(v31Rendered.files.get('reference/cliffs.html')).toContain('<section id="invariants-and-failures">');
+    const v32Doc = v31(DEFERRED);
+    v32Doc.schemaVersion = 'polaris-dossier-local-draft-v32';
+    const v32Rendered = await renderedPillars(await prepared(v32Doc, false));
+    expect(v32Rendered.machine.invariantsAndFailures).toMatchObject({ format: 'polaris-dossier-invariants-and-failures/1', state: 'derived', page: 'reference/cliffs.html' });
+    expect(v32Rendered.files.get('reference/cliffs.html')).toContain('<section id="invariants-and-failures">');
     const early = draftWithOmittedArchitecture();
     early.schemaVersion = 'polaris-dossier-local-draft-v30';
-    const v30Files = (await renderedPillars(await prepared(early, false))).files;
-    expect([...v30Files.values()].some((html) => html.includes('scouts'))).toBe(false);
+    const v30Rendered = await renderedPillars(await prepared(early, false));
+    expect([...v30Rendered.files.values()].some((html) => html.includes('scouts'))).toBe(false);
+    expect(v30Rendered.machine.invariantsAndFailures).toBeUndefined();
+    expect(v30Rendered.files.get('reference/cliffs.html')).not.toContain('invariants-and-failures');
   });
 
   it('renders the subsystems page in its Unknown form, the deferral kept, where the check record holds no partition', async () => {
@@ -4802,6 +4938,7 @@ describe('render: prose measures on review.html and design packet (version 2.105
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -4863,6 +5000,7 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -5018,6 +5156,7 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
       }));
       if (!parsed.ok) throw new Error('fixture configuration refused');
       fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      fs.writeFileSync(path.join(run, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(run), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
       const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
       if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
       fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -5135,5 +5274,246 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     if (!lossDesignPkt.ok) throw new Error(lossDesignPkt.refusal.reason);
     const lossPktJson = fs.readFileSync(path.join(lossDesignPkt.report.directory, 'packet.json'), 'utf8');
     expect(lossPktJson).not.toContain(secretPassMarker);
+  });
+});
+
+describe('render: docs-and-code configuration defaults reconciliation (R24 S2, syzygy-5dhm.120)', () => {
+  it('renders planted default mismatches with both lines, matching defaults as agrees, code-only keys, and prevents author draft edits from hiding disagreements', async () => {
+    const root = tempDir('dossier-r24s2-');
+    const origin = path.join(root, 'origin');
+    const clone = path.join(root, 'clone');
+    fs.mkdirSync(origin, { recursive: true });
+    const gitEnv = {
+      ...GIT_ENV,
+      GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+      GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      GIT_AUTHOR_DATE: '2026-12-07T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-07T00:00:00Z',
+    };
+    const runGit = (cwd: string, args: readonly string[]): string =>
+      execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    runGit(origin, ['init', '-q', '-b', 'main']);
+    runGit(origin, ['config', 'gc.auto', '0']);
+    const treeFiles: Record<string, string> = {
+      'README.md': [
+        '# Kestrel',
+        '',
+        '| Key | Default |',
+        '| --- | --- |',
+        '| `MAX_RETRIES` | `10` |',
+        '| `DEFAULT_PORT` | `8080` |',
+      ].join('\n') + '\n',
+      'src/app.py': [
+        'MAX_RETRIES = 5',
+        'DEFAULT_PORT = 8080',
+        'MAX_HIDDEN_LIMIT = 99',
+      ].join('\n') + '\n',
+    };
+    for (const [rel, content] of Object.entries(treeFiles)) {
+      fs.mkdirSync(path.dirname(path.join(origin, rel)), { recursive: true });
+      fs.writeFileSync(path.join(origin, rel), content);
+    }
+    runGit(origin, ['add', '-A']);
+    runGit(origin, ['commit', '-q', '-m', 'seed']);
+    const commit = runGit(origin, ['rev-parse', 'HEAD']);
+    runGit(root, ['clone', '-q', '--no-hardlinks', origin, clone]);
+
+    const realPolicy = new Uint8Array(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
+    const screenRes = buildDossierScreen(realPolicy, true, { repository: 'repository:o-r', commit }, 'public');
+    if (!screenRes.ok) throw new Error(screenRes.why);
+    const localSources: GateSources = {
+      recordsRoot: REAL_ROOT,
+      declaredPolicy: async () => policyFixture(realPolicy),
+      repositoryIdsFor: async () => ['o-r'],
+      consentedRevisionsFor: async () => [{ label: 'fixture', commitId: commit }],
+      observationConsentFor: async (_id, revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationConsentNaming: async (revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationRecords: async () => ({ ok: true, records: [] }),
+      registryEntry: async () => OK,
+      screeningPolicy: async () => OK,
+      d9: async () => OK,
+      rfc720Ruling: async () => ({ state: 'ok', record: 'RFC7-20-RULING-FIXTURE' }),
+      projectInput: { drawerFor: async () => ({ stated: true, drawer: 'absent', record: 'PROJECT-INPUT-FIXTURE@1' }) },
+      providerStatements: NO_PROVIDER_STATEMENTS,
+    };
+    const sub: RunSubject = {
+      repository: { url: 'github.com/o/r', repositoryId: 'o-r', role: 'observed-source' },
+      clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+      pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-10-07T11:00:00.000Z' },
+      ...declaredSubjectFixture(realPolicy),
+      visibility: { value: 'public', source: 'declaration', declaredBy: 'fixture-operator', label: 'Inferred' },
+      governed: { kind: 'non-governed', because: ['fixture'] },
+      workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+    };
+
+    const makeDraftWithProse = (introText: string) => ({
+      ...draft(),
+      pinnedRevision: commit,
+      introduction: { id: 'intro', label: 'inferred', basis: 'source', text: introText, citations: [cite('c1', 'src/app.py', 1, 1)], quotations: [] },
+      sections: [{
+        id: 'core-ideas', title: 'Core ideas', disposition: { kind: 'produced', assetIds: ['core-ideas'] },
+        paragraphs: [{ id: 'p1', label: 'inferred', basis: 'source', text: 'App settings live in `src/app.py`.', citations: [cite('c2', 'src/app.py', 1, 3)], quotations: [], children: [] }],
+      }],
+      discovery: { inspected: ['README.md', 'src/app.py'], selected: [], excluded: [], unresolved: [], deferred: [], stoppingReason: 'done' },
+      understanding: Object.fromEntries(UNDERSTANDING.map((k) => [k, [{ id: `u-${k}`, label: 'inferred', statement: `Fixture ${k}.`, scope: 'App.', citations: [cite(`cu-${k}`, 'src/app.py', 1, 1)] }]])),
+    });
+
+    const renderWithDraft = async (runId: string, introText: string) => {
+      const runDir = path.join(root, runId);
+      fs.mkdirSync(runDir, { recursive: true });
+      const parsed = parseRunConfig(JSON.stringify({
+        operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+        deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+      }));
+      if (!parsed.ok) throw new Error('config refused');
+      fs.writeFileSync(path.join(runDir, 'run.json'), encodeRunRecord(parsed.config, sub));
+      fs.writeFileSync(path.join(runDir, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(runDir), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
+      const brief = await issueBrief(runDir, { sources: localSources, now: () => NOW, loadScreen: async () => screenRes });
+      if (!brief.ok) throw new Error(`${brief.refusal.reason}: ${JSON.stringify(brief.refusal.refusals ?? brief.refusal.reasons)}`);
+      fs.mkdirSync(path.join(runDir, 'drafts'), { recursive: true });
+      fs.writeFileSync(path.join(runDir, 'drafts', 'next.json'), JSON.stringify(makeDraftWithProse(introText), null, 2));
+      const checked = await checkDraft(runDir, {}, { sources: localSources, now: () => LATER, probe: neverProbe, loadScreen: async () => screenRes });
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`check failed: ${JSON.stringify(checked)}`);
+      const res = await renderRun(runDir, { sources: localSources, now: () => LATER + 500, probe: neverProbe, loadScreen: async () => screenRes, renderer: renderLocalDossier });
+      if (!res.ok) throw new Error(res.refusal.reason);
+      return readSite(res.report.site);
+    };
+
+    // Draft 1 mentions MAX_RETRIES; Draft 2 omits all mention and claims there are no disagreements.
+    const site1 = await renderWithDraft(`run-${'1'.repeat(32)}`, 'MAX_RETRIES may differ from docs.');
+    const site2 = await renderWithDraft(`run-${'2'.repeat(32)}`, 'All documentation matches code with zero disagreements.');
+
+    const page1 = site1.get('reference/docs-and-code.html')!;
+    const page2 = site2.get('reference/docs-and-code.html')!;
+    expect(page1).toContain('data-doc-default-outcome="disagrees" data-doc-default-key="MAX_RETRIES" data-doc-path="README.md" data-doc-line="5" data-code-path="src/app.py" data-code-line="1"');
+    expect(page1).toContain('Document (table row) README.md at line 5 states 10: <q>| `MAX_RETRIES` | `10` |</q>');
+    expect(page1).toContain('Code (code, max) src/app.py at line 1 sets 5: <q>MAX_RETRIES = 5</q>');
+    expect(page1).toContain('data-doc-default-outcome="agrees" data-doc-default-key="DEFAULT_PORT"');
+    expect(page1).toContain('data-doc-default-outcome="code-only" data-doc-default-key="MAX_HIDDEN_LIMIT"');
+    expect(page1).not.toContain('<script');
+
+    // Anti-hiding: author editing draft prose cannot hide or change any disagreement on reference/docs-and-code.html or machine.json!
+    const section = (html: string) => html.slice(html.indexOf('<section id="docs-and-code"'), html.indexOf('</section>') + '</section>'.length);
+    expect(section(page2)).toBe(section(page1));
+    const m1 = JSON.parse(site1.get('machine.json')!).docsAndCode.configurationDefaults;
+    const m2 = JSON.parse(site2.get('machine.json')!).docsAndCode.configurationDefaults;
+    expect(m2).toEqual(m1);
+    expect(m1.counts).toEqual({ agrees: 1, disagrees: 1, documentOnly: 0, codeOnly: 1, unknown: 0 });
+  });
+});
+
+describe('render: docs-and-code CLI commands/flags, Pole disagreement callout, and R1 planted-drift scoring (R24 S3, syzygy-5dhm.121)', () => {
+  it('renders PLANTED_DRIFT_FIXTURE end-to-end, scores 10/10 planted drift rows with 0 false positives, and renders Pole disagreement callouts', async () => {
+    const root = tempDir('dossier-r24s3-');
+    const origin = path.join(root, 'origin');
+    const clone = path.join(root, 'clone');
+    fs.mkdirSync(origin, { recursive: true });
+    const gitEnv = {
+      ...GIT_ENV,
+      GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+      GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      GIT_AUTHOR_DATE: '2026-12-07T00:00:00Z', GIT_COMMITTER_DATE: '2026-12-07T00:00:00Z',
+    };
+    const runGit = (cwd: string, args: readonly string[]): string =>
+      execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    runGit(origin, ['init', '-q', '-b', 'main']);
+    runGit(origin, ['config', 'gc.auto', '0']);
+    for (const [rel, content] of PLANTED_DRIFT_FIXTURE.files.entries()) {
+      fs.mkdirSync(path.dirname(path.join(origin, rel)), { recursive: true });
+      fs.writeFileSync(path.join(origin, rel), content);
+    }
+    runGit(origin, ['add', '-A']);
+    runGit(origin, ['commit', '-q', '-m', 'seed-planted-drift']);
+    const commit = runGit(origin, ['rev-parse', 'HEAD']);
+    runGit(root, ['clone', '-q', '--no-hardlinks', origin, clone]);
+
+    const realPolicy = new Uint8Array(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
+    const screenRes = buildDossierScreen(realPolicy, true, { repository: 'repository:o-r', commit }, 'public');
+    if (!screenRes.ok) throw new Error(screenRes.why);
+    const localSources: GateSources = {
+      recordsRoot: REAL_ROOT,
+      declaredPolicy: async () => policyFixture(realPolicy),
+      repositoryIdsFor: async () => ['o-r'],
+      consentedRevisionsFor: async () => [{ label: 'fixture', commitId: commit }],
+      observationConsentFor: async (_id, revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationConsentNaming: async (revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'no match' }),
+      observationRecords: async () => ({ ok: true, records: [] }),
+      registryEntry: async () => OK,
+      screeningPolicy: async () => OK,
+      d9: async () => OK,
+      rfc720Ruling: async () => ({ state: 'ok', record: 'RFC7-20-RULING-FIXTURE' }),
+      projectInput: { drawerFor: async () => ({ stated: true, drawer: 'absent', record: 'PROJECT-INPUT-FIXTURE@1' }) },
+      providerStatements: NO_PROVIDER_STATEMENTS,
+    };
+    const sub: RunSubject = {
+      repository: { url: 'github.com/o/r', repositoryId: 'o-r', role: 'observed-source' },
+      clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+      pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-10-07T11:00:00.000Z' },
+      ...declaredSubjectFixture(realPolicy),
+      visibility: { value: 'public', source: 'declaration', declaredBy: 'fixture-operator', label: 'Inferred' },
+      governed: { kind: 'non-governed', because: ['fixture'] },
+      workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+    };
+
+    const runDir = path.join(root, `run-${'3'.repeat(32)}`);
+    fs.mkdirSync(runDir, { recursive: true });
+    const parsed = parseRunConfig(JSON.stringify({
+      operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+      deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+    }));
+    if (!parsed.ok) throw new Error('config refused');
+    fs.writeFileSync(path.join(runDir, 'run.json'), encodeRunRecord(parsed.config, sub));
+    fs.writeFileSync(path.join(runDir, 'raw-read-disclosure.json'), encodeRawReadDisclosure({ runId: path.basename(runDir), declaredProvider: parsed.config.agentProvider, authorHandoff: 'not-reached' }));
+    const brief = await issueBrief(runDir, { sources: localSources, now: () => NOW, loadScreen: async () => screenRes });
+    if (!brief.ok) throw new Error(`${brief.refusal.reason}: ${JSON.stringify(brief.refusal.refusals ?? brief.refusal.reasons)}`);
+    fs.mkdirSync(path.join(runDir, 'drafts'), { recursive: true });
+    const r24Draft = {
+      ...draft(),
+      schemaVersion: 'polaris-dossier-local-draft-v4',
+      whySection: 'why-section',
+      pinnedRevision: commit,
+      introduction: { id: 'intro', label: 'inferred', basis: 'source', text: 'Driftwatch CLI entry point.', citations: [cite('c1', 'src/cli.ts', 1, 1)], quotations: [] },
+      sections: [
+        {
+          id: 'why-section', title: 'Why', disposition: { kind: 'produced', assetIds: ['why-section'] },
+          paragraphs: [{ id: 'p-why', label: 'inferred', basis: 'source', text: 'Overview of the CLI.', citations: [cite('c-why', 'README.md', 1, 1)], quotations: [], children: [] }],
+        },
+        {
+          id: 'cli-surface', title: 'CLI surface', disposition: { kind: 'produced', assetIds: ['cli-surface'] },
+          paragraphs: [{ id: 'p-cli', label: 'inferred', basis: 'source', text: 'CLI commands and flags live in `src/cli.ts`.', citations: [cite('c-cli', 'src/cli.ts', 1, 8)], quotations: [], children: [] }],
+        },
+      ],
+      poles: [
+        { label: 'Overview', sections: ['why-section'] },
+        { label: 'CLI and configuration', sections: ['cli-surface'] },
+      ],
+      discovery: { inspected: ['README.md', 'src/cli.ts', 'src/defaults.ts', 'docs/cli.md', 'docs/configuration.md'], selected: [], excluded: [], unresolved: [], deferred: [], stoppingReason: 'done' },
+      understanding: Object.fromEntries(UNDERSTANDING.map((k) => [k, [{ id: `u-${k}`, label: 'inferred', statement: `Fixture ${k}.`, scope: 'CLI.', citations: [cite(`cu-${k}`, 'src/cli.ts', 1, 1)] }]])),
+    };
+    fs.writeFileSync(path.join(runDir, 'drafts', 'next.json'), JSON.stringify(r24Draft, null, 2));
+    const checked = await checkDraft(runDir, {}, { sources: localSources, now: () => LATER, probe: neverProbe, loadScreen: async () => screenRes });
+    if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`check failed: ${JSON.stringify(checked)}`);
+    const res = await renderRun(runDir, { sources: localSources, now: () => LATER + 500, probe: neverProbe, loadScreen: async () => screenRes, renderer: renderLocalDossier });
+    if (!res.ok) throw new Error(res.refusal.reason);
+
+    const files = readSite(res.report.site);
+    const machine = JSON.parse(files.get('machine.json')!);
+    const score = scorePlantedDrift(machine.docsAndCode, PLANTED_DRIFT_FIXTURE);
+    expect(score.state).toBe('scored');
+    if (score.state !== 'scored') throw new Error('expected scored');
+    expect([score.found, score.total, score.falsePositives, score.controlsSatisfied, score.controlsViolated]).toEqual([10, 10, 0, 6, 0]);
+
+    // Reference page renders all command/flag rows.
+    const docsPage = files.get('reference/docs-and-code.html')!;
+    expect(docsPage).toContain('data-doc-cmd-outcome="disagrees" data-doc-cmd-kind="flag" data-doc-cmd-name="--port"');
+    expect(docsPage).toContain('data-doc-cmd-outcome="code-only" data-doc-cmd-kind="command" data-doc-cmd-name="reindex"');
+    expect(docsPage).not.toContain('<script');
+
+    // Pole page covering `src/cli.ts` surfaces BOTH the `--port` CLI flag disagreement and the `MAX_BATCH_SIZE` (`src/defaults.ts` unit match) disagreement!
+    const polePage = files.get('poles/2.html')!;
+    expect(polePage).toContain('id="docs-and-code-disagreements"');
+    expect(polePage).toContain('data-disagreement-name="--port"');
+    expect(polePage).toContain('data-disagreement-name="MAX_BATCH_SIZE"');
+    expect(polePage).toContain('href="../reference/docs-and-code.html"');
+    expect(polePage).not.toContain('<script');
   });
 });

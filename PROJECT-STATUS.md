@@ -171,6 +171,7 @@ authority and no model yet called on the current path.
     It replaces REQ-polaris-generation-046 again (11 to 13 scenarios) and binds the screening-policy successor
     `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json` (44 Stage-2 entries re-admitted on a thirty-repository census);
     its code change (bind 3.0.0 for new runs) is not yet landed, and until it lands runs stay on the policy they bound.
+    *(2026-12-07: stale. New runs bound 3.0.0 before 2.112; from 2.112 (A-429) they bind 5.0.0.)*
     *(2026-11-22: the predecessor figure "430 scenarios" is superseded by that
     amendment; all 39 identities remain.)*
     [Infrastructure recognizers amendment 2.14](openspec/changes/dossier-infrastructure-recognizers) is agent-adopted in A-46.
@@ -194,6 +195,8 @@ authority and no model yet called on the current path.
     [Raw-read disclosure amendment 2.17](openspec/changes/dossier-raw-read-disclosure) is agent-adopted in A-51.
     It updates REQ-polaris-generation-033, -036 and -046 and binds the version 4.0.0 declared-source policy.
     The disclosure and policy binding require runtime delivery in F-3.
+    *(2026-12-07: stale. The disclosure is delivered by the raw-read disclosure delivery amendment 2.114 (A-431),
+    and new runs bind declared-source policy 6.0.0, not 4.0.0, which no run init ever bound.)*
     *(2026-11-23: the predecessor figure "473 scenarios" is superseded by that
     amendment. All 39 identities remain.)*
     [Relation types amendment 2.19](openspec/changes/dossier-relation-types) is agent-adopted in A-52.
@@ -815,6 +818,80 @@ content answers, decided from the schema's kinds of place alone, and names each 
 answers as a gap; the review page states it after the top-unit coverage. Report only; Unknown,
 never zero, before schema v24 or with no listed tree; earlier schemas and provider mode keep their bytes.
 With the dossier question-kind coverage version effective, Polaris has 41 requirements and 986 scenarios.
+
+[Dossier R9 Pole strips and rationale cards amendment 2.111](openspec/changes/dossier-r9-pole-strips-rationale-cards) is agent-adopted in A-428.
+Each Pole page in operator-agent mode renders a `"What the tests pin down"` strip (`pole-test-strip` v1)
+selecting listed declared test names by exact token-subset overlap with the Pole's linked glossary terms
+(ranked by overlap count, path, line, name, and id, capped at 8 with remainder disclosed, each linked to
+a rendered source leaf holding that line or to its test-names row); `reference/timeline.html` renders
+dated `"How it got here"` rationale cards (`changelog-rationale` v1) extracted from admitted listed dated
+changelog entries stating a reason (`Observed`, SEC-5 fail-closed, refused rationale lines tracked
+separately in `rationaleValuesLeftOut`); and brief v41 (`polaris-dossier-brief-v41`, issuing schema
+`polaris-dossier-local-draft-v32` with optional `derivedRow` on citations while keeping v2–v31 and
+local-inventory schemas unchanged) lets the author cite a derived row (`_test-name-<n>`, `_marker-<n>`,
+`_release-<n>`, or `_rationale-<n>`) verified by `check` to its exact verified file and line
+(`derived-row-citation`, never echoing untrusted paths). No `<script>` is added, all dynamic strings are
+HTML-escaped, and provider mode is unchanged.
+With the dossier R9 Pole strips and rationale cards version effective, Polaris has 41 requirements and 989 scenarios.
+
+[Dossier decision records amendment 2.112](openspec/changes/dossier-decision-records) is agent-adopted in A-429.
+New runs bind the declared-source policy 5.0.0, under which paths whose names carry decision or decisions
+(MADR and Nygard ADR records) are governance text the decision-record harvester reads, per the owner's
+ruling of 2026-12-07 ("Stop withholding them"); no detector or fail-closed rule changes, and runs keep the policy they bound.
+With the dossier decision records version effective, Polaris has 41 requirements and 991 scenarios.
+
+[Dossier unchanged-packet stop amendment 2.113](openspec/changes/dossier-unchanged-packet-stop) is agent-adopted in A-430.
+Before dispatching a review session or waiting-session round for any review kind (`fidelity`, `design` or `newcomer`),
+Syzygy compares the rebuilt packet's 64-hex SHA-256 digest with the same review kind's latest validated checked verdict
+and stops fail-closed with `outcome: "unchanged"`, `dispatched: false`, `recordLine: "unchanged, previous verdict stands"`
+and exact standing-verdict provenance (never fabricating a new session or inflating `stepMeasures` round counts) when the
+exact packet bytes, intact verdict, prompt/launch-form/session-statement bindings, latest session and waiting delivery all hold;
+any 1-byte packet change, different review kind, or invalid/uncounted prior round dispatches normally, and `review-packet`,
+rendered pages and provider mode are unchanged.
+With the dossier unchanged-packet stop version effective, Polaris has 41 requirements and 995 scenarios.
+
+[Dossier raw-read disclosure delivery amendment 2.114](openspec/changes/dossier-raw-read-disclosure-delivery) is agent-adopted in A-431.
+Every dossier run now records the D11 raw-read disclosure of REQ-polaris-generation-033 in a companion beside its run record from init,
+so a run that renders no page still carries it; brief and render refuse a run without a valid companion, and every rendered page's
+machine form and the appendix carry it. New runs bind declared-source policy 6.0.0 (version 5.0.0's lists with version 4.0.0's D11 texts);
+no detector or fail-closed rule changes, runs keep the policy they bound, and a record naming 4.0.0 is refused.
+With the dossier raw-read disclosure delivery version effective, Polaris has 41 requirements and 997 scenarios.
+
+[Dossier invariants and failure strings amendment 2.115](openspec/changes/dossier-invariants-and-failures) is agent-adopted in A-433.
+Syzygy derives two additional pure lexical operating-envelope harvests per unit (`assertion-call` v1 and `failure-string` v1 across nine supported
+languages plus the explicit C/C++ `*assert*` project-macro rule and error-code enums), independently reachable via
+`@syzygy/polaris-dossier/invariants-and-failures`, with SEC-5 fail-closed screening (secret paths left out unnamed before branching on language,
+whole-body and per-row value/secret checks), explicit `unsupportedLanguages` Unknowns (`no-language-call-list`), and three-state VIS-2 `harvestStatus`.
+On v31+ operator-agent renders (`v31`, `v32`), `renderRun` renders `#invariants-and-failures` inside `reference/cliffs.html` (with `#basis-envelope-units`
+outside `<details>`, zero `<script>`, no new standalone page) and publishes `invariantsAndFailures` in `machine.json`; pre-v31 renders and provider mode are unchanged.
+With the dossier invariants and failure strings version effective, Polaris has 41 requirements and 1001 scenarios.
+
+[Dossier configuration keys and defaults amendment 2.116](openspec/changes/dossier-doc-config-defaults) is agent-adopted in A-434.
+Syzygy extends `docsAndCode` (v2.48) with bidirectional configuration-key and stated-default reconciliation (`doc-default` v1,
+`packages/polaris-dossier/src/doc-config-recognize.ts` and `doc-config.ts`, independently reachable per A-384) against the
+`limit-default` v1 harvest using already-read Markdown bodies with zero extra blob reads, classifying rows into `disagrees`
+(Observed, ordered first with both verified document and code lines), `agrees` (Observed), `document-only` (Observed when
+`codeComplete`), `code-only` (Observed when `docsComplete` and absent from `mentionedKeys`), and `unknown` (VIS-2) under
+unchanged SEC-5 fail-closed screening. `renderRun` renders all five classes and Unknown on `reference/docs-and-code.html`
+with dual basis notes outside `<details>`, `<h2>Disagrees</h2>` first with both HTML-escaped lines, zero `<script>`, and
+`configurationDefaults` in `machine.json` unhideable by the author; provider mode is unchanged.
+With the dossier configuration keys and defaults version effective, Polaris has 41 requirements and 1005 scenarios.
+
+[Dossier changed-block fidelity packets amendment 2.117](openspec/changes/dossier-changed-block-fidelity) is agent-adopted in A-437.
+After round 1 (which remains a byte-identical `polaris-dossier-fidelity-packet/1` full packet), Syzygy builds changed-blocks fidelity packets (`polaris-dossier-fidelity-packet/2`, `packages/polaris-dossier/src/fidelity-delta.ts`, `review-packet.ts`, `review-verdict.ts`, `review.ts`, `session-handover.ts`, `cli.ts`, `render.ts`) carrying only new, changed, or previously open-finding claim blocks, open or covering-block-changed inventory entries, re-screened previous open findings, and slimmed cited spans, while unchanged previously supported rows carry forward by canonical content digest (`polaris-dossier-local-fidelity-verdict-v3`) verified fail-closed (`invalid-carried-row`) against frozen prior disk artifacts. Every third fidelity round (`round % 3 === 0`) and explicit `--full-packet` force a full re-review, third-round full reviews record and disclose a drift figure on `review.html` alongside carried-row disclosures, tampered base inputs fail closed (`prior-verdict-unavailable`), and R5 S1 unchanged-packet stop, SEC-5 verdict screening, round 1 packet bytes, and provider mode are unchanged.
+With the dossier changed-block fidelity packets version effective, Polaris has 41 requirements and 1010 scenarios.
+
+[Dossier CLI commands and planted drift amendment 2.118](openspec/changes/dossier-doc-commands-and-drift) is agent-adopted in A-438.
+Syzygy completes R24 (`syzygy-5dhm.107`, slice 3 `syzygy-5dhm.121`) with bidirectional CLI command and flag reconciliation (`doc-command-flag` v1, `DOC_COMMAND_FLAG` outside `DERIVE_RULES`, `packages/polaris-dossier/src/doc-commands-recognize.ts` and `doc-commands.ts`, independently reachable per A-384) over admitted Markdown docs (`recognizeCodeContexts`) and JS/TS, Python, Go and Rust source files under SEC-5 fail-closed screening and VIS-2 completeness (`codeComplete` requires zero unread, secret, filtered or unsupported-language code files), rendering all six classes with basis `#basis-docs-and-code-commands` on `reference/docs-and-code.html` and `machine.json`; non-suppressible disagreement callouts (`pole-disagreements` v1, `dossier-pole-disagreements.ts`, `dossier-site.ts`) on covering Pole pages (zero markup/CSS when 0 match); and additive synthetic fixture `PLANTED_DRIFT_FIXTURE` (10 planted drift rows + 6 controls) + pure R1 scorer (`benchmark-planted-drift.ts`, `polaris-benchmark-planted-drift/1`) finding 10/10 planted rows with 0 false positives and per-class precision standing without touching any of the 5 frozen protocol manifests or `synthetic-shapes.testkit.ts`; provider mode is unchanged.
+With the dossier CLI commands and planted drift version effective, Polaris has 41 requirements and 1014 scenarios.
+
+[Dossier fast mode amendment 2.119](openspec/changes/dossier-fast-mode) is agent-adopted in A-439.
+Syzygy completes R5 slice 4 (`syzygy-5dhm.34`) with an explicit `--fast` mode (`syzygy dossier init --fast`, `syzygy polaris --fast`, refused with `--attach`/`--stop`/`--resume`) under unchanged admission, consent, revision-pin, declared-source policy, D11 raw-read disclosure and SEC-5 screening gates, recording immutable `fast: true` in `run.json` and `brief.json` (`reverifyPinnedRevision` refusing mismatch as `declared-changed`), running only authoring, deterministic layers, `check` and `render` in `fastLoopTick`, refusing all inventory, review, waiting-session, resume and `close` promotion paths fail-closed (`stage: "fast-mode"`, including `hasFastRenderedSite` over `site/<n>/machine.json`), emitting the exact accessible banner `Draft, not reviewed: no independent inventory, no fidelity or design review` with token-only CSS on 100% of rendered `.html` pages (verified post-render by `renderRun`) with zero `<script>`, and reporting nothing reviewed in every tally and `machine.json`; standard non-fast runs and provider mode are unchanged.
+With the dossier fast mode version effective, Polaris has 41 requirements and 1019 scenarios.
+
+[Dossier rationale scout amendment 2.120](openspec/changes/dossier-rationale-scout) is agent-adopted in A-440.
+Syzygy completes move R9 (`syzygy-5dhm.9`, slice 5 `syzygy-5dhm.49`) with an independent rationale scout session role (`role: "scout"` on `session-prompt` and `launch-form`, plus `scout-brief` and `scout-check`, `packages/polaris-dossier/src/rationale-scout.ts`) emitting a literal, deterministic, author-bounded packet (`scout-packet.json`, `polaris-dossier-rationale-scout-packet/1`) over Syzygy's five screened derived tables with counts-only `withheldCounts`, zero denied/secret/unconsented/draft leakage, defense-in-depth SEC-5 screening and SEC-3 non-execution rule only; validating closed candidates (`polaris-dossier-rationale-scout-v1`) fail-closed under `RUN_TREE_BOUNDS.scout` (`followLink: false`), unchanged SEC-5 screening over every string and key at any depth (`WITHHELD_SCOUT_BYTES` on match) and full citation/derived-row/quotation verification refusing every uncited, excluded, secret-flagged or out-of-range candidate; gating `scoutOfRecord` on recorded `launch-form`, intact frozen bytes and non-fast run checks (`run.json` and `brief.json`); surfacing `rationaleScoutInput` (`polaris-dossier-rationale-scout-author-input/1`, quoted-data notice) on the author's `check` report only; and refusing fast-mode runs (`stage: "fast-mode"`); standard non-scout runs and provider mode are unchanged.
+With the dossier rationale scout version effective, Polaris has 41 requirements and 1024 scenarios.
 
 
 **Implementation is in progress.**
