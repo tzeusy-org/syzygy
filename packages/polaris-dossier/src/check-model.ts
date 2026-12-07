@@ -27,6 +27,7 @@ import type { GlossaryAdvice } from './glossary-terms.js';
 import type { TermOrderAdvice } from './term-order.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
+import type { QuestionKindCoverageReport } from './question-kind-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
 import type { TopUnitAdvice } from './top-unit-coverage.js';
 import type { WalkCoverage } from './walk-coverage.js';
@@ -303,6 +304,9 @@ export interface CheckReportMembers {
   readonly questionKindAdvice?: QuestionKindAdvice;
   /** The top units no reading content cites (`top-unit-coverage.ts`, version 2.84): advice, never in the check record. */
   readonly topUnitAdvice?: TopUnitAdvice;
+  /** The kinds of newcomer question no place of the reading content answers per major unit, decided from the schema's kinds of place
+   * (`question-kind-coverage.ts`, version 2.110, syzygy-5dhm.132); on the report, never the record, and never a finding. */
+  readonly questionKindCoverageAdvice?: QuestionKindCoverageReport;
   /** The advice for a supported draft with an available structure and no selected code example. */
   readonly sourceExampleAdvice?: SourceExampleAdvice;
   /** A v14 draft's figure advice (`figure-plan.ts`, version 2.33): on the report alone, never a record, and never a finding; absent for any

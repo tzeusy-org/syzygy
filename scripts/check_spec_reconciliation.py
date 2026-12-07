@@ -4700,18 +4700,18 @@ PANEL_CAL_REPLACES = (POLARIS_ID + "034",)
 PANEL_CAL_SUBJECTS = {PANEL_CAL_SPEC: "d017eb6a0f4ac04f54b1226dc793a7e4333e77a4306bfee081d1cf3b51211572"}
 
 
-R9_STRIPS_CHANGE = "dossier-r9-pole-strips-rationale-cards"
-R9_STRIPS_HOME = f"{CHANGES}/{R9_STRIPS_CHANGE}"
-R9_STRIPS_SPEC = f"{R9_STRIPS_HOME}/proposed/polaris-generation/spec.md"
-R9_STRIPS_UNION = f"{R9_STRIPS_HOME}/GOVERNING-DEPENDENCIES.json"
-R9_STRIPS_TAG = "polaris-dossier-r9-pole-strips-v2.110"
-R9_STRIPS_VERSION = "2.110"
-R9_STRIPS_STATUS_PREFIX = f"[Dossier R9 Pole strips and rationale cards amendment {R9_STRIPS_VERSION}]({R9_STRIPS_HOME})"
-R9_STRIPS_INDEX_PREFIX = f"| [`{R9_STRIPS_CHANGE}`]("
-R9_STRIPS_COUNT_SCOPE = "With the dossier R9 Pole strips and rationale cards version"
-R9_STRIPS_COUNT_PREFIX = f"{R9_STRIPS_COUNT_SCOPE} effective, Polaris has "
-R9_STRIPS_REPLACES = (POLARIS_ID + "034",)
-R9_STRIPS_SUBJECTS = {R9_STRIPS_SPEC: "817ff882be44f84c78e1769f704054dcf6ece69f1e8000ecca45f620937e9db5"}
+QKCOV_CHANGE = "dossier-question-kind-coverage"
+QKCOV_HOME = f"{CHANGES}/{QKCOV_CHANGE}"
+QKCOV_SPEC = f"{QKCOV_HOME}/proposed/polaris-generation/spec.md"
+QKCOV_UNION = f"{QKCOV_HOME}/GOVERNING-DEPENDENCIES.json"
+QKCOV_TAG = "polaris-dossier-question-kind-coverage-v2.110"
+QKCOV_VERSION = "2.110"
+QKCOV_STATUS_PREFIX = f"[Dossier question-kind coverage amendment {QKCOV_VERSION}]({QKCOV_HOME})"
+QKCOV_INDEX_PREFIX = f"| [`{QKCOV_CHANGE}`]("
+QKCOV_COUNT_SCOPE = "With the dossier question-kind coverage version"
+QKCOV_COUNT_PREFIX = f"{QKCOV_COUNT_SCOPE} effective, Polaris has "
+QKCOV_REPLACES = (POLARIS_ID + "034",)
+QKCOV_SUBJECTS = {QKCOV_SPEC: "e871cf2433dd4a1df21dec1299ec9cb64bbbb0bfcb342470fdd1e55cebd49482"}
 
 
 def is_vbase_screening_row(row):
@@ -7770,51 +7770,51 @@ def panel_cal_delta(root, findings):
     return added
 
 
-def is_r9_strips_row(line):
-    return _is_reviewed_version_row(line, R9_STRIPS_TAG, R9_STRIPS_SUBJECTS)
+def is_qkcov_row(line):
+    return _is_reviewed_version_row(line, QKCOV_TAG, QKCOV_SUBJECTS)
 
 
-def r9_strips_rows(root):
+def qkcov_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_r9_strips_row(line)]
+            for line in adoption_table_rows(root) if is_qkcov_row(line)]
 
 
-def r9_strips_disposition(root, rows):
+def qkcov_disposition(root, rows):
     if len(rows) == 1 and len(rows[0]) == 7:
         identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), R9_STRIPS_TAG,
-                                    R9_STRIPS_SUBJECTS, plain_revert=True)
+        return recorded_disposition(root, identity, commit.strip("`"), QKCOV_TAG,
+                                    QKCOV_SUBJECTS, plain_revert=True)
     return None
 
 
-def r9_strips_binding(root):
-    """Select the reviewed R9 Pole strips and rationale cards version after panel calibration."""
+def qkcov_binding(root):
+    """Select the reviewed question-kind coverage after the dossier panel calibration."""
     return _reviewed_version_binding(
-        root, r9_strips_rows(root), r9_strips_disposition,
-        version_tag=R9_STRIPS_TAG, subjects_map=R9_STRIPS_SUBJECTS, spec=R9_STRIPS_SPEC,
+        root, qkcov_rows(root), qkcov_disposition,
+        version_tag=QKCOV_TAG, subjects_map=QKCOV_SUBJECTS, spec=QKCOV_SPEC,
         predecessor=panel_cal_binding, predecessor_label="v2.109 dossier panel calibration",
-        version=f"v{R9_STRIPS_VERSION}", label="dossier R9 Pole strips and rationale cards",
+        version=f"v{QKCOV_VERSION}", label="dossier question-kind coverage",
     )
 
 
-def r9_strips_delta(root, findings):
+def qkcov_delta(root, findings):
     """Count new scenarios against the exact v2.109 REQ-034 member."""
     baseline = read_text(root, PANEL_CAL_SPEC) or ""
     current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
                for row in _polaris_blocks_manual(baseline)
                if row["section"] == "MODIFIED" and len(row["ids"]) == 1
-               and row["ids"][0] in R9_STRIPS_REPLACES}
+               and row["ids"][0] in QKCOV_REPLACES}
     separate = {ids[0]: {"name": name, "scenarios": scenarios}
                 for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
-                if section == "MODIFIED" and len(ids) == 1 and ids[0] in R9_STRIPS_REPLACES}
-    if set(current) != set(R9_STRIPS_REPLACES) or current != separate:
-        findings.append("POLARIS dossier R9 Pole strips and rationale cards: exact predecessor member is unavailable")
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in QKCOV_REPLACES}
+    if set(current) != set(QKCOV_REPLACES) or current != separate:
+        findings.append("POLARIS dossier question-kind coverage: exact predecessor member is unavailable")
         return 0
-    successor = read_text(root, R9_STRIPS_SPEC) or ""
-    by_id, problems_a = compose_figure_by_id(current, successor, R9_STRIPS_REPLACES)
-    by_name, problems_b = compose_figure_by_name(current, successor, R9_STRIPS_REPLACES)
+    successor = read_text(root, QKCOV_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, QKCOV_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, QKCOV_REPLACES)
     if problems_a or problems_b or by_id != by_name:
-        findings.append("POLARIS dossier R9 Pole strips and rationale cards: replacement methods disagree")
+        findings.append("POLARIS dossier question-kind coverage: replacement methods disagree")
         return 0
     added = 0
     for ident, predecessor in current.items():
@@ -7822,7 +7822,7 @@ def r9_strips_delta(root, findings):
         final = by_id[ident]["scenarios"]
         earlier_titles = set(earlier)
         if [title for title in final if title in earlier_titles] != earlier:
-            findings.append(f"POLARIS dossier R9 Pole strips and rationale cards: {ident} inherited scenarios changed or reordered")
+            findings.append(f"POLARIS dossier question-kind coverage: {ident} inherited scenarios changed or reordered")
             return 0
         added += len(final) - len(earlier)
     return added
@@ -9302,14 +9302,14 @@ def check_outcomes(root, report):
         subjects_seen += len(PANEL_CAL_SUBJECTS)
     r1 += panel_cal_records
     r2 += panel_cal_subjects
-    r9_strips_spec, r9_strips_records, r9_strips_subjects = r9_strips_binding(root)
-    if r9_strips_disposition(root, r9_strips_rows(root)):
+    qkcov_spec, qkcov_records, qkcov_subjects = qkcov_binding(root)
+    if qkcov_disposition(root, qkcov_rows(root)):
         records += 2
-    elif r9_strips_spec is not None or r9_strips_records or r9_strips_subjects:
+    elif qkcov_spec is not None or qkcov_records or qkcov_subjects:
         records += 1
-        subjects_seen += len(R9_STRIPS_SUBJECTS)
-    r1 += r9_strips_records
-    r2 += r9_strips_subjects
+        subjects_seen += len(QKCOV_SUBJECTS)
+    r1 += qkcov_records
+    r2 += qkcov_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11487,11 +11487,11 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, panel_cal_spec, PANEL_CAL_REPLACES)
             pa += extra_a
             pb += extra_b
-        r9_strips_spec, r9_strips_records, r9_strips_subjects = r9_strips_binding(root)
-        findings += r9_strips_records + r9_strips_subjects
-        if r9_strips_spec is not None:
-            a, extra_a = compose_figure_by_id(a, r9_strips_spec, R9_STRIPS_REPLACES)
-            b, extra_b = compose_figure_by_name(b, r9_strips_spec, R9_STRIPS_REPLACES)
+        qkcov_spec, qkcov_records, qkcov_subjects = qkcov_binding(root)
+        findings += qkcov_records + qkcov_subjects
+        if qkcov_spec is not None:
+            a, extra_a = compose_figure_by_id(a, qkcov_spec, QKCOV_REPLACES)
+            b, extra_b = compose_figure_by_name(b, qkcov_spec, QKCOV_REPLACES)
             pa += extra_a
             pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
@@ -12063,12 +12063,12 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier panel calibration: selected census projections disagree")
         selected_population = by_id
-    r9_strips_spec, _records, _subjects = r9_strips_binding(root)
-    if r9_strips_spec is not None:
-        by_id, errors_a = compose_figure_by_id(selected_population, r9_strips_spec, R9_STRIPS_REPLACES)
-        by_name, errors_b = compose_figure_by_name(selected_population, r9_strips_spec, R9_STRIPS_REPLACES)
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    if qkcov_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, qkcov_spec, QKCOV_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, qkcov_spec, QKCOV_REPLACES)
         if errors_a or errors_b or by_id != by_name:
-            findings.append("POLARIS dossier R9 Pole strips and rationale cards: selected census projections disagree")
+            findings.append("POLARIS dossier question-kind coverage: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -12611,8 +12611,8 @@ def polaris_expected(root, findings):
         n_scen += shpv_delta(root, findings)
     if panel_cal_binding(root)[0] is not None:
         n_scen += panel_cal_delta(root, findings)
-    if r9_strips_binding(root)[0] is not None:
-        n_scen += r9_strips_delta(root, findings)
+    if qkcov_binding(root)[0] is not None:
+        n_scen += qkcov_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -13063,9 +13063,9 @@ def check_generated(root, pop, report):
     panel_cal_spec, _records, _subjects = panel_cal_binding(root)
     if panel_cal_spec is not None:
         files += tracked(root, PANEL_CAL_HOME)
-    r9_strips_spec, _records, _subjects = r9_strips_binding(root)
-    if r9_strips_spec is not None:
-        files += tracked(root, R9_STRIPS_HOME)
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    if qkcov_spec is not None:
+        files += tracked(root, QKCOV_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -13198,7 +13198,7 @@ def check_generated(root, pop, report):
                         (prose_spec, PROSE_UNION),
                         (scorecard_spec, SCORECARD_UNION), (shpv_spec, SHPV_UNION),
                         (panel_cal_spec, PANEL_CAL_UNION),
-                        (r9_strips_spec, R9_STRIPS_UNION)):
+                        (qkcov_spec, QKCOV_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -14952,24 +14952,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in panel_cal_fields) or any(
                 "Agent adoption" in line for line in panel_cal_index_rows):
             findings.append("The dossier panel calibration is described as adopted while it is not in force")
-    r9_strips_spec, _records, _subjects = r9_strips_binding(root)
-    r9_strips_fields = scoped_route_lines(status, (R9_STRIPS_STATUS_PREFIX,))
-    r9_strips_index_rows = rows.get(R9_STRIPS_CHANGE, [])
-    if r9_strips_spec is not None:
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    qkcov_fields = scoped_route_lines(status, (QKCOV_STATUS_PREFIX,))
+    qkcov_index_rows = rows.get(QKCOV_CHANGE, [])
+    if qkcov_spec is not None:
         examined += 2
-        identity = r9_strips_rows(root)[0][0]
+        identity = qkcov_rows(root)[0][0]
         ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
-        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{R9_STRIPS_TAG}`. |"
-        if len(r9_strips_index_rows) != 1 or adoption_cell not in r9_strips_index_rows[0]:
-            findings.append(f"`{OPENSPEC_README}` does not route the dossier R9 Pole strips and rationale cards to its adoption and tag")
-        if AGENT_ADOPTIONS not in status or r9_strips_fields != [
-                f"{R9_STRIPS_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route the dossier R9 Pole strips and rationale cards to {identity}")
-    elif R9_STRIPS_CHANGE in changes:
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{QKCOV_TAG}`. |"
+        if len(qkcov_index_rows) != 1 or adoption_cell not in qkcov_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier question-kind coverage to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or qkcov_fields != [
+                f"{QKCOV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier question-kind coverage to {identity}")
+    elif QKCOV_CHANGE in changes:
         examined += 2
-        if any("is agent-adopted" in line for line in r9_strips_fields) or any(
-                "Agent adoption" in line for line in r9_strips_index_rows):
-            findings.append("The dossier R9 Pole strips and rationale cards is described as adopted while it is not in force")
+        if any("is agent-adopted" in line for line in qkcov_fields) or any(
+                "Agent adoption" in line for line in qkcov_index_rows):
+            findings.append("The dossier question-kind coverage is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -15165,13 +15165,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
-        if r9_strips_spec is not None:
-            if scoped_route_lines(status, (R9_STRIPS_COUNT_SCOPE,)) != [
-                    f"{R9_STRIPS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact dossier R9 Pole strips and rationale cards census")
-            want = (want[0], str(int(want[1]) - r9_strips_delta(root, findings)))
-        elif scoped_route_lines(status, (R9_STRIPS_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a dossier R9 Pole strips and rationale cards census while it is not in force")
+        if qkcov_spec is not None:
+            if scoped_route_lines(status, (QKCOV_COUNT_SCOPE,)) != [
+                    f"{QKCOV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier question-kind coverage census")
+            want = (want[0], str(int(want[1]) - qkcov_delta(root, findings)))
+        elif scoped_route_lines(status, (QKCOV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier question-kind coverage census while it is not in force")
         if panel_cal_spec is not None:
             if scoped_route_lines(status, (PANEL_CAL_COUNT_SCOPE,)) != [
                     f"{PANEL_CAL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -16173,8 +16173,8 @@ def check_row_pins(root, report):
         if PANEL_CAL_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, PANEL_CAL_TAG, "dossier panel calibration"):
                 findings.append(failure)
-        if R9_STRIPS_SPEC in subjects:
-            if failure := reviewed_tag_pin_failure(root, oid, R9_STRIPS_TAG, "dossier R9 Pole strips and rationale cards"):
+        if QKCOV_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, QKCOV_TAG, "dossier question-kind coverage"):
                 findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
@@ -16354,7 +16354,7 @@ def inputs(root):
               PROSE_UNION, *PROSE_SUBJECTS,
               SCORECARD_UNION, *SCORECARD_SUBJECTS, SHPV_UNION, *SHPV_SUBJECTS,
               PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS,
-              R9_STRIPS_UNION, *R9_STRIPS_SUBJECTS}
+              QKCOV_UNION, *QKCOV_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -24802,14 +24802,14 @@ def panel_cal_cases(tmp, witnesses, failures):
     )
 
 
-def r9_strips_cases(tmp, witnesses, failures):
+def qkcov_cases(tmp, witnesses, failures):
     complete_member_cases(
-        tmp, witnesses, failures, name="dossier-r9-pole-strips-rationale-cards", member=R9_STRIPS_SPEC,
-        tag=R9_STRIPS_TAG, is_row=is_r9_strips_row, binding=r9_strips_binding,
-        count_delta=r9_strips_delta, disposition=r9_strips_disposition,
+        tmp, witnesses, failures, name="dossier-question-kind-coverage", member=QKCOV_SPEC,
+        tag=QKCOV_TAG, is_row=is_qkcov_row, binding=qkcov_binding,
+        count_delta=qkcov_delta, disposition=qkcov_disposition,
         prior_version="v2.109", is_prior_row=is_panel_cal_row, prior_binding=panel_cal_binding,
-        added=3, old="capped at 8 items per Pole with any remaining count disclosed.",
-        new="capped at 9 items per Pole with any remaining count disclosed.", member_count=1,
+        added=4, old="never six gaps and never a count of zero",
+        new="six gaps or a count of zero", member_count=1,
     )
 
 
@@ -26319,7 +26319,7 @@ def project_source_example_history(root):
                               and not is_scorecard_row(line.rstrip("\n"))
                               and not is_shpv_row(line.rstrip("\n"))
                               and not is_panel_cal_row(line.rstrip("\n"))
-                              and not is_r9_strips_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_qkcov_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -26354,7 +26354,7 @@ def project_source_example_history(root):
                 PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE,
                 SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE, SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE,
                 PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE,
-                R9_STRIPS_STATUS_PREFIX, R9_STRIPS_COUNT_SCOPE)
+                QKCOV_STATUS_PREFIX, QKCOV_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -26371,7 +26371,8 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX,
+                                                       QKCOV_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -27053,7 +27054,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: scorecard_cases(tmp, w, f),
         lambda w, f: shpv_cases(tmp, w, f),
         lambda w, f: panel_cal_cases(tmp, w, f),
-        lambda w, f: r9_strips_cases(tmp, w, f),
+        lambda w, f: qkcov_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

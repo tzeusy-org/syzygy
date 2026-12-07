@@ -25,6 +25,7 @@ import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAd
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
 import { deriveStructure, deriveTreeFacts, premiseHeldPaths, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
+import { questionKindCoverage, questionKindCoverageReport } from './question-kind-coverage.js';
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
 import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
@@ -658,6 +659,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
   // derived: the tree's units, its import facts and its test names.
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
+  // The kinds of newcomer question no place of the reading content answers per major unit (version 2.110, syzygy-5dhm.132), decided from
+  // the schema's kinds of place alone, read from the draft before its page types are set aside: a report member, never a finding.
+  const kindCoverage = plan.command === 'check' && parseFault === null ? questionKindCoverageReport(questionKindCoverage(paged, figureDoc, treeFacts)) : undefined;
   // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
   const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
   // Rule `term-order` version 1 (version 2.78): advice for every draft that parses, read from the draft before its `introducedIn` members
@@ -720,6 +724,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),
     ...(kinds === undefined ? {} : { questionKindAdvice: kinds }),
     ...(topUnits === undefined ? {} : { topUnitAdvice: topUnits }),
+    ...(kindCoverage === undefined ? {} : { questionKindCoverageAdvice: kindCoverage }),
     ...(sourceExample === undefined ? {} : { sourceExampleAdvice: sourceExample }),
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),

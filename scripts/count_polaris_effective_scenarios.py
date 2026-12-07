@@ -1627,23 +1627,23 @@ def dossier_panel_cal_amendment(root: Path) -> str | None:
     return text
 
 
-def dossier_r9_strips_amendment(root: Path) -> str | None:
-    """Verified dossier R9 Pole strips and rationale cards text, pending or retired, or a counting refusal."""
+def dossier_qkcov_amendment(root: Path) -> str | None:
+    """Verified dossier question-kind coverage text, pending or retired, or a counting refusal."""
     import check_spec_reconciliation as adoption
 
-    text, records, subjects = adoption.r9_strips_binding(root)
-    label = "dossier R9 Pole strips and rationale cards adoption findings:"
+    text, records, subjects = adoption.qkcov_binding(root)
+    label = "dossier question-kind coverage adoption findings:"
     if records or subjects:
         raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
     if text is not None:
-        identity, _date, pin, *_remaining = adoption.r9_strips_rows(root)[0]
-        path = adoption.R9_STRIPS_SPEC
+        identity, _date, pin, *_remaining = adoption.qkcov_rows(root)[0]
+        path = adoption.QKCOV_SPEC
         commit = pin.strip("`")
         state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
-        if state != "blob" or digest != adoption.R9_STRIPS_SUBJECTS[path]:
+        if state != "blob" or digest != adoption.QKCOV_SUBJECTS[path]:
             problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
             raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
-        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.R9_STRIPS_TAG, "dossier R9 Pole strips and rationale cards"):
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.QKCOV_TAG, "dossier question-kind coverage"):
             raise ScenarioCountError(f"{label}\n{failure}")
     return text
 
@@ -1792,7 +1792,7 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.SCORECARD_SPEC, dossier_scorecard_amendment(root)),
                         (adoption.SHPV_SPEC, shape_vocabulary_amendment(root)),
                         (adoption.PANEL_CAL_SPEC, dossier_panel_cal_amendment(root)),
-                        (adoption.R9_STRIPS_SPEC, dossier_r9_strips_amendment(root))):
+                        (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1929,7 +1929,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_scorecard_amendment(root)
     shape_vocabulary_amendment(root)
     dossier_panel_cal_amendment(root)
-    dossier_r9_strips_amendment(root)
+    dossier_qkcov_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1958,7 +1958,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.SCORECARD_SUBJECTS,
         *adoption.SHPV_SUBJECTS,
         *adoption.PANEL_CAL_SUBJECTS,
-        *adoption.R9_STRIPS_SUBJECTS,
+        *adoption.QKCOV_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -2061,8 +2061,31 @@ def _read_shpv_status(root: Path, *, screening_state: str,
     return figure
 
 
+def read_status_assertion(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.QKCOV_COUNT_SCOPE,))
+    if dossier_qkcov_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier question-kind coverage count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.QKCOV_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.qkcov_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier question-kind coverage count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier question-kind coverage count differs from its source members")
+    return figure
+
+
 def _read_panel_cal_status(root: Path, *, screening_state: str,
-                           source_example_state: str) -> tuple[int, int]:
+                            source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_shpv_status(root, screening_state=screening_state, source_example_state=source_example_state)
@@ -2081,29 +2104,6 @@ def _read_panel_cal_status(root: Path, *, screening_state: str,
     figure = int(match[1]), int(match[2])
     if findings or figure != (before[0], before[1] + delta):
         raise ScenarioCountError(f"{path} dossier panel calibration count differs from its source members")
-    return figure
-
-
-def read_status_assertion(root: Path, *, screening_state: str,
-                          source_example_state: str) -> tuple[int, int]:
-    import check_spec_reconciliation as adoption
-
-    before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)
-    path = root / STATUS_PAGE_REL
-    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.R9_STRIPS_COUNT_SCOPE,))
-    if dossier_r9_strips_amendment(root) is None:
-        if lines:
-            raise ScenarioCountError(f"{path} declares a dossier R9 Pole strips and rationale cards count while it is not in force")
-        return before
-    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.R9_STRIPS_COUNT_PREFIX))
-             if len(lines) == 1 else None)
-    findings = []
-    delta = adoption.r9_strips_delta(root, findings)
-    if match is None:
-        raise ScenarioCountError(f"{path} needs one complete dossier R9 Pole strips and rationale cards count")
-    figure = int(match[1]), int(match[2])
-    if findings or figure != (before[0], before[1] + delta):
-        raise ScenarioCountError(f"{path} dossier R9 Pole strips and rationale cards count differs from its source members")
     return figure
 
 
@@ -3724,7 +3724,7 @@ AMENDMENT_LABELS = (
     ("dossier_scorecard", "scorecard", "dossier benchmark scorecard"),
     ("shape_vocabulary", "shpv", "shape vocabulary"),
     ("dossier_panel_cal", "panel_cal", "dossier panel calibration"),
-    ("dossier_r9_strips", "r9_strips", "dossier R9 Pole strips and rationale cards"),
+    ("dossier_qkcov", "qkcov", "dossier question-kind coverage"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

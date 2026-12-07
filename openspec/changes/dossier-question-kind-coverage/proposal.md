@@ -1,0 +1,5 @@
+# Question-kind coverage per major unit
+
+The comprehension pilot of syzygy-5dhm.132 found the newest dossier answered 4 percent of the where-to-change questions and 29 percent of the structure ones, while check said nothing about either. Check should report, for each major unit of the repository, which of the six kinds of newcomer question (purpose, structure, mechanism, rationale, change, limits) some place of the dossier answers, decided from the schema's own kinds of place rather than the author's declarations, and name each kind no place answers as a coverage gap.
+
+Amend `REQ-polaris-generation-034` (version 2.110, over dossier panel calibration version 2.109) with rule `question-kind-coverage` version 1: a report-only check member `questionKindCoverageAdvice` and the review page group `review-question-kinds` after the top-unit coverage. It fails no check. Draft schema v30, brief v38 and the provider mode golden stay unchanged. The bead's part (1), the comprehension regression, is measured by benchmark protocol version 4 (syzygy-5dhm.144) and is not built here.
