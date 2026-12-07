@@ -137,6 +137,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/session-view.test.ts',
   'packages/polaris-dossier/src/start-gates.test.ts',
   'packages/polaris-dossier/src/state-figures.test.ts',
+  'packages/polaris-dossier/src/stored-run-replays-flow.test.ts',
   'packages/polaris-dossier/src/system-model.test.ts',
   'packages/polaris-dossier/src/term-order-check.test.ts',
   'packages/polaris-dossier/src/unchanged-packet-flow.test.ts',

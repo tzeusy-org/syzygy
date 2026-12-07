@@ -488,7 +488,7 @@ async function prepareFidelitySubject(
 }
 
 /** Filter the full span list down to only spans referenced by `reviewBlocks` or `openInventoryEntries`, renumbered sequentially. */
-function filterSpansForDelta(
+export function filterSpansForDelta(
   allSpans: readonly PacketSpan[],
   reviewBlocks: readonly ClaimBlockRecord[],
   openEntries: readonly InventoryEntryRecord[],
@@ -506,7 +506,7 @@ function filterSpansForDelta(
 }
 
 /** Extra criteria sentence for rounds after round 1 (changed-blocks or forced/requested full re-review). */
-function scopeCriterion(scope: FidelityReviewScope): string | null {
+export function scopeCriterion(scope: FidelityReviewScope): string | null {
   if (scope.mode === 'changed-blocks') {
     const base = scope.baseVerdict!;
     return `Changed-blocks fidelity round (round ${scope.round}, based on fidelity verdict ${base.number} from round ${base.round}): freshly review every claim block in \`reviewScope.reviewBlocks\`, every inventory entry in \`reviewScope.openInventoryEntries\`, and every previous finding in \`reviewScope.previousOpenFindings\`. For unchanged blocks in \`reviewScope.carriedBlocks\` and unchanged entries in \`reviewScope.carriedInventoryEntries\`, carry their prior supported/resolved verdict forward with their exact \`carried\` provenance (\`fromRound\`, \`fromVerdictNumber\`, \`contentSha256\`) and prior outcome; never mark any block in \`reviewBlocks\` or entry in \`openInventoryEntries\` as carried.`;
@@ -624,6 +624,115 @@ async function resolveCarriedPillarSupport(input: {
     }
   }
   return out;
+}
+
+export interface FidelityPacketAssemblyInput {
+  readonly runId: string;
+  readonly pinnedRevision: string;
+  readonly reviewScope: FidelityReviewScope;
+  readonly draft: {
+    readonly revision: number;
+    readonly sha256: string;
+    readonly withheldCitationPaths: number;
+    readonly withheldDiagramUnits: number;
+    readonly document: Readonly<Record<string, unknown>>;
+  };
+  readonly inventory: {
+    readonly revision: number;
+    readonly sha256: string;
+    readonly withheldCitationPaths: number;
+    readonly coverage?: Readonly<Record<string, unknown>>;
+    readonly document: Readonly<Record<string, unknown>>;
+  };
+  readonly spans: readonly PacketSpan[];
+  readonly claimBlocks: readonly ClaimBlockRecord[];
+  readonly inventoryEntries: readonly InventoryEntryRecord[];
+  readonly modelClaimIds?: readonly unknown[];
+  readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+  readonly baseCriteria: readonly string[];
+}
+
+/** Assemble the canonical changed-blocks fidelity packet object (`polaris-dossier-fidelity-packet/2`) and its filtered span list. */
+export function assembleFidelityDeltaPacket(input: FidelityPacketAssemblyInput): {
+  readonly packet: Record<string, unknown>;
+  readonly spans: PacketSpan[];
+} {
+  const { runId, pinnedRevision, reviewScope, draft, inventory, spans, claimBlocks, inventoryEntries, modelClaimIds, screeningPolicy, baseCriteria } = input;
+  const extraCriterion = scopeCriterion(reviewScope);
+  const reviewBlockIds = new Set(reviewScope.reviewBlocks.map((b) => b.blockId));
+  const openEntryIds = new Set(reviewScope.openInventoryEntries.map((e) => e.entryId));
+  const deltaSpans = filterSpansForDelta(
+    spans,
+    claimBlocks.filter((b) => reviewBlockIds.has(b.blockId)),
+    inventoryEntries.filter((e) => openEntryIds.has(e.entryId)),
+  );
+  const packet: Record<string, unknown> = {
+    format: FIDELITY_DELTA_PACKET_FORMAT,
+    kind: 'fidelity',
+    runId,
+    pinnedRevision,
+    reviewScope,
+    draft: {
+      revision: draft.revision,
+      sha256: draft.sha256,
+      omitted: ['discovery', 'unchanged-carried-blocks'],
+      ...(draft.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: draft.withheldCitationPaths }),
+      ...(draft.withheldDiagramUnits === 0 ? {} : { withheldDiagramUnits: draft.withheldDiagramUnits }),
+      reviewBlockIds: reviewScope.reviewBlocks.map((b) => b.blockId),
+      carriedBlockIds: reviewScope.carriedBlocks.map((b) => b.blockId),
+      ...(Object.hasOwn(draft.document, 'inventoryOmissions') ? { inventoryOmissions: draft.document['inventoryOmissions'] } : {}),
+    },
+    inventory: {
+      revision: inventory.revision,
+      sha256: inventory.sha256,
+      coverage: inventory.coverage ?? { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
+      ...(inventory.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: inventory.withheldCitationPaths }),
+      openEntryIds: reviewScope.openInventoryEntries.map((e) => e.entryId),
+      carriedEntryIds: reviewScope.carriedInventoryEntries.map((e) => e.entryId),
+    },
+    spans: deltaSpans,
+    ...(modelClaimIds === undefined ? {} : { modelClaims: modelClaimIds }),
+    screeningPolicy,
+    criteria: extraCriterion === null ? baseCriteria : [...baseCriteria, extraCriterion],
+    verdictSchema: verdictSchemaDocument({ pinnedRevision, allowCarried: true }),
+  };
+  return { packet, spans: deltaSpans };
+}
+
+/** Assemble the canonical full fidelity packet object (`polaris-dossier-fidelity-packet/1`), embedding `reviewScope` on rounds after round 1
+ * or corrupted-prior fallback while keeping clean round 1 byte-identical to v1. */
+export function assembleFidelityFullPacket(input: FidelityPacketAssemblyInput): Record<string, unknown> {
+  const { runId, pinnedRevision, reviewScope, draft, inventory, spans, modelClaimIds, screeningPolicy, baseCriteria } = input;
+  const extraCriterion = scopeCriterion(reviewScope);
+  const includeScope = reviewScope.round > 1 || reviewScope.reason === 'prior-verdict-unavailable';
+  return {
+    format: FIDELITY_PACKET_FORMAT,
+    kind: 'fidelity',
+    runId,
+    pinnedRevision,
+    ...(includeScope ? { reviewScope } : {}),
+    draft: {
+      revision: draft.revision,
+      sha256: draft.sha256,
+      omitted: ['discovery'],
+      ...(draft.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: draft.withheldCitationPaths }),
+      ...(draft.withheldDiagramUnits === 0 ? {} : { withheldDiagramUnits: draft.withheldDiagramUnits }),
+      document: draft.document,
+    },
+    inventory: {
+      revision: inventory.revision,
+      sha256: inventory.sha256,
+      // The inventory's coverage account is its session's own content for the reviewer to judge, never a verified read account.
+      coverage: inventory.coverage ?? { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
+      ...(inventory.withheldCitationPaths === 0 ? {} : { withheldCitationPaths: inventory.withheldCitationPaths }),
+      document: inventory.document,
+    },
+    spans,
+    ...(modelClaimIds === undefined ? {} : { modelClaims: modelClaimIds }),
+    screeningPolicy,
+    criteria: includeScope && extraCriterion !== null ? [...baseCriteria, extraCriterion] : baseCriteria,
+    verdictSchema: verdictSchemaDocument({ pinnedRevision }),
+  };
 }
 
 export async function buildFidelityPacket(
@@ -765,46 +874,33 @@ export async function buildFidelityPacket(
 
   const hold = fidelityCoverageHold({ run, draftRevision: draftRev.revision, draft: draftDoc, inventoryRevision: counted.revision, inventory: inventoryDoc }, current.spans, current.isSecretPath);
   const baseCriteria = fidelityCriteriaOf(run, current.draftView);
-  const extraCriterion = scopeCriterion(reviewScope);
+  const assemblyInput: FidelityPacketAssemblyInput = {
+    runId,
+    pinnedRevision: pinned,
+    reviewScope,
+    draft: {
+      revision: draftRev.revision,
+      sha256: sha256(draftRev.bytes),
+      withheldCitationPaths: current.withheldCount.draft,
+      withheldDiagramUnits: current.withheldUnits.size,
+      document: current.packetDraft,
+    },
+    inventory: {
+      revision: counted.revision,
+      sha256: counted.sha256,
+      withheldCitationPaths: current.withheldCount.inventory,
+      document: inventoryDoc,
+    },
+    spans: current.spans,
+    claimBlocks: current.claimBlocks,
+    inventoryEntries: current.inventoryEntries,
+    ...(current.modelForm ? { modelClaimIds: current.modelClaims.map((claim) => claim['id']) } : {}),
+    screeningPolicy: { policyId: screenLoad.screen.policyId, policyVersion: screenLoad.screen.policyVersion, sha256: screenLoad.screen.policySha256 },
+    baseCriteria,
+  };
 
   if (reviewScope.mode === 'changed-blocks') {
-    const reviewBlockIds = new Set(reviewScope.reviewBlocks.map((b) => b.blockId));
-    const openEntryIds = new Set(reviewScope.openInventoryEntries.map((e) => e.entryId));
-    const deltaSpans = filterSpansForDelta(
-      current.spans,
-      current.claimBlocks.filter((b) => reviewBlockIds.has(b.blockId)),
-      current.inventoryEntries.filter((e) => openEntryIds.has(e.entryId)),
-    );
-    const deltaPacket = {
-      format: FIDELITY_DELTA_PACKET_FORMAT,
-      kind: 'fidelity',
-      runId,
-      pinnedRevision: pinned,
-      reviewScope,
-      draft: {
-        revision: draftRev.revision,
-        sha256: sha256(draftRev.bytes),
-        omitted: ['discovery', 'unchanged-carried-blocks'],
-        ...(current.withheldCount.draft === 0 ? {} : { withheldCitationPaths: current.withheldCount.draft }),
-        ...(current.withheldUnits.size === 0 ? {} : { withheldDiagramUnits: current.withheldUnits.size }),
-        reviewBlockIds: reviewScope.reviewBlocks.map((b) => b.blockId),
-        carriedBlockIds: reviewScope.carriedBlocks.map((b) => b.blockId),
-        ...(Object.hasOwn(current.packetDraft, 'inventoryOmissions') ? { inventoryOmissions: current.packetDraft['inventoryOmissions'] } : {}),
-      },
-      inventory: {
-        revision: counted.revision,
-        sha256: counted.sha256,
-        coverage: { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
-        ...(current.withheldCount.inventory === 0 ? {} : { withheldCitationPaths: current.withheldCount.inventory }),
-        openEntryIds: reviewScope.openInventoryEntries.map((e) => e.entryId),
-        carriedEntryIds: reviewScope.carriedInventoryEntries.map((e) => e.entryId),
-      },
-      spans: deltaSpans,
-      ...(current.modelForm ? { modelClaims: current.modelClaims.map((claim) => claim['id']) } : {}),
-      screeningPolicy: { policyId: screenLoad.screen.policyId, policyVersion: screenLoad.screen.policyVersion, sha256: screenLoad.screen.policySha256 },
-      criteria: extraCriterion === null ? baseCriteria : [...baseCriteria, extraCriterion],
-      verdictSchema: verdictSchemaDocument({ pinnedRevision: pinned, allowCarried: true }),
-    };
+    const { packet: deltaPacket, spans: deltaSpans } = assembleFidelityDeltaPacket(assemblyInput);
     const bytes = current.encode(deltaPacket);
     return {
       ok: true, bytes, sha256: sha256(bytes), spans: deltaSpans, allSpans: current.spans,
@@ -823,31 +919,12 @@ export async function buildFidelityPacket(
 
   // Full packet: clean round 1 stays byte-identical to v1 (no extra top-level `reviewScope` field); later forced/requested full rounds
   // and any corrupted-prior fallback (`prior-verdict-unavailable`) embed `reviewScope` so the digest binds explicitly to the reason.
-  const includeScope = round > 1 || reviewScope.reason === 'prior-verdict-unavailable';
-  const packet = {
-    format: FIDELITY_PACKET_FORMAT,
-    kind: 'fidelity',
-    runId,
-    pinnedRevision: pinned,
-    ...(includeScope ? { reviewScope } : {}),
-    draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), omitted: ['discovery'],
-      ...(current.withheldCount.draft === 0 ? {} : { withheldCitationPaths: current.withheldCount.draft }),
-      ...(current.withheldUnits.size === 0 ? {} : { withheldDiagramUnits: current.withheldUnits.size }), document: current.packetDraft },
-    inventory: {
-      revision: counted.revision, sha256: counted.sha256,
-      // The inventory's coverage account is its session's own content for the reviewer to judge, never a verified read account.
-      coverage: { declaredBy: 'the inventory session', label: 'Inferred', basis: INVENTORY_INFERRED.completeness },
-      ...(current.withheldCount.inventory === 0 ? {} : { withheldCitationPaths: current.withheldCount.inventory }),
-      document: inventoryDoc,
-    },
-    spans: current.spans,
-    ...(current.modelForm ? { modelClaims: current.modelClaims.map((claim) => claim['id']) } : {}),
-    screeningPolicy: { policyId: screenLoad.screen.policyId, policyVersion: screenLoad.screen.policyVersion, sha256: screenLoad.screen.policySha256 },
-    criteria: includeScope && extraCriterion !== null ? [...baseCriteria, extraCriterion] : baseCriteria,
-    verdictSchema: verdictSchemaDocument({ pinnedRevision: pinned }),
-  };
+  const packet = assembleFidelityFullPacket(assemblyInput);
   const bytes = current.encode(packet);
-  const formerBytes = current.beforeCountLoss === undefined ? bytes : current.encode({ ...packet, draft: { ...packet.draft, document: current.beforeCountLoss } });
+  const formerBytes = current.beforeCountLoss === undefined ? bytes : current.encode({
+    ...packet,
+    draft: { ...(packet['draft'] as Record<string, unknown>), document: current.beforeCountLoss },
+  });
   return {
     ok: true, bytes, sha256: sha256(bytes), spans: current.spans, allSpans: current.spans,
     draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), doc: draftDoc, sessionId: declaredSessionId(draftDoc) },
