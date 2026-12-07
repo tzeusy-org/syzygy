@@ -171,6 +171,7 @@ authority and no model yet called on the current path.
     It replaces REQ-polaris-generation-046 again (11 to 13 scenarios) and binds the screening-policy successor
     `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json` (44 Stage-2 entries re-admitted on a thirty-repository census);
     its code change (bind 3.0.0 for new runs) is not yet landed, and until it lands runs stay on the policy they bound.
+    *(2026-12-07: stale. New runs bound 3.0.0 before 2.111; from 2.111 (A-428) they bind 5.0.0.)*
     *(2026-11-22: the predecessor figure "430 scenarios" is superseded by that
     amendment; all 39 identities remain.)*
     [Infrastructure recognizers amendment 2.14](openspec/changes/dossier-infrastructure-recognizers) is agent-adopted in A-46.
@@ -815,6 +816,12 @@ content answers, decided from the schema's kinds of place alone, and names each 
 answers as a gap; the review page states it after the top-unit coverage. Report only; Unknown,
 never zero, before schema v24 or with no listed tree; earlier schemas and provider mode keep their bytes.
 With the dossier question-kind coverage version effective, Polaris has 41 requirements and 986 scenarios.
+
+[Dossier decision records amendment 2.111](openspec/changes/dossier-decision-records) is agent-adopted in A-428.
+New runs bind the declared-source policy 5.0.0, under which paths whose names carry decision or decisions
+(MADR and Nygard ADR records) are governance text the decision-record harvester reads, per the owner's
+ruling of 2026-12-07 ("Stop withholding them"); no detector or fail-closed rule changes, and runs keep the policy they bound.
+With the dossier decision records version effective, Polaris has 41 requirements and 988 scenarios.
 
 
 **Implementation is in progress.**

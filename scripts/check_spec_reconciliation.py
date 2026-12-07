@@ -11622,6 +11622,22 @@ def vscreen_predecessor_population(root, current, findings):
     return restored
 
 
+def drec_predecessor_population(root, current, findings):
+    """`current` with REQ-046 restored to the v2.17 raw-read disclosure text, read by both block parsers."""
+    text = read_text(root, RAW_READ_SPEC) or ""
+    restored = dict(current)
+    for ident in DREC_REPLACES:
+        by_regex = [(name, scenarios) for kind, ids, name, scenarios in _polaris_blocks_regex(text)
+                    if kind == "MODIFIED" and tuple(ids) == (ident,)]
+        by_lines = [(block["name"], block["scenarios"]) for block in _polaris_blocks_manual(text)
+                    if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+        if len(by_regex) != 1 or by_regex != by_lines or ident not in current:
+            findings.append(f"POLARIS decision records: cannot restore the v2.17 text of {ident[-3:]} for the screening projection")
+            return None
+        restored[ident] = {"name": by_regex[0][0], "scenarios": by_regex[0][1]}
+    return restored
+
+
 def leanrun_predecessor_population(root, current, findings):
     """`current` with REQ-025 and REQ-047 restored to the v2.1 texts, read by both block parsers."""
     text = read_text(root, URL_SOURCE_SPEC) or ""
@@ -11678,6 +11694,11 @@ def vbase_screening_projects(root, pop, findings):
             return pop, None
     if leanrun_amendment is not None:
         projected_from = leanrun_predecessor_population(root, projected_from, findings)
+        if projected_from is None:
+            return pop, None
+    # Likewise REQ-046 as raw-read disclosure v2.17 wrote it; the v2.111 decision records are applied after.
+    if drec_binding(root)[0] is not None:
+        projected_from = drec_predecessor_population(root, projected_from, findings)
         if projected_from is None:
             return pop, None
     # Likewise REQ-035 as coverage hold v2.28 wrote it; the v2.63 verdict screening is applied after.
