@@ -13,9 +13,11 @@ import {
   BUNDLE_PROVENANCE_PAGE,
   computeContentDigest,
   computeManifestDigest,
+  renderProvenancePage,
   verifyDossierBundle,
   type BundleManifest,
 } from './bundle.js';
+import { FIGURE_ABLATION_HTML_ATTR, FIGURE_ABLATION_MARKER_FILE } from './benchmark-figure-ablation.js';
 import { EXIT, runDossierCli } from './cli.js';
 import {
   draft,
@@ -200,6 +202,31 @@ describe('portable single-directory dossier bundle end-to-end (R13 S3, syzygy-5d
     expect(provHtml).toContain(manifest.provenance.sourcePolicy.sha256);
     expect(provHtml).toContain(`sha256:${manifest.contentDigest}`);
     expect(provHtml).not.toContain(FAST_MODE_BANNER);
+
+    // B2: Re-signed non-fast bundle whose provenance.reviewState is internally consistent but disagrees with dossier/machine.json -> refused
+    const falsifiedReviewDir = path.join(movedRoot, 'falsified-review-state');
+    fs.cpSync(movedDir, falsifiedReviewDir, { recursive: true });
+    const fakeReviewState = {
+      status: 'unreviewed' as const,
+      label: 'Unknown' as const,
+      summary: 'Not reviewed (no fidelity review or rendered-design review counted at render; Unknown)',
+      fidelity: { counts: false, text: 'Fidelity review: none counts, 0 not counted', label: 'Unknown' as const },
+      design: { counts: false, text: 'Rendered-design review: none counts, 0 not counted', label: 'Unknown' as const },
+    };
+    resignManifest(falsifiedReviewDir, (m) => ({
+      ...m,
+      provenance: { ...m.provenance, reviewState: fakeReviewState },
+    }));
+    const forgedM = JSON.parse(fs.readFileSync(path.join(falsifiedReviewDir, BUNDLE_MANIFEST_FILE), 'utf8')) as BundleManifest;
+    const forgedRelSet = new Set(forgedM.files.filter((f) => f.path.startsWith('dossier/')).map((f) => f.path.slice('dossier/'.length)));
+    fs.writeFileSync(
+      path.join(falsifiedReviewDir, BUNDLE_PROVENANCE_PAGE),
+      renderProvenancePage(forgedM.provenance, forgedM.contentDigest, forgedRelSet),
+    );
+    resignManifest(falsifiedReviewDir, (cur) => ({ ...cur, provenance: forgedM.provenance }));
+    const forgedV = verifyDossierBundle(falsifiedReviewDir);
+    expect(forgedV.ok).toBe(false);
+    if (!forgedV.ok) expect(forgedV.reason).toContain('reviewStatus disagrees');
   });
 
   it('carries the fast-draft banner into the provenance first page and 100% of bundled HTML pages and verifies after relocation', async () => {
@@ -396,6 +423,110 @@ describe('portable single-directory dossier bundle end-to-end (R13 S3, syzygy-5d
       }));
       const v = verifyDossierBundle(b);
       expect(v.ok).toBe(false);
+    }
+
+    // 10. B2: Re-signed manifest with unsupported extension (.svg, .xhtml, .htm) under dossier/ -> refused
+    for (const badExt of ['payload.svg', 'payload.xhtml', 'payload.htm']) {
+      const b = copyClean(`t-ext-${badExt}`);
+      fs.writeFileSync(path.join(b, 'dossier', badExt), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+      resignManifest(b);
+      const v = verifyDossierBundle(b);
+      expect(v.ok, `${badExt} must be refused`).toBe(false);
+    }
+
+    // 11. B2: Re-signed manifest missing dossier/index.html -> refused
+    {
+      const b = copyClean('t-no-dossier-index');
+      fs.unlinkSync(path.join(b, 'dossier', 'index.html'));
+      resignManifest(b);
+      const m = JSON.parse(fs.readFileSync(path.join(b, BUNDLE_MANIFEST_FILE), 'utf8')) as BundleManifest;
+      const relSet = new Set(m.files.filter((f) => f.path.startsWith('dossier/')).map((f) => f.path.slice('dossier/'.length)));
+      fs.writeFileSync(path.join(b, BUNDLE_PROVENANCE_PAGE), renderProvenancePage(m.provenance, m.contentDigest, relSet));
+      resignManifest(b);
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('dossier/index.html');
+    }
+
+    // 12. B2: Re-signed manifest containing figure-ablation marker file or no-figures HTML -> refused
+    {
+      const b = copyClean('t-ablation-file');
+      fs.writeFileSync(path.join(b, 'dossier', FIGURE_ABLATION_MARKER_FILE), '{"variant":"no-figures"}\n');
+      resignManifest(b);
+      expect(verifyDossierBundle(b).ok).toBe(false);
+    }
+    {
+      const b = copyClean('t-ablation-html');
+      const p = path.join(b, 'dossier', 'review.html');
+      fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('<main ', `<main ${FIGURE_ABLATION_HTML_ATTR} `));
+      resignManifest(b);
+      const m = JSON.parse(fs.readFileSync(path.join(b, BUNDLE_MANIFEST_FILE), 'utf8')) as BundleManifest;
+      const relSet = new Set(m.files.filter((f) => f.path.startsWith('dossier/')).map((f) => f.path.slice('dossier/'.length)));
+      fs.writeFileSync(path.join(b, BUNDLE_PROVENANCE_PAGE), renderProvenancePage(m.provenance, m.contentDigest, relSet));
+      resignManifest(b);
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('figure-ablation');
+    }
+
+    // 13. B2: Re-signed manifest with falsified provenance.title or wrong machine.json format -> refused
+    {
+      const b = copyClean('t-falsified-title');
+      resignManifest(b, (m) => ({
+        ...m,
+        provenance: { ...m.provenance, title: 'Falsified Title' },
+      }));
+      const m = JSON.parse(fs.readFileSync(path.join(b, BUNDLE_MANIFEST_FILE), 'utf8')) as BundleManifest;
+      const relSet = new Set(m.files.filter((f) => f.path.startsWith('dossier/')).map((f) => f.path.slice('dossier/'.length)));
+      fs.writeFileSync(path.join(b, BUNDLE_PROVENANCE_PAGE), renderProvenancePage(m.provenance, m.contentDigest, relSet));
+      resignManifest(b, (cur) => ({ ...cur, provenance: m.provenance }));
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('title disagrees');
+    }
+    {
+      const b = copyClean('t-bad-machine-format');
+      const mp = path.join(b, 'dossier', 'machine.json');
+      const mo = JSON.parse(fs.readFileSync(mp, 'utf8')) as Record<string, unknown>;
+      mo['format'] = 'wrong-format/1';
+      fs.writeFileSync(mp, `${JSON.stringify(mo, null, 2)}\n`);
+      resignManifest(b);
+      const m = JSON.parse(fs.readFileSync(path.join(b, BUNDLE_MANIFEST_FILE), 'utf8')) as BundleManifest;
+      const relSet = new Set(m.files.filter((f) => f.path.startsWith('dossier/')).map((f) => f.path.slice('dossier/'.length)));
+      fs.writeFileSync(path.join(b, BUNDLE_PROVENANCE_PAGE), renderProvenancePage(m.provenance, m.contentDigest, relSet));
+      resignManifest(b);
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('polaris-dossier-local-machine-view/1');
+    }
+
+    // 14. P3: Re-signed bundle where index.html is altered while keeping substrings & valid CSP -> refused
+    {
+      const b = copyClean('t-altered-provenance-html');
+      const idxPath = path.join(b, BUNDLE_PROVENANCE_PAGE);
+      fs.writeFileSync(idxPath, fs.readFileSync(idxPath, 'utf8').replace('</main>', '<p>Injected claim</p></main>'));
+      resignManifest(b);
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('deterministic rendering');
+    }
+
+    // 15. B2: Re-signed bundle with internally contradictory provenance.reviewState -> refused by validateProvenance
+    {
+      const b = copyClean('t-contradictory-review-state');
+      resignManifest(b, (m) => ({
+        ...m,
+        provenance: {
+          ...m.provenance,
+          reviewState: {
+            ...m.provenance.reviewState,
+            label: 'Inferred',
+          },
+        },
+      }));
+      const v = verifyDossierBundle(b);
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.reason).toContain('internally inconsistent');
     }
   });
 });

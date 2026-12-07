@@ -174,3 +174,138 @@ function scriptFindingIn(page: ReadPage | string, contract: string | undefined, 
   for (const source of allowed) if (!pinned.includes(source)) return `the page's script-src carries a hash outside the pinned set (${source})`;
   return null;
 }
+
+export interface HtmlLinkReference {
+  readonly attr: string;
+  readonly raw: string;
+}
+
+export interface HtmlLinkScan {
+  readonly ids: ReadonlySet<string>;
+  readonly links: readonly HtmlLinkReference[];
+  readonly forbiddenElements: readonly string[];
+}
+
+const LINK_URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'poster', 'xlink:href', 'data']);
+
+function extractCssLinkReferences(cssText: string, attr: string, out: HtmlLinkReference[]): void {
+  // Match every url(...) case-insensitively, handling quoted URLs (even containing ')') and empty/unquoted url().
+  const urlRe = /url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/giu;
+  let match: RegExpExecArray | null;
+  while ((match = urlRe.exec(cssText)) !== null) {
+    const inner = match[1] ?? match[2] ?? (match[3] ?? '').trim();
+    out.push({ attr, raw: inner });
+  }
+  // Match string-form CSS @import "..." or @import '...' (including intervening CSS comments; url(...) form is caught above).
+  const importRe = /@import(?:\s|\/\*[\s\S]*?\*\/)+(?:"([^"]*)"|'([^']*)')/giu;
+  while ((match = importRe.exec(cssText)) !== null) {
+    out.push({ attr: `${attr}:@import`, raw: match[1] ?? match[2] ?? '' });
+  }
+}
+
+function scanHtmlMode(html: string, scriptingEnabled: boolean): HtmlLinkScan {
+  const document = parse(html, { scriptingEnabled });
+  const ids = new Set<string>();
+  const links: HtmlLinkReference[] = [];
+  const forbiddenElements: string[] = [];
+
+  const stack: Array<{ readonly node: Tree.ChildNode; readonly inTemplate: boolean }> = [];
+  for (let i = document.childNodes.length - 1; i >= 0; i--) {
+    stack.push({ node: document.childNodes[i]!, inTemplate: false });
+  }
+  while (stack.length > 0) {
+    const { node, inTemplate } = stack.pop()!;
+    if (!isElement(node)) continue;
+    const element = node;
+    for (let i = element.childNodes.length - 1; i >= 0; i--) {
+      stack.push({ node: element.childNodes[i]!, inTemplate });
+    }
+    if (element.tagName === 'template' && 'content' in element) {
+      const tplChildren = (element as Tree.Template).content.childNodes;
+      for (let i = tplChildren.length - 1; i >= 0; i--) {
+        stack.push({ node: tplChildren[i]!, inTemplate: true });
+      }
+    }
+    const tag = element.tagName.toLowerCase();
+    if (tag === 'base') {
+      forbiddenElements.push('base element (<base>) is forbidden in portable bundle');
+    }
+    for (const attr of element.attrs) {
+      const fullName = (attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name).toLowerCase();
+      const val = attr.value;
+      if (fullName === 'id' && val !== '') {
+        if (!inTemplate) ids.add(val);
+        continue;
+      }
+      if (tag === 'iframe' && fullName === 'srcdoc') {
+        forbiddenElements.push('iframe srcdoc attribute is forbidden in portable bundle');
+        continue;
+      }
+      if (LINK_URL_ATTRS.has(fullName)) {
+        links.push({ attr: fullName, raw: val });
+        continue;
+      }
+      if (fullName === 'srcset') {
+        const candidates = val.split(',');
+        if (candidates.length === 0 || val.trim() === '') {
+          links.push({ attr: 'srcset', raw: '' });
+        } else {
+          for (const candidate of candidates) {
+            const token = candidate.trim().split(/[\t\n\f\r ]+/u)[0] ?? '';
+            links.push({ attr: 'srcset', raw: token });
+          }
+        }
+        continue;
+      }
+      if (fullName === 'ping') {
+        const tokens = val.trim() === '' ? [''] : val.trim().split(/[\t\n\f\r ]+/u);
+        for (const token of tokens) links.push({ attr: 'ping', raw: token });
+        continue;
+      }
+      if (/url\s*\(/iu.test(val)) {
+        extractCssLinkReferences(val, fullName, links);
+      }
+    }
+    if (tag === 'style') {
+      let cssText = '';
+      for (const child of element.childNodes) {
+        if (child.nodeName === '#text') cssText += (child as Tree.TextNode).value;
+      }
+      if (cssText !== '') extractCssLinkReferences(cssText, 'style', links);
+    }
+  }
+
+  return { ids, links, forbiddenElements };
+}
+
+/** Parse an HTML document with WHATWG HTML5 parsing (`parse5`) under BOTH `scriptingEnabled: false` and `scriptingEnabled: true`,
+ * returning `ids` present in both modes, the union of all URL/resource references (including `<template>` contents, `<style>` `url(...)`
+ * and `@import`, `srcset`, `ping`, `<object data>`, and case-insensitive `url(...)` attributes), and any forbidden elements (`<base>`, `<iframe srcdoc>`). */
+export function scanHtmlLinkStructure(html: string): HtmlLinkScan {
+  const noScript = scanHtmlMode(html, false);
+  const withScript = scanHtmlMode(html, true);
+
+  const ids = new Set<string>();
+  for (const id of noScript.ids) {
+    if (withScript.ids.has(id)) ids.add(id);
+  }
+
+  const links: HtmlLinkReference[] = [...noScript.links];
+  const counts = new Map<string, number>();
+  for (const link of noScript.links) {
+    const key = `${link.attr}\u0000${link.raw}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const seenScript = new Map<string, number>();
+  for (const link of withScript.links) {
+    const key = `${link.attr}\u0000${link.raw}`;
+    const nextCount = (seenScript.get(key) ?? 0) + 1;
+    seenScript.set(key, nextCount);
+    if (nextCount > (counts.get(key) ?? 0)) {
+      links.push(link);
+    }
+  }
+
+  const forbiddenElements = [...new Set([...noScript.forbiddenElements, ...withScript.forbiddenElements])];
+  return { ids, links, forbiddenElements };
+}

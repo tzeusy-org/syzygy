@@ -10,6 +10,7 @@ import {
   pageSinkCspFinding,
   pageSinkScriptFinding,
   parseBoundedJson,
+  scanHtmlLinkStructure,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { FIGURE_ABLATION_MARKER_FILE, inspectAblationMarkerPath, isNoFiguresVariantHtml } from './benchmark-figure-ablation.js';
@@ -18,7 +19,7 @@ import type { GateSources } from './gate-sources.js';
 import type { Outcome } from './outcome.js';
 import { readRunRecord } from './run-record.js';
 import { RUN_TREE_BOUNDS, isMissingEntry, readCause } from './run-tree-read.js';
-import { placementSubjectOf, screenLoaderOf, type ScreenLoader } from './screen.js';
+import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenLoader } from './screen.js';
 import { RUN_LAYOUT, resolvePathIntent, within } from './state-directory.js';
 
 /** Portable single-directory dossier bundle with provenance first page (REQ-polaris-generation-034 v2.121; R13 S3, syzygy-5dhm.65).
@@ -52,7 +53,7 @@ const BRIEF_RECORD_MAX_BYTES = 262_144;
 const BUNDLE_CANONICAL_LIMITS = Object.freeze({ maxBytes: BUNDLE_MANIFEST_MAX_BYTES, maxNodes: 500_000, maxDepth: 16 });
 const MACHINE_JSON_LIMITS = Object.freeze({ maxBytes: BUNDLE_MANIFEST_MAX_BYTES, maxNodes: 1_000_000, maxDepth: 24 });
 const BRIEF_JSON_LIMITS = Object.freeze({ maxBytes: BRIEF_RECORD_MAX_BYTES, maxNodes: 4096, maxDepth: 8 });
-const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true });
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u;
 const SITE_NUM_RE = /^(0|[1-9][0-9]*)$/u;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
@@ -199,27 +200,6 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
-function decodeHtmlEntities(raw: string): string {
-  return raw.replace(/&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([A-Za-z]+));/gu, (match, hex: string | undefined, dec: string | undefined, named: string | undefined) => {
-    if (hex !== undefined) {
-      const code = Number.parseInt(hex, 16);
-      return Number.isSafeInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    }
-    if (dec !== undefined) {
-      const code = Number.parseInt(dec, 10);
-      return Number.isSafeInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    }
-    switch (named) {
-      case 'amp': return '&';
-      case 'lt': return '<';
-      case 'gt': return '>';
-      case 'quot': return '"';
-      case 'apos': return "'";
-      default: return match;
-    }
-  });
-}
-
 function hasRawPathFault(raw: string, label: string): string | null {
   if (raw.trim() === '') return `${label} must be a non-empty path`;
   if (raw.includes('\0')) return `${label} contains a null byte`;
@@ -363,140 +343,25 @@ interface ExtractedLink {
   readonly raw: string;
 }
 
-const LINK_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'poster', 'xlink:href']);
 const URI_SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/u;
 
-function extractCssUrls(text: string, fromFile: string, attr: string, out: ExtractedLink[]): void {
-  const re = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)/giu;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
-    const value = match[1] ?? match[2] ?? match[3] ?? '';
-    out.push({ fromFile, attr, raw: value });
-  }
-}
-
-/** Deterministic HTML/SVG tag and `<style>` scanner extracting all `id` declarations and all link/resource references. */
-function scanHtmlDocument(filePath: string, html: string): { readonly ids: ReadonlySet<string>; readonly links: readonly ExtractedLink[] } {
-  const ids = new Set<string>();
-  const links: ExtractedLink[] = [];
-  const len = html.length;
-  let i = 0;
-
-  while (i < len) {
-    const lt = html.indexOf('<', i);
-    if (lt === -1) break;
-
-    // HTML comment
-    if (html.startsWith('<!--', lt)) {
-      const endComment = html.indexOf('-->', lt + 4);
-      i = endComment === -1 ? len : endComment + 3;
-      continue;
-    }
-
-    // Declaration / doctype / CDATA / closing tag
-    const nextChar = html[lt + 1];
-    if (nextChar === undefined) break;
-    if (nextChar === '!' || nextChar === '?' || nextChar === '/') {
-      const gt = html.indexOf('>', lt + 2);
-      i = gt === -1 ? len : gt + 1;
-      continue;
-    }
-
-    // Opening tag name
-    const nameMatch = /^[A-Za-z][A-Za-z0-9:_-]*/u.exec(html.slice(lt + 1));
-    if (nameMatch === null) {
-      i = lt + 1;
-      continue;
-    }
-    const tagName = nameMatch[0].toLowerCase();
-    let pos = lt + 1 + nameMatch[0].length;
-
-    // Parse attributes until unquoted '>'
-    while (pos < len) {
-      while (pos < len && /\s/u.test(html[pos]!)) pos++;
-      if (pos >= len) break;
-      const ch = html[pos]!;
-      if (ch === '>') {
-        pos++;
-        break;
-      }
-      if (ch === '/' && html[pos + 1] === '>') {
-        pos += 2;
-        break;
-      }
-      const attrMatch = /^[^\s=/>"']+/u.exec(html.slice(pos));
-      if (attrMatch === null) {
-        pos++;
-        continue;
-      }
-      const attrName = attrMatch[0].toLowerCase();
-      pos += attrMatch[0].length;
-      while (pos < len && /\s/u.test(html[pos]!)) pos++;
-      let attrValue: string | undefined;
-      if (html[pos] === '=') {
-        pos++;
-        while (pos < len && /\s/u.test(html[pos]!)) pos++;
-        const quote = html[pos];
-        if (quote === '"' || quote === "'") {
-          const endQuote = html.indexOf(quote, pos + 1);
-          if (endQuote === -1) {
-            attrValue = html.slice(pos + 1);
-            pos = len;
-          } else {
-            attrValue = html.slice(pos + 1, endQuote);
-            pos = endQuote + 1;
-          }
-        } else {
-          const valStart = pos;
-          while (pos < len && !/[\s>]/u.test(html[pos]!)) pos++;
-          attrValue = html.slice(valStart, pos);
-        }
-      }
-      if (attrValue !== undefined) {
-        const decoded = decodeHtmlEntities(attrValue);
-        if (attrName === 'id' && decoded !== '') {
-          ids.add(decoded);
-        } else if (LINK_ATTRS.has(attrName)) {
-          links.push({ fromFile: filePath, attr: attrName, raw: decoded });
-        } else if (decoded.includes('url(') || decoded.includes('URL(')) {
-          extractCssUrls(decoded, filePath, attrName, links);
-        }
-      }
-    }
-
-    // If <style>, scan CSS text until </style> for url(...)
-    if (tagName === 'style') {
-      const closeMatch = /<\/style\s*>/iu.exec(html.slice(pos));
-      const cssEnd = closeMatch === null ? len : pos + closeMatch.index;
-      const cssText = html.slice(pos, cssEnd);
-      extractCssUrls(cssText, filePath, 'style', links);
-      i = closeMatch === null ? len : cssEnd + closeMatch[0].length;
-      continue;
-    }
-
-    i = pos;
-  }
-
-  return { ids, links };
-}
-
+/** Resolve a relative POSIX path segment-by-segment, decoding per segment AFTER splitting on `/` so percent-encoded separators
+ * (`%2f`, `%5c`) and traversal escapes are refused cleanly. */
 function resolveRelativeBundlePath(fromFile: string, relativePath: string): string | null {
-  if (relativePath.includes('\\') || relativePath.includes('\0')) return null;
-  let decodedPath: string;
-  try {
-    decodedPath = decodeURIComponent(relativePath);
-  } catch {
-    return null;
-  }
-  if (decodedPath.includes('\\') || decodedPath.includes('\0') || decodedPath.startsWith('/')) return null;
+  if (relativePath.includes('\\') || relativePath.includes('\0') || relativePath.startsWith('/')) return null;
   const fromDir = path.posix.dirname(fromFile);
   const stack: string[] = fromDir === '.' ? [] : fromDir.split('/');
-  const segments = decodedPath.split('/');
-  for (const segment of segments) {
-    if (segment === '' || segment === '.') {
-      if (segment === '') return null;
-      continue;
+  const rawSegments = relativePath.split('/');
+  for (const rawSegment of rawSegments) {
+    if (rawSegment === '') return null;
+    let segment: string;
+    try {
+      segment = decodeURIComponent(rawSegment);
+    } catch {
+      return null;
     }
+    if (segment === '' || segment.includes('/') || segment.includes('\\') || segment.includes('\0')) return null;
+    if (segment === '.') continue;
     if (segment === '..') {
       if (stack.length === 0) return null;
       stack.pop();
@@ -507,55 +372,65 @@ function resolveRelativeBundlePath(fromFile: string, relativePath: string): stri
   return stack.length === 0 ? null : stack.join('/');
 }
 
-/** Audit every HTML document in `files`: verify 100% of links and `#fragment` targets are strictly relative and resolve within `knownFiles`. */
+/** Audit every HTML document in `files` using WHATWG HTML5 parsing (`scanHtmlLinkStructure`, both `scriptingEnabled: false` and `true`):
+ * verify zero forbidden elements (`<base>`, `<iframe srcdoc>`), and 100% of links and `#fragment` targets are strictly relative and
+ * resolve within `knownFiles`. Optional `redact` scrubs sensitive values before reporting them in failure details. */
 export function auditBundleLinks(
   files: ReadonlyMap<string, string>,
   extraKnownFiles: readonly string[] = [],
+  redact?: (value: string) => string,
 ): BundleLinkAuditResult {
+  const safe = (value: string): string => (redact === undefined ? value : redact(value));
   const knownFiles = new Set<string>(files.keys());
   for (const extra of extraKnownFiles) knownFiles.add(extra);
 
   const idsByFile = new Map<string, ReadonlySet<string>>();
   const allLinks: ExtractedLink[] = [];
+  const failures: string[] = [];
   let htmlFilesChecked = 0;
 
   const sortedPaths = [...files.keys()].sort(byCodeUnit);
   for (const filePath of sortedPaths) {
     if (!filePath.toLowerCase().endsWith('.html')) continue;
     htmlFilesChecked += 1;
-    const scanned = scanHtmlDocument(filePath, files.get(filePath)!);
+    const scanned = scanHtmlLinkStructure(files.get(filePath)!);
     idsByFile.set(filePath, scanned.ids);
-    for (const link of scanned.links) allLinks.push(link);
+    for (const forbidden of scanned.forbiddenElements) {
+      failures.push(`${safe(filePath)}: ${forbidden}`);
+    }
+    for (const link of scanned.links) {
+      allLinks.push({ fromFile: filePath, attr: link.attr, raw: link.raw });
+    }
   }
 
   if (htmlFilesChecked === 0) {
     return { ok: false, reason: 'bundle contains zero HTML files to audit', details: ['no .html files found'] };
   }
 
-  const failures: string[] = [];
   let linksChecked = 0;
   let fragmentsChecked = 0;
 
   for (const link of allLinks) {
     linksChecked += 1;
     const raw = link.raw.trim();
+    const fromSafe = safe(link.fromFile);
     if (raw === '') {
-      failures.push(`${link.fromFile} (${link.attr}): empty link reference`);
+      failures.push(`${fromSafe} (${link.attr}): empty link reference`);
       continue;
     }
     if (raw.startsWith('/')) {
-      failures.push(`${link.fromFile} (${link.attr}): non-relative root/protocol-relative reference ${JSON.stringify(raw)}`);
+      failures.push(`${fromSafe} (${link.attr}): non-relative root/protocol-relative reference ${JSON.stringify(safe(raw))}`);
       continue;
     }
     if (URI_SCHEME_RE.test(raw)) {
-      failures.push(`${link.fromFile} (${link.attr}): external or URI-scheme reference ${JSON.stringify(raw)} is forbidden in portable bundle`);
+      failures.push(`${fromSafe} (${link.attr}): external or URI-scheme reference ${JSON.stringify(safe(raw))} is forbidden in portable bundle`);
       continue;
     }
     const hashAt = raw.indexOf('#');
     const pathAndQuery = hashAt === -1 ? raw : raw.slice(0, hashAt);
     const rawFragment = hashAt === -1 ? null : raw.slice(hashAt + 1);
     if (pathAndQuery.includes('?')) {
-      failures.push(`${link.fromFile} (${link.attr}): query string reference ${JSON.stringify(raw)} is not supported in static bundle`);
+      failures.push(`${fromSafe} (${link.attr}): query string reference ${JSON.stringify(safe(raw))} is not supported in static bundle`);
       continue;
     }
 
@@ -565,11 +440,11 @@ export function auditBundleLinks(
     } else {
       const resolved = resolveRelativeBundlePath(link.fromFile, pathAndQuery);
       if (resolved === null) {
-        failures.push(`${link.fromFile} (${link.attr}): link ${JSON.stringify(raw)} escapes bundle root or is malformed`);
+        failures.push(`${fromSafe} (${link.attr}): link ${JSON.stringify(safe(raw))} escapes bundle root or is malformed`);
         continue;
       }
       if (!knownFiles.has(resolved)) {
-        failures.push(`${link.fromFile} (${link.attr}): broken relative link ${JSON.stringify(raw)} -> ${resolved} does not exist`);
+        failures.push(`${fromSafe} (${link.attr}): broken relative link ${JSON.stringify(safe(raw))} -> ${safe(resolved)} does not exist`);
         continue;
       }
       targetFile = resolved;
@@ -578,32 +453,32 @@ export function auditBundleLinks(
     if (rawFragment !== null) {
       fragmentsChecked += 1;
       if (rawFragment === '') {
-        failures.push(`${link.fromFile} (${link.attr}): empty fragment in ${JSON.stringify(raw)}`);
+        failures.push(`${fromSafe} (${link.attr}): empty fragment in ${JSON.stringify(safe(raw))}`);
         continue;
       }
       let fragment: string;
       try {
         fragment = decodeURIComponent(rawFragment);
       } catch {
-        failures.push(`${link.fromFile} (${link.attr}): malformed percent-encoded fragment in ${JSON.stringify(raw)}`);
+        failures.push(`${fromSafe} (${link.attr}): malformed percent-encoded fragment in ${JSON.stringify(safe(raw))}`);
         continue;
       }
       const targetIds = idsByFile.get(targetFile);
       if (targetIds === undefined || !targetIds.has(fragment)) {
-        failures.push(`${link.fromFile} (${link.attr}): broken fragment #${fragment} in ${targetFile}`);
+        failures.push(`${fromSafe} (${link.attr}): broken fragment #${safe(fragment)} in ${safe(targetFile)}`);
       }
     }
   }
 
-  if (linksChecked === 0) {
-    return { ok: false, reason: 'bundle audit found zero links across HTML pages (vacuous denominator refused)', details: ['linksChecked === 0'] };
-  }
   if (failures.length > 0) {
     return {
       ok: false,
-      reason: `bundle link audit failed with ${failures.length} broken or non-relative reference(s) out of ${linksChecked} checked`,
+      reason: `bundle link audit failed with ${failures.length} forbidden, broken, or non-relative reference(s) out of ${linksChecked} checked`,
       details: failures.slice(0, 50),
     };
+  }
+  if (linksChecked === 0) {
+    return { ok: false, reason: 'bundle audit found zero links across HTML pages (vacuous denominator refused)', details: ['linksChecked === 0'] };
   }
   return { ok: true, htmlFilesChecked, linksChecked, fragmentsChecked };
 }
@@ -625,19 +500,18 @@ function collectStrings(value: unknown, out: string[]): void {
   }
 }
 
+/** Extract exactly one review-status channel entry; refuses missing or duplicate entries fail-closed. */
 function parseReviewStatusChannel(
   items: readonly unknown[],
   id: 'review-status/fidelity' | 'review-status/design',
   countsPrefix: string,
 ): BundleReviewChannelStatus | null {
-  let found: Readonly<Record<string, unknown>> | undefined;
+  const matches: Readonly<Record<string, unknown>>[] = [];
   for (const item of items) {
-    if (isRecord(item) && item['id'] === id) {
-      found = item;
-      break;
-    }
+    if (isRecord(item) && item['id'] === id) matches.push(item);
   }
-  if (found === undefined) return null;
+  if (matches.length !== 1) return null;
+  const found = matches[0]!;
   const text = found['text'];
   const label = found['label'];
   if (typeof text !== 'string' || text.trim() === '') return null;
@@ -686,6 +560,18 @@ function deriveReviewState(fastMode: boolean, fidelity: BundleReviewChannelStatu
   };
 }
 
+function sameReviewChannel(a: BundleReviewChannelStatus, b: BundleReviewChannelStatus): boolean {
+  return a.counts === b.counts && a.text === b.text && a.label === b.label;
+}
+
+function sameReviewState(a: BundleReviewState, b: BundleReviewState): boolean {
+  return a.status === b.status
+    && a.summary === b.summary
+    && a.label === b.label
+    && sameReviewChannel(a.fidelity, b.fidelity)
+    && sameReviewChannel(a.design, b.design);
+}
+
 function readRenderStepDate(runDir: string, siteNumber: number): { readonly ok: true; readonly renderedAt: string | null } | { readonly ok: false; readonly reason: string } {
   const stepsPath = path.join(runDir, RUN_LAYOUT.steps);
   let bytes: Buffer;
@@ -727,7 +613,27 @@ function readRenderStepDate(runDir: string, siteNumber: number): { readonly ok: 
   return { ok: true, renderedAt: latest };
 }
 
-function readSiteStrictly(siteDir: string, siteNumber: number): { readonly ok: true; readonly files: Map<string, string> } | { readonly ok: false; readonly stage: 'ablation-variant' | 'site'; readonly reason: string } {
+interface SiteFileRecord {
+  readonly text: string;
+  readonly rawBytes: Buffer;
+}
+
+function isSecretPathOrText(screen: DossierScreen, value: string): boolean {
+  try {
+    if (screen.screenBody(value) === 'secret-detector-match') return true;
+    const pathOutcome = screen.screenPath(value);
+    if (pathOutcome === 'secret-detector-match' || pathOutcome === 'denied-path') return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function readSiteStrictly(
+  siteDir: string,
+  siteNumber: number,
+  screen: DossierScreen,
+): { readonly ok: true; readonly files: Map<string, SiteFileRecord> } | { readonly ok: false; readonly stage: 'ablation-variant' | 'screen' | 'site'; readonly reason: string } {
   let dirStats: fs.Stats;
   try {
     dirStats = fs.lstatSync(siteDir);
@@ -738,21 +644,25 @@ function readSiteStrictly(siteDir: string, siteNumber: number): { readonly ok: t
     return { ok: false, stage: 'site', reason: `site/${siteNumber} is not a real directory` };
   }
 
-  const files = new Map<string, string>();
+  const files = new Map<string, SiteFileRecord>();
   let totalBytes = 0;
 
-  const walk = (dir: string, prefix: string, depth: number): { readonly stage: 'ablation-variant' | 'site'; readonly reason: string } | null => {
+  const walk = (dir: string, prefix: string, depth: number): { readonly stage: 'ablation-variant' | 'screen' | 'site'; readonly reason: string } | null => {
     if (depth > BUNDLE_MAX_DEPTH) {
-      return { stage: 'site', reason: `site/${siteNumber} exceeds maximum directory depth (${BUNDLE_MAX_DEPTH}) at ${prefix}` };
+      return { stage: 'site', reason: `site/${siteNumber} exceeds maximum directory depth (${BUNDLE_MAX_DEPTH})` };
     }
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
     } catch (cause) {
-      return { stage: 'site', reason: `site/${siteNumber}${prefix === '' ? '' : `/${prefix}`} cannot be listed (${readCause(cause)})` };
+      return { stage: 'site', reason: `site/${siteNumber} directory cannot be listed (${readCause(cause)})` };
     }
     for (const entry of entries.sort((a, b) => byCodeUnit(a.name, b.name))) {
       const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+      // Screen every site path BEFORE reading or echoing it in any refusal or manifest (SEC-5 fail-closed).
+      if (isSecretPathOrText(screen, rel) || isSecretPathOrText(screen, entry.name)) {
+        return { stage: 'screen', reason: `a path inside site/${siteNumber} matches an unchanged SEC-5 secret detector; bundle refused fail-closed` };
+      }
       const full = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) {
         return { stage: 'site', reason: `${rel} in site/${siteNumber} is a symbolic link; symbolic links are refused` };
@@ -816,7 +726,7 @@ function readSiteStrictly(siteDir: string, siteNumber: number): { readonly ok: t
         const script = pageSinkScriptFinding(text, PAGE_SINK_CONTRACT);
         if (script !== null) return { stage: 'site', reason: `${rel} in site/${siteNumber} failed script check: ${script}` };
       }
-      files.set(rel, text);
+      files.set(rel, { text, rawBytes });
     }
     return null;
   };
@@ -875,7 +785,7 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     return refuse('out', `output directory ${absOut} must not overlap the run directory ${absRun}`);
   }
 
-  // Ablation markers at run root and site root
+  // Ablation markers at run root
   const rootMarker = inspectAblationMarkerPath(path.join(absRun, FIGURE_ABLATION_MARKER_FILE), FIGURE_ABLATION_MARKER_FILE);
   if (!rootMarker.allowed) return refuse('ablation-variant', rootMarker.reason);
 
@@ -899,9 +809,16 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   const { subject, declared } = runRecord;
   const runFast = runRecord.fast === true;
 
-  // Check output directory does not overlap the recorded clone directory
+  // Check output directory does not overlap the recorded clone directory (fail closed on unresolvable clone path)
+  const lexicalClone = path.resolve(subject.clone.path);
+  if (within(absOut, lexicalClone) || within(lexicalClone, absOut)) {
+    return refuse('out', `output directory ${absOut} must not overlap the observed clone directory ${lexicalClone}`);
+  }
   const cloneIntent = resolvePathIntent(subject.clone.path);
-  if (cloneIntent.resolved && (within(absOut, cloneIntent.realPath) || within(cloneIntent.realPath, absOut))) {
+  if (!cloneIntent.resolved) {
+    return refuse('run', `recorded clone path could not be resolved safely (${cloneIntent.reason}): ${cloneIntent.detail}`);
+  }
+  if (within(absOut, cloneIntent.realPath) || within(cloneIntent.realPath, absOut)) {
     return refuse('out', `output directory ${absOut} must not overlap the observed clone directory ${cloneIntent.realPath}`);
   }
 
@@ -932,6 +849,11 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     }
   }
 
+  // Load SEC-5 screening policy BEFORE inspecting site files so every path and string is screened fail-closed
+  const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, deps.now())(placementSubjectOf(subject));
+  if (!screenLoad.ok) return refuse('screen', `SEC-5 screening policy could not be loaded: ${screenLoad.why}`);
+  const { screen } = screenLoad;
+
   // Inspect site/ directory and pick siteNumber
   const siteRoot = path.join(absRun, RUN_LAYOUT.site);
   let siteRootStats: fs.Stats;
@@ -958,7 +880,12 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     }
     const numbers: number[] = [];
     for (const name of entries) {
-      if (SITE_NUM_RE.test(name)) numbers.push(Number(name));
+      if (!SITE_NUM_RE.test(name)) continue;
+      const n = Number(name);
+      if (!Number.isSafeInteger(n)) {
+        return refuse('site', `site directory contains out-of-range numeric site name ${JSON.stringify(name)}`);
+      }
+      numbers.push(n);
     }
     if (numbers.length === 0) {
       return refuse('site', `no rendered site found under ${siteRoot}: run \`syzygy dossier render ${absRun}\` first`);
@@ -972,22 +899,22 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   const date = stepDate.renderedAt ?? subject.pinnedRevision.pinnedAt;
   const dateBasis: 'render-step' | 'pinned-at' = stepDate.renderedAt !== null ? 'render-step' : 'pinned-at';
 
-  // Read every file in site/<n>/ strictly
+  // Read every file in site/<n>/ strictly with SEC-5 path screening and exact byte preservation
   const siteDir = path.join(siteRoot, String(siteNumber));
-  const siteRead = readSiteStrictly(siteDir, siteNumber);
+  const siteRead = readSiteStrictly(siteDir, siteNumber, screen);
   if (!siteRead.ok) return refuse(siteRead.stage, siteRead.reason);
   const siteFiles = siteRead.files;
 
   if (!siteFiles.has('index.html')) {
     return refuse('site', `site/${siteNumber} is missing index.html`);
   }
-  const machineText = siteFiles.get('machine.json');
-  if (machineText === undefined) {
+  const machineEntry = siteFiles.get('machine.json');
+  if (machineEntry === undefined) {
     return refuse('site', `site/${siteNumber} is missing machine.json`);
   }
   let machineParsed: unknown;
   try {
-    machineParsed = parseBoundedJson(machineText, MACHINE_JSON_LIMITS);
+    machineParsed = parseBoundedJson(machineEntry.text, MACHINE_JSON_LIMITS);
   } catch {
     return refuse('site', `site/${siteNumber}/machine.json is not valid bounded JSON`);
   }
@@ -1005,7 +932,7 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   const fidelity = parseReviewStatusChannel(reviewStatusRaw, 'review-status/fidelity', 'Fidelity review: one counts,');
   const design = parseReviewStatusChannel(reviewStatusRaw, 'review-status/design', 'Rendered-design review: one counts,');
   if (fidelity === null || design === null) {
-    return refuse('site', `site/${siteNumber}/machine.json reviewStatus is missing required fidelity or design entries`);
+    return refuse('site', `site/${siteNumber}/machine.json reviewStatus is missing or duplicates required fidelity or design entries`);
   }
 
   // Fail-closed fast-mode cross-check across run.json, machine.json, and 100% of rendered HTML pages
@@ -1015,9 +942,9 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
       return refuse('fast-mode', `fast-mode run site/${siteNumber}/machine.json is missing required fastMode/fastBanner metadata; failing closed`);
     }
     const missingBanner: string[] = [];
-    for (const [rel, html] of siteFiles) {
+    for (const [rel, rec] of siteFiles) {
       if (!rel.toLowerCase().endsWith('.html')) continue;
-      if (!html.includes(BUNDLE_FAST_BANNER_MARKUP)) missingBanner.push(rel);
+      if (!rec.text.includes(BUNDLE_FAST_BANNER_MARKUP)) missingBanner.push(rel);
     }
     if (missingBanner.length > 0) {
       return refuse('fast-mode', `fast-mode site/${siteNumber} is missing required unreviewed-draft banner on ${missingBanner.length} page(s); failing closed`, missingBanner);
@@ -1027,9 +954,9 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
       return refuse('fast-mode', `site/${siteNumber}/machine.json carries fast-mode markers while run.json is not marked fast; failing closed`);
     }
     const unexpectedFast: string[] = [];
-    for (const [rel, html] of siteFiles) {
+    for (const [rel, rec] of siteFiles) {
       if (!rel.toLowerCase().endsWith('.html')) continue;
-      if (html.includes('class="fast-draft-banner"') || html.includes('data-fast-mode="true"') || html.includes(FAST_MODE_BANNER)) {
+      if (rec.text.includes('class="fast-draft-banner"') || rec.text.includes('data-fast-mode="true"') || rec.text.includes(FAST_MODE_BANNER)) {
         unexpectedFast.push(rel);
       }
     }
@@ -1076,14 +1003,12 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   };
 
   // SEC-5 fail-closed screening over every provenance string before emitting anything
-  const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, deps.now())(placementSubjectOf(subject));
-  if (!screenLoad.ok) return refuse('screen', `SEC-5 screening policy could not be loaded: ${screenLoad.why}`);
   const provenanceStrings: string[] = [];
   collectStrings(provenance, provenanceStrings);
   for (const str of provenanceStrings) {
     let screened: string | undefined;
     try {
-      screened = screenLoad.screen.screenBody(str);
+      screened = screen.screenBody(str);
     } catch {
       return refuse('screen', 'SEC-5 secret screening threw on provenance metadata; failing closed');
     }
@@ -1092,12 +1017,11 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
     }
   }
 
-  // Build non-circular contentDigest over dossier/* files
+  // Build non-circular contentDigest over dossier/* files using exact raw bytes (preserving BOM if present)
   const dossierEntries: BundleFileEntry[] = [];
   const sortedSitePaths = [...siteFiles.keys()].sort(byCodeUnit);
   for (const rel of sortedSitePaths) {
-    const content = siteFiles.get(rel)!;
-    const buf = Buffer.from(content, 'utf8');
+    const buf = siteFiles.get(rel)!.rawBytes;
     dossierEntries.push({
       path: `${BUNDLE_DOSSIER_DIR}/${rel}`,
       bytes: buf.byteLength,
@@ -1113,18 +1037,24 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   const provScript = pageSinkScriptFinding(provenanceHtml, PAGE_SINK_CONTRACT);
   if (provScript !== null) return refuse('site', `generated provenance page failed script check: ${provScript}`);
 
-  // Assemble complete file map and audit 100% of relative links and #fragments before writing anything
-  const bundleFiles = new Map<string, string>();
-  bundleFiles.set(BUNDLE_PROVENANCE_PAGE, provenanceHtml);
+  // Assemble complete file maps (decoded text for link auditing, raw Buffers for byte-identical disk output)
+  const provenanceBytes = Buffer.from(provenanceHtml, 'utf8');
+  const bundleTextFiles = new Map<string, string>();
+  const bundleByteFiles = new Map<string, Buffer>();
+  bundleTextFiles.set(BUNDLE_PROVENANCE_PAGE, provenanceHtml);
+  bundleByteFiles.set(BUNDLE_PROVENANCE_PAGE, provenanceBytes);
   for (const rel of sortedSitePaths) {
-    bundleFiles.set(`${BUNDLE_DOSSIER_DIR}/${rel}`, siteFiles.get(rel)!);
+    const rec = siteFiles.get(rel)!;
+    const bundlePath = `${BUNDLE_DOSSIER_DIR}/${rel}`;
+    bundleTextFiles.set(bundlePath, rec.text);
+    bundleByteFiles.set(bundlePath, rec.rawBytes);
   }
 
-  const linkAudit = auditBundleLinks(bundleFiles, [BUNDLE_MANIFEST_FILE]);
+  const redactSec5 = (value: string): string => (isSecretPathOrText(screen, value) ? '[withheld: SEC-5 secret match]' : value);
+  const linkAudit = auditBundleLinks(bundleTextFiles, [BUNDLE_MANIFEST_FILE], redactSec5);
   if (!linkAudit.ok) return refuse('links', linkAudit.reason, linkAudit.details);
 
   // Build non-circular manifestDigest over index.html + dossier/* (excluding bundle-manifest.json itself)
-  const provenanceBytes = Buffer.from(provenanceHtml, 'utf8');
   const allEntries: BundleFileEntry[] = [
     ...dossierEntries,
     { path: BUNDLE_PROVENANCE_PAGE, bytes: provenanceBytes.byteLength, sha256: sha256(provenanceBytes) },
@@ -1159,10 +1089,10 @@ export async function bundleRun(runDir: string, request: BundleRequest, deps: Bu
   const staging = path.join(parentDir, `.bundle-partial-${randomBytes(8).toString('hex')}`);
   try {
     fs.mkdirSync(staging, { mode: 0o700 });
-    for (const [rel, content] of bundleFiles) {
+    for (const [rel, buf] of bundleByteFiles) {
       const target = path.join(staging, rel);
       fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(target, content, { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(target, buf, { mode: 0o600, flag: 'wx' });
     }
     fs.writeFileSync(path.join(staging, BUNDLE_MANIFEST_FILE), manifestJson, { mode: 0o600, flag: 'wx' });
 
@@ -1211,6 +1141,12 @@ function validateManifestEntry(value: unknown): BundleFileEntry | null {
   const bytes = value['bytes'];
   const digest = value['sha256'];
   if (!isDossierPagePath(p) || p === BUNDLE_MANIFEST_FILE) return null;
+  if (p !== BUNDLE_PROVENANCE_PAGE) {
+    if (!p.startsWith(`${BUNDLE_DOSSIER_DIR}/`)) return null;
+    const lower = p.toLowerCase();
+    if (!lower.endsWith('.html') && !lower.endsWith('.json')) return null;
+    if (p.split('/').includes(FIGURE_ABLATION_MARKER_FILE)) return null;
+  }
   if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 0) return null;
   if (typeof digest !== 'string' || !SHA256_HEX_RE.test(digest)) return null;
   return { path: p, bytes, sha256: digest };
@@ -1285,21 +1221,22 @@ function validateProvenance(value: unknown): BundleProvenance | string {
     || !validChannel(review['fidelity']) || !validChannel(review['design'])) {
     return 'provenance.reviewState is invalid';
   }
-  if (fastMode && review['status'] !== 'fast-draft-unreviewed') {
-    return 'provenance.reviewState.status must be fast-draft-unreviewed when fastMode is true';
-  }
-  if (!fastMode && review['status'] === 'fast-draft-unreviewed') {
-    return 'provenance.reviewState.status cannot be fast-draft-unreviewed when fastMode is false';
+  const derived = deriveReviewState(fastMode, review['fidelity'], review['design']);
+  if (typeof derived === 'string') return derived;
+  if (!sameReviewState(review as unknown as BundleReviewState, derived)) {
+    return 'provenance.reviewState is internally inconsistent with fastMode and fidelity/design channels';
   }
 
   return value as unknown as BundleProvenance;
 }
 
 /** Independently verify a portable dossier bundle directory from any location:
- * - Rejects symlinks, traversal, non-regular files, missing files, and unexpected extra files.
+ * - Rejects symlinks, traversal, non-regular files, unsupported extensions, figure-ablation markers, missing files, and unexpected extra files.
  * - Recomputes every file's byte count and SHA-256, `contentDigest`, and `manifestDigest`.
- * - Verifies `index.html` provenance facts, strict CSP and zero `<script>` on every HTML page, and fast-draft banner consistency.
- * - Audits 100% of links and `#fragment` targets across all bundled HTML pages with explicit denominators. */
+ * - Verifies `index.html` matches deterministic `renderProvenancePage(...)` output byte-for-byte, cross-checks `dossier/machine.json`
+ *   (`format`, `title`, `reviewStatus`, and fast-mode metadata) against `provenance`, verifies strict CSP and zero `<script>` on every HTML page,
+ *   and verifies fast-draft banner consistency.
+ * - Audits 100% of links and `#fragment` targets across all bundled HTML pages via WHATWG HTML5 parsing with explicit denominators. */
 export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
   const pathFault = hasRawPathFault(bundleDir, 'bundle directory');
   if (pathFault !== null) return { ok: false, reason: pathFault };
@@ -1354,7 +1291,7 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
   const entries: BundleFileEntry[] = [];
   for (let i = 0; i < filesRaw.length; i++) {
     const entry = validateManifestEntry(filesRaw[i]);
-    if (entry === null) return { ok: false, reason: `${BUNDLE_MANIFEST_FILE} files[${i}] is invalid` };
+    if (entry === null) return { ok: false, reason: `${BUNDLE_MANIFEST_FILE} files[${i}] is invalid or carries an unsupported path/extension` };
     if (i > 0 && byCodeUnit(entries[i - 1]!.path, entry.path) >= 0) {
       return { ok: false, reason: `${BUNDLE_MANIFEST_FILE} files must be strictly sorted by path with no duplicates` };
     }
@@ -1385,7 +1322,7 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
     return { ok: false, reason: `manifestDigest mismatch: manifest states ${recordedManifestDigest}, recomputed ${recomputedManifestDigest}` };
   }
 
-  // Walk the bundle directory strictly (no symlinks, no extra files, no missing files)
+  // Walk the bundle directory strictly (no symlinks, no ablation markers, no extra files, no empty dirs)
   const diskFiles = new Map<string, Buffer>();
   let totalBytes = 0;
 
@@ -1404,6 +1341,7 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
       const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
       const full = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) return `bundle contains symbolic link at ${rel}`;
+      if (entry.name === FIGURE_ABLATION_MARKER_FILE) return `bundle contains forbidden figure-ablation marker at ${rel}`;
       let stats: fs.Stats;
       try {
         stats = fs.lstatSync(full);
@@ -1438,6 +1376,9 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
 
   // Compare exact file set and verify every byte count and SHA-256
   const manifestMap = new Map<string, BundleFileEntry>(entries.map((e) => [e.path, e]));
+  if (!manifestMap.has(`${BUNDLE_DOSSIER_DIR}/index.html`)) {
+    return { ok: false, reason: `bundle is missing required ${BUNDLE_DOSSIER_DIR}/index.html` };
+  }
   const extraFiles: string[] = [];
   for (const rel of diskFiles.keys()) {
     if (!manifestMap.has(rel)) extraFiles.push(rel);
@@ -1468,24 +1409,15 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
     decodedFiles.set(entry.path, text);
   }
 
-  // Verify strict CSP, zero scripts, and fast-mode banner consistency on every HTML file
+  // Exact deterministic provenance-page match against manifest provenance and contentDigest (P3)
   const provHtml = decodedFiles.get(BUNDLE_PROVENANCE_PAGE)!;
-  const requiredOnProvenance: readonly [string, string][] = [
-    ['commit', provenance.commit],
-    ['date', provenance.date],
-    ['review state', provenance.reviewState.summary],
-    ['declared provider', provenance.declaredProvider.provider],
-    ['source policy version', provenance.sourcePolicy.policyVersion],
-    ['source policy digest', provenance.sourcePolicy.sha256],
-    ['contentDigest', recordedContentDigest],
-  ];
-  for (const [label, expected] of requiredOnProvenance) {
-    if (!provHtml.includes(escapeHtml(expected))) {
-      return { ok: false, reason: `provenance first page (${BUNDLE_PROVENANCE_PAGE}) is missing required ${label}` };
-    }
+  const dossierRelSet = new Set(dossierEntries.map((e) => e.path.slice(`${BUNDLE_DOSSIER_DIR}/`.length)));
+  const expectedProvHtml = renderProvenancePage(provenance, recordedContentDigest, dossierRelSet);
+  if (provHtml !== expectedProvHtml) {
+    return { ok: false, reason: `provenance first page (${BUNDLE_PROVENANCE_PAGE}) does not match deterministic rendering of manifest provenance and contentDigest` };
   }
 
-  // Cross-check dossier/machine.json fast-mode consistency (anti-stripping defense-in-depth)
+  // Cross-check dossier/machine.json format, title, reviewStatus, and fast-mode metadata against provenance (B2)
   const machineText = decodedFiles.get(`${BUNDLE_DOSSIER_DIR}/machine.json`);
   if (machineText === undefined) {
     return { ok: false, reason: `bundle is missing ${BUNDLE_DOSSIER_DIR}/machine.json` };
@@ -1496,7 +1428,28 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
   } catch {
     return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json is not valid bounded JSON` };
   }
-  if (!isRecord(machineObj)) return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json is not a JSON object` };
+  if (!isRecord(machineObj) || machineObj['format'] !== 'polaris-dossier-local-machine-view/1') {
+    return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json is not a valid polaris-dossier-local-machine-view/1 document` };
+  }
+  if (machineObj['title'] !== provenance.title) {
+    return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json title disagrees with bundle provenance title` };
+  }
+  if (!Array.isArray(machineObj['reviewStatus'])) {
+    return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json is missing reviewStatus array` };
+  }
+  const machineFidelity = parseReviewStatusChannel(machineObj['reviewStatus'], 'review-status/fidelity', 'Fidelity review: one counts,');
+  const machineDesign = parseReviewStatusChannel(machineObj['reviewStatus'], 'review-status/design', 'Rendered-design review: one counts,');
+  if (machineFidelity === null || machineDesign === null) {
+    return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json reviewStatus is missing or duplicates required fidelity or design entries` };
+  }
+  const expectedReviewState = deriveReviewState(provenance.fastMode, machineFidelity, machineDesign);
+  if (typeof expectedReviewState === 'string') {
+    return { ok: false, reason: expectedReviewState };
+  }
+  if (!sameReviewState(provenance.reviewState, expectedReviewState)) {
+    return { ok: false, reason: `${BUNDLE_DOSSIER_DIR}/machine.json reviewStatus disagrees with bundle provenance reviewState` };
+  }
+
   const machineHasFast = Object.hasOwn(machineObj, 'fastMode') || Object.hasOwn(machineObj, 'fastBanner');
   if (provenance.fastMode) {
     if (machineObj['fastMode'] !== true || machineObj['fastBanner'] !== FAST_MODE_BANNER) {
@@ -1508,6 +1461,9 @@ export function verifyDossierBundle(bundleDir: string): BundleVerifyResult {
 
   for (const [rel, html] of decodedFiles) {
     if (!rel.toLowerCase().endsWith('.html')) continue;
+    if (isNoFiguresVariantHtml(html)) {
+      return { ok: false, reason: `bundle page ${rel} carries a forbidden figure-ablation HTML marker` };
+    }
     const csp = pageSinkCspFinding(html);
     if (csp !== null) return { ok: false, reason: `${rel} failed CSP check: ${csp}` };
     const script = pageSinkScriptFinding(html, PAGE_SINK_CONTRACT);

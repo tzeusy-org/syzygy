@@ -283,6 +283,27 @@ describe('relative-link and fragment auditor (R13 S3)', () => {
     ['empty href', '<a href="">empty</a>'],
     ['external CSS url', '<style>body{background:url(https://example.com/bg.png)}</style><a href="#content">ok</a>'],
     ['broken SVG url(#id)', '<svg><path marker-end="url(#missing-marker)"/></svg>'],
+    ['HTML5 abrupt comment close <!-->', '<!--><a href="https://evil.example">x</a><!-- --><a href="#content">ok</a>'],
+    ['HTML5 abrupt comment close <!--->', '<!---><a href="https://evil.example">x</a><!-- --><a href="#content">ok</a>'],
+    ['HTML5 bang comment close --!>', '<!-- a --!><a href="https://evil.example">x</a><!-- --><a href="#content">ok</a>'],
+    ['HTML5 </style x> end-tag bypass', '<style>body{}</style x><a href="https://evil.example">x</a></style><a href="#content">ok</a>'],
+    ['HTML5 </style/> end-tag bypass', '<style>body{}</style/><a href="https://evil.example">x</a></style><a href="#content">ok</a>'],
+    ['mixed-case Url() in style attr', '<div style="background:Url(https://evil.example/a.png)"></div><a href="#content">ok</a>'],
+    ['mixed-case Url() in SVG attr', '<svg><path marker-end="Url(#missing-marker)"/></svg><a href="#content">ok</a>'],
+    ['object data external URL', '<object data="https://evil.example/a.swf"></object><a href="#content">ok</a>'],
+    ['img srcset external URL', '<img srcset="https://evil.example/a.png 2x"><a href="#content">ok</a>'],
+    ['source srcset second external candidate', '<source srcset="dossier/index.html 1x, https://evil.example/b.png 2x"><a href="#content">ok</a>'],
+    ['a ping external URL', '<a href="#content" ping="https://evil.example/ping">ok</a>'],
+    ['iframe srcdoc attribute', '<iframe srcdoc="<a href=https://evil.example>x</a>"></iframe><a href="#content">ok</a>'],
+    ['base element', '<base href="https://evil.example/"><a href="#content">ok</a>'],
+    ['CSS @import double-quoted external', '<style>@import "https://evil.example/a.css";</style><a href="#content">ok</a>'],
+    ['CSS @import single-quoted external', "<style>@import 'https://evil.example/b.css';</style><a href=\"#content\">ok</a>"],
+    ['CSS @import with comment external', '<style>@import /* c */ "https://evil.example/c.css";</style><a href="#content">ok</a>'],
+    ['template fragment external link', '<template><a href="https://evil.example">t</a></template><a href="#content">ok</a>'],
+    ['fragment targeting inert template id', '<template><div id="ghost"></div></template><a href="#ghost">ghost</a>'],
+    ['noscript external link', '<noscript><a href="https://evil.example">ns</a></noscript><a href="#content">ok</a>'],
+    ['percent-encoded slash %2f in path (P1)', '<a href="dossier%2findex.html">enc</a>'],
+    ['percent-encoded backslash %5c in path (P1)', '<a href="dossier%5cindex.html">enc</a>'],
   ])('refuses %s', (_label, body) => {
     const files = new Map<string, string>([
       ['index.html', minimalHtml(body)],
@@ -485,5 +506,93 @@ describe('bundleRun fail-closed behavior and review-state mapping (R13 S3)', () 
     const missingOut = await runDossierCli(['bundle', runDir], { stdout: () => {}, stderr: (t) => { stderr += t; } });
     expect(missingOut).toBe(EXIT.usage);
     expect(stderr).toContain('bundle requires --out <dir>');
+  });
+
+  it('screens site/<n>/ file paths and redacts secrets in link-audit failure details (B3)', async () => {
+    const deps = { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN };
+
+    // 1. Secret token inside a site file name -> refused at stage: 'screen' with ZERO secret echo
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      fs.writeFileSync(path.join(siteDir, `leak-${PLANTED_SECRET}.json`), '{}\n');
+      const out = path.join(root, 'secret-path-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.refusal.stage).toBe('screen');
+        expect(JSON.stringify(res.refusal)).not.toContain(PLANTED_SECRET);
+      }
+      expect(fs.existsSync(out)).toBe(false);
+    }
+
+    // 2. Secret token inside a broken link href -> refused at stage: 'links' with ZERO secret echo
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      fs.writeFileSync(
+        path.join(siteDir, 'review.html'),
+        minimalHtml(`<h1 id="review">Review</h1><a href="missing-${PLANTED_SECRET}.html">broken</a>`),
+      );
+      const out = path.join(root, 'secret-link-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.refusal.stage).toBe('links');
+        expect(JSON.stringify(res.refusal)).not.toContain(PLANTED_SECRET);
+        expect(JSON.stringify(res.refusal.details)).toContain('[withheld: SEC-5 secret match]');
+      }
+      expect(fs.existsSync(out)).toBe(false);
+    }
+  });
+
+  it('preserves UTF-8 BOM bytes identically (P2), fails closed on clone symlink loop (P4), duplicate reviewStatus (P5), and overflow numeric site dir (P6)', async () => {
+    const deps = { sources: fixtureSources(COMMIT), now: () => NOW, loadScreen: async () => FIXTURE_SCREEN };
+
+    // P2: UTF-8 BOM file in site/0/ copied byte-for-byte
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      const bomBytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"ok":true}\n', 'utf8')]);
+      fs.writeFileSync(path.join(siteDir, 'bom.json'), bomBytes);
+      const out = path.join(root, 'bom-out');
+      const res = await bundleRun(runDir, { outDir: out }, deps);
+      expect(res.ok, JSON.stringify(res)).toBe(true);
+      expect(fs.readFileSync(path.join(out, 'dossier', 'bom.json'))).toEqual(bomBytes);
+      expect(verifyDossierBundle(out).ok).toBe(true);
+    }
+
+    // P4: Symlink loop in recorded clone path -> refused fail-closed
+    {
+      const { root, runDir } = makeSyntheticRun();
+      const loopA = path.join(root, 'loop-a');
+      const loopB = path.join(root, 'loop-b');
+      fs.symlinkSync(loopB, loopA);
+      fs.symlinkSync(loopA, loopB);
+      const runRec = JSON.parse(fs.readFileSync(path.join(runDir, RUN_LAYOUT.config), 'utf8')) as Record<string, unknown>;
+      const subj = runRec['subject'] as Record<string, unknown>;
+      (subj['clone'] as Record<string, unknown>)['path'] = loopA;
+      fs.writeFileSync(path.join(runDir, RUN_LAYOUT.config), `${JSON.stringify(runRec, null, 2)}\n`);
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'loop-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('run');
+    }
+
+    // P5: Duplicate review-status/fidelity entries in machine.json -> refused fail-closed
+    {
+      const { root, runDir, siteDir } = makeSyntheticRun();
+      const machine = JSON.parse(fs.readFileSync(path.join(siteDir, 'machine.json'), 'utf8')) as { reviewStatus: unknown[] };
+      machine.reviewStatus.push(machine.reviewStatus[0]);
+      fs.writeFileSync(path.join(siteDir, 'machine.json'), `${JSON.stringify(machine, null, 2)}\n`);
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'dup-review-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('site');
+    }
+
+    // P6: Out-of-range numeric site directory name -> refused fail-closed
+    {
+      const { root, runDir } = makeSyntheticRun();
+      fs.mkdirSync(path.join(runDir, RUN_LAYOUT.site, '999999999999999999999'), { recursive: true });
+      const res = await bundleRun(runDir, { outDir: path.join(root, 'overflow-site-out') }, deps);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.refusal.stage).toBe('site');
+    }
   });
 });
