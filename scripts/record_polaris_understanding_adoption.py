@@ -603,7 +603,7 @@ def candidate_check(evidence):
     return proof
 
 
-def reviewed_template(evidence):
+def reviewed_template(evidence, retired=None):
     raw = evidence.current(RAW)
     text = raw.decode()
     verdicts = re.findall(r'^Verdict:([^\n]*)$', text, re.M)
@@ -627,11 +627,15 @@ def reviewed_template(evidence):
         if path not in HISTORY_PATHS:
             # The latest fresh reconciliation review, when one exists, binds
             # today's bytes; otherwise C1's digest does.
-            require(digest(evidence.current(path)) == successor.get(path, sha),
-                    'review retired by changed input: ' + path)
+            if digest(evidence.current(path)) != successor.get(path, sha):
+                # Only a REBINDABLE input (vision.md, which the owner amends)
+                # may be retired, and only when the caller collects it.
+                require(retired is not None and path in REBINDABLE,
+                        'review retired by changed input: ' + path)
+                retired.append(path)
     performed = set(POLICY_ACT.findall(evidence.current(AGGREGATE).decode()))
     require(digest(evidence.blob(c1, POLICY)) in performed, 'C1 CC-SPEC bytes are no performed CC-SPEC digest')
-    history_review(evidence)
+    history_review(evidence, retired)
     # Validate the complete original freeze using its own immutable doc before-images.
     # A rebindable input is read at C1 too: today's bytes were compared above,
     # against the digest the latest reconciliation review confirmed.
@@ -675,8 +679,11 @@ def history_reviews(evidence):
     return reviews
 
 
-def history_review(evidence):
-    """The latest retained history review must confirm this recorder's current bytes."""
+def history_review(evidence, retired=None):
+    """The latest retained history review must confirm this recorder's current bytes.
+
+    With `retired` a list (doctrine amendment D10 in effect; see `superseded_inputs`),
+    a recorder that moved after that review is collected there instead of refused."""
     reviews = history_reviews(evidence)
     require(reviews, 'no history review binds the current recorder')
     for path in reviews:
@@ -688,8 +695,12 @@ def history_review(evidence):
     require(verdicts in ([' CONFIRM'], [' CONFIRM WITH EXCEPTIONS']),
             'latest history review not confirming: ' + reviews[-1])
     bindings = re.findall(r'^- `' + re.escape(SCRIPT) + r'`: `([0-9a-f]{64})`$', text, re.M)
-    require(bindings == [digest(evidence.current(SCRIPT))],
-            'latest history review does not bind the current recorder: ' + reviews[-1])
+    if bindings != [digest(evidence.current(SCRIPT))]:
+        # A malformed binding population is never retired: only one well-formed
+        # binding naming other bytes than today's recorder.
+        require(retired is not None and len(bindings) == 1,
+                'latest history review does not bind the current recorder: ' + reviews[-1])
+        retired.append(SCRIPT)
 
 
 def reconciliation_reviews(evidence):
@@ -755,9 +766,9 @@ def successor_bindings(evidence, c1_bindings, c2):
     return bound
 
 
-def check_evidence(evidence):
+def check_evidence(evidence, retired=None):
     baseline_proof(evidence)
-    expected, c1 = reviewed_template(evidence)
+    expected, c1 = reviewed_template(evidence, retired)
     require(evidence.current(SUPPLEMENT) == expected, 'technical record differs from reviewed template')
     images = json.loads(evidence.current(DOC_IMAGES))
     require(set(images) == set(DOC_PATHS), 'documentation population')
@@ -778,8 +789,41 @@ def check_evidence(evidence):
     return c1
 
 
-def check(root):
-    return check_evidence(Evidence(root))
+def check(root, retired=None):
+    return check_evidence(Evidence(root), retired)
+
+
+# Superseded, not failed (syzygy-qna3). The owner ruled on 2026-12-07 of this
+# check's failure on a changed vision.md: "Expected; leave it". This recorder
+# describes an act performed before D10; under RFC3-16 as D10 amends it, that
+# act and its digests are history, not locks. So when D10 is in effect
+# (`scripts/d10_supersession.py`: its record is present and verifies), `--check`
+# runs every predicate as before, but two of them collect instead of refusing:
+#   * a REBINDABLE input (vision.md) whose bytes moved past the review that
+#     bound them, and
+#   * this recorder's own bytes, when the latest history review binds exactly
+#     one other digest (A-368 moved a pin with no history review, as D10 allows).
+# Anything collected is reported as SUPERSEDED, naming each input, and exits 0;
+# every other refusal (a missing record, a changed fixed input, a malformed
+# review) still FAILs. Without D10 in effect nothing is collected. --selftest
+# never collects unless a case asks for it.
+def d10_in_effect(root=ROOT):
+    """True when doctrine amendment D10 is recorded and verifies in `root`."""
+    import importlib.util
+    helper = Path(__file__).resolve().with_name('d10_supersession.py')
+    if not helper.is_file():
+        return False
+    spec = importlib.util.spec_from_file_location('d10_supersession', helper)
+    d10 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d10)
+    return d10.state(root) == 'recorded'
+
+
+def superseded_report(retired, c1):
+    """The one line --check prints when it collected retired inputs."""
+    return ('SUPERSEDED record_polaris_understanding_adoption.py --check: review retired by changed input: '
+            + ', '.join(sorted(set(retired))) + '. The owner act this recorder describes stays as history '
+            '(RFC3-16 as amended by D10); every other predicate passed; C1 ' + c1 + '.')
 
 
 def documentation_after_images(evidence):
@@ -1240,6 +1284,54 @@ def reconciliation_selftest():
     fixture.reconciliation_added = []
     fixture.files[VISION] = before[VISION]
     check_evidence(fixture)
+    # Superseded under D10 (syzygy-qna3): a collecting caller gets the moved
+    # vision.md and recorder named, and every other refusal still stands.
+    # Expected paths are literals, never read back from VISION or SCRIPT.
+    vision_literal = '.syzygy/governance/doctrine/vision.md'
+    script_literal = 'scripts/record_polaris_understanding_adoption.py'
+    fixture.files[VISION] = amended
+    retired = []
+    check_evidence(fixture, retired)
+    require(retired == [vision_literal], 'superseded vision population: ' + repr(retired))
+    report = superseded_report(retired, c1)
+    require(report.startswith('SUPERSEDED ') and 'review retired by changed input: ' + vision_literal + '.' in report,
+            'superseded report: ' + report)
+    def still_refused(reason, operation, path):
+        try:
+            check_evidence(fixture, [])
+        except ValueError as exc:
+            require(reason in str(exc), 'superseded run, wrong refusal: ' + str(exc) + '; wanted ' + reason)
+            witnesses.append({'commit': commit, 'path': path, 'operation': operation,
+                              'old': None, 'new': None, 'refusal': str(exc)})
+        else:
+            raise AssertionError('superseded run accepted: ' + operation)
+    saved_supplement = fixture.files[SUPPLEMENT]
+    fixture.files[SUPPLEMENT] = None
+    still_refused('missing evidence: ' + EVIDENCE + 'technical-record.json', 'superseded-missing-record', SUPPLEMENT)
+    fixture.files[SUPPLEMENT] = saved_supplement
+    saved_template = fixture.files[TEMPLATE]
+    fixture.files[TEMPLATE] = saved_template + b'\n'
+    still_refused('review retired by changed input: ' + EVIDENCE + 'technical-record-template.json',
+                  'superseded-fixed-input', TEMPLATE)
+    fixture.files[TEMPLATE] = saved_template
+    saved_script = fixture.files[SCRIPT]
+    fixture.files[SCRIPT] = saved_script + b'\n# moved\n'
+    retired = []
+    check_evidence(fixture, retired)
+    require(sorted(retired) == sorted([vision_literal, script_literal]),
+            'superseded recorder population: ' + repr(retired))
+    saved_history = fixture.files[history_path]
+    fixture.files[history_path] = saved_history + ('- `' + SCRIPT + '`: `' + '1' * 64 + '`\n').encode()
+    fixture.blobs[(history_commit, history_path)] = fixture.files[history_path]
+    still_refused('latest history review does not bind the current recorder', 'superseded-two-recorder-bindings',
+                  history_path)
+    del fixture.blobs[(history_commit, history_path)]
+    fixture.files[history_path] = saved_history
+    fixture.files[SCRIPT] = saved_script
+    fixture.files[VISION] = before[VISION]
+    retired = []
+    check_evidence(fixture, retired)
+    require(retired == [], 'superseded run collected unchanged inputs: ' + repr(retired))
     print('PASS reconciliation selftest: 6 valid states (before C3, committed C3, later docs, a confirmed later vision.md under CONFIRM and CONFIRM WITH EXCEPTIONS, and after); ' + str(len(witnesses)) + ' trust-boundary mutations refused; owner direction and technical proof remain distinct.')
     print('RULE6-WITNESSES ' + json.dumps(witnesses, sort_keys=True))
 
@@ -1657,7 +1749,11 @@ def main():
             render_reconciliation(ROOT)
             print('Rendered reviewed technical supplement only; apply reviewed documentation patch before --check')
         else:
-            c1 = check(ROOT)
+            retired = [] if d10_in_effect() else None
+            c1 = check(ROOT, retired)
+            if retired:
+                print(superseded_report(retired, c1))
+                return 0
             print('PASS owner direction observed; exact digest reconciled: 8 historical rows, 7 unchanged, REQ-004 adoption/current bytes; 31 requirements/182 scenarios; C1 ' + c1 + '. Technical evidence does not perform adoption or grant permission.')
     except (ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
         print('FAIL exact digest reconciliation unresolved: ' + str(exc), file=sys.stderr)
