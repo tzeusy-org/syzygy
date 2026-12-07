@@ -42,6 +42,7 @@ import { openBoundBodyReads, withBodyReads, type BodyReads } from './body-reads.
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
+import { questionKindCoverage, withQuestionKindCoverage } from './question-kind-coverage.js';
 import { deepDivePage, proseMeasuresDifference, sectionPlacement } from './reading-ledger.js';
 import { proseMeasuresOfDraft, withProseMeasures } from './prose-measures.js';
 import { readRunBenchmarkScorecard, withBenchmarkScorecard } from './benchmark-scorecard.js';
@@ -224,6 +225,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       && typeof section['id'] === 'string' && isRecord(section['disposition']) && section['disposition']['kind'] === 'produced'
       ? [section['id']] : [])
     : [];
+  // The draft as written, its pages' types kept, for the question-kind coverage (version 2.110), as check reads it.
+  const paged = doc;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
@@ -324,6 +327,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
   const topUnits = topUnitCoverage(figureDoc, salience);
+  // Version 2.110 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
+  // from the schema's kinds of place and the units of the tree this render listed, stated on the review page after the top units. A draft
+  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.109 renders.
+  const kindCoverage = hasPageViewForm(doc['schemaVersion']) ? questionKindCoverage(paged, figureDoc, deriveTreeFacts(derived.listedTree, secretPathOf(screen))) : undefined;
   // Version 2.105 (syzygy-5dhm.40): model-free prose measures per page, compared with the previous run of this repository, shown on review.html.
   const currentProse = proseMeasuresOfDraft(figureDoc, { ...sectionPlacement(figureDoc), deepDivePage });
   const checkedAt = typeof draftRev.check['checkedAt'] === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(draftRev.check['checkedAt'])
@@ -375,7 +382,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const sanitizeBenchmarkText = (value: string): string => {
     try { return screen.screenBody(value) === undefined ? value : WITHHELD_TEXT; } catch { return WITHHELD_TEXT; }
   };
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(withTopUnitCoverage(input.local.pages, topUnits), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {

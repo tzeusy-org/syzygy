@@ -1,0 +1,92 @@
+{
+  "format": "rule-6-mutants/1",
+  "commit": "0b9335ccd93fb8d601f5cf81cd44563948c5695a",
+  "note": "run with the adoption row, index row and status lines of the adoption commit in place",
+  "baseline": {
+    "python3 scripts/check_spec_reconciliation.py --check": 0,
+    "python3 scripts/count_polaris_effective_scenarios.py --check": 0
+  },
+  "mutants": [
+    {
+      "id": "R1-subject-digest-wrong",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "QKCOV_SUBJECTS = {QKCOV_SPEC: \"2",
+      "new": "QKCOV_SUBJECTS = {QKCOV_SPEC: \"0",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R2-predecessor-unchained",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "predecessor=scorecard_binding, predecessor_label=\"v2.106 dossier benchmark scorecard\"",
+      "new": "predecessor=prose_binding, predecessor_label=\"v2.105 dossier prose measures\"",
+      "check": "python3 scripts/check_spec_reconciliation.py --selftest",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R3-delta-not-counted",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "    if qkcov_binding(root)[0] is not None:\n        n_scen += qkcov_delta(root, findings)\n",
+      "new": "",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R4-census-not-composed",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "            a, extra_a = compose_figure_by_id(a, qkcov_spec, QKCOV_REPLACES)\n",
+      "new": "            extra_a = []\n",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R5-index-route-unchecked",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "adoption_cell = f\"| **Agent adoption** {identity} in {ledger_link}, tag `{QKCOV_TAG}`. |\"",
+      "new": "adoption_cell = f\"| **Agent adoption** {identity} in {ledger_link}, tag `{SCORECARD_TAG}`. |\"",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R6-status-count-scope-wrong",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "QKCOV_COUNT_SCOPE = \"With the dossier question-kind coverage version\"",
+      "new": "QKCOV_COUNT_SCOPE = \"With the dossier question-kind coverage release\"",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "R7-delta-baseline-wrong",
+      "file": "scripts/check_spec_reconciliation.py",
+      "old": "    baseline = read_text(root, SCORECARD_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
+      "new": "    baseline = read_text(root, PROSE_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
+      "check": "python3 scripts/check_spec_reconciliation.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "C1-counter-reader-skipped",
+      "file": "scripts/count_polaris_effective_scenarios.py",
+      "old": "    before = _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
+      "new": "    return _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
+      "check": "python3 scripts/count_polaris_effective_scenarios.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "id": "C2-counter-source-dropped",
+      "file": "scripts/count_polaris_effective_scenarios.py",
+      "old": "                        (adoption.QKCOV_SPEC, dossier_qkcov_amendment(root))):\n",
+      "new": "                        ):\n",
+      "check": "python3 scripts/count_polaris_effective_scenarios.py --check",
+      "exit": 1,
+      "outcome": "killed"
+    }
+  ]
+}
