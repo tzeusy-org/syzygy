@@ -639,6 +639,49 @@ export interface LocalDocRow {
     | { readonly entry: 'identifier'; readonly path: string; readonly line: number; readonly blob: string; readonly searched: 'code-text' | 'comment-or-string' | 'file-text' }
     | null;
 }
+export interface LocalDocConfigSideDoc {
+  readonly document: string;
+  readonly line: number;
+  readonly written: 'table' | 'inline';
+  readonly value: string;
+  readonly valueType: string | null;
+  readonly quote: string;
+  readonly quoteExcerpt: boolean;
+}
+export interface LocalDocConfigSideCode {
+  readonly source: 'code' | 'config';
+  readonly kind: string;
+  readonly path: string;
+  readonly line: number;
+  readonly blob: string;
+  readonly value: string | null;
+  readonly valueType: string | null;
+  readonly quote: string;
+}
+export interface LocalDocConfigRow {
+  readonly id: string;
+  readonly key: string;
+  readonly outcome: 'disagrees' | 'agrees' | 'document-only' | 'code-only' | 'unknown';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly doc: LocalDocConfigSideDoc | null;
+  readonly code: LocalDocConfigSideCode | null;
+}
+export type LocalDocConfigDefaults =
+  | {
+    readonly state: 'derived';
+    readonly rule: { readonly rule: string; readonly ruleVersion: number };
+    readonly codeRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly docsComplete: boolean;
+    readonly codeComplete: boolean;
+    readonly tableRowsNotChecked: number;
+    readonly inlineCuesNotChecked: number;
+    readonly valuesLeftOut: number;
+    readonly counts: { readonly agrees: number; readonly disagrees: number; readonly documentOnly: number; readonly codeOnly: number; readonly unknown: number };
+    readonly rows: readonly LocalDocConfigRow[];
+    readonly rowsNotListed: number;
+  }
+  | { readonly state: 'unknown'; readonly why: string };
 export type LocalDocsAndCode =
   | {
     readonly format: string;
@@ -650,6 +693,7 @@ export type LocalDocsAndCode =
     readonly counts: { readonly resolves: number; readonly documentOnly: number; readonly unknown: number };
     readonly rows: readonly LocalDocRow[];
     readonly rowsNotListed: number;
+    readonly configurationDefaults?: LocalDocConfigDefaults;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The limits and defaults this render derived itself (REQ-polaris-generation-034 version 2.62): recognizer `limit-default` v1's rows,

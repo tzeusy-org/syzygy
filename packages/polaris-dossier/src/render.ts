@@ -324,10 +324,13 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const model = hasModelForm(doc['schemaVersion']) ? localModelOf(modelDoc, drawnEnd) : undefined;
   const systemMap = hasArchitectureMapForm(doc['schemaVersion'])
     ? renderArchitecture(doc, pinned, manifestFacts, draftRev.check, derived, screen, opened.contentClasses, input) : undefined;
-  // The declared test names (version 2.38, syzygy-5dhm.45), the rough-edge markers (2.43, syzygy-5dhm.46), the documents' paths and
-  // identifiers (2.48, syzygy-5dhm.119) and the changelog timeline (2.61, syzygy-5dhm.47), each derived here the same way for its
-  // reference page, through one blob session of one bounded reader (syzygy-5dhm.138, syzygy-5dhm.141).
-  const { testNames, roughEdges, docsAndCode, changelogTimeline } = await renderBodyMembers(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page and R24 S2's
+  // bidirectional configuration-key and default reconciliation (syzygy-5dhm.120).
+  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // The declared test names (version 2.38, syzygy-5dhm.45), the rough-edge markers (2.43, syzygy-5dhm.46), the documents' paths,
+  // identifiers and config defaults (2.48 + syzygy-5dhm.120) and the changelog timeline (2.61, syzygy-5dhm.47), each derived here the
+  // same way for its reference page, through one blob session of one bounded reader (syzygy-5dhm.138, syzygy-5dhm.141).
+  const { testNames, roughEdges, docsAndCode, changelogTimeline } = await renderBodyMembers(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, limitsAndDefaults);
   // Version 2.80 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
   // and the test names above; it reads no blob.
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
@@ -361,8 +364,6 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const viewLevels = viewLevelsAt(walked);
   // Version 2.54: a v18 draft's code excerpts, numbered, with their highlights and notes.
   const codeMarks = codeMarksAt(walked);
-  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page.
-  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // R23 S2 (syzygy-5dhm.117): assertion-call and failure-string harvests per unit, derived here for v31+ renders so earlier renders keep their bytes.
   const invariantsAndFailures = hasSubsystemForm(doc['schemaVersion'])
     ? await renderInvariantsAndFailures(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader) : undefined;
@@ -599,14 +600,14 @@ export function openBodyReads(clonePath: string, pinned: string, deps: Pick<Rend
 /** The render's single-blob members after its maps: test names, rough edges, docs and code, and the changelog timeline, every body read
  * through one session of one reader bound at `MANIFEST_BLOB_LIMIT` (syzygy-5dhm.141), so the object store is opened once for all four. */
 export async function renderBodyMembers(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }):
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, limits?: LimitsAndDefaults):
   Promise<{ readonly testNames: TestNames; readonly roughEdges: RoughEdges; readonly docsAndCode: DocsAndCode; readonly changelogTimeline: ChangelogTimeline }> {
   const bodies = openBodyReads(clonePath, pinned, deps);
   try {
     return {
       testNames: await renderTestNames(clonePath, pinned, deps, screen, consented, reader, bodies.read),
       roughEdges: await renderRoughEdges(clonePath, pinned, deps, screen, consented, reader, bodies.read),
-      docsAndCode: await renderDocsAndCode(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+      docsAndCode: await renderDocsAndCode(clonePath, pinned, deps, screen, consented, reader, bodies.read, limits),
       changelogTimeline: await renderChangelogTimeline(clonePath, pinned, deps, screen, consented, reader, bodies.read),
     };
   } finally {
@@ -632,7 +633,7 @@ export async function renderRoughEdges(clonePath: string, pinned: string, deps: 
  * where the caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be
  * listed. */
 export async function renderDocsAndCode(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<DocsAndCode> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>, limits?: LimitsAndDefaults): Promise<DocsAndCode> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -640,7 +641,7 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return docsAndCodeUnknown(cause.reason);
   }
-  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own }));
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own, ...(limits === undefined ? {} : { limits }) }));
 }
 
 /** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone; `unknown` where the tree
