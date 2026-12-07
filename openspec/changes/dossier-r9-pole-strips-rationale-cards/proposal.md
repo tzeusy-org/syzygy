@@ -1,4 +1,4 @@
-# Proposal: Dossier R9 Pole strips, dated rationale cards, and derived-row citations (REQ-polaris-generation-034 v2.110)
+# Proposal: Dossier R9 Pole strips, dated rationale cards, and derived-row citations (REQ-polaris-generation-034 v2.111)
 
 ## Motivation
 
