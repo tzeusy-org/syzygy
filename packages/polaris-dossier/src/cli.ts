@@ -10,6 +10,7 @@ import { PERMITTING_ARM_ENABLED } from './execution-rule.js';
 import { createPackageGateSources, type GateSources } from './gate-sources.js';
 import { initRun } from './init.js';
 import { checkInventory, inventoryBrief, inventoryOfRecord } from './inventory.js';
+import { checkScout, scoutBrief, scoutOfRecord } from './rationale-scout.js';
 import { preflight } from './preflight.js';
 import type { ReverifyOptions } from './reverify.js';
 import { RUN_CONFIG_JSON_LIMITS } from './run-config.js';
@@ -79,10 +80,10 @@ Commands:
                       path-missing, quotation-not-found, unanchored, withheld) and,
                       with --out, write an annotated copy there. Writes nothing into
                       the run directory; exit 0 when checked, 1 when refused
-  session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]
-                      at a hand-over: make the inventory session's directory under
+  session-prompt <run> inventory|review|scout|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]
+                      at a hand-over: make the inventory or rationale scout session's directory under
                       <state root>/<run id>.sessions/, beside the run directory and
-                      holding only the inventory brief, print the fixed prompt and
+                      holding only the brief (and literal screened packet for scout), print the fixed prompt and
                       the command that starts an interactive session there
                       (claude '<prompt>', also behind !, or codex '<prompt>'), and
                       record the prompt's digest; Syzygy starts nothing. The tool, version and
@@ -112,11 +113,11 @@ Commands:
                       Syzygy first writes that file (inventory.json, or
                       round-N/verdict.json for a delivered round) from standard
                       input, so the session needs no write permission
-  launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]
-                      record, once, how the operator declares the latest inventory
-                      or review session (of the kind, fidelity by default) was
-                      started; any other form is refused. An inventory or verdict
-                      counts only once its launch form is recorded
+  launch-form <run> inventory|review|scout terminal|bang [--kind fidelity|design|newcomer]
+                      record, once, how the operator declares the latest inventory,
+                      review (of the kind, fidelity by default) or rationale scout
+                      session was started; any other form is refused. An inventory,
+                      verdict or scout revision counts only once its launch form is recorded
   inventory-brief <run>
                       print Syzygy's own rendering of the latest inventory session's
                       brief, and whether the stored copy matches it
@@ -125,6 +126,16 @@ Commands:
                       default) as check checks a draft, refuse one declared under the
                       authoring session's identifier, freeze it as inventory/rev-N.json
                       and write inventory/checks/rev-N.json; exit 1 on any finding
+  scout-brief <run>   print Syzygy's own rendering of the latest rationale scout
+                      session's brief and packet digest, and whether the stored
+                      copies match them
+  scout-check <run> [--candidates <file>]
+                      check the rationale scout candidates (the latest scout session's
+                      candidates.json by default) fail-closed against the pinned
+                      revision, screening policy, derived tables and packet digest,
+                      refuse uncited, excluded, secret-flagged or unverified
+                      candidates, freeze them as scout/candidates-N.json and write
+                      scout/checks/candidates-N.json; exit 1 on any finding
   review-packet <run> --kind fidelity|design|newcomer [--full-packet]
                       build the fidelity packet from the latest passed draft revision
                       and the inventory of record (after round 1, changed blocks and
@@ -336,7 +347,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     args: { kind: 'options', options: ['--draft'], noun: RUN },
     run: async ({ positional: [run], values }, ctx) => {
       const draftFile = values.get('--draft');
-      const result = await checkDraft(run!, draftFile === undefined ? {} : { draftFile }, { ...ctx.deps('probe', 'openReader', 'loadScreen', 'layoutFigure'), inventoryOfRecord });
+      const result = await checkDraft(run!, draftFile === undefined ? {} : { draftFile }, { ...ctx.deps('probe', 'openReader', 'loadScreen', 'layoutFigure'), inventoryOfRecord, scoutOfRecord });
       if (!result.ok) return ctx.refused(result.refusal);
       // `reviewVisibility`, `screenCensus`, `structureRecord`, `readerAdvice`, `readingDifference`, `reviewReach` and `inventoryCoverageAdvice` are on the report already (`checkSubject`), never in the
       // stored record; `figureFit` and `readingLedger` are in both. The exit code reads the outcome alone.
@@ -354,11 +365,11 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'session-prompt': {
-    synopsis: 'session-prompt <run> inventory|review|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]',
+    synopsis: 'session-prompt <run> inventory|review|scout|all [--kind <kind>] [--tool <tool>] [--tool-version <v>] [--model <m>] [--fresh] [--full-packet]',
     args: { kind: 'options', options: ['--kind', '--tool', '--tool-version', '--model'], flags: ['--fresh', '--full-packet'] },
     run: async ({ positional, values: v, flags }, ctx) => {
       const [run, role, ...extra] = positional;
-      if (run === undefined || (role !== 'inventory' && role !== 'review' && role !== 'all') || extra.length > 0) return ctx.usageError('session-prompt takes the run directory and a role, inventory, review or all');
+      if (run === undefined || (role !== 'inventory' && role !== 'review' && role !== 'scout' && role !== 'all') || extra.length > 0) return ctx.usageError('session-prompt takes the run directory and a role, inventory, review, scout or all');
       const result = await handOver(run, {
         role, ...(flags.has('--fresh') ? { fresh: true } : {}), ...(flags.has('--full-packet') ? { fullPacket: true } : {}),
         ...(v.has('--kind') ? { kind: v.get('--kind')! } : {}), ...(v.has('--tool') ? { tool: v.get('--tool')! } : {}),
@@ -381,7 +392,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'launch-form': {
-    synopsis: 'launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]',
+    synopsis: 'launch-form <run> inventory|review|scout terminal|bang [--kind fidelity|design|newcomer]',
     args: { kind: 'options', options: ['--kind'] },
     run: async ({ positional, values }, ctx) => {
       const [run, role, form, ...extra] = positional;
@@ -411,6 +422,28 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
       const result = await checkInventory(run!, inventoryFile === undefined ? {} : { inventoryFile }, ctx.deps('probe', 'openReader', 'loadScreen'));
       if (!result.ok) return ctx.refused(result.refusal);
       // The same advice `check` gives the author, on the report from `checkSubject`, as `await --submit` returns it too (syzygy-mea.3).
+      return ctx.report(result.report, result.report.outcome === 'passed' ? EXIT.clean : EXIT.refused);
+    },
+  },
+  'scout-brief': {
+    synopsis: 'scout-brief <run>',
+    args: { kind: 'one', noun: RUN },
+    run: async ({ positional: [run] }, ctx) => {
+      const result = await scoutBrief(run!, ctx.deps('openReader', 'loadScreen'));
+      if (!result.ok) return ctx.refused(result.refusal);
+      if (ctx.json) return ctx.report(result.report, EXIT.clean);
+      const { brief, ...summary } = result.report;
+      ctx.io.stdout(`${brief}\n${renderHuman(summary)}`);
+      return EXIT.clean;
+    },
+  },
+  'scout-check': {
+    synopsis: 'scout-check <run> [--candidates <file>]',
+    args: { kind: 'options', options: ['--candidates'], noun: RUN },
+    run: async ({ positional: [run], values }, ctx) => {
+      const candidatesFile = values.get('--candidates');
+      const result = await checkScout(run!, candidatesFile === undefined ? {} : { candidatesFile }, ctx.deps('probe', 'openReader', 'loadScreen'));
+      if (!result.ok) return ctx.refused(result.refusal);
       return ctx.report(result.report, result.report.outcome === 'passed' ? EXIT.clean : EXIT.refused);
     },
   },

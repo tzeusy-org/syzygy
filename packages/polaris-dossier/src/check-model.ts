@@ -34,6 +34,7 @@ import type { WalkCoverage } from './walk-coverage.js';
 import type { FigureAdvice } from './figure-plan.js';
 import type { SubsystemCoverage, SubsystemCoverageUnknown } from './subsystem-coverage.js';
 import type { SubsystemPartition } from './subsystem-partition.js';
+import type { AuthorScoutInput, ScoutOfRecordReader } from './rationale-scout.js';
 
 /** The check's record formats, finding and result types, and the small shared readers; split out of `check.ts` unchanged. */
 
@@ -315,6 +316,9 @@ export interface CheckReportMembers {
   /** A v16 to v18 draft's walk coverage (`walk-coverage.ts`, version 2.58): on the report alone, never a record, and never a finding;
    * absent for any other draft, for such a draft with a schema finding, and where computing it failed. */
   readonly walkCoverage?: WalkCoverage;
+  /** Verified rationale scout candidates of record (`rationale-scout.ts`, R9 S5, syzygy-5dhm.49): quoted-data input to the author on
+   * check's report alone, never in the check record, and present only when a scout revision has passed and its launch form is recorded. */
+  readonly rationaleScoutInput?: AuthorScoutInput;
   /** Rule `glossary-coverage` version 1 (`glossary-terms.ts`, version 2.76): advice on the report alone for every draft that parses, never a
    * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
   readonly glossaryAdvice?: GlossaryAdvice;
@@ -355,6 +359,8 @@ export interface CheckDeps {
   /** The reader of the inventory of record, which the coverage advice compares the draft with (syzygy-5dhm.28); without it that advice
    * is Unknown. A port, not an import: `inventory.ts` imports the check. */
   readonly inventoryOfRecord?: InventoryOfRecordReader;
+  /** The reader of the verified rationale scout candidates of record (R9 S5, syzygy-5dhm.49). A port, not an import. */
+  readonly scoutOfRecord?: ScoutOfRecordReader;
 }
 
 /** A check record's size as a reader measures it (version 2.10): UTF-8 bytes, values (the root and every value below it, never a key) and

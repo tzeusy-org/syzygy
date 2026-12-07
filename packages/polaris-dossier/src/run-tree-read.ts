@@ -16,9 +16,10 @@ export const RUN_TREE_BOUNDS = Object.freeze({
   executionChoice: 8_192,
   /** The close record, `record.json`. */
   closeRecord: 16_777_216,
-  /** A verdict submitted to review check, and every frozen verdict and frozen inventory revision. */
+  /** A verdict submitted to review check, and every frozen verdict, frozen inventory revision, and frozen rationale scout revision. */
   verdict: 4_194_304,
   inventory: 4_194_304,
+  scout: 4_194_304,
   /** The review check, prompt, launch-form and delivery records Syzygy writes under `inventory/` and `reviews/`. */
   record: 262_144,
   /** A round's `delivery.json` in a session's directory. */
