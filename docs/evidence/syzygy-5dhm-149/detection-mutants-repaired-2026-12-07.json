@@ -1,0 +1,355 @@
+{
+  "subject": "syzygy-5dhm.149 review-session liveness detection, after the fresh-context review repairs",
+  "commit": "b67105e28540ba3b2e96fac6b3ca43b1c6bd1eec",
+  "supersedes": "docs/evidence/syzygy-5dhm-149/detection-mutants-2026-12-07.json (first run, at 73c716095, before the repairs)",
+  "tests": [
+    "packages/polaris-dossier/src/session-liveness.test.ts",
+    "packages/polaris-dossier/src/polaris-review-liveness.test.ts",
+    "packages/polaris-dossier/src/session-liveness-spawn.test.ts"
+  ],
+  "mutants": [
+    {
+      "id": "M01",
+      "what": "a missing window reads running",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "/can't find (window|pane|session)/u.test(stderr) ? { kind: 'gone' }",
+      "new": "/can't find (window|pane|session)/u.test(stderr) ? { kind: 'running' }",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M02",
+      "what": "any other failed list-panes reads running",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "? { kind: 'gone' } : { kind: 'unknown' };",
+      "new": "? { kind: 'gone' } : { kind: 'running' };",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M03",
+      "what": "a missing session reads unknown",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "/can't find (window|pane|session)/u",
+      "new": "/can't find (window|pane)/u",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M04",
+      "what": "a dead pane reads running",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "return m[1] === '1' ?",
+      "new": "return m[1] === '0' ?",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M05",
+      "what": "an unparsable answer reads running",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "if (m === null) return { kind: 'unknown' };",
+      "new": "if (m === null) return { kind: 'running' };",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M06",
+      "what": "Unknown worded running",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "case 'unknown': return 'Unknown';",
+      "new": "case 'unknown': return 'running';",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M07",
+      "what": "broker silence shown when no verdict owed",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "if (pane.kind !== 'running' || !owed) return word;",
+      "new": "if (pane.kind !== 'running') return word;",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M08",
+      "what": "an unreadable answer counts as a sighting",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "(watch.pane.kind !== 'exited' && watch.pane.kind !== 'gone')",
+      "new": "(watch.pane.kind === 'running')",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M09",
+      "what": "a gone window is not a sighting",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "(watch.pane.kind !== 'exited' && watch.pane.kind !== 'gone')",
+      "new": "(watch.pane.kind !== 'exited')",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M10",
+      "what": "no verdict owed still counts as a sighting",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "if (watch.owedFor === null || (watch.pane.kind",
+      "new": "if ((watch.pane.kind",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M11",
+      "what": "one sighting ends the step",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "if (found !== null || before !== sighting) continue;",
+      "new": "if (found !== null) continue;",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M12",
+      "what": "a cleared sighting is not forgotten",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "if (sighting === null) { previous.delete(watch.role); continue; }",
+      "new": "if (sighting === null) { continue; }",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M13",
+      "what": "an exited process is named Unknown",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "role: watch.role, owedFor, cause: SESSION_ENDED_WITHOUT_VERDICT,",
+      "new": "role: watch.role, owedFor, cause: 'unknown',",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M14",
+      "what": "a gone window is named session-ended",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "role: watch.role, owedFor, cause: 'unknown',\n",
+      "new": "role: watch.role, owedFor, cause: SESSION_ENDED_WITHOUT_VERDICT,\n",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M15",
+      "what": "a held pair owes a fidelity verdict",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "&& !progress.heldPair && progress.fidelityState === 'none'",
+      "new": "&& progress.fidelityState === 'none'",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M16",
+      "what": "a validated fidelity verdict still owed",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "&& !progress.heldPair && progress.fidelityState === 'none'",
+      "new": "&& !progress.heldPair",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M17",
+      "what": "an unsent fidelity packet owed",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "&& progress.sent.includes(fidelityPacketKey(passedDraft, inventoryRevision))",
+      "new": "",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M18",
+      "what": "a site of -1 owes a design verdict",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "site !== null && site >= 0 && progress.designState",
+      "new": "site !== null && progress.designState",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M19",
+      "what": "a validated design verdict still owed",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "progress.designState === 'none' && progress.sent.includes(designPacketKey(site))",
+      "new": "progress.sent.includes(designPacketKey(site))",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M20",
+      "what": "an unsent design packet owed",
+      "file": "packages/polaris-dossier/src/session-liveness.ts",
+      "old": "progress.designState === 'none' && progress.sent.includes(designPacketKey(site))",
+      "new": "progress.designState === 'none'",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M21",
+      "what": "a refused delivery recorded as sent",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  if (exit !== 0) return;\n  const sent",
+      "new": "  const sent",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M22",
+      "what": "the poll ignores the delivery record",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "sent: state.reviewPacketsSent ?? [] });",
+      "new": "sent: [] });",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M23",
+      "what": "the poll takes no rendered site",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "site: siteNow ?? null, sent",
+      "new": "site: null, sent",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M24",
+      "what": "a stall is not recorded",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "ended: watched.stall === null ? null : recordReviewEnded(state, watched.stall, now)",
+      "new": "ended: null",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M25",
+      "what": "the loop ignores a stall",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "if (watched.ended !== null) {",
+      "new": "if (false) {",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M26",
+      "what": "review windows are not kept",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "return role === 'fidelity' || role === 'design' ? [...open,",
+      "new": "return false ? [...open,",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M27",
+      "what": "every window is kept",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "return role === 'fidelity' || role === 'design' ? [...open,",
+      "new": "return true ? [...open,",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M28",
+      "what": "remain-on-exit set on the wrong window",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "'set-option', '-w', '-t', `${tmuxSession}:${role}`, 'remain-on-exit', 'on']",
+      "new": "'set-option', '-w', '-t', `${tmuxSession}:run`, 'remain-on-exit', 'on']",
+      "outcome": "killed",
+      "killedBy": [
+        "unit",
+        "integration"
+      ]
+    },
+    {
+      "id": "M29",
+      "what": "resume keeps the ended record",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "    delete state.reviewEnded;\n",
+      "new": "",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    },
+    {
+      "id": "M30",
+      "what": "a fidelity delivery is not recorded",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "recordReviewDelivery(state, fidelityPacketKey(passedDraft, inventoryRevision), r.exit);",
+      "new": ";",
+      "outcome": "killed",
+      "killedBy": [
+        "unit"
+      ]
+    }
+  ],
+  "killed": 30,
+  "total": 30
+}
