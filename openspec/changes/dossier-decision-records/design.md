@@ -39,7 +39,7 @@
 1. Repaired. The successor scenario's last AND line again says a new run binds the exact 5.0.0 bytes and its record carries the D11 disclosure, scoped to new runs as 2.17's was. It no longer says "every run's record".
 2. Repaired. `docs/evidence/syzygy-3efd-102/run_mutants.py` ran on a clean tree, and its record is committed beside it with each mutant's fragments and the commit.
 3. Disclosed. The benchmark protocol v4 paragraph above names it, and the session report carries it as a follow-up. The protocol is frozen and not edited here.
-4. Repaired. The harvester test's tree holds `docs/decisions/README.md` with a title, and the test expects its card under 5.0.0 and its withholding under 3.0.0.
+4. Repaired. The harvester test's tree holds docs/decisions/README.md with a title, and the test expects its card under 5.0.0 and its withholding under 3.0.0.
 5. Not repaired. The private object-id and size rule reads no changed list, and the policy differential shows its texts and the redaction rules are member for member 3.0.0's.
 6. No repair; the gap predates this version and is stated above.
 7. Carried into the adoption row: the side effects on configuration, code and run-on documentation names.
