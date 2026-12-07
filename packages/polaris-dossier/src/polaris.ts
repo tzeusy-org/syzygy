@@ -642,6 +642,7 @@ function launchSession(options: Options, ports: CliPorts, state: SupervisorState
   brokers.set(plan.role, startBroker(socket, rule, async (argv, stdin): Promise<BrokerResponse> => {
     brokerCalls.set(plan.role, Date.now());
     const result = await step(argv.slice(1), ports, stdin);
+    brokerCalls.set(plan.role, Date.now());
     if (plan.role !== 'author' || argv[1] !== 'help') screen.event(`${plan.role}: syzygy ${argv.slice(0, 3).join(' ')}… → exit ${result.exit}`);
     return { stdout: result.stdout, stderr: result.stderr, exit: result.exit };
   }, (line) => screen.event(`${plan.role} broker ${line}`)));
@@ -654,10 +655,8 @@ function launchSession(options: Options, ports: CliPorts, state: SupervisorState
   const window = `${state.tmuxSession}:${plan.role}`;
   spawnSync('tmux', ['kill-window', '-t', window], { stdio: 'ignore' });
   const started = Date.now();
-  const r = spawnSync('tmux', ['new-window', '-d', '-t', state.tmuxSession, '-n', plan.role, '--', ...argv], { encoding: 'utf8' });
+  const r = spawnSync('tmux', newWindowArgs(state.tmuxSession, plan.role, argv), { encoding: 'utf8' });
   if (r.status !== 0) return `tmux could not start the ${plan.role} session: ${r.stderr.trim()}`;
-  // Keep the window when its process exits, so the run can see that it exited and with what status (syzygy-5dhm.149).
-  spawnSync('tmux', ['set-option', '-w', '-t', window, 'remain-on-exit', 'on'], { stdio: 'ignore' });
   const pidText = spawnSync('tmux', ['list-panes', '-t', window, '-F', '#{pane_pid}'], { encoding: 'utf8' }).stdout.trim();
   const pid = /^\d+$/.test(pidText) ? Number(pidText) : null;
   const vsha = viewSha256(spec);
@@ -671,6 +670,14 @@ function launchSession(options: Options, ports: CliPorts, state: SupervisorState
   }
   screen.event(`launched ${plan.role} (pid ${pid ?? '?'}) in its view`);
   return null;
+}
+
+/** The tmux arguments that open one role session's window. A review window is kept after its process exits (`remain-on-exit`, set in the
+ * same tmux command, so before the server can see the process exit), so the run can tell that the process exited and with what status
+ * (syzygy-5dhm.149). The author's and the inventory's windows are not kept: a message typed into a kept dead pane would read as sent. */
+export function newWindowArgs(tmuxSession: string, role: ViewRole, argv: readonly string[]): string[] {
+  const open = ['new-window', '-d', '-t', tmuxSession, '-n', role, '--', ...argv];
+  return role === 'fidelity' || role === 'design' ? [...open, ';', 'set-option', '-w', '-t', `${tmuxSession}:${role}`, 'remain-on-exit', 'on'] : open;
 }
 
 /** The one line the running view gives the operator: this window is the run; the author's window is the only one that may ask. */
@@ -851,6 +858,17 @@ export function recordReviewDelivery(state: Pick<SupervisorState, 'reviewPackets
   if (!sent.includes(key)) sent.push(key);
 }
 
+/** One poll of the review sessions' liveness, as the loop runs it after its close check: the watch reads the progress and the delivery
+ * record; a stall is recorded in the state and its phase returned as `ended` (null while the run goes on). */
+export function pollReviewLiveness(watch: ReviewSessionWatch, progress: {
+  readonly passedDraft: number | null; readonly inventoryRevision: number | null; readonly heldPair: boolean;
+  readonly fidelityState: 'none' | 'blocking' | 'ready'; readonly siteNow: number | undefined; readonly designState: 'none' | 'blocking' | 'ready';
+}, state: Pick<SupervisorState, 'reviewPacketsSent' | 'reviewEnded'>, now: Date): ReturnType<ReviewSessionWatch['poll']> & { readonly ended: string | null } {
+  const { siteNow, ...rest } = progress;
+  const watched = watch.poll({ ...rest, site: siteNow ?? null, sent: state.reviewPacketsSent ?? [] });
+  return { ...watched, ended: watched.stall === null ? null : recordReviewEnded(state, watched.stall, now) };
+}
+
 /** Record why the loop ended a review step, in the supervisor's state, and return the phase the run ends with. */
 export function recordReviewEnded(state: Pick<SupervisorState, 'reviewEnded'>, stall: ReviewStall, at: Date): string {
   state.reviewEnded = { role: stall.role, owedFor: stall.owedFor, cause: stall.cause, at: at.toISOString(), phase: stall.phase };
@@ -988,11 +1006,9 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
     }
     // A review session that owes a verdict and whose process is gone can never return it: end the step with its cause rather than
     // wait out the deadline (syzygy-5dhm.149). Only tmux's word on the window and the supervisor's own delivery record are read.
-    const watched = watch.poll({
-      passedDraft, inventoryRevision, heldPair, fidelityState, site: siteNow ?? null, designState, sent: state.reviewPacketsSent ?? [],
-    });
-    if (watched.stall !== null) {
-      phase = recordReviewEnded(state, watched.stall, new Date());
+    const watched = pollReviewLiveness(watch, { passedDraft, inventoryRevision, heldPair, fidelityState, siteNow, designState }, state, new Date());
+    if (watched.ended !== null) {
+      phase = watched.ended;
       saveState(options.stateRoot, state);
       break;
     }

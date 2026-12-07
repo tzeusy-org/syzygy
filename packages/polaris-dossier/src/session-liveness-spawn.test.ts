@@ -1,6 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { paneWord, ReviewSessionWatch, type PaneObservation, type ReviewProgress } from './session-liveness.js';
+import { newWindowArgs } from './polaris.js';
+import { paneWord, parsePaneState, ReviewSessionWatch, type PaneObservation, type ReviewProgress } from './session-liveness.js';
 
 // The supervisor's watch over its review sessions, driven by real child processes standing in for the sessions (syzygy-5dhm.149).
 // Integration tier: each fake session is a node process spawned asynchronously.
@@ -59,6 +63,38 @@ describe('ReviewSessionWatch over fake sessions', () => {
     for (let i = 0; i < 4; i += 1) {
       expect(watch.poll(FIDELITY_OWED).stall).toBeNull();
       await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  });
+});
+
+/** Whether tmux is installed: the real-tmux test needs it and skips (saying so) where it is not. */
+const HAS_TMUX = spawnSync('tmux', ['-V'], { encoding: 'utf8' }).status === 0;
+
+describe('real tmux on a private socket answers as the supervisor reads it', () => {
+  it.skipIf(!HAS_TMUX)('reads a kept review window as exited with its status, an unkept window and a killed one as gone', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmux-'));
+    const socket = path.join(dir, 's');
+    const tmux = (...args: string[]) => spawnSync('tmux', ['-S', socket, ...args], { encoding: 'utf8' });
+    const pane = (window: string) => { const r = tmux('list-panes', '-t', window, '-F', '#{pane_dead} #{pane_dead_status}'); return parsePaneState(r.status, r.stdout, r.stderr); };
+    const until = async (want: (p: PaneObservation) => boolean, window: string): Promise<PaneObservation> => {
+      for (let i = 0; i < 100; i += 1) { const p = pane(window); if (want(p)) return p; await new Promise((r) => setTimeout(r, 50)); }
+      return pane(window);
+    };
+    try {
+      expect(tmux('new-session', '-d', '-s', 'polaris-probe', '-x', '80', '-y', '20', '--', process.execPath, '-e', 'setTimeout(() => {}, 30000)').status).toBe(0);
+      const quit = [process.execPath, '-e', 'setTimeout(() => process.exit(3), 300)'];
+      expect(tmux(...newWindowArgs('polaris-probe', 'design', quit)).status).toBe(0);
+      expect(tmux(...newWindowArgs('polaris-probe', 'author', quit)).status).toBe(0);
+      expect(pane('polaris-probe:design')).toEqual({ kind: 'running' });
+      expect(await until((p) => p.kind === 'exited', 'polaris-probe:design')).toEqual({ kind: 'exited', status: '3' });
+      expect(await until((p) => p.kind === 'gone', 'polaris-probe:author')).toEqual({ kind: 'gone' });
+      tmux('kill-window', '-t', 'polaris-probe:design');
+      expect(pane('polaris-probe:design')).toEqual({ kind: 'gone' });
+      tmux('kill-server');
+      expect(pane('polaris-probe:design').kind).not.toBe('running');
+    } finally {
+      tmux('kill-server');
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

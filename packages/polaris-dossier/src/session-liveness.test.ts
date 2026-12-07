@@ -29,8 +29,10 @@ describe('parsePaneState reads tmux list-panes', () => {
   it('reads a dead pane with no status as ?', () => {
     expect(parsePaneState(0, '1 \n', '')).toEqual({ kind: 'exited', status: '?' });
   });
-  it('reads a window tmux cannot find as gone', () => {
+  it('reads a window, pane or session tmux cannot find as gone', () => {
     expect(parsePaneState(1, '', "can't find window: design\n")).toEqual({ kind: 'gone' });
+    expect(parsePaneState(1, '', "can't find pane: %3\n")).toEqual({ kind: 'gone' });
+    expect(parsePaneState(1, '', "can't find session: polaris-x\n")).toEqual({ kind: 'gone' });
   });
   it('reads any other failure as unknown, never running', () => {
     expect(parsePaneState(1, '', 'no server running on /tmp/tmux-1/default\n')).toEqual({ kind: 'unknown' });
@@ -94,14 +96,17 @@ describe('reviewStall ends a step only on two matching polls', () => {
       phase: 'ended: the rendered-design review session exited (status 1) without a verdict for site 4 (session-ended-without-verdict)',
     });
   });
-  it('names the cause Unknown for a window that is gone or that tmux cannot answer for', () => {
-    for (const pane of [GONE, UNKNOWN]) {
-      const previous = new Map<ReviewRole, string>();
-      reviewStall(design(pane), previous);
-      const stall = reviewStall(design(pane), previous);
-      expect(stall?.cause).toBe('unknown');
-      expect(stall?.phase).toContain('is Unknown');
-    }
+  it('names the cause Unknown for a window that is gone', () => {
+    const previous = new Map<ReviewRole, string>();
+    expect(reviewStall(design(GONE), previous)).toBeNull();
+    expect(reviewStall(design(GONE), previous)).toEqual({
+      role: 'design', owedFor: 'site 4', cause: 'unknown',
+      phase: 'ended: no verdict for site 4 can come from the rendered-design review session: its window is gone, so whether the session ended on its own is Unknown',
+    });
+  });
+  it('never ends a step on an answer tmux gave that says neither alive nor ended: the process may be alive', () => {
+    const previous = new Map<ReviewRole, string>();
+    for (let i = 0; i < 5; i += 1) expect(reviewStall(design(UNKNOWN), previous)).toBeNull();
   });
   it('never ends a step for a live session, however long', () => {
     const previous = new Map<ReviewRole, string>();

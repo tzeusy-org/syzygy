@@ -1,12 +1,14 @@
 /**
  * Whether a launched run's review session can still return the verdict the run waits for (syzygy-5dhm.149).
  *
- * The supervisor knows two things about each role session without opening anything the session writes: what tmux says of the session's
- * window (its pane alive, its process exited with a status, or the window gone), and which review packets it delivered. A review role owes
- * a verdict from the moment its packet is delivered until a verdict for that packet validates. A session that owes a verdict and whose
- * process has exited can never return it, so the run ends that step with the named cause `session-ended-without-verdict` instead of
- * waiting out its deadline. Where tmux cannot say whether the process ended (the window is gone, or tmux does not answer), the cause is
- * Unknown (VIS-2): the session cannot deliver either way, but nothing observed says it ended on its own.
+ * The supervisor knows two things about each review session without opening anything the session writes: what tmux says of the
+ * session's window (its pane alive, its process exited with a status, the window gone, or an answer that says none of these), and which
+ * review packets it delivered. A review role owes a verdict from the moment its packet is delivered until a verdict for that packet
+ * validates. A session that owes a verdict and whose process has exited can never return it, so the run ends that step with the named
+ * cause `session-ended-without-verdict` instead of waiting out its deadline. Where its window is gone (the supervisor keeps a review
+ * window after its process exits, so a gone window means something closed it), no verdict can come from it either, but nothing observed
+ * says the session ended on its own: the cause is Unknown (VIS-2). Where tmux gives no answer the supervisor can read, the process may be
+ * alive, so nothing ends; the window reads Unknown, never running.
  *
  * A sighting ends the step only when the previous poll saw the same thing for the same packet, so a verdict written just before its
  * session exits is read on the poll between and still counts. Everything here is pure; the supervisor supplies tmux's answers.
@@ -29,7 +31,8 @@ export type StallCause = typeof SESSION_ENDED_WITHOUT_VERDICT | 'unknown';
 /** Reads tmux `list-panes -F '#{pane_dead} #{pane_dead_status}'`: a pane whose process is alive, one whose process exited (with its
  * status, or `?` where tmux gave none), a window tmux cannot find, or an answer that says none of these. */
 export function parsePaneState(status: number | null, stdout: string, stderr: string): PaneObservation {
-  if (status !== 0) return /can't find (window|pane)|no such window|window not found/iu.test(stderr) ? { kind: 'gone' } : { kind: 'unknown' };
+  // tmux 3.x words a missing target `can't find window: <name>` (or pane, or session: a gone session holds no window).
+  if (status !== 0) return /can't find (window|pane|session)/u.test(stderr) ? { kind: 'gone' } : { kind: 'unknown' };
   const first = stdout.split('\n')[0]?.trim() ?? '';
   const m = /^([01])(?: (\S*))?$/u.exec(first);
   if (m === null) return { kind: 'unknown' };
@@ -71,9 +74,10 @@ export interface ReviewStall {
   readonly phase: string;
 }
 
-/** The sighting key a poll leaves for the next: null when this poll saw nothing that would end the step. */
+/** The sighting key a poll leaves for the next: null when this poll saw nothing that would end the step. Only an exited process and a
+ * gone window are sightings; a live pane and an answer tmux gave that says neither are not. */
 export function stallSighting(watch: ReviewWatch): string | null {
-  if (watch.owedFor === null || watch.pane.kind === 'running') return null;
+  if (watch.owedFor === null || (watch.pane.kind !== 'exited' && watch.pane.kind !== 'gone')) return null;
   return `${watch.owedFor}|${paneWord(watch.pane)}`;
 }
 
@@ -104,10 +108,9 @@ function stallOf(watch: ReviewWatch): ReviewStall {
       phase: `ended: the ${name} session exited (status ${watch.pane.status}) without a verdict for ${owedFor} (${SESSION_ENDED_WITHOUT_VERDICT})`,
     };
   }
-  const why = watch.pane.kind === 'gone' ? 'its window is gone' : 'tmux cannot say whether its process is alive';
   return {
     role: watch.role, owedFor, cause: 'unknown',
-    phase: `ended: no verdict for ${owedFor} can come from the ${name} session: ${why}, so whether the session ended on its own is Unknown`,
+    phase: `ended: no verdict for ${owedFor} can come from the ${name} session: its window is gone, so whether the session ended on its own is Unknown`,
   };
 }
 
