@@ -87,12 +87,18 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   project-wide Butlers model with its `/polaris` surface, and every decision
   record, evidence record and retained review, which still name the old
   paths.
-- **Next:** [Observed] the rewrite has a candidate direction and no
-  specification:
+- **Next:** [Observed] the rewrite has an adopted specification and no
+  implementation:
+  [`polaris-explanation` 0.2.0](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
+  (agent adoption A-444; 24 requirements and 39 scenarios under a stated
+  ceiling of 24 and 40; its
+  [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
+  answers each gate), written from the
   [owner direction](.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md),
-  [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and
+  the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
-  They bind nothing. No Polaris generator runs from this tree today.
+  Work is tracked under the bead epic `syzygy-x0j4`. No Polaris generator
+  runs from this tree today.
 
 The mechanics are one row of
 [`AGENT-ADOPTIONS.md`](.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
@@ -537,6 +543,10 @@ python3 scripts/check_quotations.py --selftest
 python3 scripts/check_docs_review_campaign_partition.py --check   # every docs/reviews/ file in exactly one docs/review-campaigns/ fragment
 python3 scripts/check_docs_review_campaign_partition.py --selftest
 python3 scripts/build_evidence_index.py --selftest   # the on-demand docs/evidence/ index's fixtures (syzygy-bpyt.9.1)
+python3 scripts/check_polaris_explanation_spec.py   # polaris-explanation: the 24/40 ceiling, groups, warrants and coverage files agree (A-444)
+python3 scripts/check_polaris_explanation_spec.py --selftest
+python3 scripts/build_polaris_explanation_spec_dependencies.py --check
+python3 scripts/build_polaris_explanation_spec_dependencies.py --selftest
 DR=.syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json
 python3 scripts/validate_launch_administration.py $DR
 python3 scripts/render_launch_administration.py $DR --check
@@ -544,7 +554,7 @@ git tag --list 'doctrine-*'
 python3 scripts/record_rfc5_project_documentation_act.py --selftest   # rfc5 --selftest
 ```
 
-The eighty-four checks above are the same eighty-four the hosted workflow runs
+The eighty-eight checks above are the same eighty-eight the hosted workflow runs
 (`.github/workflows/governance-docs.yml`), so "hosted CI is green" and "the
 battery is clean" are one claim rather than two a reader conflates. The
 `git tag` line is orientation, not a check — it prints and cannot fail.
