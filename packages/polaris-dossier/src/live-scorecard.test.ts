@@ -76,7 +76,7 @@ describe('the frozen questions file', () => {
       const read = readQuestions(bytes, doc);
       return read.ok ? [] : read.faults;
     };
-    expect(faults((doc) => { doc['format'] = 'other/1'; })).toEqual(['format must be polaris-live-scorecard-questions/1']);
+    expect(faults((doc) => { doc['format'] = 'other/1'; })).toEqual(['format must be polaris-live-scorecard-questions/1 or polaris-live-scorecard-questions/2']);
     expect(faults((doc) => { doc['version'] = 0; })).toEqual(['version must be a positive integer']);
     expect(faults((doc) => { doc['marks'] = ['answered', 'missed']; })).toEqual(['marks must be exactly answered, partial, missed']);
     expect(faults((doc) => { doc['kinds'] = ['using', 'using']; })).toEqual(['kinds must be a non-empty list of distinct slugs']);
@@ -104,6 +104,8 @@ describe('the scorecard over the fixture runs', () => {
 
   it('scores successor-policy runs at the corpus pin, and lists the others apart with their reasons', () => {
     expect(result.ok).toBe(true);
+    // Version 1's scorecard keeps its members and their order (syzygy-9xau changed the code beside it, not this output).
+    expect(Object.keys(card!)).toEqual(['format', 'label', 'basis', 'questions', 'supplied', 'runs', 'otherPin', 'notScored', 'gradesUnused', 'entries', 'byKind', 'corpus']);
     expect(card!['format']).toBe('polaris-live-scorecard/1');
     expect(card!['questions']).toEqual({ version: 1, sha256: QUESTIONS_SHA256 });
     expect(card!['supplied']).toEqual({ records: 6, grades: 4 });
