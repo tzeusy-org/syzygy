@@ -52,6 +52,7 @@ import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeli
 import { deriveSalience } from './salience.js';
 import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-references.js';
 import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js';
+import { deriveInvariantsAndFailures, invariantsAndFailuresUnknown, type InvariantsAndFailures } from './invariants-and-failures.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { evaluateChartEvidence } from './chart-evidence.js';
@@ -362,6 +363,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const codeMarks = codeMarksAt(walked);
   // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page.
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // R23 S2 (syzygy-5dhm.117): assertion-call and failure-string harvests per unit, derived here for v31+ renders so earlier renders keep their bytes.
+  const invariantsAndFailures = hasSubsystemForm(doc['schemaVersion'])
+    ? await renderInvariantsAndFailures(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader) : undefined;
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
   const evaluationBinding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
@@ -387,7 +391,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const sanitizeBenchmarkText = (value: string): string => {
     try { return screen.screenBody(value) === undefined ? value : WITHHELD_TEXT; } catch { return WITHHELD_TEXT; }
   };
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, ...(invariantsAndFailures === undefined ? {} : { invariantsAndFailures }), salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -666,6 +670,21 @@ export async function renderLimits(clonePath: string, pinned: string, deps: Pick
   }
   const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
+}
+
+/** The render's own invariants-and-failures member (syzygy-5dhm.117, R23 S2): as `renderLimits`, through its own pinned reader whose
+ * object bound is `MANIFEST_BLOB_LIMIT`, in batches of 64 files; `unknown` where the tree cannot be listed. */
+export async function renderInvariantsAndFailures(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<InvariantsAndFailures> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return invariantsAndFailuresUnknown(cause.reason);
+  }
+  const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveInvariantsAndFailures({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
 }
 
 /** Choose the home for committed-profile flamegraphs (version 2.99): the first produced section covering the `performance-and-cost`
