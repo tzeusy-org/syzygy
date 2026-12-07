@@ -7,7 +7,7 @@ import { isRecord, sha256 } from '@syzygy/support';
 /** The dossier successor is versioned separately from the PWB/provider policy.
  * Its screening predicates are preserved; its admission provenance follows D10.
  *
- * From specification version 2.110 (REQ-polaris-generation-046, syzygy-3efd.102) every new run binds version 5.0.0: the declared-source policy
+ * From specification version 2.111 (REQ-polaris-generation-046, syzygy-3efd.102) every new run binds version 5.0.0: the declared-source policy
  * with decision and decisions moved from the withheld words into governanceTextTokens and the decision stem dropped, so a decision-record
  * tree (docs/decisions/, a Nygard-named ADR) is governance-text. It is built from version 3.0.0's bytes: version 4.0.0 (specification
  * version 2.17) changed only D11 texts this screen does not implement, and no run this code started binds it, so a record naming it stays

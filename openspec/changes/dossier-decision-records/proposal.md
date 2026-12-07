@@ -1,4 +1,4 @@
-# Proposal: decision records as governance text (version 2.110)
+# Proposal: decision records as governance text (version 2.111)
 
 ## Why
 
@@ -9,7 +9,7 @@
 ## What changes
 
 - A new committed policy, `POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v5.json` (`dossier-declared-source/5.0.0`). `decision` and `decisions` join `governanceTextTokens` and leave `withheldTokens`, and `decision` leaves `withheldStems`. `docExcludedTokens` keeps both words. Versions 1.0.0 to 4.0.0 are not edited.
-- REQ-polaris-generation-046 version 2.110: new runs bind 5.0.0. A new paragraph states the decision-record classification and its bounds, and two new scenarios cover the admission and the differential. The inherited withheld-words scenario names the version it holds under.
+- REQ-polaris-generation-046 version 2.111: new runs bind 5.0.0. A new paragraph states the decision-record classification and its bounds, and two new scenarios cover the admission and the differential. The inherited withheld-words scenario names the version it holds under.
 - Runtime: `packages/polaris-dossier/src/policy-snapshot.ts` binds 5.0.0 for new runs. Runs bound to 1.0.0, 2.0.0 or 3.0.0 keep their binding and get the restart explanation, which names 5.0.0.
 
 ## What does not change

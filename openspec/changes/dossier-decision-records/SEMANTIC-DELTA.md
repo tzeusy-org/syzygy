@@ -1,14 +1,14 @@
-# Decision records 2.110 semantic delta
+# Decision records 2.111 semantic delta
 
 [Inferred] Normative change. It applies the owner's ruling of 2026-12-07 ("Stop withholding them", bead syzygy-3efd.102) as an agent-adopted declared-source policy version, and changes no secret detector or fail-closed rule.
 
 ## Specification
 
-[Observed] Successor specification SHA-256 is `b1baaf53a9326712649bb1a2fecfb4e12c45b3c9580a5f3378fe2b9b569282f1`. It carries one MODIFIED requirement, REQ-polaris-generation-046.
+[Observed] Successor specification SHA-256 is `d134cb7fab22869cd6770d1bc02471e01fe7fe5da76befb5dab120e63e6a95ab`. It carries one MODIFIED requirement, REQ-polaris-generation-046.
 
 [Observed] The predecessor is version 2.17's REQ-polaris-generation-046, read from tag `polaris-dossier-raw-read-disclosure-v2.17` at `openspec/changes/dossier-raw-read-disclosure/proposed/polaris-generation/spec.md` (file SHA-256 `a53432d787d857185b76193aa614c47d42eca39b3f9c22857935b61127ff5517`). Its scenario count goes from 14 to 16; every predecessor scenario keeps its title and order, and two are added after them.
 
-[Observed] The exact line diff is [REQUIREMENTS.diff](REQUIREMENTS.diff) (SHA-256 `6590e648ea96f2b8c333b42825e81e6fb0bb6a9a64425962585b61ff99ab367e`), built by `docs/evidence/syzygy-3efd-102/build_spec.py`. It changes the binding paragraph to version 5.0.0 and adds a paragraph on 5.0.0's provenance. The URL overlay is read over the bound base. It adds the decision-record paragraph, names 5.0.0 in the no-narrowing, class-statement and authority paragraphs, and scopes the inherited withheld-words scenario to 3.0.0 and 4.0.0. It updates the restart and successor scenarios, adds two scenarios, and extends the case, oracle and falsifier.
+[Observed] The exact line diff is [REQUIREMENTS.diff](REQUIREMENTS.diff) (SHA-256 `8579ccc8ff4725a159a7f8bf6f42f23f96efd876519b72babd4f41ef23f9e40d`), built by `docs/evidence/syzygy-3efd-102/build_spec.py`. It changes the binding paragraph to version 5.0.0 and adds a paragraph on 5.0.0's provenance. The URL overlay is read over the bound base. It adds the decision-record paragraph, names 5.0.0 in the no-narrowing, class-statement and authority paragraphs, and scopes the inherited withheld-words scenario to 3.0.0 and 4.0.0. It updates the restart and successor scenarios, adds two scenarios, and extends the case, oracle and falsifier.
 
 ## Policy
 

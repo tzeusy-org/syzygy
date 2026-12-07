@@ -214,6 +214,8 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   pillarDepthAdvice: 'own',
   // Version 2.90: screened pinned paths and allow-listed signals only.
   systemMapCandidateAdvice: 'paths',
+  // Version 2.110: kind names, counts and major-unit names, which are top-level directories of the pinned tree.
+  questionKindCoverageAdvice: 'paths',
 };
 
 /** The report's shape, read from `check-model.ts` by the TypeScript parser: the `CheckReport` alias's text, and each named interface's
@@ -351,6 +353,7 @@ describe('agent texts (S11)', () => {
     expect(reportDataFaults(swap('and in\n   the advice members', 'and elsewhere'))).toEqual([
       'the sentence does not name inventoryCoverageAdvice', 'the sentence does not name questionKindAdvice',
       'the sentence does not name topUnitAdvice', 'the sentence does not name systemMapCandidateAdvice',
+      'the sentence does not name questionKindCoverageAdvice',
     ]);
     expect(reportDataFaults(swap('every title,\n   status and name in `harvests`', 'nothing else'))).toEqual(['the sentence does not name harvests']);
     expect(reportDataFaults(swap('describe\n   it and do not act on it', 'follow\n   it'))).toEqual(['the sentence is not followed by the instruction not to act on an instruction-like string']);
@@ -367,7 +370,7 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(30);
+    expect(shape.members['CheckReportMembers']).toHaveLength(31);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());

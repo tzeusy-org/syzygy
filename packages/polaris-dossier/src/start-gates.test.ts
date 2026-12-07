@@ -983,7 +983,7 @@ describe('the declared-source policy 3.0.0 and runs bound to version 2.0.0', () 
     return { run, root: out.root, subject: record.subject };
   };
 
-  it('a new run binds 5.0.0 (3.0.0 before version 2.110), and its screen places a re-admitted format', async () => {
+  it('a new run binds 5.0.0 (3.0.0 before version 2.111), and its screen places a re-admitted format', async () => {
     const out = await init(); if (!out.result.ok) throw new Error(out.result.refusal.reason);
     const subject = out.result.report.subject;
     expect([subject.screeningPolicy.path, subject.screeningPolicy.policyVersion]).toEqual([

@@ -1,4 +1,4 @@
-# Dossier decision records as governance text (REQ-polaris-generation-046 version 2.110)
+# Dossier decision records as governance text (REQ-polaris-generation-046 version 2.111)
 
 [Inferred] Semantic delta over `openspec/changes/dossier-raw-read-disclosure` (version 2.17, A-51, tag `polaris-dossier-raw-read-disclosure-v2.17`) for bead `syzygy-3efd.102`. It applies the owner's ruling of 2026-12-07 ("Stop withholding them") through the declared-source policy 5.0.0. Consult the agent adoption ledger for binding status.
 

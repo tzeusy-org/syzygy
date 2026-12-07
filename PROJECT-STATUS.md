@@ -809,6 +809,13 @@ readable, `passIds` pass secret screening fail-closed (SEC-5), no `<script>` is 
 is unchanged.
 With the dossier panel calibration version effective, Polaris has 41 requirements and 982 scenarios.
 
+[Dossier question-kind coverage amendment 2.110](openspec/changes/dossier-question-kind-coverage) is agent-adopted in A-427.
+Check reports, per major unit, which of the six newcomer question kinds some place of the reading
+content answers, decided from the schema's kinds of place alone, and names each kind no place
+answers as a gap; the review page states it after the top-unit coverage. Report only; Unknown,
+never zero, before schema v24 or with no listed tree; earlier schemas and provider mode keep their bytes.
+With the dossier question-kind coverage version effective, Polaris has 41 requirements and 986 scenarios.
+
 
 **Implementation is in progress.**
 

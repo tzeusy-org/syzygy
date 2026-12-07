@@ -1,4 +1,4 @@
-# Design: decision records as governance text (version 2.110)
+# Design: decision records as governance text (version 2.111)
 
 ## Why the words move instead of only leaving the withheld lists
 
@@ -31,6 +31,10 @@
 - `packages/polaris-dossier/src/screen-decision-records-v5.test.ts` writes every path's class under 3.0.0 and 5.0.0 as literals. It cross-checks the 3.0.0 literals against a run of its screen, and asserts that the changed population is exactly the decision paths. It restores the three lists and compares the policy files member for member. Its secret differential plants each detector's form and active content at paths both versions admit and at each newly admitted path beside a twin of the same class and stage, under both visibilities. It also runs the decision-record harvester over a MADR and Nygard tree, a titled `README.md` among the records.
 - `start-gates.test.ts` initializes a run, asserts it binds 5.0.0 and that its screen places decision records as governance text.
 - Mutation testing per changed predicate: `docs/evidence/syzygy-3efd-102/`.
+
+## Version label
+
+[Observed] This version was drafted and reviewed as 2.110. Main adopted 2.110 for REQ-polaris-generation-034's question-kind coverage (A-427) before this one landed, so it was renumbered 2.111 and its reconciliation predecessor is that 2.110. Only the label changed: the requirement text, the policy and the code are the reviewed ones, apart from the repairs listed below.
 
 ## Review
 

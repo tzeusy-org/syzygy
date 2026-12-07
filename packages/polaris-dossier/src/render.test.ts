@@ -515,6 +515,8 @@ describe('render', () => {
       expect(review).toContain('2 of the 2 ranked units, fewer than 10, are cited by the dossier&#39;s reading content; 0 declined by the author, 0 cited nowhere, 0 Unknown.');
       expect(review).toContain('1. src: cited by the reading content');
       expect(review).toContain('A term of the ranking is partial or Unknown here');
+      // Version 2.110 (syzygy-5dhm.132): a draft before page types (schema v24) gets no question-kind group, so its review page keeps its bytes.
+      expect(review).not.toContain('Question kinds per major unit');
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
       expect(legend).toContain('text with such a mark is the agent\'s reading of that source.');
@@ -4016,6 +4018,38 @@ describe('the operator pillar map (v28)', () => {
       state: 'omitted', reason: null, elements: [], relationships: [], declarations: [], declarationReason: null,
     });
     expect(overview).toMatch(/data-hero="omitted" id="system-map" data-system-map-state="omitted"[^]*No overview evidence is available\./u);
+  });
+
+  // Version 2.110 (syzygy-5dhm.132): the question-kind coverage on the review page, after the top-unit coverage. The introduction cites
+  // src/kestrel.c; core-ideas (purpose and system-map pillars, the why section) cites src/kestrel.c and docs/notes.txt; held-section
+  // (system-map and domain-model) cites nothing; both are narrative pages and no diagram, element kind or task route answers anything.
+  it('states the question-kind gaps per major unit on the review page after the top-unit coverage', async () => {
+    const run = await prepared(draftWithOmittedArchitecture(), false);
+    const { files } = await renderedPillars(run);
+    const html = files.get('review.html')!;
+    expect(html.indexOf('id="review-top-units"')).toBeGreaterThan(-1);
+    // Immediately after: the only section that opens between the two ids is the question-kind group's own.
+    expect(html.indexOf('id="review-top-units"')).toBeGreaterThan(-1);
+    expect(html.slice(html.indexOf('id="review-top-units"'), html.indexOf('id="review-question-kinds"')).match(/<section /gu)).toHaveLength(1);
+    const review = html.replace(/<[^>]*>/gu, '');
+    expect(review).toContain('Question kinds per major unit');
+    expect(review).toContain('9 of 18 pairs of a major unit and a question kind are answered by some place of the reading content; 9 are coverage gaps.');
+    expect(review).toContain('the whole repository: gaps: mechanism, rationale and change');
+    expect(review).toContain('src/: gaps: mechanism, rationale and change');
+    expect(review).toContain('docs/: gaps: mechanism, rationale and change');
+  });
+
+  // The page types count on the review page as they do on check's report: held-section as a workflow page answers change; it cites
+  // nothing, so only the whole repository gains change.
+  it('decides the review page\'s coverage from the draft\'s page types, as check does', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.sections[1].pageType = 'workflow';
+    doc.sections[1].viewOmitted = 'The steps are short enough to read as text.';
+    const run = await prepared(doc, false);
+    const review = (await renderedPillars(run)).files.get('review.html')!.replace(/<[^>]*>/gu, '');
+    expect(review).toContain('10 of 18 pairs of a major unit and a question kind are answered by some place of the reading content; 8 are coverage gaps.');
+    expect(review).toContain('the whole repository: gaps: mechanism and rationale');
+    expect(review).toContain('src/: gaps: mechanism, rationale and change');
   });
 
   it('fits a checked thirty-part system map and two planned group figures at both reading widths', async () => {

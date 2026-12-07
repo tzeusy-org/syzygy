@@ -4700,18 +4700,32 @@ PANEL_CAL_REPLACES = (POLARIS_ID + "034",)
 PANEL_CAL_SUBJECTS = {PANEL_CAL_SPEC: "d017eb6a0f4ac04f54b1226dc793a7e4333e77a4306bfee081d1cf3b51211572"}
 
 
+QKCOV_CHANGE = "dossier-question-kind-coverage"
+QKCOV_HOME = f"{CHANGES}/{QKCOV_CHANGE}"
+QKCOV_SPEC = f"{QKCOV_HOME}/proposed/polaris-generation/spec.md"
+QKCOV_UNION = f"{QKCOV_HOME}/GOVERNING-DEPENDENCIES.json"
+QKCOV_TAG = "polaris-dossier-question-kind-coverage-v2.110"
+QKCOV_VERSION = "2.110"
+QKCOV_STATUS_PREFIX = f"[Dossier question-kind coverage amendment {QKCOV_VERSION}]({QKCOV_HOME})"
+QKCOV_INDEX_PREFIX = f"| [`{QKCOV_CHANGE}`]("
+QKCOV_COUNT_SCOPE = "With the dossier question-kind coverage version"
+QKCOV_COUNT_PREFIX = f"{QKCOV_COUNT_SCOPE} effective, Polaris has "
+QKCOV_REPLACES = (POLARIS_ID + "034",)
+QKCOV_SUBJECTS = {QKCOV_SPEC: "e871cf2433dd4a1df21dec1299ec9cb64bbbb0bfcb342470fdd1e55cebd49482"}
+
+
 DREC_CHANGE = "dossier-decision-records"
 DREC_HOME = f"{CHANGES}/{DREC_CHANGE}"
 DREC_SPEC = f"{DREC_HOME}/proposed/polaris-generation/spec.md"
 DREC_UNION = f"{DREC_HOME}/GOVERNING-DEPENDENCIES.json"
-DREC_TAG = "polaris-dossier-decision-records-v2.110"
-DREC_VERSION = "2.110"
+DREC_TAG = "polaris-dossier-decision-records-v2.111"
+DREC_VERSION = "2.111"
 DREC_STATUS_PREFIX = f"[Dossier decision records amendment {DREC_VERSION}]({DREC_HOME})"
 DREC_INDEX_PREFIX = f"| [`{DREC_CHANGE}`]("
 DREC_COUNT_SCOPE = "With the dossier decision records version"
 DREC_COUNT_PREFIX = f"{DREC_COUNT_SCOPE} effective, Polaris has "
 DREC_REPLACES = (POLARIS_ID + "046",)
-DREC_SUBJECTS = {DREC_SPEC: "b1baaf53a9326712649bb1a2fecfb4e12c45b3c9580a5f3378fe2b9b569282f1"}
+DREC_SUBJECTS = {DREC_SPEC: "d134cb7fab22869cd6770d1bc02471e01fe7fe5da76befb5dab120e63e6a95ab"}
 
 
 def is_vbase_screening_row(row):
@@ -7770,6 +7784,64 @@ def panel_cal_delta(root, findings):
     return added
 
 
+def is_qkcov_row(line):
+    return _is_reviewed_version_row(line, QKCOV_TAG, QKCOV_SUBJECTS)
+
+
+def qkcov_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_qkcov_row(line)]
+
+
+def qkcov_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), QKCOV_TAG,
+                                    QKCOV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def qkcov_binding(root):
+    """Select the reviewed question-kind coverage after the dossier panel calibration."""
+    return _reviewed_version_binding(
+        root, qkcov_rows(root), qkcov_disposition,
+        version_tag=QKCOV_TAG, subjects_map=QKCOV_SUBJECTS, spec=QKCOV_SPEC,
+        predecessor=panel_cal_binding, predecessor_label="v2.109 dossier panel calibration",
+        version=f"v{QKCOV_VERSION}", label="dossier question-kind coverage",
+    )
+
+
+def qkcov_delta(root, findings):
+    """Count new scenarios against the exact v2.109 REQ-034 member."""
+    baseline = read_text(root, PANEL_CAL_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in QKCOV_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in QKCOV_REPLACES}
+    if set(current) != set(QKCOV_REPLACES) or current != separate:
+        findings.append("POLARIS dossier question-kind coverage: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, QKCOV_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, QKCOV_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, QKCOV_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier question-kind coverage: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier question-kind coverage: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def is_drec_row(line):
     return _is_reviewed_version_row(line, DREC_TAG, DREC_SUBJECTS)
 
@@ -7788,11 +7860,11 @@ def drec_disposition(root, rows):
 
 
 def drec_binding(root):
-    """Select the reviewed decision-records version (REQ-046) after v2.109 dossier panel calibration."""
+    """Select the reviewed decision-records version (REQ-046) after v2.110 dossier question-kind coverage."""
     return _reviewed_version_binding(
         root, drec_rows(root), drec_disposition,
         version_tag=DREC_TAG, subjects_map=DREC_SUBJECTS, spec=DREC_SPEC,
-        predecessor=panel_cal_binding, predecessor_label="v2.109 dossier panel calibration",
+        predecessor=qkcov_binding, predecessor_label="v2.110 dossier question-kind coverage",
         version=f"v{DREC_VERSION}", label="dossier decision records",
     )
 
@@ -9302,6 +9374,14 @@ def check_outcomes(root, report):
         subjects_seen += len(PANEL_CAL_SUBJECTS)
     r1 += panel_cal_records
     r2 += panel_cal_subjects
+    qkcov_spec, qkcov_records, qkcov_subjects = qkcov_binding(root)
+    if qkcov_disposition(root, qkcov_rows(root)):
+        records += 2
+    elif qkcov_spec is not None or qkcov_records or qkcov_subjects:
+        records += 1
+        subjects_seen += len(QKCOV_SUBJECTS)
+    r1 += qkcov_records
+    r2 += qkcov_subjects
     drec_spec, drec_records, drec_subjects = drec_binding(root)
     if drec_disposition(root, drec_rows(root)):
         records += 2
@@ -11487,6 +11567,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, panel_cal_spec, PANEL_CAL_REPLACES)
             pa += extra_a
             pb += extra_b
+        qkcov_spec, qkcov_records, qkcov_subjects = qkcov_binding(root)
+        findings += qkcov_records + qkcov_subjects
+        if qkcov_spec is not None:
+            a, extra_a = compose_figure_by_id(a, qkcov_spec, QKCOV_REPLACES)
+            b, extra_b = compose_figure_by_name(b, qkcov_spec, QKCOV_REPLACES)
+            pa += extra_a
+            pb += extra_b
         drec_spec, drec_records, drec_subjects = drec_binding(root)
         findings += drec_records + drec_subjects
         if drec_spec is not None:
@@ -12063,6 +12150,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier panel calibration: selected census projections disagree")
         selected_population = by_id
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    if qkcov_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, qkcov_spec, QKCOV_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, qkcov_spec, QKCOV_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier question-kind coverage: selected census projections disagree")
+        selected_population = by_id
     drec_spec, _records, _subjects = drec_binding(root)
     if drec_spec is not None:
         by_id, errors_a = compose_figure_by_id(selected_population, drec_spec, DREC_REPLACES)
@@ -12611,6 +12705,8 @@ def polaris_expected(root, findings):
         n_scen += shpv_delta(root, findings)
     if panel_cal_binding(root)[0] is not None:
         n_scen += panel_cal_delta(root, findings)
+    if qkcov_binding(root)[0] is not None:
+        n_scen += qkcov_delta(root, findings)
     if drec_binding(root)[0] is not None:
         n_scen += drec_delta(root, findings)
     return n_req, n_scen, ids
@@ -13063,6 +13159,9 @@ def check_generated(root, pop, report):
     panel_cal_spec, _records, _subjects = panel_cal_binding(root)
     if panel_cal_spec is not None:
         files += tracked(root, PANEL_CAL_HOME)
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    if qkcov_spec is not None:
+        files += tracked(root, QKCOV_HOME)
     drec_spec, _records, _subjects = drec_binding(root)
     if drec_spec is not None:
         files += tracked(root, DREC_HOME)
@@ -13198,6 +13297,7 @@ def check_generated(root, pop, report):
                         (prose_spec, PROSE_UNION),
                         (scorecard_spec, SCORECARD_UNION), (shpv_spec, SHPV_UNION),
                         (panel_cal_spec, PANEL_CAL_UNION),
+                        (qkcov_spec, QKCOV_UNION),
                         (drec_spec, DREC_UNION)):
         if delta is None:
             continue
@@ -14952,6 +15052,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in panel_cal_fields) or any(
                 "Agent adoption" in line for line in panel_cal_index_rows):
             findings.append("The dossier panel calibration is described as adopted while it is not in force")
+    qkcov_spec, _records, _subjects = qkcov_binding(root)
+    qkcov_fields = scoped_route_lines(status, (QKCOV_STATUS_PREFIX,))
+    qkcov_index_rows = rows.get(QKCOV_CHANGE, [])
+    if qkcov_spec is not None:
+        examined += 2
+        identity = qkcov_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{QKCOV_TAG}`. |"
+        if len(qkcov_index_rows) != 1 or adoption_cell not in qkcov_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier question-kind coverage to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or qkcov_fields != [
+                f"{QKCOV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier question-kind coverage to {identity}")
+    elif QKCOV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in qkcov_fields) or any(
+                "Agent adoption" in line for line in qkcov_index_rows):
+            findings.append("The dossier question-kind coverage is described as adopted while it is not in force")
     drec_spec, _records, _subjects = drec_binding(root)
     drec_fields = scoped_route_lines(status, (DREC_STATUS_PREFIX,))
     drec_index_rows = rows.get(DREC_CHANGE, [])
@@ -15172,6 +15290,13 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - drec_delta(root, findings)))
         elif scoped_route_lines(status, (DREC_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a dossier decision records census while it is not in force")
+        if qkcov_spec is not None:
+            if scoped_route_lines(status, (QKCOV_COUNT_SCOPE,)) != [
+                    f"{QKCOV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier question-kind coverage census")
+            want = (want[0], str(int(want[1]) - qkcov_delta(root, findings)))
+        elif scoped_route_lines(status, (QKCOV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier question-kind coverage census while it is not in force")
         if panel_cal_spec is not None:
             if scoped_route_lines(status, (PANEL_CAL_COUNT_SCOPE,)) != [
                     f"{PANEL_CAL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -16173,6 +16298,9 @@ def check_row_pins(root, report):
         if PANEL_CAL_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, PANEL_CAL_TAG, "dossier panel calibration"):
                 findings.append(failure)
+        if QKCOV_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, QKCOV_TAG, "dossier question-kind coverage"):
+                findings.append(failure)
         if DREC_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, DREC_TAG, "dossier decision records"):
                 findings.append(failure)
@@ -16354,6 +16482,7 @@ def inputs(root):
               PROSE_UNION, *PROSE_SUBJECTS,
               SCORECARD_UNION, *SCORECARD_SUBJECTS, SHPV_UNION, *SHPV_SUBJECTS,
               PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS,
+              QKCOV_UNION, *QKCOV_SUBJECTS,
               DREC_UNION, *DREC_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
@@ -24802,12 +24931,23 @@ def panel_cal_cases(tmp, witnesses, failures):
     )
 
 
+def qkcov_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-question-kind-coverage", member=QKCOV_SPEC,
+        tag=QKCOV_TAG, is_row=is_qkcov_row, binding=qkcov_binding,
+        count_delta=qkcov_delta, disposition=qkcov_disposition,
+        prior_version="v2.109", is_prior_row=is_panel_cal_row, prior_binding=panel_cal_binding,
+        added=4, old="never six gaps and never a count of zero",
+        new="six gaps or a count of zero", member_count=1,
+    )
+
+
 def drec_cases(tmp, witnesses, failures):
     complete_member_cases(
         tmp, witnesses, failures, name="dossier-decision-records", member=DREC_SPEC,
         tag=DREC_TAG, is_row=is_drec_row, binding=drec_binding,
         count_delta=drec_delta, disposition=drec_disposition,
-        prior_version="v2.109", is_prior_row=is_panel_cal_row, prior_binding=panel_cal_binding,
+        prior_version="v2.110", is_prior_row=is_qkcov_row, prior_binding=qkcov_binding,
         added=2, old="each is admitted as `governance-text` by `governance-text-by-name`, may be cited, and Syzygy sends it to the declared provider only as `governance-text`\n- **AND** a decision-record harvester",
         new="each is admitted as `project-documentation` by `governance-text-by-name`, may be cited, and Syzygy sends it to the declared provider only as `governance-text`\n- **AND** a decision-record harvester", member_count=1,
     )
@@ -26319,6 +26459,7 @@ def project_source_example_history(root):
                               and not is_scorecard_row(line.rstrip("\n"))
                               and not is_shpv_row(line.rstrip("\n"))
                               and not is_panel_cal_row(line.rstrip("\n"))
+                              and not is_qkcov_row(line.rstrip("\n"))
                               and not is_drec_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
@@ -26354,6 +26495,7 @@ def project_source_example_history(root):
                 PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE,
                 SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE, SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE,
                 PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE,
+                QKCOV_STATUS_PREFIX, QKCOV_COUNT_SCOPE,
                 DREC_STATUS_PREFIX, DREC_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
@@ -26371,7 +26513,8 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX, DREC_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX,
+                                                       QKCOV_INDEX_PREFIX, DREC_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -27053,6 +27196,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: scorecard_cases(tmp, w, f),
         lambda w, f: shpv_cases(tmp, w, f),
         lambda w, f: panel_cal_cases(tmp, w, f),
+        lambda w, f: qkcov_cases(tmp, w, f),
         lambda w, f: drec_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]

@@ -10,7 +10,7 @@ import { DOSSIER_POLICY_PATH, DOSSIER_POLICY_VERSION, isEarlierPolicy } from './
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 import type { ShapePack } from './shape-packs.js';
 
-// syzygy-3efd.102: the declared-source policy 5.0.0 (REQ-polaris-generation-046 from specification version 2.110). The owner ruled on
+// syzygy-3efd.102: the declared-source policy 5.0.0 (REQ-polaris-generation-046 from specification version 2.111). The owner ruled on
 // 2026-12-07 "Stop withholding them": decision and decisions leave withheldTokens, decision leaves withheldStems, and both words join
 // governanceTextTokens (they stay in docExcludedTokens), so a decision-record tree is governance-text. Every expected class, outcome and
 // card below is a literal written from the two policy texts, path by path and body by body, never computed by the screen under test, and
