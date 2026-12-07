@@ -641,7 +641,7 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return docsAndCodeUnknown(cause.reason);
   }
-  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own, ...(limits === undefined ? {} : { limits }) }));
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own, ...(limits === undefined ? {} : { limits }), commandsAndFlags: true }));
 }
 
 /** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone; `unknown` where the tree

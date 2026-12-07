@@ -1795,6 +1795,27 @@ def dossier_cbfid_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_doccmd_amendment(root: Path) -> str | None:
+    """Require the reviewed CLI commands and planted drift version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.doccmd_binding(root)
+    label = "dossier CLI commands and planted drift adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.doccmd_rows(root)[0]
+        path = adoption.DOCCMD_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.DOCCMD_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.DOCCMD_TAG, "dossier CLI commands and planted drift"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1946,7 +1967,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.RRD_SPEC, dossier_rrd_amendment(root)),
                         (adoption.INVFAIL_SPEC, dossier_invfail_amendment(root)),
                         (adoption.DOCCFG_SPEC, dossier_doccfg_amendment(root)),
-                        (adoption.CBFID_SPEC, dossier_cbfid_amendment(root))):
+                        (adoption.CBFID_SPEC, dossier_cbfid_amendment(root)),
+                        (adoption.DOCCMD_SPEC, dossier_doccmd_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -2091,6 +2113,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_invfail_amendment(root)
     dossier_doccfg_amendment(root)
     dossier_cbfid_amendment(root)
+    dossier_doccmd_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -2127,6 +2150,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.INVFAIL_SUBJECTS,
         *adoption.DOCCFG_SUBJECTS,
         *adoption.CBFID_SUBJECTS,
+        *adoption.DOCCMD_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -2254,6 +2278,29 @@ def _read_qkcov_status(root: Path, *, screening_state: str,
 
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_cbfid_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.DOCCMD_COUNT_SCOPE,))
+    if dossier_doccmd_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier CLI commands and planted drift count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.DOCCMD_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.doccmd_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier CLI commands and planted drift count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier CLI commands and planted drift count differs from its source members")
+    return figure
+
+
+def _read_cbfid_status(root: Path, *, screening_state: str,
+                       source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_doccfg_status(root, screening_state=screening_state, source_example_state=source_example_state)
@@ -4061,6 +4108,7 @@ AMENDMENT_LABELS = (
     ("dossier_invfail", "invfail", "dossier invariants and failure strings"),
     ("dossier_doccfg", "doccfg", "dossier configuration keys and defaults"),
     ("dossier_cbfid", "cbfid", "dossier changed-block fidelity packets"),
+    ("dossier_doccmd", "doccmd", "dossier CLI commands and planted drift"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

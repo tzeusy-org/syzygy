@@ -227,6 +227,24 @@ export const DOC_DEFAULT = {
   outcomes: ['disagrees', 'agrees', 'document-only', 'code-only', 'unknown'],
 } as const;
 
+/** The CLI command and flag recognizer and reconciler (syzygy-5dhm.121, pursuit move R24 slice 3), version 1: documented CLI
+ * commands/subcommands and `--flag` / `-f` options read lexically from Markdown pipe tables, inline cues and inline code spans outside
+ * fenced code (`doc-commands-recognize.ts`), reconciled in both directions against CLI definitions harvested lexically from admitted
+ * source files (`doc-commands.ts`). Outside `DERIVE_RULES`. A change to a candidate extension, lexical pattern or outcome rule is a new
+ * version. */
+export const DOC_COMMAND_FLAG = {
+  id: 'doc-command-flag', version: 1,
+  written: ['table', 'inline', 'code-span'],
+  kinds: ['command', 'flag'],
+  outcomes: ['disagrees', 'agrees', 'resolves', 'document-only', 'code-only', 'unknown'],
+  languages: {
+    javascript: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'],
+    python: ['.py'],
+    go: ['.go'],
+    rust: ['.rs'],
+  },
+} as const;
+
 /** The limits-and-defaults recognizer (REQ-polaris-generation-034 version 2.62, syzygy-5dhm.116), version 1: the named limit constants one
  * admitted source file defines with a literal value, read lexically through the test-name lexer's code text (so a definition in a comment or
  * a string is never one), and the entries one admitted configuration file sets (`limits-*.ts`). It reads bodies, so it is outside
