@@ -1858,6 +1858,27 @@ def dossier_scout_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_plunit_amendment(root: Path) -> str | None:
+    """Require the reviewed purpose and limits per unit version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.plunit_binding(root)
+    label = "dossier purpose and limits per unit adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.plunit_rows(root)[0]
+        path = adoption.PLUNIT_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.PLUNIT_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.PLUNIT_TAG, "dossier purpose and limits per unit"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -2012,7 +2033,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.CBFID_SPEC, dossier_cbfid_amendment(root)),
                         (adoption.DOCCMD_SPEC, dossier_doccmd_amendment(root)),
                         (adoption.FASTMODE_SPEC, dossier_fastmode_amendment(root)),
-                        (adoption.SCOUT_SPEC, dossier_scout_amendment(root))):
+                        (adoption.SCOUT_SPEC, dossier_scout_amendment(root)),
+                        (adoption.PLUNIT_SPEC, dossier_plunit_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -2160,6 +2182,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_doccmd_amendment(root)
     dossier_fastmode_amendment(root)
     dossier_scout_amendment(root)
+    dossier_plunit_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -2199,6 +2222,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.DOCCMD_SUBJECTS,
         *adoption.FASTMODE_SUBJECTS,
         *adoption.SCOUT_SUBJECTS,
+        *adoption.PLUNIT_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -2326,6 +2350,29 @@ def _read_qkcov_status(root: Path, *, screening_state: str,
 
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_scout_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.PLUNIT_COUNT_SCOPE,))
+    if dossier_plunit_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier purpose and limits per unit count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.PLUNIT_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.plunit_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier purpose and limits per unit count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier purpose and limits per unit count differs from its source members")
+    return figure
+
+
+def _read_scout_status(root: Path, *, screening_state: str,
+                            source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_fastmode_status(root, screening_state=screening_state, source_example_state=source_example_state)
@@ -4205,6 +4252,7 @@ AMENDMENT_LABELS = (
     ("dossier_doccmd", "doccmd", "dossier CLI commands and planted drift"),
     ("dossier_fastmode", "fastmode", "dossier fast mode"),
     ("dossier_scout", "scout", "dossier rationale scout"),
+    ("dossier_plunit", "plunit", "dossier purpose and limits per unit"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

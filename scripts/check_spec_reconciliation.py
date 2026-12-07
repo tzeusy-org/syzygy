@@ -4854,6 +4854,20 @@ SCOUT_REPLACES = (POLARIS_ID + "035",)
 SCOUT_SUBJECTS = {SCOUT_SPEC: "89eb7f66e452752763ff39bc10eb15c10d50e1fe5ad9087eb0cbab69a1e9e788"}
 
 
+PLUNIT_CHANGE = "dossier-purpose-limits-per-unit"
+PLUNIT_HOME = f"{CHANGES}/{PLUNIT_CHANGE}"
+PLUNIT_SPEC = f"{PLUNIT_HOME}/proposed/polaris-generation/spec.md"
+PLUNIT_UNION = f"{PLUNIT_HOME}/GOVERNING-DEPENDENCIES.json"
+PLUNIT_TAG = "polaris-dossier-purpose-limits-per-unit-v2.121"
+PLUNIT_VERSION = "2.121"
+PLUNIT_STATUS_PREFIX = f"[Dossier purpose and limits per unit amendment {PLUNIT_VERSION}]({PLUNIT_HOME})"
+PLUNIT_INDEX_PREFIX = f"| [`{PLUNIT_CHANGE}`]("
+PLUNIT_COUNT_SCOPE = "With the dossier purpose and limits per unit version"
+PLUNIT_COUNT_PREFIX = f"{PLUNIT_COUNT_SCOPE} effective, Polaris has "
+PLUNIT_REPLACES = (POLARIS_ID + "034",)
+PLUNIT_SUBJECTS = {PLUNIT_SPEC: "6c23732306ac26a218c68d72d1f02974ba75bc921c816f54660224d4979a1a63"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -8548,6 +8562,64 @@ def scout_delta(root, findings):
     return added
 
 
+def is_plunit_row(line):
+    return _is_reviewed_version_row(line, PLUNIT_TAG, PLUNIT_SUBJECTS)
+
+
+def plunit_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_plunit_row(line)]
+
+
+def plunit_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PLUNIT_TAG,
+                                    PLUNIT_SUBJECTS, plain_revert=True)
+    return None
+
+
+def plunit_binding(root):
+    """Select the reviewed purpose and limits per unit version (REQ-034) after v2.120 dossier rationale scout."""
+    return _reviewed_version_binding(
+        root, plunit_rows(root), plunit_disposition,
+        version_tag=PLUNIT_TAG, subjects_map=PLUNIT_SUBJECTS, spec=PLUNIT_SPEC,
+        predecessor=scout_binding, predecessor_label="v2.120 dossier rationale scout",
+        version=f"v{PLUNIT_VERSION}", label="dossier purpose and limits per unit",
+    )
+
+
+def plunit_delta(root, findings):
+    """Count new scenarios against the exact v2.118 REQ-034 member (dossier CLI commands and planted drift)."""
+    baseline = read_text(root, DOCCMD_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in PLUNIT_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in PLUNIT_REPLACES}
+    if set(current) != set(PLUNIT_REPLACES) or current != separate:
+        findings.append("POLARIS dossier purpose and limits per unit: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, PLUNIT_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, PLUNIT_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, PLUNIT_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier purpose and limits per unit: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier purpose and limits per unit: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -10110,6 +10182,14 @@ def check_outcomes(root, report):
         subjects_seen += len(SCOUT_SUBJECTS)
     r1 += scout_records
     r2 += scout_subjects
+    plunit_spec, plunit_records, plunit_subjects = plunit_binding(root)
+    if plunit_disposition(root, plunit_rows(root)):
+        records += 2
+    elif plunit_spec is not None or plunit_records or plunit_subjects:
+        records += 1
+        subjects_seen += len(PLUNIT_SUBJECTS)
+    r1 += plunit_records
+    r2 += plunit_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -12364,6 +12444,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, scout_spec, SCOUT_REPLACES)
             pa += extra_a
             pb += extra_b
+        plunit_spec, plunit_records, plunit_subjects = plunit_binding(root)
+        findings += plunit_records + plunit_subjects
+        if plunit_spec is not None:
+            a, extra_a = compose_figure_by_id(a, plunit_spec, PLUNIT_REPLACES)
+            b, extra_b = compose_figure_by_name(b, plunit_spec, PLUNIT_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -13031,6 +13118,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier rationale scout: selected census projections disagree")
         selected_population = by_id
+    plunit_spec, _records, _subjects = plunit_binding(root)
+    if plunit_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, plunit_spec, PLUNIT_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, plunit_spec, PLUNIT_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier purpose and limits per unit: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -13594,6 +13688,8 @@ def polaris_expected(root, findings):
         n_scen += fastmode_delta(root, findings)
     if scout_binding(root)[0] is not None:
         n_scen += scout_delta(root, findings)
+    if plunit_binding(root)[0] is not None:
+        n_scen += plunit_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -14077,6 +14173,9 @@ def check_generated(root, pop, report):
     scout_spec, _records, _subjects = scout_binding(root)
     if scout_spec is not None:
         files += tracked(root, SCOUT_HOME)
+    plunit_spec, _records, _subjects = plunit_binding(root)
+    if plunit_spec is not None:
+        files += tracked(root, PLUNIT_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -14219,7 +14318,8 @@ def check_generated(root, pop, report):
                         (cbfid_spec, CBFID_UNION),
                         (doccmd_spec, DOCCMD_UNION),
                         (fastmode_spec, FASTMODE_UNION),
-                        (scout_spec, SCOUT_UNION)):
+                        (scout_spec, SCOUT_UNION),
+                        (plunit_spec, PLUNIT_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -16171,6 +16271,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in scout_fields) or any(
                 "Agent adoption" in line for line in scout_index_rows):
             findings.append("The dossier rationale scout amendment is described as adopted while it is not in force")
+    plunit_spec, _records, _subjects = plunit_binding(root)
+    plunit_fields = scoped_route_lines(status, (PLUNIT_STATUS_PREFIX,))
+    plunit_index_rows = rows.get(PLUNIT_CHANGE, [])
+    if plunit_spec is not None:
+        examined += 2
+        identity = plunit_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{PLUNIT_TAG}`. |"
+        if len(plunit_index_rows) != 1 or adoption_cell not in plunit_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier purpose and limits per unit to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or plunit_fields != [
+                f"{PLUNIT_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier purpose and limits per unit to {identity}")
+    elif PLUNIT_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in plunit_fields) or any(
+                "Agent adoption" in line for line in plunit_index_rows):
+            findings.append("The dossier purpose and limits per unit amendment is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -16366,6 +16484,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if plunit_spec is not None:
+            if scoped_route_lines(status, (PLUNIT_COUNT_SCOPE,)) != [
+                    f"{PLUNIT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier purpose and limits per unit census")
+            want = (want[0], str(int(want[1]) - plunit_delta(root, findings)))
+        elif scoped_route_lines(status, (PLUNIT_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier purpose and limits per unit census while it is not in force")
         if scout_spec is not None:
             if scoped_route_lines(status, (SCOUT_COUNT_SCOPE,)) != [
                     f"{SCOUT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -17477,6 +17602,9 @@ def check_row_pins(root, report):
         if SCOUT_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SCOUT_TAG, "dossier rationale scout"):
                 findings.append(failure)
+        if PLUNIT_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, PLUNIT_TAG, "dossier purpose and limits per unit"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -17665,7 +17793,8 @@ def inputs(root):
               CBFID_UNION, *CBFID_SUBJECTS,
               DOCCMD_UNION, *DOCCMD_SUBJECTS,
               FASTMODE_UNION, *FASTMODE_SUBJECTS,
-              SCOUT_UNION, *SCOUT_SUBJECTS}
+              SCOUT_UNION, *SCOUT_SUBJECTS,
+              PLUNIT_UNION, *PLUNIT_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -26234,6 +26363,17 @@ def scout_cases(tmp, witnesses, failures):
     )
 
 
+def plunit_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-purpose-limits-per-unit", member=PLUNIT_SPEC,
+        tag=PLUNIT_TAG, is_row=is_plunit_row, binding=plunit_binding,
+        count_delta=plunit_delta, disposition=plunit_disposition,
+        prior_version="v2.120", is_prior_row=is_scout_row, prior_binding=scout_binding,
+        added=3, old='Never make such a finding blocking',
+        new='Make such a finding blocking', member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -27750,7 +27890,8 @@ def project_source_example_history(root):
                               and not is_cbfid_row(line.rstrip("\n"))
                               and not is_doccmd_row(line.rstrip("\n"))
                               and not is_fastmode_row(line.rstrip("\n"))
-                              and not is_scout_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_scout_row(line.rstrip("\n"))
+                              and not is_plunit_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -27795,7 +27936,8 @@ def project_source_example_history(root):
                 CBFID_STATUS_PREFIX, CBFID_COUNT_SCOPE,
                 DOCCMD_STATUS_PREFIX, DOCCMD_COUNT_SCOPE,
                 FASTMODE_STATUS_PREFIX, FASTMODE_COUNT_SCOPE,
-                SCOUT_STATUS_PREFIX, SCOUT_COUNT_SCOPE)
+                SCOUT_STATUS_PREFIX, SCOUT_COUNT_SCOPE,
+                PLUNIT_STATUS_PREFIX, PLUNIT_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -27813,7 +27955,8 @@ def project_source_example_history(root):
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
                                                        HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX,
-                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX, UNCHANGED_PKT_INDEX_PREFIX, RRD_INDEX_PREFIX, INVFAIL_INDEX_PREFIX, DOCCFG_INDEX_PREFIX, CBFID_INDEX_PREFIX, DOCCMD_INDEX_PREFIX, FASTMODE_INDEX_PREFIX, SCOUT_INDEX_PREFIX)) else line
+                                                       QKCOV_INDEX_PREFIX, R9_STRIPS_INDEX_PREFIX, DREC_INDEX_PREFIX, UNCHANGED_PKT_INDEX_PREFIX, RRD_INDEX_PREFIX, INVFAIL_INDEX_PREFIX, DOCCFG_INDEX_PREFIX, CBFID_INDEX_PREFIX, DOCCMD_INDEX_PREFIX, FASTMODE_INDEX_PREFIX, SCOUT_INDEX_PREFIX,
+                                                       PLUNIT_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -28506,6 +28649,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: doccmd_cases(tmp, w, f),
         lambda w, f: fastmode_cases(tmp, w, f),
         lambda w, f: scout_cases(tmp, w, f),
+        lambda w, f: plunit_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)
