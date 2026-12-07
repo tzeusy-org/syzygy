@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source map and method · Requests explained</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Requests, explained<small>76dfda3</small></a>
+<nav aria-label="Pages"><a href="index.html">Overview</a><a href="lifecycle.html">Request lifecycle</a><a href="redirects.html">Redirects</a><a href="failures.html">Failures & timeouts</a><a href="state.html">Sessions & state</a><a href="response.html">Response body</a><a href="sources.html" aria-current="page">Source map</a></nav>
+</div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahe" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aha" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+<main id="main">
+<h1>Source map and method</h1>
+<p class="lede">Where each mechanism on this site lives in the source, how the reading was done, and what was not
+verified.</p>
+<ul class="toc"><li><a href="#size">Where the code is</a></li><li><a href="#map">Mechanism to source</a></li><li><a href="#method">Method</a></li><li><a href="#limits">Limits</a></li></ul>
+
+<h2 id="size">Where the code is</h2>
+<figure>
+<ul class="legend"><li><i class="la"></i>the four files on the main request path</li><li><i class="ln"></i>supporting files</li></ul>
+<div class="scroll"><svg viewBox="0 0 900 358" role="img" aria-labelledby="f71t"><title id="f71t">Bar chart of line counts per source file</title><text x="162" y="19" text-anchor="end" class="m">models.py</text><rect class="na" x="170" y="8" width="600" height="13" rx="2"/><text x="778" y="19" class="s">1,184</text><text x="162" y="37" text-anchor="end" class="m">utils.py</text><rect class="n" x="170" y="26" width="585" height="13" rx="2"/><text x="763" y="37" class="s">1,155</text><text x="162" y="55" text-anchor="end" class="m">sessions.py</text><rect class="na" x="170" y="44" width="466" height="13" rx="2"/><text x="644" y="55" class="s">920</text><text x="162" y="73" text-anchor="end" class="m">adapters.py</text><rect class="na" x="170" y="62" width="379" height="13" rx="2"/><text x="557" y="73" class="s">748</text><text x="162" y="91" text-anchor="end" class="m">cookies.py</text><rect class="n" x="170" y="80" width="317" height="13" rx="2"/><text x="495" y="91" class="s">625</text><text x="162" y="109" text-anchor="end" class="m">auth.py</text><rect class="n" x="170" y="98" width="179" height="13" rx="2"/><text x="357" y="109" class="s">354</text><text x="162" y="127" text-anchor="end" class="m">__init__.py</text><rect class="n" x="170" y="116" width="111" height="13" rx="2"/><text x="289" y="127" class="s">219</text><text x="162" y="145" text-anchor="end" class="m">_types.py</text><rect class="n" x="170" y="134" width="95" height="13" rx="2"/><text x="273" y="145" class="s">188</text><text x="162" y="163" text-anchor="end" class="m">api.py</text><rect class="na" x="170" y="152" width="91" height="13" rx="2"/><text x="269" y="163" class="s">180</text><text x="162" y="181" text-anchor="end" class="m">exceptions.py</text><rect class="n" x="170" y="170" width="82" height="13" rx="2"/><text x="260" y="181" class="s">162</text><text x="162" y="199" text-anchor="end" class="m">help.py</text><rect class="n" x="170" y="188" width="67" height="13" rx="2"/><text x="245" y="199" class="s">132</text><text x="162" y="217" text-anchor="end" class="m">structures.py</text><rect class="n" x="170" y="206" width="66" height="13" rx="2"/><text x="244" y="217" class="s">130</text><text x="162" y="235" text-anchor="end" class="m">status_codes.py</text><rect class="n" x="170" y="224" width="65" height="13" rx="2"/><text x="243" y="235" class="s">128</text><text x="162" y="253" text-anchor="end" class="m">compat.py</text><rect class="n" x="170" y="242" width="58" height="13" rx="2"/><text x="236" y="253" class="s">115</text><text x="162" y="271" text-anchor="end" class="m">_internal_utils.py</text><rect class="n" x="170" y="260" width="26" height="13" rx="2"/><text x="204" y="271" class="s">51</text><text x="162" y="289" text-anchor="end" class="m">hooks.py</text><rect class="n" x="170" y="278" width="24" height="13" rx="2"/><text x="202" y="289" class="s">48</text><text x="162" y="307" text-anchor="end" class="m">packages.py</text><rect class="n" x="170" y="296" width="12" height="13" rx="2"/><text x="190" y="307" class="s">23</text><text x="162" y="325" text-anchor="end" class="m">certs.py</text><rect class="n" x="170" y="314" width="9" height="13" rx="2"/><text x="187" y="325" class="s">18</text><text x="162" y="343" text-anchor="end" class="m">__version__.py</text><rect class="n" x="170" y="332" width="7" height="13" rx="2"/><text x="185" y="343" class="s">14</text></svg></div>
+<figcaption><b>Figure 7.1.</b> Lines per file under <code>src/requests/</code>, counted with <code>wc -l</code> at the pinned commit:
+19 files, 6,394 lines. Line counts include comments, docstrings and type annotations.</figcaption>
+</figure>
+
+<h2 id="map">Mechanism to source</h2>
+<div class="tablewrap"><table>
+<tr><th>Mechanism</th><th>Function or class</th><th>Location</th><th>Explained on</th></tr>
+<tr><td>Module-level helpers, one session per call</td><td><code>api.request</code></td><td><cite>api.py:24-71</cite></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+<tr><td>Session defaults</td><td><code>Session.__init__</code></td><td><cite>sessions.py:442-503</cite></td><td><a href="state.html#anatomy">Sessions</a></td></tr>
+<tr><td>Building and sending</td><td><code>Session.request</code></td><td><cite>sessions.py:557-653</cite></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+<tr><td>Merging session and call settings</td><td><code>Session.prepare_request</code>, <code>merge_setting</code>, <code>merge_hooks</code></td><td><cite>sessions.py:511-555</cite> <cite>sessions.py:76-124</cite></td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+<tr><td>Environment settings</td><td><code>Session.merge_environment_settings</code></td><td><cite>sessions.py:831-868</cite></td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+<tr><td>The send pipeline</td><td><code>Session.send</code></td><td><cite>sessions.py:752-829</cite></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+<tr><td>Adapter lookup and mounting</td><td><code>Session.get_adapter</code>, <code>Session.mount</code></td><td><cite>sessions.py:870-897</cite></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+<tr><td>Prepare order</td><td><code>PreparedRequest.prepare</code></td><td><cite>models.py:424-451</cite></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+<tr><td>URL validation and encoding</td><td><code>PreparedRequest.prepare_url</code></td><td><cite>models.py:483-563</cite></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+<tr><td>Header validation</td><td><code>prepare_headers</code>, <code>check_header_validity</code></td><td><cite>models.py:565-574</cite> <cite>utils.py:1087-1119</cite></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+<tr><td>Body selection and length</td><td><code>prepare_body</code>, <code>prepare_content_length</code></td><td><cite>models.py:576-668</cite></td><td><a href="lifecycle.html#body">Lifecycle</a></td></tr>
+<tr><td>Auth application</td><td><code>PreparedRequest.prepare_auth</code></td><td><cite>models.py:670-697</cite></td><td><a href="state.html#auth">Sessions</a></td></tr>
+<tr><td>Transport call</td><td><code>HTTPAdapter.send</code></td><td><cite>adapters.py:634-748</cite></td><td><a href="lifecycle.html#adapter">Lifecycle</a></td></tr>
+<tr><td>Pool selection and TLS parameters</td><td><code>get_connection_with_tls_context</code>, <code>_urllib3_request_context</code>, <code>cert_verify</code></td><td><cite>adapters.py:455-510</cite> <cite>adapters.py:85-119</cite> <cite>adapters.py:307-363</cite></td><td><a href="state.html#pools">Sessions</a></td></tr>
+<tr><td>Timeout interpretation</td><td>inside <code>HTTPAdapter.send</code></td><td><cite>adapters.py:681-693</cite></td><td><a href="failures.html#timeouts">Failures</a></td></tr>
+<tr><td>urllib3 error translation</td><td>inside <code>HTTPAdapter.send</code></td><td><cite>adapters.py:710-746</cite></td><td><a href="failures.html#mapping">Failures</a></td></tr>
+<tr><td>Retry default</td><td><code>HTTPAdapter.__init__</code></td><td><cite>adapters.py:201-221</cite></td><td><a href="failures.html#retries">Failures</a></td></tr>
+<tr><td>Response construction</td><td><code>HTTPAdapter.build_response</code></td><td><cite>adapters.py:365-401</cite></td><td><a href="response.html#attrs">Response</a></td></tr>
+<tr><td>Exception classes</td><td>whole module</td><td><cite>exceptions.py:20-147</cite></td><td><a href="failures.html#tree">Failures</a></td></tr>
+<tr><td>Status to exception</td><td><code>Response.raise_for_status</code>, <code>Response.ok</code></td><td><cite>models.py:1144-1171</cite> <cite>models.py:861-874</cite></td><td><a href="failures.html#not">Failures</a></td></tr>
+<tr><td>Redirect detection</td><td><code>Response.is_redirect</code>, <code>REDIRECT_STATI</code></td><td><cite>models.py:876-881</cite> <cite>models.py:95-101</cite></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+<tr><td>Redirect loop</td><td><code>SessionRedirectMixin.resolve_redirects</code></td><td><cite>sessions.py:186-307</cite></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+<tr><td>Method rewriting</td><td><code>rebuild_method</code></td><td><cite>sessions.py:370-392</cite></td><td><a href="redirects.html#method">Redirects</a></td></tr>
+<tr><td>Credential stripping</td><td><code>should_strip_auth</code>, <code>rebuild_auth</code></td><td><cite>sessions.py:154-184</cite> <cite>sessions.py:309-332</cite></td><td><a href="redirects.html#creds">Redirects</a></td></tr>
+<tr><td>Proxy re-evaluation on redirect</td><td><code>rebuild_proxies</code></td><td><cite>sessions.py:334-368</cite></td><td><a href="redirects.html#cookies">Redirects</a></td></tr>
+<tr><td>Body rewind</td><td><code>rewind_body</code></td><td><cite>utils.py:1139-1155</cite></td><td><a href="redirects.html#method">Redirects</a></td></tr>
+<tr><td>Cookie extraction and header</td><td><code>extract_cookies_to_jar</code>, <code>get_cookie_header</code>, <code>merge_cookies</code></td><td><cite>cookies.py:135-161</cite> <cite>cookies.py:604-625</cite></td><td><a href="state.html#cookies">Sessions</a></td></tr>
+<tr><td>Cookie jar</td><td><code>RequestsCookieJar</code></td><td><cite>cookies.py:191-476</cite></td><td><a href="state.html#cookies">Sessions</a></td></tr>
+<tr><td>Basic and Digest auth</td><td><code>HTTPBasicAuth</code>, <code>HTTPDigestAuth</code></td><td><cite>auth.py:85-113</cite> <cite>auth.py:124-343</cite></td><td><a href="state.html#auth">Sessions</a></td></tr>
+<tr><td>netrc lookup</td><td><code>get_netrc_auth</code></td><td><cite>utils.py:231-280</cite></td><td><a href="state.html#auth">Sessions</a></td></tr>
+<tr><td>Proxy selection and bypass</td><td><code>select_proxy</code>, <code>resolve_proxies</code>, <code>should_bypass_proxies</code></td><td><cite>utils.py:810-939</cite></td><td><a href="state.html#proxies">Sessions</a></td></tr>
+<tr><td>Hooks</td><td><code>dispatch_hook</code></td><td><cite>hooks.py:22-48</cite></td><td><a href="state.html#hooks">Sessions</a></td></tr>
+<tr><td>Body reading</td><td><code>Response.iter_content</code>, <code>iter_lines</code>, <code>content</code></td><td><cite>models.py:914-1051</cite></td><td><a href="response.html#layers">Response</a></td></tr>
+<tr><td>Text decoding</td><td><code>Response.text</code>, <code>apparent_encoding</code>, <code>get_encoding_from_headers</code></td><td><cite>models.py:1053-1089</cite> <cite>models.py:896-904</cite> <cite>utils.py:569-591</cite></td><td><a href="response.html#text">Response</a></td></tr>
+<tr><td>JSON decoding</td><td><code>Response.json</code></td><td><cite>models.py:1091-1124</cite></td><td><a href="response.html#json">Response</a></td></tr>
+<tr><td>Dependency declarations</td><td>packaging metadata</td><td><cite>pyproject.toml:17-23</cite> <cite>pyproject.toml:53-56</cite></td><td><a href="index.html#shape">Overview</a></td></tr>
+</table></div>
+
+<h2 id="method">Method</h2>
+<ul>
+<li>The repository was cloned at depth 1 from its default branch and pinned to the commit shown in the footer. The package reports version 2.34.2. <cite>__version__.py:8</cite></li>
+<li>The clone was treated as data. Nothing in it was executed: no imports, no tests, no build. Every statement comes from reading files.</li>
+<li><code>sessions.py</code>, <code>adapters.py</code> and <code>exceptions.py</code> were read in full. <code>models.py</code> was read from <code>PreparedRequest</code> onward plus its encoding helpers. <code>auth.py</code>, <code>hooks.py</code>, <code>api.py</code> and the proxy, netrc, header and encoding parts of <code>utils.py</code> and <code>cookies.py</code> were read in the ranges cited.</li>
+<li>Line ranges were taken from numbered listings of the files at that commit. They will drift on any other commit.</li>
+<li>A handful of statements cite the project's own user documentation under <code>docs/user/</code> instead of code, all about what a timeout means.</li>
+</ul>
+
+<h2 id="limits">Limits</h2>
+<p>Statements tagged <span class="tag inf">inferred</span> on other pages are conclusions drawn from the code rather
+than text found in it. The main sources of uncertainty:</p>
+<div class="tablewrap"><table>
+<tr><th>Area</th><th>What was not verified</th></tr>
+<tr><td>urllib3</td><td>Not part of this repository and not read. How it applies connect and read limits, keys and sizes its pools, decompresses bodies, tunnels through proxies, and which conditions produce which of its exceptions are taken from Requests' call sites, comments and documentation. The &ldquo;typical cause&rdquo; column on the Failures page is in this category.</td></tr>
+<tr><td>Standard library cookie policy</td><td>Which cookies are sent to which URL is decided by <code>http.cookiejar</code>. This site describes only how Requests calls it.</td></tr>
+<tr><td>Derived tables</td><td>The redirect method table and the &ldquo;thirty-first redirect raises&rdquo; statement were worked out by tracing the code by hand, not by running it.</td></tr>
+<tr><td>Per-call cookies versus session cookies</td><td>When a per-call cookie has the same name as a session cookie, which one the server receives depends on jar and policy details not traced here.</td></tr>
+<tr><td>Platform behaviour</td><td>Proxy bypass on Windows and macOS consults system settings through the standard library <cite>utils.py:99-147</cite>; only the environment-variable path is described.</td></tr>
+<tr><td>Not covered</td><td>Multipart encoding internals, <code>_types.py</code>, <code>help.py</code>, <code>status_codes.py</code>, pickling of sessions and responses, the test suite, and project history.</td></tr>
+</table></div>
+
+<div class="pager"><a href="response.html">&larr; Response body</a><span></span></div>
+</main>
+<footer>
+An explanatory reading of <code>psf/requests</code> at commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code> (version 2.34.2).
+Citations such as <cite>sessions.py:752-829</cite> are file and line ranges at that commit; a bare file name
+lives under <code>src/requests/</code>, anything else is given from the repository root.
+Nothing here was produced by running the project's code. This is not project documentation and not affiliated with the project.
+</footer>
+</body></html>

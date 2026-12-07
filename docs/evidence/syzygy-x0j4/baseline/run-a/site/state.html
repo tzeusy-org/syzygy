@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions: pools, cookies, auth, proxies · Requests explained</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="in">
+<a class="brand" href="index.html">Requests, explained<small>76dfda3</small></a>
+<nav aria-label="Pages"><a href="index.html">Overview</a><a href="lifecycle.html">Request lifecycle</a><a href="redirects.html">Redirects</a><a href="failures.html">Failures & timeouts</a><a href="state.html" aria-current="page">Sessions & state</a><a href="response.html">Response body</a><a href="sources.html">Source map</a></nav>
+</div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahe" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aha" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+<main id="main">
+<h1>Sessions: pools, cookies, auth, proxies</h1>
+<p class="lede">A <code>Session</code> is the object that remembers things between requests: open connections, cookies
+and default settings. Its docstring names exactly those three jobs: &ldquo;cookie persistence, connection-pooling,
+and configuration&rdquo;. <cite>sessions.py:395-398</cite></p>
+<ul class="toc"><li><a href="#anatomy">Anatomy</a></li><li><a href="#pools">Connection reuse</a></li><li><a href="#cookies">Cookies</a></li><li><a href="#auth">Authentication</a></li><li><a href="#proxies">Proxies</a></li><li><a href="#tls">TLS options</a></li><li><a href="#hooks">Hooks</a></li></ul>
+
+<h2 id="anatomy">Anatomy of a Session</h2>
+<figure>
+<ul class="legend"><li><i class="la"></i>Requests object</li><li><i class="lx"></i>urllib3 object</li><li><i class="ln"></i>plain attribute</li></ul>
+<div class="scroll"><svg viewBox="0 0 900 340" role="img" aria-labelledby="f51t">
+<title id="f51t">A Session holds settings, a cookie jar and adapters; each adapter holds a urllib3 PoolManager with per-host connection pools</title>
+<rect class="n" x="10" y="10" width="880" height="320" rx="10"/><text x="24" y="34" class="b">Session</text>
+<text x="262" y="34" class="s">adapters: prefix to adapter, longest prefix tried first</text>
+<rect class="n" x="24" y="50" width="210" height="36" rx="5"/><text x="36" y="73">headers, params, auth</text>
+<rect class="na" x="24" y="98" width="210" height="36" rx="5"/><text x="36" y="121">cookies  <tspan class="m">RequestsCookieJar</tspan></text>
+<rect class="n" x="24" y="146" width="210" height="36" rx="5"/><text x="36" y="169">proxies, verify, cert</text>
+<rect class="n" x="24" y="194" width="210" height="36" rx="5"/><text x="36" y="217">hooks, stream</text>
+<rect class="n" x="24" y="242" width="210" height="36" rx="5"/><text x="36" y="265">max_redirects, trust_env</text>
+<text x="24" y="304" class="m">sessions.py:442-503</text>
+<rect class="na" x="262" y="46" width="616" height="140" rx="8"/><text x="276" y="68" class="b">"https://"  HTTPAdapter</text><text x="866" y="68" text-anchor="end" class="m">max_retries = Retry(0, read=False)</text>
+<rect class="nx" x="274" y="80" width="384" height="94" rx="6"/><text x="286" y="100" class="b">PoolManager</text><text x="646" y="100" text-anchor="end" class="m">num_pools=10, maxsize=10</text>
+<rect class="n" x="286" y="110" width="114" height="54" rx="5"/><text x="343" y="128" text-anchor="middle" class="m">api.example:443</text>
+<g class="aha"><circle cx="315" cy="146" r="4.5"/><circle cx="329" cy="146" r="4.5"/><circle cx="343" cy="146" r="4.5"/></g>
+<rect class="n" x="408" y="110" width="114" height="54" rx="5"/><text x="465" y="128" text-anchor="middle" class="m">cdn.example:443</text>
+<g class="aha"><circle cx="437" cy="146" r="4.5"/></g>
+<rect class="n" x="530" y="110" width="116" height="54" rx="5"/><text x="588" y="128" text-anchor="middle" class="m">one pool per</text><text x="588" y="144" text-anchor="middle" class="m">host + TLS setup</text>
+<rect class="nx" x="670" y="80" width="196" height="94" rx="6"/><text x="682" y="100" class="b">proxy_manager { }</text><text x="682" y="124" class="s">one ProxyManager per</text><text x="682" y="140" class="s">proxy URL, created on</text><text x="682" y="156" class="s">first use</text>
+<rect class="na" x="262" y="198" width="616" height="50" rx="8"/><text x="276" y="220" class="b">"http://"  HTTPAdapter</text><text x="276" y="238" class="s">same structure, with its own PoolManager and proxy managers</text>
+<rect class="n" x="262" y="262" width="616" height="50" rx="8" stroke-dasharray="5 4"/><text x="276" y="284" class="b">session.mount(prefix, adapter)</text><text x="276" y="302" class="s">adds a row; a longer prefix such as "https://api.example/" is matched before "https://"</text>
+</svg></div>
+<figcaption><b>Figure 5.1.</b> What <code>Session()</code> builds <cite>sessions.py:442-503</cite>. Dots are idle keep-alive connections.
+Adapter construction: <cite>adapters.py:201-221</cite>; pool manager: <cite>adapters.py:262-267</cite>; proxy managers:
+<cite>adapters.py:281-305</cite>; mount order: <cite>sessions.py:888-897</cite>.</figcaption>
+</figure>
+
+<h2 id="pools">Connection reuse</h2>
+<p>Opening a TLS connection is the expensive part of a small request. A session avoids repeating it:</p>
+<ul>
+<li>For each request the adapter asks its pool manager for the pool that matches the URL's scheme, host and port together with the TLS parameters derived from <code>verify</code> and <code>cert</code>. Requests to the same host with different <code>verify</code> settings therefore do not share connections. <cite>adapters.py:85-119</cite> <cite>adapters.py:504-508</cite> <span class="tag inf">inferred</span></li>
+<li>A connection goes back to its pool when the body has been fully read, or when <code>Response.close()</code> is called. <cite>models.py:1048-1051</cite> <cite>models.py:1173-1184</cite></li>
+<li>With <code>stream=True</code> the body is not read for you, so the connection stays checked out until you consume the body or close the response. Using the response as a context manager closes it. <cite>sessions.py:826-827</cite> <cite>models.py:812-816</cite></li>
+<li><code>pool_connections</code> is the number of host pools kept, <code>pool_maxsize</code> the number of connections kept per pool, and <code>pool_block</code> whether to wait when a pool is exhausted; the defaults are 10, 10 and <code>False</code>. <cite>adapters.py:166-175</cite> <cite>adapters.py:79-82</cite></li>
+<li><code>Session.close()</code>, or leaving a <code>with</code> block, clears every pool. <cite>sessions.py:883-886</cite> <cite>adapters.py:555-563</cite></li>
+</ul>
+<p class="note">The module-level functions (<code>requests.get</code> and friends) build and discard a session per
+call <cite>api.py:67-71</cite>. A loop of <code>requests.get</code> calls to one host opens a new connection every
+time; the same loop on one <code>Session</code> can reuse a single connection.</p>
+
+<h2 id="cookies">Cookies</h2>
+<p>The session's jar is a <code>RequestsCookieJar</code>: the standard library's <code>CookieJar</code> with a
+dictionary interface added for convenience. Requests itself uses only the standard-library behaviour, so any other
+<code>CookieJar</code> can be assigned to <code>session.cookies</code>. <cite>cookies.py:191-207</cite></p>
+<div class="tablewrap"><table>
+<tr><th>Moment</th><th>What happens</th><th>Source</th></tr>
+<tr><td>Preparing a request</td><td>Session cookies and per-call cookies are merged into a fresh jar. The standard library then chooses which of them apply to this URL and writes one <code>Cookie</code> header.</td><td><cite>sessions.py:524-533</cite> <cite>models.py:699-720</cite> <cite>cookies.py:153-161</cite></td></tr>
+<tr><td>Building a response</td><td><code>Set-Cookie</code> headers are parsed into <code>response.cookies</code>.</td><td><cite>adapters.py:394-395</cite> <cite>cookies.py:135-150</cite></td></tr>
+<tr><td>After each send</td><td>The same cookies are stored in <code>session.cookies</code>, including those from every hop of a redirect chain.</td><td><cite>sessions.py:793-799</cite> <cite>sessions.py:303</cite></td></tr>
+<tr><td>Reading by name</td><td><code>jar["sid"]</code> raises <code>CookieConflictError</code> if two cookies share the name (for example on different domains); <code>jar.get("sid", domain=..., path=...)</code> disambiguates. A missing name raises <code>KeyError</code>.</td><td><cite>cookies.py:358-365</cite> <cite>cookies.py:423-452</cite></td></tr>
+</table></div>
+<p>The standard library's cookie code expects <code>urllib</code> request and response objects. Two small shims,
+<code>MockRequest</code> and <code>MockResponse</code>, present a <code>PreparedRequest</code> and a urllib3 response
+in that shape. <cite>cookies.py:31-132</cite></p>
+
+<h2 id="auth">Authentication</h2>
+<p>An <code>auth</code> value is anything callable that takes the <code>PreparedRequest</code> and returns it,
+usually after adding a header. It runs as the sixth prepare step. <cite>auth.py:78-82</cite>
+<cite>models.py:682-697</cite></p>
+<div class="tablewrap"><table>
+<tr><th>You provide</th><th>Effect</th><th>Source</th></tr>
+<tr><td><code>auth=("user", "pass")</code></td><td>Wrapped in <code>HTTPBasicAuth</code>: sets <code>Authorization: Basic &lt;base64 of user:pass&gt;</code>, text encoded as Latin-1.</td><td><cite>models.py:683-685</cite> <cite>auth.py:65-75</cite> <cite>auth.py:111-113</cite></td></tr>
+<tr><td>credentials in the URL</td><td>Used as Basic auth when no <code>auth</code> is given.</td><td><cite>models.py:677-680</cite></td></tr>
+<tr><td>nothing, with <code>trust_env</code> on</td><td>The host is looked up in the file named by <code>NETRC</code>, else <code>~/.netrc</code> or <code>~/_netrc</code>. A parse or permission error is ignored silently.</td><td><cite>sessions.py:535-538</cite> <cite>utils.py:231-280</cite> <cite>utils.py:78</cite></td></tr>
+<tr><td><code>HTTPDigestAuth(user, pass)</code></td><td>Challenge and response, shown below.</td><td><cite>auth.py:124-343</cite></td></tr>
+<tr><td><code>HTTPProxyAuth(user, pass)</code></td><td>Sets <code>Proxy-Authorization</code> instead.</td><td><cite>auth.py:116-121</cite></td></tr>
+<tr><td>your own callable or <code>AuthBase</code> subclass</td><td>Called with the fully prepared request; may sign the URL and body, add headers, or register hooks.</td><td><cite>models.py:686-694</cite> <cite>models.py:447-451</cite></td></tr>
+</table></div>
+
+<h3>Digest: a retry driven by a hook</h3>
+<p>Digest authentication cannot be done in one step, because the server must first send a challenge. Requests
+implements it without special cases in <code>Session</code>: the auth object registers a response hook, and the hook
+re-sends the request.</p>
+<figure>
+<ul class="legend"><li>solid arrow: call or request</li><li>dashed arrow: return or response</li><li>dot: work done inside that object</li></ul>
+<div class="scroll"><svg viewBox="0 0 900 400" role="img" aria-labelledby="f52t">
+<title id="f52t">Sequence of HTTP Digest authentication: first request, 401 challenge, hook builds credentials, second request</title>
+<rect class="na" x="40" y="10" width="140" height="32" rx="5"/><text x="110" y="31" text-anchor="middle" class="b">Session</text>
+<rect class="na" x="270" y="10" width="140" height="32" rx="5"/><text x="340" y="31" text-anchor="middle" class="b">HTTPDigestAuth</text>
+<rect class="na" x="500" y="10" width="140" height="32" rx="5"/><text x="570" y="31" text-anchor="middle" class="b">HTTPAdapter</text>
+<rect class="n" x="720" y="10" width="140" height="32" rx="5"/><text x="790" y="31" text-anchor="middle" class="b">server</text>
+<path class="life" d="M110 42V362M340 42V362M570 42V362M790 42V362"/>
+<path class="e" marker-end="url(#a)" d="M110 75H339"/><text class="halo" x="225" y="69" text-anchor="middle">prepare_auth: auth(prep)</text>
+<circle class="aha" cx="340" cy="105" r="4.5"/><text class="halo" x="354" y="109">registers handle_401 and handle_redirect as response hooks</text>
+<path class="e" marker-end="url(#a)" d="M110 140H569"/><path class="e" marker-end="url(#a)" d="M570 140H789"/><text class="halo" x="680" y="134" text-anchor="middle">request, no credentials</text>
+<path class="ed" marker-end="url(#a)" d="M790 175H111"/><text class="halo" x="560" y="169" text-anchor="middle">401 with WWW-Authenticate: Digest realm, nonce, qop</text>
+<path class="e" marker-end="url(#a)" d="M110 210H339"/><text class="halo" x="225" y="204" text-anchor="middle">hook: handle_401(r)</text>
+<circle class="aha" cx="340" cy="240" r="4.5"/><text class="halo" x="354" y="244">parses the challenge, drains and closes the 401, copies the request,</text><text class="halo" x="354" y="262">computes the Authorization: Digest header</text>
+<path class="e" marker-end="url(#a)" d="M340 295H569"/><text class="halo" x="455" y="289" text-anchor="middle">r.connection.send(copy)</text>
+<path class="e" marker-end="url(#a)" d="M570 295H789"/><text class="halo" x="680" y="289" text-anchor="middle">request + Authorization</text>
+<path class="ed" marker-end="url(#a)" d="M790 325H341"/><text class="halo" x="680" y="319" text-anchor="middle">200</text>
+<path class="ed" marker-end="url(#a)" d="M340 352H111"/><text class="halo" x="225" y="346" text-anchor="middle">new response, 401 in history</text>
+<text x="40" y="388" class="s">If the second answer is also a 401 it is returned to the caller: the hook retries once per request (num_401_calls &lt; 2).</text>
+</svg></div>
+<figcaption><b>Figure 5.2.</b> Registration <cite>auth.py:321-343</cite>; the retry <cite>auth.py:273-319</cite>; header construction
+<cite>auth.py:157-266</cite>. The hook only acts on 4xx responses whose <code>WWW-Authenticate</code> mentions
+<code>digest</code> <cite>auth.py:280-293</cite>.</figcaption>
+</figure>
+<ul>
+<li>Supported algorithms are MD5, MD5-SESS, SHA, SHA-256 and SHA-512; for any other value no header is produced and the 401 stands. <cite>auth.py:169-208</cite></li>
+<li>Only <code>qop=auth</code> (or no qop) is handled; <code>auth-int</code> is marked unimplemented and yields no header. <cite>auth.py:241-248</cite></li>
+<li>Once a nonce is known, later requests with the same auth object send the header up front and skip the 401 round trip, increasing the nonce counter. <cite>auth.py:227-231</cite> <cite>auth.py:324-330</cite></li>
+<li>The challenge, nonce counter and body position are kept per thread. <cite>auth.py:144-155</cite></li>
+<li>If the body is a file, its position is recorded and restored before the second send. <cite>auth.py:286-290</cite> <cite>auth.py:331-338</cite></li>
+</ul>
+
+<h2 id="proxies">Proxies</h2>
+<p>Proxy configuration is a dictionary from a key to a proxy URL. Two questions are answered separately: which
+dictionary applies to this request, and which entry in it applies to this URL.</p>
+<h3>Assembling the dictionary</h3>
+<ol>
+<li>Start with the <code>proxies</code> argument of the call. <cite>sessions.py:639</cite></li>
+<li>If <code>trust_env</code> is on and the host is not excluded, add environment proxies (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>, <code>ALL_PROXY</code> and platform settings, as returned by the standard library's <code>getproxies</code>) for keys not already present. <cite>sessions.py:845-851</cite> <cite>utils.py:873-882</cite></li>
+<li>Fill remaining keys from <code>session.proxies</code>. <cite>sessions.py:863</cite></li>
+</ol>
+<p>The exclusion list is the <code>no_proxy</code> key of the dictionary if present, else the <code>no_proxy</code> /
+<code>NO_PROXY</code> environment variable, lower case preferred. An IPv4 host matches an entry by exact address or
+CIDR range; a host name matches exactly or as a domain suffix, with or without the port.
+<cite>utils.py:810-870</cite></p>
+
+<h3>Choosing the entry</h3>
+<figure>
+<ul class="legend"><li><i class="lw"></i>key looked up, in this order</li><li><i class="la"></i>outcome</li></ul>
+<div class="scroll"><svg viewBox="0 0 900 232" role="img" aria-labelledby="f53t">
+<title id="f53t">Order in which proxy dictionary keys are tried for a URL</title>
+<rect class="n" x="10" y="84" width="180" height="60" rx="6"/><text x="100" y="108" text-anchor="middle" class="b">request URL</text><text x="100" y="128" text-anchor="middle" class="m">https://api.example/x</text>
+<path class="e" marker-end="url(#a)" d="M190 114H239"/>
+<rect class="nw" x="240" y="14" width="300" height="40" rx="6"/><text x="254" y="39" class="b">1</text><text x="274" y="39">scheme + host</text><text x="528" y="39" text-anchor="end" class="m">"https://api.example"</text>
+<rect class="nw" x="240" y="66" width="300" height="40" rx="6"/><text x="254" y="91" class="b">2</text><text x="274" y="91">scheme</text><text x="528" y="91" text-anchor="end" class="m">"https"</text>
+<rect class="nw" x="240" y="118" width="300" height="40" rx="6"/><text x="254" y="143" class="b">3</text><text x="274" y="143">"all" + host</text><text x="528" y="143" text-anchor="end" class="m">"all://api.example"</text>
+<rect class="nw" x="240" y="170" width="300" height="40" rx="6"/><text x="254" y="195" class="b">4</text><text x="274" y="195">"all"</text><text x="528" y="195" text-anchor="end" class="m">"all"</text>
+<path class="e" d="M390 54V66M390 106V118M390 158V170"/>
+<path class="ea" marker-end="url(#aa)" d="M540 60H619"/><text x="580" y="52" text-anchor="middle" class="s">first hit</text>
+<rect class="na" x="620" y="30" width="270" height="60" rx="6"/><text x="634" y="54" class="b">Use that proxy URL</text><text x="634" y="74" class="s">its own ProxyManager and pools</text>
+<path class="e" marker-end="url(#a)" d="M540 190H619"/><text x="580" y="182" text-anchor="middle" class="s">no hit</text>
+<rect class="n" x="620" y="160" width="270" height="60" rx="6"/><text x="634" y="184" class="b">Connect directly</text><text x="634" y="204" class="s">the adapter's ordinary PoolManager</text>
+</svg></div>
+<figcaption><b>Figure 5.3.</b> <code>select_proxy</code> <cite>utils.py:885-908</cite>, used by the adapter when picking a connection
+<cite>adapters.py:483-510</cite>.</figcaption>
+</figure>
+<ul>
+<li>A proxy URL without a scheme is treated as <code>http://</code>; one without a host raises <code>InvalidProxyURL</code>. <cite>adapters.py:492-499</cite></li>
+<li>A <code>socks</code> proxy URL uses urllib3's SOCKS manager; if the optional dependency is missing the call raises <code>InvalidSchema</code>. The extra is declared as <code>requests[socks]</code>. <cite>adapters.py:62-67</cite> <cite>adapters.py:283-293</cite> <cite>pyproject.toml:55</cite></li>
+<li>A user name and password in the proxy URL become a <code>Proxy-Authorization: Basic</code> header sent to the proxy. <cite>adapters.py:613-632</cite></li>
+<li>For a plain <code>http://</code> target through an HTTP proxy, the request line carries the full URL (minus fragment and credentials); for <code>https://</code> targets and SOCKS proxies it carries only the path. <cite>adapters.py:565-597</cite></li>
+</ul>
+
+<h2 id="tls">TLS options</h2>
+<div class="tablewrap"><table>
+<tr><th>Setting</th><th>Effect</th><th>Source</th></tr>
+<tr><td><code>verify=True</code> (default)</td><td class="ok">Certificate required and checked against the certifi bundle, or against <code>REQUESTS_CA_BUNDLE</code> / <code>CURL_CA_BUNDLE</code> if set.</td><td><cite>adapters.py:97-105</cite> <cite>adapters.py:321-342</cite> <cite>sessions.py:853-860</cite></td></tr>
+<tr><td><code>verify="/path"</code></td><td>A file is used as the CA bundle; a directory as a CA directory. A path that does not exist raises <code>OSError</code>.</td><td><cite>adapters.py:100-104</cite> <cite>adapters.py:331-342</cite></td></tr>
+<tr><td><code>verify=False</code></td><td class="bad">No certificate check at all. The source comments call this a man-in-the-middle exposure and say to use it only for testing.</td><td><cite>adapters.py:98-99</cite> <cite>sessions.py:468-478</cite></td></tr>
+<tr><td><code>cert="client.pem"</code> or <code>cert=("crt", "key")</code></td><td>Client certificate for mutual TLS; missing files raise <code>OSError</code>.</td><td><cite>adapters.py:106-113</cite> <cite>adapters.py:348-363</cite></td></tr>
+</table></div>
+
+<h2 id="hooks">Hooks</h2>
+<p>There is exactly one hook event, <code>response</code> <cite>hooks.py:22</cite>. A hook is called as
+<code>hook(response, **send_kwargs)</code> right after the adapter returns and before cookies are stored and
+redirects are followed; if it returns something other than <code>None</code>, that replaces the response.
+<cite>hooks.py:32-48</cite> <cite>sessions.py:790-791</cite> Because redirects are followed by calling
+<code>send</code> again, hooks run once for every hop. <cite>sessions.py:292-301</cite>
+<span class="tag inf">inferred</span></p>
+<pre><code>def log(r, *args, **kwargs):
+    print(r.status_code, r.url)
+
+session.hooks["response"].append(log)            # every request on this session
+requests.get(url, hooks={"response": log})       # one call</code></pre>
+<p>Hooks can be given per call or on the session and are merged <cite>sessions.py:108-124</cite>; Digest
+authentication above is the library's own use of the mechanism.</p>
+
+<div class="pager"><a href="failures.html">&larr; Failures & timeouts</a><a href="response.html">Response body &rarr;</a></div>
+</main>
+<footer>
+An explanatory reading of <code>psf/requests</code> at commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code> (version 2.34.2).
+Citations such as <cite>sessions.py:752-829</cite> are file and line ranges at that commit; a bare file name
+lives under <code>src/requests/</code>, anything else is given from the repository root.
+Nothing here was produced by running the project's code. This is not project documentation and not affiliated with the project.
+</footer>
+</body></html>
