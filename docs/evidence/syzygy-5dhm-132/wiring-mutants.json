@@ -1,6 +1,6 @@
 {
   "format": "rule-6-mutants/1",
-  "commit": "0b9335ccd93fb8d601f5cf81cd44563948c5695a",
+  "commit": "7a0fed5ebccd3b996e311651b98675ffdefe24b9",
   "note": "run with the adoption row, index row and status lines of the adoption commit in place",
   "baseline": {
     "python3 scripts/check_spec_reconciliation.py --check": 0,
@@ -10,7 +10,7 @@
     {
       "id": "R1-subject-digest-wrong",
       "file": "scripts/check_spec_reconciliation.py",
-      "old": "QKCOV_SUBJECTS = {QKCOV_SPEC: \"2",
+      "old": "QKCOV_SUBJECTS = {QKCOV_SPEC: \"e",
       "new": "QKCOV_SUBJECTS = {QKCOV_SPEC: \"0",
       "check": "python3 scripts/check_spec_reconciliation.py --check",
       "exit": 1,
@@ -19,8 +19,8 @@
     {
       "id": "R2-predecessor-unchained",
       "file": "scripts/check_spec_reconciliation.py",
-      "old": "predecessor=scorecard_binding, predecessor_label=\"v2.106 dossier benchmark scorecard\"",
-      "new": "predecessor=prose_binding, predecessor_label=\"v2.105 dossier prose measures\"",
+      "old": "predecessor=panel_cal_binding, predecessor_label=\"v2.109 dossier panel calibration\"",
+      "new": "predecessor=scorecard_binding, predecessor_label=\"v2.106 dossier benchmark scorecard\"",
       "check": "python3 scripts/check_spec_reconciliation.py --selftest",
       "exit": 1,
       "outcome": "killed"
@@ -47,7 +47,7 @@
       "id": "R5-index-route-unchecked",
       "file": "scripts/check_spec_reconciliation.py",
       "old": "adoption_cell = f\"| **Agent adoption** {identity} in {ledger_link}, tag `{QKCOV_TAG}`. |\"",
-      "new": "adoption_cell = f\"| **Agent adoption** {identity} in {ledger_link}, tag `{SCORECARD_TAG}`. |\"",
+      "new": "adoption_cell = f\"| **Agent adoption** {identity} in {ledger_link}, tag `{PANEL_CAL_TAG}`. |\"",
       "check": "python3 scripts/check_spec_reconciliation.py --check",
       "exit": 1,
       "outcome": "killed"
@@ -64,8 +64,8 @@
     {
       "id": "R7-delta-baseline-wrong",
       "file": "scripts/check_spec_reconciliation.py",
-      "old": "    baseline = read_text(root, SCORECARD_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
-      "new": "    baseline = read_text(root, PROSE_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
+      "old": "    baseline = read_text(root, PANEL_CAL_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
+      "new": "    baseline = read_text(root, SCORECARD_SPEC) or \"\"\n    current = {row[\"ids\"][0]: {\"name\": row[\"name\"], \"scenarios\": row[\"scenarios\"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row[\"section\"] == \"MODIFIED\" and len(row[\"ids\"]) == 1\n               and row[\"ids\"][0] in QKCOV_REPLACES}",
       "check": "python3 scripts/check_spec_reconciliation.py --check",
       "exit": 1,
       "outcome": "killed"
@@ -73,8 +73,8 @@
     {
       "id": "C1-counter-reader-skipped",
       "file": "scripts/count_polaris_effective_scenarios.py",
-      "old": "    before = _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
-      "new": "    return _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
+      "old": "    before = _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
+      "new": "    return _read_panel_cal_status(root, screening_state=screening_state, source_example_state=source_example_state)\n    path = root / STATUS_PAGE_REL\n    lines = adoption.scoped_route_lines(path.read_text(encoding=\"utf-8\"), (adoption.QKCOV_COUNT_SCOPE,))",
       "check": "python3 scripts/count_polaris_effective_scenarios.py --check",
       "exit": 1,
       "outcome": "killed"
