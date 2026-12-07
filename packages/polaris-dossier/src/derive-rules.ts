@@ -216,6 +216,17 @@ export const DOC_REFERENCE = {
   outcomes: ['resolves', 'document-only', 'unknown'],
 } as const;
 
+/** The configuration-key and default recognizer and reconciler (syzygy-5dhm.120, pursuit move R24 slice 2), version 1: documented
+ * configuration keys and their stated literal defaults read lexically from Markdown pipe tables and inline default cues outside fenced
+ * code (`doc-config-recognize.ts`), reconciled in both directions against the limits-and-defaults harvest of rule `limit-default` v1
+ * (`doc-config.ts`). It reads bodies, so it is outside `DERIVE_RULES`. A change to a form, value comparison or outcome rule is a new
+ * version. */
+export const DOC_DEFAULT = {
+  id: 'doc-default', version: 1,
+  written: ['table', 'inline'],
+  outcomes: ['disagrees', 'agrees', 'document-only', 'code-only', 'unknown'],
+} as const;
+
 /** The limits-and-defaults recognizer (REQ-polaris-generation-034 version 2.62, syzygy-5dhm.116), version 1: the named limit constants one
  * admitted source file defines with a literal value, read lexically through the test-name lexer's code text (so a definition in a comment or
  * a string is never one), and the entries one admitted configuration file sets (`limits-*.ts`). It reads bodies, so it is outside
