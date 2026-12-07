@@ -695,6 +695,89 @@ export type LocalLimitsAndDefaults =
     readonly rowsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The assertion calls and failure strings this render derived itself (syzygy-5dhm.117, R23 S2): recognizers `assertion-call` v1 and
+ * `failure-string` v1 over the admitted source files of the pinned tree, grouped per unit by rule `top-level-unit`. */
+export interface LocalInvariantsAndFailuresFile {
+  readonly path: string;
+  readonly language: string;
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly parseFault: string | null;
+  readonly assertions: number | null;
+  readonly failureStrings: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalUnsupportedLanguage {
+  readonly language: string;
+  readonly files: number;
+  readonly epistemic: 'unknown';
+  readonly unknownReason: 'no-language-call-list';
+}
+export interface LocalAssertionRow {
+  readonly id: string;
+  readonly language: string;
+  readonly call: string;
+  readonly matchRule: string;
+  readonly path: string;
+  readonly line: number;
+  readonly unit: string | null;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalFailureStringRow {
+  readonly id: string;
+  readonly language: string;
+  readonly kind: string;
+  readonly call: string;
+  readonly message: string;
+  readonly path: string;
+  readonly line: number;
+  readonly unit: string | null;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalInvariantsAndFailuresUnit {
+  readonly unit: string | null;
+  readonly files: number;
+  readonly assertions: number;
+  readonly failureStrings: number;
+  readonly byFailureKind: Readonly<Record<string, number>>;
+}
+export type LocalInvariantsAndFailures =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly unitRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly recognizer: {
+      readonly assertionRule: { readonly rule: string; readonly ruleVersion: number };
+      readonly failureRule: { readonly rule: string; readonly ruleVersion: number };
+      readonly candidates: number;
+      readonly secretPathsLeftOut: number;
+      readonly setApart: number;
+      readonly observed: number;
+      readonly unknown: number;
+      readonly valuesLeftOut: number;
+      readonly assertions: number;
+      readonly failureStrings: number;
+      readonly harvestStatus: {
+        readonly assertions: 'observed' | 'none-found' | 'unknown';
+        readonly failureStrings: 'observed' | 'none-found' | 'unknown';
+      };
+      readonly unsupportedLanguages: readonly LocalUnsupportedLanguage[];
+      readonly files: readonly LocalInvariantsAndFailuresFile[];
+      readonly filesNotListed: number;
+    };
+    readonly units: readonly LocalInvariantsAndFailuresUnit[];
+    readonly unitsNotListed: number;
+    readonly assertions: readonly LocalAssertionRow[];
+    readonly assertionsNotListed: number;
+    readonly failureStrings: readonly LocalFailureStringRow[];
+    readonly failureStringsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** A schema-v12 draft's model (version 2.24): identities, types, parents, bases and the views (diagram ids, in diagram order) selecting
  * each. Labels, marks and citations stay in the expanded figures' claims. */
 export interface LocalModel {
@@ -872,6 +955,9 @@ export interface LocalRenderInput {
   /** The limits and defaults this render derived itself (version 2.62), from which the cliffs reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly limitsAndDefaults?: LocalLimitsAndDefaults;
+  /** The assertion calls and failure strings this render derived itself (syzygy-5dhm.117, R23 S2). Rendered on the cliffs reference page
+   * and published in `machine.json` only where this and `derivedStructure` are both present, so earlier renders keep their bytes. */
+  readonly invariantsAndFailures?: LocalInvariantsAndFailures;
   /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly salience?: LocalSalience;

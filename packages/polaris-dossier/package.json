@@ -61,6 +61,12 @@
       "import": "./dist/init.js",
       "default": "./dist/init.js"
     },
+    "./invariants-and-failures": {
+      "source": "./src/invariants-and-failures.ts",
+      "types": "./dist/invariants-and-failures.d.ts",
+      "import": "./dist/invariants-and-failures.js",
+      "default": "./dist/invariants-and-failures.js"
+    },
     "./inventory": {
       "source": "./src/inventory.ts",
       "types": "./dist/inventory.d.ts",

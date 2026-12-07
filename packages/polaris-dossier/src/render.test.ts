@@ -3800,12 +3800,22 @@ describe('the operator pillar map (v28)', () => {
 
   it('discloses in the appendix of a v31 render that scouts may have been used, unobserved, and on no v30 render', async () => {
     const SCOUTS = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief&#39;s instruction alone.';
-    const v31Files = (await renderedPillars(await prepared(v31(DEFERRED), false))).files;
-    expect([...v31Files.entries()].filter(([, html]) => html.includes(SCOUTS)).map(([name]) => name)).toEqual(['appendix.html']);
+    const v31Rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
+    expect([...v31Rendered.files.entries()].filter(([, html]) => html.includes(SCOUTS)).map(([name]) => name)).toEqual(['appendix.html']);
+    // R23 S2 (syzygy-5dhm.117): v31 and v32 renders derive invariantsAndFailures on cliffs and machine.json; pre-v31 renders keep their bytes.
+    expect(v31Rendered.machine.invariantsAndFailures).toMatchObject({ format: 'polaris-dossier-invariants-and-failures/1', state: 'derived', page: 'reference/cliffs.html' });
+    expect(v31Rendered.files.get('reference/cliffs.html')).toContain('<section id="invariants-and-failures">');
+    const v32Doc = v31(DEFERRED);
+    v32Doc.schemaVersion = 'polaris-dossier-local-draft-v32';
+    const v32Rendered = await renderedPillars(await prepared(v32Doc, false));
+    expect(v32Rendered.machine.invariantsAndFailures).toMatchObject({ format: 'polaris-dossier-invariants-and-failures/1', state: 'derived', page: 'reference/cliffs.html' });
+    expect(v32Rendered.files.get('reference/cliffs.html')).toContain('<section id="invariants-and-failures">');
     const early = draftWithOmittedArchitecture();
     early.schemaVersion = 'polaris-dossier-local-draft-v30';
-    const v30Files = (await renderedPillars(await prepared(early, false))).files;
-    expect([...v30Files.values()].some((html) => html.includes('scouts'))).toBe(false);
+    const v30Rendered = await renderedPillars(await prepared(early, false));
+    expect([...v30Rendered.files.values()].some((html) => html.includes('scouts'))).toBe(false);
+    expect(v30Rendered.machine.invariantsAndFailures).toBeUndefined();
+    expect(v30Rendered.files.get('reference/cliffs.html')).not.toContain('invariants-and-failures');
   });
 
   it('renders the subsystems page in its Unknown form, the deferral kept, where the check record holds no partition', async () => {
