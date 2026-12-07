@@ -6,7 +6,7 @@
   "subject": "stored operator-agent dossier runs under the dossier state directory, read only",
   "stateRootDescription": "the operator dossier state directory (default ~/.local/state/syzygy-dossier); only ^run-[0-9a-f]{32}$ directories opened, run-*.agents and run-*.sessions never opened or listed",
   "script": "scripts/dossier_stored_run_replays.mjs",
-  "commit": "ece3a73824acb5a485726d93f29883b3666d1eb8",
+  "commit": "b9f3da1b32e6b8d5e7cf0156dedd693934b0312f",
   "modules": [
     {
       "path": "packages/polaris-dossier/src/inventory-coverage.ts",
@@ -30,13 +30,13 @@
     },
     {
       "path": "packages/polaris-dossier/src/stored-run-replays.ts",
-      "sha256": "bfbd0443e7b42e508f3da471fa61b4376309f1251ff580a53d4c6c40571705c1",
-      "bytes": 56280
+      "sha256": "fecbc6ae9a6693bf9b57026673efddf846233aea2daa972163f821b8f3e7f582",
+      "bytes": 67506
     },
     {
       "path": "scripts/dossier_stored_run_replays.mjs",
-      "sha256": "93be041b72ae1d7813e65197accec463d75d2adf192bbebea77433746031d8a4",
-      "bytes": 8813
+      "sha256": "64abf6c156950e1f03df43006a8f5ab6d95d79c0558949caf0c25bb12fffe862",
+      "bytes": 8824
     }
   ],
   "coverageRule": {
@@ -5726,6 +5726,16 @@
       "bytes": 1265
     },
     {
+      "name": "run-1011406326c73590e7718ad3b442cf93/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "92b48fe3e7de39fb802238ce5bd757622723e6fda27d46465d6d3dae7f85631a",
+      "bytes": 23252
+    },
+    {
+      "name": "run-1011406326c73590e7718ad3b442cf93/reviews/checks/fidelity-verdict-1.json",
+      "sha256": "e6f35de52a3c4b28634d828a8b648c58cd532d955c1f36a9964a42bca9e958e3",
+      "bytes": 9892
+    },
+    {
       "name": "run-1011406326c73590e7718ad3b442cf93/reviews/checks/fidelity-verdict-2.json",
       "sha256": "1b8ac9e3ede6aae4c49aceee694a7498383e603ebe13982401ff4c1aa2b747cd",
       "bytes": 1403
@@ -5779,6 +5789,11 @@
       "name": "run-1011406326c73590e7718ad3b442cf93/steps.jsonl",
       "sha256": "19fa4cc9f4d5491160328848e1633c23933d9d7485bd361dd5cbe3fe3a556a60",
       "bytes": 4615
+    },
+    {
+      "name": "run-27945a318494807a97999491ea9008f1/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "20f324d7ae91d286b113312a3c37c4375ee859f44d3326cb16c69c6a93f36deb",
+      "bytes": 24163
     },
     {
       "name": "run-27945a318494807a97999491ea9008f1/reviews/checks/fidelity-verdict-1.json",
@@ -5856,6 +5871,11 @@
       "bytes": 1271
     },
     {
+      "name": "run-2ecdcab0c77e228f6ad9d3e0acfa1414/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "c93523447cfe518741ff40c5d9afec2325bb52af724dfdef2d14f8a99e6b6a72",
+      "bytes": 1673
+    },
+    {
       "name": "run-2ecdcab0c77e228f6ad9d3e0acfa1414/reviews/checks/fidelity-verdict-1.json",
       "sha256": "352685d96be65d52f3cf7f5dc3dcf22662f6b91c795c86d82e89ab4d9332a95e",
       "bytes": 1412
@@ -5911,6 +5931,16 @@
       "bytes": 4489
     },
     {
+      "name": "run-36df95faf04a4c98eabbb32a18a4e833/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "26695fdcaa733b0515396fb872a98bd7db08e6b6a9ef1b22c06939c7521a8e84",
+      "bytes": 3086
+    },
+    {
+      "name": "run-36df95faf04a4c98eabbb32a18a4e833/reviews/checks/fidelity-verdict-1.json",
+      "sha256": "18b8aedee00190f65214dc112ac3f6f760bbb18cbae8431101a35ffaa31687c1",
+      "bytes": 1517
+    },
+    {
       "name": "run-36df95faf04a4c98eabbb32a18a4e833/reviews/checks/fidelity-verdict-2.json",
       "sha256": "752544b3a9fc7b2a335b30e5900ded30e3bf726da43101ca7b9d1cee91dc56f8",
       "bytes": 1407
@@ -5964,6 +5994,11 @@
       "name": "run-3744945f44ecdc31a06d43be3d38818c/reviews/checks/fidelity-verdict-0.json",
       "sha256": "7d725d16fd68b04f71ac570f32274a7ea6e5f10065c12147066ddd733a35bbee",
       "bytes": 1426
+    },
+    {
+      "name": "run-3744945f44ecdc31a06d43be3d38818c/reviews/checks/fidelity-verdict-1.json",
+      "sha256": "6e6a1ad95eda21ad9a07d78fe3755769c3178f593fdfd233fb1a38e52eae822c",
+      "bytes": 1449
     },
     {
       "name": "run-3744945f44ecdc31a06d43be3d38818c/reviews/checks/fidelity-verdict-2.json",
@@ -6119,6 +6154,16 @@
       "name": "run-47a6dba6caca14c571958397693c47e6/reviews/checks/design-verdict-0.json",
       "sha256": "d2fbe2c0587eb9bda9738b27db940d2b6692ce9da051ea17a666942ed8d332b8",
       "bytes": 1276
+    },
+    {
+      "name": "run-47a6dba6caca14c571958397693c47e6/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "e15346f791521b5a2900bcc95246dd6d3b3556bef0f3682b1f10fbeb5dc82b70",
+      "bytes": 21426
+    },
+    {
+      "name": "run-47a6dba6caca14c571958397693c47e6/reviews/checks/fidelity-verdict-1.json",
+      "sha256": "8e42da11e73e873682c73afd079b81b97f648cc041239419d0c76679b4cb3a6e",
+      "bytes": 2016
     },
     {
       "name": "run-47a6dba6caca14c571958397693c47e6/reviews/checks/fidelity-verdict-2.json",
@@ -6361,6 +6406,11 @@
       "bytes": 1264
     },
     {
+      "name": "run-7de9ded9d46637cc0de46bcceef4d2e7/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "a1be840b004d2f02cb5a3f5a7f97210a2c7ebb3a67e434d777449342808ffcb3",
+      "bytes": 20707
+    },
+    {
       "name": "run-7de9ded9d46637cc0de46bcceef4d2e7/reviews/checks/fidelity-verdict-1.json",
       "sha256": "c6ef785accb09354bf72e32f4c6afb85fc61d42cf37f8be0af457f803269d51d",
       "bytes": 1406
@@ -6436,6 +6486,16 @@
       "bytes": 5236
     },
     {
+      "name": "run-a3286c2b40a64df7424a8a463edb796b/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "25780dfd6eae797396f963c29809664ca0955cd2f2a3f2defed3145d94b18c1b",
+      "bytes": 25308
+    },
+    {
+      "name": "run-a3286c2b40a64df7424a8a463edb796b/reviews/checks/fidelity-verdict-1.json",
+      "sha256": "6e51c7f5f47c1c66dbc955fadc4375100d672b84327330c9b35c5f684adcf657",
+      "bytes": 3161
+    },
+    {
       "name": "run-a3286c2b40a64df7424a8a463edb796b/reviews/checks/fidelity-verdict-2.json",
       "sha256": "50607cf921b2a19ccfe44d5e003a6d7c1918e41421dcfc14ec1c99dc87d46e06",
       "bytes": 1405
@@ -6496,9 +6556,19 @@
       "bytes": 1278
     },
     {
+      "name": "run-d9411d26ca55ebe0250e2e9b94dc0e32/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "26a45efb78f9bf4326a257e1b1db84b7310f45e65d899959840ffebd61481417",
+      "bytes": 2945
+    },
+    {
       "name": "run-d9411d26ca55ebe0250e2e9b94dc0e32/reviews/checks/fidelity-verdict-1.json",
       "sha256": "33eaf8adc2c78c337b4b786f33d42a7c85d3b5a64b10d4634219218ae0d0cf85",
       "bytes": 1417
+    },
+    {
+      "name": "run-d9411d26ca55ebe0250e2e9b94dc0e32/reviews/checks/fidelity-verdict-2.json",
+      "sha256": "25dee4dc8f2c0176a6fe3738e31b3fa98633ebccaed6841a986d9e61a2ee2399",
+      "bytes": 2245
     },
     {
       "name": "run-d9411d26ca55ebe0250e2e9b94dc0e32/reviews/checks/fidelity-verdict-3.json",
@@ -6616,9 +6686,19 @@
       "bytes": 1297
     },
     {
+      "name": "run-ffe579c77dc21d9f6dd87ca6e2bc9301/reviews/checks/fidelity-verdict-0.json",
+      "sha256": "037969837553c98e44e02aa213e67e164641f551c76d707fbbab788a44626859",
+      "bytes": 1534
+    },
+    {
       "name": "run-ffe579c77dc21d9f6dd87ca6e2bc9301/reviews/checks/fidelity-verdict-1.json",
       "sha256": "5088e39d1505f85e44a89a02a10ac9bd3131f047b35b47070440fe984623311d",
       "bytes": 1428
+    },
+    {
+      "name": "run-ffe579c77dc21d9f6dd87ca6e2bc9301/reviews/checks/fidelity-verdict-2.json",
+      "sha256": "65615c6fb9873efd440d4446db49d7151da01e8bc0045ad9dd8e1a2da7f6fda0",
+      "bytes": 1798
     },
     {
       "name": "run-ffe579c77dc21d9f6dd87ca6e2bc9301/reviews/checks/fidelity-verdict-3.json",
