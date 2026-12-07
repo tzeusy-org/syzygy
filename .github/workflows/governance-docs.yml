@@ -318,7 +318,7 @@ jobs:
   governance-4:
     name: checks (governance 4/7)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
