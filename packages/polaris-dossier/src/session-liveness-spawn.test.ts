@@ -67,33 +67,50 @@ describe('ReviewSessionWatch over fake sessions', () => {
   });
 });
 
-/** Whether tmux is installed: the real-tmux test needs it and skips (saying so) where it is not. */
-const HAS_TMUX = spawnSync('tmux', ['-V'], { encoding: 'utf8' }).status === 0;
+/** Whether tmux is installed (asked of `which`, a short tool the sync child-process guard allows): the real-tmux test needs it and
+ * skips, saying so, where it is not. */
+const HAS_TMUX = spawnSync('which', ['tmux'], { encoding: 'utf8' }).status === 0;
+
+/** One tmux command on a private socket, run asynchronously. */
+function tmuxAt(socket: string, args: readonly string[]): Promise<{ readonly status: number | null; readonly stdout: string; readonly stderr: string }> {
+  return new Promise((resolve) => {
+    const child = spawn('tmux', ['-S', socket, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = ''; let stderr = '';
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+    child.on('error', () => resolve({ status: null, stdout, stderr }));
+    child.on('close', (code) => resolve({ status: code, stdout, stderr }));
+  });
+}
 
 describe('real tmux on a private socket answers as the supervisor reads it', () => {
   it.skipIf(!HAS_TMUX)('reads a kept review window as exited with its status, an unkept window and a killed one as gone', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmux-'));
     const socket = path.join(dir, 's');
-    const tmux = (...args: string[]) => spawnSync('tmux', ['-S', socket, ...args], { encoding: 'utf8' });
-    const pane = (window: string) => { const r = tmux('list-panes', '-t', window, '-F', '#{pane_dead} #{pane_dead_status}'); return parsePaneState(r.status, r.stdout, r.stderr); };
+    const tmux = (...args: string[]) => tmuxAt(socket, args);
+    const pane = async (window: string): Promise<PaneObservation> => {
+      const r = await tmux('list-panes', '-t', window, '-F', '#{pane_dead} #{pane_dead_status}');
+      return parsePaneState(r.status, r.stdout, r.stderr);
+    };
     const until = async (want: (p: PaneObservation) => boolean, window: string): Promise<PaneObservation> => {
-      for (let i = 0; i < 100; i += 1) { const p = pane(window); if (want(p)) return p; await new Promise((r) => setTimeout(r, 50)); }
+      for (let i = 0; i < 100; i += 1) { const p = await pane(window); if (want(p)) return p; await new Promise((r) => setTimeout(r, 50)); }
       return pane(window);
     };
     try {
-      expect(tmux('new-session', '-d', '-s', 'polaris-probe', '-x', '80', '-y', '20', '--', process.execPath, '-e', 'setTimeout(() => {}, 30000)').status).toBe(0);
+      // The session is not named `t`: tmux resolves a short target by prefix, and `t` matches the first window's name `tmux`.
+      expect((await tmux('new-session', '-d', '-s', 'polaris-probe', '-x', '80', '-y', '20', '--', process.execPath, '-e', 'setTimeout(() => {}, 30000)')).status).toBe(0);
       const quit = [process.execPath, '-e', 'setTimeout(() => process.exit(3), 300)'];
-      expect(tmux(...newWindowArgs('polaris-probe', 'design', quit)).status).toBe(0);
-      expect(tmux(...newWindowArgs('polaris-probe', 'author', quit)).status).toBe(0);
-      expect(pane('polaris-probe:design')).toEqual({ kind: 'running' });
+      expect((await tmux(...newWindowArgs('polaris-probe', 'design', quit))).status).toBe(0);
+      expect((await tmux(...newWindowArgs('polaris-probe', 'author', quit))).status).toBe(0);
+      expect(await pane('polaris-probe:design')).toEqual({ kind: 'running' });
       expect(await until((p) => p.kind === 'exited', 'polaris-probe:design')).toEqual({ kind: 'exited', status: '3' });
       expect(await until((p) => p.kind === 'gone', 'polaris-probe:author')).toEqual({ kind: 'gone' });
-      tmux('kill-window', '-t', 'polaris-probe:design');
-      expect(pane('polaris-probe:design')).toEqual({ kind: 'gone' });
-      tmux('kill-server');
-      expect(pane('polaris-probe:design').kind).not.toBe('running');
+      await tmux('kill-window', '-t', 'polaris-probe:design');
+      expect(await pane('polaris-probe:design')).toEqual({ kind: 'gone' });
+      await tmux('kill-server');
+      expect((await pane('polaris-probe:design')).kind).not.toBe('running');
     } finally {
-      tmux('kill-server');
+      await tmux('kill-server');
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
