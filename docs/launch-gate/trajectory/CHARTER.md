@@ -2,8 +2,9 @@
 
 This charter states what Trajectory's first specification of record is
 meant to cover. It is the `FIRST_SPEC_CANDIDATE` of the launch gate whose
-parameters are in `PARAMETERS.md` beside it. It is a draft for the gate to
-judge, not a specification and not an adoption.
+parameters are in `PARAMETERS.md` beside it. It is a working charter, not
+a specification and not an adoption. "Launch gate" below says what the
+gate's three administrations settled and where the open findings go.
 
 **Commission** is the effect on the approved Proposal and scheduler that
 RFC1-29 defines, including the immutable Commission record. **Materialize**
@@ -35,6 +36,17 @@ Recording a dispatch preserves evidence of the commission and its warrant.
 - **Coverage:** each observable consequence in RFC-0008's coverage scope
   maps to an adopted requirement or scenario, or to a reviewed and adopted
   N/A judgment in `decisions/` (RFC8-32, VIS-4).
+- **Starting point:** version 1 restates what the POC's Trajectory already
+  does and tightens it. [Observed] The eleven superseded POC requirements
+  carry 38 scenarios in the adopted POC specification. Version 1 designs
+  no new architecture; it adds what G2 to G4 need and nothing else.
+- **Size:** version 1 holds at most 60 scenarios: the 38 inherited and at
+  most 22 new. A later version that passes 60 states, in its adoption row,
+  the reader or agent observation that each added scenario answers. A
+  scenario with no such observation is not added.
+- **One writer:** one session at a time amends this specification. A
+  second session that needs a change hands it to the session holding the
+  specification's open bead; it does not open a parallel version.
 
 ## Prerequisites
 
@@ -60,10 +72,42 @@ normalized liveness and its absences. RFC8-20 governs V0 capture and
 display, and the V1 telemetry boundary. The first specification
 uses these contract choices and identifies their observable scenarios.
 
+## Baseline and win rule
+
+Trajectory is worth building only if it beats what the owner and the
+agents already use. The baseline and the rule are fixed here, before any
+run, and are not changed to suit a result.
+
+- **Baseline.** The same five questions of G1, asked of Butlers at one
+  named evaluation, answered with the tools in use today: `bd` for work
+  items, `gh pr list` for hosted changes and `git log` for commits. For
+  the agent consumer, the baseline is the beads coordinator ranking with
+  its own `bd ready` query.
+- **Measures.** For the owner: the time to answer the five questions, and
+  how many answers are correct against a key written from the sources
+  before either arm is read. For the coordinator: whether its chosen next
+  item is eligible and warranted, judged against the same key.
+- **Win rule.** Trajectory wins a measure when it is no slower and no less
+  correct than the baseline, and better on at least one of the two. An
+  answer Trajectory renders as Unknown with its reason counts as correct
+  when the key says the evidence is absent, and as wrong when the key
+  holds the answer.
+- **If Trajectory does not win.** The finding goes to the owner with both
+  arms' records. The specification is re-scoped to the answers where it
+  wins, or stopped. No requirement is added to recover a lost measure.
+- **When.** Once on the POC's Trajectory before version 1 is written,
+  which gives the figure version 1 must not fall below, and again at each
+  goal's acceptance.
+
 ## Goals, in order
 
 Each goal is accepted or rejected on its own; a later goal never decides an
 earlier one.
+
+A figure Trajectory computes is shown only when a reader can check it
+against a named source at the named evaluation. A figure with no such
+route renders as Unknown with its reason (VIS-2). No goal is met by an
+aggregate nobody can verify.
 
 - **G1 — Five answers for every observed project.** What remains, what is
   running, what changed, what it cost, and whether the result was verified
@@ -144,11 +188,23 @@ earlier one.
 ## Riskiest assumption, tested first
 
 The thesis this surface serves fails if real fleet work cannot carry a
-recorded warrant without daily effort from the owner. G2 and G3 test that
-assumption on the proving ground first, before G4 and before any further
-presentation work. If dispatches made by agent sessions do not record their
-warrant in normal use, that finding goes to the owner as evidence against
-the approach, not as a defect to patch around.
+recorded warrant without daily effort from the owner. A spike tests that
+assumption on the proving ground before version 1 is written:
+
+1. One Commission record is written by hand into Butlers' `.syzygy/work/`
+   for one real, adopted Butlers requirement.
+2. One real work item is dispatched the normal way, by an agent session
+   that is given no instruction beyond its usual ones.
+3. The record of the spike says whether the warrant survived to the
+   merged change, what the owner had to do, and what the POC's Trajectory
+   showed of it.
+
+The spike's record shapes G2's schema; no schema is designed before it.
+G2 and G3 then test the same assumption at specification strength, before
+G4 and before any further presentation work. If dispatches made by agent
+sessions do not record their warrant in normal use, that finding goes to
+the owner as evidence against the approach, not as a defect to patch
+around.
 
 ## Projects observed, and where acceptance rests
 
@@ -178,3 +234,26 @@ the approach, not as a defect to patch around.
 - Editing or dispatching work from the Trajectory page itself.
 - Mission Control and the deferred waves C1, C2, D1 and D2.
 - Multi-user use.
+
+## Launch gate
+
+[Observed] The gate was administered three times, on `60754c05`,
+`022ba094` and `95c09387`, and returned NOT READY each time, with 18, 9
+and 8 questions Not met (`TREND.md`). The full instrument is not
+administered a fourth time. A review gates nothing (VIS-4); the findings
+of administration 3 are routed as follows.
+
+- **The normalized-state overlap (E2, E3)** is a Trajectory shape
+  question: a tracker can report an item claimed while a joined VCS record
+  proves its merge, and RFC8-13 lets both hold. It is settled, with the
+  assessor's fixture, before version 1's state scenarios are written.
+- **The reading-route and attribution findings (C1, C3, C4, D3, D4, F4)**
+  concern the Overview, the README, the task router, RFC7-25 and
+  RFC3-16(a). None is about Trajectory. They are repaired as ordinary
+  hygiene and do not hold the specification.
+- **The Unknowns (A6, F1, F2, F3)** ask for evidence this charter now
+  supplies in part: "Size" bounds the specification, and the spike and the
+  baseline run produce the first observed records. The rest stay Unknown.
+
+Version 1 gets one fresh review when it is written, is repaired once and
+is adopted (CC-REV-2). The spike and the baseline run come first.
