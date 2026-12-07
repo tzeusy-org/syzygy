@@ -64,7 +64,7 @@ export function rawReadDisclosureItem(d: RawReadDisclosure): LocalDisclosureItem
 /** The item for a run whose companion cannot be read: the disclosure Unknown, the D11 channel explained as current policy. */
 export function rawReadDisclosureUnknownItem(read: Exclude<RawReadDisclosureRead, { state: 'ok' }>, declaredProvider: string): LocalDisclosureItem {
   const why = read.state === 'absent'
-    ? `The run directory holds no ${RAW_READ_DISCLOSURE_FILE}: the run was initialised before Syzygy recorded the D11 raw-read disclosure, so what this run recorded of it is Unknown.`
+    ? `The run directory holds no ${RAW_READ_DISCLOSURE_FILE}. A run initialised before Syzygy recorded the D11 raw-read disclosure carries none, and for any other run it was removed or lost, so what this run recorded of it is Unknown.`
     : `The run's ${RAW_READ_DISCLOSURE_FILE} cannot be read as the record init writes (${read.why}), so what this run recorded of the D11 raw-read disclosure is Unknown.`;
   return { id: RAW_READ_DISCLOSURE_ID, text: `${why} As current policy: ${rawReadRisk(declaredProvider)}`, label: 'Unknown' };
 }
@@ -110,8 +110,9 @@ export type RawReadGate = { readonly ok: true; readonly disclosure: RawReadDiscl
 
 const RESTART = 'no file was changed; start a new run with dossier init, which records the disclosure';
 
-/** The gate before a new authoring handoff or a site render: the companion must read and match the run's validated declarations. */
-export function rawReadGate(runDir: string, run: { readonly runId: string; readonly declaredProvider: string }, what: string): RawReadGate {
+/** The gate before a new authoring handoff or a site render: the companion must read and match the run's validated declarations. A run
+ * whose brief was issued is past the handoff, so a companion that still says `not-reached` does not match it. */
+export function rawReadGate(runDir: string, run: { readonly runId: string; readonly declaredProvider: string; readonly briefIssued?: boolean }, what: string): RawReadGate {
   const refuse = (why: string): RawReadGate => ({ ok: false, reason: `REQ-polaris-generation-033 requires the D11 raw-read disclosure in the run record before ${what}, and ${why}; ${RESTART}` });
   const read = readRawReadDisclosure(runDir);
   if (read.state === 'absent') return refuse(`the run directory holds no ${RAW_READ_DISCLOSURE_FILE}`);
@@ -120,16 +121,22 @@ export function rawReadGate(runDir: string, run: { readonly runId: string; reado
   if (read.disclosure.declaredProvider !== run.declaredProvider) {
     return refuse(`the run's ${RAW_READ_DISCLOSURE_FILE} names the provider ${read.disclosure.declaredProvider}, not the run's declared provider ${run.declaredProvider}`);
   }
+  if (run.briefIssued === true && read.disclosure.authorHandoff === 'not-reached') {
+    return refuse(`the run's ${RAW_READ_DISCLOSURE_FILE} says the run has not reached its authoring session, though its brief was issued`);
+  }
   return { ok: true, disclosure: read.disclosure };
 }
 
 /** What read-only inspection (`status`) shows: the recorded disclosure where the companion reads and matches the run, and otherwise the
  * disclosure Unknown with why, the D11 channel explained as current policy. Nothing is written. */
-export function rawReadStatusItem(runDir: string, run: { readonly runId: string; readonly declaredProvider: string }): LocalDisclosureItem {
+export function rawReadStatusItem(runDir: string, run: { readonly runId: string; readonly declaredProvider: string; readonly briefIssued?: boolean }): LocalDisclosureItem {
   const read = readRawReadDisclosure(runDir);
   if (read.state !== 'ok') return rawReadDisclosureUnknownItem(read, run.declaredProvider);
   if (read.disclosure.runId !== run.runId || read.disclosure.declaredProvider !== run.declaredProvider) {
     return rawReadDisclosureUnknownItem({ state: 'unreadable', why: 'it names another run or provider than the run record' }, run.declaredProvider);
+  }
+  if (run.briefIssued === true && read.disclosure.authorHandoff === 'not-reached') {
+    return rawReadDisclosureUnknownItem({ state: 'unreadable', why: 'it says the run has not reached its authoring session, though its brief was issued' }, run.declaredProvider);
   }
   return rawReadDisclosureItem(read.disclosure);
 }

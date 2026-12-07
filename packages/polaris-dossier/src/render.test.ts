@@ -719,6 +719,7 @@ describe('render', () => {
     it.each([
       ['missing', (run: string) => { fs.unlinkSync(companion(run)); }, 'the run directory holds no raw-read-disclosure.json'],
       ['malformed', (run: string) => { fs.writeFileSync(companion(run), '{}\n'); }, 'the run\'s raw-read-disclosure.json cannot be read as the record init writes (it is not a polaris-dossier-raw-read-disclosure/1 record carrying exactly schemaVersion, runId, declaredProvider and authorHandoff)'],
+      ['still not-reached after the brief', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"reached"', '"not-reached"')); }, 'the run\'s raw-read-disclosure.json says the run has not reached its authoring session, though its brief was issued'],
       ['of another provider', (run: string) => { fs.writeFileSync(companion(run), fs.readFileSync(companion(run), 'utf8').replace('"anthropic"', '"openai"')); }, 'the run\'s raw-read-disclosure.json names the provider openai, not the run\'s declared provider anthropic'],
     ])('refuses a site when the companion is %s, writing no page and changing no record', async (_, edit, why) => {
       const run = await prepared();

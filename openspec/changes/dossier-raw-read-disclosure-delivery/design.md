@@ -35,3 +35,15 @@
 [Observed] The authoring brief's own text still asks the session to send content only to its declared provider and never send secrets. That is stricter than D11 and was left as it is.
 
 [Observed] Mutation testing over every changed predicate: `docs/evidence/syzygy-bvtl/mutants-2026-12-07.json`, 42 of 42 killed by a test failure.
+
+## Review
+
+[Observed] One fresh-context review, R-D11-DELIVERY-1 (`docs/reviews/syzygy-bvtl/R-D11-DELIVERY-1-RAW.md`), over `efda3b1eb`, records `CONFIRM WITH EXCEPTIONS` (its line 2). It answers that the disclosure appears on every run, including one with no rendered page (init writes the companion), and that nothing in the change weakens SEC-5's fail-closed rule or any secret detector. Dispositions:
+
+1. Repaired. A run whose brief was issued is past the handoff, so a companion still saying `not-reached` no longer matches it: render refuses it with REQ-polaris-generation-033's refusal, and `status` shows it as Unknown. Literal tests in `raw-read-disclosure.test.ts` and `render.test.ts`.
+2. Repaired. The absent-companion text no longer asserts the run is historical: it says a run initialised before the disclosure carries none, and for any other run the record was removed or lost.
+3. No repair; the scope reading is stated above. Render still refuses a run without a valid companion, so no page ships without the disclosure.
+4. Repaired. The URL-overlay paragraph now names the bases 5.0.0 and 6.0.0 and says no run bound 4.0.0.
+5. Disclosed, pre-existing: `scripts/dossier_live_scorecard.json` admits policies up to 4.0.0, so runs bound to 5.0.0 or 6.0.0 are listed as not scored until its version 2 instrument. A follow-up, as version 2.112 already recorded.
+6. Repaired. The test title no longer names an undecodable body.
+7. No repair; the note confirms 4.0.0 stays unreachable as a binding.

@@ -237,7 +237,7 @@ export function runStatus(runDir: string, now: () => number = Date.now): StatusR
       route: NO_ROUTE,
       principal: record.record.principal,
       subject: record.record.subject,
-      rawReadDisclosure: rawReadStatusItem(run, { runId: path.basename(run), declaredProvider: declared.agentProvider }),
+      rawReadDisclosure: rawReadStatusItem(run, { runId: path.basename(run), declaredProvider: declared.agentProvider, briefIssued: steps.brief === 'recorded' }),
       state,
       configuration: { declaredBy: 'operator', label: 'Inferred', values, modelVersionProvider: record.record.modelVersionProvider },
       steps,

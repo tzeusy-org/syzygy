@@ -149,7 +149,7 @@ describe.each(['public', 'private'] as const)('screening differential, 5.0.0 aga
     expect(TREE.map(([p]) => [p, outcomeOf(v6, p)])).toEqual(TREE.map(([p, out]) => [p, out]));
     expect(TREE.map(([p]) => [p, outcomeOf(v5, p)])).toEqual(TREE.map(([p, out]) => [p, out]));
   });
-  it('excludes each secret-shaped, active or undecodable body at a decision record whole, as written, under both', () => {
+  it('excludes each secret-shaped or active body at a decision record whole, as written, under both', () => {
     const p = 'docs/decisions/0001-use-postgres.md';
     for (const screen of [v6, v5]) expect(BODIES.map(([id, body]) => [id, screen.screenTargetBody(body, p)])).toEqual(BODIES.map(([id, , out]) => [id, out]));
   });

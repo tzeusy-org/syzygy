@@ -200,7 +200,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const { run, runId, subject, declared } = opened;
   logRun = run;
   // No site without the run record's D11 raw-read disclosure, which every page's machine form and the appendix then carry (033).
-  const rawRead = rawReadGate(run, { runId, declaredProvider: declared.agentProvider }, 'a site is rendered');
+  // openRun has refused an unbriefed run, so the brief was issued.
+  const rawRead = rawReadGate(run, { runId, declaredProvider: declared.agentProvider, briefIssued: true }, 'a site is rendered');
   if (!rawRead.ok) return refuse('raw-read-disclosure', rawRead.reason);
   const ablationGuard = checkFigureAblationCloseGuard(run);
   if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);

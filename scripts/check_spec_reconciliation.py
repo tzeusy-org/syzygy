@@ -4753,7 +4753,7 @@ RRD_INDEX_PREFIX = f"| [`{RRD_CHANGE}`]("
 RRD_COUNT_SCOPE = "With the dossier raw-read disclosure delivery version"
 RRD_COUNT_PREFIX = f"{RRD_COUNT_SCOPE} effective, Polaris has "
 RRD_REPLACES = (POLARIS_ID + "046",)
-RRD_SUBJECTS = {RRD_SPEC: "bc9cb7d14b0e64db08d38ec77c459ec8af120146f15a46871f8cb0bb2ea42322"}
+RRD_SUBJECTS = {RRD_SPEC: "9e002e715345082275920895456d20f22e236d1c055f57f52ff6a5cdd39bd329"}
 
 
 def is_vbase_screening_row(row):

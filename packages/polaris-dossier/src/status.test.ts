@@ -55,7 +55,7 @@ describe('status (REQ-polaris-generation-033)', () => {
       principal: { name: 'Tzeusy', declaredBy: 'operator', credentialIdentity: 'Unknown' },
       subject: SUBJECT,
       // No raw-read-disclosure.json: a historical run, so the disclosure is Unknown and D11 is explained as current policy (syzygy-bvtl).
-      rawReadDisclosure: { id: 'raw-read-disclosure', label: 'Unknown', text: 'The run directory holds no raw-read-disclosure.json: the run was initialised before Syzygy recorded the D11 raw-read disclosure, so what this run recorded of it is Unknown. '
+      rawReadDisclosure: { id: 'raw-read-disclosure', label: 'Unknown', text: 'The run directory holds no raw-read-disclosure.json. A run initialised before Syzygy recorded the D11 raw-read disclosure carries none, and for any other run it was removed or lost, so what this run recorded of it is Unknown. '
         + 'As current policy: The dossier authoring session reads the raw clone unscreened, through its own agent tool and outside Syzygy\'s checked channels (D11), '
         + 'and a secret in the clone, in tracked, untracked or ignored files or in Git metadata, may have reached the run\'s declared provider, openai. '
         + 'Syzygy does not observe that session\'s own transmissions: for an operator-started session they are Unknown; in a URL-supervised run only '

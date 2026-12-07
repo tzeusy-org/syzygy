@@ -73,8 +73,8 @@ REPLACEMENTS = [
         "version 4.0.0 for a run that bound it, and version 5.0.0 for a run created from version 2.112. Version 4.0.0 has the exact "
         "classification and screening predicates of version 3.0.0. Version 5.0.0 has them too, except the three lists the decision-record "
         "paragraph below names.",
-        "version 4.0.0 for a run that bound it, version 5.0.0 for a run created from version 2.112, and version 6.0.0 for a run created "
-        f"from version {VERSION}. Version 4.0.0 has the exact classification and screening predicates of version 3.0.0. Version 5.0.0 has "
+        "version 5.0.0 for a run created from version 2.112, and version 6.0.0 for a run created from version "
+        f"{VERSION}; no run bound version 4.0.0, and a record naming it is refused as stated above. Version 4.0.0 has the exact classification and screening predicates of version 3.0.0. Version 5.0.0 has "
         "them too, except the three lists the decision-record paragraph below names. Version 6.0.0 has version 5.0.0's.",
     ),
     # 4. No detector narrowed by 6.0.0 either.

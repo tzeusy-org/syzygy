@@ -99,6 +99,13 @@ describe('the gate before a brief or a render', () => {
     expect(rawReadGate(dir, run, 'a site is rendered')).toEqual(refusal('the run\'s raw-read-disclosure.json cannot be read as the record init writes (it is not a polaris-dossier-raw-read-disclosure/1 record carrying exactly schemaVersion, runId, declaredProvider and authorHandoff)'));
     expect(fs.readFileSync(file(), 'utf8')).toBe('{}');
   });
+  it('refuses a companion still saying not-reached once the brief was issued, and passes it before', () => {
+    fs.writeFileSync(file(), BYTES('not-reached'));
+    expect(rawReadGate(dir, { ...run, briefIssued: true }, 'a site is rendered')).toEqual(refusal('the run\'s raw-read-disclosure.json says the run has not reached its authoring session, though its brief was issued'));
+    expect(rawReadGate(dir, run, 'a site is rendered').ok).toBe(true);
+    fs.writeFileSync(file(), BYTES('unknown'));
+    expect(rawReadGate(dir, { ...run, briefIssued: true }, 'a site is rendered').ok).toBe(true);
+  });
   it('refuses a companion of another run or another provider', () => {
     fs.writeFileSync(file(), BYTES('reached').replace(RUN, `run-${'c'.repeat(32)}`));
     expect(rawReadGate(dir, run, 'a site is rendered')).toEqual(refusal(`the run's raw-read-disclosure.json names the run run-${'c'.repeat(32)}, not ${RUN}`));
@@ -134,9 +141,14 @@ describe('read-only inspection', () => {
     fs.writeFileSync(file(), BYTES('not-reached'));
     expect(rawReadStatusItem(dir, statusRun)).toEqual({ id: 'raw-read-disclosure', text: `${RISK} ${NOT_REACHED}`, label: 'Inferred' });
   });
+  it('shows a not-reached record of a briefed run as Unknown', () => {
+    fs.writeFileSync(file(), BYTES('not-reached'));
+    expect(rawReadStatusItem(dir, { ...statusRun, briefIssued: true })).toEqual({ id: 'raw-read-disclosure', label: 'Unknown',
+      text: `The run's raw-read-disclosure.json cannot be read as the record init writes (it says the run has not reached its authoring session, though its brief was issued), so what this run recorded of the D11 raw-read disclosure is Unknown. As current policy: ${RISK}` });
+  });
   it('shows a historical or unreadable record as Unknown with D11 as current policy, and writes nothing', () => {
     expect(rawReadStatusItem(dir, statusRun)).toEqual({ id: 'raw-read-disclosure', label: 'Unknown',
-      text: `The run directory holds no raw-read-disclosure.json: the run was initialised before Syzygy recorded the D11 raw-read disclosure, so what this run recorded of it is Unknown. As current policy: ${RISK}` });
+      text: `The run directory holds no raw-read-disclosure.json. A run initialised before Syzygy recorded the D11 raw-read disclosure carries none, and for any other run it was removed or lost, so what this run recorded of it is Unknown. As current policy: ${RISK}` });
     expect(fs.readdirSync(dir)).toEqual([]);
     fs.writeFileSync(file(), BYTES('reached').replace('"anthropic"', '"openai"'));
     expect(rawReadStatusItem(dir, statusRun)).toEqual({ id: 'raw-read-disclosure', label: 'Unknown',
