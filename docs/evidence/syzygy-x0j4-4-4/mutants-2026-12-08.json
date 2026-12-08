@@ -1,0 +1,744 @@
+{
+  "title": "syzygy-x0j4.4.4 rule-6 mutants: PEX-REQ-020, 021, 022, 033 and 034, their AC-5 paths and the AC-9 placement guard",
+  "bead": "syzygy-x0j4.4.4",
+  "browser": {
+    "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "build": "Google Chrome for Testing 159.0.8154.6"
+  },
+  "commit": "b1153ce7d56a5b141c4be83efbb04f5f75ebaada",
+  "subject": [
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/publish-step.ts",
+    "packages/polaris-explanation/src/evidence.ts",
+    "packages/polaris-explanation/src/links.ts",
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/shell-pages.ts",
+    "packages/polaris-explanation/src/statements.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/command.ts": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+    "apps/syzygy/src/explain/publish-step.ts": "834d893aeee2fabe40040951c52d041213ef5a37e153908e76e120f92b6cd3ff",
+    "packages/polaris-explanation/src/evidence.ts": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+    "packages/polaris-explanation/src/links.ts": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+    "packages/polaris-explanation/src/publication.ts": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+    "packages/polaris-explanation/src/shell-pages.ts": "efeb00f6e5918d842b29af96684ab606872d475c6d9d14c4dcad684c277318d0",
+    "packages/polaris-explanation/src/statements.ts": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-4-4/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 5,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-020.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-022.test.ts",
+        "apps/syzygy/src/explain/pex-req-033.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 18,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/evidence.test.ts",
+        "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 21,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 5,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-020.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-022.test.ts",
+        "apps/syzygy/src/explain/pex-req-033.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 18,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/evidence.test.ts",
+        "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 21,
+      "failed": [],
+      "skipped": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "020-F1a-excluded-read-as-absent",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: an excluded path's reason",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "    return source.excluded.has(parsed.path)",
+      "new": "    return source.excluded.has('')",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1b-range-unchecked",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: lines past the end resolve",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (parsed.end > lines.length) {",
+      "new": "  if (parsed.end > lines.length + 100) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1c-whitespace-not-folded",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: a quotation differing only in wrapping fails",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (parts.length === 1) return parts[0] === source;",
+      "new": "  if (parts.length === 1) return quotation === cited;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1d-quotation-unchecked",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: a quotation differing by a word resolves",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (quotation !== null && !quotationMatches(quotation, cited)) {",
+      "new": "  if (quotation === '\\u0000' && !quotationMatches(quotation, cited)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1e-elision-tail-anywhere",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: an elided quotation's last part need not end the lines",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  return source.endsWith(last) && source.length - last.length >= at;",
+      "new": "  return source.includes(last);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/evidence.test.ts",
+      "exitCode": 1,
+      "total": 2,
+      "failedTests": [
+        "the quotation rule matches an elided quotation part by part, in order, and nothing that differs by more than whitespace"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1f-unadmitted-bytes-read",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a reference to an unadmitted path resolves: the composition root hands the core every file at the pin",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+      "old": "  for (const file of tree.files) if (admittedPaths.has(file.path)) admitted.set(file.path, file.bytes);",
+      "new": "  for (const file of tree.files) admitted.set(file.path, file.bytes);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F2-failure-without-reason",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a failing reference with no reason",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "      : { id, page: site, reference, result: 'fails', reason: outcome.reason };",
+      "new": "      : { id, page: site, reference, result: 'fails' } as EvidenceReference;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F3a-route-other-lines",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a route showing text other than the source's at that range: the lines after",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  const cited = lines.slice(parsed.start - 1, parsed.end)",
+      "new": "  const cited = lines.slice(parsed.start, parsed.end + 1)",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F3b-route-text-rewritten",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a route showing text other than the source's at that range: rewritten",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "<pre data-pex=\"cited-text\">${escapeHtml(outcome.cited)}</pre>",
+      "new": "<pre data-pex=\"cited-text\">${escapeHtml(outcome.cited.toUpperCase())}</pre>",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F1a-missing-fragment-resolves",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unresolved internal link not recorded: a missing fragment",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "      } else if (fragment !== '' && !(ids.get(target)?.has(fragment) ?? false)) {",
+      "new": "      } else if (fragment === '\\u0000' && !(ids.get(target)?.has(fragment) ?? false)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve checks every link the crawler finds, the shell's included, and fails none the crawler resolves",
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F1b-missing-page-resolves",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unresolved internal link not recorded: a missing page",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "      } else if (files[target] === undefined && !others.includes(target)) {",
+      "new": "      } else if (files[target] === undefined && others.includes(target)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F2-unresolved-link-unmarked",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a link removed with no mark: the failure recorded but nothing marked where the link stands",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "    list.push({ at: link.at, text });",
+      "new": "    if (link.result === 'external') list.push({ at: link.at, text });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F3-external-unmarked",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unmarked external link",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "      text = `<span ${SHELL_ATTRIBUTE}=\"external\"> (an external link, outside this explanation: not fetched)</span>`;",
+      "new": "      text = '';",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve marks the external link as external, and nothing requests it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F4-external-fetched",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a request to the external address at the network boundary",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "834d893aeee2fabe40040951c52d041213ef5a37e153908e76e120f92b6cd3ff",
+      "old": "  const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');",
+      "new": "  for (const check of publication.checks) if (check.check === 'link' && check.result === 'not-run') await fetch(check.subject.split(': ')[1]!).catch(() => undefined);\n  const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve marks the external link as external, and nothing requests it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F1-failed-reference-unmarked",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a failed reference with no mark",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "      mark += failed.mark;",
+      "new": "      void failed;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof keeps each failing reference's block, with a failure mark inside it",
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof states, beside the first mark of every page that carries one, what a resolving reference shows"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F2-failing-block-dropped",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a block removed after failing",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "    files[pagePath(file.path)] = outcome.text;",
+      "new": "    files[pagePath(file.path)] = outcome.text.replace(/<p data-pex-kind=\"implementation\" data-pex-ref=\"src\\/missing[^]*?<\\/p>/u, '');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof keeps each failing reference's block, with a failure mark inside it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F3a-check-called-verification",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a wording that asserts truth: a resolving reference's check result",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "detail: quotation === null ? 'the cited lines exist in the admitted source at the pinned commit' :",
+      "new": "detail: quotation === null ? 'the statement is verified at the pinned commit' :",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof uses none of the checker's words of proof or observation in the shell's wording or the run record's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F3b-kind-called-observed",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a wording that asserts observation of an authored statement: a kind label",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "  implementation: 'what the implementation holds',",
+      "new": "  implementation: 'what the implementation holds, observed',",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof uses none of the checker's words of proof or observation in the shell's wording or the run record's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F4-no-sentence-beside-first-mark",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a marked page without the sentence on what a mark shows",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "    if (path.endsWith('.html')) files[path] = besideFirstMark(files[path]!);",
+      "new": "    if (path.endsWith('.none')) files[path] = besideFirstMark(files[path]!);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof states, beside the first mark of every page that carries one, what a resolving reference shows"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F1-kind-not-in-words",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a kind recoverable only by colour or position: no label in words",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "text: `<span ${SHELL_ATTRIBUTE}=\"kind\">[${escapeHtml(KIND_WORDS[kind])}] </span>` });",
+      "new": "text: '' });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown recovers each block's kind or framing mark from the page's structure, and each kind from the shell's words"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F2-unmarked-block-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "an unmarked block published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "      if (node.kind === 'text' && /[^\\t\\n\\f\\r ]/u.test(node.text)) unmarked.add(owner(parent));",
+      "new": "      if (node.kind === 'text' && /\\u0000/u.test(node.text)) unmarked.add(owner(parent));",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F3-unreferenced-kind-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "an unreferenced kind published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (REFERENCED_KINDS.includes(kind) && !own.some((element) => has(element, 'data-pex-ref'))) {",
+      "new": "    if (REFERENCED_KINDS.includes('none' as StatementKind) && !own.some((element) => has(element, 'data-pex-ref'))) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F4-one-sided-disagreement-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a one-sided disagreement passing",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    const other = byId.get(otherId);",
+      "new": "    const other = byId.get(otherId);\n    if (other === undefined) continue;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F5a-authored-page-without-authorship",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a page without the authorship statement: an authored page",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "Contents of this explanation</a></p>${context.authorship}` },",
+      "new": "Contents of this explanation</a></p>` },",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states on every page of the site that a model session composed it, with the recipe identity and the provider",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F5b-source-page-without-authorship",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a page without the authorship statement: the source page",
+      "file": "packages/polaris-explanation/src/shell-pages.ts",
+      "subjectSha256": "efeb00f6e5918d842b29af96684ab606872d475c6d9d14c4dcad684c277318d0",
+      "old": "    ...(candidate === undefined ? [] : [authorshipStatement(record.recipe.identity, candidate.provider)]),",
+      "new": "    ...([] as string[]),",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states on every page of the site that a model session composed it, with the recipe identity and the provider",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F6-kind-labelled-observed",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a kind labelled Observed",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "  work: 'what the work record shows',",
+      "new": "  work: 'what the work record shows, observed',",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown labels no kind observed, anywhere in the site",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown recovers each block's kind or framing mark from the page's structure, and each kind from the shell's words"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-U1-unknown-without-reason-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "Unknown carries its reason: an Unknown with none passes",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (kind === 'unknown' && !own.some(",
+      "new": "    if (kind === 'none' as StatementKind && !own.some(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "the statement reader fails an Unknown with no reason, or with an empty one"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "ac5-U2-provider-unknown-named",
+      "requirement": "AC-5",
+      "falsifier": "a declaration that names no provider shows a provider anyway",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+      "old": "    : declaration.providers[0]?.name ?? unknownBecause('the declaration names no provider');",
+      "new": "    : declaration.providers[0]?.name ?? 'fixture-provider';",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "ac5-U3-recipe-unknown-hidden",
+      "requirement": "AC-5",
+      "falsifier": "an Unknown recipe identity rendered as if known",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "  const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\\'s identity' });",
+      "new": "  const recipe = named(isUnknown(recipeIdentity) || recipeIdentity === undefined ? 'unknown' : recipeIdentity);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "the authorship statement names an Unknown recipe or provider with its reason"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F1-mark-after-its-block",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification outside its statement's block: the shell's marks after the block",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "  return holder.close === null ? holder.open.end : holder.close.start;",
+      "new": "  return holder.close === null ? holder.open.end : holder.close.end;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (in the published file) holds each of the four qualifications inside the block of its statement or figure",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws each of the four qualifications inside its block, before any interaction",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws every mark the shell added with words in it, each block mark inside its block"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F2-mark-hidden",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification hidden until interaction: a failure mark not drawn",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "fd08add3b9899e5eb126f13463ff4dfee82c209e1a024121d822192fdb319acb",
+      "old": "  `[${SHELL_ATTRIBUTE}=\"failed-check\"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,",
+      "new": "  `[${SHELL_ATTRIBUTE}=\"failed-check\"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; display: none; }`,",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws each of the four qualifications inside its block, before any interaction",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws every mark the shell added with words in it, each block mark inside its block"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F3-outside-qualification-passes",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification outside its statement's block, published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (!inBlock) {",
+      "new": "    if (!inBlock && mark === 'never') {",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (in the published file) records a condition outside any block as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-K1-new-core-module-imports-fs",
+      "requirement": "AC-9",
+      "falsifier": "a new core module imports a file-system module",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "import { decodeUtf8 } from '@syzygy/support';",
+      "new": "import { decodeUtf8 } from '@syzygy/support';\nimport 'node:fs';",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone names no module but @syzygy/support and its own siblings, and loads none dynamically"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-K2-new-core-module-reads-process",
+      "requirement": "AC-9",
+      "falsifier": "a new core module reads a global outside the allow-list",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "const EXTERNAL = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\\/\\/)/u;",
+      "new": "const EXTERNAL = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\\/\\/)/u;\nexport const CWD = process.cwd();",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone names no global outside its allowlist: no clock, process, network, loader, timer or global object"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 34,
+  "survived": 0,
+  "of": 34
+}
