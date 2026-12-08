@@ -118,11 +118,14 @@ describe('declared readers', () => {
     const reached = (path: string) => planSelection([M('M', path)], modules).documents[0]!.readers;
     expect(reached('packages/support/src/sha256.ts')).toEqual([
       'apps/three-surface-poc/src/product-build.test.ts',
+      'packages/polaris-explanation/src/placement-guard.test.ts',
       'packages/three-surface-poc-core/src/test-artifact-verification-live-source.test.ts',
     ]);
     expect(reached('packages/http-host/src/render.ts')).toEqual([
       'apps/three-surface-poc/src/product-build.test.ts',
+      'packages/polaris-explanation/src/placement-guard.test.ts',
     ]);
+    expect(reached('apps/syzygy/src/explain/fixtures.testkit.ts')).toEqual(['apps/three-surface-poc/src/product-build.test.ts']);
     expect(reached('docs/README.md')).toEqual([]);
     expect(reached('packages/support/src/fixtures/a.json')).toEqual([]);
   });
