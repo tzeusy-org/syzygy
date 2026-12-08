@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.5.1 rule-6 mutants: assessment intake, scorecard validity and the repair hand-over (PEX-REQ-040, 041, 042)",
   "bead": "syzygy-x0j4.5.1",
-  "commit": "7b217c1a729fe8a62888e5e76213161848c80ae4",
+  "commit": "8f8f6fc45d498f8c02e9114bab864d260596ea8f",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "packages/polaris-explanation/src/assessment.ts",
@@ -9,8 +9,8 @@
   ],
   "subjectSha256": {
     "apps/syzygy/src/explain/command.ts": "d1916a97f9e17f4d8f4363145472e344f4083ad6edaf74a4221c57dcab92caf2",
-    "packages/polaris-explanation/src/assessment.ts": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
-    "packages/polaris-explanation/src/stop.ts": "25aa010b0d25a5916e175b883bf972dc56010e881b9ef6e716efb9390155bc38"
+    "packages/polaris-explanation/src/assessment.ts": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+    "packages/polaris-explanation/src/stop.ts": "7a53eff57fddd900be9514a95f56f93f8676c8c121b95d5da31e09fabd36b380"
   },
   "tool": "docs/evidence/syzygy-x0j4-5-1/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -25,7 +25,7 @@
         "apps/syzygy/src/explain/pex-req-042.test.ts"
       ],
       "exitCode": 0,
-      "total": 27,
+      "total": 37,
       "failed": []
     },
     {
@@ -37,7 +37,7 @@
         "apps/syzygy/src/explain/pex-req-042.test.ts"
       ],
       "exitCode": 0,
-      "total": 27,
+      "total": 37,
       "failed": []
     }
   ],
@@ -47,13 +47,14 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a malformed assessment accepted: a seventh dimension",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
-      "old": "    if (!names.includes(key)) judged.reasons.push(",
-      "new": "    if (false) judged.reasons.push(",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "  if (unnamed > 0) judged.reasons.push(",
+      "new": "  if (false) judged.reasons.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total names the coach's own text in no reason, so a total spelled into a name, a score or a reason reaches neither record nor output",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a seventh dimension as invalid, with the reason, and takes no score from it"
       ],
       "outcome": "killed",
@@ -64,12 +65,12 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a malformed assessment accepted: a score of 5",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "score < 0 || score > 4) {",
       "new": "score < 0 || score > 5) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a score of 5 as invalid, with the reason, and takes no score from it"
       ],
@@ -81,12 +82,12 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a malformed assessment accepted: a null with no reason, completed as unobserved",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "      if (reason === undefined) judged.reasons.push(",
       "new": "      if (reason === undefined) dimensions.push({ dimension, score: null, reason: 'unobserved' }); else if (false) judged.reasons.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a null and no reason as invalid, with the reason, and takes no score from it"
       ],
@@ -98,12 +99,12 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a total anywhere: an assessment holding a total accepted",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
-      "old": "    if (!(FIELDS as readonly string[]).includes(key)) {",
-      "new": "    if (!(FIELDS as readonly string[]).includes(key) && key !== 'total') {",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "  const foreign = Object.keys(value).filter((key) => !(FIELDS as readonly string[]).includes(key)).length;",
+      "new": "  const foreign = Object.keys(value).filter((key) => !(FIELDS as readonly string[]).includes(key) && key !== 'total').length;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a total as invalid, with the reason, and takes no score from it"
       ],
@@ -115,13 +116,14 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a corrected assessment: a score of 5 clamped to 4 and accepted",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
-      "old": "      judged.reasons.push(`${quoted(dimension)} is scored ${JSON.stringify(score)}, which is not a whole number from 0 to 4`);",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "      judged.reasons.push(`${quoted(dimension)} is scored with a value that is not a whole number from 0 to 4`);",
       "new": "      dimensions.push({ dimension, score: 4 });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total names the coach's own text in no reason, so a total spelled into a name, a score or a reason reaches neither record nor output",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a score of 5 as invalid, with the reason, and takes no score from it"
       ],
       "outcome": "killed",
@@ -132,12 +134,12 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "a completed assessment: an invalid one keeps the scores it gave",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "        dimensions: unobservedDimensions(intake.settings.dimensions, INVALID),",
       "new": "        dimensions: judged.dimensions ?? unobservedDimensions(intake.settings.dimensions, INVALID),",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship records the later candidate's assessment as invalid when it marks visual explanation not-applicable after the figure was deleted",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a total as invalid, with the reason, and takes no score from it"
@@ -150,12 +152,12 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "not-applicable accepted for a dimension an earlier valid assessment scored",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    if (scored !== undefined) {",
       "new": "    if (scored !== undefined && false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship records the later candidate's assessment as invalid when it marks visual explanation not-applicable after the figure was deleted",
         "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship refuses not-applicable for a dimension an earlier valid assessment scored, whatever the dimension"
@@ -168,13 +170,14 @@
       "requirement": "PEX-REQ-040",
       "falsifier": "not-applicable accepted for visual explanation while the run lists a required relationship",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
-      "old": "    if (value.dimension === names[VISUAL_DIMENSION_INDEX] && listed.length > 0) {",
-      "new": "    if (value.dimension === names[VISUAL_DIMENSION_INDEX] && listed.length > 99) {",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "    if (value.dimension === VISUAL_DIMENSION && listed.length > 0) {",
+      "new": "    if (value.dimension === VISUAL_DIMENSION && listed.length > 99) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
+        "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship finds visual explanation by its name, whatever order the settings list the six in",
         "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship records the later candidate's assessment as invalid when it marks visual explanation not-applicable after the figure was deleted",
         "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship refuses visual explanation not-applicable in an assessment that itself lists a required relationship"
       ],
@@ -186,17 +189,20 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "an assessment with no candidate identity",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    candidate: intake.candidate,\n    attempt: intake.attempt,",
       "new": "    candidate: '',\n    attempt: intake.attempt,",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: a repaired candidate starts unassessed shows the second candidate's six dimensions unobserved, and the first assessment's scores only against the first",
         "PEX-REQ-041: a repaired candidate starts unassessed takes no second assessment of a candidate, and none of a candidate the record does not hold",
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate names the inspected candidate, recomputed by the checker, and the two pages inspected; the stop claims only that scope",
-        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate stops ready within inspected scope, saying so, only when the scope holds every page of the reading route"
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate stops ready within inspected scope, saying so, only when the scope holds every page of the reading route",
+        "PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun stops plateau, not ready, when another check on the candidate failed, naming it",
+        "PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun stops ready when every check on the candidate passed",
+        "PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun stops recipe defect, not ready, when the shell's own check failed"
       ],
       "outcome": "killed",
       "restored": true
@@ -206,12 +212,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "an assessment with no scope accepted",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    judged.reasons.push('it names no inspected scope');",
       "new": "    judged.scope = { pages: [], captures: [] };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment that names no scope as invalid, its scope Unknown"
       ],
@@ -223,12 +229,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "scores carried to a changed candidate",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "(candidate.identity === intake.candidate ? { ...candidate, dimensions: assessment.dimensions } : candidate)",
       "new": "({ ...candidate, dimensions: assessment.dimensions })",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: a repaired candidate starts unassessed shows the second candidate's six dimensions unobserved, and the first assessment's scores only against the first"
       ],
@@ -240,12 +246,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "a score reported for a page the candidate does not have",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    if (!pages.has(page)) judged.reasons.push(",
       "new": "    if (false) judged.reasons.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a page the candidate does not have as invalid"
       ],
@@ -257,12 +263,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "a score resting on a capture outside the scope",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    if (!scopePages.includes(pageOf(shot))) judged.reasons.push(",
       "new": "    if (false) judged.reasons.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a capture outside its scope as invalid"
       ],
@@ -274,12 +280,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "a relationship drawn by a figure outside the scope",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "      if (scope !== undefined && !scope.pages.includes(pageOf(figure))) {",
       "new": "      if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a drawn figure outside its scope as invalid"
       ],
@@ -291,12 +297,12 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "a repair for a part outside the scope",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    if (scope !== undefined && !scope.pages.includes(pageOf(repair.where))) {",
       "new": "    if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a repair outside its scope as invalid"
       ],
@@ -308,7 +314,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "more than three repairs handed over",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "  if (value.length > most) judged.reasons.push(",
       "new": "  if (value.length > most + 1) judged.reasons.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -326,7 +332,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "a repair accepted with a part missing (its check)",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    const missing = REPAIR_PARTS.filter((part) => !isText(parts.get(part)));",
       "new": "    const missing = REPAIR_PARTS.filter((part) => part !== 'check' && !isText(parts.get(part)));",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -343,7 +349,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "a relationship dropped from the record to three",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "  if (judged.reasons.length === before) judged.relationships = listed;",
       "new": "  if (judged.reasons.length === before) judged.relationships = listed.slice(0, 3);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -360,7 +366,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "a trust failure dropped from the record to three",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "  if (judged.reasons.length === before) judged.trustFailures = listed;",
       "new": "  if (judged.reasons.length === before) judged.trustFailures = listed.slice(0, 3);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -377,7 +383,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "repairs handed over from an invalid assessment",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "  if (assessment === undefined || !assessment.valid || assessment.repairs.length === 0",
       "new": "  if (assessment === undefined || (assessment.valid && assessment.repairs.length === 0)",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -395,7 +401,7 @@
       "requirement": "PEX-REQ-042",
       "falsifier": "the capability adds its own trust failures to the coach's list",
       "file": "packages/polaris-explanation/src/assessment.ts",
-      "subjectSha256": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
       "old": "    coach: { relationships: assessment.relationships, trustFailures: assessment.trustFailures },",
       "new": "    coach: { relationships: assessment.relationships, trustFailures: [...assessment.trustFailures, ...published.trustFailures] },",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-042.test.ts",
@@ -417,10 +423,16 @@
       "new": "    if ((await lstat(directory)).isDirectory()) return;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total accepts one member name in two different objects, and a name that only appears inside a string",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total names the coach's own text in no reason, so a total spelled into a name, a score or a reason reaches neither record nor output",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records a coach directory with no assessment as invalid, with every dimension unobserved (Unknown path)",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records a well-formed assessment as given, and its scores against its candidate",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming a dimension spelled with an escape twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming a dimension twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming the dimensions, the first hiding a total twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming the repairs, four and then none twice as invalid, rather than keeping the last",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a null and no reason as invalid, with the reason, and takes no score from it",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a score of 5 as invalid, with the reason, and takes no score from it",
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a seventh dimension as invalid, with the reason, and takes no score from it",
@@ -440,7 +452,7 @@
       "new": "      const screened = { kept: [{ path: ASSESSMENT_FILE, bytes }], redactions: [] as ReturnType<typeof screenGeneratedFiles>['redactions'] };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 20,
       "failedTests": [
         "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total screens the assessment as generated text, and records a withheld one as invalid without reading it (PEX-REQ-002)"
       ],
@@ -452,20 +464,109 @@
       "requirement": "PEX-REQ-041",
       "falsifier": "a stop of ready claimed beyond the inspected scope: the reading route's pages not required in it",
       "file": "packages/polaris-explanation/src/stop.ts",
-      "subjectSha256": "25aa010b0d25a5916e175b883bf972dc56010e881b9ef6e716efb9390155bc38",
+      "subjectSha256": "7a53eff57fddd900be9514a95f56f93f8676c8c121b95d5da31e09fabd36b380",
       "old": "  if (outside.length > 0) unmet.push(",
       "new": "  if (false) unmet.push(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
       "exitCode": 1,
-      "total": 9,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate names the inspected candidate, recomputed by the checker, and the two pages inspected; the stop claims only that scope"
       ],
       "outcome": "killed",
       "restored": true
+    },
+    {
+      "id": "E1-coach-text-quoted",
+      "requirement": "PEX-REQ-040",
+      "falsifier": "the coach's own text quoted into a reason: a score's value (#1214 B1)",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "      judged.reasons.push(`${quoted(dimension)} is scored with a value that is not a whole number from 0 to 4`);",
+      "new": "      judged.reasons.push(`${quoted(dimension)} is scored ${JSON.stringify(score)}, which is not a whole number from 0 to 4`);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total names the coach's own text in no reason, so a total spelled into a name, a score or a reason reaches neither record nor output",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment with a score of 5 as invalid, with the reason, and takes no score from it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E2-duplicate-member-kept",
+      "requirement": "PEX-REQ-040",
+      "falsifier": "a member named twice kept as JSON.parse keeps it, the last (#1214 S1)",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "  if (namesAMemberTwice(text)) judged.reasons.push(",
+      "new": "  if (false) judged.reasons.push(",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming a dimension spelled with an escape twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming a dimension twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming the dimensions, the first hiding a total twice as invalid, rather than keeping the last",
+        "PEX-REQ-040: the scorecard has six dimensions, each a whole number or a reasoned null, and no total records an assessment naming the repairs, four and then none twice as invalid, rather than keeping the last"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E3-ready-despite-failed-check",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "ready within inspected scope although a check on the candidate failed (#1214 S2)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "7a53eff57fddd900be9514a95f56f93f8676c8c121b95d5da31e09fabd36b380",
+      "old": "  if (failed.length > 0) unmet.push(",
+      "new": "  if (false) unmet.push(",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 12,
+      "failedTests": [
+        "PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun stops plateau, not ready, when another check on the candidate failed, naming it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E4-shell-check-not-a-defect",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "the shell's own failed check stops plateau, not recipe defect (#1214 S2)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "7a53eff57fddd900be9514a95f56f93f8676c8c121b95d5da31e09fabd36b380",
+      "old": "  if (offList.length > 0) {",
+      "new": "  if (false) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 12,
+      "failedTests": [
+        "PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun stops recipe defect, not ready, when the shell's own check failed"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E5-visual-by-position",
+      "requirement": "PEX-REQ-040",
+      "falsifier": "visual explanation found by its place in the settings' list, not its name (#1214 S3)",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "273998ebaf2b6e54b75069922db60523159a7523689ebe010e6ba449d81c91bd",
+      "old": "    if (value.dimension === VISUAL_DIMENSION && listed.length > 0) {",
+      "new": "    if (value.dimension === ([...judged.dimensions.map((entry) => entry.dimension)][4] ?? '') && listed.length > 0) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-040.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-040: not-applicable is refused where the run already scored the dimension or lists a required relationship finds visual explanation by its name, whatever order the settings list the six in"
+      ],
+      "outcome": "killed",
+      "restored": true
     }
   ],
-  "killed": 24,
+  "killed": 29,
   "survived": 0,
-  "of": 24
+  "of": 29
 }
