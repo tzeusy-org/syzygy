@@ -105,6 +105,16 @@ describe('the audit\'s own walk: a link is never followed, and what cannot be re
     }
   });
 
+  it('names a directory publication made that it cannot read, with the written file it holds', async () => {
+    const directory = site();
+    chmodSync(join(directory, 'pages'), 0o000);
+    try {
+      expect(await auditSite(directory, DIGESTS, SHELL)).toEqual({ pages: { 'index.html': DIGESTS['index.html'] }, foreign: ['pages', 'pages/journey.html'] });
+    } finally {
+      chmodSync(join(directory, 'pages'), 0o700);
+    }
+  });
+
   it('names a site that is itself a link as foreign whole, with every written file', async () => {
     const real = site();
     const directory = join(tempDir('pex-site-audit-'), 'site');

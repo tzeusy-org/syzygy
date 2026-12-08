@@ -57,15 +57,16 @@ MUTANTS = [
     # The audit: an extra entry, a changed file, a missing file, an empty directory, a directory at a shell page not found;
     # the precedence of the stops above recipe defect lost.
     ("S1-extra-not-foreign", "PEX-REQ-051", "a file nobody wrote is published", AUDIT,
-     "    foreign.add(name);\n  }\n  for (const name", "  }\n  for (const name", TAUDIT),
+     "        foreign.add(name);\n      }\n    };\n    await walk('');", "      }\n    };\n    await walk('');", TAUDIT),
     ("S2-digest-not-compared", "PEX-REQ-051", "a written file whose bytes changed is published", AUDIT,
-     "      if (found === written[name]) {", "      if (true) {", TAUDIT),
+     "          if (found !== undefined && found === written[name]) {", "          if (true) {", TAUDIT),
     ("S3-missing-not-foreign", "PEX-REQ-051", "a written file that is gone is not named", AUDIT,
      "  for (const name of Object.keys(written)) if (!Object.hasOwn(pages, name)) foreign.add(name);\n", "", TAUDIT),
     ("S4-any-directory-allowed", "PEX-REQ-051", "a directory nobody made is not named", AUDIT,
-     "    if (stats.isDirectory() && directories.has(name)) continue;", "    if (stats.isDirectory()) continue;", TAUDIT),
+     "          if (!directories.has(name)) foreign.add(name);\n", "", TAUDIT),
     ("S5-shell-path-unjudged", "PEX-REQ-051", "a directory standing at a shell page is not named", AUDIT,
-     "    if (!stats.isDirectory() && rewritten.includes(name)) continue;", "    if (rewritten.includes(name)) continue;", TAUDIT),
+     "        if (stats.isDirectory()) {\n          if (!directories.has(name))",
+     "        if (rewritten.includes(name)) continue;\n        if (stats.isDirectory()) {\n          if (!directories.has(name))", TAUDIT),
     ("S6-precedence-lost", "PEX-REQ-051", "a blocked or exhausted run is recorded recipe defect", AUDIT,
      "  if (stop.reason === 'evidence or access blocked' || stop.reason === 'budget exhausted') return",
      "  if (false) return", TAUDIT),
@@ -77,6 +78,31 @@ MUTANTS = [
      "  const pages: Record<string, string> = { ...audited.pages, ...shell, ...Object.fromEntries(audited.foreign.map((name) => [name, 'x'])) };", TRUNNER),
     ("S9-planted-file-throws", "PEX-REQ-052", "a file planted where publication writes ends the run with no stop recorded", PUBLISH,
      "      if (!isPathConflict(cause)) throw cause;", "      throw cause;", TRUNNER),
+    # Review of #1223. N1: the version matched as a prefix. N2: a planted TMPDIR throws. N3 (the review's X1): the TMPDIR
+    # removed only when the start returns.
+    ("V8-version-prefix", "PEX-REQ-005", "a pre-release or build of a proven version is taken as proven", RUNNER,
+     "/^(\\d+\\.\\d+\\.\\d+)(?: |$)/u", "/^(\\d+\\.\\d+\\.\\d+)/u", TRUNNER),
+    ("V9-planted-tmpdir-throws", "PEX-REQ-052", "something standing where the TMPDIR goes throws out of the attempt", RUNNER,
+     "      try {\n        await mkdir(temporary);\n      } catch (cause) {",
+     "      await mkdir(temporary);\n      try {\n      } catch (cause) {", TRUNNER),
+    ("V10-tmpdir-removed-only-on-return", "PEX-REQ-005", "a start that throws leaves the attempt's temporary directory", RUNNER,
+     "      } finally {\n        await rm(temporary, { recursive: true, force: true });\n      }",
+     "      } finally {\n      }\n      await rm(temporary, { recursive: true, force: true });", TRUNNER),
+    # Review S1: the audit's walk follows links; a read error not foreign; the real-directory check follows links; publication,
+    # the shell pages or the coach's packet written or read through a link.
+    ("L1-audit-follows-links", "PEX-REQ-051", "the audit walks through a link as if it were the directory it points to", AUDIT,
+     "        try {\n          stats = await lstat(file);", "        try {\n          stats = await (await import('node:fs/promises')).stat(file);", TAUDIT),
+    ("L2-unreadable-not-foreign", "PEX-REQ-051", "a directory the audit cannot read is passed over", AUDIT,
+     "        foreign.add(relative === '' ? '.' : relative);\n        return;", "        return;", TAUDIT),
+    ("L3-real-directory-follows-links", "PEX-REQ-051", "a link to a directory passes as a real directory", AUDIT,
+     "      stats = await lstat(at);\n    } catch", "      stats = await (await import('node:fs/promises')).stat(at);\n    } catch", TAUDIT),
+    ("L4-publication-through-links", "PEX-REQ-051", "publication writes through a link below the output directory", PUBLISH,
+     "    if (!(await realDirectoryUnder(input.out, path.dirname(target), true))) continue;",
+     "    await (await import('node:fs/promises')).mkdir(path.dirname(target), { recursive: true });", TRUNNER),
+    ("L5-shell-pages-through-links", "PEX-REQ-051", "the shell pages are written through a link in place of the site", COMMAND,
+     "  if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};\n", "", TRUNNER),
+    ("L6-coach-reads-through-links", "PEX-REQ-051", "the coach's packet reads through a link in the site", AUDIT,
+     "      if (entry.isDirectory()) {\n        await walk(name);", "      if (entry.isDirectory() || entry.isSymbolicLink()) {\n        await walk(name);", TAUDIT),
 ]
 
 
