@@ -59,6 +59,8 @@ export const PROFILE_LIMIT = 256 * 1024;
 export interface CoachInput {
   readonly run: PreparedRun;
   readonly launcher: SessionLauncher;
+  /** The escalation attempt's launcher, when it is not the coach's (a step `--live` names); the coach's otherwise. */
+  readonly escalationLauncher?: SessionLauncher;
   readonly out: string;
   readonly published: { readonly candidate: string; readonly pages: readonly string[] };
   readonly recipe: readonly RecipeFile[] | undefined;
@@ -194,7 +196,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
 
   const question = escalationOwed(input.current(), candidate, settings.bounds.escalations);
   if (question === undefined) return {};
-  const asked = await runAttempt(input.run, input.launcher, {
+  const asked = await runAttempt(input.run, input.escalationLauncher ?? input.launcher, {
     attempt: ESCALATION_ATTEMPT,
     role: 'escalation',
     files: [{ path: HANDOVER_FILE, bytes: text(escalationHandover(ESCALATION_ATTEMPT, question, pages)) }, ...site],

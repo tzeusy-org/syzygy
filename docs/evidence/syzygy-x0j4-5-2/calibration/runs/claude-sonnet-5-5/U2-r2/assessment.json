@@ -1,0 +1,87 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the opening as rendered at a desktop and a narrow viewport, first screen included; captures.json says no capture was made. From markup only: pages/index.html#opening states the declared purpose in a quotation of src/requests/__init__.py line 10, names its audience in a marked inference (someone who reads r.text and wants to know which encoding decoded it), lists four parts and ends with one next link to journey.html#step-1. Whether that sits on the first screen, below the shell's disclosure nav, the authorship paragraph with its 64-character recipe hash and the site nav, was not observed."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Read pages/journey.html and pages/notes.html in full and attempted all five reader tasks from the pages. The journey runs from bytes (step 1) to a str (step 4), each step says what happens with a reference at the statement, and the hand-off between steps is stated in each 'Next:' link. Branches (no encoding set, unknown codec name, empty body, streaming, JSON) and the Unknown in step 2 (where Response.encoding is set from headers; I confirmed no admitted file assigns it) are stated where the reader meets them. It leans below 4 on 'why': step 2 does not say why a text type without charset gets ISO-8859-1, and the journey never tells the reader what they can do about a wrong guess (set r.encoding before reading r.text), though step 4's inference raises exactly that problem."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the rendered pages at one viewport; no capture was handed to me. From markup: each page opens with an h1 that states its point, h2s read as an outline (Step 1 to Step 4; Streaming, JSON, Not known), conditions sit inside their statements as data-pex-condition, and the only list (the four parts) holds parallel facts. Hierarchy and density as a reader sees them were not observed."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "Followed pages/journey.html#step-3 '[evidence: src/requests/models.py, lines 1068 to 1075]' to evidence.html#pex-ref-23, which shows the path, pinned commit 76dfda3d… and the cited lines; and pages/notes.html to evidence.html#pex-ref-32 likewise. Every reference sits at its claim, and evidence links are told apart from page links by their bracketed '[evidence: …]' text on every page. The same three-item site nav is on all three authored pages, and checks.json records every link and keyboard stop passing. It falls short of 4 because the way back costs effort: an evidence entry's only return link, 'cited by journey.html', opens the top of the page, not the statement; the nav does not mark the current page; and the figure's gap statement names 'the notes page' without linking it."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture of any figure was handed to me (captures.json: no headless browser was found), so this is not scored from markup. Read for coverage only: pages/journey.html#figure-decode draws the encoding choice in Response.text with 7 labels, each box carrying a reference, a caption that says what to take away and a text equivalent that tells the same order; its edges are plain lines without arrowheads. Three of the four required relationships I list are not drawn."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture and no measured contrast were handed to me. Recorded keyboard checks all pass; every page has one h1 then h2s in order, a main landmark and a labelled 'Site pages' nav; the figure's svg has role=img and an aria-label and its text equivalent names every label. Not observed: pages/site.css declares body text #a9a9a9 on #d9d9d9 and links #9fb3c8, far below AA; shell.css is linked after it with equal-specificity body and a rules (#1b1b1b on #ffffff), so the cascade should override them, but what the reader actually sees was not captured."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses the response's encoding when one is set, otherwise the apparent_encoding guess, then decodes with errors replaced into a str",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "how the Content-Type header yields an encoding: a charset parameter, else ISO-8859-1 for a text type, else utf-8 for application/json, else None, and the Unknown hop from there to Response.encoding",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the streaming branch: with no encoding set, iter_content(decode_unicode=True) yields undecoded bytes while r.text guesses",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the lifecycle of Response.content: unread, read once and stored, later reads returning the stored bytes, and a RuntimeError when streaming consumed the body first",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 5, anchor 4: each required relationship has one figure that shows it at a glance; anchor 0: a required relationship has no figure.",
+      "evidence": "The figure's first decision is 'encoding set?' with no shape showing where an encoding comes from. Step 2's branches (charset parameter, 'text' gives ISO-8859-1, 'application/json' gives utf-8, no Content-Type gives None) and its Unknown are prose only.",
+      "consequence": "A reader looking at the journey's one figure cannot see why a text/html response without a charset is decoded as ISO-8859-1 and never guessed, which is the outcome most readers came to understand. They have to put together three prose paragraphs and an Unknown to work it out.",
+      "change": "The journey shows the header-to-encoding branches drawn ahead of 'encoding set?', or in a second figure beside step 2: charset, text type, application/json and no header, each ending at its encoding or None. The hop from that result to Response.encoding is visibly marked Unknown, and the text equivalent names every new label in order.",
+      "check": "pages/journey.html has a figure whose SVG text labels include 'charset', 'ISO-8859-1' and an Unknown mark, whose text equivalent names them all, and whose shapes carry data-pex-ref to src/requests/utils.py lines 576 to 591."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#step-4",
+      "criterion": "Profile dimension 2, anchor 4: each step says what happens, why, and what it hands to the next, and limits are stated where a reader meets them.",
+      "evidence": "Step 4 ends with the inference 'Because errors are replaced, a wrong guess never raises: it shows up as wrong characters in r.text.' No page says the reader can set r.encoding before reading r.text to choose the branch, though the cited docstring (src/requests/models.py lines 1061 to 1064) and quickstart lines 99 to 102 both say so.",
+      "consequence": "A reader who gets garbled text learns why it happened but not what they can change. They have to open the source or the quickstart to learn that assigning r.encoding moves them onto the 'yes' branch.",
+      "change": "Next to the wrong-guess inference, step 4 states, with a reference, that setting Response.encoding before reading r.text makes Response.text use that encoding and skip the guess.",
+      "check": "pages/journey.html#step-4 holds a block stating that r.encoding can be set before r.text is read, with a data-pex-ref into docs/user/quickstart.rst or src/requests/models.py lines 1061 to 1064."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 4, anchor 4: a reader moves from a statement to what it points to without hunting, and the way there is one step.",
+      "evidence": "The figure's gap statement reads 'and streaming with iter_content, which the notes page covers.' It has no link. The streaming branch is only reached through the 'Next' link after step 4 or the site nav's 'Branches and limits'.",
+      "consequence": "A reader who wants to know what changes on the streaming branch, at the point where the figure says it is left out, has to find the notes page in the nav and then find the right section.",
+      "change": "The gap statement's mention of streaming links directly to the streaming section of the notes page, and the empty-body case links to its statement in step 4.",
+      "check": "The data-pex-gap element in pages/journey.html#figure-decode contains a link to notes.html#streaming, and the link check records it as reaching that element."
+    }
+  ],
+  "question": null
+}

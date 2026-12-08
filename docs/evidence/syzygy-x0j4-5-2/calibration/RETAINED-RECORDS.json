@@ -1,0 +1,145 @@
+{
+  "format": "syzygy-x0j4.5.2/retained-records/1",
+  "note": "The calibration run records and pairwise results, retained from the session scratch directory and screened under the declared policy before retention. A file the policy withholds is retained as its digest only.",
+  "policy": {
+    "file": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+    "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "files": [
+    {
+      "file": "calibration/runs/claude-haiku-5-5/A1-pilot/run-record.json",
+      "sha256": "443e1c1febdc64e55012e83d595d4a0078f808c678e4e45386d27c73b7f87296",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-haiku-5-5/D2-pilot/run-record.json",
+      "sha256": "fea256c6c8a58b530b47932da9b5064e2e774e25bc5b4d170f254ff93873cc26",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/A1-pilot/run-record.json",
+      "sha256": "0ecbcd6226b26bb00c0ed50fd6fc3084cf2b9ecc19c702ab6e9e0c1dc4aad6ea",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/A1-r1/run-record.json",
+      "sha256": "b6a6d6d17e03bc7b44fbf65f89ad5b771ebb4af8eb9979d7669f8e0ede0b6e92",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/A1-r2/run-record.json",
+      "sha256": "59a10726d5445f5f5dfed71b2b51940ddb7cbb5721f14e5ceef2193ef638ec25",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/A2-r1/run-record.json",
+      "sha256": "f0d74d74611003b42a4cf5e77ab73a9ca5c3f7dee471547b2eddef92023036b9",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/A2-r2/run-record.json",
+      "sha256": "ffffc0374d656be9b44648d71d3df6adfa5764be6b06df80db8ed074fdf073fd",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D1-r1/run-record.json",
+      "sha256": "cb494fa166413d4aac3744420cf1bc3780e532420a165b00256d3577094aa721",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D1-r2/run-record.json",
+      "sha256": "6fa1e2cdc2fb442703ffefb58a4f854a30bd809794ded335f2644ea2430c0a0f",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D2-r1/run-record.json",
+      "sha256": "7516784587c8fab9596372575f568b7dbc91164fbbece235a7152c352ec70378",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D2-r2/run-record.json",
+      "sha256": "58349b205f97f21ee7e65856a982dc331d43d64a46224327dc58f339af51cefa",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D3-r1/run-record.json",
+      "sha256": "c8989c14dea24a3ab87a78782c3fd0de6f4cd1529b4e9e94b7e6da48d229e381",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D3-r2/run-record.json",
+      "sha256": "516543e603a13a440bc9c48e8710452e766183c90a823713cfc8e00e2475a644",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D4-r1/run-record.json",
+      "sha256": "5d82bd2e8022b3857dc82aa9aa7caa0b138a58d78f94407b2067d1fad0f886dd",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D4-r2/run-record.json",
+      "sha256": "fdf859c259a9f51c8bf624dbc773fb5a23a23b462030c147289a68510877c884",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D5-r1/run-record.json",
+      "sha256": "20139726113b3e82f7a09942be09a69a8cdcbffcc28af3ca5a8d09a1c49c44c2",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/D5-r2/run-record.json",
+      "sha256": "0e4513ae93e6a7d8da525b64229ab963198555219fc5162442718c6d818fcfb4",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/U1-r1/run-record.json",
+      "sha256": "317dfec69ec47bde677e9146071eaf03bfb404e99ac55a114c9ae68984146743",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/U1-r2/run-record.json",
+      "sha256": "ff2b049a6c41fa54b778b5be935c869c3612aac9614b26351696c90c996ac280",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/U2-r1/run-record.json",
+      "sha256": "2a853993f980dafaae71b81ee876f7f4e023f91a2aea1e4c472f1c8dd82cc4ba",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/runs/claude-sonnet-5-5/U2-r2/run-record.json",
+      "sha256": "82a09cbda3c6e022ab82fd8d2e1d986aa1274967058beca6641079150bc23783",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D1/run-record.json",
+      "sha256": "c1426af94af0250d4da68e268995e6300049e59c00bdd414d3787b23b3d252fe",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D1.json",
+      "sha256": "0e44f92ef64b6fd9b6ec0bff27437b430b2c1e559ee317fc55ca59450d448f71",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D2/run-record.json",
+      "sha256": "3b06c45d07938a0303b5d1fc69592ab17a5aac2de4a7f5c07bb74060798737c1",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D2.json",
+      "sha256": "5061f37fcb9a92856cd1829c3d3f416b13da4360ba314cbeeb5b3b89e43755b2",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D3/run-record.json",
+      "sha256": "681815188e28828dc1c281eb315470aecee0fa7e8f6144c8ad473932bce7f8c0",
+      "retained": "verbatim"
+    },
+    {
+      "file": "calibration/pairwise/A1-D3.json",
+      "sha256": "d10d446c7939f7c83da606d75e5d65c64fd3a061c051c6aa7052a5a7af401f0c",
+      "retained": "verbatim"
+    }
+  ]
+}

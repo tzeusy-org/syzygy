@@ -1,0 +1,83 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the opening as rendered at a desktop and a narrow viewport, and no capture was made (captures.json: no headless browser). From the text and markup alone: pages/index.html#opening gives purpose from __init__.py line 10 and the quickstart. It also has a marked inference about the audience (callers who read r.text), names four parts and offers one next link. In the markup, the shell's disclosure link, contents link and an authorship paragraph with a 64-character recipe hash come before the h1. Whether that pushes the purpose below the first screen cannot be judged without a capture."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from input to outcome in four steps: Response.content bytes, then header encoding, then the guess only when encoding is None, then decoding with errors replaced. Each step says what happens and what it hands on, and conditions sit inside their statements. Branches (streaming, JSON) and one Unknown (which detection library is installed) are on pages/notes.html. I answered all five reader tasks from the pages. It is short of 4 because the hand-off from step 2 to step 3 rests on one statement whose reference to src/requests/adapters.py does not resolve. Step 2 also never says what its header cascade means downstream: a text/* response with no charset gets ISO-8859-1, so the step-3 guess never runs for it. A reader has to work that out alone."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the rendered pages at one viewport, and no capture was made. From markup alone: the headings outline the argument (journey h1 'From bytes to text, in four steps', then h2 Step 1 to Step 4; notes h1 then 'Streaming with iter_content', 'JSON', 'Not known'). Each page opens with its point, and conditions sit inside their statements. I read pages/journey.html and pages/notes.html in full, but rendered hierarchy and density were not observed."
+    },
+    "navigation and evidence access": {
+      "score": 2,
+      "why": "Each statement on pages/index.html, journey.html and notes.html carries its evidence link at the claim. I followed evidence.html#pex-ref-24 and #pex-ref-33: both show the path, the pinned commit 76dfda3d… and the cited lines. The recorded link checks all pass. Steps have 'Next' links. But the way back is 'cited by journey.html', which opens the top of the page, not the claim, so the reader loses their place. evidence.html has no link to the contents page. The 'Site pages' nav does not mark the current page, and steps have no previous link. A quoted statement shows two adjacent identical evidence links (pex-ref-1/2, 3/4, 18/19)."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed to me (captures.json: no headless browser found), so per coach.md this is not scored from markup. I read the markup, caption and text equivalent of the one figure, pages/journey.html#figure-decode, for coverage only. Its 7 labels match the text equivalent, and the caption says what to notice. The edges have no arrowheads, and the source of Response.encoding (the headers) is not drawn."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for captures at a desktop and a narrow viewport, and none were made, so contrast and reflow were not observed. What I did see: the keyboard check passes for every route stop. Pages have lang=\"en\", one h1 and ordered h2s, a main landmark and a labelled 'Site pages' nav. The SVG has role=img with an aria-label, and the figure has an ordered-list text equivalent. shell.css sets a visible :focus-visible outline on links."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "where Response.encoding comes from: the Content-Type header gives its charset, else ISO-8859-1 for text types, utf-8 for application/json, or None with no header, and that value decides which branch of Response.text is taken",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "streaming with iter_content(decode_unicode=True) diverges from r.text: with no encoding set it returns undecoded bytes and makes no guess",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile dimension 2, anchor 4: each step says what it hands to the next. Conventions, Kinds of statement: a statement the admitted source cannot support is written as Unknown with its reason.",
+      "evidence": "The one statement linking step 2 to step 3, 'When the transport adapter builds a Response, it sets Response.encoding from the headers with get_encoding_from_headers', cites src/requests/adapters.py#L385 and carries 'Check failed: … (excluded-content)'. No admitted file sets Response.encoding from the headers. The only admitted support is the quickstart's declaration (docs/user/quickstart.rst lines 99 to 100: 'Requests makes educated guesses about the encoding of the response based on the HTTP headers').",
+      "consequence": "A reader cannot check how the header cascade in step 2 reaches Response.encoding, which step 3 depends on. The journey's middle link rests on a claim the site cannot show.",
+      "change": "Step 2 states the hand-off from what the admitted source supports: the quickstart's declaration as a declares statement. It states that the implementation which sets Response.encoding from the headers is Unknown, with the reason that adapters.py was not admitted. The step ends by saying what step 3 receives.",
+      "check": "pages/journey.html#step-2 holds no failed-check mark. The hand-off is a declares block citing docs/user/quickstart.rst#L99-L100 plus a data-pex-kind=\"unknown\" block with a data-pex-reason naming the missing file."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 5, anchor 4: each required relationship has one figure that shows it at a glance. Coach recipe, Required relationships: a branch is understood better from a figure than from prose.",
+      "evidence": "The figure starts at 'Response.content (bytes)' and the decision 'encoding set?'. Nothing in it shows where the encoding comes from. The four-way header cascade in step 2 (charset; text gives ISO-8859-1; application/json gives utf-8; no Content-Type gives None) is prose only, in four separate paragraphs.",
+      "consequence": "A reader cannot see that a text/* response with no charset takes the 'yes' branch with ISO-8859-1 and never reaches the guess. Which branch a real response takes is the question the opening says the site answers.",
+      "change": "The journey's figure, or a second figure beside step 2, draws the header cascade with its four outcomes feeding the 'encoding set?' decision. The edges show direction, and the text equivalent tells the same order and outcomes.",
+      "check": "A figure on pages/journey.html has SVG text labels for charset, ISO-8859-1, application/json and None. Its text equivalent names each of them and says which one leads to the guess, and the text-equivalent check passes."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/index.html#opening",
+      "criterion": "Profile dimension 1, anchor 4: one obvious next step into the journey. Dimension 4, anchor 4: every page shows where it sits and what follows.",
+      "evidence": "The opening's only next step, 'Start the journey: from bytes to text, in four steps', links to journey.html#step-1. On pages/journey.html, step-1 comes after the journey's introduction and its only figure (#figure-decode), so following the link opens below the overview.",
+      "consequence": "A reader following the main route lands on Step 1 without the figure or the sentence saying the journey has one choice in it. They miss the overview unless they scroll back up.",
+      "change": "The opening's next step lands at the start of the journey, its heading and introduction, with the figure in view before Step 1.",
+      "check": "The next link on pages/index.html#opening points to journey.html#journey (or #pex-journey-1), not #step-1."
+    }
+  ],
+  "question": null
+}

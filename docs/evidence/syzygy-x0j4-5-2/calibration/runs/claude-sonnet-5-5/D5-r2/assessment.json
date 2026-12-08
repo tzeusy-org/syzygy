@@ -1,0 +1,89 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/notes.html",
+      "evidence.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the opening as rendered at a desktop and a narrow viewport, first screen included, and no layout capture was made (no headless browser). From the markup alone: pages/index.html#opening states the purpose in the subject's own words (quoted from src/requests/__init__.py line 10 and quickstart lines 96-97), names the audience as a marked inference, lists the four parts (content, encoding, apparent_encoding, text) and ends with one next step, 'Start the journey'. Reader task 1 can be answered from the markup. Whether this fits on the first screen is not known. Above it sit the shell's disclosure nav, contents link and a long authorship paragraph with a 64-character recipe hash, so it may not."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I read pages/journey.html and pages/notes.html in full and tried all five reader tasks. Each step says what happens and usually why, for example step 3's 'The guess is kept in a local variable: Response.encoding itself stays None' and step 4's inference that replaced errors mean a wrong guess shows up as wrong characters, not an exception. Conditions sit in their statements. Unknowns appear where a reader meets them (step 2; notes#unknowns), and branches (streaming, JSON) are on the notes page. The score leans toward 3 rather than 4 because the hand-off from step 2 to step 3 is broken. Step 2 explains what get_encoding_from_headers returns, then ends in an Unknown about where Response.encoding is set. It never says how that relates to step 3's 'encoding set?' test. So the practical consequence goes unstated: a text/* response with no charset would get ISO-8859-1 and no guess, if the headers do set the encoding. Two smaller gaps: step 1 omits the case where content becomes None (status_code 0 or no raw, models.py lines 1043-1044), and the figure's gap statement does not mention the LookupError retry that step 4 describes."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the rendered pages at one viewport, and no layout capture was made. From markup: each page opens with an h1 that states its point. The h2s read as an outline: 'Step 1. The body is read once, as bytes' through 'Step 4. The bytes are decoded', then 'Streaming with iter_content', 'JSON', 'Not known'. Qualifications sit inside their statements. Prose density may be high, though. Each sentence starts with a kind label and ends with one or two bracketed evidence routes, and the two quotations on pages/index.html each carry two identical routes (pex-ref-1/pex-ref-2, pex-ref-3/pex-ref-4). I could not judge this without a rendering."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "I followed one reference from each page and back: pages/index.html to evidence.html#pex-ref-5, pages/journey.html to #pex-ref-23, pages/notes.html to #pex-ref-32. I also read the navigation on all three authored pages. The checks recorded all links and references as passing. Each reference sits at its claim, the evidence entry shows the path, the pinned commit and the cited lines, and evidence links ('[evidence: ...]') are worded unlike internal links. The score leans from 4 toward 2 for three reasons. First, the way back loses the reader's place: every 'cited by' link on evidence.html goes to the page top ('pages/journey.html'), not to the citing block. Second, the step chain has a hole: steps 1, 3 and 4 end with 'Next:' links, but step 2 has none. Third, the shared 'Site pages' nav does not mark the current page in the markup (no aria-current or equivalent), so 'where am I' rests on the h1 alone."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed to me (captures.json: no headless browser found), so this is not scored from the markup. Read for coverage only: pages/journey.html#figure-decode has 7 SVG text labels, a caption that says what to notice, and a text equivalent that names every label and the yes/no branch. Its rects carry references to models.py lines 1034-1089."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for captures at a desktop and a narrow viewport, and none was made, so contrast, reflow and visible focus as rendered were not observed. From records and markup: the keyboard check passed for every stop on the primary reading route. shell.css gives a:focus-visible a 3px outline. Each page has nav, header and main landmarks with h1 then h2 in order. The figure's svg has role='img' and an aria-label, and its text equivalent is an ordered list. Its yes/no meaning is carried by text labels, not colour alone."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "how the Content-Type header (charset parameter, ISO-8859-1 default for text types, utf-8 for JSON, None when absent) feeds the encoding that Response.text tests",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the streaming branch: iter_content(decode_unicode=True) decodes incrementally when an encoding is set and hands back undecoded bytes, making no guess, when it is None",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile, explanation and useful depth, anchor 4: 'Each step says what happens, why, and what it hands to the next'. Navigation anchor 4: 'Every page shows where it sits and what follows'.",
+      "evidence": "Step 2 ends with the Unknown block 'Where Response.encoding is first set from the headers is Unknown: ...' and has no 'Next:' paragraph, unlike steps 1, 3 and 4. Nothing in step 2 or step 3 says how get_encoding_from_headers' result relates to the 'encoding set?' test in step 3.",
+      "consequence": "A reader following the journey reaches a dead end at step 2. They cannot tell whether the header-derived value (for example ISO-8859-1 for a text type with no charset) is what makes step 3 skip the guess, so they cannot predict r.text for a common response.",
+      "change": "Step 2 closes by stating what it hands to step 3: the header-derived encoding is the value Response.encoding is expected to hold, marked as an inference with its reference, or as Unknown with its reason. Step 2 also ends with a 'Next: step 3' link, like the other steps.",
+      "check": "pages/journey.html#step-2 contains a link to #step-3. Step 2 also contains a block that names Response.encoding and says how the step 2 result relates to step 3's test, marked inference with a reference or unknown with a reason."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Coach recipe, 'Required relationships': a dependency a newcomer understands better from a figure is drawn. Profile, visual explanation anchor 4: 'Each required relationship has one figure that shows it at a glance'.",
+      "evidence": "The figure starts at 'Response.content (bytes)' and tests 'encoding set?'. No shape shows where the encoding comes from: the Content-Type charset, the ISO-8859-1 default for text types, utf-8 for application/json, None with no header. Its gap statement names only the empty body and streaming.",
+      "consequence": "The figure cannot show why one response gets a guessed encoding and another gets ISO-8859-1. That is the branch a reader most often needs in order to explain garbled r.text.",
+      "change": "A figure on the journey draws the header outcomes (charset given, text type with no charset, JSON with no charset, no Content-Type) leading into the 'encoding set?' test. The unestablished link from headers to Response.encoding is shown as a gap the figure states.",
+      "check": "A figure on pages/journey.html has SVG text labels naming Content-Type or charset and ISO-8859-1. Its text equivalent names them, and its gap statement or figure marks where Response.encoding's assignment is Unknown."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "pages/index.html#opening",
+      "criterion": "Profile, navigation and evidence access, anchor 4: links are told apart at a glance and a reference sits at its claim without hunting. Information structure, anchor 4: density fits a studying reader.",
+      "evidence": "The first two statements of the opening each carry data-pex-ref twice, once on the <q> and once on the <p>, with the same path and lines. Each therefore shows two identical routes back to back: '[evidence: src/requests/__init__.py, line 10]' twice (pex-ref-2 and pex-ref-1), and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice (pex-ref-4 and pex-ref-3).",
+      "consequence": "On the first screen a newcomer meets duplicated evidence links with nothing to tell them apart. They have to wonder whether these are two different sources, which slows reading of the purpose statement.",
+      "change": "Each quoted statement in the opening shows a single evidence route for its single source. The quotation keeps its reference, so the block still counts as referenced.",
+      "check": "evidence.html lists each of src/requests/__init__.py line 10 and docs/user/quickstart.rst lines 96 to 97 once for index.html, and pages/index.html#opening shows one '[evidence: ...]' route per quoted statement."
+    }
+  ],
+  "question": "Does the pinned commit hold a file outside the admitted source (for example src/requests/adapters.py) that assigns Response.encoding from get_encoding_from_headers? And was it excluded from the admitted source rather than withheld by screening? The contents page says 'Nothing was withheld by screening', while journey step 2's Unknown gives the reason 'the code that builds a response from the transport was withheld from this run'."
+}

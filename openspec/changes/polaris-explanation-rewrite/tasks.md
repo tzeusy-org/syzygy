@@ -213,13 +213,16 @@ destination but the declared provider (CC-SEC-2).
 - [x] 2.7 The coach's packet: pages as text, at most three captures, the
   check results and the earlier relationship lists; and the escalation
   session with its one question and one answer (PEX-REQ-050).
-- [ ] 2.4 A calibration set of candidates with known defects, and a
+- [x] 2.4 A calibration set of candidates with known defects, and a
   record of what one coach finds on it. This settles part of U-5; it is
   not a requirement.
-- [ ] 2.5 Try design profile version 1
+- [x] 2.5 Try design profile version 1
   (`docs/polaris-explanation/DESIGN-PROFILE.md`) on the calibration set
   and record where its anchors failed to separate candidates (U-4). A
   changed anchor is a new profile version.
+  Tried; anchors did not separate (D1, D2, D5); v2 follows in
+  syzygy-x0j4.5.2 part 3
+  (`docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per
