@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evidence routes</title>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<nav data-pex-shell="disclosure" data-pex-disclosure="No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."><a href="disclosure.html">About this run: providers and disclosure</a></nav>
+<p data-pex-shell="authorship">This account was composed by a model session: recipe <code>e1a18ea988fae2d022808acbf674a65b916c14c2e82a693507d004b85c2ea329</code>, provider <span data-pex-unknown="">Unknown: the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it</span>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<main data-pex-shell="evidence">
+<h1>Evidence routes</h1>
+<p>Each entry names a path of the subject at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>
+<ol>
+<li id="pex-ref-1"><code>src/requests/sessions.py, lines 200 to 219</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p data-pex-shell="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (excluded-content: src/requests/sessions.py was excluded from the admitted source).</p><p data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</p></li>
+<li id="pex-ref-2"><code>src/requests/models.py, lines 877 to 881</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def is_redirect(self) -&gt; bool:
+        &quot;&quot;&quot;True if this Response is a well-formed HTTP redirect that could have
+        been processed automatically (by :meth:`Session.resolve_redirects`).
+        &quot;&quot;&quot;
+        return &quot;location&quot; in self.headers and self.status_code in REDIRECT_STATI</pre></li>
+<li id="pex-ref-3"><code>src/requests/models.py, lines 95 to 101</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">REDIRECT_STATI: Final[tuple[int, ...]] = (  # type: ignore[assignment]
+    codes.moved,  # 301
+    codes.found,  # 302
+    codes.other,  # 303
+    codes.temporary_redirect,  # 307
+    codes.permanent_redirect,  # 308
+)</pre></li>
+<li id="pex-ref-4"><code>src/requests/sessions.py, lines 216 to 219</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p data-pex-shell="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (excluded-content: src/requests/sessions.py was excluded from the admitted source).</p></li>
+<li id="pex-ref-5"><code>src/requests/sessions.py, line 218</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p data-pex-shell="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (excluded-content: src/requests/sessions.py was excluded from the admitted source).</p></li>
+<li id="pex-ref-6"><code>src/requests/models.py, line 103</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">DEFAULT_REDIRECT_LIMIT: int = 30</pre></li>
+<li id="pex-ref-7"><code>src/requests/sessions.py, lines 379 to 390</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p data-pex-shell="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (excluded-content: src/requests/sessions.py was excluded from the admitted source).</p></li>
+<li id="pex-ref-8"><code>src/requests/sessions.py, lines 384 to 385</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html">index.html</a>
+<p data-pex-shell="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (excluded-content: src/requests/sessions.py was excluded from the admitted source).</p></li>
+</ol>
+</main>
+</body>
+</html>

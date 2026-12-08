@@ -87,8 +87,8 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   project-wide Butlers model with its `/polaris` surface, and every decision
   record, evidence record and retained review, which still name the old
   paths.
-- **Next:** [Observed] the rewrite has an adopted specification and no
-  implementation:
+- **Next:** [Observed] the rewrite has an adopted specification and its
+  first milestone built:
   [`polaris-explanation` 0.2.0](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
   (agent adoption A-444; 24 requirements and 39 scenarios under a stated
   ceiling of 24 and 40; its
@@ -97,8 +97,16 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   [owner direction](.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md),
   the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
-  Work is tracked under the bead epic `syzygy-x0j4`. No Polaris generator
-  runs from this tree today.
+  Work is tracked under the bead epic `syzygy-x0j4`. As of 2026-12-08,
+  milestone 1 of
+  [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) is
+  built and decided item by item: the `explain` command publishes a site
+  for one mechanism, and one real author run on psf/requests ran end to end
+  and stopped "recipe defect", for want of a coach
+  ([record](docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json)).
+  Coach assessment and the repair loop, the epic `syzygy-x0j4.4`'s
+  milestones 2 and 3, are still open, so no run yet keeps a candidate. The
+  Polaris v1 generator does not run from this tree.
 
 The mechanics are one row of
 [`AGENT-ADOPTIONS.md`](.syzygy/governance/decisions/AGENT-ADOPTIONS.md)

@@ -1,0 +1,4 @@
+syzygy explain: stopped: recipe defect
+candidate 79c8de38d7b4679476f17d91bed7bbef15b628b908e10cde78e008e55c548582 was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment
+run record: /tmp/claude-999/s/090315979224/scratchpad/m1f/real-run/out/run-record.json
+60b3938d5bc71820791ca82380864a50eb4c7e4fd861b35766072837ea6fe624

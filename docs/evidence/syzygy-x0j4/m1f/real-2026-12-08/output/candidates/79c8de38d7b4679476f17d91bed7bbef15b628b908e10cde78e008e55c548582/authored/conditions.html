@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: failures, defaults and surprises</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <h1 data-pex-framing="">Failures, defaults and surprises</h1>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: Request to PreparedRequest</a></li>
+      <li><a href="body.html">How the body is chosen</a></li>
+      <li><a href="conditions.html">Failures, defaults and surprises</a></li>
+      <li><a href="sources.html">Sources</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+
+<p class="lede" data-pex-framing="">This page lists what changes on the journey under named conditions: what raises an error, what is filled in when the caller says nothing, and what the admitted source does not show.</p>
+
+<section aria-labelledby="failures-title" data-pex-framing="">
+  <h2 id="failures" data-pex-framing="">When preparation fails</h2>
+  <p data-pex-kind="inference" data-pex-ref="src/requests/models.py#L439-L451">Every failure below is raised while <code>prepare()</code> runs, before anything is sent. Nothing is half-sent, and the caller sees the error at the line that called <code>prepare()</code> or <code>requests.get</code>.</p>
+
+  <table data-pex-framing="">
+    <caption id="failures-title" data-pex-framing="">Errors raised during preparation</caption>
+    <thead>
+      <tr data-pex-framing=""><th scope="col">Condition</th><th scope="col">Error</th><th scope="col">Step</th><th scope="col">Where</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L510-L513">
+        <td>urllib3 cannot parse the URL</td><td><code>InvalidURL</code></td><td>2, URL</td><td><code>models.py</code> 510 to 513</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L515-L519">
+        <td>The URL has no scheme, as in <code>example.com/path</code></td><td><code>MissingSchema</code>, suggesting <code>https://</code></td><td>2, URL</td><td><code>models.py</code> 515 to 519</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L521-L522">
+        <td>The URL has no host, as in <code>http://</code></td><td><code>InvalidURL</code></td><td>2, URL</td><td><code>models.py</code> 521 to 522</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L528-L534">
+        <td>A non-ASCII host that IDNA cannot encode, or an ASCII host starting with <code>*</code> or <code>.</code></td><td><code>InvalidURL</code></td><td>2, URL</td><td><code>models.py</code> 528 to 534</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L1098-L1119">
+        <td>A header name or value with a leading space, a line break, or a type other than <code>str</code> or <code>bytes</code></td><td><code>InvalidHeader</code></td><td>3, headers</td><td><code>utils.py</code> 1098 to 1119</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L593-L596">
+        <td><code>json=</code> holds something the JSON encoder refuses, including NaN or infinity</td><td><code>InvalidJSONError</code></td><td>5, body</td><td><code>models.py</code> 593 to 596</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L622-L625">
+        <td>A streamed <code>data=</code> together with <code>files=</code></td><td><code>NotImplementedError</code></td><td>5, body</td><td><code>models.py</code> 622 to 625</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L196-L197">
+        <td><code>files=</code> together with a string <code>data=</code></td><td><code>ValueError</code></td><td>5, body</td><td><code>models.py</code> 196 to 197</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L262-L263">
+        <td>A hook registered for an event other than <code>response</code></td><td><code>ValueError</code></td><td>0 or 7, hooks</td><td><code>models.py</code> 262 to 263</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L624">The streamed-body error carries the message <code data-pex-ref="src/requests/models.py#L624" data-pex-quote="">"Streamed bodies and files are mutually exclusive."</code></p>
+
+  <figure data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20-L122">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 230" role="img" aria-label="Class tree of the errors raised during preparation">
+      <g font-family="sans-serif" font-size="14">
+        <rect x="120" y="10" width="160" height="36" rx="6" fill="#ffffff" stroke="#1f2328"/>
+        <text x="200" y="33" text-anchor="middle">IOError</text>
+        <rect x="460" y="10" width="160" height="36" rx="6" fill="#ffffff" stroke="#1f2328"/>
+        <text x="540" y="33" text-anchor="middle">ValueError</text>
+
+        <rect x="120" y="86" width="160" height="36" rx="6" fill="#e8f0fa" stroke="#1d4f91" stroke-width="2" data-pex-ref="src/requests/exceptions.py#L20"/>
+        <text x="200" y="109" text-anchor="middle">RequestException</text>
+        <line x1="200" y1="86" x2="200" y2="46" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="10" y="176" width="150" height="36" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/exceptions.py#L38"/>
+        <text x="85" y="199" text-anchor="middle">InvalidJSONError</text>
+        <rect x="190" y="176" width="150" height="36" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/exceptions.py#L110"/>
+        <text x="265" y="199" text-anchor="middle">MissingSchema</text>
+        <rect x="370" y="176" width="150" height="36" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/exceptions.py#L118"/>
+        <text x="445" y="199" text-anchor="middle">InvalidURL</text>
+        <rect x="550" y="176" width="150" height="36" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/exceptions.py#L122"/>
+        <text x="625" y="199" text-anchor="middle">InvalidHeader</text>
+
+        <line x1="85" y1="176" x2="180" y2="122" stroke="#1f2328" stroke-width="2"/>
+        <line x1="265" y1="176" x2="210" y2="122" stroke="#1f2328" stroke-width="2"/>
+        <line x1="445" y1="176" x2="240" y2="122" stroke="#1f2328" stroke-width="2"/>
+        <line x1="625" y1="176" x2="270" y2="122" stroke="#1f2328" stroke-width="2"/>
+
+        <line x1="265" y1="176" x2="500" y2="46" stroke="#8a6d1d" stroke-width="2" stroke-dasharray="6 4"/>
+        <line x1="445" y1="176" x2="540" y2="46" stroke="#8a6d1d" stroke-width="2" stroke-dasharray="6 4"/>
+        <line x1="625" y1="176" x2="580" y2="46" stroke="#8a6d1d" stroke-width="2" stroke-dasharray="6 4"/>
+      </g>
+    </svg>
+    <figcaption data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20-L122">Three of the four preparation errors are both a RequestException and a ValueError.</figcaption>
+    <div class="equivalent" data-pex-text-equivalent="" data-pex-framing="">
+      <ul data-pex-framing="">
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20">RequestException derives from IOError.</li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L38">InvalidJSONError derives from RequestException only.</li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L110-L122">MissingSchema, InvalidURL and InvalidHeader each derive from both RequestException and ValueError (the dashed lines).</li>
+        <li data-pex-kind="inference" data-pex-ref="src/requests/exceptions.py#L110-L122">So <code>except ValueError</code> catches a missing scheme, a bad URL and a bad header, and <code>except RequestException</code> catches all four.</li>
+      </ul>
+    </div>
+  </figure>
+</section>
+
+<section aria-labelledby="defaults" data-pex-framing="">
+  <h2 id="defaults" data-pex-framing="">Defaults: what is filled in when the caller says nothing</h2>
+  <table data-pex-framing="">
+    <caption data-pex-framing="">Defaults applied on the journey</caption>
+    <thead>
+      <tr data-pex-framing=""><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where it is set</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L336-L341">
+        <td><code>data</code>, <code>files</code>, <code>headers</code>, <code>params</code>, <code>hooks</code> of a <code>Request</code></td><td>Empty list or empty dict</td><td><code>models.py</code> 336 to 341</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/hooks.py#L22-L26">
+        <td>Hook table</td><td><code>{"response": []}</code></td><td><code>hooks.py</code> 22 to 26</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L469-L471">
+        <td>Method spelling</td><td>Upper-cased</td><td><code>models.py</code> 469 to 471</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L545-L546">
+        <td>URL path</td><td><code>/</code> when empty</td><td><code>models.py</code> 545 to 546</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L678-L680">
+        <td>Auth</td><td>User name and password from the URL, if it has them</td><td><code>models.py</code> 678 to 680</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/cookies.py#L500-L514">
+        <td>Domain and path of a cookie given as a dict</td><td>Domain <code>""</code>, path <code>/</code>: sent everywhere</td><td><code>cookies.py</code> 500 to 514</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L662-L668">
+        <td><code>Content-Length</code> with no body</td><td><code>0</code>, except for <code>GET</code> and <code>HEAD</code></td><td><code>models.py</code> 662 to 668</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L648-L650">
+        <td><code>Content-Type</code></td><td>Chosen from the body, unless the caller set one</td><td><code>models.py</code> 648 to 650</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/compat.py#L66-L73">
+        <td>JSON encoder</td><td><code>simplejson</code> if installed, else the standard <code>json</code></td><td><code>compat.py</code> 66 to 73</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103">
+        <td>Redirect limit</td><td>30</td><td><code>models.py</code> 103</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L113">
+        <td><code>allow_redirects</code> for <code>requests.head</code></td><td><code>False</code></td><td><code>api.py</code> 113</td>
+      </tr>
+    </tbody>
+  </table>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L951-L962">A helper also defines default headers: a <code>python-requests</code> <code>User-Agent</code>, <code>Accept: */*</code>, <code>Connection: keep-alive</code> and an <code>Accept-Encoding</code>.
+    <span data-pex-gap="">Nothing on the journey adds them, so a bare <code>Request.prepare()</code> does not carry them; which caller does is not shown in the admitted source.</span></p>
+</section>
+
+<section aria-labelledby="surprises" data-pex-framing="">
+  <h2 id="surprises" data-pex-framing="">Surprises worth knowing</h2>
+  <ul data-pex-framing="">
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L505-L507">A URL whose scheme is not HTTP, such as <code>mailto:</code>, skips every URL check and keeps the caller's text exactly.</li>
+    <li data-pex-kind="inference" data-pex-ref="src/requests/models.py#L505">The check is only that the lower-cased URL starts with <code>http</code>, so any scheme beginning with those four letters is treated as HTTP and checked.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L170-L171">A parameter whose value is <code>None</code> is dropped from the query string rather than sent empty.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L568">Calling <code>prepare_headers</code> again throws away every header set before, including <code>Cookie</code>, <code>Content-Length</code> and <code>Content-Type</code>.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L712-L713">A <code>CookieJar</code> passed in is kept by reference, not copied.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L456-L465"><code>PreparedRequest.copy()</code> copies the headers and the cookie jar but shares the body and the hook table with the original.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L694">An auth object's result replaces the request's attributes wholesale, so an auth object can change the URL, method or body as well as the headers.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="unknowns" data-pex-framing="">
+  <h2 id="unknowns" data-pex-framing="">Redirects, timeouts and retries: what is and is not known</h2>
+  <p data-pex-framing="">These branches belong to sending a request, which happens after the journey ends. The admitted source shows only their edges.</p>
+
+  <h3 data-pex-framing="">Redirects</h3>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L95-L101">The status codes treated as redirects that can be followed automatically are 301, 302, 303, 307 and 308.</p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L876-L881">A response counts as a redirect only when it also has a <code>Location</code> header.</p>
+  <p data-pex-kind="declares" data-pex-ref="src/requests/api.py#L48">Redirects are followed by default for every method, except that <code>requests.head</code> turns this off.</p>
+  <p data-pex-kind="unknown">How a redirect is followed, which headers are dropped, and how the method changes on 301, 302 or 303 are not known: <span data-pex-reason="">the code that follows redirects is in <code>sessions.py</code>, which is not in the admitted source</span>.</p>
+
+  <h3 data-pex-framing="">Timeouts</h3>
+  <p data-pex-kind="declares" data-pex-ref="src/requests/api.py#L44-L46">A timeout is given per call, as one number or a (connect, read) pair.</p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L424-L436"><code>PreparedRequest.prepare</code> takes no timeout argument, so a timeout is not part of the prepared request.</p>
+  <p data-pex-kind="unknown">What timeout applies when the caller gives none is not known: <span data-pex-reason="">the code that sends the request and applies the timeout, in <code>sessions.py</code> and <code>adapters.py</code>, is not admitted</span>.</p>
+
+  <h3 data-pex-framing="">Retries</h3>
+  <p data-pex-kind="declares" data-pex-ref="src/requests/exceptions.py#L91-L95">The project says a connect timeout is safe to retry.</p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L439-L451">Nothing on the journey retries: each step runs once.</p>
+  <p data-pex-kind="unknown">Whether a failed send is retried by default is not known: <span data-pex-reason="">the only trace is the <code>RetryError</code> class, and the transport that would retry is not in the admitted source</span>.</p>
+</section>
+
+</main>
+<footer data-pex-framing="">
+  <p data-pex-framing="">Every file cited here is described on the <a href="sources.html#files">sources page</a>.</p>
+</footer>
+</body>
+</html>
