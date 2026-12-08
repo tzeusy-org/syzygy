@@ -59,6 +59,35 @@ describe('Trajectory dependency eligibility (POC-REQ-062)', () => {
     ({ issue_id, depends_on_issue_id, type, has_external, has_wisp, revision: null });
   const knownBlocker = { id: 'bu-z-blocker', page: 1 };
 
+  it('lists the ready items by priority, then oldest created, then id, and at most ten (syzygy-oj20.13)', () => {
+    const ready = (id: string, priority: number, created_at: string, status = 'open') => ({ ...item(id, status), priority, created_at });
+    const rows = [
+      ready('bu-r-late', 1, '2026-08-05T00:00:00Z'), ready('bu-r-low', 2, '2026-08-01T00:00:00Z'),
+      ready('bu-r-tie-b', 1, '2026-08-02T00:00:00Z'), ready('bu-r-tie-a', 1, '2026-08-02T00:00:00Z'),
+      ready('bu-r-zoneless', 1, '2026-08-01 00:00:00'), ready('bu-r-top', 0, '2026-08-09T00:00:00Z'),
+      ready('bu-r-working', 0, '2026-08-01T00:00:00Z', 'in_progress'), ready('bu-r-closed', 0, '2026-08-01T00:00:00Z', 'closed'),
+      ready('bu-r-held', 0, '2026-08-01T00:00:00Z'), ready('bu-z-blocker', 3, '2026-08-01T00:00:00Z'),
+    ];
+    const edges = [witness, edge('bu-r-held', 'bu-z-blocker')];
+    const model = buildFixtureModel(cleanups, { workItemRows: rows, runDependencyQuery: () => JSON.stringify(edges) });
+    const html = renderTrajectoryPage(model);
+    // A blocked, claimed or closed item is not ready; an unreadable created instant ranks last in its priority.
+    expect([...html.matchAll(/<li data-ready-id="([^"]+)"/g)].map((match) => match[1]))
+      .toEqual(['bu-r-top', 'bu-r-tie-a', 'bu-r-tie-b', 'bu-r-late', 'bu-r-zoneless', 'bu-r-low', 'bu-z-blocker']);
+    expect(html).toContain('<p data-ready-order="priority-created-id">Ready items in order, the first 7 of 7: by tracker priority (lowest number first), then oldest created, then id.');
+    expect(html).toContain("The tracker's assignee is not read, so an item listed here may already be assigned to someone. An order, not a recommendation.");
+    expect(html).toMatch(/<li data-ready-id="bu-r-top"><span class="wi-ref" data-title-of="bu-r-top"><a href="\/trajectory\?page=1#workitem-bu-r-top"><code>bu-r-top<\/code><\/a> [^]*?<\/span> · priority 0 · created <time datetime="2026-08-09T00:00:00Z">2026-08-09T00:00:00Z<\/time><\/li>/);
+
+    const many = Array.from({ length: 12 }, (_, index) => ready(`bu-m-${String(index).padStart(2, '0')}`, 1, '2026-08-01T00:00:00Z'));
+    const capped = renderTrajectoryPage(buildFixtureModel(cleanups, { workItemRows: many, runDependencyQuery: () => JSON.stringify([witness]) }));
+    expect([...capped.matchAll(/<li data-ready-id="/g)]).toHaveLength(10);
+    expect(capped).toContain('Ready items in order, the first 10 of 12:');
+
+    // Nothing ready: no list, and no claim of an order.
+    const idle = renderTrajectoryPage(buildFixtureModel(cleanups, { workItemRows: [ready('bu-r-working', 0, '2026-08-01T00:00:00Z', 'in_progress')], runDependencyQuery: () => JSON.stringify([witness]) }));
+    expect(idle).not.toContain('data-ready-order');
+  });
+
   it('reconciles all classifications, reasoned states and an independently established mixed cause across both channels', async () => {
     const rows = [
       item('bu-a-ready', 'open'), item('bu-b-blocked', 'open'), item('bu-c-tracker-blocked', 'blocked'),
@@ -1728,9 +1757,32 @@ describe('Trajectory answers what changed between two named revisions (T6 S1, sy
     expect(body).toContain('<span data-parity-field="answer-changed-updated-only">1</span> more were updated without a status change, and <span data-parity-field="answer-changed-outside-prefix">2</span> changed rows are outside');
     expect([...body.matchAll(/data-change-id="([^"]+)"/g)].map((match) => match[1])).toEqual(['bu-closed-recent', 'bu-gone', 'bu-open1']);
     // A served item links to its card; a removed one is named, never linked.
-    expect(body).toContain('<li data-change-kind="closed" data-change-id="bu-closed-recent"><span class="wi-ref" data-title-of="bu-closed-recent"><a href="/trajectory?page=1#workitem-bu-closed-recent"><code>bu-closed-recent</code></a> <bdi class="wi-ref-name" data-parity-field="work-item-ref-title">fixture item bu-closed-recent</bdi></span> closed (<code>open</code> → <code>closed</code>)</li>');
+    expect(body).toContain('<li data-change-kind="closed" data-change-id="bu-closed-recent"><span class="wi-ref" data-title-of="bu-closed-recent"><a href="/trajectory?page=1#workitem-bu-closed-recent"><code>bu-closed-recent</code></a> <bdi class="wi-ref-name" data-parity-field="work-item-ref-title">fixture item bu-closed-recent</bdi></span> closed (<code>open</code> → <code>closed</code>) · closed <time datetime="2026-08-07T00:00:00Z">2026-08-07T00:00:00Z</time> · Landing: Unknown, no commit names it</li>');
+    // syzygy-oj20.13: an item that did not end closed carries its last update.
+    expect(body).toContain('added (— → <code>open</code>) · updated <time datetime="2026-08-02T00:00:00Z">2026-08-02T00:00:00Z</time></li>');
     expect(body).toContain('<li data-change-kind="removed" data-change-id="bu-gone"><code>bu-gone</code> removed (<code>blocked</code> → —)</li>');
     expect(body).not.toMatch(/\b(velocity|per day|progress|done|productivity)\b|%/i);
+    // syzygy-oj20.13: the period in the reader's terms, and what ended closed.
+    expect(body).toContain('<span data-change-period="day">This is the change over the 24 hours ending at the observation instant <time datetime="2026-08-30T12:00:00Z">2026-08-30T12:00:00Z</time>: the start revision is the tracker\'s newest at or before <time datetime="2026-08-29T12:00:00.000Z">2026-08-29T12:00:00.000Z</time>, so the tracker did not change between that revision and the start of the period.</span>');
+    expect(body).toContain('<span data-change-ended-closed="1">1 of the changed items ended <code>closed</code>: 1 closed and 0 added already closed. A commit names 0 of them (naming convention); where the other 1 landed is Unknown.</span>');
+  });
+
+  it('states the week window as 7 days, counts an item added already closed, and says nothing of a period it cannot bound (syzygy-oj20.13)', () => {
+    const WEEK = [
+      diffRow('week', 'added', null, 'bu-closed-recent', null, 'closed'),
+      diffRow('week', 'modified', 'bu-closed-old', 'bu-closed-old', 'open', 'closed'),
+      ...outside('week', 0),
+    ];
+    const page = buildFixtureModel(cleanups, { runHistoryQuery: history(DAY, WEEK) });
+    const week = answerBody(route(page, 'changed=week'), 'changed');
+    expect(week).toContain('<span data-change-period="week">This is the change over the 7 days ending at the observation instant <time datetime="2026-08-30T12:00:00Z">2026-08-30T12:00:00Z</time>: the start revision is the tracker\'s newest at or before <time datetime="2026-08-23T12:00:00.000Z">');
+    expect(week).toContain('<span data-change-ended-closed="2">2 of the changed items ended <code>closed</code>: 1 closed and 1 added already closed.');
+    expect(week).toContain('added (— → <code>closed</code>) · closed <time datetime="2026-08-07T00:00:00Z">');
+    // The since-last window is Unknown here, and an Unknown window states no period.
+    expect(answerBody(route(page, 'changed=since-last'), 'changed')).not.toContain('data-change-period');
+    // A window where nothing ended closed says nothing about closures.
+    const none = buildFixtureModel(cleanups, { runHistoryQuery: history([diffRow('day', 'added', null, 'bu-open1', null, 'open'), ...outside('day', 0)]) });
+    expect(answerBody(renderTrajectoryPage(none), 'changed')).not.toContain('data-change-ended-closed');
   });
 
   it('matches the served machine answer count for count and item for item', async () => {
@@ -1754,7 +1806,8 @@ describe('Trajectory answers what changed between two named revisions (T6 S1, sy
     expect([...figures]).toEqual(changed.windows.map((window) => [window.window, window.kind === 'observed' ? `${window.facts.length} changed` : `Unknown: <code>${window.reason}</code>`]));
     const facts = [...body.matchAll(/<li data-change-kind="([^"]+)" data-change-id="([^"]+)">([^]*?)<\/li>/g)]
       .map(([, kind, id, item]) => {
-        const statuses = /\((?:<code>([^<]+)<\/code>|—) → (?:<code>([^<]+)<\/code>|—)\)$/.exec(item!);
+        // The transition, then where the item stands now (syzygy-oj20.13).
+        const statuses = /\((?:<code>([^<]+)<\/code>|—) → (?:<code>([^<]+)<\/code>|—)\)(?: · [^]*)?$/.exec(item!);
         if (statuses === null) throw new Error(`missing status transition for ${id}`);
         return { id, kind, from: statuses[1] ?? null, to: statuses[2] ?? null };
       });
@@ -1932,8 +1985,10 @@ describe('Every Trajectory list names an item with its screened title (POC-REQ-0
     const [plain, grouped] = pages(model());
     // The default page is the grouped outline: the changed list (bu-epic,
     // bu-mid, bu-twin; bu-gone is removed), the two parent headings, what
-    // bu-mid sits under, then the blocked card's four blockers.
-    const order = ['bu-epic', 'bu-mid', 'bu-twin', 'bu-epic', 'bu-mid', 'bu-epic', 'bu-act', 'bu-long', 'bu-none', 'bu-twin'];
+    // bu-mid sits under, then the blocked card's four blockers. Between the
+    // changed list and the headings sits the ready order (syzygy-oj20.13):
+    // six ready items of one priority and one created instant, so by id.
+    const order = ['bu-epic', 'bu-mid', 'bu-twin', 'bu-act', 'bu-epic', 'bu-long', 'bu-mid', 'bu-none', 'bu-twin', 'bu-epic', 'bu-mid', 'bu-epic', 'bu-act', 'bu-long', 'bu-none', 'bu-twin'];
     expect(refs(plain!).map((ref) => ref.id)).toEqual(order);
     expect(refs(grouped!).map((ref) => ref.id)).toEqual(order);
     for (const html of [plain!, grouped!]) {
@@ -2093,6 +2148,24 @@ describe('Closed items by landing (POC-REQ-065, syzygy-t3jk.26)', () => {
     if (start === -1) throw new Error(`no card for ${id}`);
     return html.slice(start, html.indexOf('</li>', start));
   }
+
+  it('shows, for an item that ended closed in the window, the newest commit that names it (syzygy-oj20.13)', () => {
+    const { repo, git } = namingRepo();
+    git('commit', '-q', '--allow-empty', '-m', 'Follow up the recent closure [bu-closed-recent]');
+    const closedHash = git('rev-parse', 'HEAD');
+    const revision = closedHash;
+    const tally = (diff_type: string) => ({ w: 'day', diff_type, from_id: null, to_id: null, from_status: null, to_status: null, n: 0 });
+    const closedIn = (id: string) => ({ w: 'day', diff_type: 'modified', from_id: id, to_id: id, from_status: 'open', to_status: 'closed', n: null });
+    const runHistoryQuery = (sql: string): string => sql.includes('dolt_diff(')
+      ? JSON.stringify([closedIn('bu-closed-recent'), closedIn('bu-closed-old'), tally('outside-prefix'), tally('merges'), tally('inverted')])
+      : JSON.stringify([{ revision: FIXTURE_DOLT_REVISION, revision_at: '2026-08-30T11:58:00.000Z', day_from: 'a'.repeat(32), day_at: '2026-08-29T10:00:00.000Z', week_from: null, week_at: null }]);
+    const model = buildFixtureModel(cleanups, { fixtureRepo: { repoRoot: repo.repoRoot, revision }, runHistoryQuery });
+    const body = answerBody(renderTrajectoryPage(model), 'changed');
+    expect(body).toContain('2 of the changed items ended <code>closed</code>: 2 closed and 0 added already closed. A commit names 1 of them (naming convention); where the other 1 landed is Unknown.');
+    expect(body).toMatch(new RegExp(`data-change-id="bu-closed-recent">[^]*?</span> closed \\(<code>open</code> → <code>closed</code>\\) · closed <time [^>]*>[^<]*</time> · named by commit <code>${closedHash.slice(0, 12)}</code> [^<]+ \\(naming convention\\)</li>`));
+    expect(body).toMatch(/data-change-id="bu-closed-old">[^]*? · Landing: Unknown, no commit names it<\/li>/);
+    expect(body).not.toMatch(VERDICT);
+  });
 
   it('counts closed items merged by naming convention apart from closed items no commit names, on both channels', async () => {
     const { repo, closedHash, revision } = namingRepo();
