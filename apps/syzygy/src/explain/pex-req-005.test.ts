@@ -23,6 +23,9 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
     // A second repository with a governed plane, the run started from beside it.
     makeRepository(join(scratch, 'governed'), { '.syzygy/governance/README.md': 'governed plane\n', 'openspec/README.md': 'specs\n' });
     mkdirSync(join(scratch, 'governed', 'empty-inside'));
+    // A bare repository: a git directory with no working tree and no `.git` entry above the output directory.
+    mkdirSync(join(scratch, 'bare.git'));
+    checkerGit(join(scratch, 'bare.git'), 'init', '--bare', '--quiet');
     mkdirSync(join(scratch, 'governed', 'linked-target'));
     symlinkSync(join(scratch, 'governed', 'linked-target'), join(scratch, 'link-into-governed'));
     mkdirSync(join(scratch, 'holds-one-file'));
@@ -36,7 +39,8 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
     ['inside the subject', 'subject/explain-out'],
     ["inside the second repository's working tree", 'governed/empty-inside'],
     ["inside the second repository's git directory", 'governed/.git/explain-out'],
-    ['a path that does not exist yet under that working tree', 'governed/not-yet/explain-out'],
+    ['a path that does not exist yet, its parent the working tree itself', 'governed/explain-new'],
+    ['a path that does not exist yet inside a bare repository', 'bare.git/explain-out'],
     ['a symbolic link outside both that resolves into it', 'link-into-governed'],
     ['an existing directory outside both that holds one file', 'holds-one-file'],
   ])('%s: a non-zero exit names the directory, and the scratch area is unchanged', async (_case, relative) => {

@@ -1,7 +1,8 @@
 // The placement of polaris-explanation 0.2.0 (`design.md`, "Where it lives"; `tasks.md`, AC-9), pinned in the manner of
 // packages/test-kit/src/workspace-reach.test.ts and packages/support/src/support-purity.test.ts:
 //
-//   - the core (this package) imports @syzygy/support and its own modules only, and uses no file, network, clock or process;
+//   - the core (this package) imports @syzygy/support and its own modules only, and uses no file, network, clock or process:
+//     every global it names is on an allowlist, and it uses no meta-property;
 //   - nothing imports the core but the explain command (apps/syzygy/src/explain/), so Capability 1, the Three-Surface POC, the
 //     PWB pipeline and http-host do not;
 //   - the command reaches nothing of the daemon (apps/syzygy/src/daemon.ts, cap1-*, http-host) nor of the POC, and the daemon
@@ -68,23 +69,55 @@ function referencesOf(name: string, text: string): Reference[] {
 
 const specifiersOf = (module: string): string[] => referencesOf(module, readModule(module)).map((reference) => reference.specifier);
 
-/** Every identifier of a source text, by the parser, so a comment or a string never counts. */
-function identifiersOf(name: string, text: string): Set<string> {
+/** The names a source text refers to but does not declare, by the parser, so a comment, a string, a property name or a
+ * re-export never counts; and every meta-property (`import.meta`, `new.target`) it uses. A free name is a global or a binding of
+ * the host: the core may use only those on its allowlist below. */
+function freeNamesOf(name: string, text: string): { readonly free: string[]; readonly metaProperties: string[] } {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
-  const found = new Set<string>();
+  const declared = new Set<string>();
+  const referenced = new Set<string>();
+  const metaProperties: string[] = [];
+  const bind = (node: ts.Node | undefined): void => {
+    if (node === undefined) return;
+    if (ts.isIdentifier(node)) declared.add(node.text);
+    else if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) {
+      for (const element of node.elements) if (!ts.isOmittedExpression(element)) bind(element.name);
+    }
+  };
   const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node)) found.add(node.text);
+    if (ts.isMetaProperty(node)) metaProperties.push(node.getText(file));
+    if (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) bind(node.name);
+    if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node)
+      || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node) || ts.isTypeParameterDeclaration(node)
+      || ts.isImportClause(node) || ts.isImportSpecifier(node) || ts.isNamespaceImport(node) || ts.isImportEqualsDeclaration(node)) && node.name !== undefined) {
+      bind(node.name);
+    }
+    if (ts.isIdentifier(node)) {
+      const parent = node.parent;
+      const named = (ts.isPropertyAccessExpression(parent) && parent.name === node) || (ts.isQualifiedName(parent) && parent.right === node)
+        || ((ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodDeclaration(parent)
+          || ts.isMethodSignature(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent) || ts.isEnumMember(parent)) && parent.name === node)
+        || (ts.isBindingElement(parent) && parent.propertyName === node)
+        || ((ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) && parent.propertyName === node)
+        || (ts.isExportSpecifier(parent) && ts.isExportDeclaration(parent.parent.parent) && parent.parent.parent.moduleSpecifier !== undefined)
+        || ts.isMetaProperty(parent) || ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent);
+      if (!named) referenced.add(node.text);
+    }
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return found;
+  return { free: [...referenced].filter((free) => !declared.has(free)).sort(), metaProperties };
 }
 
 const coreModules = (): string[] => productModules().filter((module) => module.startsWith(`${CORE}/`));
 
-/** Names a pure module may not use: the clock, the process, the network, a loader, the global object, a timer. */
-const IMPURE = ['Date', 'process', 'fetch', 'require', 'eval', 'Function', 'globalThis', 'setTimeout', 'setInterval', 'setImmediate',
-  'performance', 'WebSocket', 'XMLHttpRequest', 'crypto', 'Buffer', 'console', 'random'];
+/** The only globals the core may name, in the manner of support-purity.test.ts's allowlist: pure built-in values (`Array`,
+ * `Boolean`, `JSON`, `Map`, `Math`, `Number`, `Object`, `Set`, `String`, `Uint8Array`, `undefined`) and type-level names
+ * (`Exclude`, `Iterable`, `Readonly`, `Record`, and `const` of `as const`). Any other free name — the clock (`Date`), the process
+ * (`process`, `global`, `globalThis`, `self`, `window`), a loader (`require`, `eval`, `Function`), the network (`fetch`,
+ * `WebSocket`), a timer, `crypto`, `Buffer`, `console`, `performance` — is not on it. */
+const ALLOWED_GLOBALS = new Set(['Array', 'Boolean', 'Exclude', 'Iterable', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Readonly', 'Record',
+  'Set', 'String', 'Uint8Array', 'const', 'undefined']);
 
 describe('the core is pure and imports @syzygy/support alone', () => {
   it('scans every source module of the core, not an empty list', () => {
@@ -98,9 +131,18 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect(outside).toEqual([]);
   });
 
-  it('uses no clock, process, network, loader, timer or global object', () => {
-    const used = coreModules().flatMap((module) => [...identifiersOf(module, readModule(module))].filter((name) => IMPURE.includes(name)).map((name) => `${module}: ${name}`));
+  it('names no global outside its allowlist: no clock, process, network, loader, timer or global object', () => {
+    const used = coreModules().flatMap((module) => freeNamesOf(module, readModule(module)).free.filter((name) => !ALLOWED_GLOBALS.has(name)).map((name) => `${module}: ${name}`));
     expect(used).toEqual([]);
+  });
+
+  it('uses no meta-property (import.meta, new.target)', () => {
+    expect(coreModules().flatMap((module) => freeNamesOf(module, readModule(module)).metaProperties.map((meta) => `${module}: ${meta}`))).toEqual([]);
+  });
+
+  it('reads a free name as free, and a property name, a re-export or a local as not', () => {
+    const scan = freeNamesOf('probe.ts', "import { a } from './a.js';\nexport { b } from './b.js';\nconst c = (d: number) => a(d).global + c.length;\nexport const leak = () => (global as unknown as Record<string, unknown>)['pro' + 'cess'];\nexport const where = import.meta.url;\n");
+    expect(scan).toEqual({ free: ['Record', 'global'], metaProperties: ['import.meta'] });
   });
 
   it('declares @syzygy/support as its one dependency', () => {

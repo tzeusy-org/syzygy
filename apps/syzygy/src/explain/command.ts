@@ -196,7 +196,14 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     return 2;
   }
 
-  if (!verdict.exists) await mkdir(out);
+  if (!verdict.exists) {
+    try {
+      await mkdir(out);
+    } catch (cause) {
+      io.stderr(`syzygy explain: refused to start: the output directory ${inputs.out} cannot be created (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})\n`);
+      return 2;
+    }
+  }
   const recordFile = path.join(out, 'run-record.json');
   let record: RunRecord = openRunRecord({
     started: deps.now(),
@@ -217,7 +224,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
 
   try {
     await write(record);
-    const blocked = await prepare(inputs, deps, write, () => record);
+    const blocked = await prepare(inputs, deps, write, () => record, io);
     return await finish(out, recordFile, blocked, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
@@ -231,7 +238,12 @@ async function prepare(
   deps: ExplainDependencies,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
+  io: ExplainIo,
 ): Promise<string | undefined> {
+  // git's own message can name the clone's path, so it reaches the operator's terminal and never the record or the site.
+  const tellOperator = (fault: { readonly detail?: string }): void => {
+    if (fault.detail !== undefined && fault.detail !== '') io.stderr(`syzygy explain: git said: ${fault.detail}\n`);
+  };
   // The declaration (PEX-REQ-003): read before anything could be sent, and recorded as read.
   const declaration = await readDeclarationFile(inputs.declaration);
   if ('fault' in declaration) {
@@ -254,6 +266,7 @@ async function prepare(
   // The pin (PEX-REQ-001): exactly one commit, recorded before any of its files is read.
   const pin = await resolvePin(inputs.repo, inputs.revision);
   if ('fault' in pin) {
+    tellOperator(pin);
     await write({ ...current(), subject: { ...current().subject, commit: unknownBecause(pin.fault) } });
     return pin.fault;
   }
@@ -263,9 +276,10 @@ async function prepare(
   try {
     tree = await readPinnedTree(inputs.repo, pin.commit);
   } catch (cause) {
-    tree = { fault: `the subject at ${pin.commit} cannot be read (${cause instanceof Error ? cause.message : String(cause)})` };
+    tree = { fault: `the subject at ${pin.commit} cannot be read`, detail: cause instanceof Error ? cause.message : String(cause) };
   }
   if ('fault' in tree) {
+    tellOperator(tree);
     const unread = unknownBecause(tree.fault);
     await write({ ...current(), admitted: unread, excluded: unread });
     return tree.fault;

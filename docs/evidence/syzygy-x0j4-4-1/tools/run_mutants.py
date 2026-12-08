@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Rule-6 mutants for syzygy-x0j4.4.1 (polaris-explanation 0.2.0, M1-A): one mutant per
 falsifier of PEX-REQ-001, PEX-REQ-005's output-directory limb and PEX-REQ-052's minimal
-record, one for the Unknown rendering of AC-5, and one per rule of the placement guard (AC-9).
+record, one for the Unknown rendering of AC-5, one per rule of the placement guard (AC-9), and
+one per finding of the PR #1202 review at 7fa95734a that a test now pins (R1, R2, R6, R7 and items
+4, 5 and 6).
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one
 file, runs the conformance file that owns the predicate, records the outcome and restores
@@ -30,6 +32,8 @@ T001 = ("integration", "apps/syzygy/src/explain/pex-req-001.test.ts")
 T005 = ("integration", "apps/syzygy/src/explain/pex-req-005.test.ts")
 T052 = ("integration", "apps/syzygy/src/explain/pex-req-052.test.ts")
 TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
+TCMD = ("unit", "apps/syzygy/src/explain/command.test.ts")
+TRUN = ("integration", "apps/syzygy/src/explain/command-run.test.ts")
 
 CMD = "apps/syzygy/src/explain/command.ts"
 GIT = "apps/syzygy/src/explain/git-source.ts"
@@ -78,6 +82,24 @@ MUTANTS = [
     ("005-G4-file-outside-output", "PEX-REQ-005", "a file created in the scratch area outside the output directory", CMD,
      "  const recordDigest = digest(await readFile(recordFile));\n",
      "  const recordDigest = digest(await readFile(recordFile));\n  await writeFile(`${out}.digest`, recordDigest);\n", T005),
+    ("005-R1-bare-repository-starts", "PEX-REQ-005", "a run that starts with its output directory inside a bare repository (review R1)", OUTDIR,
+     "  return (objects === 'directory' && refs === 'directory') || commondir === 'file';",
+     "  return false;", T005),
+    ("005-G5-uncreatable-output-throws", "PEX-REQ-005", "an output directory that cannot be created escapes the refusal as an uncaught failure (review item 5)", CMD,
+     "      await mkdir(out);\n    } catch (cause) {\n",
+     "      await mkdir(out);\n    } catch (cause) {\n      throw cause;\n", TRUN),
+    # The production composition root and the git boundary of the command
+    ("cmd-R2-production-admits-all", "PEX-REQ-001", "the production dependencies admit every file with no screening policy (review R2)", CMD,
+     "    loadScreeningPolicy: async () => ({\n      unreadable:",
+     "    loadScreeningPolicy: async () => ({ screen: { policyIdentity: 'admit-all', decide: () => ({ admit: true }) } }),\n    unused: async () => ({\n      unreadable:",
+     TCMD),
+    ("cmd-P1-clone-path-published", "PEX-REQ-001", "the recorded and published reason of an unresolvable pin names the clone's path (review item 6)", GIT,
+     "does not resolve to exactly one commit in the clone`;",
+     "does not resolve to exactly one commit in ${clone}`;", TRUN),
+    ("cmd-E1-operator-git-config-read", "PEX-REQ-001", "the command's git reads the operator's global configuration and HOME, as at 7fa95734a (review item 4)", GIT,
+     "    ...(inherited === undefined ? {} : { PATH: inherited }),\n    LC_ALL: 'C',\n    GIT_CONFIG_NOSYSTEM: '1',\n    GIT_CONFIG_GLOBAL: '/dev/null',\n",
+     "    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),\n    LC_ALL: 'C',\n",
+     TRUN),
     # PEX-REQ-052, the minimal record
     ("052-H1-missing-item", "PEX-REQ-052", "a missing item", RECORD,
      "    assessments: record.assessments,\n",
@@ -112,6 +134,12 @@ MUTANTS = [
     ("guard-K6-daemon-reaches-command", "AC-9", "the daemon entry reaches the command", "apps/syzygy/src/daemon.ts",
      "import { resolvePathIntent } from './path-intent.js';",
      "import { resolvePathIntent } from './path-intent.js';\nimport './explain/output-directory.js';", TGUARD),
+    ("guard-R6-core-reaches-global", "AC-9", "the core reaches the process through `global` (review R6)", "packages/polaris-explanation/src/stop.ts",
+     "export function stopWithoutLoop(",
+     "export const leak = () => (global as unknown as Record<string, unknown>)['pro' + 'cess'];\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-R7-core-reads-import-meta", "AC-9", "the core reads `import.meta` (review R7)", "packages/polaris-explanation/src/stop.ts",
+     "export function stopWithoutLoop(",
+     "export const where = (): string => import.meta.url;\nexport function stopWithoutLoop(", TGUARD),
 ]
 
 
@@ -200,7 +228,7 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.4.1 rule-6 mutants: PEX-REQ-001, PEX-REQ-005 (output-directory limb), PEX-REQ-052 (minimal record), AC-5 and the AC-9 placement guard",
+        "title": "syzygy-x0j4.4.1 rule-6 mutants: PEX-REQ-001, PEX-REQ-005 (output-directory limb), PEX-REQ-052 (minimal record), AC-5, the AC-9 placement guard and the PR #1202 review findings",
         "bead": "syzygy-x0j4.4.1",
         "commit": commit,
         "subject": subjects,

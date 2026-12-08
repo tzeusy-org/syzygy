@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempDir } from '@syzygy/test-kit';
 import { describe, expect, it } from 'vitest';
-import { readDeclarationFile } from './command.js';
+import { productionDependencies, readDeclarationFile } from './command.js';
 import { dependencies, listing, runExplain, standInPolicy, withholdPlanted } from './fixtures.testkit.js';
 
 const deps = dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted));
@@ -49,5 +49,13 @@ describe('the declaration is read afresh at every reading', () => {
     expect(await readDeclarationFile(file)).toEqual({ fault: `the declaration ${file} cannot be used: provider two names a content class outside the seven of RFC5-14` });
     mkdirSync(join(scratch, 'a-directory'));
     expect(await readDeclarationFile(join(scratch, 'a-directory'))).toEqual({ fault: `the declaration ${join(scratch, 'a-directory')} cannot be read (EISDIR)` });
+  });
+});
+
+describe('the production dependencies', () => {
+  it('answer that no screening policy can be read yet, so a production run admits nothing', async () => {
+    expect(await productionDependencies().loadScreeningPolicy()).toEqual({
+      unreadable: 'no screening policy is wired into the explain command yet; it arrives with task 1.2 (syzygy-x0j4.4.2, PEX-REQ-002)',
+    });
   });
 });
