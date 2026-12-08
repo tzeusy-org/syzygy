@@ -1,0 +1,436 @@
+{
+  "title": "syzygy-x0j4.25: what --max-turns bounds and what num_turns counts, on the session tool as installed",
+  "bead": "syzygy-x0j4.25",
+  "subject": {
+    "tool": "claude",
+    "version": "2.1.339 (Claude Code)",
+    "model": "claude-haiku-5-5",
+    "launchers": {
+      "before": {
+        "commit": "2960bdab7944e3d47b2d1477c8df19638de2a06f",
+        "outputFormat": "json",
+        "how": "origin/main when the bead was started; the launcher printed one JSON result and recorded its num_turns as turns"
+      },
+      "after": {
+        "commit": "3835b7fc224c0d57a93c9479c61b1bdc3bf49e84",
+        "outputFormat": "stream-json",
+        "how": "this bead's first commit: the launcher reads the stream and counts the model's turns itself"
+      }
+    }
+  },
+  "tools": [
+    "docs/evidence/syzygy-x0j4-25/tools/probe_max_turns.mjs",
+    "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"
+  ],
+  "tasks": {
+    "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
+    "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls"
+  },
+  "probes": [
+    {
+      "set": "chain-haiku",
+      "probe": "runner-json-2",
+      "task": "chain",
+      "maxTurns": 2,
+      "through": "the real launcher",
+      "launcher": "before",
+      "stdout": "probe-2026-12-09/chain-haiku/runner-json-2.stdout.json",
+      "stdoutSha256": "504c726f1e806f17c9e7e90832e14c94060eb69a78969ec79d58db4926c3ce87",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "launcherReport": {
+        "end": "turn-limit",
+        "turns": 3
+      },
+      "wroteOut": []
+    },
+    {
+      "set": "chain-haiku",
+      "probe": "stream-json-2",
+      "task": "chain",
+      "maxTurns": 2,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/chain-haiku/stream-json-2.stdout.jsonl",
+      "stdoutSha256": "6eb7335482f7a944bf5185070aee64345321dd905c79db88b8d87d248536ea0a",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 2,
+      "toolResults": 2,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "wroteOut": []
+    },
+    {
+      "set": "chain-haiku",
+      "probe": "runner-json-20",
+      "task": "chain",
+      "maxTurns": 20,
+      "through": "the real launcher",
+      "launcher": "before",
+      "stdout": "probe-2026-12-09/chain-haiku/runner-json-20.stdout.json",
+      "stdoutSha256": "29de7a839f9b42b0cccef89bf69276ed2cf543e46792393951b51259aa826e95",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "subtype": "success",
+      "numTurns": 10,
+      "launcherReport": {
+        "end": "completed",
+        "turns": 10
+      },
+      "wroteOut": [
+        "chain.txt"
+      ]
+    },
+    {
+      "set": "chain-haiku",
+      "probe": "stream-json-20",
+      "task": "chain",
+      "maxTurns": 20,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/chain-haiku/stream-json-20.stdout.jsonl",
+      "stdoutSha256": "61af17d68e9293ff213c32da3257b6cf296059ea56823d11c851f572a1e6a7d1",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 9,
+      "toolCalls": 8,
+      "toolResults": 8,
+      "subtype": "success",
+      "numTurns": 9,
+      "wroteOut": [
+        "chain.txt"
+      ]
+    },
+    {
+      "set": "parallel-haiku",
+      "probe": "runner-json-2",
+      "task": "parallel",
+      "maxTurns": 2,
+      "through": "the real launcher",
+      "launcher": "before",
+      "stdout": "probe-2026-12-09/parallel-haiku/runner-json-2.stdout.json",
+      "stdoutSha256": "f60b06248608b493ce4607a1b3047b2a201183682c65e35903b8a23a529cd5de",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "launcherReport": {
+        "end": "turn-limit",
+        "turns": 3
+      },
+      "wroteOut": []
+    },
+    {
+      "set": "parallel-haiku",
+      "probe": "stream-json-2",
+      "task": "parallel",
+      "maxTurns": 2,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/parallel-haiku/stream-json-2.stdout.jsonl",
+      "stdoutSha256": "a818d1f2dbe398e3f5e0ea03d38ec3421068dc5619aed82979b59a1e55e78448",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 9,
+      "toolResults": 9,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "wroteOut": []
+    },
+    {
+      "set": "parallel-haiku",
+      "probe": "runner-json-20",
+      "task": "parallel",
+      "maxTurns": 20,
+      "through": "the real launcher",
+      "launcher": "before",
+      "stdout": "probe-2026-12-09/parallel-haiku/runner-json-20.stdout.json",
+      "stdoutSha256": "627661418808704b777fefbb23ea67309e972b30ad30a933fc0168b8546bc4c8",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "subtype": "success",
+      "numTurns": 11,
+      "launcherReport": {
+        "end": "completed",
+        "turns": 11
+      },
+      "wroteOut": [
+        "words.txt"
+      ]
+    },
+    {
+      "set": "parallel-haiku",
+      "probe": "stream-json-20",
+      "task": "parallel",
+      "maxTurns": 20,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/parallel-haiku/stream-json-20.stdout.jsonl",
+      "stdoutSha256": "e1f37f18b60ddaa49aa441476add14a6bdf38c1851fd02fc3ff1ee8fab5a0131",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 4,
+      "toolCalls": 10,
+      "toolResults": 10,
+      "subtype": "success",
+      "numTurns": 11,
+      "wroteOut": [
+        "words.txt"
+      ]
+    },
+    {
+      "set": "after-chain-haiku",
+      "probe": "runner-stream-json-2",
+      "task": "chain",
+      "maxTurns": 2,
+      "through": "the real launcher",
+      "launcher": "after",
+      "stdout": "probe-2026-12-09/after-chain-haiku/runner-stream-json-2.stdout.jsonl",
+      "stdoutSha256": "63405cd5f1f8bcd4838fb569a53f7d3988e5a996d07019f72bbc77557dcf69a4",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 2,
+      "toolResults": 2,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "launcherReport": {
+        "end": "turn-limit",
+        "turns": 2
+      },
+      "wroteOut": []
+    },
+    {
+      "set": "after-chain-haiku",
+      "probe": "stream-json-2",
+      "task": "chain",
+      "maxTurns": 2,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/after-chain-haiku/stream-json-2.stdout.jsonl",
+      "stdoutSha256": "a29098cea64497ce8105790ca8c153e197311249a2b17c55255272e341743f70",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 2,
+      "toolResults": 2,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "wroteOut": []
+    },
+    {
+      "set": "after-chain-haiku",
+      "probe": "runner-stream-json-20",
+      "task": "chain",
+      "maxTurns": 20,
+      "through": "the real launcher",
+      "launcher": "after",
+      "stdout": "probe-2026-12-09/after-chain-haiku/runner-stream-json-20.stdout.jsonl",
+      "stdoutSha256": "875daeb4f37310dd2ebae8b3e0d44b97dc45e1cccce10ccaaec77d0d7dc01622",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 9,
+      "toolCalls": 8,
+      "toolResults": 8,
+      "subtype": "success",
+      "numTurns": 9,
+      "launcherReport": {
+        "end": "completed",
+        "turns": 9
+      },
+      "wroteOut": [
+        "chain.txt"
+      ]
+    },
+    {
+      "set": "after-chain-haiku",
+      "probe": "stream-json-20",
+      "task": "chain",
+      "maxTurns": 20,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/after-chain-haiku/stream-json-20.stdout.jsonl",
+      "stdoutSha256": "2447be14dd74705d2d5959b24455e8b800a31f51779a48dcb724c153e2b9454a",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 10,
+      "toolCalls": 9,
+      "toolResults": 9,
+      "subtype": "success",
+      "numTurns": 10,
+      "wroteOut": [
+        "chain.txt"
+      ]
+    },
+    {
+      "set": "after-parallel-haiku",
+      "probe": "runner-stream-json-2",
+      "task": "parallel",
+      "maxTurns": 2,
+      "through": "the real launcher",
+      "launcher": "after",
+      "stdout": "probe-2026-12-09/after-parallel-haiku/runner-stream-json-2.stdout.jsonl",
+      "stdoutSha256": "2f820777228bbd27cefc017b06f1982822130ebf2a23d81c4dd729851cee2a30",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 9,
+      "toolResults": 9,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "launcherReport": {
+        "end": "turn-limit",
+        "turns": 2
+      },
+      "wroteOut": []
+    },
+    {
+      "set": "after-parallel-haiku",
+      "probe": "stream-json-2",
+      "task": "parallel",
+      "maxTurns": 2,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/after-parallel-haiku/stream-json-2.stdout.jsonl",
+      "stdoutSha256": "a7da88358a1b923af67f86c2a2cc6d7786d20f0698db1f05b5a4f32cc98933f9",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "modelMessages": 2,
+      "toolCalls": 9,
+      "toolResults": 9,
+      "subtype": "error_max_turns",
+      "numTurns": 3,
+      "wroteOut": []
+    },
+    {
+      "set": "after-parallel-haiku",
+      "probe": "runner-stream-json-20",
+      "task": "parallel",
+      "maxTurns": 20,
+      "through": "the real launcher",
+      "launcher": "after",
+      "stdout": "probe-2026-12-09/after-parallel-haiku/runner-stream-json-20.stdout.jsonl",
+      "stdoutSha256": "b3c7b08d255a3901fbe49b050495e2f3ee26fca5a57d5e1be852b06d4fef6394",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 4,
+      "toolCalls": 10,
+      "toolResults": 10,
+      "subtype": "success",
+      "numTurns": 11,
+      "launcherReport": {
+        "end": "completed",
+        "turns": 4
+      },
+      "wroteOut": [
+        "words.txt"
+      ]
+    },
+    {
+      "set": "after-parallel-haiku",
+      "probe": "stream-json-20",
+      "task": "parallel",
+      "maxTurns": 20,
+      "through": "the same options with stream-json, started directly",
+      "launcher": null,
+      "stdout": "probe-2026-12-09/after-parallel-haiku/stream-json-20.stdout.jsonl",
+      "stdoutSha256": "bf9099c51729b324ff707f9badf0355a92cfa10578e33fef209866bfa84b9888",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "modelMessages": 4,
+      "toolCalls": 10,
+      "toolResults": 10,
+      "subtype": "success",
+      "numTurns": 11,
+      "wroteOut": [
+        "words.txt"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "label": "Observed",
+      "claim": "--max-turns is enforced by the tool: every stream stopped at its limit shows exactly that many model messages, no request past it, the result error_max_turns, exit code 1 and nothing written",
+      "holds": true,
+      "over": [
+        "chain-haiku/stream-json-2",
+        "parallel-haiku/stream-json-2",
+        "after-chain-haiku/runner-stream-json-2",
+        "after-chain-haiku/stream-json-2",
+        "after-parallel-haiku/runner-stream-json-2",
+        "after-parallel-haiku/stream-json-2"
+      ]
+    },
+    {
+      "label": "Observed",
+      "claim": "num_turns is not the number of model turns: on a completed session it equals the tool results plus one, and at the limit it is the limit plus one, whatever the tool calls",
+      "holds": true,
+      "over": [
+        "chain-haiku/stream-json-2",
+        "chain-haiku/stream-json-20",
+        "parallel-haiku/stream-json-2",
+        "parallel-haiku/stream-json-20",
+        "after-chain-haiku/runner-stream-json-2",
+        "after-chain-haiku/stream-json-2",
+        "after-chain-haiku/runner-stream-json-20",
+        "after-chain-haiku/stream-json-20",
+        "after-parallel-haiku/runner-stream-json-2",
+        "after-parallel-haiku/stream-json-2",
+        "after-parallel-haiku/runner-stream-json-20",
+        "after-parallel-haiku/stream-json-20"
+      ]
+    },
+    {
+      "label": "Observed",
+      "claim": "after the change the launcher records the model turns it counted, never more than the limit, and exactly the limit where the session ended turn-limit",
+      "holds": true,
+      "over": [
+        "after-chain-haiku/runner-stream-json-2",
+        "after-chain-haiku/runner-stream-json-20",
+        "after-parallel-haiku/runner-stream-json-2",
+        "after-parallel-haiku/runner-stream-json-20"
+      ]
+    },
+    {
+      "label": "Inferred",
+      "claim": "the calibration coaches' turns of 18 to 28 above a limit of 15, each ended completed (docs/evidence/syzygy-x0j4-5-2/, PR #1219), were num_turns counting parallel tool calls, not sessions past their limit: no stream of those sessions was kept, so their model turns were never counted"
+    }
+  ]
+}

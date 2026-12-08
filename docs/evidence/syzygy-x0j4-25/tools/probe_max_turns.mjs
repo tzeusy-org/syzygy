@@ -9,8 +9,9 @@
 //   parallel  eight independent files the hand-over asks to be read all at once, in one step, then one Write: few model turns,
 //             many tool calls
 // For each <max-turns>, two probes, every byte the tool printed kept verbatim under <out-dir>:
-//   runner-json-<n>   the real launcher, its own options (--output-format json), through a wrapper that copies the tool's
-//                     standard output to a file before the launcher reads it
+//   runner-<format>-<n>  the real launcher, its own options (<format> is its --output-format: json before syzygy-x0j4.25,
+//                     stream-json after), through a wrapper that copies the tool's standard output to a file before the
+//                     launcher reads it
 //   stream-json-<n>   the same options with --output-format stream-json --verbose: every message as it happens
 // The model is passed as --model <model> after the launcher's options.
 import { spawn } from 'node:child_process';
@@ -92,6 +93,7 @@ function runDirect(options, directory) {
 
 function withStream(options) {
   const at = options.indexOf('--output-format');
+  if (options[at + 1] === 'stream-json') return options;
   return [...options.slice(0, at), '--output-format', 'stream-json', '--verbose', ...options.slice(at + 2)];
 }
 
@@ -138,15 +140,18 @@ for (const maxTurns of limits.map(Number)) {
       now: () => new Date().toISOString(),
     });
     const stdout = await readFile(captured, 'utf8');
-    await writeFile(path.join(outDir, `runner-json-${maxTurns}.stdout.json`), stdout);
-    record.probes[`runner-json-${maxTurns}`] = {
+    const format = launched.launch.options[launched.launch.options.indexOf('--output-format') + 1];
+    const name = `runner-${format}-${maxTurns}`;
+    const file = `${name}.stdout.${format === 'json' ? 'json' : 'jsonl'}`;
+    await writeFile(path.join(outDir, file), stdout);
+    record.probes[name] = {
       maxTurns,
       options: launched.launch.options,
       version: launched.launch.version,
       exit: launched.exit,
       report: launched.report,
       outWritten: await written(directory),
-      stdoutFile: `runner-json-${maxTurns}.stdout.json`,
+      stdoutFile: file,
     };
     await rm(directory, { recursive: true, force: true });
     await rm(scratch, { recursive: true, force: true });
