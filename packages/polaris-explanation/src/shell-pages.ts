@@ -2,6 +2,7 @@
 // items in each of the three classes. These are the shell's, not authored content, and they are the only statements on the
 // page. A count the run never established (it stopped before it read the source) is Unknown with the reason, never zero; a
 // commit it never resolved is the same. The page is static and inert: no script, no style, no external reference.
+import { authorshipStatement } from './publication.js';
 import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
 import type { RunRecord } from './run-record.js';
@@ -17,6 +18,7 @@ const unknownText = (value: Unknown): string => `Unknown: ${escapeHtml(value.unk
 /** The source page of a stopped run's site. */
 export function renderSourcePage(record: RunRecord): string {
   const commit = record.subject.commit;
+  const candidate = record.candidates[0];
   const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${escapeHtml(commit)}</code>`;
   const counts = isUnknown(record.excluded) ? undefined : exclusionCounts(record.excluded);
   const rows = EXCLUSION_CLASSES.map((name) => {
@@ -31,6 +33,8 @@ export function renderSourcePage(record: RunRecord): string {
     '<title>The source this explanation reads</title>',
     '</head>',
     '<body>',
+    // A run that published a candidate: this page is one of its site's pages, so it carries the authorship statement too.
+    ...(candidate === undefined ? [] : [authorshipStatement(record.recipe.identity, candidate.provider)]),
     '<main>',
     '<h1>The source this explanation reads</h1>',
     `<p>Pinned commit: <span data-pex="pinned-commit">${commitCell}</span></p>`,

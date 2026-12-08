@@ -69,10 +69,12 @@ const COVERAGE_HTML = page('Every HTML construct', [
   '<article><section data-pex-opening=""><h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6></section>',
   '<section data-pex-journey=""><p lang="en">Text with <em>em</em>, <strong>strong</strong>, <b>b</b>, <i>i</i>, <small>small</small>, <sub>sub</sub>, <sup>sup</sup>, <mark>mark</mark>, <code>code</code>, <kbd>kbd</kbd>, <samp>samp</samp>, <var>var</var>, <abbr title="abbreviation">abbr</abbr>, <dfn>dfn</dfn>, <cite>cite</cite>, <q>q</q> and <span data-pex-ref="README.md#L1">span</span>.<br>After a break.</p></section>',
   '<hr>',
+  // The kind, quotation, qualification and disagreement marks (syzygy-x0j4.4.4), so the coverage holds every listed attribute.
+  '<section><p id="said" data-pex-kind="declares" data-pex-disagrees="done">It says <q data-pex-ref="README.md#L1" data-pex-quote="">fixture subject, first commit</q> <em data-pex-condition="">at the first commit</em>.</p><p id="done" data-pex-kind="implementation" data-pex-ref="src/main.py#L1" data-pex-disagrees="said">It prints.</p><p data-pex-framing="">Framing.</p><p data-pex-kind="unknown">Unknown. <span data-pex-reason="">No source says.</span></p></section>',
   '<pre>pre</pre><blockquote><p>quote</p></blockquote>',
   '<ul><li>u</li></ul><ol start="3"><li>o</li></ol><dl><dt>term</dt><dd>definition</dd></dl>',
   '<div><table><caption>Table</caption><thead><tr><th scope="col" colspan="1" rowspan="1">H</th></tr></thead><tbody><tr><td colspan="1" rowspan="1">D</td></tr></tbody><tfoot><tr><td>F</td></tr></tfoot></table></div>',
-  '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Label</text></svg><figcaption>Caption</figcaption><div data-pex-text-equivalent=""><p>Label.</p></div></figure>',
+  '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Label</text></svg><figcaption>Caption</figcaption><div data-pex-text-equivalent=""><p>Label.</p></div><p data-pex-gap="">The drawing shows one label only.</p></figure>',
   '</article>',
   '<aside><p>Aside.</p></aside>',
   '</main>',

@@ -12,6 +12,8 @@ import { checkSite, publish, type AuthoredFile } from './publication.js';
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
 const list = readConstructList(shipped) as ConstructList;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+/** No admitted source and a named provider: these tests are about publication, not about references (syzygy-x0j4.4.4). */
+const SOURCELESS = { source: { admitted: new Map<string, Uint8Array>(), excluded: new Set<string>() }, provider: 'provider-p' };
 
 const page = (body: string, head = ''): string =>
   `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n${head}</head>\n<body>\n${body}\n</body>\n</html>\n`;
@@ -31,7 +33,7 @@ describe('the shipped list reads, and a list that does not read admits nothing',
   });
 
   it('refuses every authored file when the recipe states no list', () => {
-    const published = publish({ commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
+    const published = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
     expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
   });
 });
@@ -178,7 +180,7 @@ describe('publication', () => {
     { path: 'bad.html', bytes: encode(page('<script>1</script>')) },
     { path: 'notes.txt', bytes: encode('x') },
   ];
-  const result = publish({ commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
+  const result = publish({ ...SOURCELESS, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
 
   it('keeps every authored byte of an admitted page, in order, around the shell\'s marks', () => {
     const published = result.files['pages/a.html']!;
@@ -213,7 +215,8 @@ describe('publication', () => {
   });
 
   it('checks each figure\'s text equivalent and each published page\'s loads, and records each failure as a trust failure', () => {
-    expect(result.checks.filter((check) => check.check !== 'shell-constructs' && check.check !== 'keyboard')).toEqual([
+    // The checks of PEX-REQ-012 and 013; those of the evidence, link and kind checks are the conformance tests' (syzygy-x0j4.4.4).
+    expect(result.checks.filter((check) => check.check === 'text-equivalent' || check.check === 'offline')).toEqual([
       { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-1', result: 'passed', detail: 'the text equivalent names all 2 labels of the drawing' },
       { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-2', result: 'failed', detail: 'the figure has no text equivalent' },
       { check: 'offline', subject: 'evidence.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
@@ -221,7 +224,8 @@ describe('publication', () => {
       { check: 'offline', subject: 'pages/a.html', result: 'failed', detail: 'the page loads pages/missing.css, which the site does not hold' },
       { check: 'offline', subject: 'pages/bad.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
     ]);
-    expect(result.trustFailures.map((failure) => [failure.class, failure.subject])).toEqual([
+    expect(result.trustFailures.filter((failure) => ['refused-page', 'text-equivalent', 'offline-or-keyboard'].includes(failure.class))
+      .map((failure) => [failure.class, failure.subject])).toEqual([
       ['refused-page', 'pages/bad.html'],
       ['text-equivalent', 'pages/a.html#pex-figure-2'],
       ['offline-or-keyboard', 'pages/a.html'],
@@ -244,13 +248,13 @@ describe('publication', () => {
     ]);
     expect(result.checks.filter((check) => check.check === 'keyboard').map((check) => check.result)).toEqual(['passed', 'passed', 'passed', 'passed']);
     expect(result.evidenceReferences).toEqual([
-      { id: 'pex-ref-1', page: 'pages/a.html', reference: 'src/a.py#L1-L2' },
-      { id: 'pex-ref-2', page: 'pages/a.html', reference: 'src/b.py#L3' },
+      { id: 'pex-ref-1', page: 'pages/a.html', reference: 'src/a.py#L1-L2', result: 'fails', reason: 'path-absent' },
+      { id: 'pex-ref-2', page: 'pages/a.html', reference: 'src/b.py#L3', result: 'fails', reason: 'path-absent' },
     ]);
   });
 
   it('marks a figure\'s missing labels at the figure, and records a drawing with no text label as a check not run', () => {
-    const missing = publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
+    const missing = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg><div data-pex-text-equivalent=""><p>Alpha only.</p></div></figure>',
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"></rect></svg><div data-pex-text-equivalent=""><p>A square.</p></div></figure>',
     ].join('\n'))) }] });
@@ -263,11 +267,11 @@ describe('publication', () => {
 
   it('gives two candidates that differ in one authored byte, the commit or the recipe different identities', () => {
     const one = [{ path: 'a.html', bytes: encode('a') }];
-    const base = publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
-    expect(publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
-    expect(publish({ commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+    const base = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
+    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
   });
 });
 

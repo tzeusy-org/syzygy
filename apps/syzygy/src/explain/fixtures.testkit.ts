@@ -64,6 +64,14 @@ export function scratchWithSubject(): { readonly scratch: string; readonly subje
   return { scratch, subject };
 }
 
+/** A scratch area holding a subject of the caller's: `first` is the commit a run pins (`HEAD~1`), `later` the commit after it. */
+export function scratchWithFiles(first: Readonly<Record<string, string>>, later: Readonly<Record<string, string>>): { readonly scratch: string; readonly subject: string } {
+  const scratch = tempDir('pex-scratch-');
+  const subject = join(scratch, 'subject');
+  makeRepository(subject, first, later);
+  return { scratch, subject };
+}
+
 /** A declaration file outside every output directory. */
 export function writeDeclaration(scratch: string, text = '{"providers":[{"name":"fixture-provider","classes":["code-content"]}]}\n'): string {
   const file = join(scratch, 'declaration.json');

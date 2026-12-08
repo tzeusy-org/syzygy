@@ -68,3 +68,22 @@ export const TRUST_FAILURE_CLASSES = [
   'offline-or-keyboard',
 ] as const;
 export type TrustFailureClass = (typeof TRUST_FAILURE_CLASSES)[number];
+
+/** Why an evidence reference fails (PEX-REQ-020). `excluded-content`: the path is at the pinned commit but was excluded from the
+ * admitted set; `path-absent`: no such path at the pinned commit; `range-absent`: the line range is not in the file;
+ * `not-text`: the file's bytes are not UTF-8 text, so it has no lines; `quotation-mismatch`: the claimed quotation differs
+ * from the lines by more than whitespace; `malformed-reference`: not written in the conventions' form. */
+export const REFERENCE_FAILURES = [
+  'malformed-reference',
+  'path-absent',
+  'excluded-content',
+  'range-absent',
+  'not-text',
+  'quotation-mismatch',
+] as const;
+export type ReferenceFailure = (typeof REFERENCE_FAILURES)[number];
+
+/** The five kinds of statement (PEX-REQ-033), as an authored block names one in `data-pex-kind`. The first four carry an
+ * evidence reference; every one of them is the author's reading of the source. */
+export const STATEMENT_KINDS = ['declares', 'implementation', 'work', 'inference', 'unknown'] as const;
+export type StatementKind = (typeof STATEMENT_KINDS)[number];

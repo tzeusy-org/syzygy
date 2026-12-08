@@ -11,7 +11,9 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dependencies, readJson, runExplain, scratchWithSubject, standInPolicy, writeDeclaration, type CommandRun } from './fixtures.testkit.js';
+import {
+  dependencies, readJson, runExplain, scratchWithFiles, scratchWithSubject, standInPolicy, writeDeclaration, type CommandRun,
+} from './fixtures.testkit.js';
 
 /** The shipped closed list, as a file of the recipe the package ships. */
 export const SHIPPED_CONSTRUCTS = fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/constructs.json', import.meta.url));
@@ -49,17 +51,32 @@ export interface PublishedRun {
   readonly site: string;
   readonly recipe: string;
   readonly record: Record<string, unknown>;
+  /** The subject's clone, for a checker that reads it with git itself. */
+  readonly subject: string;
+}
+
+/** A subject of the test's own (syzygy-x0j4.4.4): the pinned commit's files, the later commit's, and the paths the stand-in
+ * screening policy withholds as `excluded-artifact`. */
+export interface FixtureSubject {
+  readonly first: Readonly<Record<string, string>>;
+  readonly later: Readonly<Record<string, string>>;
+  readonly withhold: readonly string[];
 }
 
 /** Runs the command on the fixture subject with `files` as the stand-in author's result; every source file is admitted. */
-export async function runWithCandidate(files: Readonly<Record<string, string>>, options: { readonly constructs?: boolean; readonly standIn?: boolean; readonly authorOut?: boolean } = {}): Promise<PublishedRun> {
-  const { scratch, subject } = scratchWithSubject();
+export async function runWithCandidate(
+  files: Readonly<Record<string, string>>,
+  options: { readonly constructs?: boolean; readonly standIn?: boolean; readonly authorOut?: boolean; readonly subject?: FixtureSubject } = {},
+): Promise<PublishedRun> {
+  const { scratch, subject } = options.subject === undefined ? scratchWithSubject() : scratchWithFiles(options.subject.first, options.subject.later);
+  const withheld = new Set(options.subject?.withhold ?? []);
   const out = join(scratch, 'out');
   const recipe = writePublishingRecipe(scratch, options.constructs ?? true);
   const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', recipe];
   if (options.standIn ?? true) args.push('--stand-in', writeStandIn(scratch, files, options.authorOut ?? true));
-  const result = await runExplain(args, dependencies(standInPolicy('pex-fixture-policy-1', () => ({ admit: true }))));
-  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')) };
+  const decide = (path: string): unknown => (withheld.has(path) ? { admit: false, class: 'excluded-artifact' } : { admit: true });
+  const result = await runExplain(args, dependencies(standInPolicy('pex-fixture-policy-1', decide)));
+  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject };
 }
 
 export const readText = (file: string): string => readFileSync(file, 'utf8');

@@ -18,7 +18,7 @@ import {
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
-  '<figure data-pex-figure="">',
+  '<figure data-pex-figure="" data-pex-kind="implementation">',
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 40"><text x="10" y="20" data-pex-ref="${ref}">${name} in</text><text x="150" y="20">${name} out</text></svg>`,
   `<figcaption>${name}</figcaption>`,
   `<div data-pex-text-equivalent=""><p>${name} in, then ${name} out.</p></div>`,
@@ -28,8 +28,8 @@ const FIGURE = (name: string, ref: string): string => [
 const FILES = {
   'a-opening.html': page('Opening', [
     '<main>',
-    '<section data-pex-opening=""><h1>What the fixture is for</h1><p data-pex-ref="README.md#L1">It prints one line.</p></section>',
-    '<section data-pex-journey=""><h2>One run</h2><p>Read, then print.</p></section>',
+    '<section data-pex-opening=""><h1 data-pex-framing="">What the fixture is for</h1><p data-pex-kind="declares" data-pex-ref="README.md#L1">It prints one line.</p></section>',
+    '<section data-pex-journey=""><h2 data-pex-framing="">One run</h2><p data-pex-framing="">Read, then print.</p></section>',
     FIGURE('Reading', 'src/main.py#L1'),
     '</main>',
   ].join('\n'), '<link rel="stylesheet" href="look.css">\n'),

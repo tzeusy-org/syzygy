@@ -30,6 +30,8 @@ export interface CandidateRecord {
   readonly identity: string;
   /** `stand-in`: a recorded author result handed to the command (`--stand-in`), in place of an author session. */
   readonly origin: 'stand-in';
+  /** The provider the authorship statement names (PEX-REQ-033), or Unknown with the reason. */
+  readonly provider: string | Unknown;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
   readonly evidenceReferences: readonly EvidenceReference[];

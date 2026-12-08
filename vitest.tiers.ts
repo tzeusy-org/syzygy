@@ -26,6 +26,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'apps/syzygy/src/explain/pex-req-005.test.ts',
   'apps/syzygy/src/explain/pex-req-011.test.ts',
   'apps/syzygy/src/explain/pex-req-012.test.ts',
+  'apps/syzygy/src/explain/pex-req-020.test.ts',
   'apps/syzygy/src/explain/pex-req-052.test.ts',
   'apps/three-surface-poc/src/block-provenance-sweep.test.ts',
   'apps/three-surface-poc/src/capture-test-artifact-main.test.ts',

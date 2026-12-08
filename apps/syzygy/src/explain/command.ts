@@ -31,6 +31,8 @@ import {
   stopRunRecord,
   stopWithoutLoop,
   unknownBecause,
+  isUnknown,
+  type AdmittedSource,
   type DeclarationReading,
   type RecipeFile,
   type RunRecord,
@@ -231,7 +233,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     await write(record);
     const prepared = await prepare(inputs, deps, write, () => record, io);
     const published = prepared.blocked === undefined && inputs.standIn !== null
-      ? await publishStandIn(out, inputs.standIn, prepared.recipe, write, () => record)
+      ? await publishStandIn(out, inputs.standIn, prepared.recipe, prepared.source, write, () => record)
       : undefined;
     return await finish(out, recordFile, prepared.blocked, published, deps, () => record, write, io);
   } catch (cause) {
@@ -245,6 +247,9 @@ interface Prepared {
   readonly blocked?: string;
   /** The recipe's files as read for its identity, so the run uses the bytes its record names; absent when unreadable. */
   readonly recipe?: readonly RecipeFile[];
+  /** The admitted files' bytes at the pin and the excluded paths, which evidence references resolve against; absent when the
+   * source was not read. */
+  readonly source?: AdmittedSource;
 }
 
 /** Preparation, step by step, each recorded as it completes. */
@@ -302,7 +307,11 @@ async function prepare(
   }
   const prepared = prepareSource(tree.files, policy.screen);
   await write({ ...current(), admitted: prepared.admitted, excluded: prepared.excluded });
-  return recipeRead;
+  // The bytes the run admitted, read from git at the pin: references resolve against these, never against a working tree.
+  const admittedPaths = new Set(prepared.admitted.map((file) => file.path));
+  const admitted = new Map<string, Uint8Array>();
+  for (const file of tree.files) if (admittedPaths.has(file.path)) admitted.set(file.path, file.bytes);
+  return { ...recipeRead, source: { admitted, excluded: new Set(prepared.excluded.map((file) => file.path)) } };
 }
 
 type StandInOutcome = { readonly candidate: string } | { readonly unpublished: string };
@@ -313,20 +322,30 @@ async function publishStandIn(
   out: string,
   standIn: string,
   recipe: readonly RecipeFile[] | undefined,
+  source: AdmittedSource | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<StandInOutcome> {
   const authored = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
   if ('fault' in authored) return { unpublished: authored.fault };
+  if (source === undefined) return { unpublished: 'the admitted source was not read, so no evidence reference can be resolved' };
+  // The provider the authorship statement names. A stand-in is a recorded result with no send record of its own, so it names the
+  // provider an author session would be sent to: the declaration's first. The session runner (tasks 1.17 and 1.18) names the
+  // provider of the session's own send record instead.
+  const declaration = current().declaration;
+  const provider = isUnknown(declaration)
+    ? unknownBecause(`the declaration was not read: ${declaration.unknown}`)
+    : declaration.providers[0]?.name ?? unknownBecause('the declaration names no provider');
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
-  const publication = await publishCandidate({ out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored });
+  const publication = await publishCandidate({ out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, source, provider });
   await write({
     ...current(),
     candidates: [...current().candidates, {
       identity: publication.candidate,
       origin: 'stand-in',
+      provider,
       authored: publication.authored,
       refused: publication.refused,
       evidenceReferences: publication.evidenceReferences,
