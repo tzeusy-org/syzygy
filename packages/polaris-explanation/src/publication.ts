@@ -4,6 +4,11 @@
 // - Each authored file is admitted whole or refused whole (`admission.ts`). A refused page is not published: a notice stands at
 //   its path, naming the classes refused, and the run record names the page, the classes and what was found. A page that links a
 //   refused stylesheet is refused with the stylesheet's classes. Nothing authored is stripped or rewritten.
+// - A file the run's secret screening withheld before publication (PEX-REQ-002: its body matched the declared policy, so the
+//   withholding marker stands in its place) is not judged as authored: the marker is the run's, not the author's. A notice says
+//   at the page's path that the page was withheld by screening, naming the item, its digest and the detectors that matched,
+//   never the matched text; the withholding is a trust failure of the candidate (class `redaction`), and it is not a refusal
+//   (syzygy-x0j4.13). A file whose name was withheld is not handed to publication at all; its withholding is a trust failure too.
 // - An admitted page is published byte for byte as authored, with the shell's marks inserted between authored bytes. Every mark
 //   is an element carrying `data-pex-shell`, which no authored file may carry, so a reader can remove the shell and get the
 //   authored page back. The marks: the shell's stylesheet link, a link back to the contents, an anchor at each figure, at each
@@ -51,11 +56,12 @@ import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
 import type { ConstructList } from './constructs.js';
 import { resolveReference, type AdmittedSource } from './evidence.js';
-import { checkLinks } from './links.js';
+import { checkLinks, resolveSitePath } from './links.js';
 import { KIND_WORDS, readStatements, type StatementFinding } from './statements.js';
 import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
-import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown } from './vocabulary.js';
+import { WITHHELD_MARKER } from './screening.js';
+import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown, type WithholdingClass } from './vocabulary.js';
 
 export interface AuthoredFile {
   /** Relative to the author's `out/`, with `/` between segments. */
@@ -70,6 +76,25 @@ export interface RefusedFile {
   /** What was found, one line each; never the refused content itself. */
   readonly found: readonly string[];
   /** Where the notice stands in the site, or null for a file that is not a page. */
+  readonly notice: string | null;
+}
+
+/** An item of the candidate's author result that the run's secret screening withheld before publication (the run record's
+ * redaction entry for it): a file's body, which stands as the withholding marker, or a file's name, whose file was not kept. */
+export interface WithheldItem {
+  readonly item: 'body' | 'name';
+  /** The authored path for a body; for a name, the marker, since the name itself is withheld. */
+  readonly file: string;
+  readonly class: WithholdingClass;
+  /** The whole item's digest, as the run record names it. */
+  readonly sha256: string;
+  /** The ids of the detectors that matched; empty when the item could not be screened. */
+  readonly detectors: readonly string[];
+}
+
+/** An authored file publication found withheld by screening, and where its notice stands (null for a file that is not a page). */
+export interface WithheldFile {
+  readonly path: string;
   readonly notice: string | null;
 }
 
@@ -116,6 +141,8 @@ export interface Publication {
   readonly files: Readonly<Record<string, string>>;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
+  /** The authored files the run's screening withheld, which publication neither judged nor refused. */
+  readonly withheld: readonly WithheldFile[];
   readonly evidenceReferences: readonly EvidenceReference[];
   readonly route: readonly RouteStop[];
   readonly checks: readonly CheckResult[];
@@ -135,6 +162,9 @@ export interface PublicationInput {
   readonly provider: string | Unknown;
   /** The run's raw-read disclosure, which every page the publication emits carries (PEX-REQ-004). */
   readonly disclosure: Disclosure;
+  /** The run's redaction entries for the attempt whose result this is: a body entry at an authored path whose file is the marker
+   * is published as withheld, and each name entry is a trust failure. None when absent. */
+  readonly withheld?: readonly WithheldItem[];
 }
 
 /** Where authored files are published, under `site/`. The shell's files sit at the top. */
@@ -521,7 +551,32 @@ function refusalNotice(name: string, classes: readonly RefusalClass[], disclosur
   ].join('\n'), disclosure, authorship);
 }
 
-function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], disclosure: Disclosure, authorship: string): string {
+/** What a withheld item's notice and trust failure say: why it was withheld, by class and detector ids, never the matched text. */
+function withheldBecause(item: WithheldItem): string {
+  if (item.class === 'unclassifiable-excluded') return 'it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable';
+  return item.detectors.length === 0
+    ? 'it matched the secret-detection policy (no detector is recorded for it)'
+    : `it matched the secret-detection policy, by the detector${item.detectors.length === 1 ? '' : 's'} ${item.detectors.join(', ')}`;
+}
+
+function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure, authorship: string): string {
+  const detectors = item.detectors.length === 0
+    ? ''
+    : ` Detector${item.detectors.length === 1 ? '' : 's'} that matched: ${item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ')}.`;
+  // Line positions are not recorded: the policy retains detectorId, not a position, for an item excluded whole (syzygy-x0j4.13).
+  const where = item.class === 'excluded-artifact'
+    ? ' Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.'
+    : '';
+  return shellPage(`Withheld by screening: ${name}`, `../${SHELL_STYLESHEET}`, [
+    `<main ${SHELL_ATTRIBUTE}="withheld">`,
+    '<h1>This page was withheld by secret screening</h1>',
+    `<p>The page <code>${escapeHtml(name)}</code> that the author wrote was withheld whole before publication, because ${escapeHtml(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${escapeHtml(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
+    `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
+    '</main>',
+  ].join('\n'), disclosure, authorship);
+}
+
+function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], withheld: readonly WithheldFile[], disclosure: Disclosure, authorship: string): string {
   const stops = route.length === 0
     ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
     : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
@@ -534,6 +589,9 @@ function entryPage(route: readonly RouteStop[], pages: readonly string[], refuse
       const what = file.notice === null ? `<code>${escapeHtml(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${escapeHtml(file.path)}</a>`;
       return `<li>${what}: ${file.classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ')}</li>`;
     }).join('\n')}\n</ul>`;
+  const withheldList = withheld.length === 0
+    ? '<p>Nothing was withheld by screening.</p>'
+    : `<ul>\n${withheld.map((file) => `<li>${file.notice === null ? `<code>${escapeHtml(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${escapeHtml(file.path)}</a>`}</li>`).join('\n')}\n</ul>`;
   return shellPage('Contents of this explanation', SHELL_STYLESHEET, [
     `<main ${SHELL_ATTRIBUTE}="contents">`,
     '<h1>Contents of this explanation</h1>',
@@ -548,6 +606,10 @@ function entryPage(route: readonly RouteStop[], pages: readonly string[], refuse
     `<section ${SHELL_ATTRIBUTE}="refused">`,
     '<h2>Refused at publication</h2>',
     refusals,
+    '</section>',
+    `<section ${SHELL_ATTRIBUTE}="withheld">`,
+    '<h2>Withheld by secret screening</h2>',
+    withheldList,
     '</section>',
     `<p><a href="${SOURCE_PAGE_PATH}">The source this explanation reads</a></p>`,
     '</main>',
@@ -607,7 +669,7 @@ function linkedStylesheets(sitePath: string, document: MarkupDocument): string[]
 
 /** Checks every link of the site (PEX-REQ-021), marks each that does not resolve where it stands and each external one as
  * external, and keeps every link. */
-function markLinks(files: Record<string, string>): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
+function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, string>): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
   const byPage = new Map<string, Insertion[]>();
@@ -626,9 +688,14 @@ function markLinks(files: Record<string, string>): { readonly checks: CheckResul
     } else {
       count += 1;
       const id = `pex-link-${count}`;
-      checks.push({ check: 'link', subject: `${link.page}#${id}`, result: 'failed', detail: `the link to ${link.href} does not resolve: ${link.detail}` });
-      trustFailures.push({ class: 'link', foundBy: 'check:link', subject: `${link.page}#${id}`, detail: `the link to ${link.href} does not resolve: ${link.detail}` });
-      text = `<span ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="link" id="${id}"> Check failed: this link does not resolve in the site (${escapeHtml(link.detail)}).</span>`;
+      // A link into a page that stands as a notice says why the page is not there, so a withheld page does not read as a page
+      // the author wrote without the target (syzygy-x0j4.13).
+      const target = resolveSitePath(link.page, link.href.split('#')[0] ?? '');
+      const instead = target === undefined ? undefined : notices.get(target);
+      const detail = instead === undefined ? link.detail : `${link.detail}; ${instead}`;
+      checks.push({ check: 'link', subject: `${link.page}#${id}`, result: 'failed', detail: `the link to ${link.href} does not resolve: ${detail}` });
+      trustFailures.push({ class: 'link', foundBy: 'check:link', subject: `${link.page}#${id}`, detail: `the link to ${link.href} does not resolve: ${detail}` });
+      text = `<span ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="link" id="${id}"> Check failed: this link does not resolve in the site (${escapeHtml(detail)}).</span>`;
     }
     const list = byPage.get(link.page) ?? [];
     list.push({ at: link.at, text });
@@ -664,21 +731,54 @@ export function publish(input: PublicationInput): Publication {
   const entries: ResolvedEntry[] = [];
   const authorship = authorshipStatement(input.recipeIdentity, input.provider);
   const authored = [...input.authored].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  // Site paths that stand as a notice in place of an authored page, with what a link into one should say.
+  const notices = new Map<string, string>();
   const refuse = (path: string, findings: readonly Finding[], page: boolean): void => {
     const classes = classesOf(findings);
     const notice = page ? pagePath(path) : null;
     refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
     if (notice !== null) {
       files[notice] = refusalNotice(path, classes, input.disclosure, authorship);
+      notices.set(notice, `${notice} stands as a notice in place of the page, which publication refused (${classes.join(', ')})`);
       trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
     }
   };
+
+  // What the run's screening withheld from this result. A body item is recognised only where the authored file is the marker
+  // itself and the run recorded the withholding at that path: a page the author wrote to read like the marker is judged as
+  // authored, and a recorded withholding never hides an authored page.
+  const withheld: WithheldFile[] = [];
+  const withheldBodies = new Map<string, WithheldItem>();
+  for (const item of input.withheld ?? []) {
+    if (item.item === 'body') {
+      withheldBodies.set(item.file, item);
+    } else {
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; its digest ${item.sha256}` });
+    }
+  }
+  const isMarker = (bytes: Uint8Array): boolean => decodeUtf8(bytes) === WITHHELD_MARKER;
+  const matched = new Set<string>();
 
   const list = 'fault' in input.constructs ? undefined : input.constructs;
   const stylesheets = new Map<string, readonly Finding[]>();
   const pages: AuthoredFile[] = [];
   for (const file of authored) {
     const kind = AUTHORED_NAME.exec(file.path)?.[1];
+    const screened = withheldBodies.get(file.path);
+    if (screened !== undefined && isMarker(file.bytes)) {
+      const notice = kind === 'html' ? pagePath(file.path) : null;
+      withheld.push({ path: file.path, notice });
+      matched.add(file.path);
+      // A file with no notice is published nowhere, so its subject is the authored path, not a site path (#1213 review N1).
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; its digest ${screened.sha256}` });
+      if (notice !== null) {
+        files[notice] = withheldNotice(file.path, screened, input.disclosure, authorship);
+        notices.set(notice, `${notice} stands as a notice in place of the page, which secret screening withheld`);
+      }
+      // A withheld name of a kind publication does not admit is still refused for its name, which is the author's.
+      if (kind === undefined) refuse(file.path, [{ class: 'unlisted-file', detail: 'a file publication does not admit: one flat name ending .html or .css' }], false);
+      continue;
+    }
     if (kind === undefined) {
       refuse(file.path, [{ class: 'unlisted-file', detail: 'a file publication does not admit: one flat name ending .html or .css' }], false);
     } else if (list === undefined) {
@@ -691,6 +791,20 @@ export function publish(input: PublicationInput): Publication {
     } else {
       pages.push(file);
     }
+  }
+
+  // A body withholding of the attempt that no marker file answers is still a redaction in generated content: a file the run
+  // built for the working directory, one intake did not read past the result's limits, or one recorded withheld whose file
+  // publication received is not the marker (then judged as authored above). Each is a trust failure and a line of the contents
+  // (#1213 review S1).
+  const kept = new Set(authored.map((file) => file.path));
+  for (const [path, item] of withheldBodies) {
+    if (matched.has(path)) continue;
+    withheld.push({ path, notice: null });
+    const where = kept.has(path)
+      ? 'the run recorded it withheld by screening, but the file publication received is not the marker, so publication judged it as authored'
+      : 'it was withheld by screening and is not among the files publication received';
+    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; its digest ${item.sha256}` });
   }
 
   const published: string[] = [];
@@ -724,11 +838,12 @@ export function publish(input: PublicationInput): Publication {
   }
 
   refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  files[ENTRY_PAGE] = entryPage(route, published, refused, input.disclosure, authorship);
+  withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  files[ENTRY_PAGE] = entryPage(route, published, refused, withheld, input.disclosure, authorship);
   files[EVIDENCE_PAGE] = evidencePage(input.commit, entries, input.disclosure, authorship);
   files[SHELL_STYLESHEET] = SHELL_CSS;
 
-  const links = markLinks(files);
+  const links = markLinks(files, notices);
   checks.push(...links.checks);
   trustFailures.push(...links.trustFailures);
   for (const path of Object.keys(files)) {
@@ -744,6 +859,7 @@ export function publish(input: PublicationInput): Publication {
     files,
     authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
     refused,
+    withheld,
     evidenceReferences: references,
     route,
     checks,
