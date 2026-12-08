@@ -3,12 +3,13 @@
 //
 // Two layers decide. The recipe's list (`constructs.ts`) names what may appear. Under it, rules of the core refuse what no list
 // may admit, whatever the recipe says: a script, an event-handler attribute, embedded active content, a load from outside the
-// site's own files, any address-bearing attribute but a link's `href` and a stylesheet link's `href`, and what only the shell
-// writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
+// site's own files, any address-bearing attribute but a link's `href` and a stylesheet link's `href`, an SVG presentation value
+// outside a plain grammar, a stylesheet value that hides text or a focus ring or reorders a box (`valueRules`), a nesting a
+// browser would end early by an implied end tag, and what only the shell writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
 // published site against the list finds nothing off it.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
-import { readCss } from './css.js';
+import { readCss, type Declaration } from './css.js';
 import { attributeOf, decodeReferences, elementsOf, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { REFUSAL_CLASSES, type RefusalClass } from './vocabulary.js';
 
@@ -36,6 +37,13 @@ const LOCAL_STYLESHEET = /^[a-z0-9][a-z0-9._-]*\.css$/u;
 const OUTSIDE_LINK = /^https?:\/\/[^\s"'<>\\]+$/iu;
 const SHELL_LEVEL = /^(?:\.\.\/|pages\/)/u;
 const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/u;
+/** The SVG attributes that are text, names or references, never read as CSS; xmlns is compared whole below. */
+const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'id', 'class', 'role', 'lang', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-pex-ref', 'data-pex-figure',
+  'data-pex-text-equivalent', 'data-pex-opening', 'data-pex-journey', 'xmlns',
+]);
+const SVG_PLAIN_VALUE = /^[A-Za-z0-9#%., +-]*$/u;
+const SVG_TRANSFORM = /^(?:(?:matrix|translate|scale|rotate|skewx|skewy)\([0-9eE., +-]*\)[ ,]*)+$/iu;
 
 /** An address as a browser reads it: references decoded, tabs and line breaks removed, controls and spaces trimmed. */
 function addressOf(raw: string): string | undefined {
@@ -105,6 +113,24 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       findings.push({ class: classOfAddress(loaded.trim()), detail: `the address ${JSON.stringify(address)} in ${said}` });
       continue;
     }
+    if (element.namespace === 'svg' && !SVG_TEXT_ATTRIBUTES.has(name)) {
+      // A browser reads an SVG presentation attribute as CSS, after decoding its character references: so the decoded value
+      // must be numbers, keywords and hex colours alone, a local paint `url(#id)`, or a transform list. No escape, no other
+      // function, no string.
+      const decoded = decodeReferences(attribute.value);
+      if (decoded === undefined) {
+        findings.push({ class: 'unparseable', detail: `a character reference in ${said} this reader does not decode` });
+        continue;
+      }
+      const value = decoded.trim();
+      if (!(SVG_PLAIN_VALUE.test(value) || LOCAL_PAINT.test(value) || (name === 'transform' && SVG_TRANSFORM.test(value)))) {
+        const inner = /url\(\s*["']?([^"')]*)/iu.exec(decoded)?.[1];
+        findings.push(inner !== undefined
+          ? { class: classOfAddress(inner.trim()), detail: `the address in ${said}` }
+          : { class: 'unlisted-construct', detail: `a value of ${said} that is not numbers, keywords, a hex colour, a local paint or a transform` });
+        continue;
+      }
+    }
     if (/url\(/iu.test(attribute.value) && !LOCAL_PAINT.test(attribute.value.trim())) {
       const inner = /url\(\s*["']?([^"')]*)/iu.exec(attribute.value)?.[1] ?? '';
       findings.push({ class: classOfAddress(inner.trim()), detail: `the address in ${said}` });
@@ -168,6 +194,30 @@ function judgeStructure(document: MarkupDocument, findings: Finding[]): void {
       fault('a link inside a link');
     }
   }
+  judgeImpliedEnds(parts[1]!, [], fault);
+}
+
+/** Elements whose start tag closes an open `<p>` (HTML's parsing rules), so a browser would end the paragraph before them. */
+const CLOSES_P: ReadonlySet<string> = new Set([
+  'address', 'article', 'aside', 'blockquote', 'details', 'dialog', 'div', 'dl', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'search', 'section', 'table', 'ul',
+]);
+const HEADINGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const REQUIRED_PARENT: Readonly<Record<string, ReadonlySet<string>>> = { li: new Set(['ul', 'ol']), dt: new Set(['dl']), dd: new Set(['dl']) };
+
+/** The nestings a browser ends early by an implied end tag, so that its tree would differ from the text's: a block inside a
+ * paragraph, a heading inside a heading, a list item outside a list, a term or description outside a description list. Refused
+ * as unparseable, since the shell's marks are placed by the text's tree. */
+function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fault: (detail: string) => void): void {
+  for (const child of elementChildren(element.children)) {
+    if (child.namespace === 'html') {
+      if (CLOSES_P.has(child.name) && ancestors.concat(element.name).includes('p')) fault(`<${child.name}> inside a <p>, which a browser ends before it`);
+      if (HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))) fault(`<${child.name}> inside a heading`);
+      const parents = REQUIRED_PARENT[child.name];
+      if (parents !== undefined && !parents.has(element.name)) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
+    }
+    judgeImpliedEnds(child, ancestors.concat(element.name), fault);
+  }
 }
 
 export interface PageJudgment {
@@ -213,6 +263,7 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
         if (!allowed.has(identifier)) findings.push({ class: 'unlisted-construct', detail: `the value ${identifier} of ${property.property}` });
       }
     }
+    for (const detail of valueRules(property)) findings.push({ class: 'unlisted-construct', detail: `${detail} in ${property.property}` });
   }
   for (const name of use.pseudoClasses) {
     if (list.pseudoClasses.has(name) || (writer === 'shell' && shellOnly.pseudoClasses.has(name))) continue;
@@ -225,6 +276,32 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
     if (name === 'expression') findings.push({ class: 'script', detail: 'an expression() value' });
     else if (!list.functions.has(name)) findings.push({ class: 'unlisted-construct', detail: `the function ${name}()` });
   }
+}
+
+const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height']);
+const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height']);
+const COLOUR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla']);
+const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
+
+/** The values the core refuses whatever the recipe lists, because they hide text or a focus ring, move a box over another or
+ * reorder what is read: so that the static offline and keyboard checks hold for every admitted stylesheet. A negative number;
+ * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
+ * fourth component other than 1); `calc()` outside a width or height; a zero font size, width or height. */
+function valueRules(declaration: Declaration): string[] {
+  const refused: string[] = [];
+  if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');
+  if (declaration.identifiers.some((identifier) => identifier.endsWith('-reverse'))) refused.push('a reversed direction');
+  if (declaration.identifiers.includes('transparent')) refused.push('a transparent colour');
+  if (declaration.hexColours.some((hex) => hex.length === 5 || hex.length === 9)) refused.push('a colour with an alpha channel');
+  for (const call of declaration.calls) {
+    if (COLOUR_FUNCTIONS.has(call.name)) {
+      const components = call.arguments.split(/[\s,/]+/u).filter((part) => part !== '');
+      if (components.length > 3 && !OPAQUE.test(components[3]!)) refused.push(`a colour that is not opaque (${call.name}(${call.arguments}))`);
+    }
+    if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
+  }
+  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => parseFloat(number) === 0)) refused.push('a zero size');
+  return refused;
 }
 
 /** Judges one stylesheet's bytes against the list. */

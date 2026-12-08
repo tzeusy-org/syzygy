@@ -59,10 +59,23 @@ const UNLABELLED = [
   '</figure>',
 ].join('\n');
 
+// A short label that the equivalent holds only inside a longer word: "Go" in "Going" does not name it.
+const SHORT_LABEL = [
+  '<figure data-pex-figure="">',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Go</text><text x="100" y="20">Stop</text></svg>',
+  '<figcaption>Two signals</figcaption>',
+  '<div data-pex-text-equivalent=""><p>Going on until Stop.</p></div>',
+  '</figure>',
+].join('\n');
+
 const FILES = {
   'cache.html': page('The cache', `<main>\n${SEQUENCE}\n${NO_EQUIVALENT}\n</main>`),
+  'signals.html': page('Signals', `<main>\n${SHORT_LABEL}\n</main>`),
   'stages.html': page('Stages', `<main>\n${MISSING_LABEL}\n${UNLABELLED}\n</main>`),
 };
+
+/** The checker's own reading of "names": the label's words occur as whole words, consecutive and in order. */
+const names = (said: string, label: string): boolean => ` ${said.split(/[^\p{L}\p{N}]+/u).join(' ')} `.includes(` ${label.split(/[^\p{L}\p{N}]+/u).join(' ')} `);
 
 const figuresOf = (html: string): CheckerElement[] => [...walk(readHtml(html))].filter((element) => element.tag === 'figure' && element.attributes['data-pex-figure'] !== undefined);
 const equivalentOf = (figure: CheckerElement): CheckerElement | undefined => [...walk(figure)].find((element) => element.attributes['data-pex-text-equivalent'] !== undefined);
@@ -75,9 +88,11 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
   let run: PublishedRun;
   let cache: CheckerElement[];
   let stages: CheckerElement[];
+  let signals: CheckerElement[];
   beforeAll(async () => {
     run = await runWithCandidate(FILES);
     cache = figuresOf(readText(join(run.site, 'pages', 'cache.html')));
+    signals = figuresOf(readText(join(run.site, 'pages', 'signals.html')));
     stages = figuresOf(readText(join(run.site, 'pages', 'stages.html')));
   });
 
@@ -85,7 +100,13 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     const figure = cache[0]!;
     const said = textUnder(equivalentOf(figure)!);
     expect(labelsOf(figure)).toEqual(['Receive request', 'Check cache', 'if the cache holds the page', 'Send response', 'Cached page sent', 'Fresh page built']);
-    expect(labelsOf(figure).filter((label) => !said.includes(label))).toEqual([]);
+    expect(labelsOf(figure).filter((label) => !names(said, label))).toEqual([]);
+  });
+
+  it('does not take a short label inside a longer word for the label', () => {
+    const figure = signals[0]!;
+    expect(labelsOf(figure).filter((label) => !names(textUnder(equivalentOf(figure)!), label))).toEqual(['Go']);
+    expect(marksOf(figure)).toEqual([['failed-check', 'Check failed: the text equivalent does not name "Go", which the figure shows.']]);
   });
 
   it('the sequence figure\'s equivalent states the three steps in the written order, the condition and both outcomes', () => {
@@ -112,15 +133,17 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     expect(checks).toEqual([
       ['pages/cache.html#pex-figure-1', 'passed', 'the text equivalent names all 6 labels of the drawing'],
       ['pages/cache.html#pex-figure-2', 'failed', 'the figure has no text equivalent'],
+      ['pages/signals.html#pex-figure-1', 'failed', 'the text equivalent does not name "Go"'],
       ['pages/stages.html#pex-figure-1', 'failed', 'the text equivalent does not name "Renderer"'],
       ['pages/stages.html#pex-figure-2', 'not-run', 'label check not run: the drawing has no label a parser reads as text'],
     ]);
     // The denominator is every figure of the site, by the checker's own count.
-    expect(checks.length).toBe(cache.length + stages.length);
+    expect(checks.length).toBe(cache.length + signals.length + stages.length);
     const failures = ((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
       .filter((failure) => failure['class'] === 'text-equivalent').map((failure) => [failure['subject'], failure['foundBy']]);
     expect(failures).toEqual([
       ['pages/cache.html#pex-figure-2', 'check:text-equivalent'],
+      ['pages/signals.html#pex-figure-1', 'check:text-equivalent'],
       ['pages/stages.html#pex-figure-1', 'check:text-equivalent'],
     ]);
   });

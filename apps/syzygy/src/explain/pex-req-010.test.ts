@@ -6,8 +6,10 @@
 // Observable: the site's files; the browser's behaviour on opening each page; the refusal notices; the run record; the recipe's
 // list. The browser capture and the parser are the checker's: every published page is opened in a headless Chrome with the
 // network emulated offline, counting the scripts it parses and the requests it sends (site-browser.testkit.ts), and the
-// published DOM and stylesheets are read against the recipe's `constructs.json`, which the test reads as a file. The
-// capability's admission report is not consulted. With no Chrome installed the browser rows skip and say so; they are not passed.
+// published DOM, and each published stylesheet as the browser's own CSS parser reads it, are compared with the recipe's
+// `constructs.json`, which the test reads as a file. The capability's admission report is not consulted. The refused fixtures
+// that would load from outside are also opened as authored, to show each refusal was of something live. With no Chrome
+// installed the browser rows skip and say so; they are not passed.
 //
 // The milestone's acceptance asks for one refused fixture per refusal class the run record names and one admitted fixture per
 // construct of the closed list: REFUSED holds the first, and the two COVERAGE pages and stylesheet hold every listed construct,
@@ -18,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SHIPPED_CONSTRUCTS, page, readText, runWithCandidate, type PublishedRun } from './publication-fixtures.testkit.js';
 import { filesUnder } from './fixtures.testkit.js';
-import { findBrowserExecutable, launchBrowser, openCaptured, prepareOffline, type Browser } from './site-browser.testkit.js';
+import { findBrowserExecutable, launchBrowser, openCaptured, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
 
 /** Synthetic markers, one per refused fixture: none may occur in any published file. */
 const MARKERS = {
@@ -30,6 +32,9 @@ const MARKERS = {
   reserved: 'PEX_FIXTURE_RESERVED_7c5',
   unparseable: 'PEX_FIXTURE_UNPARSEABLE_7c6',
   file: 'PEX_FIXTURE_FILE_7c7',
+  hiddenLoad: 'example.invalid/pex-fixture-hidden.png',
+  encodedPaint: 'example.invalid/pex-fixture-paint.svg',
+  escapedMarker: 'example.invalid/pex-fixture-marker.svg',
 };
 
 const CLEAN = page('A clean page', '<main><h1>Clean</h1><p>An admitted page that links <a href="coverage-html.html">another</a>.</p></main>');
@@ -44,6 +49,18 @@ const REFUSED = {
   'reserved.html': page('Reserved', `<main><p data-pex-shell="anchor">${MARKERS.reserved}</p></main>`),
   'unparseable.html': page('Unparseable', `<main><p class=loose>${MARKERS.unparseable}</p></main>`),
   'notes.txt': `${MARKERS.file}\n`,
+  // Adversarial fixtures, each a page a browser opened as authored loads from outside the site (the bite row below shows it):
+  // a load hidden from a reader that strips comments without reading strings; an SVG paint whose address is written with
+  // character references; an SVG marker whose address is written with a CSS escape.
+  'string-comment.html': page('String comment', '<main><p class="x">A paragraph with a background.</p></main>', '<link rel="stylesheet" href="string-comment.css">\n'),
+  'string-comment.css': `p { font-family: "/*"; }\np.x { background: url(https://${MARKERS.hiddenLoad}); }\np { font-family: "*/"; }\n`,
+  'svg-encoded.html': page('Encoded paint', `<main><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="url&#40;https://${MARKERS.encodedPaint}#a&#41;"></rect></svg></main>`),
+  'svg-escaped.html': page('Escaped marker', `<main><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5" stroke="#333" marker-end="u\\72l(https://${MARKERS.escapedMarker}#a)"></line></svg></main>`),
+};
+
+/** The refused fixtures a browser would load from outside the site, opened as authored. */
+const BITES: Readonly<Record<string, string>> = {
+  'remote-style.html': MARKERS.remote, 'string-comment.html': MARKERS.hiddenLoad, 'svg-encoded.html': MARKERS.encodedPaint, 'svg-escaped.html': MARKERS.escapedMarker,
 };
 
 const COVERAGE_HTML = page('Every HTML construct', [
@@ -129,6 +146,10 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
       ['remote.css', ['external-load'], null],
       ['reserved.html', ['reserved-for-shell'], 'pages/reserved.html'],
       ['script.html', ['script'], 'pages/script.html'],
+      ['string-comment.css', ['unparseable'], null],
+      ['string-comment.html', ['unparseable'], 'pages/string-comment.html'],
+      ['svg-encoded.html', ['external-load'], 'pages/svg-encoded.html'],
+      ['svg-escaped.html', ['unlisted-construct'], 'pages/svg-escaped.html'],
       ['unlisted.html', ['unlisted-construct'], 'pages/unlisted.html'],
       ['unparseable.html', ['unparseable'], 'pages/unparseable.html'],
     ]);
@@ -138,6 +159,7 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     const notices: Record<string, string> = {
       'active.html': 'active-content', 'handler.html': 'event-handler', 'remote-style.html': 'external-load', 'reserved.html': 'reserved-for-shell',
       'script.html': 'script', 'unlisted.html': 'unlisted-construct', 'unparseable.html': 'unparseable',
+      'string-comment.html': 'unparseable', 'svg-encoded.html': 'external-load', 'svg-escaped.html': 'unlisted-construct',
     };
     for (const [name, cls] of Object.entries(notices)) {
       const notice = readText(join(run.site, 'pages', name));
@@ -154,7 +176,8 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(published.map(([file]) => file)).toEqual([
       'evidence.html', 'index.html',
       'pages/active.html', 'pages/clean.html', 'pages/coverage-html.html', 'pages/coverage-svg.html', 'pages/coverage.css', 'pages/handler.html',
-      'pages/remote-style.html', 'pages/reserved.html', 'pages/script.html', 'pages/unlisted.html', 'pages/unparseable.html',
+      'pages/remote-style.html', 'pages/reserved.html', 'pages/script.html', 'pages/string-comment.html', 'pages/svg-encoded.html',
+      'pages/svg-escaped.html', 'pages/unlisted.html', 'pages/unparseable.html',
       'shell.css', 'source.html',
     ]);
     for (const marker of Object.values(MARKERS)) expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file), marker).toEqual([]);
@@ -213,6 +236,15 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
     await browser?.close();
   });
 
+  async function withTab<T>(use: (tab: BrowserPage) => Promise<T>): Promise<T> {
+    const tab = await browser.newPage();
+    try {
+      return await use(tab);
+    } finally {
+      await tab.close();
+    }
+  }
+
   const htmlPages = (): string[] => filesUnder(run.site).filter((file) => file.endsWith('.html'));
 
   interface DomElement { readonly ns: string; readonly name: string; readonly attributes: readonly string[] }
@@ -242,7 +274,7 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
   }, 120_000);
 
   it('runs no script and requests nothing outside the site\'s own files, on any published page', () => {
-    expect([...opened.keys()].length).toBe(13);
+    expect([...opened.keys()].length).toBe(16);
     for (const [name, page] of opened) {
       expect(page.scripts, name).toBe(0);
       expect(page.outside, name).toEqual([]);
@@ -266,24 +298,58 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
     expect(off).toEqual([]);
   });
 
-  it('finds, in every published stylesheet, only properties, pseudo-classes and functions on the recipe\'s list, and no at-rule or load', () => {
-    const properties = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
+  it('finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe\'s list', async () => {
+    // Chrome refuses a file page the rules of a linked file stylesheet, so each published stylesheet's bytes are handed to the
+    // browser's own parser in a <style> element of a blank page, and the rules it builds are read back.
+    const listed = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
     const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
+    const sheets = filesUnder(run.site).filter((file) => file.endsWith('.css'));
+    expect(sheets).toEqual(['pages/coverage.css', 'shell.css']);
     const off: string[] = [];
-    for (const name of filesUnder(run.site).filter((file) => file.endsWith('.css'))) {
-      const css = readText(join(run.site, name)).replace(/\/\*[\s\S]*?\*\//gu, '');
-      if (/@|url\(/iu.test(css)) off.push(`${name}: an at-rule or a load`);
-      for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/gu)) {
-        for (const pseudoClass of rule[1]!.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
-        if (rule[1]!.includes('::')) off.push(`${name}: a pseudo-element`);
-        for (const declaration of rule[2]!.split(';').filter((part) => part.trim() !== '')) {
-          const [property, value] = declaration.split(/:(.*)/su) as [string, string];
-          if (!properties.includes(property.trim())) off.push(`${name}: ${property.trim()}`);
+    for (const name of sheets) {
+      const parsed = await withTab(async (tab) => {
+        await tab.navigate('about:blank');
+        return tab.evaluate<{ longhands: string[]; rules: ({ selector: string; declarations: [string, string][] } | { other: string })[] }>(`(() => {
+          const probe = document.createElement('div').style;
+          const longhands = ${JSON.stringify(listed)}.flatMap((property) => { probe.cssText = ''; probe.setProperty(property, 'initial'); return [...probe]; });
+          const style = document.createElement('style');
+          style.textContent = ${JSON.stringify(readText(join(run.site, name)))};
+          document.head.appendChild(style);
+          const rules = [...style.sheet.cssRules].map((rule) => rule instanceof CSSStyleRule
+            ? { selector: rule.selectorText, declarations: [...rule.style].map((property) => [property, rule.style.getPropertyValue(property)]) }
+            : { other: rule.cssText });
+          return { longhands, rules };
+        })()`);
+      });
+      if (parsed.rules.length === 0) off.push(`${name}: no rule the browser read`);
+      for (const rule of parsed.rules) {
+        if ('other' in rule) {
+          off.push(`${name}: ${rule.other}`);
+          continue;
+        }
+        for (const pseudoClass of rule.selector.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
+        if (rule.selector.includes('::')) off.push(`${name}: a pseudo-element`);
+        for (const [property, value] of rule.declarations) {
+          if (!parsed.longhands.includes(property)) off.push(`${name}: ${property}`);
           for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
         }
       }
     }
     expect(off).toEqual([]);
+  });
+
+  it('opens each adversarial and remote-loading fixture, as authored, and sees it load from outside: the refusals were live', async () => {
+    const identity = String(candidateOf(run)['identity']);
+    const authored = join(run.out, 'candidates', identity, 'authored');
+    const loaded: Record<string, boolean> = {};
+    for (const [file, marker] of Object.entries(BITES)) {
+      loaded[file] = await withTab(async (tab) => {
+        await prepareOffline(tab);
+        const load = await openCaptured(tab, join(authored, file));
+        return load.requests.some((url) => url.includes(marker));
+      });
+    }
+    expect(loaded).toEqual({ 'remote-style.html': true, 'string-comment.html': true, 'svg-encoded.html': true, 'svg-escaped.html': true });
   });
 
   it('uses, across the admitted coverage fixtures, every construct the list admits from an author', () => {

@@ -195,6 +195,11 @@ function readStartTag(
   TAG_NAME.lastIndex = at + 1;
   const name = TAG_NAME.exec(text)![0].toLowerCase();
   let i = TAG_NAME.lastIndex;
+  // A browser's tag name runs to whitespace, "/" or ">": `<em_x="1">` is an element em_x to it, not em with an attribute.
+  const after = text[i];
+  if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {
+    return { fault: `a tag name that runs on past <${name}> as a browser reads it`, at };
+  }
   const attributes: Attribute[] = [];
   const seen = new Set<string>();
   for (;;) {

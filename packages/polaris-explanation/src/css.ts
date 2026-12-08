@@ -4,8 +4,9 @@
 // publication compares each with the recipe's closed list; it judges nothing itself.
 
 export interface CssUse {
-  /** Each declaration: its property, lowercased, the identifiers of its value, lowercased, and whether it is `!important`. */
-  readonly declarations: readonly { readonly property: string; readonly identifiers: readonly string[]; readonly important: boolean }[];
+  /** Each declaration: its property, lowercased; the identifiers, numbers, hex colours and function calls of its value; and
+   * whether it is `!important`. */
+  readonly declarations: readonly Declaration[];
   readonly pseudoClasses: readonly string[];
   readonly pseudoElements: readonly string[];
   readonly functions: readonly string[];
@@ -14,40 +15,72 @@ export interface CssUse {
   readonly addresses: readonly string[];
 }
 
+export interface Declaration {
+  readonly property: string;
+  /** Identifiers, lowercased. */
+  readonly identifiers: readonly string[];
+  /** Numbers as written, sign and unit included (`-2px`, `0`, `1.5`). */
+  readonly numbers: readonly string[];
+  /** Hex colours as written, `#` included. */
+  readonly hexColours: readonly string[];
+  /** Each function call: its name, lowercased, and its arguments' text as written. */
+  readonly calls: readonly { readonly name: string; readonly arguments: string }[];
+  readonly important: boolean;
+}
+
 export interface CssFault {
   readonly fault: string;
 }
 
 const IDENT = /-?[A-Za-z_][A-Za-z0-9_-]*/uy;
+const STRING_TEXT = /^[A-Za-z0-9 ,._-]*$/u;
 
 /** Reads a stylesheet's text. */
 export function readCss(source: string): CssUse | CssFault {
   if (source.includes('\\')) return { fault: 'an escape ("\\"), which this reader does not read' };
   if (/[<\u0000]/u.test(source)) return { fault: 'a "<" or a NUL character, which this reader does not read' };
+  // One pass over comments, strings and addresses together, as CSS Syntax tokenizes them: a "/*" inside a string or an unquoted
+  // url( opens no comment, and a quote inside a comment opens no string. A string that is not an address may hold only letters,
+  // digits, spaces and ",._-", so it can hide no comment, rule, block, declaration end or function from the passes after this one.
+  // Every address (a url( argument, quoted or not, or an @import string) is collected here, and a stylesheet naming one is read
+  // no further.
+  const addresses: string[] = [];
   let text = '';
   let i = 0;
   while (i < source.length) {
-    const open = source.indexOf('/*', i);
-    if (open < 0) {
-      text += source.slice(i);
-      break;
+    const c = source[i]!;
+    const url = /^url\(\s*/iu.exec(source.slice(i, i + 64));
+    if (c === '/' && source[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2);
+      if (close < 0) return { fault: 'a comment is not closed' };
+      text += ' ';
+      i = close + 2;
+    } else if (url !== null && source[i + url[0].length] !== '"' && source[i + url[0].length] !== "'") {
+      const close = source.indexOf(')', i);
+      addresses.push(source.slice(i + url[0].length, close < 0 ? source.length : close).trim());
+      text += 'url()';
+      i = close < 0 ? source.length : close + 1;
+    } else if (c === '"' || c === "'") {
+      const close = source.indexOf(c, i + 1);
+      if (close < 0) return { fault: 'a string is not closed' };
+      const inner = source.slice(i + 1, close);
+      if (/(?:url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
+      else if (!STRING_TEXT.test(inner)) return { fault: `a string holding a character other than letters, digits, spaces and ",._-": ${JSON.stringify(inner.slice(0, 24))}` };
+      text += STRING_TEXT.test(inner) ? source.slice(i, close + 1) : '""';
+      i = close + 1;
+    } else {
+      text += c;
+      i += 1;
     }
-    const close = source.indexOf('*/', open + 2);
-    if (close < 0) return { fault: 'a comment is not closed' };
-    text += `${source.slice(i, open)} `;
-    i = close + 2;
   }
 
-  const addresses: string[] = [];
-  for (const match of text.matchAll(/url\(\s*(["']?)([^"')]*)\1\s*\)?/giu)) addresses.push(match[2] ?? '');
   const atRules = [...text.matchAll(/@(-?[A-Za-z_][A-Za-z0-9_-]*)/gu)].map((match) => match[1]!.toLowerCase());
-  for (const match of text.matchAll(/@import\s+(["'])([^"']*)\1/giu)) addresses.push(match[2] ?? '');
   if (atRules.length > 0 || addresses.length > 0) {
     // Read no further: an at-rule or a load is refused whatever the rest says, and its own grammar is not this reader's.
     return { declarations: [], pseudoClasses: [], pseudoElements: [], functions: [], atRules, addresses };
   }
 
-  const declarations: { property: string; identifiers: string[]; important: boolean }[] = [];
+  const declarations: Declaration[] = [];
   const pseudoClasses: string[] = [];
   const pseudoElements: string[] = [];
   const functions: string[] = [];
@@ -78,10 +111,11 @@ export function readCss(source: string): CssUse | CssFault {
         important = true;
         value = value.slice(0, bang.index).trim();
       }
-      const identifiers: string[] = [];
-      const valueFault = readValue(value, identifiers, functions);
+      const parts: ValueParts = { identifiers: [], numbers: [], hexColours: [], calls: [] };
+      const valueFault = readValue(value, parts);
       if (valueFault !== undefined) return { fault: `the value of ${property}: ${valueFault}` };
-      declarations.push({ property, identifiers, important });
+      for (const call of parts.calls) functions.push(call.name);
+      declarations.push({ property, ...parts, important });
     }
     at = close + 1;
   }
@@ -138,7 +172,14 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
   return undefined;
 }
 
-function readValue(value: string, identifiers: string[], functions: string[]): string | undefined {
+interface ValueParts {
+  identifiers: string[];
+  numbers: string[];
+  hexColours: string[];
+  calls: { name: string; arguments: string }[];
+}
+
+function readValue(value: string, parts: ValueParts): string | undefined {
   if (value === '') return 'it is empty';
   let i = 0;
   let depth = 0;
@@ -148,17 +189,25 @@ function readValue(value: string, identifiers: string[], functions: string[]): s
     if ((match = /^\s+/u.exec(rest)) !== null || (match = /^[,/]/u.exec(rest)) !== null) {
       i += match[0].length;
     } else if ((match = /^#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/u.exec(rest)) !== null) {
+      parts.hexColours.push(match[0]);
       i += match[0].length;
     } else if ((match = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|[A-Za-z]+)?/u.exec(rest)) !== null) {
+      parts.numbers.push(match[0]);
       i += match[0].length;
     } else if ((match = /^"[^"]*"|^'[^']*'/u.exec(rest)) !== null) {
       i += match[0].length;
     } else if ((match = /^(-?[A-Za-z_][A-Za-z0-9_-]*)\(/u.exec(rest)) !== null) {
-      functions.push(match[1]!.toLowerCase());
+      const start = i + match[0].length;
+      let end = start;
+      for (let open = 1; end < value.length; end += 1) {
+        if (value[end] === '(') open += 1;
+        else if (value[end] === ')' && --open === 0) break;
+      }
+      parts.calls.push({ name: match[1]!.toLowerCase(), arguments: value.slice(start, end) });
       depth += 1;
       i += match[0].length;
     } else if ((match = /^-?[A-Za-z_][A-Za-z0-9_-]*/u.exec(rest)) !== null) {
-      identifiers.push(match[0].toLowerCase());
+      parts.identifiers.push(match[0].toLowerCase());
       i += match[0].length;
     } else if (rest.startsWith(')') && depth > 0) {
       depth -= 1;

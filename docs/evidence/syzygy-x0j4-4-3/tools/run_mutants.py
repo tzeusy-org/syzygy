@@ -41,6 +41,8 @@ TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
 PUB = "packages/polaris-explanation/src/publication.ts"
 ADM = "packages/polaris-explanation/src/admission.ts"
 STOP = "packages/polaris-explanation/src/stop.ts"
+CSS = "packages/polaris-explanation/src/css.ts"
+MARKUP = "packages/polaris-explanation/src/markup.ts"
 
 PAGE_RETURN = "  return { text: applyInsertions(text, insertions), route, checks, references };"
 
@@ -57,6 +59,15 @@ MUTANTS = [
     ("010-F2-outside-request", "PEX-REQ-010", "an outside request: a stylesheet that loads from elsewhere admitted", ADM,
      "    findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });",
      "    void cls;", T010),
+    ("010-F2b-load-hidden-by-a-string-comment", "PEX-REQ-010", "an outside request: a load hidden behind a comment opened inside a string", CSS,
+     "    } else if (c === '\"' || c === \"'\") {",
+     "    } else if (c === '\\u0000') {", T010),
+    ("010-F2c-svg-presentation-value-unread", "PEX-REQ-010", "an outside request: an SVG paint or marker address spelled with references or a CSS escape", ADM,
+     "    if (element.namespace === 'svg' && !SVG_TEXT_ATTRIBUTES.has(name)) {",
+     "    if (element.namespace === 'svg' && SVG_TEXT_ATTRIBUTES.has('never')) {", T010),
+    ("010-F3b-published-css-off-list", "PEX-REQ-010", "a published construct that is not on the list: a property the shell's stylesheet writes, seen by the browser's parse", PUB,
+     "  'a { color: #0b4f9c; }',",
+     "  'a { color: #0b4f9c; position: relative; }',", T010),
     ("010-F3-published-construct-off-list", "PEX-REQ-010", "a published construct that is not on the list (written by the shell)", PUB,
      "    '<h1>Contents of this explanation</h1>',",
      "    '<h1><u>Contents</u> of this explanation</h1>',", T010),
@@ -85,8 +96,11 @@ MUTANTS = [
      "text: `<p><a href=", T011),
     # PEX-REQ-012
     ("012-F1-label-absent-unchecked", "PEX-REQ-012", "a figure label absent from the equivalent, and no failed check", PUB,
-     "        const missing = labels.filter((label) => !said.includes(label));",
+     "        const missing = labels.filter((label) => !namesLabel(said, label));",
      "        const missing = labels.filter(() => false);", T012),
+    ("012-F1b-short-label-inside-a-word", "PEX-REQ-012", "a figure label absent from the equivalent: a short label found only inside a longer word", PUB,
+     "        const missing = labels.filter((label) => !namesLabel(said, label));",
+     "        const missing = labels.filter((label) => !said.includes(label));", T012),
     ("012-F2-steps-out-of-order", "PEX-REQ-012", "steps out of order", PUB,
      PAGE_RETURN, page_return(".replace(/(<li>(?:(?!<\\/li>).)*<\\/li>)(\\n?)(<li[^>]*>(?:(?!<\\/li>).)*<\\/li>)/su, '$3$2$1')"), T012),
     ("012-F3-condition-or-outcome-missing", "PEX-REQ-012", "a missing condition or outcome", PUB,
@@ -118,6 +132,27 @@ MUTANTS = [
     ("013-F6-keyboard-failure-unrecorded", "PEX-REQ-013", "a failed stop with no trust failure recorded (reachable only by a shell defect: the core unit test owns it)", PUB,
      "    if (!found) trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: stop.href, detail: result.detail });",
      "    void found;", TUNIT),
+    # The admission rules the static offline and keyboard checks stand on (PEX-REQ-013), and the reader's agreement with a
+    # browser's tree that the shell's placement stands on (PEX-REQ-011): owned by the core's unit test.
+    ("013-V1-transparent-colour", "PEX-REQ-013", "admission: a transparent colour admitted", ADM,
+     "  if (declaration.identifiers.includes('transparent')) refused.push('a transparent colour');\n", "", TUNIT),
+    ("013-V2-translucent-colour", "PEX-REQ-013", "admission: a colour function that is not opaque admitted", ADM,
+     "      if (components.length > 3 && !OPAQUE.test(components[3]!))", "      if (components.length > 99)", TUNIT),
+    ("013-V3-alpha-hex", "PEX-REQ-013", "admission: a hex colour with an alpha channel admitted", ADM,
+     "hex.length === 5 || hex.length === 9", "hex.length === 99", TUNIT),
+    ("013-V4-zero-size", "PEX-REQ-013", "admission: a zero font size, width or height admitted", ADM,
+     "  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => parseFloat(number) === 0)) refused.push('a zero size');\n", "", TUNIT),
+    ("013-V5-negative-value", "PEX-REQ-013", "admission: a negative value admitted", ADM,
+     "  if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');\n", "", TUNIT),
+    ("013-V6-reversed-direction", "PEX-REQ-013", "admission: a reversed direction admitted", ADM,
+     "  if (declaration.identifiers.some((identifier) => identifier.endsWith('-reverse'))) refused.push('a reversed direction');\n", "", TUNIT),
+    ("013-V7-calc-anywhere", "PEX-REQ-013", "admission: calc() admitted outside a width or height", ADM,
+     "    if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property))", "    if (call.name === 'calc' && CALC_ALLOWED.has('never'))", TUNIT),
+    ("011-R1-implied-end-tags", "PEX-REQ-011", "reader: a nesting a browser ends early (a block inside a paragraph) admitted, so a shell mark lands in another block", ADM,
+     "  judgeImpliedEnds(parts[1]!, [], fault);\n", "", TUNIT),
+    ("011-R2-tag-name-runs-on", "PEX-REQ-011", "reader: a tag name that runs on past the name read (<em_x=\"1\">) admitted", MARKUP,
+     "  if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {",
+     "  if (after === '\\u0000') {", TUNIT),
     # AC-9
     ("guard-K1-new-core-module-imports-fs", "AC-9", "a new core module imports a file-system module", ADM,
      "import { decodeUtf8 } from '@syzygy/support';",

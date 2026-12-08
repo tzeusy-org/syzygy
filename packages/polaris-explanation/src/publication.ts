@@ -13,8 +13,12 @@
 //   per evidence reference) and `shell.css`. They hold only constructs on the recipe's list, and publication checks that they do.
 // - The checks: each figure's text equivalent names every label the figure's drawing shows (PEX-REQ-012); every local resource a
 //   published page loads exists in the site, and every stop the navigation lists exists where it points (PEX-REQ-013). The
-//   capability cannot run a browser; these checks are static, and they hold the browser's behaviour only because the closed list
-//   admits no construct that loads from elsewhere, hides an element, takes it out of the tab order or restyles focus.
+//   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
+//   narrows what a page can do: no load from elsewhere, no script, no tabindex, no hiding property (display:none, visibility,
+//   opacity, overflow, position), no author focus style, and the core's value rules (no transparent or translucent colour, no
+//   zero font size, width or height, no negative value, no reversed direction). They are not proof: a colour equal to its
+//   background, a calc() width that comes to zero or a one-pixel font still pass them. The conformance test's browser sweep
+//   (PEX-REQ-013) is the oracle.
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
 import type { ConstructList } from './constructs.js';
@@ -109,6 +113,20 @@ export const SHELL_CSS = [
   `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,
   '',
 ].join('\n');
+
+const WORD = /[\p{L}\p{N}]+/gu;
+
+/** Whether `said` names `label`: the label's words occur in `said` as whole words, consecutive and in order, so a short label
+ * ("Go") is not found inside a longer word ("Going"). A label with no letter or digit is looked for as written. */
+function namesLabel(said: string, label: string): boolean {
+  const wanted = label.match(WORD) ?? [];
+  if (wanted.length === 0) return said.includes(label);
+  const words = said.match(WORD) ?? [];
+  for (let at = 0; at + wanted.length <= words.length; at += 1) {
+    if (wanted.every((word, k) => words[at + k] === word)) return true;
+  }
+  return false;
+}
 
 const escapeHtml = (text: string): string =>
   text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
@@ -259,7 +277,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, nextR
         atEnd.push(`<p ${SHELL_ATTRIBUTE}="check-not-run" data-pex-check="text-equivalent">Label check not run: ${why}.</p>`);
       } else {
         const said = textOf(equivalent);
-        const missing = labels.filter((label) => !said.includes(label));
+        const missing = labels.filter((label) => !namesLabel(said, label));
         if (missing.length > 0) {
           const list = missing.map((label) => JSON.stringify(label)).join(', ');
           checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: `the text equivalent does not name ${list}` });

@@ -71,10 +71,23 @@ describe('admission refuses by class', () => {
     ['a page with no head', '<!DOCTYPE html>\n<html><body><p>x</p></body></html>\n', ['unparseable']],
     ['text loose in a table', page('<table><tr><td>a</td></tr>loose</table>'), ['unparseable']],
     ['a link inside a link', page('<a href="a.html"><span><a href="b.html">x</a></span></a>'), ['unparseable']],
+    ['a remote paint spelled with references', page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url&#40;https://example.invalid/p#a&#41;"></rect></svg>'), ['external-load']],
+    ['a remote marker spelled with a CSS escape', page('<svg xmlns="http://www.w3.org/2000/svg"><line marker-end="u\\72l(https://example.invalid/m#a)"></line></svg>'), ['unlisted-construct']],
+    ['an SVG presentation value holding a function', page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="var(--x)"></rect></svg>'), ['unlisted-construct']],
+    ['a block inside a paragraph', page('<p>a<div>b</div></p>'), ['unparseable']],
+    ['a table inside a paragraph, deeper', page('<p>a <span><table><tr><td>x</td></tr></table></span></p>'), ['unparseable']],
+    ['a list item inside a list item', page('<ul><li>a<li>b</li></li></ul>'), ['unparseable']],
+    ['a heading inside a heading', page('<h1>a<h2>b</h2></h1>'), ['unparseable']],
+    ['a description term outside a description list', page('<div><dt>a</dt></div>'), ['unparseable']],
+    ['a tag name that runs on past what the reader read', page('<em_x="1">y</em>'), ['unparseable']],
     ['bytes that are not UTF-8', '\u00ff', ['unparseable']],
   ])('refuses %s', (_name, html, expected) => {
     const bytes = html === '\u00ff' ? Uint8Array.from([0xff, 0xfe]) : encode(html);
     expect(classesOf(judgePage(bytes, list).findings)).toEqual(expected);
+  });
+
+  it('admits SVG presentation values of numbers, keywords, hex colours, a local paint and a transform list', () => {
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect fill="url(#a)" stroke="#333" stroke-width="1.5" transform="translate(1 1) rotate(-5)"></rect></svg>'))).toEqual([]);
   });
 
   it('reads an HTML title as text to its end tag, as a browser does, so a comment opened in it hides nothing', () => {
@@ -97,6 +110,10 @@ describe('admission refuses by class', () => {
 });
 
 describe('stylesheets are judged by the same list', () => {
+  it('admits an opaque colour function and a string of plain words', () => {
+    expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);
+  });
+
   it('admits a plain stylesheet', () => {
     expect(sheetClasses('/* c */ main p.note > em, h1:first-child { color: #333; margin: 0 auto; display: block; width: calc(100% - 2rem); }')).toEqual([]);
   });
@@ -113,6 +130,19 @@ describe('stylesheets are judged by the same list', () => {
     ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
     ['!important', 'p { color: red !important; }', ['unlisted-construct']],
     ['an escape', 'p { color: \\72 ed; }', ['unparseable']],
+    ['a load hidden behind a comment opened in a string', 'p{font-family:"/*"}p{background-color:url(https://example.invalid/x)}p{font-family:"*/"}', ['unparseable']],
+    ['a string holding an address outside url()', 'p { font-family: "https://example.invalid/x"; }', ['unparseable']],
+    ['an unquoted url() holding a comment opener', 'p { background-color: url(https://example.invalid/*); } /* */', ['external-load']],
+    ['a transparent colour', 'a { color: transparent; }', ['unlisted-construct']],
+    ['a colour function that is not opaque', 'a { color: rgba(0, 0, 0, 0.5); }', ['unlisted-construct']],
+    ['a colour with a slash alpha', 'a { color: rgb(0 0 0 / 0); }', ['unlisted-construct']],
+    ['a hex colour with an alpha pair', 'a { color: #00000000; }', ['unlisted-construct']],
+    ['a short hex colour with an alpha digit', 'a { color: #0000; }', ['unlisted-construct']],
+    ['a zero font size', 'a { font-size: 0; }', ['unlisted-construct']],
+    ['a zero width', 'a { display: inline-block; width: 0px; }', ['unlisted-construct']],
+    ['a negative margin', 'a { margin-left: -999px; }', ['unlisted-construct']],
+    ['a reversed direction', 'nav { display: flex; flex-direction: row-reverse; }', ['unlisted-construct']],
+    ['calc() outside a width or height', 'a { margin: calc(0px - 9px); }', ['unlisted-construct']],
   ])('refuses %s', (_name, css, expected) => {
     expect(sheetClasses(css)).toEqual(expected);
   });
