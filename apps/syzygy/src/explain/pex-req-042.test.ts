@@ -55,10 +55,11 @@ const WITH_BROKEN_LINK = {
   ].join('\n')),
 };
 
-/** The well-formed stand-in with the three repairs and the full lists; it scores visual explanation, since it lists relationships. */
+/** The well-formed stand-in with the three repairs and the full lists. It lists relationships, so visual explanation is not
+ * not-applicable, and it was handed no capture, so the dimension is unobserved: a score above 0 needs one (syzygy-x0j4.29). */
 function full(): Record<string, unknown> {
   const value: Record<string, unknown> = { ...wellFormed(), scope: SCOPE, relationships: RELATIONSHIPS, trustFailures: TRUST_FAILURES, repairs: REPAIRS };
-  (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 2 };
+  (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: null, reason: 'unobserved', why: 'no capture was handed over' };
   return value;
 }
 

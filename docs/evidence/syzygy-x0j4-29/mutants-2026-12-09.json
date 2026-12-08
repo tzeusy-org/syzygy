@@ -1,0 +1,146 @@
+{
+  "title": "syzygy-x0j4.29 rule-6 mutants: a visual explanation score above 0 needs a capture handed to the coach (PEX-REQ-041, VIS-2)",
+  "bead": "syzygy-x0j4.29",
+  "commit": "25cfb6d985208ded80daba35f7e71ddd57436a25",
+  "subject": [
+    "packages/polaris-explanation/src/assessment.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/assessment.ts": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-29/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-041.test.ts",
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 37,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-041.test.ts",
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 37,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "V1-rule-never-called",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "a visual score above 0 with no capture accepted: the rule is not applied",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "  judgeVisualCapture(judged);\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a visual explanation score above 0 with no capture as invalid"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V2-rule-off-by-threshold",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "a visual score above 0 with no capture accepted: only a score above 4 is refused",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "visual.score !== null && visual.score > 0) {",
+      "new": "visual.score !== null && visual.score > 4) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a visual explanation score above 0 with no capture as invalid"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V3-zero-refused",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "a lawful visual 0 with no capture refused: the markup-only 0 of design profile version 2",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "visual.score !== null && visual.score > 0) {",
+      "new": "visual.score !== null && visual.score >= 0) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment with a visual explanation score of 0 and no capture as given"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V4-named-not-handed",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "a capture named but never handed counts as one under the score",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "  judged.handedCaptures = (shots as string[]).filter((shot) => handed.has(shot)).length;\n",
+      "new": "  judged.handedCaptures = shots.length;\n",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "failedTests": [
+        "an assessment rests only on captures the coach was handed (#1217 review S1, VIS-2) records the assessment as invalid when it names a capture the screen withheld",
+        "an assessment rests only on captures the coach was handed (#1217 review S1, VIS-2) records the assessment as invalid when the captures were Unknown and it names one"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V5-reason-quotes-score",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "the reason carries the coach's own figure",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "is scored above 0, but its scope",
+      "new": "is scored ${visual.score}, above 0, but its scope",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a visual explanation score above 0 with no capture as invalid"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V6-other-dimension",
+      "requirement": "PEX-REQ-041",
+      "falsifier": "the rule reads another dimension than visual explanation",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "5102a82c0a28494429abdd0af6dee244ffd2bd4bd868002e975c609b09f6ce9d",
+      "old": "  const visual = judged.dimensions.find((value) => value.dimension === VISUAL_DIMENSION);",
+      "new": "  const visual = judged.dimensions.find((value) => value.dimension === 'accessible use');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-041.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-041: an assessment names what it inspected and belongs to one candidate records an assessment naming a visual explanation score above 0 with no capture as invalid"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 6,
+  "survived": 0,
+  "of": 6
+}
