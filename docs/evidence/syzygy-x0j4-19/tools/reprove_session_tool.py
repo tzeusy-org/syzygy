@@ -18,7 +18,13 @@ Then it judges each predicate below and writes one record. Verdict `proven` only
 `'<version>': '<record path>'` to `CLAUDE_CODE.proven` in the same commit as its AGENT-ADOPTIONS.md row. Any other verdict:
 the version stays unlisted and the command keeps refusing it.
 
+The record also says what the built-in plugins the session lists may do under --safe-mode (review N4 of #1221): the tool's
+own help for --safe-mode, read at the same version, and what the probes saw of them.
+
 Usage: python3 -I reprove_session_tool.py --repo-root <built checkout> --scratch <new dir> --record <out.json> [--model <name>]
+       python3 -I reprove_session_tool.py --annotate <record.json>
+The second form adds that built-in plugin section to a record written before it existed, at the version the record names
+(it refuses any other); it starts no session.
 The scratch directory is outside the tree; its raw traces and outputs stay there. Screen the record before retaining it
 (retain_probe_outputs.mjs).
 """
@@ -84,7 +90,76 @@ def judge(proof: dict, probes: dict) -> list[dict]:
     return [{'predicate': name, 'holds': bool(held), **({} if seen is None else {'seen': seen})} for name, held, seen in rows]
 
 
+MANAGED_SETTINGS = '/etc/claude-code'
+
+
+def safe_mode_help(environment: dict | None) -> str:
+    """The --safe-mode paragraph of the tool's own help, its wrapped lines joined."""
+    text = subprocess.run(['claude', '--help'], env=environment, capture_output=True, text=True, timeout=60).stdout
+    lines = text.split('\n')
+    start = next(index for index, line in enumerate(lines) if line.startswith('  --safe-mode '))
+    words = [lines[start][len('  --safe-mode'):].strip()]
+    for line in lines[start + 1:]:
+        if line.startswith('  -'):
+            break
+        words.append(line.strip())
+    return ' '.join(words)
+
+
+def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], environment: dict | None) -> dict:
+    """What the built-in plugins the session lists may do under --safe-mode, and what the probes saw of them."""
+    listed = sorted(plugin['name'] for plugin in tools['init'].get('plugins', []) if plugin.get('path') == 'builtin')
+    help_text = safe_mode_help(environment)
+    return {
+        'listed': listed,
+        'safeModeHelp': help_text,
+        'managedSettingsDirectoryPresent': os.path.exists(MANAGED_SETTINGS),
+        'answer': {
+            'label': 'Inferred',
+            'claim': 'yes: built-in plugins can contribute hooks under --safe-mode. The tool says --safe-mode disables installed '
+                     'plugins and hooks but that built-in plugins "work normally" (safeModeHelp), and it says nothing narrower about '
+                     'their hooks; nothing the tool prints lists what a built-in plugin holds',
+            'helpSaysBuiltinPluginsWorkNormally': 'built-in tools and plugins' in help_text and 'work normally' in help_text,
+        },
+        'seen': {
+            'label': 'Observed',
+            'claim': "in these probes nothing a built-in plugin might add reached the session or left the confinement: no "
+                     "instruction or memory file was opened (the AGENTS.md canary among them, the file cc-plugin-agents-md is by its "
+                     "name [Inferred] about), no hook canary appeared, every TCP destination was the provider, and both probes "
+                     "started the same programs",
+            'holds': (confinement['canaryInReply'].get('HOOK') is False and confinement['canaryInReply'].get('CWD_AGENTS') is False
+                      and all(part['everyTcpDestinationIsTheProvider'] for part in (tools, confinement))
+                      and all(started == programs[0] for started in programs)),
+            'programsStarted': programs[0],
+        },
+        'notSeen': {
+            'label': 'Unknown',
+            'claim': 'whether a built-in hook ran in process: such a hook need not start a program, and the trace keeps no arguments, '
+                     'so the one /bin/sh and the one /usr/bin/ps each probe started are not attributed to anything',
+        },
+        'consequence': "a built-in plugin ships with the tool, so what it may do changes with the tool's version and is covered only "
+                       "by a proof at that version: the command starts no session on a version not proven (unprovenVersion in "
+                       "apps/syzygy/src/explain/session-runner.ts), rather than resting on --safe-mode to disable it",
+    }
+
+
+def annotate(path: Path) -> int:
+    record = json.loads(path.read_text())
+    version = subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()
+    if version != record['tool']['version']:
+        print(f"the installed tool is {version}, not the record's {record['tool']['version']}: re-prove instead", file=sys.stderr)
+        return 1
+    record['builtinPlugins'] = builtin_plugins(record['probes']['tools'], record['probes']['confinement'],
+                                               [part['programsStarted'] for part in record['traces'].values()], None)
+    record['builtinPlugins']['read'] = 'after the proof run, by --annotate, at the version the record names'
+    path.write_text(json.dumps(record, indent=1, ensure_ascii=True) + '\n')
+    print(json.dumps({key: value for key, value in record['builtinPlugins'].items() if key != 'safeModeHelp'}, indent=1))
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == '--annotate':
+        return annotate(Path(sys.argv[2]))
     parser = argparse.ArgumentParser()
     parser.add_argument('--repo-root', required=True, type=Path)
     parser.add_argument('--scratch', required=True, type=Path)
@@ -134,6 +209,8 @@ def main() -> int:
         },
         'traces': {name: {k: part['trace'][k] for k in ('connects', 'programsStarted', 'instructionOrMemoryFilesOpened')}
                    for name, part in proof['probes'].items()},
+        'builtinPlugins': builtin_plugins(proof['probes']['tools'], proof['probes']['confinement'],
+                                          [part['trace']['programsStarted'] for part in proof['probes'].values()], environment),
     }
     args.record.write_text(json.dumps(record, indent=1, ensure_ascii=True) + '\n')
     print(json.dumps({'version': version, 'verdict': record['verdict'],

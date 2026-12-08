@@ -1046,5 +1046,36 @@
    },
    "instructionOrMemoryFilesOpened": []
   }
+ },
+ "builtinPlugins": {
+  "listed": [
+   "cc-plugin-agents-md",
+   "cc-plugin-plugin-authoring",
+   "cc-plugin-privacy",
+   "cc-plugin-verbs"
+  ],
+  "safeModeHelp": "Start with all customizations (CLAUDE.md, skills, installed plugins, hooks, MCP servers, custom commands and agents, output styles, workflows, custom themes, keybindings, and more) disabled \u2014 useful for troubleshooting a broken configuration. Admin-managed (policy) settings and the hooks of managed plugins still apply. Auth, model selection, built-in tools and plugins, and permissions work normally. Sets CLAUDE_CODE_SAFE_MODE=1.",
+  "managedSettingsDirectoryPresent": false,
+  "answer": {
+   "label": "Inferred",
+   "claim": "yes: built-in plugins can contribute hooks under --safe-mode. The tool says --safe-mode disables installed plugins and hooks but that built-in plugins \"work normally\" (safeModeHelp), and it says nothing narrower about their hooks; nothing the tool prints lists what a built-in plugin holds",
+   "helpSaysBuiltinPluginsWorkNormally": true
+  },
+  "seen": {
+   "label": "Observed",
+   "claim": "in these probes nothing a built-in plugin might add reached the session or left the confinement: no instruction or memory file was opened (the AGENTS.md canary among them, the file cc-plugin-agents-md is by its name [Inferred] about), no hook canary appeared, every TCP destination was the provider, and both probes started the same programs",
+   "holds": true,
+   "programsStarted": {
+    "/bin/sh": 1,
+    "/home/orca/.local/bin/claude": 1,
+    "/usr/bin/ps": 1
+   }
+  },
+  "notSeen": {
+   "label": "Unknown",
+   "claim": "whether a built-in hook ran in process: such a hook need not start a program, and the trace keeps no arguments, so the one /bin/sh and the one /usr/bin/ps each probe started are not attributed to anything"
+  },
+  "consequence": "a built-in plugin ships with the tool, so what it may do changes with the tool's version and is covered only by a proof at that version: the command starts no session on a version not proven (unprovenVersion in apps/syzygy/src/explain/session-runner.ts), rather than resting on --safe-mode to disable it",
+  "read": "after the proof run, by --annotate, at the version the record names"
  }
 }
