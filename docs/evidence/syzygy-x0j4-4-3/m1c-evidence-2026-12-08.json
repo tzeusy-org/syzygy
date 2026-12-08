@@ -294,5 +294,15 @@
     "A run that publishes a stand-in candidate stops recipe defect, because no coach assesses it in this version.",
     "constructs.json and the publication part of conventions.md were written ahead of task 1.16, which extends them."
   ],
-  "recoveredFromPolarisV1Final": "nothing"
+  "recoveredFromPolarisV1Final": "nothing",
+  "laterEdits": [
+    {
+      "commit": "be9fdf4ea",
+      "files": {
+        "packages/polaris-explanation/src/markup.ts": "c4afbb95d733b57e62787cd30385672ddc52ec1fde3a173d3fe5dedf308f72b1",
+        "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "0e5e00a516bb32bc4dfee6fe515fc7cbbd68b2d83b64ae8888c4b55cbc742714"
+      },
+      "what": "Both void-element sets are split from one string, so the battery's C3 compression sweep does not read the quoted line-break element name as compression code. No behaviour changes; no mutant touches either file. The explain unit, integration and e2e rows were re-run green after it; the mutation record was not re-run."
+    }
+  ]
 }
