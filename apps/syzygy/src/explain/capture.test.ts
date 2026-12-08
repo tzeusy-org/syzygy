@@ -5,7 +5,7 @@
 // The command keeps Chrome's sandbox on; this checker's host gives it none, so the tests that need a capture turn it off, on a
 // site the test wrote itself. Observable: each layout capture's JSON, the Unknown entries with why, the scratch directory and the
 // browser's process group. Text boxes depend on the host's fonts, so only boxes the fixture's own styles fix are compared.
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +31,17 @@ function site(): { readonly root: string; readonly site: string } {
     '</body></html>',
   ].join('\n'));
   return { root, site: directory };
+}
+
+/** The command lines of the processes that name `path`, by pgrep, asynchronously (the suite allows no long synchronous call);
+ * pgrep exits 1, with nothing printed, when none does. */
+function processesNaming(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile('pgrep', ['-f', path], { encoding: 'utf8' }, (error, stdout) => {
+      if (error !== null && error.code !== 1) reject(error);
+      else resolve(stdout.trim());
+    });
+  });
 }
 
 type Layout = { view: string; viewport: unknown; scroll: unknown; elements: Record<string, unknown>[] };
@@ -102,8 +113,7 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
     ]);
     // The scratch directory is gone, and no process the browser started is left: its group is empty.
     expect(existsSync(scratch)).toBe(false);
-    const left = spawnSync('pgrep', ['-f', scratch], { encoding: 'utf8' });
-    expect(left.stdout.trim()).toBe('');
+    expect(await processesNaming(scratch)).toBe('');
   }, 120_000);
 
   it('makes no capture, and says why, when the output directory is too deep for the browser\'s socket', async () => {
