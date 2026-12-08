@@ -188,7 +188,8 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       }));
     }
     expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived, arrival.focusChanged])).toEqual(stops.map((stop) => [stop, stop, true]));
-    expect(arrivals.map((arrival) => arrival.tabs)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    // The page's first focusable is the route to the disclosure page (PEX-REQ-004), then the navigation's stops in order.
+    expect(arrivals.map((arrival) => arrival.tabs)).toEqual([2, 3, 4, 5, 6, 7, 8]);
 
     // Every figure of the site, by the checker's own count of the published files, has a stop that lands in its text equivalent.
     const figures = ['a-opening.html', 'b-detail.html'].flatMap((name) => [...walk(readHtml(readText(join(run.site, 'pages', name))))]

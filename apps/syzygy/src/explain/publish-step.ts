@@ -13,7 +13,7 @@
 // published site). It writes nothing anywhere else.
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Publication, type Unknown } from '@syzygy/polaris-explanation';
+import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown } from '@syzygy/polaris-explanation';
 
 /** Where a stand-in's recorded author result is read from, under the `--stand-in` directory. */
 export const STAND_IN_AUTHOR_OUT = path.join('author', 'out');
@@ -55,12 +55,14 @@ export async function publishCandidate(input: {
   readonly recipeIdentity: string | undefined;
   readonly constructs: ConstructList | { readonly fault: string };
   readonly authored: readonly AuthoredFile[];
+  readonly disclosure: Disclosure;
   /** The source the run admitted at the pin (syzygy-x0j4.4.4): evidence references resolve against it. */
   readonly source: AdmittedSource;
   readonly provider: string | Unknown;
 }): Promise<Publication> {
   const publication = publish({
-    commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, source: input.source, provider: input.provider,
+    commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, disclosure: input.disclosure,
+    source: input.source, provider: input.provider,
   });
   const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');
   for (const file of input.authored) {

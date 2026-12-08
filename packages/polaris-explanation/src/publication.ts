@@ -46,6 +46,7 @@ import type { ConstructList } from './constructs.js';
 import { resolveReference, type AdmittedSource } from './evidence.js';
 import { checkLinks } from './links.js';
 import { KIND_WORDS, readStatements, type StatementFinding } from './statements.js';
+import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown } from './vocabulary.js';
 
@@ -125,6 +126,8 @@ export interface PublicationInput {
   readonly source: AdmittedSource;
   /** The provider whose session composed the candidate, or Unknown with the reason. */
   readonly provider: string | Unknown;
+  /** The run's raw-read disclosure, which every page the publication emits carries (PEX-REQ-004). */
+  readonly disclosure: Disclosure;
 }
 
 /** Where authored files are published, under `site/`. The shell's files sit at the top. */
@@ -302,6 +305,8 @@ interface PageContext {
   readonly source: AdmittedSource;
   /** The authorship statement, as the shell writes it on every page. */
   readonly authorship: string;
+  /** The run's raw-read disclosure, which every page carries (PEX-REQ-004). */
+  readonly disclosure: Disclosure;
 }
 
 const MARKED_CHECKS: Readonly<Record<StatementFinding['check'], TrustFailureClass>> = { 'statement-kind': 'statement-kind', qualification: 'qualification' };
@@ -313,7 +318,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const parentOf = parents(document.children, null, new Map());
   const insertions: Insertion[] = [
     { at: head.close!.start, text: `<link rel="stylesheet" href="../${SHELL_STYLESHEET}" ${SHELL_ATTRIBUTE}="style">` },
-    { at: body.open.end, text: `<p ${SHELL_ATTRIBUTE}="navigation"><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>${context.authorship}` },
+    { at: body.open.end, text: `${disclosureRoute(context.disclosure, '../')}<p ${SHELL_ATTRIBUTE}="navigation"><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>${context.authorship}` },
   ];
   const route: RouteStop[] = [];
   const checks: CheckResult[] = [];
@@ -472,7 +477,8 @@ export function authorshipStatement(recipeIdentity: string | Unknown | undefined
   return `<p ${SHELL_ATTRIBUTE}="authorship">This account was composed by a model session: recipe ${recipe}, provider ${named(provider)}. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>`;
 }
 
-const shellPage = (title: string, stylesheet: string, body: string, authorship: string): string => [
+/** A page of the shell's own, with the disclosure's route and machine form first in its body, then the authorship statement. */
+const shellPage = (title: string, stylesheet: string, body: string, disclosure: Disclosure, authorship: string): string => [
   '<!DOCTYPE html>',
   '<html lang="en">',
   '<head>',
@@ -481,6 +487,7 @@ const shellPage = (title: string, stylesheet: string, body: string, authorship: 
   `<link rel="stylesheet" href="${stylesheet}">`,
   '</head>',
   '<body>',
+  disclosureRoute(disclosure, stylesheet.startsWith('../') ? '../' : ''),
   authorship,
   body,
   '</body>',
@@ -488,7 +495,7 @@ const shellPage = (title: string, stylesheet: string, body: string, authorship: 
   '',
 ].join('\n');
 
-function refusalNotice(name: string, classes: readonly RefusalClass[], authorship: string): string {
+function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure, authorship: string): string {
   const named = classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ');
   return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="refusal">`,
@@ -496,10 +503,10 @@ function refusalNotice(name: string, classes: readonly RefusalClass[], authorshi
     `<p>The authored page <code>${escapeHtml(name)}</code> holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
-  ].join('\n'), authorship);
+  ].join('\n'), disclosure, authorship);
 }
 
-function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], authorship: string): string {
+function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], disclosure: Disclosure, authorship: string): string {
   const stops = route.length === 0
     ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
     : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
@@ -529,7 +536,7 @@ function entryPage(route: readonly RouteStop[], pages: readonly string[], refuse
     '</section>',
     `<p><a href="${SOURCE_PAGE_PATH}">The source this explanation reads</a></p>`,
     '</main>',
-  ].join('\n'), authorship);
+  ].join('\n'), disclosure, authorship);
 }
 
 /** What a check shows, said beside the first check mark of every page that carries one (PEX-REQ-022). */
@@ -544,7 +551,7 @@ interface ResolvedEntry {
   readonly outcome: { readonly cited: string } | { readonly failure: string };
 }
 
-function evidencePage(commit: string, entries: readonly ResolvedEntry[], authorship: string): string {
+function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
   const entry = ({ reference: ref, outcome }: ResolvedEntry): string => {
     const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
     const result = 'cited' in outcome
@@ -561,7 +568,7 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], authors
     `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
     '</main>',
-  ].join('\n'), authorship);
+  ].join('\n'), disclosure, authorship);
 }
 
 /** Every local stylesheet a published HTML file links, resolved to a site path. */
@@ -590,7 +597,8 @@ function markLinks(files: Record<string, string>): { readonly checks: CheckResul
   const trustFailures: TrustFailure[] = [];
   const byPage = new Map<string, Insertion[]>();
   let count = 0;
-  for (const link of checkLinks(files, [SOURCE_PAGE_PATH])) {
+  // The source page and the disclosure page are the shell's, written when the run stops: every run writes both.
+  for (const link of checkLinks(files, [SOURCE_PAGE_PATH, DISCLOSURE_PAGE])) {
     const subject = `${link.page}: ${link.href}`;
     if (link.result === 'resolves') {
       checks.push({ check: 'link', subject, result: 'passed', detail: link.detail });
@@ -646,7 +654,7 @@ export function publish(input: PublicationInput): Publication {
     const notice = page ? pagePath(path) : null;
     refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
     if (notice !== null) {
-      files[notice] = refusalNotice(path, classes, authorship);
+      files[notice] = refusalNotice(path, classes, input.disclosure, authorship);
       trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
     }
   };
@@ -686,6 +694,7 @@ export function publish(input: PublicationInput): Publication {
       nextReference: () => (referenceCount += 1),
       source: input.source,
       authorship,
+      disclosure: input.disclosure,
     });
     files[pagePath(file.path)] = outcome.text;
     published.push(file.path);
@@ -700,8 +709,8 @@ export function publish(input: PublicationInput): Publication {
   }
 
   refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  files[ENTRY_PAGE] = entryPage(route, published, refused, authorship);
-  files[EVIDENCE_PAGE] = evidencePage(input.commit, entries, authorship);
+  files[ENTRY_PAGE] = entryPage(route, published, refused, input.disclosure, authorship);
+  files[EVIDENCE_PAGE] = evidencePage(input.commit, entries, input.disclosure, authorship);
   files[SHELL_STYLESHEET] = SHELL_CSS;
 
   const links = markLinks(files);

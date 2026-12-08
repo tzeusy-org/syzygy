@@ -121,7 +121,7 @@ describe('PEX-REQ-033: kinds of statement stay distinguishable, and missing evid
     const identity = (run.record['recipe'] as { identity: string }).identity;
     expect(identity).toMatch(/^[0-9a-f]{64}$/u);
     const pages = htmlFiles(run.site);
-    expect(pages).toEqual(['evidence.html', 'index.html', 'pages/kinds.html', 'source.html']);
+    expect(pages).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/kinds.html', 'source.html']);
     for (const file of pages) {
       const statements = [...walk(readHtml(readText(join(run.site, file))))].filter((element) => element.attributes['data-pex-shell'] === 'authorship');
       expect(statements.map((statement) => textUnder(statement)), file).toEqual([

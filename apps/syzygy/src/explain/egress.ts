@@ -1,0 +1,269 @@
+// The one egress choke point of a run, and the working directories it guards (PEX-REQ-002, PEX-REQ-003; tasks 1.2 and 1.3;
+// `design.md`, "The sessions"). A session receives repository content only as `work/<attempt>/` under the output directory:
+// `source/`, a copy of the admitted set and nothing else of the subject, the files the run built for it (screened, each with its
+// class), and an empty `out/` for what it hands back. Giving an attempt its directory is one send. `send` is the only way an
+// attempt starts: it reads the declaration again, records any provider the operator withdrew with the instant it saw that,
+// lists the directory as it stands, asks the core's egress check, and writes the send record into the run record before it
+// calls `start`. A refused send is recorded too, with its reason and never its content, and starts nothing. A run left with no
+// provider is blocked.
+//
+// What an attempt hands back is read by `intake` only from its `out/` and screened item by item (each file's body and its
+// name), and kept under `candidates/<attempt>/`. Any detector match withholds the whole item: a body is kept as the withheld
+// marker alone, where it stood, and a file whose name matches is not kept; each is recorded by location and the whole item's
+// digest, never a digest of a matched part (PEX-REQ-002; the policy's `secretRedaction.appliesTo` screens agent-written text
+// whole). After intake the attempt's whole working directory is removed, even when intake fails, so nothing a session wrote,
+// in `out/` or beside it, stays unscreened in the output directory. The session runner that starts real or stand-in processes
+// through `send` is task 1.17; `send` is the only place that hands a start the working directory's path.
+import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import * as path from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+  SOURCE_DIRECTORY,
+  decideSend,
+  providersLeft,
+  screenGenerated,
+  screenGeneratedBytes,
+  withdrawnBetween,
+  WITHHELD_MARKER,
+  type BuiltFile,
+  type ContentClass,
+  type Declaration,
+  type DeclaredPolicy,
+  type GeneratedRedaction,
+  type GeneratedScreening,
+  type RunRecord,
+  type Unknown,
+  type WorkingEntry,
+} from '@syzygy/polaris-explanation';
+import { readDeclarationFile } from './command.js';
+
+const ATTEMPT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
+
+/** A file the run makes for an attempt: its path under the working directory and its bytes. Its class is not the caller's to
+ * say: a file the run builds is the run's own composition and is sent as `BUILT_CLASS`. */
+export interface FileToBuild {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
+/** The class every built file is sent as: derived composites, the class of content the run composes, so a provider receives
+ * the recipe and the hand-over only when it is declared for that class. */
+export const BUILT_CLASS: ContentClass = 'derived-composites';
+
+export type SendOutcome = { readonly sent: true } | { readonly refused: string } | { readonly blocked: string };
+
+export interface IntakeOutcome {
+  /** The kept files under `candidates/<attempt>/`, by path relative to it. */
+  readonly kept: readonly string[];
+  readonly withheld: number;
+}
+
+/** A prepared run, as the session step sees it: the working directories, the one choke point, and the intake. */
+export interface PreparedRun {
+  readonly output: string;
+  /** Builds the attempt's working directory. Its path is handed only to the start `send` calls, never returned here. */
+  workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<void>;
+  send(attempt: string, provider: string, start: (directory: string) => Promise<void>): Promise<SendOutcome>;
+  intake(attempt: string): Promise<IntakeOutcome>;
+}
+
+export interface RunState {
+  readonly out: string;
+  readonly declarationFile: string;
+  readonly now: () => string;
+  readonly current: () => RunRecord;
+  readonly write: (next: RunRecord) => Promise<void>;
+  /** The admitted files' bytes, by path, as read at the pin. */
+  readonly admittedBytes: ReadonlyMap<string, Uint8Array>;
+  /** The declared policy, for generated text; a stand-in source screen comes without one, and then every generated text is withheld. */
+  readonly policy: DeclaredPolicy | undefined;
+}
+
+/** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other. */
+async function entriesUnder(root: string): Promise<WorkingEntry[]> {
+  const found: WorkingEntry[] = [];
+  const walk = async (directory: string): Promise<void> => {
+    for (const name of (await readdir(directory)).sort()) {
+      const full = path.join(directory, name);
+      const relative = path.relative(root, full).split(path.sep).join('/');
+      const stats = await lstat(full);
+      if (stats.isDirectory()) await walk(full);
+      else if (stats.isFile()) found.push({ path: relative, kind: 'file', sha256: digest(await readFile(full)) });
+      else found.push({ path: relative, kind: 'other', sha256: '' });
+    }
+  };
+  await walk(root);
+  return found;
+}
+
+const safeRelative = (relative: string): boolean =>
+  relative.length > 0 && !relative.includes('\\') && relative.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+
+/** The generated-text screen of a run: under the declared policy, or, with none, every item withheld whole (fail closed). */
+export function generatedScreen(policy: DeclaredPolicy | undefined): {
+  readonly text: (text: string) => GeneratedScreening;
+  readonly bytes: (bytes: Uint8Array) => GeneratedScreening;
+} {
+  return {
+    text: (text) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(new TextEncoder().encode(text)) } : screenGenerated(policy, text)),
+    bytes: (bytes) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(bytes) } : screenGeneratedBytes(policy, bytes)),
+  };
+}
+
+/** Screens a set of generated files item by item, as intake does: a file whose name matches is not kept, a body that matches is
+ * kept as the withheld marker alone, and each is recorded by location and the whole file's digest. */
+export function screenGeneratedFiles(
+  policy: DeclaredPolicy | undefined,
+  attempt: string,
+  files: readonly { readonly path: string; readonly bytes: Uint8Array }[],
+): { readonly kept: { readonly path: string; readonly bytes: Uint8Array }[]; readonly redactions: GeneratedRedaction[] } {
+  const screen = generatedScreen(policy);
+  const kept: { path: string; bytes: Uint8Array }[] = [];
+  const redactions: GeneratedRedaction[] = [];
+  for (const file of files) {
+    const name = screen.text(file.path);
+    if (name.kind !== 'clean') {
+      redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
+      continue;
+    }
+    const body = screen.bytes(file.bytes);
+    if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+    kept.push({ path: file.path, bytes: body.kind === 'withheld' ? new TextEncoder().encode(WITHHELD_MARKER) : file.bytes });
+  }
+  return { kept, redactions };
+}
+
+/** Opens the session step's view of a prepared run. */
+export function openPreparedRun(state: RunState): PreparedRun {
+  const built = new Map<string, BuiltFile[]>();
+  let lastSeen: Declaration | Unknown = state.current().declaration;
+  const withdrawn: string[] = [];
+
+  const recordRedactions = async (entries: readonly GeneratedRedaction[]): Promise<void> => {
+    if (entries.length === 0) return;
+    const record = state.current();
+    await state.write({ ...record, redactions: [...record.redactions, ...entries] });
+  };
+
+  /** A generated name or text screened; with no declared policy, withheld whole (fail closed). */
+  const { text: screenText, bytes: screenBytes } = generatedScreen(state.policy);
+  const recordedName = (name: string): string => {
+    const screened = screenText(name);
+    return screened.kind === 'withheld' ? WITHHELD_MARKER : screened.text;
+  };
+
+  const directoryOf = (attempt: string): string => {
+    if (!ATTEMPT.test(attempt)) throw new Error(`an attempt name must match ${ATTEMPT.source}; got ${JSON.stringify(attempt)}`);
+    return path.join(state.out, 'work', attempt);
+  };
+
+  return {
+    output: state.out,
+
+    async workingDirectory(attempt, files = []) {
+      const directory = directoryOf(attempt);
+      await mkdir(directory, { recursive: false }).catch(async (cause: NodeJS.ErrnoException) => {
+        if (cause.code !== 'ENOENT') throw cause;
+        await mkdir(path.join(state.out, 'work'));
+        await mkdir(directory);
+      });
+      const admitted = state.current().admitted;
+      for (const file of Array.isArray(admitted) ? admitted : []) {
+        const bytes = state.admittedBytes.get(file.path);
+        if (bytes === undefined) continue;
+        const target = path.join(directory, 'source', ...file.path.split('/'));
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, bytes, { flag: 'wx' });
+      }
+      const made: BuiltFile[] = [];
+      const redactions: GeneratedRedaction[] = [];
+      for (const file of files) {
+        if (!safeRelative(file.path) || file.path.startsWith(SOURCE_DIRECTORY) || file.path.startsWith('out/')) {
+          throw new Error(`a built file must lie under the working directory, outside source/ and out/; got ${JSON.stringify(file.path)}`);
+        }
+        const name = screenText(file.path);
+        if (name.kind !== 'clean') {
+          redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
+          continue;
+        }
+        const body = screenBytes(file.bytes);
+        if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+        const bytes = new TextEncoder().encode(body.kind === 'withheld' ? WITHHELD_MARKER : body.text);
+        const target = path.join(directory, ...file.path.split('/'));
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, bytes, { flag: 'wx' });
+        made.push({ path: file.path, sha256: digest(bytes), class: BUILT_CLASS });
+      }
+      await mkdir(path.join(directory, 'out'));
+      built.set(attempt, made);
+      await recordRedactions(redactions);
+    },
+
+    async send(attempt, provider, start) {
+      const directory = directoryOf(attempt);
+      const reading = await readDeclarationFile(state.declarationFile);
+      // The instant is read after the declaration, so a withdrawal is never dated before the reading that saw it.
+      const instant = state.now();
+      const declaration: Declaration | Unknown = 'fault' in reading ? { unknown: reading.fault } : reading.declaration;
+      const newlyWithdrawn = withdrawnBetween(lastSeen, declaration).filter((name) => !withdrawn.includes(name));
+      for (const name of newlyWithdrawn) withdrawn.push(name);
+      if (!('fault' in reading)) lastSeen = declaration;
+      let record = state.current();
+      if (newlyWithdrawn.length > 0) {
+        record = { ...record, withdrawals: [...record.withdrawals, ...newlyWithdrawn.map((name) => ({ provider: name, instant }))] };
+      }
+      const decision = decideSend({
+        declaration,
+        withdrawn,
+        provider,
+        entries: await entriesUnder(directory).catch(() => [{ path: '(the working directory)', kind: 'other' as const, sha256: '' }]),
+        admitted: record.admitted,
+        built: built.get(attempt) ?? [],
+      });
+      if (!decision.permit) {
+        await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'refused', reason: decision.reason }] });
+        const left = providersLeft(declaration, withdrawn);
+        return left.length === 0 ? { blocked: `no declared provider is left to send to: ${decision.reason}` } : { refused: decision.reason };
+      }
+      // The send record, written before the attempt starts: no attempt starts without it.
+      await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'sent' }] });
+      await start(directory);
+      return { sent: true };
+    },
+
+    async intake(attempt) {
+      const directory = directoryOf(attempt);
+      const returned = path.join(directory, 'out');
+      const keptRoot = path.join(state.out, 'candidates', attempt);
+      const kept: string[] = [];
+      const redactions: GeneratedRedaction[] = [];
+      try {
+        for (const entry of await entriesUnder(returned)) {
+          const name = screenText(entry.path);
+          const bytes = entry.kind === 'file' ? await readFile(path.join(returned, ...entry.path.split('/'))) : undefined;
+          if (bytes === undefined) {
+            redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256 });
+            continue;
+          }
+          if (name.kind !== 'clean') {
+            redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });
+            continue;
+          }
+          const body = screenBytes(bytes);
+          if (body.kind === 'withheld') redactions.push({ attempt, file: entry.path, item: 'body', class: body.class, sha256: body.sha256 });
+          const target = path.join(keptRoot, ...entry.path.split('/'));
+          await mkdir(path.dirname(target), { recursive: true });
+          await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });
+          kept.push(entry.path);
+        }
+      } finally {
+        // Nothing the attempt wrote is kept but its screened copy: the whole working directory leaves the output directory here,
+        // whatever happened above.
+        await rm(directory, { recursive: true, force: true });
+      }
+      await recordRedactions(redactions);
+      return { kept, withheld: redactions.length };
+    },
+  };
+}

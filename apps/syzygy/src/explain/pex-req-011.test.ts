@@ -123,7 +123,7 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     const tree = readHtml(readText(join(run.site, 'pages', 'guide.html')));
     const shell = [...walk(tree)].filter((element) => element.attributes['data-pex-shell'] !== undefined).map((element) => element.attributes['data-pex-shell']);
     expect(shell).toEqual([
-      'style', 'navigation', 'authorship', 'anchor', 'kind', 'evidence-route', 'anchor', 'kind', 'evidence-route', 'kind', 'evidence-route',
+      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'evidence-route', 'anchor', 'kind', 'evidence-route', 'kind', 'evidence-route',
       'failed-check', 'what-a-check-shows', 'kind', 'anchor', 'anchor', 'evidence-routes', 'evidence-route', 'kind', 'evidence-route', 'external',
     ]);
   });

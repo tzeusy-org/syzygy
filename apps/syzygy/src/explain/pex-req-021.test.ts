@@ -142,8 +142,8 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     const checks = (spelled.record['checks'] as Record<string, unknown>[])
       .filter((check) => check['check'] === 'link' && String(check['subject']).startsWith('pages/spelled.html'))
       .map((check) => check['result']);
-    // The shell's link back to the contents, then the three outside links.
-    expect(checks).toEqual(['passed', 'not-run', 'not-run', 'not-run']);
+    // The shell's link to the disclosure page and back to the contents, then the three outside links.
+    expect(checks).toEqual(['passed', 'passed', 'not-run', 'not-run', 'not-run']);
     const main = [...walk(readHtml(readText(join(spelled.site, 'pages', 'spelled.html'))))].find((element) => element.tag === 'p' && element.attributes['data-pex-framing'] !== undefined)!;
     const elements = main.children.filter((child): child is CheckerElement => typeof child !== 'string');
     expect(elements.filter((element) => element.tag === 'a').map((link) => elements[elements.indexOf(link) + 1]?.attributes['data-pex-shell'])).toEqual(['external', 'external', 'external']);
@@ -151,11 +151,13 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
   });
 
   it('checks every link the crawler finds, the shell\'s included, and fails none the crawler resolves', () => {
-    const crawled = crawl(run.site).filter((link) => !link.page.startsWith('source.html'));
+    // The source and disclosure pages are written when the run stops, after publication checked the site's links.
+    const crawled = crawl(run.site).filter((link) => !link.page.startsWith('source.html') && !link.page.startsWith('disclosure.html'));
     const recorded = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link');
     expect(recorded.length).toBe(crawled.length);
     expect(recorded.filter((check) => check['result'] === 'passed').length).toBe(crawled.filter((link) => link.verdict === 'resolves').length);
     expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(1);
-    expect(crawled.length).toBe(10);
+    // Ten, and each of the four pages publication writes links to the disclosure page (PEX-REQ-004).
+    expect(crawled.length).toBe(14);
   });
 });

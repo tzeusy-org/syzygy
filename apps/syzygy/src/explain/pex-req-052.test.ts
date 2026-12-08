@@ -52,7 +52,7 @@ describe('PEX-REQ-052: a stopped run names what was made, checked and spent', ()
     const result = await runExplain(argsFor(scratch, subject, out), dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted)));
     const record = readJson(join(out, 'run-record.json'));
     const published = ['manifest.json', ...filesUnder(join(out, 'site')).map((file) => `site/${file}`)].sort();
-    expect(published).toEqual(['manifest.json', 'site/source.html']);
+    expect(published).toEqual(['manifest.json', 'site/disclosure.html', 'site/source.html']);
     expect(Object.keys(record['files'] as object).sort()).toEqual(published);
     for (const file of published) expect((record['files'] as Record<string, string>)[file], file).toBe(sha256Hex(readFileSync(join(out, file))));
     const lines = result.stdout.split('\n');

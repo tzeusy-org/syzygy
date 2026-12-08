@@ -84,26 +84,41 @@ an author session second.
 
 - [x] 1.1 Source preparation: pin, admitted set, exclusions by digest,
   the site's commit and exclusion counts (PEX-REQ-001).
-- [ ] 1.2 Screening over everything sent, kept or rendered, generated
+- [x] 1.2 Screening over everything sent, kept or rendered, generated
   text and publication metadata included; missing policy stops the run
   (PEX-REQ-002). The core takes its detectors as an input; the command
   supplies the maintained set through
   `@syzygy/three-surface-poc-core/screening` (`design.md`, "Decided").
   None is recovered from the tag and none is weakened.
-- [ ] 1.3 The egress check and the send record (PEX-REQ-003).
-- [ ] 1.4 The raw-read disclosure in the run record, the site and each
+  Done by syzygy-x0j4.4.2: the command compiles every detector of
+  `.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json`
+  (its own and its public-source scope's) through that entry (A-445);
+  that one file is both the screening and the classification policy
+  (U-8, A-447). Generated text is screened where the run keeps it
+  (`candidates/`), each item (a file's body, a file name) withheld
+  whole on any match with the marker where it stood; span redaction
+  is not used. A stand-in author's result handed in by `--stand-in` is
+  screened the same way before publication (1.6) keeps or renders any
+  of it, so the publish step reads screened files only.
+- [x] 1.3 The egress check and the send record (PEX-REQ-003). Done by
+  syzygy-x0j4.4.2 as the choke point a session step calls; the runner
+  that calls it is 1.17.
+- [x] 1.4 The raw-read disclosure in the run record, the site and each
   page's machine form (PEX-REQ-004). The configured fixtures run with
   a stand-in author only: no input of the command gives a session
-  started on a provider the unscreened clone, for any subject.
+  started on a provider the unscreened clone, for any subject. Done by
+  syzygy-x0j4.4.2: the access is a field of the stand-in's recorded
+  configuration only.
 - [x] 1.0 Create the workspace package `packages/polaris-explanation`
   and the `explain` command on `apps/syzygy`: `main.ts` becomes the
   dispatcher and the daemon entry moves to its own module unchanged
   (`design.md`, "Where it lives" and "The command"), with the guard
   test. Run `npm ci` in every checkout that builds from the tree
   afterwards.
-- [ ] 1.5 The trap fixture: build, test and hook markers; subject
+- [x] 1.5 The trap fixture: build, test and hook markers; subject
   unchanged; the six refused starts; nothing written outside the output
-  directory (PEX-REQ-005).
+  directory (PEX-REQ-005). Done by syzygy-x0j4.4.2; the sweep of the
+  instructions a run issues waits for the recipe (1.16).
 - [x] 1.6 Publication: the inert allow-list, written and tested for this
   capability, with visible refusal (PEX-REQ-010). Done on fixture
   candidates by syzygy-x0j4.4.3; the list is

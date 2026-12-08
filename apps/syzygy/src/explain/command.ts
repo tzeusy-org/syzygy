@@ -2,17 +2,18 @@
 // inputs, runs once and exits. It asks no question and takes no consent. The pure core (@syzygy/polaris-explanation) decides;
 // this module reads the clone's objects, the declaration and the recipe, writes the output directory and reads the clock.
 //
-// This version is milestone 1's first package (syzygy-x0j4.4.1: tasks 1.0, 1.1, 1.14, 1.15) with the publish step
-// (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). A run pins the commit, screens each file through the policy seam,
-// records the admitted set and the exclusions; given `--stand-in`, it then publishes the recorded author result and records the
-// candidate and its checks; it writes the site's source page and the manifest, and closes the run record. The steps that send,
-// author and assess arrive with the packages that follow. Until the screening policy is wired in (task 1.2, syzygy-x0j4.4.2) the
-// production policy loader reports the policy unreadable, so a run stops before it reads any source (PEX-REQ-002), nothing of
-// the subject is admitted and nothing is published.
+// A run prepares the source (syzygy-x0j4.4.1: tasks 1.0, 1.1, 1.14, 1.15): it pins the commit, screens each file under the
+// declared policy (`screening-policy.ts`, task 1.2), records the admitted set and the exclusions, and records the raw-read
+// disclosure (task 1.4). A session step, when one is given, then works through the prepared run (`egress.ts`): working
+// directories, the one egress choke point (task 1.3) and the screened intake of what an attempt hands back. Given `--stand-in`,
+// the run publishes the recorded author result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9,
+// `publish-step.ts`). This version ships no session step (the runner is task 1.17). At the stop the site's shell pages and the
+// manifest are written and the run record closed. A missing or unreadable policy stops the run before it reads any source
+// (PEX-REQ-002).
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
-import { lstat, readFile, readdir, rename, writeFile, mkdir } from 'node:fs/promises';
+import { lstat, open, readFile, readdir, rename, mkdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,12 @@ import {
   stopWithoutLoop,
   unknownBecause,
   type AdmittedSource,
+  DISCLOSURE_PAGE,
+  authorshipStatement,
+  discloseRawRead,
+  renderDisclosurePage,
   type DeclarationReading,
+  type DeclaredPolicy,
   type RecipeFile,
   type RunRecord,
   type SourceScreen,
@@ -42,6 +48,8 @@ import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
+import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
+import { loadDeclaredPolicy } from './screening-policy.js';
 
 /** Why a stand-in's authorship statement names no provider: it was handed in, and no session was sent. */
 const STAND_IN_PROVIDER = 'the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it';
@@ -51,7 +59,12 @@ export interface ExplainIo {
   readonly stderr: (text: string) => void;
 }
 
-export type PolicyLoad = { readonly screen: SourceScreen } | { readonly unreadable: string };
+/** A screen for the subject's files and, from the declared policy, the policy itself, which also screens generated text and
+ * classifies content; a stand-in screen comes without it, and then no generated text passes and no class is recorded. */
+export type PolicyLoad = { readonly screen: SourceScreen; readonly policy?: DeclaredPolicy } | { readonly unreadable: string };
+
+/** What a session step answers: blocked, with why, or nothing. */
+export type SessionStep = (run: PreparedRun) => Promise<{ readonly blocked?: string } | undefined>;
 
 export interface ExplainDependencies {
   /** The clock: the one instant source of a run. */
@@ -60,14 +73,14 @@ export interface ExplainDependencies {
   readonly loadScreeningPolicy: () => Promise<PolicyLoad>;
   /** The recipe shipped in the package, used when `--recipe` is not given. */
   readonly defaultRecipe: string;
+  /** The session step, run after preparation; none in this version (task 1.17 brings the runner). */
+  readonly sessions?: SessionStep;
 }
 
 export function productionDependencies(): ExplainDependencies {
   return {
     now: () => new Date().toISOString(),
-    loadScreeningPolicy: async () => ({
-      unreadable: 'no screening policy is wired into the explain command yet; it arrives with task 1.2 (syzygy-x0j4.4.2, PEX-REQ-002)',
-    }),
+    loadScreeningPolicy: () => loadDeclaredPolicy(),
     defaultRecipe: fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url)),
   };
 }
@@ -140,11 +153,25 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
 
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-/** Writes a file of the output directory whole: to a sibling name first, then renamed over, so a reader never sees half of it. */
+/** Writes a file of the output directory whole and durably: to a sibling name first, synced, then renamed over and the directory
+ * synced, so a reader never sees half of it and a crash keeps the last whole version. */
 async function writeWhole(file: string, text: string): Promise<void> {
   const partial = `${file}.partial`;
-  await writeFile(partial, text, { flag: 'w' });
+  const handle = await open(partial, 'w');
+  try {
+    await handle.writeFile(text);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
   await rename(partial, file);
+  // The rename is durable only once the directory holding it is: a send record must survive a crash that follows the start.
+  const directory = await open(path.dirname(file), 'r');
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
 }
 
 /** Every file under the recipe directory, or why the recipe cannot be read. */
@@ -179,6 +206,32 @@ export async function readDeclarationFile(file: string): Promise<DeclarationRead
   return 'fault' in reading ? { fault: `the declaration ${file} cannot be used: ${reading.fault}` } : reading;
 }
 
+/** The stand-in's recorded configuration (`<stand-in>/configuration.json`): whether its author is configured as having read the
+ * unscreened clone (PEX-REQ-004, task 1.4). Only a stand-in can be so configured; no input gives a real session the clone. */
+async function readStandInConfiguration(standIn: string | null): Promise<{ readonly authorReadsUnscreenedClone: boolean } | { readonly refused: string }> {
+  if (standIn === null) return { authorReadsUnscreenedClone: false };
+  const file = path.join(standIn, 'configuration.json');
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return { authorReadsUnscreenedClone: false };
+    return { refused: `the stand-in configuration ${file} cannot be read` };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { refused: `the stand-in configuration ${file} is not JSON` };
+  }
+  const keys = typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.keys(value) : undefined;
+  const flag = keys !== undefined && keys.length === 1 && keys[0] === 'authorReadsUnscreenedClone'
+    ? (value as { authorReadsUnscreenedClone: unknown }).authorReadsUnscreenedClone
+    : undefined;
+  if (typeof flag !== 'boolean') return { refused: `the stand-in configuration ${file} must hold exactly {"authorReadsUnscreenedClone": true|false}` };
+  return { authorReadsUnscreenedClone: flag };
+}
+
 /** Runs `syzygy explain` with `args` (the words after `explain`) and answers its exit status. */
 export async function explain(args: readonly string[], io: ExplainIo, deps: ExplainDependencies = productionDependencies()): Promise<number> {
   const parsed = parseInputs(args, deps.defaultRecipe);
@@ -205,6 +258,12 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     return 2;
   }
 
+  const standIn = await readStandInConfiguration(inputs.standIn);
+  if ('refused' in standIn) {
+    io.stderr(`syzygy explain: refused to start: ${standIn.refused}\n`);
+    return 2;
+  }
+
   if (!verdict.exists) {
     try {
       await mkdir(out);
@@ -224,6 +283,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       budget: inputs.budget,
       recipe: inputs.recipe,
       standIn: inputs.standIn,
+      authorReadsUnscreenedClone: standIn.authorReadsUnscreenedClone,
     },
   });
   const write = async (next: RunRecord): Promise<void> => {
@@ -234,10 +294,29 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
   try {
     await write(record);
     const prepared = await prepare(inputs, deps, write, () => record, io);
-    const published = prepared.blocked === undefined && inputs.standIn !== null
-      ? await publishStandIn(out, inputs.standIn, prepared.recipe, prepared.source, write, () => record)
+    let blocked = prepared.blocked;
+    if (blocked === undefined && deps.sessions !== undefined) {
+      const run = openPreparedRun({
+        out,
+        declarationFile: inputs.declaration,
+        now: deps.now,
+        current: () => record,
+        write,
+        admittedBytes: prepared.admittedBytes ?? new Map(),
+        policy: prepared.policy,
+      });
+      try {
+        blocked = (await deps.sessions(run))?.blocked;
+      } finally {
+        // Whatever the session step did or threw, no attempt's working directory outlives it: intake and discard remove each one
+        // as it ends, and this removes any a step left between its send and its intake.
+        await rm(path.join(out, 'work'), { recursive: true, force: true });
+      }
+    }
+    const published = blocked === undefined && inputs.standIn !== null
+      ? await publishStandIn(out, inputs.standIn, prepared.recipe, prepared.policy, prepared.source, write, () => record)
       : undefined;
-    return await finish(out, recordFile, prepared.blocked, published, deps, () => record, write, io);
+    return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return 1;
@@ -252,6 +331,10 @@ interface Prepared {
   /** The admitted files' bytes at the pin and the excluded paths, which evidence references resolve against; absent when the
    * source was not read. */
   readonly source?: AdmittedSource;
+  /** The admitted files' bytes, by path, as read at the pin; present once the source is prepared. */
+  readonly admittedBytes?: ReadonlyMap<string, Uint8Array>;
+  /** The declared policy, for generated text and classes; absent with a stand-in source screen. */
+  readonly policy?: DeclaredPolicy;
 }
 
 /** Preparation, step by step, each recorded as it completes. */
@@ -262,6 +345,7 @@ async function prepare(
   current: () => RunRecord,
   io: ExplainIo,
 ): Promise<Prepared> {
+  const configured = current().configuration.authorReadsUnscreenedClone;
   // git's own message can name the clone's path, so it reaches the operator's terminal and never the record or the site.
   const tellOperator = (fault: { readonly detail?: string }): void => {
     if (fault.detail !== undefined && fault.detail !== '') io.stderr(`syzygy explain: git said: ${fault.detail}\n`);
@@ -269,10 +353,11 @@ async function prepare(
   // The declaration (PEX-REQ-003): read before anything could be sent, and recorded as read.
   const declaration = await readDeclarationFile(inputs.declaration);
   if ('fault' in declaration) {
-    await write({ ...current(), declaration: unknownBecause(declaration.fault) });
+    const unread = unknownBecause(declaration.fault);
+    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });
     return { blocked: declaration.fault };
   }
-  await write({ ...current(), declaration: declaration.declaration });
+  await write({ ...current(), declaration: declaration.declaration, disclosure: discloseRawRead(configured, declaration.declaration) });
 
   const recipe = await readRecipe(inputs.recipe);
   await write({ ...current(), recipe: { identity: 'unreadable' in recipe ? unknownBecause(recipe.unreadable) : recipeIdentity(recipe) } });
@@ -281,10 +366,15 @@ async function prepare(
   // The policy, before any source is read (PEX-REQ-002).
   const policy = await deps.loadScreeningPolicy();
   if ('unreadable' in policy) {
-    await write({ ...current(), screeningPolicy: { identity: unknownBecause(policy.unreadable) } });
+    const unread = unknownBecause(policy.unreadable);
+    await write({ ...current(), screeningPolicy: { identity: unread }, classificationPolicy: { identity: unread } });
     return { blocked: `the screening policy cannot be read: ${policy.unreadable}`, ...recipeRead };
   }
-  await write({ ...current(), screeningPolicy: { identity: policy.screen.policyIdentity } });
+  await write({
+    ...current(),
+    screeningPolicy: { identity: policy.screen.policyIdentity },
+    classificationPolicy: { identity: policy.policy?.identity ?? unknownBecause('the source screen in use is a stand-in that classifies no content') },
+  });
 
   // The pin (PEX-REQ-001): exactly one commit, recorded before any of its files is read.
   const pin = await resolvePin(inputs.repo, inputs.revision);
@@ -309,28 +399,39 @@ async function prepare(
   }
   const prepared = prepareSource(tree.files, policy.screen);
   await write({ ...current(), admitted: prepared.admitted, excluded: prepared.excluded });
-  // The bytes the run admitted, read from git at the pin: references resolve against these, never against a working tree.
+  const admittedBytes = new Map<string, Uint8Array>();
   const admittedPaths = new Set(prepared.admitted.map((file) => file.path));
-  const admitted = new Map<string, Uint8Array>();
-  for (const file of tree.files) if (admittedPaths.has(file.path)) admitted.set(file.path, file.bytes);
-  return { ...recipeRead, source: { admitted, excluded: new Set(prepared.excluded.map((file) => file.path)) } };
+  for (const file of tree.files) if (admittedPaths.has(file.path)) admittedBytes.set(file.path, file.bytes);
+  // The bytes the run admitted, read from git at the pin: references resolve against these, never against a working tree.
+  const source: AdmittedSource = { admitted: admittedBytes, excluded: new Set(prepared.excluded.map((file) => file.path)) };
+  return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
 type StandInOutcome = { readonly candidate: string } | { readonly unpublished: string };
 
-/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, publishes it under the
- * recipe's closed list (the recipe bytes the record's identity names), and records the candidate and its check results. */
+/** What the run's redaction entries name as the attempt for a recorded author result handed in by `--stand-in`, which no
+ * attempt of the run made. */
+export const STAND_IN_ATTEMPT = 'stand-in';
+
+/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, screens each file as
+ * generated text (its name and its body, PEX-REQ-002; withheld whole on a match, and recorded), and publishes what the screen
+ * kept under the recipe's closed list (the recipe bytes the record's identity names); then records the candidate and its check
+ * results. Nothing unscreened reaches `candidates/` or `site/`. */
 async function publishStandIn(
   out: string,
   standIn: string,
   recipe: readonly RecipeFile[] | undefined,
+  policy: DeclaredPolicy | undefined,
   source: AdmittedSource | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<StandInOutcome> {
-  const authored = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
-  if ('fault' in authored) return { unpublished: authored.fault };
+  const read = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
+  if ('fault' in read) return { unpublished: read.fault };
   if (source === undefined) return { unpublished: 'the admitted source was not read, so no evidence reference can be resolved' };
+  const screened = screenGeneratedFiles(policy, STAND_IN_ATTEMPT, read);
+  if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
+  const authored = screened.kept;
   // The provider the authorship statement names. A stand-in is a result handed in, with no send record: no session was sent, so
   // no provider is known to have composed it, and the statement says so rather than naming the provider a session would have
   // been sent to (#1205 review N4). The session runner (tasks 1.17 and 1.18) names the provider of the session's send record.
@@ -338,7 +439,9 @@ async function publishStandIn(
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
-  const publication = await publishCandidate({ out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, source, provider });
+  const publication = await publishCandidate({
+    out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
+  });
   await write({
     ...current(),
     candidates: [...current().candidates, {
@@ -372,6 +475,10 @@ async function finish(
   const site = path.join(out, 'site');
   await mkdir(site, { recursive: true });
   await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(closed));
+  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
+  const candidate = closed.candidates[0];
+  const authorship = candidate === undefined ? undefined : authorshipStatement(closed.recipe.identity, candidate.provider);
+  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(closed.disclosure, closed.declaration, closed.screeningPolicy.identity, authorship));
   const pages: Record<string, string> = {};
   const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
   for (const name of names) {

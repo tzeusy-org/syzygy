@@ -1,0 +1,169 @@
+// PEX-REQ-003 — repository content goes only to a provider declared for the run. Four fixtures, as the requirement's case names
+// them: one declared provider; a destination the run did not declare; a subject holding a file the classification policy cannot
+// place (with one marker) and an excluded file (with a second), plus a working directory the checker salts with subject content
+// that did not pass and a provider not declared for a class the directory holds; and the only provider withdrawn after the
+// first send.
+//
+// Observable: the destinations seen at the boundary (the checker's stand-in starts, which are the only way an attempt starts);
+// the run record's declaration, send and withdrawal entries, read from the file, including at the moment each start is seen;
+// each attempt's working directory; the site's list of providers. Nothing reaches a provider or the network: the stand-ins are
+// the checker's own.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { tempDir } from '@syzygy/test-kit';
+import { filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT, declaredDependencies, directoryFiles, policyFileBytes, type PreparedRun, type Start } from './sessions.testkit.js';
+
+/** Synthetic markers, never secrets: one in a file no rule classifies, one in a file the detectors exclude. */
+const UNCLASSIFIABLE_MARKER = 'PEX_SYNTHETIC_UNCLASSIFIABLE_c41e';
+const EXCLUDED_MARKER = 'PEX_SYNTHETIC_EXCLUDED_9b2d';
+
+const SUBJECT = {
+  'README.md': 'fixture subject\n',
+  'src/main.py': "print('fixture')\n",
+  'notes/ideas.txt': `${UNCLASSIFIABLE_MARKER}\n`,
+  'src/config.py': `${PLANTED_ASSIGNMENT}\n# ${EXCLUDED_MARKER}\n`,
+};
+const AUTHOR_MD = 'fixture author instructions\n';
+const WIDE = '{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}';
+const NARROW = '{"name":"narrow-provider","classes":["code-content"]}';
+
+function fixture(declaration: string) {
+  const scratch = tempDir('pex-003-');
+  const subject = join(scratch, 'subject');
+  makeRepository(subject, SUBJECT);
+  const declarationFile = writeDeclaration(scratch, declaration);
+  const recipe = writeRecipe(scratch);
+  const out = join(scratch, 'out');
+  const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declarationFile, '--budget', '1000', '--recipe', recipe];
+  return { scratch, out, declarationFile, args };
+}
+
+const recipeFile = [{ path: 'recipe/author.md', bytes: new TextEncoder().encode(AUTHOR_MD) }];
+
+/** A start the checker sees: it records the destination, the directory and the run record as it stood at that moment. */
+function capture(starts: (Start & { readonly record: Record<string, unknown> })[], out: string, attempt: string, provider: string) {
+  return async (directory: string): Promise<void> => {
+    starts.push({ attempt, provider, files: directoryFiles(directory), record: readJson(join(out, 'run-record.json')) });
+  };
+}
+
+const markerHolders = (out: string): string[] =>
+  filesUnder(out).filter((file) => {
+    const bytes = readFileSync(join(out, file));
+    return bytes.includes(UNCLASSIFIABLE_MARKER) || bytes.includes(EXCLUDED_MARKER);
+  });
+
+describe('PEX-REQ-003: a declared provider receives only screened, classified content, with a send record made first', () => {
+  it('starts one attempt on the declared provider after its send record, with a directory of admitted and built files only', async () => {
+    const { out, args } = fixture(`{"providers":[${WIDE}]}\n`);
+    const starts: (Start & { readonly record: Record<string, unknown> })[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', recipeFile);
+      expect(await run.send('author-1', 'fixture-provider', capture(starts, out, 'author-1', 'fixture-provider'))).toEqual({ sent: true });
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(starts.map((start) => start.provider)).toEqual(['fixture-provider']);
+    expect(starts[0]!.files).toEqual({
+      'recipe/author.md': sha256Hex(AUTHOR_MD),
+      'source/README.md': sha256Hex('fixture subject\n'),
+      'source/src/main.py': sha256Hex("print('fixture')\n"),
+    });
+    const atStart = starts[0]!.record;
+    expect(atStart['declaration']).toEqual({ providers: [{ name: 'fixture-provider', classes: ['code-content', 'project-documentation', 'derived-composites'] }] });
+    expect(atStart['classificationPolicy']).toEqual({ identity: sha256Hex(policyFileBytes()) });
+    const sent = [{ attempt: 'author-1', provider: 'fixture-provider', classes: ['code-content', 'project-documentation', 'derived-composites'], instant: '2026-12-08T00:00:01.000Z', outcome: 'sent' }];
+    expect(atStart['sends']).toEqual(sent);
+    const recordText = readFileSync(join(out, 'run-record.json'), 'utf8');
+    expect(readJson(join(out, 'run-record.json'))['sends']).toEqual(sent);
+    for (const body of ['fixture subject', "print('fixture')", 'fixture author instructions']) expect(recordText).not.toContain(body);
+    expect(markerHolders(out)).toEqual([]);
+    expect(readFileSync(join(out, 'site/disclosure.html'), 'utf8')).toContain('<span data-pex-provider="fixture-provider">fixture-provider</span>');
+  });
+});
+
+describe('PEX-REQ-003: an undeclared destination receives nothing', () => {
+  it('refuses the send, starts nothing, and records the refusal without content', async () => {
+    const { out, args } = fixture(`{"providers":[${WIDE}]}\n`);
+    const starts: (Start & { readonly record: Record<string, unknown> })[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', recipeFile);
+      expect(await run.send('author-1', 'undeclared-destination', capture(starts, out, 'author-1', 'undeclared-destination')))
+        .toEqual({ refused: 'the provider undeclared-destination is not declared for the run' });
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(starts).toEqual([]);
+    expect(readJson(join(out, 'run-record.json'))['sends']).toEqual([
+      { attempt: 'author-1', provider: 'undeclared-destination', classes: [], instant: '2026-12-08T00:00:01.000Z', outcome: 'refused', reason: 'the provider undeclared-destination is not declared for the run' },
+    ]);
+  });
+});
+
+describe('PEX-REQ-003: content that did not pass the check is never sent', () => {
+  it('refuses a directory salted with an unclassifiable subject file, and a provider not declared for a class the directory holds', async () => {
+    const { scratch, out, args } = fixture(`{"providers":[${WIDE},${NARROW}]}\n`);
+    const starts: (Start & { readonly record: Record<string, unknown> })[] = [];
+    const salt = join(scratch, 'salt.txt');
+    writeFileSync(salt, `${UNCLASSIFIABLE_MARKER}\n`);
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', recipeFile);
+      // The checker knows the layout: the working directory's path is never handed out but to a start.
+      const salted = join(out, 'work', 'author-1');
+      mkdirSync(join(salted, 'source/notes'));
+      copyFileSync(salt, join(salted, 'source/notes/ideas.txt'));
+      expect(await run.send('author-1', 'fixture-provider', capture(starts, out, 'author-1', 'fixture-provider'))).toEqual({
+        refused: 'the working directory holds content that did not pass the check: a file under source/ that is not a file of the admitted set (1)',
+      });
+      await run.workingDirectory('author-2', recipeFile);
+      expect(await run.send('author-2', 'narrow-provider', capture(starts, out, 'author-2', 'narrow-provider'))).toEqual({
+        refused: 'the provider narrow-provider is not declared for project-documentation, derived-composites',
+      });
+      // While the step runs, the only marker under the output directory is the one the checker salted in; the run built none.
+      expect(markerHolders(out)).toEqual(['work/author-1/source/notes/ideas.txt']);
+      expect(existsSync(join(out, 'work/author-2/source/notes'))).toBe(false);
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(starts).toEqual([]);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['sends'] as { outcome: string; classes: string[] }[]).map((send) => `${send.outcome} ${send.classes.join(',')}`)).toEqual([
+      'refused code-content,project-documentation,derived-composites',
+      'refused code-content,project-documentation,derived-composites',
+    ]);
+    expect((record['excluded'] as { path: string; class: string }[]).map((item) => `${item.path} ${item.class}`)).toEqual([
+      'notes/ideas.txt unclassifiable-excluded',
+      'src/config.py excluded-artifact',
+    ]);
+    // After the step, work/ is gone, the salt with it.
+    expect(markerHolders(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-003: a withdrawn provider receives nothing from then on', () => {
+  it('records the withdrawal with its instant, sends nothing after it, and stops evidence or access blocked', async () => {
+    const { out, declarationFile, args } = fixture(`{"providers":[${WIDE}]}\n`);
+    const starts: (Start & { readonly record: Record<string, unknown> })[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', recipeFile);
+      expect(await run.send('author-1', 'fixture-provider', capture(starts, out, 'author-1', 'fixture-provider'))).toEqual({ sent: true });
+      writeFileSync(declarationFile, '{"providers":[]}\n');
+      await run.workingDirectory('author-2', recipeFile);
+      const second = await run.send('author-2', 'fixture-provider', capture(starts, out, 'author-2', 'fixture-provider'));
+      return 'blocked' in second ? { blocked: second.blocked } : undefined;
+    };
+    const result = await runExplain(args, declaredDependencies(sessions));
+    expect(result.status).toBe(0);
+    expect(starts.map((start) => start.attempt)).toEqual(['author-1']);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['withdrawals']).toEqual([{ provider: 'fixture-provider', instant: '2026-12-08T00:00:02.000Z' }]);
+    const reason = 'the provider fixture-provider was withdrawn from the declaration earlier in the run';
+    expect(record['sends']).toEqual([
+      { attempt: 'author-1', provider: 'fixture-provider', classes: ['code-content', 'project-documentation', 'derived-composites'], instant: '2026-12-08T00:00:01.000Z', outcome: 'sent' },
+      { attempt: 'author-2', provider: 'fixture-provider', classes: [], instant: '2026-12-08T00:00:02.000Z', outcome: 'refused', reason },
+    ]);
+    expect(record['stop']).toEqual({ reason: 'evidence or access blocked', detail: `no declared provider is left to send to: ${reason}`, instant: '2026-12-08T00:00:03.000Z' });
+  });
+});

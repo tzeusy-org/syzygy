@@ -176,7 +176,7 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
   it('publishes no byte of any refused construct: no fixture marker occurs in any published file', () => {
     const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
     expect(published.map(([file]) => file)).toEqual([
-      'evidence.html', 'index.html',
+      'disclosure.html', 'evidence.html', 'index.html',
       'pages/active.html', 'pages/clean.html', 'pages/coverage-html.html', 'pages/coverage-svg.html', 'pages/coverage.css', 'pages/handler.html',
       'pages/remote-style.html', 'pages/reserved.html', 'pages/script.html', 'pages/string-comment.html', 'pages/svg-encoded.html',
       'pages/svg-escaped.html', 'pages/unlisted.html', 'pages/unparseable.html',
@@ -276,7 +276,8 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
   }, 120_000);
 
   it('runs no script and requests nothing outside the site\'s own files, on any published page', () => {
-    expect([...opened.keys()].length).toBe(16);
+    // Every page of the site, disclosure.html (PEX-REQ-003, 004) among them.
+    expect([...opened.keys()].length).toBe(17);
     for (const [name, page] of opened) {
       expect(page.scripts, name).toBe(0);
       expect(page.outside, name).toEqual([]);

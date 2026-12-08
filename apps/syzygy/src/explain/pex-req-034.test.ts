@@ -68,7 +68,7 @@ const LEGIBLE = `[...document.querySelectorAll('[data-pex-shell]')].filter((elem
 })`;
 
 /** Shell marks that are about the page, not a block: they stand at the page's head or top. */
-const PAGE_LEVEL = new Set(['style', 'navigation', 'authorship']);
+const PAGE_LEVEL = new Set(['style', 'disclosure', 'navigation', 'authorship']);
 
 const executable = findBrowserExecutable();
 
@@ -190,7 +190,7 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
         seen.push([mark.kind, mark.contrast >= 4.5, mark.inside, ink >= 20]);
       }
       expect(seen).toEqual([
-        ['navigation', true, true, true], ['authorship', true, true, true],
+        ['disclosure', true, true, true], ['navigation', true, true, true], ['authorship', true, true, true],
         ['kind', true, true, true], ['evidence-route', true, true, true],
         ['kind', true, true, true],
         ['kind', true, true, true], ['evidence-route', true, true, true], ['failed-check', true, true, true], ['what-a-check-shows', true, true, true],

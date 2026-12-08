@@ -6,6 +6,7 @@ import { authorshipStatement } from './publication.js';
 import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
 import type { RunRecord } from './run-record.js';
+import { disclosureRoute } from './disclosure.js';
 
 /** Where the page sits under `site/`. */
 export const SOURCE_PAGE = 'source.html';
@@ -33,6 +34,7 @@ export function renderSourcePage(record: RunRecord): string {
     '<title>The source this explanation reads</title>',
     '</head>',
     '<body>',
+    disclosureRoute(record.disclosure),
     // A run that published a candidate: this page is one of its site's pages, so it carries the authorship statement too.
     ...(candidate === undefined ? [] : [authorshipStatement(record.recipe.identity, candidate.provider)]),
     '<main>',
@@ -60,6 +62,7 @@ export function renderManifest(record: RunRecord, pages: Readonly<Record<string,
     candidate: candidate?.identity ?? null,
     source: { clone: record.subject.clone, commit: record.subject.commit },
     recipe: record.recipe,
+    disclosure: record.disclosure,
     pages: Object.keys(pages).sort().map((path) => ({ path, sha256: pages[path] })),
     evidenceReferences: candidate?.evidenceReferences ?? [],
   };

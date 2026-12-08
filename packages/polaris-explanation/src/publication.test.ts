@@ -9,6 +9,9 @@ import { readConstructList, type ConstructList } from './constructs.js';
 import { decodeReferences, elementsOf, readMarkup } from './markup.js';
 import { checkSite, publish, SHELL_CSS, type AuthoredFile } from './publication.js';
 
+/** A disclosure input, as the command passes it; the pages carry it (PEX-REQ-004 is tested through the command). */
+const DISCLOSURE = { unscreenedCloneRead: false, providers: ['p'], statement: 'No session of this run was given the unscreened clone.' } as const;
+
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
 const list = readConstructList(shipped) as ConstructList;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -33,7 +36,7 @@ describe('the shipped list reads, and a list that does not read admits nothing',
   });
 
   it('refuses every authored file when the recipe states no list', () => {
-    const published = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
+    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
     expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
   });
 });
@@ -366,7 +369,7 @@ describe('publication', () => {
     { path: 'bad.html', bytes: encode(page('<script>1</script>')) },
     { path: 'notes.txt', bytes: encode('x') },
   ];
-  const result = publish({ ...SOURCELESS, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
+  const result = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
 
   it('keeps every authored byte of an admitted page, in order, around the shell\'s marks', () => {
     const published = result.files['pages/a.html']!;
@@ -440,7 +443,7 @@ describe('publication', () => {
   });
 
   it('marks a figure\'s missing labels at the figure, and records a drawing with no text label as a check not run', () => {
-    const missing = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
+    const missing = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg><div data-pex-text-equivalent=""><p>Alpha only.</p></div></figure>',
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"></rect></svg><div data-pex-text-equivalent=""><p>A square.</p></div></figure>',
     ].join('\n'))) }] });
@@ -453,11 +456,11 @@ describe('publication', () => {
 
   it('gives two candidates that differ in one authored byte, the commit or the recipe different identities', () => {
     const one = [{ path: 'a.html', bytes: encode('a') }];
-    const base = publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
-    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
-    expect(publish({ ...SOURCELESS, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ ...SOURCELESS, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+    const base = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
   });
 });
 
