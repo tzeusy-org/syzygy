@@ -39,11 +39,18 @@ cites; never assess the subject itself.
 - Score only what you inspected. A page is inspected when you read its
   text and its markup; a figure, when you read its markup, caption and
   text equivalent. List every page you inspected in `scope.pages`.
-- `visual explanation` is scored only on figures shown in a layout
-  capture, read together with the figure's SVG markup and its text
+  Orientation and information structure are scored from text and markup,
+  read in reading order, as the profile says; a capture, where you have
+  one, shows the first screen itself.
+- `visual explanation` above 0 is scored only on figures shown in a
+  layout capture, read together with the figure's SVG markup and its text
   equivalent; `scope.captures` names those views exactly as
   `captures.json` names them. With no layout capture of a figure handed to
-  you it is `null`, `unobserved`, never a score from the markup alone.
+  you, it is 0 only when the markup and text equivalent show that no
+  required relationship is drawn, or that a figure says something its own
+  page's text or its cited lines contradict; say which in its `why`.
+  Otherwise it is `null`, `unobserved`, never a score above 0 from the
+  markup alone.
 - `null` with `not-applicable` is only for a dimension this candidate
   cannot have. It is refused for `visual explanation` when the run lists
   any required relationship, and for any dimension an earlier valid

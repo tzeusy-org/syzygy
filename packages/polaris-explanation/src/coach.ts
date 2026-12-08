@@ -103,7 +103,7 @@ const targetOf = (href: string, viewport: ViewportName): CaptureTarget => {
 
 /** The views a coach's captures show, at most `count`, from the reading route: its figure stops first, in route order, at the
  * desktop viewport (a figure stop, or a figure's text equivalent, which stands in its block), then its opening at the desktop and
- * at the narrow viewport. The profile scores visual explanation only on a captured figure and asks for a desktop and a narrow
+ * at the narrow viewport. The profile scores visual explanation above 0 only on a captured figure and asks for a desktop and a narrow
  * capture for accessible use; a capture limits what the visual score rests on, never which stops are inspected (`design.md`,
  * "Captures and the inspected scope"; A-453). */
 export function captureTargets(route: readonly RouteStop[], count: number): CaptureTarget[] {
