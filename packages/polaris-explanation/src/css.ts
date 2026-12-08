@@ -34,6 +34,8 @@ export interface CssFault {
 
 const IDENT = /-?[A-Za-z_][A-Za-z0-9_-]*/uy;
 const STRING_TEXT = /^[A-Za-z0-9 ,._-]*$/u;
+/** `url(` as CSS reads it: the whole identifier `url`, not the tail of a longer one (`xurl(` is a function of its own). */
+const URL_OPEN = /(?<![A-Za-z0-9_-])url\(\s*/iuy;
 
 /** Reads a stylesheet's text. */
 export function readCss(source: string): CssUse | CssFault {
@@ -49,7 +51,8 @@ export function readCss(source: string): CssUse | CssFault {
   let i = 0;
   while (i < source.length) {
     const c = source[i]!;
-    const url = /^url\(\s*/iu.exec(source.slice(i, i + 64));
+    URL_OPEN.lastIndex = i;
+    const url = URL_OPEN.exec(source);
     if (c === '/' && source[i + 1] === '*') {
       const close = source.indexOf('*/', i + 2);
       if (close < 0) return { fault: 'a comment is not closed' };
@@ -64,7 +67,7 @@ export function readCss(source: string): CssUse | CssFault {
       const close = source.indexOf(c, i + 1);
       if (close < 0) return { fault: 'a string is not closed' };
       const inner = source.slice(i + 1, close);
-      if (/(?:url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
+      if (/(?:(?<![A-Za-z0-9_-])url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
       else if (!STRING_TEXT.test(inner)) return { fault: `a string holding a character other than letters, digits, spaces and ",._-": ${JSON.stringify(inner.slice(0, 24))}` };
       text += STRING_TEXT.test(inner) ? source.slice(i, close + 1) : '""';
       i = close + 1;
@@ -191,7 +194,7 @@ function readValue(value: string, parts: ValueParts): string | undefined {
     } else if ((match = /^#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/u.exec(rest)) !== null) {
       parts.hexColours.push(match[0]);
       i += match[0].length;
-    } else if ((match = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|[A-Za-z]+)?/u.exec(rest)) !== null) {
+    } else if ((match = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?:%|[A-Za-z]+)?/u.exec(rest)) !== null) {
       parts.numbers.push(match[0]);
       i += match[0].length;
     } else if ((match = /^"[^"]*"|^'[^']*'/u.exec(rest)) !== null) {

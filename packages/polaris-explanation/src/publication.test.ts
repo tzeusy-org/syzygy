@@ -126,6 +126,34 @@ describe('character references decode as a browser decodes them', () => {
   });
 });
 
+describe('refusal classes and details name what a browser would do', () => {
+  // #1203 review N3: each case below was refused or admitted for a reason other than the one a browser gives it.
+  const sheetFindings = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('classes a quoted address after spaces or a comment by the address it names', () => {
+    expect(sheetClasses(`p { background-color: url(${' '.repeat(70)}"https://example.invalid/x"); }`)).toEqual(['external-load']);
+    expect(sheetClasses('p { background-color: url(/**/"https://example.invalid/x"); }')).toEqual(['external-load']);
+  });
+
+  it('reads xurl() as a function of its own, which loads nothing', () => {
+    expect(sheetFindings('p { color: xurl(a); }')).toEqual(['unlisted-construct: the function xurl()']);
+  });
+
+  it('reads a number with an exponent as one number, so 1E-2px is not negative and -1E-2px is', () => {
+    expect(sheetFindings('p { margin-left: 1E-2px; }')).toEqual([]);
+    expect(sheetFindings('p { margin-left: -1E-2px; }')).toEqual(['unlisted-construct: a negative value in margin-left']);
+  });
+
+  it('admits a local paint written with a reference or in capitals, as a browser reads it', () => {
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(&#35;a)"></rect><rect fill="URL(#a)"></rect></svg>'))).toEqual([]);
+  });
+
+  it('admits terms and descriptions grouped in a <div> of a <dl>, and no deeper', () => {
+    expect(classes(page('<dl><div><dt>a</dt><dd>b</dd></div></dl>'))).toEqual([]);
+    expect(classes(page('<dl><div><div><dt>a</dt></div></div></dl>'))).toEqual(['unparseable']);
+  });
+});
+
 describe('stylesheets are judged by the same list', () => {
   it('admits an opaque colour function and a string of plain words', () => {
     expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);

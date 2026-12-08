@@ -36,7 +36,7 @@ const LOCAL_PAGE = /^[a-z0-9][a-z0-9._-]*\.html(?:#[A-Za-z][A-Za-z0-9_.:-]*)?$/u
 const LOCAL_STYLESHEET = /^[a-z0-9][a-z0-9._-]*\.css$/u;
 const OUTSIDE_LINK = /^https?:\/\/[^\s"'<>\\]+$/iu;
 const SHELL_LEVEL = /^(?:\.\.\/|pages\/)/u;
-const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/u;
+const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/iu;
 /** The SVG attributes that are text, names or references, never read as CSS; xmlns is compared whole below. */
 const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
   'id', 'class', 'role', 'lang', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-pex-ref', 'data-pex-figure',
@@ -113,6 +113,8 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       findings.push({ class: classOfAddress(loaded.trim()), detail: `the address ${JSON.stringify(address)} in ${said}` });
       continue;
     }
+    // The value a browser reads: an SVG presentation attribute's decoded value, else the value as written.
+    let read = attribute.value.trim();
     if (element.namespace === 'svg' && !SVG_TEXT_ATTRIBUTES.has(name)) {
       // A browser reads an SVG presentation attribute as CSS, after decoding its character references: so the decoded value
       // must be numbers, keywords and hex colours alone, a local paint `url(#id)`, or a transform list. No escape, no other
@@ -130,9 +132,10 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
           : { class: 'unlisted-construct', detail: `a value of ${said} that is not numbers, keywords, a hex colour, a local paint or a transform` });
         continue;
       }
+      read = value;
     }
-    if (/url\(/iu.test(attribute.value) && !LOCAL_PAINT.test(attribute.value.trim())) {
-      const inner = /url\(\s*["']?([^"')]*)/iu.exec(attribute.value)?.[1] ?? '';
+    if (/url\(/iu.test(read) && !LOCAL_PAINT.test(read)) {
+      const inner = /url\(\s*["']?([^"')]*)/iu.exec(read)?.[1] ?? '';
       findings.push({ class: classOfAddress(inner.trim()), detail: `the address in ${said}` });
       continue;
     }
@@ -204,6 +207,8 @@ const CLOSES_P: ReadonlySet<string> = new Set([
 ]);
 const HEADINGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const REQUIRED_PARENT: Readonly<Record<string, ReadonlySet<string>>> = { li: new Set(['ul', 'ol']), dt: new Set(['dl']), dd: new Set(['dl']) };
+/** A term or description may also stand in a `<div>` that is itself a child of `<dl>`, as HTML allows for grouping. */
+const GROUPED_IN_DL: ReadonlySet<string> = new Set(['dt', 'dd']);
 
 /** The nestings a browser ends early by an implied end tag, so that its tree would differ from the text's: a block inside a
  * paragraph, a heading inside a heading, a list item outside a list, a term or description outside a description list. Refused
@@ -214,7 +219,8 @@ function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fa
       if (CLOSES_P.has(child.name) && ancestors.concat(element.name).includes('p')) fault(`<${child.name}> inside a <p>, which a browser ends before it`);
       if (HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))) fault(`<${child.name}> inside a heading`);
       const parents = REQUIRED_PARENT[child.name];
-      if (parents !== undefined && !parents.has(element.name)) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
+      const grouped = GROUPED_IN_DL.has(child.name) && element.name === 'div' && ancestors[ancestors.length - 1] === 'dl';
+      if (parents !== undefined && !parents.has(element.name) && !grouped) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
     }
     judgeImpliedEnds(child, ancestors.concat(element.name), fault);
   }
@@ -313,7 +319,8 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
   if ('fault' in use) return [{ class: 'unparseable', detail: use.fault }];
   const findings: Finding[] = [];
   for (const address of use.addresses) {
-    const cls = classOfAddress(address.trim());
+    // Classed by what it names: an address read as unquoted may still open with spaces, a comment or a quote (`url(/**/"x")`).
+    const cls = classOfAddress(address.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*["']?/u, '').trim());
     findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });
   }
   for (const name of use.atRules) {
