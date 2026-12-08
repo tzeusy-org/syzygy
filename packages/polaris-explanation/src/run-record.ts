@@ -4,14 +4,16 @@
 // every published file. Every value not reached is Unknown with its reason, never empty and never zero (VIS-2): an empty list
 // in a stopped record is an observed absence.
 //
-// This is the record of a run with no loop: no session attempt or assessment exists in it, and the kept candidate is none. A run
-// handed a stand-in author's result publishes it and records the candidate and its check results (syzygy-x0j4.4.3, tasks 1.6
-// to 1.9); a run without one has those lists empty too. Attempts, assessments, usage and its totals arrive with the steps that
-// make them (milestones 1 and 3 of `tasks.md`).
+// This is the record of a run with no loop. A run of this version starts at most one author attempt, recorded in `attempts`
+// with how it was launched, how it ended and the usage as reported (tasks 1.17 and 1.18). A run whose author attempt hands back
+// a result, or that is handed a stand-in author's result, publishes it and records the candidate and its check results
+// (syzygy-x0j4.4.3, tasks 1.6 to 1.9). Assessments, rounds and the usage totals arrive with the steps that make them
+// (milestones 1 and 3 of `tasks.md`).
 import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
+import type { AttemptRecord } from './session.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
 import { isUnknown, unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
 
@@ -40,12 +42,16 @@ export interface GeneratedRedaction {
   readonly sha256: string;
 }
 
+/** Where a published candidate's result came from (task 1.17): a stand-in's recorded result, or a session started on the
+ * installed agent tool. */
+export type CandidateOrigin = 'stand-in' | 'author-session';
+
 /** A candidate the run published (PEX-REQ-010, 011): its identity, where its authored files came from, what publication refused,
  * its evidence references, the stops of its primary reading route and every trust failure a check found in it. */
 export interface CandidateRecord {
   readonly identity: string;
-  /** `stand-in`: a recorded author result handed to the command (`--stand-in`), in place of an author session. */
-  readonly origin: 'stand-in';
+  /** Where the published result came from: a stand-in's recorded result, or an author session's kept result. */
+  readonly origin: CandidateOrigin;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
   readonly evidenceReferences: readonly EvidenceReference[];
@@ -82,7 +88,8 @@ export interface RunRecord {
   readonly sends: readonly SendRecord[];
   readonly withdrawals: readonly Withdrawal[];
   readonly redactions: readonly GeneratedRedaction[];
-  readonly attempts: readonly never[];
+  /** Every session attempt, failed and abandoned ones included, in the order they started (PEX-REQ-052). */
+  readonly attempts: readonly AttemptRecord[];
   readonly candidates: readonly CandidateRecord[];
   readonly checks: readonly RecordedCheck[];
   readonly assessments: readonly never[];

@@ -5,11 +5,13 @@
 // A run prepares the source (syzygy-x0j4.4.1: tasks 1.0, 1.1, 1.14, 1.15): it pins the commit, screens each file under the
 // declared policy (`screening-policy.ts`, task 1.2), records the admitted set and the exclusions, and records the raw-read
 // disclosure (task 1.4). A session step, when one is given, then works through the prepared run (`egress.ts`): working
-// directories, the one egress choke point (task 1.3) and the screened intake of what an attempt hands back. Given `--stand-in`,
-// the run publishes the recorded author result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9,
-// `publish-step.ts`). This version ships no session step (the runner is task 1.17). At the stop the site's shell pages and the
-// manifest are written and the run record closed. A missing or unreadable policy stops the run before it reads any source
-// (PEX-REQ-002).
+// directories, the one egress choke point (task 1.3) and the screened intake of what an attempt hands back. The author step
+// (`session-runner.ts`, tasks 1.17 and 1.18) starts one author attempt, a stand-in's recorded result under `--stand-in` and the
+// installed agent tool otherwise, records it, and keeps its screened result under `candidates/author-1/`; the run publishes
+// that kept result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). With no
+// author step, a stand-in's recorded result is published directly (the M1-C route its tests drive). At the stop the site's
+// shell pages and the manifest are written and the run record closed. A missing or unreadable policy stops the run before it
+// reads any source (PEX-REQ-002).
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
@@ -35,6 +37,7 @@ import {
   DISCLOSURE_PAGE,
   discloseRawRead,
   renderDisclosurePage,
+  type CandidateOrigin,
   type DeclarationReading,
   type DeclaredPolicy,
   type RecipeFile,
@@ -48,6 +51,7 @@ import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
+import { authorStep, realLauncher, standInLauncher, type SessionLauncher } from './session-runner.js';
 
 export interface ExplainIo {
   readonly stdout: (text: string) => void;
@@ -58,8 +62,13 @@ export interface ExplainIo {
  * classifies content; a stand-in screen comes without it, and then no generated text passes and no class is recorded. */
 export type PolicyLoad = { readonly screen: SourceScreen; readonly policy?: DeclaredPolicy } | { readonly unreadable: string };
 
-/** What a session step answers: blocked, with why, or nothing. */
-export type SessionStep = (run: PreparedRun) => Promise<{ readonly blocked?: string } | undefined>;
+/** What a session step answers: blocked, with why; why it leaves nothing to publish; the attempt whose kept result the run
+ * publishes, and where that result came from; or nothing. */
+export type SessionStep = (run: PreparedRun) => Promise<{
+  readonly blocked?: string;
+  readonly unpublished?: string;
+  readonly authored?: { readonly attempt: string; readonly origin: CandidateOrigin };
+} | undefined>;
 
 export interface ExplainDependencies {
   /** The clock: the one instant source of a run. */
@@ -68,8 +77,10 @@ export interface ExplainDependencies {
   readonly loadScreeningPolicy: () => Promise<PolicyLoad>;
   /** The recipe shipped in the package, used when `--recipe` is not given. */
   readonly defaultRecipe: string;
-  /** The session step, run after preparation; none in this version (task 1.17 brings the runner). */
+  /** The session step, run after preparation, in place of the author step a launcher gives (tests of the egress seam). */
   readonly sessions?: SessionStep;
+  /** How the author step launches its attempt: a stand-in when `--stand-in` is given, else the real agent tool (`session-runner.ts`). */
+  readonly launcher?: (standIn: string | null) => SessionLauncher;
 }
 
 export function productionDependencies(): ExplainDependencies {
@@ -77,6 +88,7 @@ export function productionDependencies(): ExplainDependencies {
     now: () => new Date().toISOString(),
     loadScreeningPolicy: () => loadDeclaredPolicy(),
     defaultRecipe: fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url)),
+    launcher: (standIn) => (standIn === null ? realLauncher() : standInLauncher(standIn)),
   };
 }
 
@@ -290,7 +302,9 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     await write(record);
     const prepared = await prepare(inputs, deps, write, () => record, io);
     let blocked = prepared.blocked;
-    if (blocked === undefined && deps.sessions !== undefined) {
+    let answered: Awaited<ReturnType<SessionStep>>;
+    const step = deps.sessions ?? (deps.launcher === undefined ? undefined : authorStep(deps.launcher(inputs.standIn)));
+    if (blocked === undefined && step !== undefined) {
       const run = openPreparedRun({
         out,
         declarationFile: inputs.declaration,
@@ -299,18 +313,28 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
         write,
         admittedBytes: prepared.admittedBytes ?? new Map(),
         policy: prepared.policy,
+        recipe: prepared.recipe,
       });
       try {
-        blocked = (await deps.sessions(run))?.blocked;
+        answered = await step(run);
+        blocked = answered?.blocked;
       } finally {
         // Whatever the session step did or threw, no attempt's working directory outlives it: intake and discard remove each one
         // as it ends, and this removes any a step left between its send and its intake.
         await rm(path.join(out, 'work'), { recursive: true, force: true });
       }
     }
-    const published = blocked === undefined && inputs.standIn !== null
-      ? await publishStandIn(out, inputs.standIn, prepared.recipe, prepared.policy, write, () => record)
-      : undefined;
+    let published: Published | undefined;
+    if (blocked === undefined) {
+      if (answered?.unpublished !== undefined) published = { unpublished: answered.unpublished };
+      else if (answered?.authored !== undefined) {
+        // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
+        const { attempt, origin } = answered.authored;
+        published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, write, () => record);
+      } else if (inputs.standIn !== null) {
+        published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, write, () => record);
+      }
+    }
     return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
@@ -397,27 +421,31 @@ async function prepare(
   return { ...recipeRead, admittedBytes, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
-type StandInOutcome = { readonly candidate: string } | { readonly unpublished: string };
+type Published = { readonly candidate: string } | { readonly unpublished: string };
 
 /** What the run's redaction entries name as the attempt for a recorded author result handed in by `--stand-in`, which no
  * attempt of the run made. */
 export const STAND_IN_ATTEMPT = 'stand-in';
 
-/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, screens each file as
- * generated text (its name and its body, PEX-REQ-002; withheld whole on a match, and recorded), and publishes what the screen
- * kept under the recipe's closed list (the recipe bytes the record's identity names); then records the candidate and its check
- * results. Nothing unscreened reaches `candidates/` or `site/`. */
-async function publishStandIn(
+/** The publish step (syzygy-x0j4.4.3) over an author's result: the copy intake kept of a session's `out/`, or a stand-in's
+ * recorded `author/out/` when no author step ran. Each file is screened as generated text (its name and its body, PEX-REQ-002;
+ * withheld whole on a match, and recorded under `attempt`) before anything is kept or published, so nothing unscreened reaches
+ * `candidates/` or `site/` (a session's kept copy is screened already, and passes again unchanged). What the screen kept is
+ * published under the recipe's closed list (the recipe bytes the record's identity names); the candidate is recorded with
+ * where it came from, and its check results. */
+async function publishAuthored(
   out: string,
-  standIn: string,
+  directory: string,
+  origin: CandidateOrigin,
+  attempt: string,
   recipe: readonly RecipeFile[] | undefined,
   policy: DeclaredPolicy | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
-): Promise<StandInOutcome> {
-  const read = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
+): Promise<Published> {
+  const read = await readAuthorOut(directory);
   if ('fault' in read) return { unpublished: read.fault };
-  const screened = screenGeneratedFiles(policy, STAND_IN_ATTEMPT, read);
+  const screened = screenGeneratedFiles(policy, attempt, read);
   if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
   const authored = screened.kept;
   const commit = current().subject.commit as string;
@@ -430,7 +458,7 @@ async function publishStandIn(
     ...current(),
     candidates: [...current().candidates, {
       identity: publication.candidate,
-      origin: 'stand-in',
+      origin,
       authored: publication.authored,
       refused: publication.refused,
       evidenceReferences: publication.evidenceReferences,
@@ -447,7 +475,7 @@ async function finish(
   out: string,
   recordFile: string,
   blocked: string | undefined,
-  published: StandInOutcome | undefined,
+  published: Published | undefined,
   deps: ExplainDependencies,
   current: () => RunRecord,
   write: (next: RunRecord) => Promise<void>,

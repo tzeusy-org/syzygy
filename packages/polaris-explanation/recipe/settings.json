@@ -1,0 +1,23 @@
+{
+  "format": "polaris-explanation/settings/1",
+  "dimensions": [
+    "orientation",
+    "explanation and useful depth",
+    "information structure",
+    "navigation and evidence access",
+    "visual explanation",
+    "accessible use"
+  ],
+  "bounds": { "repairRounds": 2, "repairsPerRound": 3, "escalations": 1 },
+  "ceilings": {
+    "measure": "output-tokens",
+    "steps": { "author": 120000, "repair": 60000, "coach": 4000, "escalation": 4000 }
+  },
+  "captures": 3,
+  "sessions": {
+    "author": { "wallClockSeconds": 2400, "maxTurns": 80 },
+    "repair": { "wallClockSeconds": 1200, "maxTurns": 40 },
+    "coach": { "wallClockSeconds": 900, "maxTurns": 15 },
+    "escalation": { "wallClockSeconds": 300, "maxTurns": 5 }
+  }
+}
