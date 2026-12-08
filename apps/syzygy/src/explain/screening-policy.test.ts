@@ -28,15 +28,15 @@ describe('readDeclaredPolicy', () => {
   // review's overlap probes (PR #1204, B1): a match that ends inside another's start.
   const SYNTHETIC_KEY_HEADER = 'a -----BEGIN PRIVATE KEY----- b';
   it.each([
-    ['an overlapping assignment', 'token=AAAAAAAApassword = hunter2hunter2', 'hunter2hunter2'],
-    ['a value after an overlapping prefix', 'see token=xxxxxxxxsecret: PEXSYNTHETICvalue999 here', 'PEXSYNTHETICvalue999'],
-    ['an assignment', 'x password = PEXSYNTHETICnotasecret0001 y', 'PEXSYNTHETICnotasecret0001'],
-    ['a key header', SYNTHETIC_KEY_HEADER, 'PRIVATE KEY'],
-  ])('withholds %s whole as generated text and as a recorded path, keeping no part of it', (_case, text, value) => {
+    ['an overlapping assignment', 'token=AAAAAAAApassword = hunter2hunter2', 'hunter2hunter2', ['credential-assignment']],
+    ['a value after an overlapping prefix', 'see token=xxxxxxxxsecret: PEXSYNTHETICvalue999 here', 'PEXSYNTHETICvalue999', ['credential-assignment']],
+    ['an assignment', 'x password = PEXSYNTHETICnotasecret0001 y', 'PEXSYNTHETICnotasecret0001', ['credential-assignment']],
+    ['a key header', SYNTHETIC_KEY_HEADER, 'PRIVATE KEY', ['private-key-material', 'private-key-header']],
+  ])('withholds %s whole as generated text and as a recorded path, keeping no part of it, naming the detectors', (_case, text, value, detectors) => {
     const policy = readDeclaredPolicy(BYTES);
     if ('fault' in policy) throw new Error(policy.fault);
     const screened = screenGenerated(policy, text);
-    expect(screened).toEqual({ kind: 'withheld', class: 'excluded-artifact', sha256: createHash('sha256').update(text).digest('hex') });
+    expect(screened).toEqual({ kind: 'withheld', class: 'excluded-artifact', sha256: createHash('sha256').update(text).digest('hex'), detectors });
     const recorded = sourceScreen(policy).redactPath!(`docs/${text}.md`);
     expect(recorded).toBe('[withheld: this content matched the secret-detection policy]');
     expect(recorded).not.toContain(value);

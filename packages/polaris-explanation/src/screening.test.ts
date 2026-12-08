@@ -98,12 +98,12 @@ describe('screenGenerated withholds a generated item whole on any match, and mak
   });
 
   it.each([
-    ['one match', 'two SECRETX three\n', [SECRETX], 'excluded-artifact'],
-    ['two matches on two lines', 'one\r\ntwo SECRETX three\rfour SECRETX\n', [SECRETX], 'excluded-artifact'],
-    ['a detector throws', 'SECRETX', [{ ...SECRETX, matches: () => { throw new Error('broken'); } }], 'unclassifiable-excluded'],
-    ['the policy has no detector', 'plain', [], 'unclassifiable-excluded'],
-  ] as const)('withholds the whole text when %s, with the whole text\'s digest', (_case, text, detectors, withheldAs) => {
-    expect(screen(text, detectors as readonly SecretDetector[])).toEqual({ kind: 'withheld', class: withheldAs, sha256: sha256Of(text) });
+    ['one match', 'two SECRETX three\n', [SECRETX], 'excluded-artifact', ['secretx']],
+    ['two matches on two lines', 'one\r\ntwo SECRETX three\rfour SECRETX\n', [SECRETX], 'excluded-artifact', ['secretx']],
+    ['a detector throws', 'SECRETX', [{ ...SECRETX, matches: () => { throw new Error('broken'); } }], 'unclassifiable-excluded', []],
+    ['the policy has no detector', 'plain', [], 'unclassifiable-excluded', []],
+  ] as const)('withholds the whole text when %s, with the whole text\'s digest and the detectors that matched', (_case, text, detectors, withheldAs, matched) => {
+    expect(screen(text, detectors as readonly SecretDetector[])).toEqual({ kind: 'withheld', class: withheldAs, sha256: sha256Of(text), detectors: matched });
   });
 
   it('withholds overlapping matches whole: no remainder of either survives (review B1 probes)', () => {

@@ -541,8 +541,12 @@ async function publishAuthored(
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
+  // What screening withheld from this attempt, at intake or just above: publication says so where each item stood, rather than
+  // judging the marker as an authored page (syzygy-x0j4.13).
+  const withheld = current().redactions.filter((entry) => entry.attempt === attempt);
   const publication = await publishCandidate({
     out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
+    withheld,
   });
   const settings = readSettings(recipe?.find((file) => file.path === SETTINGS_FILE)?.bytes);
   await write({

@@ -33,7 +33,7 @@ export {
   ENTRY_PAGE, EVIDENCE_PAGE, PAGES_DIRECTORY, ROUTE_LABEL, SHELL_ATTRIBUTE, SHELL_STYLESHEET, candidateIdentity, describeReference, publish,
 } from './publication.js';
 export type {
-  AuthoredFile, CheckName, CheckResult, EvidenceReference, Publication, PublicationInput, RefusedFile, RouteStop, TrustFailure,
+  AuthoredFile, CheckName, CheckResult, EvidenceReference, Publication, PublicationInput, RefusedFile, RouteStop, TrustFailure, WithheldFile, WithheldItem,
 } from './publication.js';
 // Evidence references, links and kinds of statement (syzygy-x0j4.4.4).
 export { ELISION, parseReference, quotationMatches, resolveReference } from './evidence.js';

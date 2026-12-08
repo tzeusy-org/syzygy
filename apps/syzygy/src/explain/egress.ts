@@ -121,8 +121,8 @@ export function generatedScreen(policy: DeclaredPolicy | undefined): {
   readonly bytes: (bytes: Uint8Array) => GeneratedScreening;
 } {
   return {
-    text: (text) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(new TextEncoder().encode(text)) } : screenGenerated(policy, text)),
-    bytes: (bytes) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(bytes) } : screenGeneratedBytes(policy, bytes)),
+    text: (text) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(new TextEncoder().encode(text)), detectors: [] } : screenGenerated(policy, text)),
+    bytes: (bytes) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(bytes), detectors: [] } : screenGeneratedBytes(policy, bytes)),
   };
 }
 
@@ -139,11 +139,11 @@ export function screenGeneratedFiles(
   for (const file of files) {
     const name = screen.text(file.path);
     if (name.kind !== 'clean') {
-      redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
+      redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes), detectors: name.detectors });
       continue;
     }
     const body = screen.bytes(file.bytes);
-    if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+    if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256, detectors: body.detectors });
     kept.push({ path: file.path, bytes: body.kind === 'withheld' ? new TextEncoder().encode(WITHHELD_MARKER) : file.bytes });
   }
   return { kept, redactions };
@@ -211,11 +211,11 @@ export function openPreparedRun(state: RunState): PreparedRun {
         }
         const name = screenText(file.path);
         if (name.kind !== 'clean') {
-          redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
+          redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes), detectors: name.detectors });
           continue;
         }
         const body = screenBytes(file.bytes);
-        if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+        if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256, detectors: body.detectors });
         const bytes = new TextEncoder().encode(body.kind === 'withheld' ? WITHHELD_MARKER : body.text);
         const target = path.join(directory, ...file.path.split('/'));
         await mkdir(path.dirname(target), { recursive: true });
@@ -275,16 +275,16 @@ export function openPreparedRun(state: RunState): PreparedRun {
             ? await readBounded(path.join(returned, ...entry.path.split('/')), left)
             : undefined;
           if (bytes === undefined) {
-            redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256 });
+            redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256, detectors: [] });
             continue;
           }
           if (name.kind !== 'clean') {
-            redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });
+            redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes), detectors: name.detectors });
             continue;
           }
           left -= bytes.length;
           const body = screenBytes(bytes);
-          if (body.kind === 'withheld') redactions.push({ attempt, file: entry.path, item: 'body', class: body.class, sha256: body.sha256 });
+          if (body.kind === 'withheld') redactions.push({ attempt, file: entry.path, item: 'body', class: body.class, sha256: body.sha256, detectors: body.detectors });
           const target = path.join(keptRoot, ...entry.path.split('/'));
           await mkdir(path.dirname(target), { recursive: true });
           await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });

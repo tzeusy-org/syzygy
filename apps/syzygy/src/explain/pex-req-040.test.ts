@@ -151,11 +151,9 @@ describe('PEX-REQ-040: the scorecard has six dimensions, each a whole number or 
     (value['dimensions'] as Record<string, Record<string, unknown>>)['orientation']!['why'] = PLANTED_ASSIGNMENT;
     const text = asText(value);
     const run = await runAssessed(text);
-    // MERGE-MAIN: #1213 adds detectors to a redaction entry; this becomes a whole literal once main holds it.
-    expect(run.record['redactions']).toMatchObject([
-      { attempt: 'stand-in-coach', file: 'assessment.json', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(text) },
+    expect(run.record['redactions']).toEqual([
+      { attempt: 'stand-in-coach', file: 'assessment.json', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(text), detectors: ['credential-assignment'] },
     ]);
-    expect((run.record['redactions'] as unknown[]).length).toBe(1);
     expect(assessmentsOf(run.record)).toEqual([{
       candidate: String(candidateOf(run.record)['identity']),
       attempt: 'stand-in-coach',
