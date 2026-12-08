@@ -2,7 +2,7 @@
  "record": "polaris-explanation M1-F: the evidence layout and the plan for the real run and its fresh assessment (phase 2 not yet run)",
  "bead": "syzygy-x0j4.4.6",
  "date": "2026-12-08",
- "status": "plan; nothing under real-* or assessment-* exists until phase 2 runs",
+ "status": "plan, approved by the lead and carried out in phase 2 (real-record-2026-12-08.json, m1f-evidence-2026-12-08.json); left as written except this field and decisions",
  "layout": {
   "stand-in-2026-12-08/": "phase 1: the stand-in input (author/out, declaration) and the command's output (run-record.json, manifest.json, site/, stdout.txt)",
   "stand-in-record-2026-12-08.json": "phase 1 record: subject, command commit, what was observed, surprises, notChecked",
@@ -63,5 +63,11 @@
    "reader understanding: no reader measured either baseline site",
    "statement support on the baseline: not assessed; the fresh assessment reads only the real site"
   ]
+ },
+ "decisions": {
+  "target": "request preparation (PreparedRequest and its prepare_* steps in src/requests/models.py, with what they call in utils.py, hooks.py and cookies.py), chosen by the lead after phase 1 because the policy withholds sessions.py, adapters.py and auth.py whole (SEC-5), so the baseline's redirect mechanism cannot be cited from admitted files; the comparison with the baseline covers only what is measured on both, and the mechanism mismatch is listed as not comparable",
+  "ownerQuestion": "syzygy-08i9 (the SEC-5 withholding of the transport files; detectors unchanged)",
+  "stopLabel": "syzygy-x0j4.11 (the \"recipe defect\" label for a run with no coach yet)",
+  "assessmentPlan": "approved as written; the campaign registration did not apply, since the partition covers docs/reviews/ only (m1f-evidence-2026-12-08.json assessment.campaign)"
  }
 }

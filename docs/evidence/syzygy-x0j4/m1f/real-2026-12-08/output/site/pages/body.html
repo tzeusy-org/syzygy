@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: how the body is chosen</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>4301faba2510e46908c849ccd83b701f6ea4f2bef97179368408094cfe4af76a</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<header>
+  <h1 data-pex-framing="">How the body is chosen</h1>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: Request to PreparedRequest</a></li>
+      <li><a href="body.html">How the body is chosen</a></li>
+      <li><a href="conditions.html">Failures, defaults and surprises</a></li>
+      <li><a href="sources.html">Sources</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+
+<p class="lede" data-pex-framing="">Step 5 of <a href="journey.html#step-body">the journey</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-1"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-body).</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span>, <code>prepare_body</code>, has more branches than any other step. Which branch runs depends on which of <code>json</code>, <code>data</code> and <code>files</code> the caller passed, and on what kind of object <code>data</code> is.</p>
+
+<section aria-labelledby="decide" data-pex-framing="">
+  <h2 id="decide" data-pex-framing="">The decisions, in order</h2>
+
+  <figure data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L576-L652"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 610" role="img" aria-label="Decision tree of prepare_body">
+      <g font-family="sans-serif" font-size="14">
+        <rect x="250" y="10" width="260" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L588"/>
+        <text x="380" y="35" text-anchor="middle">json given, data empty?</text>
+        <line x1="510" y1="30" x2="560" y2="30" stroke="#1f2328" stroke-width="2"/>
+        <text x="522" y="24" font-size="12">yes</text>
+        <rect x="560" y="10" width="180" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L591-L599"/>
+        <text x="650" y="35" text-anchor="middle">JSON body</text>
+        <polyline points="650,50 650,110 510,110" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <line x1="380" y1="50" x2="380" y2="90" stroke="#1f2328" stroke-width="2"/>
+        <text x="388" y="75" font-size="12">no</text>
+
+        <rect x="250" y="90" width="260" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L602-L603"/>
+        <text x="380" y="115" text-anchor="middle">data is a stream?</text>
+
+        <polyline points="320,130 320,155 150,155 150,180" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <text x="282" y="150" font-size="12">yes</text>
+        <polyline points="440,130 440,155 560,155 560,180" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <text x="450" y="150" font-size="12">no</text>
+
+        <rect x="40" y="180" width="220" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L622"/>
+        <text x="150" y="205" text-anchor="middle">files also given?</text>
+        <line x1="90" y1="220" x2="90" y2="260" stroke="#1f2328" stroke-width="2"/>
+        <text x="96" y="245" font-size="12">yes</text>
+        <rect x="10" y="260" width="160" height="40" rx="6" fill="#fbe9e7" stroke="#9b2c1f" stroke-width="2" data-pex-ref="src/requests/models.py#L622-L625"/>
+        <text x="90" y="285" text-anchor="middle">NotImplementedError</text>
+        <line x1="210" y1="220" x2="210" y2="340" stroke="#1f2328" stroke-width="2"/>
+        <text x="216" y="245" font-size="12">no</text>
+
+        <rect x="130" y="340" width="160" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L627"/>
+        <text x="210" y="365" text-anchor="middle">length found?</text>
+        <line x1="170" y1="380" x2="170" y2="420" stroke="#1f2328" stroke-width="2"/>
+        <text x="176" y="405" font-size="12">yes</text>
+        <rect x="100" y="420" width="140" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L627-L628"/>
+        <text x="170" y="445" text-anchor="middle">Content-Length</text>
+        <line x1="270" y1="380" x2="270" y2="480" stroke="#1f2328" stroke-width="2"/>
+        <text x="276" y="405" font-size="12">no</text>
+        <rect x="130" y="480" width="230" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L629-L630"/>
+        <text x="245" y="505" text-anchor="middle">Transfer-Encoding: chunked</text>
+
+        <rect x="440" y="180" width="240" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L636"/>
+        <text x="560" y="205" text-anchor="middle">files given?</text>
+        <line x1="480" y1="220" x2="480" y2="260" stroke="#1f2328" stroke-width="2"/>
+        <text x="486" y="245" font-size="12">yes</text>
+        <rect x="410" y="260" width="150" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L636-L637"/>
+        <text x="485" y="285" text-anchor="middle">multipart body</text>
+        <line x1="650" y1="220" x2="650" y2="260" stroke="#1f2328" stroke-width="2"/>
+        <text x="656" y="245" font-size="12">no</text>
+
+        <rect x="580" y="260" width="190" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/models.py#L639"/>
+        <text x="675" y="285" text-anchor="middle">data given?</text>
+        <line x1="620" y1="300" x2="620" y2="340" stroke="#1f2328" stroke-width="2"/>
+        <text x="626" y="325" font-size="12">yes</text>
+        <rect x="510" y="340" width="200" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L640-L644"/>
+        <text x="610" y="365" text-anchor="middle">form-encoded or raw body</text>
+        <line x1="745" y1="300" x2="745" y2="400" stroke="#1f2328" stroke-width="2"/>
+        <text x="751" y="325" font-size="12">no</text>
+        <rect x="680" y="400" width="110" height="40" rx="6" fill="#ffffff" stroke="#1f2328"/>
+        <text x="735" y="425" text-anchor="middle">body unchanged</text>
+
+        <line x1="485" y1="300" x2="485" y2="480" stroke="#1f2328" stroke-width="2"/>
+        <line x1="610" y1="380" x2="610" y2="480" stroke="#1f2328" stroke-width="2"/>
+        <polyline points="735,440 735,460 690,460 690,480" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <rect x="440" y="480" width="300" height="40" rx="6" fill="#e8f0fa" stroke="#1d4f91" stroke-width="2" data-pex-ref="src/requests/models.py#L646"/>
+        <text x="590" y="505" text-anchor="middle">prepare_content_length</text>
+        <line x1="590" y1="520" x2="590" y2="550" stroke="#1f2328" stroke-width="2"/>
+        <rect x="440" y="550" width="300" height="40" rx="6" fill="#e8f0fa" stroke="#1d4f91" stroke-width="2" data-pex-ref="src/requests/models.py#L648-L650"/>
+        <text x="590" y="575" text-anchor="middle">Content-Type if caller set none</text>
+      </g>
+    </svg>
+    <figcaption data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L576-L652"><span data-pex-shell="kind">[what the implementation holds] </span>prepare_body asks up to four questions, top to bottom, and each answer picks the body and its length header.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-16">[evidence: src/requests/models.py, lines 576 to 652]</a></span></figcaption>
+    <div class="equivalent" data-pex-text-equivalent="" data-pex-framing=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+      <ol data-pex-framing="">
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L588-L599"><span data-pex-shell="kind">[what the implementation holds] </span>First question: json given, data empty? If yes, the body becomes a JSON body (UTF-8 bytes) and the content type becomes application/json. Either way, the next question is asked.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-17">[evidence: src/requests/models.py, lines 588 to 599]</a></span></li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L602-L603"><span data-pex-shell="kind">[what the implementation holds] </span>Second question: data is a stream? It is when <code>data</code> can be iterated and is not a string, bytes, list, tuple or mapping.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-18">[evidence: src/requests/models.py, lines 602 to 603]</a></span></li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L609-L630"><span data-pex-shell="kind">[what the implementation holds] </span>If yes: the stream itself becomes the body. Then: files also given? If yes, NotImplementedError is raised. If no: length found? If yes, the Content-Length header is set to it; if no, the header Transfer-Encoding: chunked is set instead. No content type is added on this path.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-19">[evidence: src/requests/models.py, lines 609 to 630]</a></span></li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L636-L644"><span data-pex-shell="kind">[what the implementation holds] </span>If the data is not a stream: files given? If yes, a multipart body is built and its content type comes with it. If no: data given? If yes, the body is form-encoded or raw body (a string or readable object is sent as it is); if no, the body unchanged stays the JSON body or nothing.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-20">[evidence: src/requests/models.py, lines 636 to 644]</a></span></li>
+        <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L646-L650"><span data-pex-shell="kind">[what the implementation holds] </span>Every path that is not a stream then runs prepare_content_length, and finally adds a Content-Type if caller set none.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-21">[evidence: src/requests/models.py, lines 646 to 650]</a></span></li>
+      </ol>
+    </div>
+  <p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-1">[evidence: src/requests/models.py, lines 576 to 652]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-2">[evidence: src/requests/models.py, line 588]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-3">[evidence: src/requests/models.py, lines 591 to 599]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-4">[evidence: src/requests/models.py, lines 602 to 603]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-5">[evidence: src/requests/models.py, line 622]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-6">[evidence: src/requests/models.py, lines 622 to 625]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-7">[evidence: src/requests/models.py, line 627]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-8">[evidence: src/requests/models.py, lines 627 to 628]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-9">[evidence: src/requests/models.py, lines 629 to 630]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-10">[evidence: src/requests/models.py, line 636]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-11">[evidence: src/requests/models.py, lines 636 to 637]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-12">[evidence: src/requests/models.py, line 639]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-13">[evidence: src/requests/models.py, lines 640 to 644]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-14">[evidence: src/requests/models.py, line 646]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-15">[evidence: src/requests/models.py, lines 648 to 650]</a></span></p></figure>
+</section>
+
+<section aria-labelledby="outcomes" data-pex-framing="">
+  <h2 id="outcomes" data-pex-framing="">What the caller passes, and what comes out</h2>
+
+  <table data-pex-framing="">
+    <caption data-pex-framing="">Inputs to prepare_body and the resulting body and headers</caption>
+    <thead>
+      <tr data-pex-framing=""><th scope="col">The caller passes</th><th scope="col">Body</th><th scope="col">Headers set</th><th scope="col">Where</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L588-L599">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>json=</code> only</td><td>JSON text as UTF-8 bytes; NaN and infinity are refused</td><td><code>Content-Type: application/json</code>, <code>Content-Length</code></td><td><code>models.py</code> 588 to 599<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-22">[evidence: src/requests/models.py, lines 588 to 599]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L588">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>json=</code> and a non-empty <code>data=</code></td><td>Built from <code>data</code>; <code>json</code> is ignored without a warning</td><td>As for <code>data</code></td><td><code>models.py</code> 588<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-23">[evidence: src/requests/models.py, line 588]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L639-L644">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>data=</code> a dict or list of pairs</td><td>URL-encoded form</td><td><code>Content-Type: application/x-www-form-urlencoded</code>, <code>Content-Length</code></td><td><code>models.py</code> 639 to 644<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-24">[evidence: src/requests/models.py, lines 639 to 644]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L639-L642">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>data=</code> a string or bytes</td><td>Sent as it is</td><td><code>Content-Length</code> only; no content type</td><td><code>models.py</code> 639 to 642<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-25">[evidence: src/requests/models.py, lines 639 to 642]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L602-L630">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>data=</code> a file or generator</td><td>The object itself, read later by the transport</td><td><code>Content-Length</code> if a length is found, else <code>Transfer-Encoding: chunked</code></td><td><code>models.py</code> 602 to 630<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-26">[evidence: src/requests/models.py, lines 602 to 630]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L636-L637">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>files=</code>, with or without a dict <code>data=</code></td><td>multipart/form-data built by urllib3</td><td>The multipart <code>Content-Type</code> with its boundary, <code>Content-Length</code></td><td><code>models.py</code> 636 to 637, 199 to 251<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-27">[evidence: src/requests/models.py, lines 636 to 637]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L194-L197">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>files=</code> with a string <code>data=</code></td><td>None: <code>ValueError</code> is raised</td><td>None</td><td><code>models.py</code> 194 to 197<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-28">[evidence: src/requests/models.py, lines 194 to 197]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L662-L668">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span>No body, method other than <code>GET</code> or <code>HEAD</code></td><td>None</td><td><code>Content-Length: 0</code>, unless the caller set one</td><td><code>models.py</code> 662 to 668<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-29">[evidence: src/requests/models.py, lines 662 to 668]</a></span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L221-L247"><span data-pex-shell="kind">[what the implementation holds] </span>Each entry in <code>files</code> may be a bare file object, or a tuple of 2, 3 or 4 items: file name and content, then optionally a content type and extra headers. Without a tuple, the file name is guessed from the object's <code>name</code>, falling back to the field name.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-30">[evidence: src/requests/models.py, lines 221 to 247]</a></span></p>
+</section>
+
+<section aria-labelledby="length" data-pex-framing="">
+  <h2 id="length" data-pex-framing="">How a length is found</h2>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L169-L184"><span data-pex-shell="kind">[what the implementation holds] </span><code>super_len</code> tries, in order, <code>len()</code>, a <code>len</code> attribute, and the size of the file behind <code>fileno()</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-31">[evidence: src/requests/utils.py, lines 169 to 184]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L201-L228"><span data-pex-shell="kind">[what the implementation holds] </span>It then subtracts the current read position, so a partly read file is counted from where it stands. When nothing works, it returns 0.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-32">[evidence: src/requests/utils.py, lines 201 to 228]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L164-L167"><span data-pex-shell="kind">[what the implementation holds] </span>Under urllib3 version 2 or later, a <code>str</code> body is measured as UTF-8 bytes.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-33">[evidence: src/requests/utils.py, lines 164 to 167]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L186-L199"><span data-pex-shell="kind">[what the implementation holds] </span>A real file opened in text mode is measured by its size in bytes, and a <code>FileModeWarning</code> says the length may be wrong.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-34">[evidence: src/requests/utils.py, lines 186 to 199]</a></span></p>
+  <p data-pex-kind="inference" data-pex-ref="src/requests/models.py#L627-L630"><span data-pex-shell="kind">[the author&#39;s inference] </span>A length of 0 counts as "no length", so an empty file or a generator is sent with <code>Transfer-Encoding: chunked</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-35">[evidence: src/requests/models.py, lines 627 to 630]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L611-L620"><span data-pex-shell="kind">[what the implementation holds] </span>For a stream with <code>tell()</code>, the starting position is recorded so that the body can be rewound if the request is sent again after a redirect. If <code>tell()</code> fails, a marker object is stored instead of a number.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-36">[evidence: src/requests/models.py, lines 611 to 620]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L1139-L1155"><span data-pex-shell="kind">[what the implementation holds] </span><code>rewind_body</code> seeks back to that position, and raises <code>UnrewindableBodyError</code> when there is no number to seek to or the seek fails.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-37">[evidence: src/requests/utils.py, lines 1139 to 1155]</a></span></p>
+  <p data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>When <code>rewind_body</code> is called is not known: <span data-pex-reason="">no admitted file calls it; the redirect handling that would is in <code>sessions.py</code>, which is not admitted</span>.</p>
+</section>
+
+<section aria-labelledby="bytes" data-pex-framing="">
+  <h2 id="bytes" data-pex-framing="">Are these "the exact bytes"?</h2>
+  <p id="said-bytes" data-pex-kind="declares" data-pex-disagrees="done-bytes" data-pex-ref="src/requests/models.py#L379-L380"><span data-pex-shell="kind">[what the subject declares] </span>The class docstring describes a <code>PreparedRequest</code> as
+    <q data-pex-ref="src/requests/models.py#L380" data-pex-quote="">containing the exact bytes that will be sent to the server.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-39">[evidence: src/requests/models.py, line 380]</a></span></q><span data-pex-shell="disagreement"> Marked disagreement: this statement of what the subject declares disagrees with <a href="#done-bytes">the statement of what the implementation holds</a>.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-38">[evidence: src/requests/models.py, lines 379 to 380]</a></span></p>
+  <p id="done-bytes" data-pex-kind="implementation" data-pex-disagrees="said-bytes" data-pex-ref="src/requests/models.py#L609"><span data-pex-shell="kind">[what the implementation holds] </span>For streamed data the body is not bytes at all: it is the caller's file or generator object, stored as it is and read only when the request is sent.<span data-pex-shell="disagreement"> Marked disagreement: this statement of what the implementation holds disagrees with <a href="#said-bytes">the statement of what the subject declares</a>.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-40">[evidence: src/requests/models.py, line 609]</a></span></p>
+  <p data-pex-kind="inference" data-pex-ref="src/requests/models.py#L690-L694"><span data-pex-shell="kind">[the author&#39;s inference] </span>The headers can also change after the body is chosen, because an auth object may rewrite any attribute of the request in step 6. The docstring is accurate for bytes and form bodies, but not for streams.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-41">[evidence: src/requests/models.py, lines 690 to 694]</a></span></p>
+</section>
+
+</main>
+<footer data-pex-framing="">
+  <p data-pex-framing="">Back to <a href="journey.html#step-body">step 5 of the journey</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-2"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-body).</span>, or on to <a href="conditions.html#failures">failures, defaults and surprises</a>.</p>
+</footer>
+</body>
+</html>
