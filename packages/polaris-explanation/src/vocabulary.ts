@@ -40,3 +40,31 @@ export const unknownBecause = (reason: string): Unknown => ({ unknown: reason })
 
 export const isUnknown = (value: unknown): value is Unknown =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && typeof (value as { unknown?: unknown }).unknown === 'string';
+
+/** The classes of what publication refuses (PEX-REQ-010). A refused page is named in the run record with every class found in
+ * it, and the site states the classes where the page would have been. */
+export const REFUSAL_CLASSES = [
+  'script',
+  'event-handler',
+  'external-load',
+  'active-content',
+  'reserved-for-shell',
+  'unlisted-construct',
+  'unparseable',
+  'unlisted-file',
+] as const;
+export type RefusalClass = (typeof REFUSAL_CLASSES)[number];
+
+/** The nine classes of trust failure the specification closes (its reader notes, "Trust failure", (a) to (i)). */
+export const TRUST_FAILURE_CLASSES = [
+  'reference',
+  'link',
+  'text-equivalent',
+  'refused-page',
+  'redaction',
+  'opening-or-journey',
+  'statement-kind',
+  'qualification',
+  'offline-or-keyboard',
+] as const;
+export type TrustFailureClass = (typeof TRUST_FAILURE_CLASSES)[number];

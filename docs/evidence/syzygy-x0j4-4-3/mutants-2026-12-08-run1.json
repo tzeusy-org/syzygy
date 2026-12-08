@@ -1,0 +1,583 @@
+{
+  "title": "syzygy-x0j4.4.3 rule-6 mutants: PEX-REQ-010, 011, 012 and 013, their AC-5 paths and the AC-9 placement guard",
+  "bead": "syzygy-x0j4.4.3",
+  "browser": {
+    "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "build": "Google Chrome for Testing 159.0.8154.6"
+  },
+  "commit": "ae205acd6d14a6d338c9e4e1afe177612a7e5ad0",
+  "subject": [
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/stop.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/admission.ts": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+    "packages/polaris-explanation/src/publication.ts": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+    "packages/polaris-explanation/src/stop.ts": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-4-3/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts",
+        "apps/syzygy/src/explain/pex-req-013.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 16,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-011.test.ts",
+        "apps/syzygy/src/explain/pex-req-012.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 12,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 67,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts",
+        "apps/syzygy/src/explain/pex-req-013.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 16,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-011.test.ts",
+        "apps/syzygy/src/explain/pex-req-012.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 12,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 67,
+      "failed": [],
+      "skipped": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "010-F1-script-runs",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a script run: a page with an event handler published",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "    if (findings.length > 0 || judgment.document === undefined) {",
+      "new": "    if (findings.some((finding) => finding.class !== 'event-handler') || judgment.document === undefined) {",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: what a browser does with the published site finds, in every published page, only elements and attributes on the recipe's list",
+        "PEX-REQ-010: what a browser does with the published site runs no script and requests nothing outside the site's own files, on any published page"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F2-outside-request",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an outside request: a stylesheet that loads from elsewhere admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "old": "    findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });",
+      "new": "    void cls;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: what a browser does with the published site finds, in every published stylesheet, only properties, pseudo-classes and functions on the recipe's list, and no at-rule or load",
+        "PEX-REQ-010: what a browser does with the published site runs no script and requests nothing outside the site's own files, on any published page"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F3-published-construct-off-list",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a published construct that is not on the list (written by the shell)",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "    '<h1>Contents of this explanation</h1>',",
+      "new": "    '<h1><u>Contents</u> of this explanation</h1>',",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: what a browser does with the published site finds, in every published page, only elements and attributes on the recipe's list"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F4-harmless-unlisted-published",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "the harmless unlisted element published",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "old": "  else if (listed === undefined) findings.push(",
+      "new": "  else if (listed === undefined && element.name !== 'u') findings.push(",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: what a browser does with the published site finds, in every published page, only elements and attributes on the recipe's list"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F5-stripped-without-notice",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a refused page published with the construct stripped and no notice",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "      files[notice] = refusalNotice(path, classes);",
+      "new": "      files[notice] = '<!DOCTYPE html>\\n<html lang=\"en\">\\n<head>\\n<meta charset=\"utf-8\">\\n<title>Stripped</title>\\n</head>\\n<body>\\n<p>Stripped.</p>\\n</body>\\n</html>\\n';",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: refusal is visible, in the site and the run record refuses every page, visibly, when the recipe holds no closed list, and says why in the record"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-AC5-unpublished-reason-dropped",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "AC-5: a stand-in with no author result stops without saying why nothing was published",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "  if (published?.unpublished !== undefined) return { reason: 'recipe defect', detail: `no candidate was published: ${published.unpublished}` };\n",
+      "new": "",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record stops \"recipe defect\" with no candidate when the stand-in holds no author result, and says why"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F1-text-changed",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "a change to authored text",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).toUpperCase(), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims adds nothing a reader could take for an authored statement: each shell element on the page is marked",
+        "PEX-REQ-011: publication does not change what a page claims extracts what the guide claims, as the checker wrote it down",
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's",
+        "PEX-REQ-011: publication does not change what a page claims keeps a qualified sentence intact: the same words, in order, with its reference on the same statement",
+        "PEX-REQ-011: publication does not change what a page claims keeps the failing reference's block, with a shell mark inside it",
+        "PEX-REQ-011: publication does not change what a page claims second.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F2-order-changed",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "a change to order: two blocks swapped",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/(<li>(?:(?!<\\/li>).)*<\\/li>)(\\n?)(<li[^>]*>(?:(?!<\\/li>).)*<\\/li>)/su, '$3$2$1'), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F3-pairing-changed",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "a change to pairing: a reference detached from its block",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/ data-pex-ref=\"[^\"]*\"/u, ''), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims extracts what the guide claims, as the checker wrote it down",
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's",
+        "PEX-REQ-011: publication does not change what a page claims keeps a qualified sentence intact: the same words, in order, with its reference on the same statement"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F4-block-missing",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "an authored block missing",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/<li>(?:(?!<\\/li>).)*<\\/li>/su, ''), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F5-figure-element-missing",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "a figure element missing",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/<line [^>]*><\\/line>/u, ''), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims extracts what the guide claims, as the checker wrote it down",
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-F6-shell-not-identifiable",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "shell content that is not identifiable as the shell's",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "text: `<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=",
+      "new": "text: `<p><a href=",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims adds nothing a reader could take for an authored statement: each shell element on the page is marked",
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's",
+        "PEX-REQ-011: publication does not change what a page claims second.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F1-label-absent-unchecked",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "a figure label absent from the equivalent, and no failed check",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "        const missing = labels.filter((label) => !said.includes(label));",
+      "new": "        const missing = labels.filter(() => false);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content marks each figure at the figure: a passed one carries no mark, a failed one a failed-check mark, an unlabelled one \"not run\"",
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F2-steps-out-of-order",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "steps out of order",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/(<li>(?:(?!<\\/li>).)*<\\/li>)(\\n?)(<li[^>]*>(?:(?!<\\/li>).)*<\\/li>)/su, '$3$2$1'), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent states the three steps in the written order, the condition and both outcomes"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F3-condition-or-outcome-missing",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "a missing condition or outcome",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
+      "new": "  return { text: applyInsertions(text, insertions).replace(/(<\\/ol>\\n?)<p>(?:(?!<\\/p>).)*<\\/p>/su, '$1'), route, checks, references };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent names every label the checker reads from the drawing",
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent states the three steps in the written order, the condition and both outcomes"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F4-no-mark-at-figure",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "a figure without an equivalent and without a failed-check mark",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "      atEnd.push(`<p ${SHELL_ATTRIBUTE}=\"failed-check\" data-pex-check=\"text-equivalent\">Check failed: this figure has no text equivalent.</p>`);",
+      "new": "      void atEnd;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content marks each figure at the figure: a passed one carries no mark, a failed one a failed-check mark, an unlabelled one \"not run\""
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F5-no-record-entry",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "a figure without an equivalent and no run-record entry",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "      checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: 'the figure has no text equivalent' });",
+      "new": "      void checks;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-AC5-not-run-as-passed",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "AC-5: an unlabelled drawing's check recorded as passed, not as not run",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "        checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });",
+      "new": "        checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `label check not run: ${why}` });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-F1-failed-load-offline",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a failed load offline",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "text: `<link rel=\"stylesheet\" href=\"../${SHELL_STYLESHEET}\" ${SHELL_ATTRIBUTE}=\"style\">` },",
+      "new": "text: `<link rel=\"stylesheet\" href=\"../gone-${SHELL_STYLESHEET}\" ${SHELL_ATTRIBUTE}=\"style\">` },",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-013: the capability's own offline and keyboard checks records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource",
+        "PEX-REQ-013: the capability's own offline and keyboard checks records every published page's loads and every stop as passed on a clean site, and no trust failure",
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser loads every published page offline with no failed load and no request outside the site",
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser sees the failed load of a missing stylesheet, which the run recorded as a trust failure of the candidate"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-F2-stop-unreachable",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a stop that cannot be reached: the text equivalent's target gone",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "      insertions.push({ at: equivalent.open.end, text: anchor(textId) });",
+      "new": "      void textId;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-013: the capability's own offline and keyboard checks records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource",
+        "PEX-REQ-013: the capability's own offline and keyboard checks records every published page's loads and every stop as passed on a clean site, and no trust failure",
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure",
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser sees the failed load of a missing stylesheet, which the run recorded as a trust failure of the candidate"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-F3-stop-not-listed",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a stop that cannot be reached by keyboard: missing from the navigation",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "${route.map((stop) =>",
+      "new": "${route.slice(1).map((stop) =>",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-F4-focus-invisible",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a focused element whose computed style equals its unfocused style",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; }',",
+      "new": "  'a:focus-visible { outline: none; }',",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 0,
+      "total": 5,
+      "failedTests": [],
+      "skippedTests": [],
+      "outcome": "survived",
+      "restored": true
+    },
+    {
+      "id": "013-F5-offline-failure-unrecorded",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a failed load on a published candidate with no trust failure recorded",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "    if (result.result === 'failed') trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:offline', subject: path, detail: result.detail });",
+      "new": "    void result;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-013: the capability's own offline and keyboard checks records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource",
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser sees the failed load of a missing stylesheet, which the run recorded as a trust failure of the candidate"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-F6-keyboard-failure-unrecorded",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "a failed stop with no trust failure recorded (reachable only by a shell defect: the core unit test owns it)",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "old": "    if (!found) trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: stop.href, detail: result.detail });",
+      "new": "    void found;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 58,
+      "failedTests": [
+        "the site-wide checks records a stop whose target the site lacks as a failed keyboard check and a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-K1-new-core-module-imports-fs",
+      "requirement": "AC-9",
+      "falsifier": "a new core module imports a file-system module",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "old": "import { decodeUtf8 } from '@syzygy/support';",
+      "new": "import { decodeUtf8 } from '@syzygy/support';\nimport 'node:fs';",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone names no module but @syzygy/support and its own siblings, and loads none dynamically"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 24,
+  "survived": 1,
+  "of": 25
+}

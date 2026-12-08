@@ -48,6 +48,11 @@ export interface BrowserPage {
   accessibleNames(expression: string): Promise<readonly string[]>;
   /** Closes this page's target; the browser stays open for other pages. */
   close(): Promise<void>;
+  /** Sends one DevTools command to this page's session and answers its result: the domains the methods above do not wrap, such
+   * as network conditions and the debugger (syzygy-x0j4.4.3, the polaris-explanation offline and inert-publication checks). */
+  send<T>(method: string, params?: unknown): Promise<T>;
+  /** Calls `listener` with each DevTools event of this page's session, until the returned function is called. */
+  onEvent(listener: (method: string, params: unknown) => void): () => void;
 }
 
 // Test seam: exported type the tests name; production code uses it only inside this file.
@@ -155,6 +160,11 @@ class CdpConnection {
     });
   }
 
+  listen(listener: (message: CdpMessage) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
   close(): void {
     for (const [id, waiter] of this.pending) {
       this.pending.delete(id);
@@ -189,6 +199,16 @@ class CdpPage implements BrowserPage {
 
   async close(): Promise<void> {
     await this.connection.send('Target.closeTarget', { targetId: this.targetId });
+  }
+
+  send<T>(method: string, params: unknown = {}): Promise<T> {
+    return this.connection.send<T>(method, params, this.sessionId);
+  }
+
+  onEvent(listener: (method: string, params: unknown) => void): () => void {
+    return this.connection.listen((message) => {
+      if (message.sessionId === this.sessionId && message.method !== undefined) listener(message.method, message.params);
+    });
   }
 
   async setViewport(width: number, height: number): Promise<void> {

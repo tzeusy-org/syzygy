@@ -1,0 +1,298 @@
+// Unit tests of publication's reader, admission and shell (polaris-explanation 0.2.0, tasks 1.6 to 1.9). The conformance tests
+// of PEX-REQ-010 to 013 run the command and read the output directory (apps/syzygy/src/explain/pex-req-01*.test.ts); these pin
+// the core's own rules at the function: the classes it refuses by, the rules no recipe can lift, the reader's strict subset, and
+// that the shell's own files stay on the recipe's list.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { classesOf, judgePage, judgeStylesheet } from './admission.js';
+import { readConstructList, type ConstructList } from './constructs.js';
+import { elementsOf, readMarkup } from './markup.js';
+import { checkSite, publish, type AuthoredFile } from './publication.js';
+
+const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
+const list = readConstructList(shipped) as ConstructList;
+const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+const page = (body: string, head = ''): string =>
+  `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n${head}</head>\n<body>\n${body}\n</body>\n</html>\n`;
+
+const classes = (html: string): string[] => classesOf(judgePage(encode(html), list).findings);
+const sheetClasses = (css: string): string[] => classesOf(judgeStylesheet(encode(css), list));
+
+describe('the shipped list reads, and a list that does not read admits nothing', () => {
+  it('reads the shipped constructs.json', () => {
+    expect('fault' in readConstructList(shipped)).toBe(false);
+  });
+
+  it('answers a fault for a missing, non-JSON or wrong-format list', () => {
+    expect(readConstructList(undefined)).toEqual({ fault: 'the recipe holds no constructs.json' });
+    expect(readConstructList(encode('{'))).toEqual({ fault: 'constructs.json is not JSON' });
+    expect(readConstructList(encode('{"format":"other"}'))).toEqual({ fault: 'constructs.json is not of format polaris-explanation/constructs/1' });
+  });
+
+  it('refuses every authored file when the recipe states no list', () => {
+    const published = publish({ commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
+    expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
+  });
+});
+
+describe('admission refuses by class', () => {
+  it('admits a clean page', () => {
+    expect(classes(page('<main><p>A <em>plain</em> page &amp; a link to <a href="b.html#x">b</a>.</p></main>'))).toEqual([]);
+  });
+
+  it.each([
+    ['script', page('<p>x</p><script>1</script>'), ['script']],
+    ['script in an SVG drawing', page('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'), ['script']],
+    ['a javascript address, spelled with references', page('<a href="jav&#x09;ascript&colon;void(0)">x</a>'), ['script']],
+    ['an event handler, in any case', page('<p ONCLICK="x">x</p>'), ['event-handler']],
+    ['an event handler in SVG', page('<svg xmlns="http://www.w3.org/2000/svg"><rect onload="x"></rect></svg>'), ['event-handler']],
+    ['a remote stylesheet', page('<p>x</p>', '<link rel="stylesheet" href="https://example.invalid/a.css">\n'), ['external-load']],
+    ['a protocol-relative stylesheet', page('<p>x</p>', '<link rel="stylesheet" href="//example.invalid/a.css">\n'), ['external-load']],
+    ['a remote paint', page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(https://example.invalid/p#a)"></rect></svg>'), ['external-load']],
+    ['an image', page('<img src="https://example.invalid/a.png" alt="">'), ['external-load', 'unlisted-construct']],
+    ['an iframe', page('<iframe></iframe>'), ['active-content']],
+    ['an object', page('<object></object>'), ['active-content']],
+    ['a foreignObject', page('<svg xmlns="http://www.w3.org/2000/svg"><foreignObject></foreignObject></svg>'), ['active-content']],
+    ['the shell\'s attribute', page('<p data-pex-shell="anchor">x</p>'), ['reserved-for-shell']],
+    ['the shell\'s id prefix', page('<p id="PEX-text-1">x</p>'), ['reserved-for-shell']],
+    ['a harmless unlisted element', page('<p>x <u>y</u></p>'), ['unlisted-construct']],
+    ['a style attribute', page('<p style="color: red">x</p>'), ['unlisted-construct']],
+    ['a style element', page('<style>p{}</style>'), ['unlisted-construct']],
+    ['a details element', page('<details><summary>s</summary>x</details>'), ['unlisted-construct']],
+    ['a tabindex', page('<p tabindex="0">x</p>'), ['unlisted-construct']],
+    ['a meta refresh', page('<p>x</p>', '<meta http-equiv="refresh" content="0; url=https://example.invalid/">\n'), ['external-load', 'unlisted-construct']],
+    ['an unquoted attribute', page('<p class=a>x</p>'), ['unparseable']],
+    ['a self-closed non-void element', page('<div/>x'), ['unparseable']],
+    ['a misnested end tag', page('<p><em>x</p></em>'), ['unparseable']],
+    ['a CDATA section', page('<svg xmlns="http://www.w3.org/2000/svg"><![CDATA[x]]></svg>'), ['unparseable']],
+    ['a comment holding "--"', page('<!-- a -- b -->'), ['unparseable']],
+    ['an element inside an SVG title', page('<svg xmlns="http://www.w3.org/2000/svg"><title><a>x</a></title></svg>'), ['unparseable']],
+    ['a page with no head', '<!DOCTYPE html>\n<html><body><p>x</p></body></html>\n', ['unparseable']],
+    ['text loose in a table', page('<table><tr><td>a</td></tr>loose</table>'), ['unparseable']],
+    ['a link inside a link', page('<a href="a.html"><span><a href="b.html">x</a></span></a>'), ['unparseable']],
+    ['a remote paint spelled with references', page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url&#40;https://example.invalid/p#a&#41;"></rect></svg>'), ['external-load']],
+    ['a remote marker spelled with a CSS escape', page('<svg xmlns="http://www.w3.org/2000/svg"><line marker-end="u\\72l(https://example.invalid/m#a)"></line></svg>'), ['unlisted-construct']],
+    ['an SVG presentation value holding a function', page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="var(--x)"></rect></svg>'), ['unlisted-construct']],
+    ['a block inside a paragraph', page('<p>a<div>b</div></p>'), ['unparseable']],
+    ['a table inside a paragraph, deeper', page('<p>a <span><table><tr><td>x</td></tr></table></span></p>'), ['unparseable']],
+    ['a list item inside a list item', page('<ul><li>a<li>b</li></li></ul>'), ['unparseable']],
+    ['a heading inside a heading', page('<h1>a<h2>b</h2></h1>'), ['unparseable']],
+    ['a description term outside a description list', page('<div><dt>a</dt></div>'), ['unparseable']],
+    ['a tag name that runs on past what the reader read', page('<em_x="1">y</em>'), ['unparseable']],
+    ['bytes that are not UTF-8', '\u00ff', ['unparseable']],
+  ])('refuses %s', (_name, html, expected) => {
+    const bytes = html === '\u00ff' ? Uint8Array.from([0xff, 0xfe]) : encode(html);
+    expect(classesOf(judgePage(bytes, list).findings)).toEqual(expected);
+  });
+
+  it('admits SVG presentation values of numbers, keywords, hex colours, a local paint and a transform list', () => {
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect fill="url(#a)" stroke="#333" stroke-width="1.5" transform="translate(1 1) rotate(-5)"></rect></svg>'))).toEqual([]);
+  });
+
+  it('reads an HTML title as text to its end tag, as a browser does, so a comment opened in it hides nothing', () => {
+    expect(classes(page('<p>x</p>', '').replace('<title>t</title>', '<title><!--</title><img src="x" onerror="1">--></title>'))).not.toEqual([]);
+    expect(classes(page('<p>x</p>').replace('<title>t</title>', '<title>a <b> c</title>'))).toEqual([]);
+  });
+
+  it('refuses what no recipe can admit, even when the recipe lists it', () => {
+    const permissive = readConstructList(encode(JSON.stringify({
+      ...JSON.parse(new TextDecoder().decode(shipped)) as object,
+      html: { globalAttributes: ['lang', 'onclick', 'src', 'style'], elements: { html: [], head: [], meta: ['charset'], title: [], body: [], p: [], script: [], iframe: [], img: ['src'] } },
+    }))) as ConstructList;
+    const judge = (body: string): string[] => classesOf(judgePage(encode(page(body)), permissive).findings);
+    expect(judge('<p onclick="1">x</p>')).toEqual(['event-handler']);
+    expect(judge('<script>1</script>')).toEqual(['script']);
+    expect(judge('<iframe></iframe>')).toEqual(['active-content']);
+    expect(judge('<img src="https://example.invalid/a.png">')).toEqual(['external-load']);
+    expect(judge('<img src="a.png">')).toEqual(['unlisted-construct']);
+  });
+});
+
+describe('stylesheets are judged by the same list', () => {
+  it('admits an opaque colour function and a string of plain words', () => {
+    expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);
+  });
+
+  it('admits a plain stylesheet', () => {
+    expect(sheetClasses('/* c */ main p.note > em, h1:first-child { color: #333; margin: 0 auto; display: block; width: calc(100% - 2rem); }')).toEqual([]);
+  });
+
+  it.each([
+    ['a remote import', '@import "https://example.invalid/a.css";', ['external-load']],
+    ['a remote url()', 'p { background-color: url(//example.invalid/x); }', ['external-load']],
+    ['a local url()', 'p { background-color: url(x.png); }', ['unlisted-construct']],
+    ['an expression()', 'p { width: expression(1); }', ['script']],
+    ['an at-rule', '@media print { p { color: red; } }', ['unlisted-construct']],
+    ['an unlisted property', 'p { position: absolute; }', ['unlisted-construct']],
+    ['a value outside its list', 'p { display: none; }', ['unlisted-construct']],
+    ['a pseudo-element', 'p::before { color: red; }', ['unlisted-construct']],
+    ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
+    ['!important', 'p { color: red !important; }', ['unlisted-construct']],
+    ['an escape', 'p { color: \\72 ed; }', ['unparseable']],
+    ['a load hidden behind a comment opened in a string', 'p{font-family:"/*"}p{background-color:url(https://example.invalid/x)}p{font-family:"*/"}', ['unparseable']],
+    ['a string holding an address outside url()', 'p { font-family: "https://example.invalid/x"; }', ['unparseable']],
+    ['an unquoted url() holding a comment opener', 'p { background-color: url(https://example.invalid/*); } /* */', ['external-load']],
+    ['a transparent colour', 'a { color: transparent; }', ['unlisted-construct']],
+    ['a colour function that is not opaque', 'a { color: rgba(0, 0, 0, 0.5); }', ['unlisted-construct']],
+    ['a colour with a slash alpha', 'a { color: rgb(0 0 0 / 0); }', ['unlisted-construct']],
+    ['a hex colour with an alpha pair', 'a { color: #00000000; }', ['unlisted-construct']],
+    ['a short hex colour with an alpha digit', 'a { color: #0000; }', ['unlisted-construct']],
+    ['a zero font size', 'a { font-size: 0; }', ['unlisted-construct']],
+    ['a zero width', 'a { display: inline-block; width: 0px; }', ['unlisted-construct']],
+    ['a negative margin', 'a { margin-left: -999px; }', ['unlisted-construct']],
+    ['a reversed direction', 'nav { display: flex; flex-direction: row-reverse; }', ['unlisted-construct']],
+    ['calc() outside a width or height', 'a { margin: calc(0px - 9px); }', ['unlisted-construct']],
+  ])('refuses %s', (_name, css, expected) => {
+    expect(sheetClasses(css)).toEqual(expected);
+  });
+});
+
+describe('the reader keeps offsets into the authored text', () => {
+  it('reads a page with inline SVG into elements whose tags sit where the text has them', () => {
+    const text = page('<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text x="1" y="1">A</text></svg></figure>');
+    const read = readMarkup(text);
+    expect('fault' in read).toBe(false);
+    const svgAt = text.indexOf('<svg');
+    const svg = JSON.stringify(read).includes(`"start":${svgAt}`);
+    expect(svg).toBe(true);
+  });
+});
+
+describe('publication', () => {
+  const figurePage = page([
+    '<main>',
+    '<section data-pex-opening=""><p>What it is for.</p></section>',
+    '<figure data-pex-figure="">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text x="1" y="10" data-pex-ref="src/a.py#L1-L2">Read</text><text x="50" y="10">Write</text></svg>',
+    '<figcaption>Read, then write</figcaption>',
+    '<div data-pex-text-equivalent=""><p>First Read, then Write.</p></div>',
+    '</figure>',
+    '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Lonely</text></svg><figcaption>No equivalent</figcaption></figure>',
+    '<p data-pex-ref="src/b.py#L3">A statement.</p>',
+    '</main>',
+  ].join('\n'), '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="missing.css">\n');
+  const authored: AuthoredFile[] = [
+    { path: 'a.html', bytes: encode(figurePage) },
+    { path: 'style.css', bytes: encode('p { color: #222; }\n') },
+    { path: 'bad.html', bytes: encode(page('<script>1</script>')) },
+    { path: 'notes.txt', bytes: encode('x') },
+  ];
+  const result = publish({ commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
+
+  it('keeps every authored byte of an admitted page, in order, around the shell\'s marks', () => {
+    const published = result.files['pages/a.html']!;
+    let at = 0;
+    for (const char of figurePage) {
+      at = published.indexOf(char, at);
+      expect(at).toBeGreaterThanOrEqual(0);
+      at += 1;
+    }
+    const read = readMarkup(published);
+    if ('fault' in read) throw new Error(read.fault);
+    const cuts = [...elementsOf(read.children)].filter((element) => element.attributes.some((attribute) => attribute.name === 'data-pex-shell'))
+      .map((element) => [element.open.start, (element.close ?? element.open).end] as const);
+    let shellless = '';
+    let from = 0;
+    for (const [start, end] of cuts) {
+      if (start < from) continue;
+      shellless += published.slice(from, start);
+      from = end;
+    }
+    expect(shellless + published.slice(from)).toBe(figurePage);
+  });
+
+  it('refuses the script page with a notice in its place, and names the file it does not publish at all', () => {
+    expect(result.refused.map((file) => [file.path, file.classes, file.notice])).toEqual([
+      ['bad.html', ['script'], 'pages/bad.html'],
+      ['notes.txt', ['unlisted-file'], null],
+    ]);
+    expect(result.files['pages/bad.html']).toContain('This page was refused at publication');
+    expect(result.files['pages/bad.html']).not.toContain('<script');
+    expect(Object.keys(result.files).sort()).toEqual(['evidence.html', 'index.html', 'pages/a.html', 'pages/bad.html', 'pages/style.css', 'shell.css']);
+  });
+
+  it('checks each figure\'s text equivalent and each published page\'s loads, and records each failure as a trust failure', () => {
+    expect(result.checks.filter((check) => check.check !== 'shell-constructs' && check.check !== 'keyboard')).toEqual([
+      { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-1', result: 'passed', detail: 'the text equivalent names all 2 labels of the drawing' },
+      { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-2', result: 'failed', detail: 'the figure has no text equivalent' },
+      { check: 'offline', subject: 'evidence.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
+      { check: 'offline', subject: 'index.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
+      { check: 'offline', subject: 'pages/a.html', result: 'failed', detail: 'the page loads pages/missing.css, which the site does not hold' },
+      { check: 'offline', subject: 'pages/bad.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
+    ]);
+    expect(result.trustFailures.map((failure) => [failure.class, failure.subject])).toEqual([
+      ['refused-page', 'pages/bad.html'],
+      ['text-equivalent', 'pages/a.html#pex-figure-2'],
+      ['offline-or-keyboard', 'pages/a.html'],
+    ]);
+  });
+
+  it('keeps every file it publishes on the recipe\'s list, the shell\'s included', () => {
+    expect(result.checks.filter((check) => check.check === 'shell-constructs').map((check) => [check.subject, check.result])).toEqual([
+      ['evidence.html', 'passed'], ['index.html', 'passed'], ['pages/a.html', 'passed'], ['pages/bad.html', 'passed'], ['pages/style.css', 'passed'],
+      ['shell.css', 'passed'],
+    ]);
+  });
+
+  it('lists the route\'s stops in the contents, and finds each stop\'s target', () => {
+    expect(result.route.map((stop) => [stop.kind, stop.href])).toEqual([
+      ['opening', 'pages/a.html#pex-opening-1'],
+      ['text-equivalent', 'pages/a.html#pex-text-1'],
+      ['evidence', 'evidence.html#pex-ref-1'],
+      ['figure', 'pages/a.html#pex-figure-2'],
+    ]);
+    expect(result.checks.filter((check) => check.check === 'keyboard').map((check) => check.result)).toEqual(['passed', 'passed', 'passed', 'passed']);
+    expect(result.evidenceReferences).toEqual([
+      { id: 'pex-ref-1', page: 'pages/a.html', reference: 'src/a.py#L1-L2' },
+      { id: 'pex-ref-2', page: 'pages/a.html', reference: 'src/b.py#L3' },
+    ]);
+  });
+
+  it('marks a figure\'s missing labels at the figure, and records a drawing with no text label as a check not run', () => {
+    const missing = publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
+      '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg><div data-pex-text-equivalent=""><p>Alpha only.</p></div></figure>',
+      '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"></rect></svg><div data-pex-text-equivalent=""><p>A square.</p></div></figure>',
+    ].join('\n'))) }] });
+    expect(missing.checks.filter((check) => check.check === 'text-equivalent')).toEqual([
+      { check: 'text-equivalent', subject: 'pages/m.html#pex-figure-1', result: 'failed', detail: 'the text equivalent does not name "Beta"' },
+      { check: 'text-equivalent', subject: 'pages/m.html#pex-figure-2', result: 'not-run', detail: 'label check not run: the drawing has no label a parser reads as text' },
+    ]);
+    expect(missing.files['pages/m.html']).toContain('<p data-pex-shell="failed-check" data-pex-check="text-equivalent">Check failed: the text equivalent does not name &quot;Beta&quot;, which the figure shows.</p></figure>');
+  });
+
+  it('gives two candidates that differ in one authored byte, the commit or the recipe different identities', () => {
+    const one = [{ path: 'a.html', bytes: encode('a') }];
+    const base = publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
+    expect(publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
+    expect(publish({ commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+  });
+});
+
+describe('the site-wide checks', () => {
+  const shell = (body: string): string => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="stylesheet" href="shell.css">\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
+
+  it('records a stop whose target the site lacks as a failed keyboard check and a trust failure', () => {
+    const site = checkSite(
+      { 'index.html': shell('<p><a href="pages/a.html#pex-text-1">x</a></p>'), 'shell.css': 'a { color: #000; }\n', 'pages/a.html': shell('<p id="other">x</p>').replace('href="shell.css"', 'href="../shell.css"') },
+      [{ kind: 'text-equivalent', href: 'pages/a.html#pex-text-1', label: 'x' }, { kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'y' }],
+      list,
+    );
+    expect(site.checks.filter((check) => check.check === 'keyboard').map((check) => [check.subject, check.result])).toEqual([
+      ['pages/a.html#pex-text-1', 'failed'], ['evidence.html#pex-ref-1', 'failed'],
+    ]);
+    expect(site.trustFailures).toEqual([
+      { class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: 'pages/a.html#pex-text-1', detail: 'the stop\'s target does not exist in the site' },
+      { class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: 'evidence.html#pex-ref-1', detail: 'the stop\'s target does not exist in the site' },
+    ]);
+  });
+
+  it('still checks loads and stops when the recipe states no list, and judges no file against a list it lacks', () => {
+    const site = checkSite({ 'index.html': shell('<p>x</p>').replace('shell.css', 'gone.css') }, [], undefined);
+    expect(site.checks).toEqual([
+      { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads gone.css, which the site does not hold' },
+    ]);
+  });
+});

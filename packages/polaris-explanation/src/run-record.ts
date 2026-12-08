@@ -4,10 +4,12 @@
 // every published file. Every value not reached is Unknown with its reason, never empty and never zero (VIS-2): an empty list
 // in a stopped record is an observed absence.
 //
-// This is the record of a run with no loop: no session attempt, candidate, check result or assessment exists in it, so those
-// lists are empty and the kept candidate is none. Their entries, usage and its totals arrive with the steps that make them
-// (milestones 1 and 3 of `tasks.md`).
+// This is the record of a run with no loop: no session attempt or assessment exists in it, and the kept candidate is none. A run
+// handed a stand-in author's result publishes it and records the candidate and its check results (syzygy-x0j4.4.3, tasks 1.6
+// to 1.9); a run without one has those lists empty too. Attempts, assessments, usage and its totals arrive with the steps that
+// make them (milestones 1 and 3 of `tasks.md`).
 import type { Declaration } from './declaration.js';
+import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
 import { unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
 
@@ -20,6 +22,24 @@ export interface RunConfiguration {
   readonly budget: { readonly limit: number; readonly measure: string };
   readonly recipe: string;
   readonly standIn: string | null;
+}
+
+/** A candidate the run published (PEX-REQ-010, 011): its identity, where its authored files came from, what publication refused,
+ * its evidence references, the stops of its primary reading route and every trust failure a check found in it. */
+export interface CandidateRecord {
+  readonly identity: string;
+  /** `stand-in`: a recorded author result handed to the command (`--stand-in`), in place of an author session. */
+  readonly origin: 'stand-in';
+  readonly authored: readonly { readonly path: string; readonly sha256: string }[];
+  readonly refused: readonly RefusedFile[];
+  readonly evidenceReferences: readonly EvidenceReference[];
+  readonly route: readonly RouteStop[];
+  readonly trustFailures: readonly TrustFailure[];
+}
+
+/** One check's result about one candidate (PEX-REQ-012, 013). */
+export interface RecordedCheck extends CheckResult {
+  readonly candidate: string;
 }
 
 export interface RunStop {
@@ -40,8 +60,8 @@ export interface RunRecord {
   readonly admitted: readonly AdmittedFile[] | Unknown;
   readonly excluded: readonly ExcludedFile[] | Unknown;
   readonly attempts: readonly never[];
-  readonly candidates: readonly never[];
-  readonly checks: readonly never[];
+  readonly candidates: readonly CandidateRecord[];
+  readonly checks: readonly RecordedCheck[];
   readonly assessments: readonly never[];
   readonly keptCandidate: null;
   readonly stop?: RunStop;

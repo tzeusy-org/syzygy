@@ -113,11 +113,14 @@ const coreModules = (): string[] => productModules().filter((module) => module.s
 
 /** The only globals the core may name, in the manner of support-purity.test.ts's allowlist: pure built-in values (`Array`,
  * `Boolean`, `JSON`, `Map`, `Math`, `Number`, `Object`, `Set`, `String`, `Uint8Array`, `undefined`) and type-level names
- * (`Exclude`, `Iterable`, `Readonly`, `Record`, and `const` of `as const`). Any other free name — the clock (`Date`), the process
+ * (`Exclude`, `Generator`, `Iterable`, `Pick`, `Readonly`, `ReadonlyMap`, `ReadonlySet`, `Record`, `RegExpExecArray`, `ReturnType`, and `const`
+ * of `as const`). Any other free name — the clock (`Date`), the process
  * (`process`, `global`, `globalThis`, `self`, `window`), a loader (`require`, `eval`, `Function`), the network (`fetch`,
  * `WebSocket`), a timer, `crypto`, `Buffer`, `console`, `performance` — is not on it. */
 const ALLOWED_GLOBALS = new Set(['Array', 'Boolean', 'Exclude', 'Iterable', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Readonly', 'Record',
-  'Set', 'String', 'Uint8Array', 'const', 'undefined']);
+  'Set', 'String', 'Uint8Array', 'const', 'undefined',
+  // Type names only, erased at build: publication's reader and admission (syzygy-x0j4.4.3).
+  'Generator', 'Pick', 'ReadonlyMap', 'ReadonlySet', 'RegExpExecArray', 'ReturnType']);
 
 describe('the core is pure and imports @syzygy/support alone', () => {
   it('scans every source module of the core, not an empty list', () => {
