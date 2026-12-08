@@ -116,14 +116,18 @@ an author session second.
 - [x] 1.9 Offline and keyboard checks of the primary reading route
   (PEX-REQ-013). Done by syzygy-x0j4.4.3 for the stops a candidate marks;
   the disclosure's stop is 1.4's.
-- [ ] 1.10 Reference resolution and quotation matching (PEX-REQ-020).
-- [ ] 1.11 Internal link and fragment check; external links marked
-  (PEX-REQ-021).
-- [ ] 1.12 Failure marks at the claim; the wording sweep for check
-  results (PEX-REQ-022).
-- [ ] 1.13 Statement kinds, Unknown with a reason, the authorship
+- [x] 1.10 Reference resolution and quotation matching (PEX-REQ-020).
+  Done by syzygy-x0j4.4.4, against the source the run admitted at the
+  pin; the conventions are in `recipe/conventions.md`.
+- [x] 1.11 Internal link and fragment check; external links marked
+  (PEX-REQ-021). Done by syzygy-x0j4.4.4.
+- [x] 1.12 Failure marks at the claim; the wording sweep for check
+  results (PEX-REQ-022). Done by syzygy-x0j4.4.4.
+- [x] 1.13 Statement kinds, Unknown with a reason, the authorship
   statement, and qualifications in their blocks (PEX-REQ-033,
-  PEX-REQ-034).
+  PEX-REQ-034). Done by syzygy-x0j4.4.4 on stand-in candidates, whose
+  authorship statement names the declaration's first provider; a
+  session's own provider is named by the session runner (1.17, 1.18).
 - [x] 1.14 A minimal run record for a run with no loop: written as the
   run goes, incomplete until a stop, unwritable by a session, with the
   file digests and the printed record digest (PEX-REQ-052). Done for a

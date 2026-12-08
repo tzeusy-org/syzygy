@@ -1,0 +1,139 @@
+// PEX-REQ-021 — Internal links and fragments resolve. A checker publishes a fixture candidate holding a good link, a link to a
+// missing page, a link to a missing fragment and one external link; the external one names a loopback server the checker runs,
+// so a request to it would be seen at the network boundary.
+//
+// Oracle: the checker's crawler reads every published file and resolves every internal link and fragment against them; each
+// unresolved one is recorded as failed and marked in place; the external link carries the external mark. The denominator is
+// every link the crawler finds, the shell's included. The crawler is the checker's and reads files.
+import { readdirSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { join, posix, relative, sep } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  page, readHtml, readText, runWithCandidate, withoutShell, walk, type CheckerElement, type PublishedRun,
+} from './publication-fixtures.testkit.js';
+
+/** Every file under `root`, by its path relative to it with `/` between segments. */
+function filesUnder(root: string): string[] {
+  const found: string[] = [];
+  const visit = (directory: string): void => {
+    for (const name of readdirSync(directory).sort()) {
+      const full = join(directory, name);
+      if (statSync(full).isDirectory()) visit(full);
+      else found.push(relative(root, full).split(sep).join('/'));
+    }
+  };
+  visit(root);
+  return found;
+}
+
+interface Crawled {
+  readonly page: string;
+  readonly href: string;
+  readonly verdict: 'resolves' | 'unresolved' | 'external';
+  /** The element after the link among its parent's children, if any. */
+  readonly next: CheckerElement | undefined;
+}
+
+/** The checker's crawler: every link of every published page, resolved against the published files. */
+function crawl(site: string): Crawled[] {
+  const files = filesUnder(site);
+  const trees = new Map(files.filter((file) => file.endsWith('.html')).map((file) => [file, readHtml(readText(join(site, file)))] as const));
+  const ids = (file: string): Set<string> => new Set([...walk(trees.get(file)!)].map((element) => element.attributes['id']).filter((id): id is string => id !== undefined));
+  const crawled: Crawled[] = [];
+  for (const [file, tree] of trees) {
+    const visit = (node: CheckerElement): void => {
+      const elements = node.children.filter((child): child is CheckerElement => typeof child !== 'string');
+      elements.forEach((element, index) => {
+        if (element.tag === 'a' && element.attributes['href'] !== undefined) {
+          const href = element.attributes['href'];
+          const next = elements[index + 1];
+          if (/^[a-z][a-z0-9+.-]*:|^\/\//iu.test(href)) {
+            crawled.push({ page: file, href, verdict: 'external', next });
+          } else {
+            const [path, fragment] = href.split('#') as [string, string | undefined];
+            const target = path === '' ? file : posix.normalize(posix.join(posix.dirname(file), path));
+            const exists = files.includes(target) && (fragment === undefined || fragment === '' || (trees.has(target) && ids(target).has(fragment)));
+            crawled.push({ page: file, href, verdict: exists ? 'resolves' : 'unresolved', next });
+          }
+        }
+        visit(element);
+      });
+    };
+    visit(tree);
+  }
+  return crawled;
+}
+
+describe('PEX-REQ-021: internal links and fragments resolve', () => {
+  let run: PublishedRun;
+  let server: Server;
+  const requests: string[] = [];
+  let outside = '';
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.end('');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    outside = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}/outside`;
+    run = await runWithCandidate({
+      'start.html': page('Start', [
+        '<main>',
+        '<h1 data-pex-framing="">Links</h1>',
+        '<p data-pex-framing="">A <a href="other.html">good link</a>, a <a href="other.html#here">good fragment</a>,',
+        'a <a href="gone.html">missing page</a>, a <a href="other.html#nowhere">missing fragment</a>',
+        `and an <a href="${outside}">outside page</a>.</p>`,
+        '</main>',
+      ].join('\n')),
+      'other.html': page('Other', '<main><h1 id="here" data-pex-framing="">Here</h1></main>'),
+    });
+  });
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('records each unresolved link as a failed check, and marks it where it stands', () => {
+    const crawled = crawl(run.site);
+    const unresolved = crawled.filter((link) => link.verdict === 'unresolved');
+    expect(unresolved.map((link) => [link.page, link.href])).toEqual([['pages/start.html', 'gone.html'], ['pages/start.html', 'other.html#nowhere']]);
+    for (const link of unresolved) {
+      expect(link.next?.attributes['data-pex-shell']).toBe('failed-check');
+      expect(link.next?.attributes['data-pex-check']).toBe('link');
+    }
+    const failed = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link' && check['result'] === 'failed');
+    expect(failed.map((check) => [check['subject'], check['detail']])).toEqual([
+      ['pages/start.html#pex-link-1', 'the link to gone.html does not resolve: the site holds no file pages/gone.html'],
+      ['pages/start.html#pex-link-2', 'the link to other.html#nowhere does not resolve: pages/other.html holds no element with the id nowhere'],
+    ]);
+    const failures = ((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[]);
+    expect(failures.map((failure) => [failure['class'], failure['subject']])).toEqual([
+      ['link', 'pages/start.html#pex-link-1'],
+      ['link', 'pages/start.html#pex-link-2'],
+    ]);
+  });
+
+  it('keeps every authored link: removing the shell\'s marks gives the authored page back', () => {
+    const identity = (run.record['candidates'] as { identity: string }[])[0]!.identity;
+    for (const name of ['start.html', 'other.html']) {
+      const authored = readText(join(run.out, 'candidates', identity, 'authored', name));
+      expect(withoutShell(readHtml(readText(join(run.site, 'pages', name))))).toEqual(readHtml(authored));
+    }
+  });
+
+  it('marks the external link as external, and nothing requests it', () => {
+    const external = crawl(run.site).filter((link) => link.verdict === 'external');
+    expect(external.map((link) => [link.page, link.href, link.next?.attributes['data-pex-shell']])).toEqual([['pages/start.html', outside, 'external']]);
+    expect(requests).toEqual([]);
+  });
+
+  it('checks every link the crawler finds, the shell\'s included, and fails none the crawler resolves', () => {
+    const crawled = crawl(run.site).filter((link) => !link.page.startsWith('source.html'));
+    const recorded = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link');
+    expect(recorded.length).toBe(crawled.length);
+    expect(recorded.filter((check) => check['result'] === 'passed').length).toBe(crawled.filter((link) => link.verdict === 'resolves').length);
+    expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(1);
+    expect(crawled.length).toBe(10);
+  });
+});

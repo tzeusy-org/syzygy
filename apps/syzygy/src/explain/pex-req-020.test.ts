@@ -13,39 +13,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { quotationMatches } from '@syzygy/polaris-explanation';
 import { checkerGit } from './fixtures.testkit.js';
-import { page, readHtml, readText, runWithCandidate, textUnder, walk, type PublishedRun } from './publication-fixtures.testkit.js';
-
-const SUBJECT = {
-  first: {
-    'docs/promise.md': '# Promise\nThe tool starts in one command\nand needs no setup.\n\nIt keeps no state between runs.\n',
-    'src/run.py': 'import sys\nprint(sys.argv[1])\n',
-    'private/notes.txt': 'notes the policy withholds\n',
-  },
-  later: {
-    'docs/promise.md': '# Promise, rewritten\nEverything changed.\n',
-    'src/run.py': 'print("later")\n',
-  },
-  withhold: ['private/notes.txt'],
-};
-
-/** Each reference as the page writes it, with the quotation it claims or null. */
-const REFERENCES: readonly (readonly [string, string | null])[] = [
-  ['src/run.py#L1-L2', null],
-  ['src/missing.py#L1', null],
-  ['private/notes.txt#L1', null],
-  ['src/run.py#L2-L9', null],
-  ['docs/promise.md#L5', 'It keeps some state between runs.'],
-  ['docs/promise.md#L2-L3', 'The tool starts in\n   one command and needs no setup.'],
-];
-
-const REFS = page('References', [
-  '<main>',
-  '<h1 data-pex-framing="">Six references</h1>',
-  ...REFERENCES.map(([reference, quotation], index) => (quotation === null
-    ? `<p data-pex-kind="implementation" data-pex-ref="${reference}">Statement ${index + 1}.</p>`
-    : `<p data-pex-kind="declares">Statement ${index + 1}: <q data-pex-ref="${reference}" data-pex-quote="">${quotation}</q></p>`)),
-  '</main>',
-].join('\n'));
+import { REFERENCES, REFS, SUBJECT } from './evidence-fixtures.testkit.js';
+import { readHtml, readText, runWithCandidate, textUnder, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 
 const squeeze = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
