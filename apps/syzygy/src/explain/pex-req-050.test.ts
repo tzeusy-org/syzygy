@@ -5,13 +5,13 @@
 // is exercised with the real launcher on a checker's stub in session-runner.test.ts. The rounds, repairs, escalations and the
 // budget's fit and exhaustion belong to the loop (task 3.3) and are not exercised here.
 //
-// Observable: the run record's sends, attempts (end, charge) and stop; the output directory's candidates and the attempt's out/.
+// Observable: the run record's sends, attempts (end, charge) and stop; the output directory's candidates, and the attempt's directory as the step answers.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readJson, runExplain, scratchWithSubject, writeDeclaration } from './fixtures.testkit.js';
 import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
-import { standInLauncher } from './session-runner.js';
+import { authorStep, standInLauncher } from './session-runner.js';
 
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
@@ -21,9 +21,13 @@ async function authorRun(result: unknown) {
   const standIn = writeStandIn(scratch, { 'index.html': '<p>partial page</p>\n' }, result);
   const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
     '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 60, maxTurns: 5 }, 900), '--stand-in', standIn];
-  const run = await runExplain(args, { ...declaredDependencies(), launcher: (dir) => standInLauncher(dir!) });
+  // Whether the attempt's directory is still there when the step answers: observed inside the step, since the command also
+  // removes `work/` once the step has ended.
+  let leftWhenAnswered: boolean | undefined;
+  const step = authorStep(standInLauncher(standIn), () => { leftWhenAnswered = existsSync(join(out, 'work/author-1')); });
+  const run = await runExplain(args, { ...declaredDependencies(step) });
   expect(run.status).toBe(0);
-  return { out, record: readJson(join(out, 'run-record.json')) };
+  return { out, record: readJson(join(out, 'run-record.json')), leftWhenAnswered };
 }
 
 describe('PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again', () => {
@@ -32,12 +36,13 @@ describe('PEX-REQ-050: an attempt with no usable result ends its step, is charge
     ['returns a result that cannot be read, charged at the ceiling', 'Error: the login has expired', 'unreadable-result', { measure: 'output-tokens', amount: 900, basis: 'ceiling' }],
     ['is refused by the tool with no usage, charged at the ceiling', toolResult({ subtype: 'error_during_execution', is_error: true, usage: {} }), 'tool-error', { measure: 'output-tokens', amount: 900, basis: 'ceiling' }],
   ])('an attempt that %s: one send, one attempt, no candidate', async (_name, result, end, charged) => {
-    const { out, record } = await authorRun(result);
+    const { out, record, leftWhenAnswered } = await authorRun(result);
     expect((record['sends'] as unknown[]).length).toBe(1);
     expect((record['attempts'] as { end: string; charged: unknown; resultTaken: boolean }[]).map(({ end: ended, charged: charge, resultTaken }) => ({ end: ended, charged: charge, resultTaken })))
       .toEqual([{ end, charged, resultTaken: false }]);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
-    expect(existsSync(join(out, 'work/author-1'))).toBe(false);
+    expect(leftWhenAnswered).toBe(false);
+    expect(existsSync(join(out, 'work'))).toBe(false);
     expect(record['stop']).toEqual({
       reason: 'recipe defect',
       detail: `no candidate was published: the author attempt ended ${end}, so its result is no candidate`,

@@ -25,6 +25,9 @@ export type StepRole = (typeof STEP_ROLES)[number];
 export const USAGE_MEASURES = ['input-tokens', 'output-tokens', 'cache-creation-input-tokens', 'cache-read-input-tokens'] as const;
 export type UsageMeasure = (typeof USAGE_MEASURES)[number];
 
+/** Whether a value names one of the usage measures: a narrowing the checker follows, never a cast to a literal type. */
+const isUsageMeasure = (value: unknown): value is UsageMeasure => (USAGE_MEASURES as readonly unknown[]).includes(value);
+
 export const ATTEMPT_ENDS = ['completed', 'turn-limit', 'wall-clock-limit', 'provider-refused', 'tool-error', 'unreadable-result'] as const;
 export type AttemptEnd = (typeof ATTEMPT_ENDS)[number];
 
@@ -80,7 +83,7 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
     return { fault: `${SETTINGS_FILE} bounds must be repairRounds, repairsPerRound and escalations, each a whole number` };
   }
   const ceilings = value['ceilings'];
-  if (!isPlainObject(ceilings) || !exactKeys(ceilings, ['measure', 'steps']) || !(USAGE_MEASURES as readonly unknown[]).includes(ceilings['measure'])) {
+  if (!isPlainObject(ceilings) || !exactKeys(ceilings, ['measure', 'steps']) || !isUsageMeasure(ceilings['measure'])) {
     return { fault: `${SETTINGS_FILE} ceilings must name one usage measure (${USAGE_MEASURES.join(', ')}) and the steps` };
   }
   const steps = ceilings['steps'];
@@ -104,7 +107,7 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
     format: SETTINGS_FORMAT,
     dimensions: dimensions as string[],
     bounds: { repairRounds: bounds['repairRounds'], repairsPerRound: bounds['repairsPerRound'], escalations: bounds['escalations'] },
-    ceilings: { measure: ceilings['measure'] as UsageMeasure, steps: steps as Record<StepRole, number> },
+    ceilings: { measure: ceilings['measure'], steps: steps as Record<StepRole, number> },
     captures: value['captures'],
     sessions: limits as Record<StepRole, SessionLimits>,
   };

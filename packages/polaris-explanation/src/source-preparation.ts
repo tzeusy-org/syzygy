@@ -50,7 +50,11 @@ export interface PreparedSource {
   readonly excluded: readonly ExcludedFile[];
 }
 
-const WITHHOLDING: readonly string[] = ['excluded-artifact', 'unclassifiable-excluded'];
+const WITHHOLDING = ['excluded-artifact', 'unclassifiable-excluded'] as const satisfies readonly WithholdingClass[];
+
+/** Whether a value is one of a list's literals: a narrowing the checker follows, where a cast would assert one (the placement
+ * guard refuses a cast to a literal type, which can make an unbounded key look bounded). */
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 
 /** The policy's decision, or `unclassifiable-excluded` when there is none the capability can read. */
 function decisionOf(screen: SourceScreen, file: SourceFile): SourceDecision {
@@ -64,12 +68,8 @@ function decisionOf(screen: SourceScreen, file: SourceFile): SourceDecision {
   if (typeof decision !== 'object' || decision === null) return { admit: false, class: 'unclassifiable-excluded' };
   const { admit, class: withheldAs } = decision as { admit?: unknown; class?: unknown };
   if (admit === true && withheldAs === undefined) return { admit: true };
-  if (admit === true && typeof withheldAs === 'string' && (CONTENT_CLASSES as readonly string[]).includes(withheldAs)) {
-    return { admit: true, class: withheldAs as ContentClass };
-  }
-  if (admit === false && typeof withheldAs === 'string' && WITHHOLDING.includes(withheldAs)) {
-    return { admit: false, class: withheldAs as WithholdingClass };
-  }
+  if (admit === true && oneOf(CONTENT_CLASSES, withheldAs)) return { admit: true, class: withheldAs };
+  if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };
   return { admit: false, class: 'unclassifiable-excluded' };
 }
 

@@ -33,11 +33,13 @@ T050 = ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")
 T052 = ("integration", "apps/syzygy/src/explain/pex-req-052.test.ts")
 TRUN = ("integration", "apps/syzygy/src/explain/session-runner.test.ts")
 TSESSION = ("unit", "packages/polaris-explanation/src/session.test.ts")
+TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
 
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 EGRESS_CMD = "apps/syzygy/src/explain/egress.ts"
 CMD = "apps/syzygy/src/explain/command.ts"
 SESSION = "packages/polaris-explanation/src/session.ts"
+GUARD = "packages/polaris-explanation/src/placement-guard.test.ts"
 
 MUTANTS = [
     # The kept result is what the run publishes (the join with syzygy-x0j4.4.3's publish step)
@@ -115,6 +117,19 @@ MUTANTS = [
      "  switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },", "  switches: {},", TRUN),
     ("118-O4-started-elsewhere", "task 1.18", "the process started outside its working directory", RUNNER,
      "{ cwd: request.directory, env: environment,", "{ cwd: path.dirname(request.directory), env: environment,", TRUN),
+    # The placement guard (recheck of #1204 at bb4fd313c): an assignment pattern's key, and a cast to a literal key type
+    ("guard-G1-literal-assignment-key", "PEX-REQ-004", "assignment destructuring by a string-literal key ({ 'constructor': F } = f)", GUARD,
+     "if ((ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {",
+     "if (ts.isIdentifier(name) && REFLECTIVE_MEMBERS.has(name.text)) {", TGUARD),
+    ("guard-G2-computed-assignment-key", "PEX-REQ-004", "assignment destructuring by a computed key ({ ['constructor']: F } = f, { [key]: F } = f)", GUARD,
+     "        } else if (ts.isComputedPropertyName(name)\n",
+     "        } else if (false && ts.isComputedPropertyName(name)\n", TGUARD),
+    ("guard-G3-cast-to-literal-key", "PEX-REQ-004", "a cast to a string-literal type that bounds a key the checker does not hold", GUARD,
+     "        if (literals.size > 0) {",
+     "        if (false) {", TGUARD),
+    ("guard-G4-cast-of-same-literal-refused", "PEX-REQ-004", "a cast whose operand is already one of the literals refused with the rest", GUARD,
+     "if (!parts.every((part) => part.isStringLiteral() && literals.has(part.value))) reflective.push",
+     "if (!parts.every((part) => part.isStringLiteral() && false)) reflective.push", TGUARD),
 ]
 
 def sha256(data: bytes) -> str:

@@ -146,8 +146,16 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
       // A reflective member reaches a constructor or a prototype, and through it the global object or a loader, whatever the
       // expression it is read from: `(() => 0).constructor('return process')()`. So is a key the checker cannot bound.
       if (ts.isPropertyAccessExpression(node) && REFLECTIVE_MEMBERS.has(node.name.text)) reflective.push(`${module}: .${node.name.text}`);
-      if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ts.isIdentifier(node.name) && REFLECTIVE_MEMBERS.has(node.name.text)) {
-        reflective.push(`${module}: { ${node.name.text} }`);
+      // An object literal's member names count as a binding element's do, since the literal may be an assignment's target:
+      // `({ 'constructor': F } = f)` and `({ [key]: F } = f)` read the member as `const { constructor: F } = f` does.
+      if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
+        const name = node.name;
+        if ((ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {
+          reflective.push(`${module}: { ${name.text} }`);
+        } else if (ts.isComputedPropertyName(name)
+          && (ts.isStringLiteralLike(name.expression) ? REFLECTIVE_MEMBERS.has(name.expression.text) : reflectiveKey(name.expression) || !safeKey(name.expression))) {
+          reflective.push(`${module}: { [${name.expression.getText(file)}] }`);
+        }
       }
       if (ts.isElementAccessExpression(node)) {
         const key = node.argumentExpression;
@@ -176,6 +184,17 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
       // A cast to a callable type would let such a read be called after all.
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && callable(checker.getTypeFromTypeNode(node.type))) {
         reflective.push(`${module}: as ${node.type.getText(file)}`);
+      }
+      // A cast to a string-literal type makes the checker bound a key it does not hold: `('constr' + 'uctor') as 'x'` is typed
+      // `'x'` and reads `constructor`. Such a cast is allowed only where the operand's own type is already one of the literals.
+      if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && !ts.isConstTypeReference(node.type)) {
+        const target = checker.getTypeFromTypeNode(node.type);
+        const literals = new Set((target.isUnion() ? target.types : [target]).filter((part) => part.isStringLiteral()).map((part) => (part as ts.StringLiteralType).value));
+        if (literals.size > 0) {
+          const operand = checker.getTypeAtLocation(node.expression);
+          const parts = operand.isUnion() ? operand.types : [operand];
+          if (!parts.every((part) => part.isStringLiteral() && literals.has(part.value))) reflective.push(`${module}: as ${node.type.getText(file)}`);
+        }
       }
       if (ts.isIdentifier(node) && !isNameNotReference(node) && !ts.isPartOfTypeNode(node)) {
         const symbol = ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
@@ -248,7 +267,7 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect(globalUsesOf(coreSources()).reflective).toEqual([]);
   });
 
-  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3)', () => {
+  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)', () => {
     const scan = globalUsesOf(new Map([
       ['r.ts', "export const a = () => (() => 0).constructor('return process')();\n"
         + "export const b = () => ({}).constructor.constructor('return globalThis')();\n"
@@ -270,13 +289,18 @@ describe('the core is pure and imports @syzygy/support alone', () => {
         + "export const s = ({ constructor: F }: { constructor: unknown }) => F;\n"
         + "export const t = (key: string) => { const { [key]: F } = { a: 1 } as Record<string, unknown>; return F; };\n"
         + "export const u = (f: Function) => f;\n"
-        + "export const v = (o: Record<string, Function>, k: string) => o[k];\n"],
+        + "export const v = (o: Record<string, Function>, k: string) => o[k];\n"
+        + "export const w = () => { let F: Function | undefined; ({ 'constructor': F } = (() => 0)); return F!('return process')(); };\n"
+        + "export const x = () => { let F: Function | undefined; ({ ['constructor']: F } = (() => 0)); return F!('return process')(); };\n"
+        + "export const y = () => ((() => 0) as unknown as { x: Function })[('constr' + 'uctor') as 'x']!('return process')();\n"
+        + "export const z = (key: string) => { let F: unknown; ({ [key]: F } = { a: 1 } as Record<string, unknown>); return F; };\n"
+        + "export const aa = (kind: 'a' | 'b') => ({ x: 'a' as 'a' | 'b', y: kind as 'a' | 'b' | 'c', z: { plain: 1 } });\n"],
     ]));
     expect(scan.reflective).toEqual([
-      'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor',
-      'r.ts: .prototype', 'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']", 'r.ts: [k]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]',
-      'r.ts: [key]', 'r.ts: as (s: string) => unknown', 'r.ts: { [key]: }', 'r.ts: { __proto__ }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
-      'r.ts: { constructor: }',
+      'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .prototype',
+      'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']", 'r.ts: [k]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: [key]',
+      "r.ts: as 'constructor'", "r.ts: as 'x'", 'r.ts: as (s: string) => unknown', "r.ts: { ['constructor'] }", 'r.ts: { [key] }', 'r.ts: { [key]: }',
+      'r.ts: { __proto__ }', 'r.ts: { constructor }', 'r.ts: { constructor: }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
     ]);
   });
 
