@@ -133,6 +133,22 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
   const callable = (type: ts.Type): boolean => (type.isUnion() ? type.types : [type])
     .some((part) => part.getCallSignatures().length > 0 || part.getConstructSignatures().length > 0
       || part.getSymbol()?.getName() === 'Function');
+  /** Whether a receiver could hold a callable member: an open type (`any`, `unknown`, `never`), or a property whose type is
+   * callable or open. A key typed as a literal may not hold that literal at run time (a type predicate, an assertion function or a
+   * cast to `never` can type it so), so such a receiver is read only by a syntactic literal or a number. */
+  const openType = (type: ts.Type): boolean => (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !== 0;
+  const callableMember = (receiver: ts.Expression): boolean => {
+    const type = checker.getApparentType(checker.getTypeAtLocation(receiver));
+    return (type.isUnion() ? type.types : [type]).some((part) => openType(part) || callable(part)
+      || part.getProperties().some((member) => {
+        const memberType = checker.getTypeOfSymbolAtLocation(member, receiver);
+        return openType(memberType) || callable(memberType);
+      }));
+  };
+  const numberKey = (key: ts.Expression): boolean => {
+    const type = checker.getTypeAtLocation(key);
+    return (type.isUnion() ? type.types : [type]).every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0);
+  };
   const callableOrOpen = (node: ts.Expression): boolean => {
     const type = checker.getTypeAtLocation(node);
     return (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || callable(type);
@@ -168,6 +184,10 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
           // A key the checker cannot bound may be `constructor` at run time; the read is refused only where its result could be
           // called: a callable, `any` or `unknown` type. A strict typecheck refuses a call of anything else.
           reflective.push(`${module}: [${key.getText(file)}]`);
+        } else if (!numberKey(key) && callableMember(node.expression)) {
+          // A key typed as a literal by a narrowing the checker takes on trust (`v is 'x'`, `asserts v is 'x'`, `as never`)
+          // reads whatever it holds at run time: on a receiver with a callable member, only a syntactic literal is allowed.
+          reflective.push(`${module}: [${key.getText(file)}] of a receiver with a callable member`);
         }
       }
       // Destructuring reads a member too, a parameter's included: `const { constructor: F } = f`, `({ constructor }) => …`,
@@ -270,7 +290,7 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect(globalUsesOf(coreSources()).reflective).toEqual([]);
   });
 
-  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)', () => {
+  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), and by a key a predicate, an assertion or never types (M1-E review S2)', () => {
     const scan = globalUsesOf(new Map([
       ['r.ts', "export const a = () => (() => 0).constructor('return process')();\n"
         + "export const b = () => ({}).constructor.constructor('return globalThis')();\n"
@@ -297,13 +317,24 @@ describe('the core is pure and imports @syzygy/support alone', () => {
         + "export const x = () => { let F: Function | undefined; ({ ['constructor']: F } = (() => 0)); return F!('return process')(); };\n"
         + "export const y = () => ((() => 0) as unknown as { x: Function })[('constr' + 'uctor') as 'x']!('return process')();\n"
         + "export const z = (key: string) => { let F: unknown; ({ [key]: F } = { a: 1 } as Record<string, unknown>); return F; };\n"
-        + "export const aa = (kind: 'a' | 'b') => ({ x: 'a' as 'a' | 'b', y: kind as 'a' | 'b' | 'c', z: { plain: 1 } });\n"],
+        + "export const aa = (kind: 'a' | 'b') => ({ x: 'a' as 'a' | 'b', y: kind as 'a' | 'b' | 'c', z: { plain: 1 } });\n"
+        + "const isX = (v: string): v is 'x' => v.length > 0;\n"
+        + "function assertX(v: string): asserts v is 'x' { void v; }\n"
+        + "export const ab = () => { const k: string = 'constr' + 'uctor'; if (isX(k)) return ((() => 0) as unknown as { x: Function })[k]!('return process')(); return 0; };\n"
+        + "export const ac = () => { const k: string = 'constr' + 'uctor'; assertX(k); return ((() => 0) as unknown as { x: Function })[k]!('return process')(); };\n"
+        + "export const ad = () => { const k: 'x' = ('constr' + 'uctor') as never; return ((() => 0) as unknown as { x: Function })[k]('return process')(); };\n"
+        // Honest or not, a literal-typed key on a receiver with a callable member is refused (o[k]); a syntactic literal and a
+        // number are not (o['f'], list[i]).
+        + "export const ae = (o: { f: () => number; n: number }, k: 'n', i: number, list: Array<() => number>) => [o['f'], o[k], list[i]];\n"],
     ]));
     expect(scan.reflective).toEqual([
       'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .prototype',
-      'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']", 'r.ts: [k]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: [key]',
-      "r.ts: as 'constructor'", "r.ts: as 'x'", 'r.ts: as (s: string) => unknown', "r.ts: { ['constructor'] }", 'r.ts: { [key] }', 'r.ts: { [key]: }',
-      'r.ts: { __proto__ }', 'r.ts: { constructor }', 'r.ts: { constructor: }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
+      'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']",
+      "r.ts: [('constr' + 'uctor') as 'x'] of a receiver with a callable member", 'r.ts: [k]', 'r.ts: [k]',
+      'r.ts: [k] of a receiver with a callable member', 'r.ts: [k] of a receiver with a callable member',
+      'r.ts: [k] of a receiver with a callable member', 'r.ts: [k] of a receiver with a callable member', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: [key]', "r.ts: as 'constructor'", "r.ts: as 'x'",
+      'r.ts: as (s: string) => unknown', "r.ts: { ['constructor'] }", 'r.ts: { [key] }', 'r.ts: { [key]: }', 'r.ts: { __proto__ }',
+      'r.ts: { constructor }', 'r.ts: { constructor: }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
     ]);
   });
 

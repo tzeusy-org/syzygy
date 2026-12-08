@@ -1,7 +1,8 @@
 // The session runner's real launcher (task 1.18), run on a checker's stub tool in place of the installed agent tool: one child
 // process per attempt, started in the working directory with only the named environment, ended at the wall-clock limit with
-// its whole process group, and recorded only once it is seen to have exited. Integration tier: each test starts node. The
-// installed agent tool is never started here; its options are confirmed in docs/evidence/syzygy-x0j4-4-5/.
+// its process group, and recorded once it is seen to have exited (a process that left the group cannot hold the step past a
+// short drain bound). Integration tier: each test starts node. The installed agent tool is never started here; its options are
+// confirmed in docs/evidence/syzygy-x0j4-4-5/.
 //
 // Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ const WITHHELD = '[withheld: this content matched the secret-detection policy]';
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
 /** The checker's stub tool: what it does is named by its first argument. */
+// Each process the stub starts names its pid file (under the test's scratch) on its command line, so a stray is findable.
 const STUB = `
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -37,10 +39,21 @@ process.stdin.on('end', () => {
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
   } else if (mode === 'silent') {
     process.exitCode = 1;
+  } else if (mode === 'detached-holder' || mode === 'detached-holder-done') {
+    // A grandchild that leaves the process group (its own session) and keeps standard output open for 30 seconds.
+    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)', pidFile], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
+    holder.unref();
+    writeFileSync(pidFile, String(holder.pid));
+    if (mode === 'detached-holder-done') {
+      writeFileSync('out/index.html', '<p>stub page</p>\\n');
+      process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    } else {
+      setInterval(() => undefined, 1000);
+    }
   } else {
     writeFileSync('out/partial.html', '<p>partial</p>\\n');
     if (mode === 'stall-past-term') process.on('SIGTERM', () => undefined);
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], { stdio: 'ignore' });
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)', pidFile], { stdio: 'ignore' });
     writeFileSync(pidFile, String(child.pid));
     setInterval(() => undefined, 1000);
   }
@@ -169,6 +182,25 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     expect(existsSync(join(out, 'work/author-1'))).toBe(false);
     expect(await gone(Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8')))).toBe(true);
     expect((record['stop'] as Record<string, unknown>)['detail']).toBe('no candidate was published: the author attempt ended wall-clock-limit, so its result is no candidate');
+  });
+
+  it.each([
+    ['stalls past the wall clock', 'detached-holder', 1, { end: 'wall-clock-limit', exit: { code: null, signal: 'SIGTERM' }, resultTaken: false }],
+    ['completes', 'detached-holder-done', 30, { end: 'completed', exit: { code: 0, signal: null }, resultTaken: true }],
+  ] as const)('an attempt that %s while a process that left its group holds standard output ends within its bound (review S1)', async (_name, mode, wallClockSeconds, ended) => {
+    const began = Date.now();
+    const { scratch, record } = await run(mode, wallClockSeconds);
+    const elapsed = Date.now() - began;
+    const holder = Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8'));
+    try {
+      expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], resultTaken: attempt['resultTaken'] }))).toEqual([ended]);
+      // The holder sleeps 30 seconds; the step's own bound is the wall clock, the grace and the drain, far below it.
+      expect(elapsed).toBeLessThan(12_000);
+      // It left the group the command signals, so it is not ended by the command (stated in the runner's header).
+      expect(alive(holder)).toBe(true);
+    } finally {
+      process.kill(holder, 'SIGKILL');
+    }
   });
 
   it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {

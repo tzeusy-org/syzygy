@@ -1,0 +1,227 @@
+{
+  "title": "syzygy-x0j4.4.7 rule-6 mutants: the residuals of the M1-E review (S1 the step's bound past a detached holder, S2 the guard's predicate, assertion and never routes, N1 the out/ limits)",
+  "bead": "syzygy-x0j4.4.7",
+  "commit": "2f195a521c5445130a3a84edfba4f0985cdb60c6",
+  "subject": [
+    "apps/syzygy/src/explain/publish-step.ts",
+    "apps/syzygy/src/explain/session-runner.ts",
+    "packages/polaris-explanation/src/placement-guard.test.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/publish-step.ts": "0cd9ccf4579ea78e19393678bdee8c14718c194c193909dddcaef602692f336a",
+    "apps/syzygy/src/explain/session-runner.ts": "8add013bc1104fba142cbff846192f7f70221d17dac909b36e6c683679bbd285",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "1fc725a9434e05ee9961e44db21ce5cd26556a2897b2e1b43d8331050b295c70"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-4-7/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/session-runner.test.ts",
+        "apps/syzygy/src/explain/pex-req-050.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 18,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 15,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/session-runner.test.ts",
+        "apps/syzygy/src/explain/pex-req-050.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 18,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 15,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "S1-1-no-drain-bound",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "the step waits for the pipes to close, however long a process outside the group holds them",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "8add013bc1104fba142cbff846192f7f70221d17dac909b36e6c683679bbd285",
+      "old": "      timers.push(setTimeout(settle, PIPE_DRAIN_MILLISECONDS));",
+      "new": "      void settle;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that completes while a process that left its group holds standard output ends within its bound (review S1)",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that stalls past the wall clock while a process that left its group holds standard output ends within its bound (review S1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1-2-exit-not-taken",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "the step ends on the pipes' close only, not on the process's exit",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "8add013bc1104fba142cbff846192f7f70221d17dac909b36e6c683679bbd285",
+      "old": "      signalGroup('SIGKILL');\n      drain();\n    });",
+      "new": "      signalGroup('SIGKILL');\n    });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that completes while a process that left its group holds standard output ends within its bound (review S1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-1-callable-member-rule-off",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "a key typed 'x' by a predicate, an assertion or never reads a callable member",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "1fc725a9434e05ee9961e44db21ce5cd26556a2897b2e1b43d8331050b295c70",
+      "old": "} else if (!numberKey(key) && callableMember(node.expression)) {",
+      "new": "} else if (!numberKey(key) && false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), and by a key a predicate, an assertion or never types (M1-E review S2)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-2-properties-not-read",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "a receiver whose callable member is a property is not seen",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "1fc725a9434e05ee9961e44db21ce5cd26556a2897b2e1b43d8331050b295c70",
+      "old": "|| part.getProperties().some((member) => {",
+      "new": "|| false && part.getProperties().some((member) => {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), and by a key a predicate, an assertion or never types (M1-E review S2)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-3-number-key-refused",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "a number key on such a receiver refused with the rest (list[i])",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "1fc725a9434e05ee9961e44db21ce5cd26556a2897b2e1b43d8331050b295c70",
+      "old": "} else if (!numberKey(key) && callableMember(node.expression)) {",
+      "new": "} else if (callableMember(node.expression)) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), and by a key a predicate, an assertion or never types (M1-E review S2)",
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-1-step-measures-nothing",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "an oversized out/ taken as a completed attempt's result",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "8add013bc1104fba142cbff846192f7f70221d17dac909b36e6c683679bbd285",
+      "old": "          if ((await measureOut(path.join(directory, 'out'))).over) unread = OUT_LIMIT_REASON;",
+      "new": "          void measureOut;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more bytes than its limit ends unreadable-result, unread, with no candidate (review N1)",
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more entries than its limit ends unreadable-result, unread, with no candidate (review N1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-2-entry-limit-raised",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "an out/ with more entries than the limit taken",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "0cd9ccf4579ea78e19393678bdee8c14718c194c193909dddcaef602692f336a",
+      "old": "export const OUT_LIMITS = { files: 1_000, bytes: 32 * 1024 * 1024 } as const;",
+      "new": "export const OUT_LIMITS = { files: 1_000_000, bytes: 32 * 1024 * 1024 } as const;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again a stand-in's recorded result past the limits is not read or published, and the run says why (review N1)",
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more bytes than its limit ends unreadable-result, unread, with no candidate (review N1)",
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more entries than its limit ends unreadable-result, unread, with no candidate (review N1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-3-byte-limit-raised",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "an out/ with more bytes than the limit taken",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "0cd9ccf4579ea78e19393678bdee8c14718c194c193909dddcaef602692f336a",
+      "old": "export const OUT_LIMITS = { files: 1_000, bytes: 32 * 1024 * 1024 } as const;",
+      "new": "export const OUT_LIMITS = { files: 1_000, bytes: 64 * 1024 * 1024 } as const;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again a stand-in's recorded result past the limits is not read or published, and the run says why (review N1)",
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more bytes than its limit ends unreadable-result, unread, with no candidate (review N1)",
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again an attempt whose out/ holds more entries than its limit ends unreadable-result, unread, with no candidate (review N1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-4-stand-in-read-whole",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a stand-in's recorded result past the limits read and published",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "0cd9ccf4579ea78e19393678bdee8c14718c194c193909dddcaef602692f336a",
+      "old": "    if ((await measureOut(directory)).over) return { fault: `the author result ${directory} is not read: ${OUT_LIMIT_REASON}` };",
+      "new": "    void measureOut;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-050: an attempt with no usable result ends its step, is charged, and is not tried again a stand-in's recorded result past the limits is not read or published, and the run says why (review N1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 9,
+  "survived": 0,
+  "of": 9
+}
