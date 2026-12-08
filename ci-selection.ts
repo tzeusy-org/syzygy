@@ -96,6 +96,11 @@ export const DECLARED_READERS: ReadonlyArray<{ readonly reader: string; readonly
     reads: /^packages\/(cap1-core|support)\/src\/.+\.ts$/u,
     why: 'parses the source of the cap1-core closure it verifies, resolved from the imports',
   },
+  {
+    reader: 'apps/syzygy/src/explain/calibration-pairwise.test.ts',
+    reads: /^apps\/syzygy\/src\/(?!.*\.(test|testkit)\.[cm]?tsx?$).+\.ts$/u,
+    why: 'walks every module the dispatcher (apps/syzygy/src/main.ts) reaches by relative import, to prove none of them names the calibration-only pairwise judgement',
+  },
 ];
 
 /** A module that lists a directory, and so may read a file no one names to it; see the head comment. */
