@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.13 rule-6 mutants: a page withheld by screening is published and recorded as withheld, never refused as malformed",
   "bead": "syzygy-x0j4.13",
-  "commit": "f8a7e81130d0bb1ab6a78106ff6124fc5d179e48",
+  "commit": "d0d4f5c9055359a8f98a272762b2d0cfd20ea2c1",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/egress.ts",
@@ -13,7 +13,7 @@
     "apps/syzygy/src/explain/command.ts": "02b2e5d77f4ee6dd249a567915c5b41bb6740455e9cbe7e9dbd387b9d00e2449",
     "apps/syzygy/src/explain/egress.ts": "08fc522a64708b0bce396113e0078873ac2388da368821d49a0ad377d4a12391",
     "apps/syzygy/src/explain/publish-step.ts": "22557e0e1848c258af540ae555366415a1b55b3d929f171387785e36334e7880",
-    "packages/polaris-explanation/src/publication.ts": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+    "packages/polaris-explanation/src/publication.ts": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
     "packages/polaris-explanation/src/screening.ts": "036f5234631e087b73e4c87973bd71099814455f187ed8693d599c6ba1b13ffd"
   },
   "tool": "docs/evidence/syzygy-x0j4-13/tools/run_mutants.py",
@@ -27,7 +27,7 @@
         "apps/syzygy/src/explain/pex-req-002.test.ts"
       ],
       "exitCode": 0,
-      "total": 10,
+      "total": 11,
       "failed": []
     },
     {
@@ -37,7 +37,7 @@
         "apps/syzygy/src/explain/pex-req-002.test.ts"
       ],
       "exitCode": 0,
-      "total": 10,
+      "total": 11,
       "failed": []
     }
   ],
@@ -52,8 +52,9 @@
       "new": "sha256: sha256(text), detectors: [] };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
+        "PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1) records a redaction trust failure at the recorded file and lists it among what was withheld",
         "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest",
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page",
         "PEX-REQ-002: a stand-in author result is screened before it is kept or published withholds a page holding planted values (one in overlap form) whole, drops a file named by one, and publishes the rest"
@@ -71,7 +72,7 @@
       "new": "file: entry.path, item: 'body', class: body.class, sha256: body.sha256, detectors: [] });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
       ],
@@ -88,7 +89,7 @@
       "new": "    if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256, detectors: [] });\n    kept.push",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page",
         "PEX-REQ-002: a stand-in author result is screened before it is kept or published withholds a page holding planted values (one in overlap form) whole, drops a file named by one, and publishes the rest"
@@ -101,12 +102,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "the marker judged as an authored page and refused unparseable (the M1-F defect)",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "    if (screened !== undefined && isMarker(file.bytes)) {",
       "new": "    if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -118,12 +119,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "an authored page that reads like the marker taken as withheld",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "    if (screened !== undefined && isMarker(file.bytes)) {",
       "new": "    if (isMarker(file.bytes)) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -135,12 +136,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "the withheld notice without the detectors that matched",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "    : ` Detector${item.detectors.length === 1 ? '' : 's'} that matched: ${item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ')}.`;",
       "new": "    : '';",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -152,12 +153,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "the notice silent on where the page matched, so a reader cannot tell a line was never recorded",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "    ? ' Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.'",
       "new": "    ? ''",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -169,12 +170,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "an item that could not be screened said to have matched the policy",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "  if (item.class === 'unclassifiable-excluded') return 'it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable';",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -186,13 +187,14 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "the contents page without its withheld section",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "    '<h2>Withheld by secret screening</h2>',",
       "new": "    '<h2>Withheld</h2>',",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
+        "PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1) records a redaction trust failure at the recorded file and lists it among what was withheld",
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
       "outcome": "killed",
@@ -203,12 +205,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a withheld file name recorded as no trust failure",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name',",
       "new": "      void ({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name',",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -220,14 +222,48 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a withheld page recorded as no trust failure",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
-      "old": "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? pagePath(file.path),",
-      "new": "      void ({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? pagePath(file.path),",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
+      "old": "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path,",
+      "new": "      void ({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path,",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-site-path-for-no-notice",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a withheld file with no notice named by a site path where nothing is published (#1213 review N1)",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
+      "old": "subject: notice ?? file.path,",
+      "new": "subject: notice ?? pagePath(file.path),",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1-unanswered-body-unreported",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a body withholding no published file answers recorded as no trust failure and not listed (#1213 review S1)",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
+      "old": "    if (matched.has(path)) continue;",
+      "new": "    continue;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1) records a redaction trust failure at the recorded file and lists it among what was withheld"
       ],
       "outcome": "killed",
       "restored": true
@@ -237,12 +273,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a link into a notice says only that the id is missing",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "      const instead = target === undefined ? undefined : notices.get(target);",
       "new": "      const instead = target === undefined ? undefined : undefined;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -254,12 +290,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a link into a refused page's notice does not say it was refused",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "      notices.set(notice, `${notice} stands as a notice in place of the page, which publication refused (${classes.join(', ')})`);",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -271,12 +307,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a link into a withheld page's notice does not say it was withheld",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "3f4c163a86bc8bb62e277f50c907cb67a22c5bee4fa94b4857c6f332a48c6ab5",
+      "subjectSha256": "11ae601a402ca8e8210adef85ddaa6aa42f94a6ac5f80fc1e0055e6167d0cba7",
       "old": "        notices.set(notice, `${notice} stands as a notice in place of the page, which secret screening withheld`);",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
@@ -293,8 +329,9 @@
       "new": "    withheld: [],\n  });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
+        "PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1) records a redaction trust failure at the recorded file and lists it among what was withheld",
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
       "outcome": "killed",
@@ -310,15 +347,16 @@
       "new": "...{}",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 11,
       "failedTests": [
+        "PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1) records a redaction trust failure at the recorded file and lists it among what was withheld",
         "PEX-REQ-002: a page withheld by screening is said to be withheld, never refused as malformed publishes a withheld-by-screening notice naming the page, its digest and the detector, and keeps the refusal wording for an authored page"
       ],
       "outcome": "killed",
       "restored": true
     }
   ],
-  "killed": 16,
+  "killed": 18,
   "survived": 0,
-  "of": 16
+  "of": 18
 }
