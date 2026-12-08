@@ -1,0 +1,393 @@
+{
+  "title": "syzygy-x0j4.12 rule-6 mutants: the placement guard refusing every key not written as a literal, the keyed helpers, and the bounded reader's open (N3)",
+  "bead": "syzygy-x0j4.12",
+  "commit": "041463d27b5f332860f66e7c3f185e3eeba900c9",
+  "subject": [
+    "apps/syzygy/src/explain/publish-step.ts",
+    "packages/polaris-explanation/src/keyed.ts",
+    "packages/polaris-explanation/src/placement-guard.test.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/publish-step.ts": "5cc3913ec645458917d1d29db9d2d8be4823136f7c767b730c85774561a1d99a",
+    "packages/polaris-explanation/src/keyed.ts": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-12/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-003.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 8,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/placement-guard.test.ts",
+        "packages/polaris-explanation/src/keyed.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 22,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-003.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 8,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/placement-guard.test.ts",
+        "packages/polaris-explanation/src/keyed.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 22,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "G1-dot-reflective-off",
+      "requirement": "AC-9",
+      "falsifier": "a reflective member read by dot ((() => 0).constructor)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "if (ts.isPropertyAccessExpression(node) && REFLECTIVE_MEMBERS.has(node.name.text)) reflective.push",
+      "new": "if (ts.isPropertyAccessExpression(node) && false) reflective.push",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G2-member-names-off",
+      "requirement": "AC-9",
+      "falsifier": "a reflective member named in an object literal or a binding pattern",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "      if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {",
+      "new": "      if (false && name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G3-binding-names-unread",
+      "requirement": "AC-9",
+      "falsifier": "a reflective member destructured by a binding pattern (const { constructor: F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "        : ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) ? node.propertyName",
+      "new": "        : false ? node.propertyName",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G4-string-names-unread",
+      "requirement": "AC-9",
+      "falsifier": "a reflective member named by a string literal ({ 'constructor': F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "(ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)",
+      "new": "(ts.isIdentifier(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G5-computed-name-trusted",
+      "requirement": "AC-9",
+      "falsifier": "a computed name not written as a literal ({ [k]: F } = f, const { [k]: F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "if (!literalKey(key)) refuse(node, `{ [${key.getText(file)}] }`);",
+      "new": "if (false) refuse(node, `{ [${key.getText(file)}] }`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G6-computed-reflective-literal",
+      "requirement": "AC-9",
+      "falsifier": "a computed name written as a reflective literal ({ ['constructor']: F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "else if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: { [${JSON.stringify(key.text)}] }`);",
+      "new": "else if (false) reflective.push(`${module}: { [${JSON.stringify(key.text)}] }`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G7-element-key-trusted",
+      "requirement": "AC-9",
+      "falsifier": "an element read by a key not written as a literal (o[k], whatever k is typed)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "if (!literalKey(key)) refuse(node, `[${key.getText(file)}]`);",
+      "new": "if (false) refuse(node, `[${key.getText(file)}]`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone allows a keyed site by its module and its exact text only: the same module reading by another key is refused (x0j4.12)",
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal",
+        "the core is pure and imports @syzygy/support alone meets each reviewed keyed site exactly once, so the allowlist stays the reviewed minimum (x0j4.12)",
+        "the core is pure and imports @syzygy/support alone resolves names scope by scope: a local shadows a global only where it is in scope"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G8-element-reflective-literal",
+      "requirement": "AC-9",
+      "falsifier": "an element read by a reflective literal (o['__proto__'])",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "else if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);",
+      "new": "else if (false) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G9-number-key-trusted",
+      "requirement": "AC-9",
+      "falsifier": "a number-typed key that holds a string at run time ((fn as unknown as Function[])[k])",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "=> ts.isStringLiteralLike(key) || ts.isNumericLiteral(key);",
+      "new": "=> ts.isStringLiteralLike(key) || ts.isNumericLiteral(key) || (checker.getTypeAtLocation(key).flags & ts.TypeFlags.NumberLike) !== 0;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G10-allowlist-by-module",
+      "requirement": "AC-9",
+      "falsifier": "a keyed site allowed by its module alone, not its exact text",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "      if (KEYED_SITES.has(site)) allowed.set(site",
+      "new": "      if ([...KEYED_SITES.keys()].some((known) => known.startsWith(`${module}: `))) allowed.set(site",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone allows a keyed site by its module and its exact text only: the same module reading by another key is refused (x0j4.12)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G11-cast-callable-off",
+      "requirement": "AC-9",
+      "falsifier": "a cast to a callable type",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "&& callable(checker.getTypeFromTypeNode(node.type))) {",
+      "new": "&& false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G12-cast-literal-off",
+      "requirement": "AC-9",
+      "falsifier": "a cast to a string-literal type its operand does not hold",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "5d3378145ab3d75d7011657e7353e4335d0a892c9d4b748a46ef71dc46381eba",
+      "old": "        if (literals.size > 0) {",
+      "new": "        if (false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K1-own-reads-inherited",
+      "requirement": "AC-9",
+      "falsifier": "own() reading an inherited member",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+      "old": "  return Object.hasOwn(record, key) ? record[key] : undefined;",
+      "new": "  return record[key];",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "keyed reads: an own member only, whatever the key holds own() reads an own member and nothing inherited"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K2-entry-unchecked",
+      "requirement": "AC-9",
+      "falsifier": "entry() reading a key the table does not own",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+      "old": "  if (!Object.hasOwn(table, key)) throw",
+      "new": "  if (false) throw",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "keyed reads: an own member only, whatever the key holds entry() reads an own entry and throws for a key the table does not own, inherited ones included"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K3-put-assigns",
+      "requirement": "AC-9",
+      "falsifier": "put() by assignment, which runs __proto__'s setter",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+      "old": "  Object.defineProperty(record, key, { value, writable: true, enumerable: true, configurable: true });",
+      "new": "  record[key] = value;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "keyed writes: an own data property, never a setter or the prototype put() defines an own enumerable member, even under __proto__, and leaves the prototype alone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K4-at-any-number",
+      "requirement": "AC-9",
+      "falsifier": "at() taking an index that is not a whole number",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+      "old": "  return Number.isInteger(index) && index >= 0 ? list.at(index) : undefined;",
+      "new": "  return index >= 0 ? list.at(index) : undefined;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "keyed indexes: a whole index of at least zero, never a member named by the index at() reads nothing for an index that is not a whole number, a string a type lie passed as one included"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K5-at-negative",
+      "requirement": "AC-9",
+      "falsifier": "at() taking a negative index from the end",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "54a43fb1b3d4212e5fbe64b550742ede0714f455b10118d35c319bbc291e142b",
+      "old": "  return Number.isInteger(index) && index >= 0 ? list.at(index) : undefined;",
+      "new": "  return Number.isInteger(index) ? list.at(index) : undefined;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "keyed indexes: a whole index of at least zero, never a member named by the index at() reads the item or character at a whole, non-negative index, and undefined past either end"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3-1-follows-links",
+      "requirement": "PEX-REQ-003",
+      "falsifier": "a result file read through a link to content outside out/",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "5cc3913ec645458917d1d29db9d2d8be4823136f7c767b730c85774561a1d99a",
+      "old": "constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK",
+      "new": "constants.O_RDONLY | constants.O_NONBLOCK",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-003: the result reader opens only a regular file, never through a link (review N3) reads a regular file, and nothing through a link to one, a directory, or a file past the bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3-2-no-fstat",
+      "requirement": "PEX-REQ-003",
+      "falsifier": "something that is not a regular file read once opened",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "5cc3913ec645458917d1d29db9d2d8be4823136f7c767b730c85774561a1d99a",
+      "old": "    if (!(await handle.stat()).isFile()) return 'not-a-file';",
+      "new": "    void handle.stat;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-003: the result reader opens only a regular file, never through a link (review N3) reads a regular file, and nothing through a link to one, a directory, or a file past the bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 19,
+  "survived": 0,
+  "of": 19
+}
