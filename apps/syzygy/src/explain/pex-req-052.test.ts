@@ -3,8 +3,8 @@
 // every published file, and the command prints the closed record's digest as its last line.
 //
 // Observable: the run record; the published files; the last line the command prints. What this file does not exercise, and
-// why, is in docs/evidence/syzygy-x0j4-4-1/: a run with no loop has no session attempt, so the usage rows, and a session's
-// attempt to write the record or a page, wait for the session runner (task 1.17).
+// why, is in docs/evidence/syzygy-x0j4-4-1/ and docs/evidence/syzygy-x0j4-4-5/: the author attempt's entry is recorded here
+// (task 1.17, through the stand-in launcher), while the usage totals and their coverage arrive with the loop (task 3.5).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest';
 import {
   dependencies, filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
+import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
+import { standInLauncher } from './session-runner.js';
 
 const RECIPE_IDENTITY = '37fbb9c1756e3ddb588d78b3761ce494bec6c5eea7cfbc9aad10f63c7585a4d5';
 
@@ -107,5 +109,62 @@ describe('PEX-REQ-052: a run ended between two steps leaves a record that reads 
     const record = readJson(join(out, 'run-record.json'));
     expect(record['state']).toBe('incomplete');
     expect('stop' in record).toBe(false);
+  });
+});
+
+describe('PEX-REQ-052: every session attempt is recorded with how it was launched, how it ended and its usage as reported', () => {
+  const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
+  async function authorRun(result?: unknown) {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const standIn = writeStandIn(scratch, { 'index.html': '<p>fixture page</p>\n' }, result);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
+      '--recipe', writeSessionRecipe(scratch), '--stand-in', standIn];
+    const run = await runExplain(args, { ...declaredDependencies(), launcher: (dir) => standInLauncher(dir!) });
+    expect(run.status).toBe(0);
+    return readJson(join(out, 'run-record.json'));
+  }
+
+  it('records the provider, the launch, the limits, the ceiling, the end, the model and each usage measure as the tool reported it', async () => {
+    const record = await authorRun(toolResult());
+    expect(record['attempts']).toEqual([{
+      attempt: 'author-1',
+      role: 'author',
+      provider: 'fixture-provider',
+      launch: { mode: 'stand-in', from: 'author/' },
+      limits: { wallClockSeconds: 60, maxTurns: 5 },
+      ceiling: { measure: 'output-tokens', amount: 1000 },
+      started: '2026-12-08T00:00:02.000Z',
+      ended: '2026-12-08T00:00:03.000Z',
+      end: 'completed',
+      exit: { unknown: 'a stand-in attempt has no process' },
+      models: ['fixture-model'],
+      usage: { 'input-tokens': 12, 'output-tokens': 640, 'cache-creation-input-tokens': 2048, 'cache-read-input-tokens': 4096 },
+      turns: 4,
+      costUsd: { value: 0.25, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
+      charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
+      resultTaken: true,
+    }]);
+    // The kept result is published as the stand-in's; with no assessment step the run stops recipe defect over it.
+    const candidates = record['candidates'] as { identity: string; origin: string }[];
+    expect(candidates.map((candidate) => candidate.origin)).toEqual(['stand-in']);
+    expect(record['stop']).toEqual({
+      reason: 'recipe defect',
+      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`,
+      instant: '2026-12-08T00:00:04.000Z',
+    });
+  });
+
+  it('records each figure the stand-in did not report as Unknown with why, never zero, and charges the step at its ceiling', async () => {
+    const record = await authorRun();
+    const why = { unknown: 'the stand-in recorded no result for this attempt' };
+    expect(record['attempts']).toEqual([expect.objectContaining({
+      end: 'completed',
+      models: why,
+      usage: { 'input-tokens': why, 'output-tokens': why, 'cache-creation-input-tokens': why, 'cache-read-input-tokens': why },
+      turns: why,
+      costUsd: why,
+      charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' },
+    })]);
   });
 });

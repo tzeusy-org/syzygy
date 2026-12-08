@@ -74,3 +74,51 @@ export function standInStart(starts: Start[], attempt: string, provider: string,
 }
 
 export type { PreparedRun };
+
+/** A recipe whose settings the author step can read: the author instructions, the given author limits and an author ceiling. */
+export function writeSessionRecipe(
+  scratch: string,
+  author: { readonly wallClockSeconds: number; readonly maxTurns: number } = { wallClockSeconds: 60, maxTurns: 5 },
+  authorCeiling = 1000,
+): string {
+  const directory = join(scratch, 'session-recipe');
+  const settings = {
+    format: 'polaris-explanation/settings/1',
+    dimensions: ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'],
+    bounds: { repairRounds: 2, repairsPerRound: 3, escalations: 1 },
+    ceilings: { measure: 'output-tokens', steps: { author: authorCeiling, repair: 500, coach: 100, escalation: 100 } },
+    captures: 3,
+    sessions: { author, repair: { wallClockSeconds: 60, maxTurns: 5 }, coach: { wallClockSeconds: 60, maxTurns: 5 }, escalation: { wallClockSeconds: 60, maxTurns: 5 } },
+  };
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, 'author.md'), 'fixture author instructions\n');
+  writeFileSync(join(directory, 'settings.json'), `${JSON.stringify(settings, null, 2)}\n`);
+  return directory;
+}
+
+/** A stand-in directory holding a recorded author `out/` and, when given, the tool's recorded result. */
+export function writeStandIn(scratch: string, out: Readonly<Record<string, string>>, result?: unknown): string {
+  const directory = join(scratch, 'stand-in');
+  for (const [file, body] of Object.entries(out)) {
+    mkdirSync(dirname(join(directory, 'author', 'out', file)), { recursive: true });
+    writeFileSync(join(directory, 'author', 'out', file), body);
+  }
+  mkdirSync(join(directory, 'author', 'out'), { recursive: true });
+  if (result !== undefined) writeFileSync(join(directory, 'author', 'result.json'), typeof result === 'string' ? result : JSON.stringify(result));
+  return directory;
+}
+
+/** A tool result shaped like the installed tool's JSON result (fields observed on 2026-12-08, version 2.1.339). */
+export function toolResult(overrides: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return {
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    api_error_status: null,
+    num_turns: 4,
+    total_cost_usd: 0.25,
+    usage: { input_tokens: 12, output_tokens: 640, cache_creation_input_tokens: 2048, cache_read_input_tokens: 4096 },
+    modelUsage: { 'fixture-model': { outputTokens: 640 } },
+    ...overrides,
+  };
+}

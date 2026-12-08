@@ -1,0 +1,377 @@
+// The session runner (tasks 1.17 and 1.18; `design.md`, "The sessions"): the author step of a run, and the two ways an attempt
+// is launched. The step builds the attempt's working directory through the prepared run (`source/`, the recipe under `recipe/`
+// and the hand-over), starts the attempt only through `send`, so the send record is written before anything starts, records the
+// attempt as it ended, and reads back only its `out/`, through the screened intake. An attempt that ended any way but
+// `completed` has its `out/` removed unread: its result is no candidate, it is charged, and it is not tried again (PEX-REQ-050).
+//
+// Stand-in mode (`--stand-in <dir>`): a recorded `<dir>/<role>/out/` is copied into the attempt's `out/` in place of a process,
+// and an optional `<dir>/<role>/result.json` is read as the tool's result. Every conformance test uses it.
+//
+// Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
+// `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
+// fixed switches, the options below, and the prompt on standard input. At the step's wall-clock limit the command ends the whole
+// process group, and the attempt ends only once the process is seen to have exited. Its standard error is drained and dropped.
+import { spawn } from 'node:child_process';
+import { copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
+import * as path from 'node:path';
+import {
+  HANDOVER_FILE,
+  SETTINGS_FILE,
+  authorHandover,
+  processReport,
+  providersLeft,
+  readSettings,
+  readToolResult,
+  recordAttempt,
+  unknownBecause,
+  unreportedAttempt,
+  type AttemptLaunch,
+  type CandidateOrigin,
+  type ProcessExit,
+  type SessionLimits,
+  type StepRole,
+  type ToolReport,
+  type Unknown,
+} from '@syzygy/polaris-explanation';
+import type { SessionStep } from './command.js';
+import type { FileToBuild } from './egress.js';
+
+/** What a launcher is asked to run: one attempt, in its built working directory. */
+export interface LaunchRequest {
+  readonly attempt: string;
+  readonly role: StepRole;
+  readonly directory: string;
+  readonly limits: SessionLimits;
+  readonly now: () => string;
+}
+
+/** How one attempt went, as the launcher observed it. */
+export interface Launched {
+  readonly launch: AttemptLaunch;
+  readonly started: string;
+  readonly ended: string;
+  readonly exit: ProcessExit;
+  readonly report: ToolReport;
+}
+
+export interface SessionLauncher {
+  /** The one provider this launcher's sessions reach; a stand-in reaches none, and takes the first declared provider left. */
+  readonly provider: string | undefined;
+  /** What a candidate published from this launcher's result is recorded as coming from. */
+  readonly origin: CandidateOrigin;
+  launch(request: LaunchRequest): Promise<Launched>;
+}
+
+/** The attempt name of the run's one author attempt. */
+export const AUTHOR_ATTEMPT = 'author-1';
+
+/** What the author step answers the command: blocked, with why; or the attempt's kept files, or why it has none. */
+export type AuthorOutcome =
+  | { readonly blocked: string }
+  | { readonly kept: readonly string[]; readonly attempt: string }
+  | { readonly noCandidate: string };
+
+/** The author step: one attempt, on the launcher given, recorded whatever its end. */
+export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void): SessionStep {
+  return async (run) => {
+    const answer = (result: AuthorOutcome): Awaited<ReturnType<SessionStep>> => {
+      outcome?.(result);
+      if ('blocked' in result) return { blocked: result.blocked };
+      if ('noCandidate' in result) return { unpublished: result.noCandidate };
+      // The command publishes the kept result (`publish-step.ts`, syzygy-x0j4.4.3).
+      return { authored: { attempt: result.attempt, origin: launcher.origin } };
+    };
+    if (run.recipe === undefined) return answer({ noCandidate: 'the recipe could not be read, so no author attempt was started' });
+    const settings = readSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
+    if ('fault' in settings) return answer({ noCandidate: `no author attempt was started: ${settings.fault}` });
+    const record = run.record();
+    const left = providersLeft(record.declaration, record.withdrawals.map((entry) => entry.provider));
+    const provider = launcher.provider ?? left[0];
+    if (provider === undefined) return answer({ blocked: 'no declared provider is left to send the author attempt to' });
+
+    const encoder = new TextEncoder();
+    const files: FileToBuild[] = [
+      ...run.recipe.map((file) => ({ path: `recipe/${file.path}`, bytes: file.bytes })),
+      { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT)) },
+    ];
+    await run.workingDirectory(AUTHOR_ATTEMPT, files);
+    const limits = settings.sessions.author;
+    let launched: Launched | undefined;
+    const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {
+      launched = await launcher.launch({ attempt: AUTHOR_ATTEMPT, role: 'author', directory, limits, now: run.now });
+    });
+    if ('blocked' in sent) return answer({ blocked: sent.blocked });
+    if ('refused' in sent) {
+      return answer(launcher.provider === undefined
+        ? { noCandidate: `the author attempt's send was refused: ${sent.refused}` }
+        : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` });
+    }
+    const ended = launched!;
+    const entry = recordAttempt({
+      attempt: AUTHOR_ATTEMPT,
+      role: 'author',
+      provider,
+      launch: ended.launch,
+      limits,
+      ceiling: settings.ceilings.steps.author,
+      measure: settings.ceilings.measure,
+      started: ended.started,
+      ended: ended.ended,
+      exit: ended.exit,
+      report: ended.report,
+    });
+    await run.recordAttempt(entry);
+    if (!entry.resultTaken) {
+      await run.discard(AUTHOR_ATTEMPT);
+      if (entry.end === 'provider-refused') return answer({ blocked: `the provider ${provider} refused the author attempt` });
+      return answer({ noCandidate: `the author attempt ended ${entry.end}, so its result is no candidate` });
+    }
+    const intake = await run.intake(AUTHOR_ATTEMPT);
+    return answer({ kept: intake.kept, attempt: AUTHOR_ATTEMPT });
+  };
+}
+
+/** Copies every regular file under `from` to the same path under `to`; anything else is not copied. */
+async function copyRegularFiles(from: string, to: string): Promise<void> {
+  for (const name of (await readdir(from)).sort()) {
+    const source = path.join(from, name);
+    const stats = await lstat(source);
+    if (stats.isDirectory()) {
+      await mkdir(path.join(to, name));
+      await copyRegularFiles(source, path.join(to, name));
+    } else if (stats.isFile()) {
+      await copyFile(source, path.join(to, name));
+    }
+  }
+}
+
+const absent = (cause: unknown): boolean => (cause as NodeJS.ErrnoException).code === 'ENOENT';
+
+/** The stand-in launcher: a recorded `<stand-in>/<role>/out/` in place of a process, and its recorded `result.json` if any. */
+export function standInLauncher(standIn: string): SessionLauncher {
+  return {
+    provider: undefined,
+    origin: 'stand-in',
+    async launch(request) {
+      const started = request.now();
+      const recorded = path.join(standIn, request.role);
+      let report: ToolReport;
+      try {
+        await copyRegularFiles(path.join(recorded, 'out'), path.join(request.directory, 'out'));
+        let result: string | undefined;
+        try {
+          result = await readFile(path.join(recorded, 'result.json'), 'utf8');
+        } catch (cause) {
+          if (!absent(cause)) throw cause;
+        }
+        report = result === undefined ? unreportedAttempt('completed', 'the stand-in recorded no result for this attempt') : readToolResult(result);
+      } catch (cause) {
+        report = unreportedAttempt('tool-error', absent(cause)
+          ? `the stand-in holds no recorded ${request.role}/out/`
+          : `the stand-in's recorded ${request.role} result cannot be read`);
+      }
+      return {
+        launch: { mode: 'stand-in', from: `${request.role}/` },
+        started,
+        ended: request.now(),
+        exit: unknownBecause('a stand-in attempt has no process'),
+        report,
+      };
+    },
+  };
+}
+
+/** The installed agent tool a real attempt runs. */
+export interface AgentTool {
+  /** The executable, found on `PATH`. */
+  readonly command: string;
+  /** The one provider the tool's sessions reach. */
+  readonly provider: string;
+  /** The options of one non-interactive attempt with the given turn limit. */
+  readonly options: (maxTurns: number) => readonly string[];
+  /** What the process is told on standard input. */
+  readonly prompt: string;
+  /** Where the tool keeps a session's own transcript and state, or why that is not known. */
+  readonly toolState: string | Unknown;
+  /** How long the process has after it is asked to end before it is killed. */
+  readonly graceMilliseconds: number;
+  /** Fixed switches set in the process's environment, beside the names taken from the command's (`SESSION_ENVIRONMENT`). */
+  readonly switches: Readonly<Record<string, string>>;
+}
+
+/**
+ * The Claude Code command-line tool, with the options confirmed against version 2.1.339 on 2026-12-08
+ * (`docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json` records each one and what it was seen to do):
+ * - `-p` with `--output-format json`: non-interactive, one structured result at the end, which carries the usage.
+ * - `--restricted`: no tool that runs a command or code and no web fetch, the file tools confined to the working directory,
+ *   and the user, project and local settings files ignored.
+ * - `--tools Read,Grep,Glob,Write`: exactly the file tools; no sub-session, no web search, no connector.
+ * - `--safe-mode`: no CLAUDE.md, skill, plugin, hook, MCP server, custom command or agent; the tool's own login still works.
+ * - `--strict-mcp-config` and `--setting-sources ""`: no MCP server and no settings source, said again.
+ * - `--permission-mode acceptEdits` with `--permission-prompts none`: writes are accepted, and anything that would prompt is denied.
+ * - `--max-turns <n>`: the turn limit, which the tool reports as `error_max_turns`.
+ * - `--no-session-persistence`: no transcript is saved, so the tool keeps no state of the session.
+ * - `--disable-slash-commands`: no skill or command.
+ */
+export const CLAUDE_CODE: AgentTool = {
+  command: 'claude',
+  provider: 'anthropic',
+  options: (maxTurns) => [
+    '-p',
+    '--restricted',
+    '--tools', 'Read,Grep,Glob,Write',
+    '--safe-mode',
+    '--strict-mcp-config',
+    '--setting-sources', '',
+    '--permission-mode', 'acceptEdits',
+    '--permission-prompts', 'none',
+    '--max-turns', String(maxTurns),
+    '--output-format', 'json',
+    '--no-session-persistence',
+    '--disable-slash-commands',
+  ],
+  prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
+  toolState: 'none: the session runs with --no-session-persistence, so the tool saves no transcript of it',
+  graceMilliseconds: 5_000,
+  // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
+  switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+};
+
+/** The environment a real attempt is given: the names here and nothing else of the command's own. */
+export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
+
+/** The most of standard output read: a result past it is not the tool's result. */
+const STDOUT_LIMIT = 8 * 1024 * 1024;
+
+function sessionEnvironment(tool: AgentTool): Record<string, string> {
+  const environment: Record<string, string> = {};
+  for (const name of SESSION_ENVIRONMENT) {
+    const value = process.env[name];
+    if (value !== undefined) environment[name] = value;
+  }
+  return { ...environment, ...tool.switches };
+}
+
+/** The tool's version as it prints it, or why it is not known. */
+async function toolVersion(tool: AgentTool, environment: Record<string, string>): Promise<string | Unknown> {
+  return new Promise((resolve) => {
+    let printed = '';
+    let child;
+    try {
+      child = spawn(tool.command, ['--version'], { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 });
+    } catch {
+      resolve(unknownBecause(`${tool.command} --version could not be started`));
+      return;
+    }
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => { if (printed.length < 1024) printed += chunk; });
+    child.on('error', () => resolve(unknownBecause(`${tool.command} --version could not be started`)));
+    child.on('close', (code) => {
+      const line = printed.trim().split('\n')[0] ?? '';
+      resolve(code === 0 && /^\d+\.\d+\.\d+\b/u.test(line) ? line : unknownBecause(`${tool.command} --version printed no version`));
+    });
+  });
+}
+
+/** The real launcher: one child process of `tool` per attempt. */
+export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
+  return {
+    provider: tool.provider,
+    origin: 'author-session',
+    async launch(request) {
+      const environment = sessionEnvironment(tool);
+      const version = await toolVersion(tool, environment);
+      const options = tool.options(request.limits.maxTurns);
+      const launch: AttemptLaunch = {
+        mode: 'real',
+        tool: tool.command,
+        version,
+        options,
+        environment: [
+          ...SESSION_ENVIRONMENT.filter((name) => process.env[name] !== undefined),
+          ...Object.keys(tool.switches).sort().map((name) => `${name}=${tool.switches[name]}`),
+        ],
+        toolState: tool.toolState,
+      };
+      const started = request.now();
+      const ran = await runProcess(tool, options, request, environment);
+      return {
+        launch,
+        started,
+        ended: request.now(),
+        exit: ran.exit,
+        report: ran.startFault !== undefined
+          ? unreportedAttempt('tool-error', ran.startFault)
+          : ran.overflow
+            ? unreportedAttempt('unreadable-result', `the session tool printed more than ${STDOUT_LIMIT} bytes`)
+            : processReport({ stoppedByWallClock: ran.stoppedByWallClock, wallClockSeconds: request.limits.wallClockSeconds, result: ran.stdout }),
+      };
+    },
+  };
+}
+
+interface ProcessRun {
+  readonly exit: ProcessExit;
+  readonly stdout: string | undefined;
+  readonly overflow: boolean;
+  readonly stoppedByWallClock: boolean;
+  readonly startFault?: string;
+}
+
+/** Runs one attempt's process to its observed exit, ending its process group at the wall-clock limit. */
+function runProcess(tool: AgentTool, options: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
+  return new Promise((resolve) => {
+    const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let overflow = false;
+    let stoppedByWallClock = false;
+    let startFault: string | undefined;
+    let kill: NodeJS.Timeout | undefined;
+    const signalGroup = (signal: NodeJS.Signals): void => {
+      try {
+        if (child.pid !== undefined) process.kill(-child.pid, signal);
+      } catch {
+        // The group has already gone.
+      }
+    };
+    const limit = setTimeout(() => {
+      stoppedByWallClock = true;
+      signalGroup('SIGTERM');
+      kill = setTimeout(() => signalGroup('SIGKILL'), tool.graceMilliseconds);
+    }, request.limits.wallClockSeconds * 1000);
+    child.stdout.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > STDOUT_LIMIT) overflow = true;
+      else chunks.push(chunk);
+    });
+    // Standard error is drained and dropped: it may hold anything the tool chose to print.
+    child.stderr.resume();
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(tool.prompt);
+    let done = false;
+    const settle = (run: ProcessRun): void => {
+      if (done) return;
+      done = true;
+      clearTimeout(limit);
+      if (kill !== undefined) clearTimeout(kill);
+      resolve(run);
+    };
+    child.on('error', (cause: NodeJS.ErrnoException) => {
+      startFault = `the session tool ${tool.command} could not be started (${cause.code ?? 'unknown-error'})`;
+      // A process that never started has no exit to wait for.
+      if (child.pid === undefined) settle({ exit: unknownBecause(startFault), stdout: undefined, overflow: false, stoppedByWallClock: false, startFault });
+    });
+    child.on('close', (code, signal) => {
+      // Anything the tool started in its process group ends with it.
+      signalGroup('SIGKILL');
+      settle({
+        exit: startFault !== undefined && code === null && signal === null ? unknownBecause(startFault) : { code, signal },
+        stdout: chunks.length === 0 ? undefined : Buffer.concat(chunks).toString('utf8'),
+        overflow,
+        stoppedByWallClock,
+        ...(startFault === undefined ? {} : { startFault }),
+      });
+    });
+  });
+}

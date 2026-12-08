@@ -216,6 +216,8 @@ const coreSources = (): Map<string, string> => new Map(coreModules().map((module
 const ALLOWED_GLOBALS = new Set([
   'Boolean', 'Map', 'Set', 'String', 'undefined',
   'Array.isArray', 'JSON.parse', 'JSON.stringify', 'Object.fromEntries', 'Object.keys',
+  // The session reader (syzygy-x0j4.4.5): a count is an integer.
+  'Number.isInteger',
   // Publication's reader and admission (syzygy-x0j4.4.3): pure parsing and conversion.
   'Number.parseFloat', 'Number.parseInt', 'Object.entries', 'String.fromCodePoint', 'Uint8Array.from',
 ]);
