@@ -154,6 +154,32 @@ describe('refusal classes and details name what a browser would do', () => {
   });
 });
 
+describe('the cases the M1-C review found no fixture for', () => {
+  // #1203 review N1: a reviewer mutant of each rule below survived the M1-C tests (X4, X7, X8, X12, X13; X10 is PEX-REQ-012's).
+  const sheetFindings = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('refuses a heading inside a heading through an inline element between them (X4)', () => {
+    expect(classes(page('<h1>a <em><h2>b</h2></em></h1>'))).toEqual(['unparseable']);
+  });
+
+  it('admits an opaque colour whose alpha follows a slash (X7)', () => {
+    expect(sheetFindings('a { color: rgb(0 0 0 / 1); }')).toEqual([]);
+  });
+
+  it('refuses calc() in a font size (X8)', () => {
+    expect(sheetFindings('p { font-size: calc(1rem + 1px); }')).toEqual(['unlisted-construct: calc() outside a width or height in font-size']);
+  });
+
+  it('refuses a tag name run on by a vertical tab or a no-break space, which HTML does not end a name at (X12)', () => {
+    expect(classes(page('<p><em\u000bx>y</em></p>'))).toEqual(['unparseable']);
+    expect(classes(page('<p><em\u00a0x>y</em></p>'))).toEqual(['unparseable']);
+  });
+
+  it('refuses a zero maximum width (X13)', () => {
+    expect(sheetFindings('p { max-width: 0; }')).toEqual(['unlisted-construct: a zero size in max-width']);
+  });
+});
+
 describe('stylesheets are judged by the same list', () => {
   it('admits an opaque colour function and a string of plain words', () => {
     expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);

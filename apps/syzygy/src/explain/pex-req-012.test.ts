@@ -68,9 +68,19 @@ const SHORT_LABEL = [
   '</figure>',
 ].join('\n');
 
+// A label whose words the equivalent holds, but not together and in order: "Check cache" is not named by "the cache, then
+// Check" (#1203 review N1, X10).
+const SCATTERED_LABEL = [
+  '<figure data-pex-figure="">',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Check cache</text></svg>',
+  '<figcaption>One step</figcaption>',
+  '<div data-pex-text-equivalent=""><p>First the cache, then Check.</p></div>',
+  '</figure>',
+].join('\n');
+
 const FILES = {
   'cache.html': page('The cache', `<main>\n${SEQUENCE}\n${NO_EQUIVALENT}\n</main>`),
-  'signals.html': page('Signals', `<main>\n${SHORT_LABEL}\n</main>`),
+  'signals.html': page('Signals', `<main>\n${SHORT_LABEL}\n${SCATTERED_LABEL}\n</main>`),
   'stages.html': page('Stages', `<main>\n${MISSING_LABEL}\n${UNLABELLED}\n</main>`),
 };
 
@@ -109,6 +119,12 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     expect(marksOf(figure)).toEqual([['failed-check', 'Check failed: the text equivalent does not name "Go", which the figure shows.']]);
   });
 
+  it('does not take a label\'s words, scattered or out of order, for the label', () => {
+    const figure = signals[1]!;
+    expect(labelsOf(figure).filter((label) => !names(textUnder(equivalentOf(figure)!), label))).toEqual(['Check cache']);
+    expect(marksOf(figure)).toEqual([['failed-check', 'Check failed: the text equivalent does not name "Check cache", which the figure shows.']]);
+  });
+
   it('the sequence figure\'s equivalent states the three steps in the written order, the condition and both outcomes', () => {
     const said = textUnder(equivalentOf(cache[0]!)!);
     const positions = KEY.steps.map((step) => said.indexOf(step));
@@ -134,6 +150,7 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
       ['pages/cache.html#pex-figure-1', 'passed', 'the text equivalent names all 6 labels of the drawing'],
       ['pages/cache.html#pex-figure-2', 'failed', 'the figure has no text equivalent'],
       ['pages/signals.html#pex-figure-1', 'failed', 'the text equivalent does not name "Go"'],
+      ['pages/signals.html#pex-figure-2', 'failed', 'the text equivalent does not name "Check cache"'],
       ['pages/stages.html#pex-figure-1', 'failed', 'the text equivalent does not name "Renderer"'],
       ['pages/stages.html#pex-figure-2', 'not-run', 'label check not run: the drawing has no label a parser reads as text'],
     ]);
@@ -144,6 +161,7 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     expect(failures).toEqual([
       ['pages/cache.html#pex-figure-2', 'check:text-equivalent'],
       ['pages/signals.html#pex-figure-1', 'check:text-equivalent'],
+      ['pages/signals.html#pex-figure-2', 'check:text-equivalent'],
       ['pages/stages.html#pex-figure-1', 'check:text-equivalent'],
     ]);
   });
