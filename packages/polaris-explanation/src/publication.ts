@@ -61,7 +61,7 @@ import { KIND_WORDS, readStatements, type StatementFinding } from './statements.
 import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { WITHHELD_MARKER } from './screening.js';
-import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown, type WithholdingClass } from './vocabulary.js';
+import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown, type UnreadReason, type WithholdingClass } from './vocabulary.js';
 import { at as charAt, entry, own, put } from './keyed.js';
 
 export interface AuthoredFile {
@@ -91,6 +91,8 @@ export interface WithheldItem {
   readonly sha256: string;
   /** The ids of the detectors that matched; empty when the item could not be screened. */
   readonly detectors: readonly string[];
+  /** Why the item was withheld without being read, when it was not read: then its digest is ''. */
+  readonly unread?: UnreadReason;
 }
 
 /** An authored file publication found withheld by screening, and where its notice stands (null for a file that is not a page). */
@@ -568,8 +570,19 @@ function refusalNotice(name: string, classes: readonly RefusalClass[], disclosur
   ].join('\n'), disclosure, authorship);
 }
 
+/** Why an item withheld unread was not read, in words (x0j4.16). */
+function unreadBecause(reason: UnreadReason): string {
+  if (reason === 'not-a-regular-file') return 'it is not a regular file (a link, or another kind of entry)';
+  if (reason === 'past-the-file-limit') return "it lies past the result's limit on its count of files";
+  return "it would take the result past its limit on bytes";
+}
+
+/** A withheld item's digest in words: Unknown for an item not read, which has none recorded. */
+const digestOf = (item: WithheldItem): string => (item.unread === undefined ? `its digest ${item.sha256}` : 'its digest is Unknown, since no byte of it was read');
+
 /** What a withheld item's notice and trust failure say: why it was withheld, by class and detector ids, never the matched text. */
 function withheldBecause(item: WithheldItem): string {
+  if (item.unread !== undefined) return `${unreadBecause(item.unread)}, so it was neither read nor screened, and was withheld as unclassifiable`;
   if (item.class === 'unclassifiable-excluded') return 'it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable';
   return item.detectors.length === 0
     ? 'it matched the secret-detection policy (no detector is recorded for it)'
@@ -774,7 +787,7 @@ export function publish(input: PublicationInput): Publication {
     if (item.item === 'body') {
       withheldBodies.set(item.file, item);
     } else {
-      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; its digest ${item.sha256}` });
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; ${digestOf(item)}` });
     }
   }
   const isMarker = (bytes: Uint8Array): boolean => decodeUtf8(bytes) === WITHHELD_MARKER;
@@ -791,7 +804,7 @@ export function publish(input: PublicationInput): Publication {
       withheld.push({ path: file.path, notice });
       matched.add(file.path);
       // A file with no notice is published nowhere, so its subject is the authored path, not a site path (#1213 review N1).
-      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; its digest ${screened.sha256}` });
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; ${digestOf(screened)}` });
       if (notice !== null) {
         put(files, notice, withheldNotice(file.path, screened, input.disclosure, authorship));
         notices.set(notice, `${notice} stands as a notice in place of the page, which secret screening withheld`);
@@ -825,7 +838,7 @@ export function publish(input: PublicationInput): Publication {
     const where = kept.has(path)
       ? 'the run recorded it withheld by screening, but the file publication received is not the marker, so publication judged it as authored'
       : 'it was withheld by screening and is not among the files publication received';
-    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; its digest ${item.sha256}` });
+    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; ${digestOf(item)}` });
   }
 
   const published: string[] = [];
@@ -875,7 +888,8 @@ export function publish(input: PublicationInput): Publication {
     if (path.endsWith('.html')) put(files, path, besideFirstMark(own(files, path)!));
   }
 
-  const site = checkSite(files, route, list);
+  // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
+  const site = checkSite(files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
   checks.push(...site.checks);
   trustFailures.push(...site.trustFailures);
 
@@ -894,11 +908,13 @@ export function publish(input: PublicationInput): Publication {
 
 /** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);
  * every local resource a page loads is a file of the site (offline); every stop of the route exists where the contents' link
- * points (keyboard). Each failure of the last two is a trust failure of the candidate. */
+ * points (keyboard). Each failure of the last two is a trust failure of the candidate. `withheld` holds the site paths of the
+ * stylesheets the run's secret screening withheld: a page that loads one is told that is why the site lacks it (x0j4.16). */
 export function checkSite(
   files: Readonly<Record<string, string>>,
   route: readonly RouteStop[],
   list: ConstructList | undefined,
+  withheld: ReadonlySet<string> = new Set(),
 ): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
@@ -919,7 +935,7 @@ export function checkSite(
     const missing = linkedStylesheets(path, document).filter((sheet) => own(files, sheet) === undefined);
     const result: CheckResult = missing.length === 0
       ? { check: 'offline', subject: path, result: 'passed', detail: 'every resource the page loads is a file of the site' }
-      : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.join(', ')}, which the site does not hold` };
+      : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.map((sheet) => (withheld.has(sheet) ? `${sheet} (withheld by secret screening before publication)` : sheet)).join(', ')}, which the site does not hold` };
     checks.push(result);
     if (result.result === 'failed') trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:offline', subject: path, detail: result.detail });
   }

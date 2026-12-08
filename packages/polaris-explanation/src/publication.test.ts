@@ -585,4 +585,12 @@ describe('the site-wide checks', () => {
       { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads gone.css, which the site does not hold' },
     ]);
   });
+
+  it('says a stylesheet the screening withheld was withheld, and only that one, where a page loads it (x0j4.16)', () => {
+    const page = shell('<p>x</p>').replace('<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="kept.css">\n<link rel="stylesheet" href="screened.css">\n<link rel="stylesheet" href="gone.css">');
+    const site = checkSite({ 'index.html': page, 'kept.css': 'a { color: #000; }\n' }, [], undefined, new Set(['screened.css']));
+    expect(site.checks).toEqual([
+      { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads screened.css (withheld by secret screening before publication), gone.css, which the site does not hold' },
+    ]);
+  });
 });

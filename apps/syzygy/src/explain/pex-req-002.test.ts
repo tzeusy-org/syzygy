@@ -10,7 +10,7 @@
 // in this version: a session's result, kept by intake under `candidates/<attempt>/`, and a stand-in author's result handed in by
 // `--stand-in`, which the run publishes (its authored copy under `candidates/<identity>/authored/` and its pages under `site/`);
 // both are screened before anything is written, and every output file is swept.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
@@ -379,6 +379,97 @@ describe('PEX-REQ-002: a body withholding that no published file answers is stil
       '</ul>',
       '</section>',
     ].join('\n'));
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: an item of a result that intake does not read is withheld unread, and says why (x0j4.16)', () => {
+  // An item not read is not screened, so its class is RFC5-17's fail-closed unclassifiable-excluded; the record names why it
+  // was not read and records no digest, and publication says the digest is Unknown rather than printing an empty one.
+  it('withholds a file past the count limit unread, as unclassifiable-excluded with the reason past-the-file-limit', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      await run.send('author-1', 'fixture-provider', async (directory) => {
+        await standInStart(starts, 'author-1', 'fixture-provider', {})(directory);
+        for (let index = 0; index <= 1000; index += 1) writeFileSync(join(directory, 'out', `n${String(index).padStart(4, '0')}.txt`), 'x\n');
+      });
+      const intake = await run.intake('author-1');
+      expect(intake.kept).toHaveLength(1000);
+      expect(intake.withheld).toBe(1);
+      return undefined;
+    };
+    expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
+    expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
+      { attempt: 'author-1', file: 'n1000.txt', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'past-the-file-limit' },
+    ]);
+    expect(existsSync(join(out, 'candidates/author-1/n1000.txt'))).toBe(false);
+  });
+
+  it('withholds a file past the byte limit unread, and publication says why and that its digest is Unknown', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const index = page('A guide', '<h1 data-pex-framing="">A guide</h1>\n<p data-pex-framing="">What the subject does.</p>');
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      await run.send('author-1', 'fixture-provider', async (directory) => {
+        await standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': index })(directory);
+        // One byte past the 32 MiB limit, sparse: sorted before index.html, so it meets the whole limit and still passes it.
+        writeFileSync(join(directory, 'out', 'big.html'), '');
+        truncateSync(join(directory, 'out', 'big.html'), 33554433);
+      });
+      expect(await run.intake('author-1')).toEqual({ kept: ['index.html'], withheld: 1 });
+      return { authored: { attempt: 'author-1', origin: 'author-session' as const } };
+    };
+    const withRecipe = args(out).map((arg, at, all) => (all[at - 1] === '--recipe' ? writePublishingRecipe(scratch) : arg));
+    const result = await runExplain(withRecipe, declaredDependencies(sessions));
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['redactions']).toEqual([
+      { attempt: 'author-1', file: 'big.html', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'past-the-byte-limit' },
+    ]);
+    const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
+    const failures = candidate['trustFailures'] as { class: string; foundBy: string; subject: string; detail: string }[];
+    expect(failures.filter((failure) => failure.class === 'redaction')).toEqual([{
+      class: 'redaction',
+      foundBy: 'check:screening',
+      subject: 'big.html',
+      detail: 'it was withheld by screening and is not among the files publication received: it would take the result past its limit on bytes, so it was neither read nor screened, and was withheld as unclassifiable; its digest is Unknown, since no byte of it was read',
+    }]);
+    expect(readFileSync(join(out, 'site/index.html'), 'utf8')).toContain('<li><code>big.html</code></li>');
+  });
+});
+
+describe('PEX-REQ-002: a page that loads a stylesheet screening withheld is told so by the offline check (x0j4.16)', () => {
+  it('names the withheld stylesheet as withheld in the failed offline check, where the page loads it', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const index = page('A guide', '<h1 data-pex-framing="">A guide</h1>\n<p data-pex-framing="">What the subject does.</p>', '<link rel="stylesheet" href="style.css">\n');
+    const stylesheet = `/* ${PLANTED_ASSIGNMENT} */\nbody { color: #1b1b1b; }\n`;
+    const standIn = writeStandIn(scratch, { 'index.html': index, 'style.css': stylesheet });
+    const withRecipe = args(out).map((arg, at, all) => (all[at - 1] === '--recipe' ? writePublishingRecipe(scratch) : arg));
+    expect((await runExplain([...withRecipe, '--stand-in', standIn], declaredDependencies())).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
+    const checks = record['checks'] as { check: string; subject: string; result: string; detail: string }[];
+    expect(checks.filter((check) => check.check === 'offline' && check.result === 'failed').map(({ check, subject, result, detail }) => ({ check, subject, result, detail }))).toEqual([{
+      check: 'offline',
+      subject: 'pages/index.html',
+      result: 'failed',
+      detail: 'the page loads pages/style.css (withheld by secret screening before publication), which the site does not hold',
+    }]);
+    const failures = candidate['trustFailures'] as { class: string; foundBy: string; subject: string; detail: string }[];
+    expect(failures.filter((failure) => failure.class === 'offline-or-keyboard')).toEqual([{
+      class: 'offline-or-keyboard',
+      foundBy: 'check:offline',
+      subject: 'pages/index.html',
+      detail: 'the page loads pages/style.css (withheld by secret screening before publication), which the site does not hold',
+    }]);
+    expect(existsSync(join(out, 'site/pages/style.css'))).toBe(false);
     expect(sweep(out)).toEqual([]);
   });
 });
