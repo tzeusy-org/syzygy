@@ -18,7 +18,7 @@
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
 import type { ConstructList } from './constructs.js';
-import { attributeOf, elementsOf, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
+import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import type { RefusalClass, TrustFailureClass } from './vocabulary.js';
 
 export interface AuthoredFile {
@@ -452,24 +452,44 @@ export function publish(input: PublicationInput): Publication {
   files[EVIDENCE_PAGE] = evidencePage(input.commit, references);
   files[SHELL_STYLESHEET] = SHELL_CSS;
 
-  // The checks that read the published site as a whole.
+  const site = checkSite(files, route, list);
+  checks.push(...site.checks);
+  trustFailures.push(...site.trustFailures);
+
+  return {
+    candidate,
+    files,
+    authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
+    refused,
+    evidenceReferences: references,
+    route,
+    checks,
+    trustFailures,
+  };
+}
+
+/** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);
+ * every local resource a page loads is a file of the site (offline); every stop of the route exists where the contents' link
+ * points (keyboard). Each failure of the last two is a trust failure of the candidate. */
+export function checkSite(
+  files: Readonly<Record<string, string>>,
+  route: readonly RouteStop[],
+  list: ConstructList | undefined,
+): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
+  const checks: CheckResult[] = [];
+  const trustFailures: TrustFailure[] = [];
+  const onList = (subject: string, findings: readonly Finding[]): CheckResult => (findings.length === 0
+    ? { check: 'shell-constructs', subject, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
+    : { check: 'shell-constructs', subject, result: 'failed', detail: findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
   const read = new Map<string, MarkupDocument>();
   for (const [path, text] of Object.entries(files).sort(([left], [right]) => (left < right ? -1 : 1))) {
-    if (!path.endsWith('.html')) continue;
-    const bytes = encodeUtf8(text);
-    const judgment = list === undefined ? undefined : judgePage(bytes, list, 'shell');
-    if (judgment !== undefined) {
-      if (judgment.document !== undefined) read.set(path, judgment.document);
-      checks.push(judgment.findings.length === 0
-        ? { check: 'shell-constructs', subject: path, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
-        : { check: 'shell-constructs', subject: path, result: 'failed', detail: judgment.findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
+    if (path.endsWith('.html')) {
+      const document = readMarkup(text);
+      if (!('fault' in document)) read.set(path, document);
+      if (list !== undefined) checks.push(onList(path, judgePage(encodeUtf8(text), list, 'shell').findings));
+    } else if (path.endsWith('.css') && list !== undefined) {
+      checks.push(onList(path, judgeStylesheet(encodeUtf8(text), list, 'shell')));
     }
-  }
-  if (list !== undefined) {
-    const shellSheet = judgeStylesheet(encodeUtf8(SHELL_CSS), list, 'shell');
-    checks.push(shellSheet.length === 0
-      ? { check: 'shell-constructs', subject: SHELL_STYLESHEET, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
-      : { check: 'shell-constructs', subject: SHELL_STYLESHEET, result: 'failed', detail: shellSheet.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
   }
   for (const [path, document] of read) {
     const missing = linkedStylesheets(path, document).filter((sheet) => files[sheet] === undefined);
@@ -489,17 +509,7 @@ export function publish(input: PublicationInput): Publication {
     checks.push(result);
     if (!found) trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: stop.href, detail: result.detail });
   }
-
-  return {
-    candidate,
-    files,
-    authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
-    refused,
-    evidenceReferences: references,
-    route,
-    checks,
-    trustFailures,
-  };
+  return { checks, trustFailures };
 }
 
 /** UTF-8 bytes of a string, by code point, so the core needs no encoder global. */

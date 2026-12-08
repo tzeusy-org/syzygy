@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
 import { elementsOf, readMarkup } from './markup.js';
-import { publish, type AuthoredFile } from './publication.js';
+import { checkSite, publish, type AuthoredFile } from './publication.js';
 
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
 const list = readConstructList(shipped) as ConstructList;
@@ -200,7 +200,8 @@ describe('publication', () => {
 
   it('keeps every file it publishes on the recipe\'s list, the shell\'s included', () => {
     expect(result.checks.filter((check) => check.check === 'shell-constructs').map((check) => [check.subject, check.result])).toEqual([
-      ['evidence.html', 'passed'], ['index.html', 'passed'], ['pages/a.html', 'passed'], ['pages/bad.html', 'passed'], ['shell.css', 'passed'],
+      ['evidence.html', 'passed'], ['index.html', 'passed'], ['pages/a.html', 'passed'], ['pages/bad.html', 'passed'], ['pages/style.css', 'passed'],
+      ['shell.css', 'passed'],
     ]);
   });
 
@@ -237,5 +238,31 @@ describe('publication', () => {
     expect(publish({ commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
     expect(publish({ commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
     expect(publish({ commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+  });
+});
+
+describe('the site-wide checks', () => {
+  const shell = (body: string): string => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="stylesheet" href="shell.css">\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
+
+  it('records a stop whose target the site lacks as a failed keyboard check and a trust failure', () => {
+    const site = checkSite(
+      { 'index.html': shell('<p><a href="pages/a.html#pex-text-1">x</a></p>'), 'shell.css': 'a { color: #000; }\n', 'pages/a.html': shell('<p id="other">x</p>').replace('href="shell.css"', 'href="../shell.css"') },
+      [{ kind: 'text-equivalent', href: 'pages/a.html#pex-text-1', label: 'x' }, { kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'y' }],
+      list,
+    );
+    expect(site.checks.filter((check) => check.check === 'keyboard').map((check) => [check.subject, check.result])).toEqual([
+      ['pages/a.html#pex-text-1', 'failed'], ['evidence.html#pex-ref-1', 'failed'],
+    ]);
+    expect(site.trustFailures).toEqual([
+      { class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: 'pages/a.html#pex-text-1', detail: 'the stop\'s target does not exist in the site' },
+      { class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: 'evidence.html#pex-ref-1', detail: 'the stop\'s target does not exist in the site' },
+    ]);
+  });
+
+  it('still checks loads and stops when the recipe states no list, and judges no file against a list it lacks', () => {
+    const site = checkSite({ 'index.html': shell('<p>x</p>').replace('shell.css', 'gone.css') }, [], undefined);
+    expect(site.checks).toEqual([
+      { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads gone.css, which the site does not hold' },
+    ]);
   });
 });
