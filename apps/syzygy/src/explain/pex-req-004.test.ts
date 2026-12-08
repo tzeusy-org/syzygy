@@ -1,0 +1,92 @@
+// PEX-REQ-004 — an author session's unscreened read is disclosed wherever it occurs. Three runs, as the requirement's case names
+// them: one configured with that access that publishes its site, one so configured that stops before any page is rendered, and
+// one configured without it. The configured runs use a stand-in author only: the access is a field of the stand-in's recorded
+// configuration, and no input of the command gives a session started on a provider the clone (task 1.4).
+//
+// Observable: the run record's configuration and statement; each page's route to the disclosure page and its machine-readable
+// form (the disclosure `<meta>` element). The denominator is every page under `site/`.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { tempDir } from '@syzygy/test-kit';
+import { filesUnder, listing, makeRepository, readJson, runExplain, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
+import { declaredDependencies } from './sessions.testkit.js';
+
+const READ_STATEMENT = 'An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: fixture-provider.';
+const NONE_STATEMENT = 'No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it.';
+
+function fixture(configuration: string | undefined) {
+  const scratch = tempDir('pex-004-');
+  const subject = join(scratch, 'subject');
+  makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+  const declaration = writeDeclaration(scratch, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation"]}]}\n');
+  const recipe = writeRecipe(scratch);
+  const standIn = join(scratch, 'stand-in');
+  mkdirSync(standIn);
+  if (configuration !== undefined) writeFileSync(join(standIn, 'configuration.json'), configuration);
+  const out = join(scratch, 'out');
+  const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declaration, '--budget', '1000', '--recipe', recipe, '--stand-in', standIn];
+  return { scratch, out, args };
+}
+
+/** The statement a page carries in its machine-readable form, and whether it routes to the disclosure page. */
+function pageDisclosure(html: string): { readonly meta: string | undefined; readonly routes: boolean } {
+  const meta = /<meta name="polaris-explanation-disclosure" content="([^"]*)">/u.exec(html)?.[1];
+  return { meta, routes: html.includes('<a href="disclosure.html">') };
+}
+
+describe('PEX-REQ-004: a run configured with the unscreened read discloses it in the record and on every page', () => {
+  it('states the read and the provider in the record, in every page\'s machine form, and on the page every page links to', async () => {
+    const { out, args } = fixture('{"authorReadsUnscreenedClone": true}\n');
+    expect((await runExplain(args, declaredDependencies())).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['configuration'] as Record<string, unknown>)['authorReadsUnscreenedClone']).toBe(true);
+    expect(record['disclosure']).toEqual({ unscreenedCloneRead: true, providers: ['fixture-provider'], statement: READ_STATEMENT });
+    const pages = filesUnder(join(out, 'site'));
+    expect(pages).toEqual(['disclosure.html', 'source.html']);
+    for (const page of pages) {
+      expect(pageDisclosure(readFileSync(join(out, 'site', page), 'utf8')), page).toEqual({ meta: READ_STATEMENT, routes: true });
+    }
+    expect(readFileSync(join(out, 'site/disclosure.html'), 'utf8')).toContain(`<p data-pex="disclosure">${READ_STATEMENT}</p>`);
+    expect(readJson(join(out, 'manifest.json'))['disclosure']).toEqual({ unscreenedCloneRead: true, providers: ['fixture-provider'], statement: READ_STATEMENT });
+  });
+});
+
+describe('PEX-REQ-004: a run that publishes nothing still discloses', () => {
+  it('holds the statement and the provider in the record of a configured run that ends before any page is rendered', async () => {
+    const { out, args } = fixture('{"authorReadsUnscreenedClone": true}\n');
+    const sessions = async () => {
+      throw new Error('the stand-in session step fails before any page is rendered');
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(1);
+    expect(existsSync(join(out, 'site'))).toBe(false);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['state']).toBe('incomplete');
+    expect(record['disclosure']).toEqual({ unscreenedCloneRead: true, providers: ['fixture-provider'], statement: READ_STATEMENT });
+  });
+});
+
+describe('PEX-REQ-004: a run that gives no session the access records that it gave none', () => {
+  it.each([
+    ['with no stand-in configuration', undefined],
+    ['with a stand-in configured without the access', '{"authorReadsUnscreenedClone": false}\n'],
+  ])('%s', async (_case, configuration) => {
+    const { out, args } = fixture(configuration);
+    expect((await runExplain(args, declaredDependencies())).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['configuration'] as Record<string, unknown>)['authorReadsUnscreenedClone']).toBe(false);
+    expect(record['disclosure']).toEqual({ unscreenedCloneRead: false, providers: ['fixture-provider'], statement: NONE_STATEMENT });
+    for (const page of filesUnder(join(out, 'site'))) {
+      expect(pageDisclosure(readFileSync(join(out, 'site', page), 'utf8')), page).toEqual({ meta: NONE_STATEMENT, routes: true });
+    }
+  });
+
+  it('refuses to start, creating nothing, when the stand-in configuration says nothing either way', async () => {
+    const { scratch, args } = fixture('{"authorReadsUnscreenedClone": "perhaps"}\n');
+    const before = listing(scratch);
+    const result = await runExplain(args, declaredDependencies());
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('must hold exactly {"authorReadsUnscreenedClone": true|false}');
+    expect(listing(scratch)).toEqual(before);
+  });
+});

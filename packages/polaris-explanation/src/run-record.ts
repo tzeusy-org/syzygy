@@ -10,8 +10,10 @@
 // make them (milestones 1 and 3 of `tasks.md`).
 import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
+import { discloseRawRead, type Disclosure } from './disclosure.js';
+import type { SendRecord, Withdrawal } from './egress.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
-import { unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
+import { isUnknown, unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
 
 export const RUN_RECORD_FORMAT = 'polaris-explanation/run-record/1';
 
@@ -22,6 +24,20 @@ export interface RunConfiguration {
   readonly budget: { readonly limit: number; readonly measure: string };
   readonly recipe: string;
   readonly standIn: string | null;
+  /** Whether an author session is given the unscreened clone: only a stand-in author can be so configured (PEX-REQ-004). */
+  readonly authorReadsUnscreenedClone: boolean;
+}
+
+/** A span or a whole file withheld from what a session handed back or the run built to hand over (PEX-REQ-002). */
+export interface GeneratedRedaction {
+  readonly attempt: string;
+  /** The file's path under the attempt's directory, itself redacted where the policy matches it. */
+  readonly file: string;
+  readonly class: 'redacted-span' | 'excluded-artifact' | 'unclassifiable-excluded';
+  /** For a span, where it stood; absent for a whole file. */
+  readonly line?: number;
+  readonly column?: number;
+  readonly sha256: string;
 }
 
 /** A candidate the run published (PEX-REQ-010, 011): its identity, where its authored files came from, what publication refused,
@@ -57,8 +73,15 @@ export interface RunRecord {
   readonly declaration: Declaration | Unknown;
   readonly recipe: { readonly identity: string | Unknown };
   readonly screeningPolicy: { readonly identity: string | Unknown };
+  /** The policy that classifies content into the seven classes (PEX-REQ-003). */
+  readonly classificationPolicy: { readonly identity: string | Unknown };
+  readonly disclosure: Disclosure;
   readonly admitted: readonly AdmittedFile[] | Unknown;
   readonly excluded: readonly ExcludedFile[] | Unknown;
+  /** Every send the run built, sent or refused, before any process it starts; never its content (PEX-REQ-003). */
+  readonly sends: readonly SendRecord[];
+  readonly withdrawals: readonly Withdrawal[];
+  readonly redactions: readonly GeneratedRedaction[];
   readonly attempts: readonly never[];
   readonly candidates: readonly CandidateRecord[];
   readonly checks: readonly RecordedCheck[];
@@ -87,8 +110,13 @@ export function openRunRecord(input: {
     declaration: unknownBecause(NOT_REACHED),
     recipe: { identity: unknownBecause(NOT_REACHED) },
     screeningPolicy: { identity: unknownBecause(NOT_REACHED) },
+    classificationPolicy: { identity: unknownBecause(NOT_REACHED) },
+    disclosure: discloseRawRead(input.configuration.authorReadsUnscreenedClone, unknownBecause(NOT_REACHED)),
     admitted: unknownBecause(NOT_REACHED),
     excluded: unknownBecause(NOT_REACHED),
+    sends: [],
+    withdrawals: [],
+    redactions: [],
     attempts: [],
     candidates: [],
     checks: [],
@@ -113,6 +141,10 @@ export function closeUnreached(record: RunRecord, why: string): RunRecord {
     declaration: close(record.declaration),
     recipe: { identity: close(record.recipe.identity) },
     screeningPolicy: { identity: close(record.screeningPolicy.identity) },
+    classificationPolicy: { identity: close(record.classificationPolicy.identity) },
+    disclosure: isUnknown(record.disclosure.providers) && record.disclosure.providers.unknown === NOT_REACHED
+      ? discloseRawRead(record.disclosure.unscreenedCloneRead, unknownBecause(reason))
+      : record.disclosure,
     admitted: close(record.admitted),
     excluded: close(record.excluded),
   };
@@ -129,8 +161,13 @@ export function serializeRunRecord(record: RunRecord): string {
     declaration: record.declaration,
     recipe: record.recipe,
     screeningPolicy: record.screeningPolicy,
+    classificationPolicy: record.classificationPolicy,
+    disclosure: record.disclosure,
     admitted: record.admitted,
     excluded: record.excluded,
+    sends: record.sends,
+    withdrawals: record.withdrawals,
+    redactions: record.redactions,
     attempts: record.attempts,
     candidates: record.candidates,
     checks: record.checks,

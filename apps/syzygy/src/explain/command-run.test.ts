@@ -1,17 +1,20 @@
 // The command as a whole, run against a fixture clone: what the production dependencies answer, a start whose output directory
 // cannot be created, and where git's own messages go. Integration tier: each test spawns git.
+import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { productionDependencies } from './command.js';
 import {
   dependencies, listing, readJson, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
 
+const POLICY_FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json', import.meta.url));
 const deps = dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted));
 
 describe('a run on the production dependencies', () => {
-  it('stops blocked, with its admitted set Unknown', async () => {
+  it('screens with the declared policy file: its digest recorded, each file of the commit admitted with its class or withheld', async () => {
     const { scratch, subject } = scratchWithSubject();
     const out = join(scratch, 'production-run');
     const result = await runExplain(
@@ -20,8 +23,18 @@ describe('a run on the production dependencies', () => {
     );
     expect(result.status).toBe(0);
     const record = readJson(join(out, 'run-record.json'));
-    expect((record['stop'] as Record<string, unknown>)['reason']).toBe('evidence or access blocked');
-    expect(Object.keys(record['admitted'] as object)).toEqual(['unknown']);
+    const digest = createHash('sha256').update(readFileSync(POLICY_FILE)).digest('hex');
+    expect(record['screeningPolicy']).toEqual({ identity: digest });
+    expect(record['classificationPolicy']).toEqual({ identity: digest });
+    const decided = {
+      admitted: (record['admitted'] as Array<Record<string, string>>).map(({ path, class: kind }) => `${path} ${kind}`),
+      excluded: (record['excluded'] as Array<Record<string, string>>).map(({ path, class: kind }) => `${path} ${kind}`),
+    };
+    // The planted file matches no detector, but no classification rule places a `.env` file, so it is withheld fail-closed.
+    expect(decided).toEqual({
+      admitted: ['README.md project-documentation', 'src/main.py code-content'],
+      excluded: ['secrets/planted.env unclassifiable-excluded'],
+    });
   });
 });
 

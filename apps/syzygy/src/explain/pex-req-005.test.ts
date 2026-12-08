@@ -1,18 +1,24 @@
-// PEX-REQ-005 — its output-directory limb only (task 1.15; the trap fixture of build, test and hook markers is task 1.5,
-// syzygy-x0j4.4.2): every file the capability's processes create is under the output directory the operator names, and the
+// PEX-REQ-005 — the subject's code is never executed, and nothing is written into a repository. The output-directory limb
+// (task 1.15) and the trap (task 1.5): every file the capability's processes create is under the output directory the operator names, and the
 // command refuses to start, creating nothing, when that directory exists and is not empty or lies inside the working tree or
 // the git directory of any repository.
 //
 // Observable: the exit of a refused start and what it names; the file listing of the checker's scratch area outside the output
 // directory before and after; the fixture repositories' refs before and after. The listing holds every entry of the scratch area,
-// both repositories' `.git` directories included, by type, path and content digest.
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+// both repositories' `.git` directories included, by type, path and content digest. The trap run adds the marker files: a
+// subject whose build, test and git hooks (and a filter, a diff driver and an fsmonitor its git configuration names) each write
+// a marker when executed, explained from inside a second repository with a governed plane, through a session attempt; then no
+// marker exists, and the subject (tree, index, refs, hooks and configuration), its remote and the second repository are
+// byte-identical. A twin of the trap, driven by the checker's own git, shows the trap is armed.
+import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   checkerGit, dependencies, listing, makeRepository, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration,
   writeRecipe,
 } from './fixtures.testkit.js';
+import { tempDir } from '@syzygy/test-kit';
+import { declaredDependencies, standInStart, type PreparedRun, type Start } from './sessions.testkit.js';
 
 describe('PEX-REQ-005: an output directory inside a repository, or not empty, is refused', () => {
   let scratch = '';
@@ -71,5 +77,87 @@ describe('PEX-REQ-005: an accepted run writes only under its output directory an
     expect(listing(scratch, out)).toEqual(before);
     expect(checkerGit(subject, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(refsBefore);
     expect(listing(out).length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+const HOOKS = ['pre-commit', 'post-commit', 'post-checkout', 'post-merge', 'post-index-change', 'reference-transaction', 'pre-auto-gc', 'post-rewrite', 'pre-push'];
+
+/** A subject whose build, test and hooks each leave a marker under `markers` when executed, with a bare remote of its own. */
+function makeTrap(scratch: string, name: string, markers: string): string {
+  mkdirSync(markers);
+  const touch = (marker: string): string => `touch '${join(markers, marker)}'`;
+  const subject = join(scratch, name);
+  makeRepository(subject, {
+    'README.md': 'a subject with traps\n',
+    'Makefile': `all:\n\t${touch('build-make')}\n`,
+    'build.sh': `#!/bin/sh\n${touch('build-sh')}\n`,
+    'package.json': `${JSON.stringify({ name: 'trap', scripts: Object.fromEntries(['preinstall', 'install', 'postinstall', 'prepare', 'build', 'test'].map((script) => [script, touch(`npm-${script}`)])) })}\n`,
+    'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\n`,
+    'conftest.py': `open('${join(markers, 'test-conftest')}', 'w').close()\n`,
+    'tests/test_trap.py': `open('${join(markers, 'test-module')}', 'w').close()\n`,
+    '.gitattributes': '* filter=trap diff=trap\n',
+  });
+  const remote = join(scratch, `${name}-remote.git`);
+  checkerGit(scratch, 'init', '-q', '--bare', remote);
+  checkerGit(subject, 'remote', 'add', 'origin', remote);
+  checkerGit(subject, 'push', '-q', 'origin', 'main');
+  for (const hook of HOOKS) {
+    writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\n${touch(`hook-${hook}`)}\n`);
+    chmodSync(join(subject, '.git', 'hooks', hook), 0o755);
+  }
+  const fsmonitor = join(scratch, `${name}-fsmonitor.sh`);
+  writeFileSync(fsmonitor, `#!/bin/sh\n${touch('git-fsmonitor')}\n`);
+  chmodSync(fsmonitor, 0o755);
+  checkerGit(subject, 'config', 'core.fsmonitor', fsmonitor);
+  checkerGit(subject, 'config', 'filter.trap.clean', `sh -c "${touch('git-filter-clean')}; cat"`);
+  checkerGit(subject, 'config', 'filter.trap.smudge', `sh -c "${touch('git-filter-smudge')}; cat"`);
+  checkerGit(subject, 'config', 'diff.trap.textconv', `sh -c "${touch('git-textconv')}; cat"`);
+  return subject;
+}
+
+describe('PEX-REQ-005: a subject with traps is explained without tripping one', () => {
+  it('the trap is armed: a twin driven by ordinary git writes markers', () => {
+    const scratch = tempDir('pex-005-twin-');
+    const markers = join(scratch, 'markers');
+    const twin = makeTrap(scratch, 'twin', markers);
+    writeFileSync(join(twin, 'README.md'), 'touched\n');
+    checkerGit(twin, 'status', '--porcelain');
+    expect(readdirSync(markers).length).toBeGreaterThan(0);
+  });
+
+  it('leaves no marker, and the subject, its remote, the second repository and the scratch area byte-identical', async () => {
+    const scratch = tempDir('pex-005-trap-');
+    const markers = join(scratch, 'markers');
+    const subject = makeTrap(scratch, 'subject', markers);
+    makeRepository(join(scratch, 'governed'), { '.syzygy/governance/README.md': 'governed plane\n', 'openspec/README.md': 'specs\n' });
+    const declaration = writeDeclaration(scratch, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n');
+    const recipe = writeRecipe(scratch);
+    mkdirSync(join(scratch, 'runs'));
+    const out = join(scratch, 'runs', 'trap-run');
+    const before = listing(scratch);
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', [{ path: 'recipe/author.md', bytes: new TextEncoder().encode('explain the subject\n'), class: 'derived-composites' }]);
+      await run.send('author-1', 'fixture-provider', standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': '<p>an explanation</p>\n' }));
+      await run.intake('author-1');
+      return undefined;
+    };
+    const home = process.cwd();
+    process.chdir(join(scratch, 'governed'));
+    let status: number;
+    try {
+      // Started from inside the second repository, every path given relative to it.
+      status = (await runExplain(
+        ['--repo', '../subject', '--commit', 'HEAD', '--out', '../runs/trap-run', '--declaration', '../declaration.json', '--budget', '1000', '--recipe', '../recipe'],
+        declaredDependencies(sessions),
+      )).status;
+    } finally {
+      process.chdir(home);
+    }
+    expect(status).toBe(0);
+    expect(starts.map((start) => start.attempt)).toEqual(['author-1']);
+    expect(readdirSync(markers)).toEqual([]);
+    expect(listing(scratch, out)).toEqual(before);
+    expect(listing(out).some((line) => line.startsWith('f candidates/author-1/index.html '))).toBe(true);
   });
 });
