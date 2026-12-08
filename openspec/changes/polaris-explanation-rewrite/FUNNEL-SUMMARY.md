@@ -41,7 +41,7 @@ tag `polaris-explanation-v0.2.0`; the row names the commit.
 |---|---|---|
 | 0 Baseline | All five pillars are present and all constrain the request | Table below |
 | 1 Motif | Concrete: one newcomer, one repository, one pinned commit; success is observable in the published site and the run record | `proposal.md`; the specification's `## Purpose` and `## Scope` |
-| 2 Doctrine | Aligned. The one owner question (Q-1) is open and does not arise in this version: no session is given the unscreened clone | Table below |
+| 2 Doctrine | Aligned. The one owner question (Q-1) is answered and is not used in this version: no session is given the unscreened clone | Table below |
 | 3 Topology | Lives in a new package `packages/polaris-explanation` and an `explain` command on `apps/syzygy`, reached through a dispatcher; talks to `packages/support` only; changes no contract | `design.md`, "Where it lives" and "The command"; topology page 03 |
 | 4 Design | Sketched: the command's inputs; the recipe; the sessions and how they are launched and limited; the run's state machine with five stop reasons; storage and its VIS-6 reading; the RFC 0007 boundary; design profile version 1 | `design.md`; `docs/polaris-explanation/DESIGN-PROFILE.md` |
 | 5 Specification | 24 requirements and 39 scenarios under the ceiling of 24 and 40; 34 scope obligations, 31 covered and 3 out of scope, none unresolved; 14 contract clauses mapped in 51 rows, 45 covered and 6 not applicable | `specs/polaris-explanation/spec.md`; `CAPABILITY-COVERAGE.md`; `CONTRACT-COVERAGE.md` |
@@ -199,7 +199,7 @@ project practice where craft-and-care is silent.
 
 | # | Question | Whose | Blocks a builder |
 |---|---|---|---|
-| Q-1 | Whether the D11 exception covers this capability's author session | The owner (secrets class) | No. This version gives no session the unscreened clone, for any subject, so the question does not arise for a builder. It would be reopened by a specification change that configures such a read |
+| Q-1 | Whether the D11 exception covers this capability's author session | The owner (secrets class); answered yes on 2026-12-08 (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`) | No. This version gives no session the unscreened clone. A specification change that configures such a read is now an agent's to adopt |
 
 Settled in this version, by agents: Q-2 (storage), Q-3 (RFC 0007), and
 where declared intent is read (NG-12). Still Unknown, each with what would

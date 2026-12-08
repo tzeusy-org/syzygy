@@ -359,13 +359,17 @@ relationships that need one.
 ## Open, and whose it is
 
 Nothing in this table blocks a builder. The one owner question, Q-1,
-does not arise in this version: no session is given the unscreened
-clone, whatever the subject. Whether one ever may be is the owner's,
-under SEC-5 and D11.
+is answered: an author session may read unscreened source
+(`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). This version does
+not use the answer: no session is given the unscreened clone. Giving
+the author the clone is now an agent's choice, a specification change
+decided on what the first real run shows the admitted set costs an
+explanation; the disclosure of PEX-REQ-004 and the screening of what is
+published stay.
 
 | Question | Whose |
 |---|---|
-| Q-1: whether the D11 exception covers this capability's author session | The owner (secrets class); open, and nothing here presupposes an answer |
+| Q-1: whether the D11 exception covers this capability's author session | The owner (secrets class); answered yes on 2026-12-08 |
 | Which model is a good enough coach at what cost | Agents; settled by a calibration set |
 | Whether guided steps beat a static figure for a given mechanism | Agents; one information-matched ablation when a decision needs it |
 | Where the governed-project (three-state) account reads its declared intent | Agents; settled for 0.2.0: the admitted set only (PEX-REQ-033, NG-12) |

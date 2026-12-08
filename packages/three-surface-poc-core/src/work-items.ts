@@ -177,9 +177,15 @@ export function observeWorkItems(input: ObserveWorkItemsInput): WorkItemsResult 
     return { kind: 'unknown', reason: `configured bead-prefix is not a valid identifier: ${input.beadPrefix}` };
   }
   const runQuery = input.runQuery ?? defaultRunQuery;
+  // The witness row's NULLs make the union's instant columns text, and a
+  // DATETIME read as text carries no zone: '2026-07-23 05:21:44', which
+  // recordedInstant refuses (syzygy-oj20.12: 0 of 11,354 Butlers items had a
+  // covered instant). So the query spells each instant as the tracker client
+  // renders the same column read directly: UTC, whole seconds, Z.
+  const instant = (column: string): string => `DATE_FORMAT(${column}, '%Y-%m-%dT%H:%i:%sZ') AS ${column}`;
   const sql =
     `SELECT dolt_hashof('HEAD') AS revision, id, status, issue_type, priority, ` +
-    `created_at, updated_at, closed_at, title FROM issues AS OF 'HEAD' WHERE id LIKE '${input.beadPrefix}-%' ` +
+    `${instant('created_at')}, ${instant('updated_at')}, ${instant('closed_at')}, title FROM issues AS OF 'HEAD' WHERE id LIKE '${input.beadPrefix}-%' ` +
     `UNION ALL SELECT dolt_hashof('HEAD'), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL ORDER BY id`;
 
   let stdout: string;

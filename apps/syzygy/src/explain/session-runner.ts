@@ -9,8 +9,11 @@
 //
 // Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
-// fixed switches, the options below, and the prompt on standard input. At the step's wall-clock limit the command ends the whole
-// process group, and the attempt ends only once the process is seen to have exited. Its standard error is drained and dropped.
+// fixed switches, the options below, and the prompt on standard input. At the step's wall-clock limit the command signals the
+// process's group (SIGTERM, then SIGKILL after a grace). The step ends once the process is seen to exit, or a bound after the
+// SIGKILL if it never is (its exit then Unknown); its pipes are read for a short bound after that and then destroyed, so a
+// process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
+// command: it is out of the group the command signals. Standard error is drained and dropped.
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
 import * as path from 'node:path';
@@ -35,6 +38,7 @@ import {
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
 import type { FileToBuild } from './egress.js';
+import { OUT_LIMIT_REASON, measureOut } from './publish-step.js';
 
 /** What a launcher is asked to run: one attempt, in its built working directory. */
 export interface LaunchRequest {
@@ -97,8 +101,17 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     await run.workingDirectory(AUTHOR_ATTEMPT, files);
     const limits = settings.sessions.author;
     let launched: Launched | undefined;
+    let unread: string | undefined;
     const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {
       launched = await launcher.launch({ attempt: AUTHOR_ATTEMPT, role: 'author', directory, limits, now: run.now });
+      // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
+      if (launched.report.end === 'completed') {
+        try {
+          if ((await measureOut(path.join(directory, 'out'))).over) unread = OUT_LIMIT_REASON;
+        } catch (cause) {
+          unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
+        }
+      }
     });
     if ('blocked' in sent) return answer({ blocked: sent.blocked });
     if ('refused' in sent) {
@@ -118,13 +131,13 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
       started: ended.started,
       ended: ended.ended,
       exit: ended.exit,
-      report: ended.report,
+      report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
     });
     await run.recordAttempt(entry);
     if (!entry.resultTaken) {
       await run.discard(AUTHOR_ATTEMPT);
       if (entry.end === 'provider-refused') return answer({ blocked: `the provider ${provider} refused the author attempt` });
-      return answer({ noCandidate: `the author attempt ended ${entry.end}, so its result is no candidate` });
+      return answer({ noCandidate: `the author attempt ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is no candidate` });
     }
     const intake = await run.intake(AUTHOR_ATTEMPT);
     return answer({ kept: intake.kept, attempt: AUTHOR_ATTEMPT });
@@ -247,6 +260,10 @@ export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
 /** The most of standard output read: a result past it is not the tool's result. */
 const STDOUT_LIMIT = 8 * 1024 * 1024;
 
+/** How long the pipes are still read once the process has exited (or was not seen to exit after SIGKILL): output a process that
+ * left the group still holds open is not waited for past it. */
+export const PIPE_DRAIN_MILLISECONDS = 1_000;
+
 function sessionEnvironment(tool: AgentTool): Record<string, string> {
   const environment: Record<string, string> = {};
   for (const name of SESSION_ENVIRONMENT) {
@@ -322,7 +339,8 @@ interface ProcessRun {
   readonly startFault?: string;
 }
 
-/** Runs one attempt's process to its observed exit, ending its process group at the wall-clock limit. */
+/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit. The step is bounded
+ * by the wall clock, the grace and two drain bounds, whatever else holds the process's pipes. */
 function runProcess(tool: AgentTool, options: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
   return new Promise((resolve) => {
     const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
@@ -331,7 +349,8 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
     let overflow = false;
     let stoppedByWallClock = false;
     let startFault: string | undefined;
-    let kill: NodeJS.Timeout | undefined;
+    let exit: ProcessExit | undefined;
+    const timers: NodeJS.Timeout[] = [];
     const signalGroup = (signal: NodeJS.Signals): void => {
       try {
         if (child.pid !== undefined) process.kill(-child.pid, signal);
@@ -339,11 +358,6 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
         // The group has already gone.
       }
     };
-    const limit = setTimeout(() => {
-      stoppedByWallClock = true;
-      signalGroup('SIGTERM');
-      kill = setTimeout(() => signalGroup('SIGKILL'), tool.graceMilliseconds);
-    }, request.limits.wallClockSeconds * 1000);
     child.stdout.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > STDOUT_LIMIT) overflow = true;
@@ -354,28 +368,50 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
     child.stdin.on('error', () => undefined);
     child.stdin.end(tool.prompt);
     let done = false;
-    const settle = (run: ProcessRun): void => {
+    const settle = (): void => {
       if (done) return;
       done = true;
-      clearTimeout(limit);
-      if (kill !== undefined) clearTimeout(kill);
-      resolve(run);
-    };
-    child.on('error', (cause: NodeJS.ErrnoException) => {
-      startFault = `the session tool ${tool.command} could not be started (${cause.code ?? 'unknown-error'})`;
-      // A process that never started has no exit to wait for.
-      if (child.pid === undefined) settle({ exit: unknownBecause(startFault), stdout: undefined, overflow: false, stoppedByWallClock: false, startFault });
-    });
-    child.on('close', (code, signal) => {
-      // Anything the tool started in its process group ends with it.
-      signalGroup('SIGKILL');
-      settle({
-        exit: startFault !== undefined && code === null && signal === null ? unknownBecause(startFault) : { code, signal },
+      for (const timer of timers) clearTimeout(timer);
+      // Whatever still holds a pipe open (a process that left the group) is not read further.
+      child.stdout.destroy();
+      child.stderr.destroy();
+      resolve({
+        exit: exit ?? unknownBecause(startFault ?? `the process was not seen to exit within ${PIPE_DRAIN_MILLISECONDS} ms of SIGKILL`),
         stdout: chunks.length === 0 ? undefined : Buffer.concat(chunks).toString('utf8'),
         overflow,
         stoppedByWallClock,
         ...(startFault === undefined ? {} : { startFault }),
       });
+    };
+    // Once the process has exited, its pipes are read until they close or the drain bound passes, whichever is first.
+    let draining = false;
+    const drain = (): void => {
+      if (draining) return;
+      draining = true;
+      timers.push(setTimeout(settle, PIPE_DRAIN_MILLISECONDS));
+    };
+    timers.push(setTimeout(() => {
+      stoppedByWallClock = true;
+      signalGroup('SIGTERM');
+      timers.push(setTimeout(() => {
+        signalGroup('SIGKILL');
+        // A process not seen to exit even after SIGKILL does not hold the step: its exit is Unknown.
+        timers.push(setTimeout(drain, PIPE_DRAIN_MILLISECONDS));
+      }, tool.graceMilliseconds));
+    }, request.limits.wallClockSeconds * 1000));
+    child.on('error', (cause: NodeJS.ErrnoException) => {
+      startFault = `the session tool ${tool.command} could not be started (${cause.code ?? 'unknown-error'})`;
+      // A process that never started has no exit to wait for.
+      if (child.pid === undefined) settle();
+    });
+    child.on('exit', (code, signal) => {
+      exit = startFault !== undefined && code === null && signal === null ? unknownBecause(startFault) : { code, signal };
+      // Anything the tool started that is still in its process group ends with it.
+      signalGroup('SIGKILL');
+      drain();
+    });
+    child.on('close', () => {
+      if (exit !== undefined || startFault !== undefined) settle();
     });
   });
 }

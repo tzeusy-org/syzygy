@@ -5,7 +5,15 @@
  "subject": {
   "file": "apps/syzygy/src/explain/session-runner.ts",
   "sha256": "b54b05215e4c0f70a30b681755aa3bb74efd975f8243a74b0572333bf4fe37cf",
-  "commit": "f2c42fc621185373f01939c84c4801e3b4c47ac9"
+  "commit": "f2c42fc621185373f01939c84c4801e3b4c47ac9",
+  "reachableAnchor": {
+   "note": "The proof ran at subject.commit, which no remote branch reaches: the branch was rebased before #1206 merged; this anchor is on main (review N2, syzygy-x0j4.4.7, added 2026-12-08).",
+   "commit": "33eaeb9d47b378cb1870c8127754093311180ad2",
+   "ref": "main (the merge of #1206)",
+   "file": "apps/syzygy/src/explain/session-runner.ts",
+   "sha256": "b5fbef7131815bc722a1b9d200bf6fecd2a185126e8b10c6bc26898afefa25b9",
+   "launchSameAsProof": "[Observed] by script comparing the two blobs: SESSION_ENVIRONMENT, sessionEnvironment(), the spawn call and the prompt written to standard input are byte-identical; CLAUDE_CODE differs only in its toolState string (the proof's observation of what the tool writes under HOME, recorded after the proof ran) and the comment above it. The options, prompt, grace and switches are unchanged."
+  }
  },
  "tool": {
   "command": "claude",

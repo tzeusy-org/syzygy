@@ -15,17 +15,17 @@ import { authorStep, standInLauncher } from './session-runner.js';
 
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
-async function authorRun(result: unknown) {
+async function authorRun(result: unknown, files: Readonly<Record<string, string>> = { 'index.html': '<p>partial page</p>\n' }, step = true) {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
-  const standIn = writeStandIn(scratch, { 'index.html': '<p>partial page</p>\n' }, result);
+  const standIn = writeStandIn(scratch, files, result);
   const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
     '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 60, maxTurns: 5 }, 900), '--stand-in', standIn];
   // Whether the attempt's directory is still there when the step answers: observed inside the step, since the command also
   // removes `work/` once the step has ended.
   let leftWhenAnswered: boolean | undefined;
-  const step = authorStep(standInLauncher(standIn), () => { leftWhenAnswered = existsSync(join(out, 'work/author-1')); });
-  const run = await runExplain(args, { ...declaredDependencies(step) });
+  const author = authorStep(standInLauncher(standIn), () => { leftWhenAnswered = existsSync(join(out, 'work/author-1')); });
+  const run = await runExplain(args, step ? declaredDependencies(author) : declaredDependencies());
   expect(run.status).toBe(0);
   return { out, record: readJson(join(out, 'run-record.json')), leftWhenAnswered };
 }
@@ -49,6 +49,32 @@ describe('PEX-REQ-050: an attempt with no usable result ends its step, is charge
       instant: '2026-12-08T00:00:04.000Z',
     });
   });
+
+  // Review N1: an author's out/ past its limits (1,000 entries or 32 MiB) is not read. The attempt ends unreadable-result, charged
+  // as reported, with why in the stop; never the command's own fault.
+  const MANY = Object.fromEntries(Array.from({ length: 1_001 }, (_unused, index) => [`page-${String(index).padStart(4, '0')}.html`, '<p>x</p>\n']));
+  const LARGE = { 'index.html': 'x'.repeat(32 * 1024 * 1024 + 1) };
+  it.each([
+    ['more entries than its limit', MANY],
+    ['more bytes than its limit', LARGE],
+  ])('an attempt whose out/ holds %s ends unreadable-result, unread, with no candidate (review N1)', async (_name, files) => {
+    const { out, record, leftWhenAnswered } = await authorRun(toolResult(), files);
+    expect((record['attempts'] as { end: string; charged: unknown; resultTaken: boolean }[]).map(({ end, charged, resultTaken }) => ({ end, charged, resultTaken })))
+      .toEqual([{ end: 'unreadable-result', charged: { measure: 'output-tokens', amount: 640, basis: 'reported' }, resultTaken: false }]);
+    expect(leftWhenAnswered).toBe(false);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(record['stop']).toEqual({
+      reason: 'recipe defect',
+      detail: 'no candidate was published: the author attempt ended unreadable-result (its out/ holds more than 1000 entries or 33554432 bytes), so its result is no candidate',
+      instant: '2026-12-08T00:00:04.000Z',
+    });
+  }, 60_000);
+
+  it('a stand-in\'s recorded result past the limits is not read or published, and the run says why (review N1)', async () => {
+    const { out, record } = await authorRun(undefined, MANY, false);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect((record['stop'] as { detail: string })['detail']).toContain('is not read: its out/ holds more than 1000 entries or 33554432 bytes');
+  }, 60_000);
 
   it('stops the run evidence or access blocked when the provider refuses the attempt, after recording it', async () => {
     const { record } = await authorRun(toolResult({ is_error: true, api_error_status: 401 }));

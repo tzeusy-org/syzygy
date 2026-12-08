@@ -39,6 +39,7 @@ import {
   type WorkingEntry,
 } from '@syzygy/polaris-explanation';
 import { readDeclarationFile } from './command.js';
+import { OUT_LIMITS, readBounded } from './publish-step.js';
 
 const ATTEMPT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -95,7 +96,7 @@ export interface RunState {
 }
 
 /** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other. */
-async function entriesUnder(root: string): Promise<WorkingEntry[]> {
+async function entriesUnder(root: string, digests = true): Promise<WorkingEntry[]> {
   const found: WorkingEntry[] = [];
   const walk = async (directory: string): Promise<void> => {
     for (const name of (await readdir(directory)).sort()) {
@@ -103,7 +104,7 @@ async function entriesUnder(root: string): Promise<WorkingEntry[]> {
       const relative = path.relative(root, full).split(path.sep).join('/');
       const stats = await lstat(full);
       if (stats.isDirectory()) await walk(full);
-      else if (stats.isFile()) found.push({ path: relative, kind: 'file', sha256: digest(await readFile(full)) });
+      else if (stats.isFile()) found.push({ path: relative, kind: 'file', sha256: digests ? digest(await readFile(full)) : '' });
       else found.push({ path: relative, kind: 'other', sha256: '' });
     }
   };
@@ -264,10 +265,15 @@ export function openPreparedRun(state: RunState): PreparedRun {
       const keptRoot = path.join(state.out, 'candidates', attempt);
       const kept: string[] = [];
       const redactions: GeneratedRedaction[] = [];
+      let left: number = OUT_LIMITS.bytes;
       try {
-        for (const entry of await entriesUnder(returned)) {
+        for (const entry of await entriesUnder(returned, false)) {
           const name = screenText(entry.path);
-          const bytes = entry.kind === 'file' ? await readFile(path.join(returned, ...entry.path.split('/'))) : undefined;
+          // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
+          // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld.
+          const bytes = entry.kind === 'file' && kept.length < OUT_LIMITS.files
+            ? await readBounded(path.join(returned, ...entry.path.split('/')), left)
+            : undefined;
           if (bytes === undefined) {
             redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256 });
             continue;
@@ -276,6 +282,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
             redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });
             continue;
           }
+          left -= bytes.length;
           const body = screenBytes(bytes);
           if (body.kind === 'withheld') redactions.push({ attempt, file: entry.path, item: 'body', class: body.class, sha256: body.sha256 });
           const target = path.join(keptRoot, ...entry.path.split('/'));
