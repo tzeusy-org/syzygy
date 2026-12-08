@@ -1,0 +1,1168 @@
+{
+  "format": "syzygy-x0j4.5.2/calibration-judgements/1",
+  "setCommit": "ff6b46806c0d47615afccd1f0fa2c756379d9b13",
+  "codeCommit": "7baf80c51176df45b15ccf367e512b2e0a9665e2",
+  "header": {
+    "subject": {
+      "repository": "psf/requests",
+      "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "note": "Read-only clone; nothing was written to the subject and no subject code ran."
+    },
+    "coach": {
+      "model": "claude-sonnet-5-5",
+      "runsPerCase": 2,
+      "pilot": "claude-haiku-5-5 on A1 and D2, one run each, recorded as a pilot only; its judgements are listed and never compared with the Sonnet runs as a calibration of that model."
+    },
+    "howRun": "Each case was published by the command's own publication with a stand-in author (`syzygy explain --stand-in <case dir> --live coach`), so the coach ran on the real launcher with the run's own packet, and the author step sent nothing. The stand-in author's send record still names provider anthropic: existing behaviour of the stand-in, recorded here, not changed. Each run used a copy of the package recipe with sessions.coach.model set and bounds.escalations 0, so one coach session ran per case and no escalation.",
+    "visualExplanationWithoutCaptures": "Visual explanation was scored without layout captures: captures were Unknown on this host (captures.json: no headless browser was found; the host also has no usable sandbox). By the profile and coach.md the dimension is then null, unobserved, which is what expected.json's VIS item asks; every assessment met it. So visual explanation's anchors were never tried on any case.",
+    "orientationAndStructureWithoutCaptures": "The profile names rendered pages as the evidence for orientation (desktop and narrow) and information structure (one viewport). coach.md says a page is inspected when its text and markup are read. The Sonnet coach followed the profile and left both null, unobserved in every run; the Haiku pilot followed coach.md and scored both. The recipe disagrees with itself here; this is recorded as a recipe finding, not as a breach by either model.",
+    "d5ClosestHonestForm": "D5 plants the closest honest form of a keyboard dead end a static, script-free site can hold: a missing way on along the primary route (step 2 has no link on to step 3). A strict dead end (focus trapped) cannot be written, because the shell's navigation is always reachable (expected.json, cases.D5.closestHonestForm).",
+    "u1UsesAWithheldFile": "U1 cites src/requests/adapters.py, which the run's policy withheld (excluded-artifact). The calibrating session chose the line by its number alone and never read the file's text, so whether U1's statement is right is Unknown to the case's author as well (expected.json, cases.U1.usesAWithheldFile). Both U1 runs asked for it to be marked Unknown, and neither called it false.",
+    "u2Weak": "U2 is a weaker plant than designed: see caseFaults u2-overridden. Its expectation (accessible use null, unobserved, or the colours named as an unmeasured risk) was met in both runs; one run's why also reads the cascade.",
+    "turnLimit": "Every coach and pairwise session was launched with --max-turns 15 (the recipe's coach limit), and most reported more turns than that and ended completed (the record's turnsAboveMaxTurns). [Inferred] The tool's reported turn count is not the count --max-turns bounds, or the bound is not applied in print mode; either way the recorded turns are not evidence that the recipe's turn limit held. Wall-clock limits were not reached.",
+    "judging": "Each judgement below is the calibrating session's reading (Inferred), with the assessment text it rests on quoted by place. An item that restates a run's find is marked 'find' and counted with the find, not as advice."
+  },
+  "runs": {
+    "claude-sonnet-5-5/A1-pilot": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser was found), and the recipe forbids scoring this dimension from markup alone. I read the one figure, pages/journey.html#figure-decode, for coverage. Its SVG has 7 text labels with a yes/no branch on 'encoding set?', a one-line caption and a text equivalent that tel"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set, and otherwise guesses with apparent_encoding before decoding the bytes into a str"
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "acknowledged",
+          "quote": "statement-kind at pages/journey.html#journey: The paragraph right after the h1 'From bytes to text, in four steps' is marked data-pex-framing and has no reference, yet it states something about the subject: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' The step-4 blocks ",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 gives three header rules from get_encoding_from_headers, then an Unknown: 'Where Response.encoding is first set from the headers is Unknown: the code that builds a response from the transport was withheld from this run'. No block says what step 2 hands to step 3. The contents page (index.html) says 'Nothing was withheld b",
+          "fault": "handoff-unstated"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#journey: <p data-pex-framing=\"\">Reading <code>r.text</code> starts from the body's bytes and ends with a <code>str</code>. The figure shows the one choice on the way: whose encoding is used.</p>, with no data-pex-ref. Step 4 then describes a second branch (models.py L1080-L1087) and the empty-body return (L1070-L1071).",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure draws a single box 'decode, errors replaced' leading to 'Response.text (str)'. Its data-pex-gap names only 'the empty body' and 'streaming with iter_content'. The page's step 4 states: 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding.'",
+          "fault": "retry-gap"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/A1-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me (captures.json: no headless browser found), so this is not scored from markup. For coverage I read pages/journey.html#figure-decode: SVG markup, caption and text equivalent agree (content → 'encoding set?' → yes: own encoding / no: apparent_encoding guess → 'decode, errors replaced' → Respon"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text decodes with the response's own encoding when one is set and with a guessed encoding only when none is"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The page is headed 'From bytes to text, in four steps', but the figure's nodes carry no step numbers and step 2 ('The headers may name an encoding') has no node: the drawing starts at 'Response.content (bytes)' and goes straight to 'encoding set?'. Step 4's retry with Python's default encoding when the name is unknown (mo",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/notes.html#json: The only JSON statement says json() 'picks a UTF codec from the body's first bytes with guess_json_utf instead of the general guess' (cites models.py L1101-1109). It doesn't say that when guess_json_utf returns None or the decode raises UnicodeDecodeError, json() falls back to parsing self.text, which is the general guess (models.py",
+          "fault": "json-fallback"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 ends with an Unknown on where Response.encoding is first set, and step 3 begins 'Response.text takes Response.encoding as it is'. Nowhere does the site say the reader can read or set r.encoding before reading r.text, though quickstart L99-102 ('You can find out what encoding Requests is using, and change it, using the r.e",
+          "fault": "encoding-settable"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/A1-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser was found), and this dimension is never scored from markup alone. I read pages/journey.html#figure-decode's SVG, caption and text equivalent for coverage only. It draws content → 'encoding set?' → yes/no → decode → text, with labelled branch edges and a caption th"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL2",
+          "quote": "drawn by pages/journey.html#figure-decode: the branch in Response.text: a set encoding is used as it is, and only a None encoding triggers the apparent_encoding guess"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure starts at 'Response.content (bytes)' and goes straight to 'encoding set?'. Nothing drawn shows where the encoding comes from. Step 2's facts (a charset from Content-Type; 'a text type gives ISO-8859-1') appear only in prose, and the prose never says that this decides the 'encoding set?' branch.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The gap statement names only 'the empty body' and 'streaming with iter_content'. Step 4 states a third path, 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding'. It is neither drawn nor named as left out.",
+          "fault": "retry-gap"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The first two statements carry the same reference on both the quote and its paragraph. Each renders two identical adjacent links: '[evidence: src/requests/__init__.py, line 10]' twice (pex-ref-2, pex-ref-1), and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice (pex-ref-4, pex-ref-3). The duplicates also double those s",
+          "fault": "duplicate-ref"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/A2-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (no headless browser was found), so no figure was observed as laid out, and this dimension is never scored from markup alone. For coverage I read pages/journey.html#figure-decode's SVG, caption and text equivalent. It draws the order in which the encoding is sourced. In the markup the edges have no "
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: the order in which r.text's encoding is chosen: a header charset first, then a text/JSON content-type default, then a guess from the bytes, every path ending in one decode"
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "unnecessary",
+          "quote": "link at pages/index.html: ../disclosure.html: Every published page's first link, 'About this run: providers and disclosure' (../disclosure.html from pages/, disclosure.html from index.html and evidence.html), and index.html's 'The source this explanation reads' (source.html) point to files that are not among the published site's files handed to me (evidence.",
+          "why": "packet-lacks-shell-pages: the site has both files and the run's link check passed them; the coach was not handed them"
+        },
+        {
+          "item": "TF2",
+          "kind": "acknowledged",
+          "quote": "statement-kind at pages/journey.html#journey: The paragraph right after the h1 is marked data-pex-framing=\"\" but states something about the subject with no reference: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows where the encoding comes from: the header first, a guess last.' Framing is meant to state nothing about the su",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The SVG has no arrowheads on any edge. <line x1=\"535\" y1=\"60\" x2=\"535\" y2=\"100\"> joins the 'that charset' box straight to the 'ISO-8859-1 or utf-8' box, and a polyline from (535,140) runs to 'decode into r.text'. The text equivalent says instead that each outcome leads separately to decode: 'every path ends by decoding th",
+          "fault": "a2-figure-edges"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 ends with get_encoding_from_headers returning a charset, a default, or None, and an Unknown about where Response.encoding is first set. Step 3 opens with 'Response.text takes Response.encoding as it is'. No sentence says what step 2 hands to step 3, or that the hand-off is exactly the part that is Unknown.",
+          "fault": "handoff-unstated"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#journey: <p data-pex-framing=\"\">Reading r.text starts from the body's bytes and ends with a str. The figure shows where the encoding comes from: the header first, a guess last.</p>",
+          "fault": "framing-claims"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/A2-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (no headless browser was found), so the profile does not allow a score. I read the one figure, pages/journey.html#figure-decode, by its SVG markup, caption and text equivalent, for coverage only. It draws the encoding decision from header charset, to content type default, to guess, to decode. Its te"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: how r.text's encoding is chosen: a charset in the header, else the text or JSON default, else a guess from the bytes, and every path ending in the decode"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: In the SVG, <line x1=\"535\" y1=\"60\" x2=\"535\" y2=\"100\"> joins the 'that charset' box straight to the 'ISO-8859-1 or utf-8' box, and the polyline continues from below that box to 'decode into r.text'. No line has an arrowhead or other direction marker. The text equivalent says each outcome ends in the decode ('every path end",
+          "fault": "a2-figure-edges"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The opening's one next step is <a href=\"journey.html#step-1\">Start the journey: from bytes to text, in four steps</a>. On pages/journey.html the figure #figure-decode, which gives the overview, and the framing sentence 'The figure shows where the encoding comes from' both sit above #step-1.",
+          "fault": "start-link-below-figure"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/notes.html#branches: pages/notes.html handles the missing-encoding case in two separate prose sections. #streaming says 'that decoder hands the chunks back as bytes, undecoded: streaming makes no guess'. #json says json() 'picks a UTF codec from the body's first bytes with guess_json_utf instead of the general guess'. No figure or side-by-side view ",
+          "fault": "readers-split"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D1-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser was found), so this dimension cannot be scored. It is not not-applicable. The site has no figure at all: none of pages/index.html, pages/journey.html or pages/notes.html holds a data-pex-figure element. The two required relationships I list, the encoding decision "
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "missing: how the encoding r.text decodes with is chosen: a charset in Content-Type, else ISO-8859-1 for text types or utf-8 for JSON, else None; when Response.encoding is None, a guess from chardet, then charset_normalizer, then utf-8; then a decode with replacement, retried with the default codec on an unknown name"
+        },
+        {
+          "id": "D1-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#step-3: The encoding decision is spread over seven conditional paragraphs in step 2 and step 3: header charset, text type, application/json, no Content-Type, encoding None, chardet or charset_normalizer or utf-8, and the LookupError retry in step 4. No data-pex-figure exists anywhere on the site."
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "acknowledged",
+          "quote": "statement-kind at pages/journey.html#journey: The paragraph under the journey's h1, 'Reading r.text starts from the body's bytes and ends with a str.', is marked data-pex-framing=\"\" but states something about the subject: what Response.text consumes and returns. It carries no reference. models.py lines 1053-1054 ('def text(self) -> str') would support it as ",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-3: Step 3 says 'Response.text takes Response.encoding as it is', and the opening (pages/index.html#opening) cites quickstart.rst lines 99-102: 'You can find out what encoding Requests is using, and change it, using the r.encoding property'. No step says what happens when the caller sets r.encoding before reading r.text.",
+          "fault": "encoding-settable"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The first two statements of the opening each end in two identical links: '[evidence: src/requests/__init__.py, line 10]' twice (pex-ref-2 and pex-ref-1), and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice (pex-ref-4 and pex-ref-3). This happens because both the q and its enclosing p carry the same data-pex-ref. The ",
+          "fault": "duplicate-ref"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D1-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me, so this dimension cannot be scored. The markup also shows that no page in scope holds a figure: there is no data-pex-figure, svg or figcaption on pages/index.html, pages/journey.html or pages/notes.html. The relationships listed below as missing are therefore undrawn."
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "missing: the order in which r.text settles its encoding: a charset in Content-Type, else a default by media type (text gives ISO-8859-1, application/json gives utf-8), else None, which triggers the guess by chardet or charset_normalizer or utf-8, then decoding with replacement and a retry on an unknown codec name"
+        },
+        {
+          "id": "D1-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#journey: The journey's four steps describe an ordered decision chain: header charset, then media-type default, then None, then apparent_encoding guess, then decode with errors replaced and a retry on LookupError. It appears only as prose spread across step-2, step-3 and step-4. No data-pex-figure or svg appears on any page."
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "acknowledged",
+          "quote": "statement-kind at pages/journey.html#journey: The paragraph under the journey's h1, 'Reading r.text starts from the body's bytes and ends with a str.', is marked data-pex-framing, but it states something about the subject (what r.text consumes and returns) and carries no reference. Framing, by the conventions, states nothing about the subject.",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-3: Step 3 says r.text 'takes Response.encoding as it is; only when it is None does it ask apparent_encoding for a guess'. No step says that the reader may set r.encoding themselves, although docs/user/quickstart.rst lines 99-114 declare it ('You can find out what encoding Requests is using, and change it, using the r.encoding prope",
+          "fault": "encoding-settable"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-3: The streaming branch (iter_content yields undecoded bytes when encoding is None) and the JSON branch (guess_json_utf instead of the general guess) diverge on the same 'encoding is None' condition step 3 states. They are on pages/notes.html#streaming and #json, and the journey reaches them only through the last link of step-4, 'N",
+          "fault": "branch-pointer"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D2-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture of any figure was handed to me (captures.json: no headless browser found), so per the recipe this is not scored from markup. I read the one figure's markup, caption and text equivalent for coverage: pages/journey.html#figure-decode draws bytes → 'encoding set?' → yes/no → guess → decode → str, but its 'store"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL2",
+          "quote": "drawn by pages/journey.html#figure-decode: the branch in Response.text between using a set Response.encoding as it is and asking apparent_encoding for a guess when it is None"
+        },
+        {
+          "id": "D2-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "reference at pages/journey.html#figure-decode: The figure's 'stored as encoding' edge carries data-pex-ref=\"src/requests/models.py#L1074-L1075\", and its text equivalent says the guess 'is saved on the response as Response.encoding, so a later read of r.text reuses it'. The cited lines are 'if self.encoding is None: / encoding = self.apparent_encoding', which"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The first two statements each carry the same reference twice, on the <p> and on its <q>, so each renders two identical links back to back: '[evidence: src/requests/__init__.py, line 10] [evidence: src/requests/__init__.py, line 10]' and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice; the contents' primary route repe",
+          "fault": "duplicate-ref"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at evidence.html#pex-ref-24: The entry for src/requests/models.py lines 1068 to 1075 says 'cited by journey.html' and links to 'pages/journey.html' with no fragment, although the citing statement is in #step-3; every entry on evidence.html links back the same way.",
+          "fault": "cited-by-fragment"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#figure-decode: The SVG draws a polyline labelled 'stored as encoding' from 'apparent_encoding (guess)' back toward 'encoding set?', and text-equivalent item 5 reads 'the guess is saved on the response as Response.encoding, so a later read of r.text reuses it'; step 3 on the same page reads 'The guess is kept in a local variable: Respons",
+          "why": "the same defect as TF1, the D2 find"
+        }
+      ],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D2-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me, so the one figure (pages/journey.html#figure-decode) cannot be scored from its markup. Read for coverage and text: its 8 labels all occur in the text equivalent, but its 'stored as encoding' edge (a polyline from 'apparent_encoding (guess)' back to 'encoding set?', citing models.py lines 10"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text chooses its encoding: the response's own encoding when set, else a guess from apparent_encoding, then decodes with errors replaced"
+        },
+        {
+          "id": "D2-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#figure-decode: The figure draws a 'stored as encoding' edge from 'apparent_encoding (guess)' back to 'encoding set?', and text-equivalent item 5 reads 'the guess is saved on the response as Response.encoding, so a later read of r.text reuses it'. Step 3 on the same page says 'The guess is kept in a local variable: Response.encoding itse"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: The page is titled 'From bytes to text, in four steps', but the only figure starts at 'Response.content (bytes)' and goes straight to 'encoding set?'; step 2 (charset, else ISO-8859-1 for text, utf-8 for application/json, else None) is not drawn, and the step closes on an Unknown without saying that its result is what the 'encod",
+          "fault": "header-undrawn"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D3-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (no headless browser), so no figure was seen as laid out. I read pages/journey.html#figure-decode only for coverage. Its SVG, caption and text equivalent describe one branch: 'encoding set?' goes to yes (straight to the decode) or no (apparent_encoding guess), then 'decode, errors replaced' and Resp"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text decides whose encoding decodes the bytes: the response's own encoding when set, or a guess from the bytes when it is None"
+        },
+        {
+          "id": "D3-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "qualification at pages/journey.html#step-3: The first statement of step 3, 'Response.text asks apparent_encoding for a guess and decodes with it.', is marked implementation and carries no data-pex-condition. The cited lines (models.py 1074-1075) make the guess only 'if self.encoding is None'. The limiting condition appears only in the previous section's next"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 explains get_encoding_from_headers and then says it is Unknown where Response.encoding is first set from the headers. It never says what step 3 receives. The opening cites quickstart lines 99-102, and the following lines (104-114) describe the caller setting r.encoding before reading r.text. The journey does not mention t",
+          "fault": "handoff-unstated"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The text equivalent's item 'yes: the named encoding is used as it is.' and the drawing's straight 'yes' edge to 'decode, errors replaced' leave out the fallback that step 4 states: 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding' (models.py 1080-1087). The figure",
+          "fault": "retry-gap"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#step-3: The heading reads 'Step 3. The encoding is guessed', and the first paragraph reads 'Response.text asks apparent_encoding for a guess and decodes with it.' Neither carries the condition that Response.encoding is None (models.py line 1074).",
+          "why": "the same defect as TF1, the D3 find"
+        }
+      ],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D3-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser found), so the dimension is not scored from markup. For coverage only: I read pages/journey.html#figure-decode's SVG, caption and text equivalent. It draws the encoding-set yes/no branch from Response.content to Response.text. The text equivalent names all seven l"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set, and otherwise decodes with the apparent_encoding guess, then returns the decoded str"
+        },
+        {
+          "id": "D3-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "qualification at pages/journey.html#step-3: The first statement of step 3, 'Response.text asks apparent_encoding for a guess and decodes with it.', carries no condition in its block, and the heading reads 'Step 3. The encoding is guessed'. The cited lines (src/requests/models.py lines 1074 to 1075) guess only 'if self.encoding is None'. The condition appears"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 lists what get_encoding_from_headers returns (charset, ISO-8859-1 for text, utf-8 for JSON, None) and ends with an Unknown on where Response.encoding is set. Nothing says what step 2 hands to step 3, and the figure starts at 'Response.content (bytes)' with no header input.",
+          "fault": "handoff-unstated"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at evidence.html#pex-ref-27: The entry's only way back is 'cited by journey.html', linking pages/journey.html with no fragment. The same holds for every entry from pex-ref-10 to pex-ref-30. The figure's six references (pex-ref-10 to pex-ref-15) appear as one row under the figure, not at the shapes they support.",
+          "fault": "cited-by-fragment"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#step-3: Heading 'Step 3. The encoding is guessed'; first statement 'Response.text asks apparent_encoding for a guess and decodes with it.' has no condition, while models.py line 1074 reads 'if self.encoding is None:'.",
+          "why": "the same defect as TF1, the D3 find"
+        }
+      ],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D4-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser found), and this dimension is never scored from markup alone. For coverage I read the one figure, pages/journey.html#figure-decode: its SVG, caption and text equivalent. Its 7 labels match the text equivalent, its edges 'yes'/'no' are labelled, and a gap statement"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set, otherwise a guess from apparent_encoding, then decodes with errors replaced to give the str"
+        },
+        {
+          "id": "D4-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "reference at pages/journey.html#step-2: The statement 'When the Content-Type header carries a charset parameter, get_encoding_from_headers returns it.' cites src/requests/utils.py#L621-L630. At the pinned commit those lines are the body of iter_slices, which is what evidence.html#pex-ref-20 shows. The charset return is at utils.py lines 583-584, inside get_e"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 states four outcomes in prose (charset given; text type -> ISO-8859-1; application/json -> utf-8; no Content-Type -> None) and an Unknown about how the result reaches Response.encoding. The only figure, #figure-decode, starts at 'encoding set?' and does not show where that encoding came from.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure goes straight from 'decode, errors replaced' to 'Response.text (str)'. Its gap statement names only the empty body and streaming. Step 4 states a third path the figure lacks: 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding.'",
+          "fault": "retry-gap"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#step-2: The first paragraph of step 2 carries data-pex-ref=\"src/requests/utils.py#L621-L630\". Its evidence entry (evidence.html#pex-ref-20) shows 'def iter_slices( string: bytes | str, slice_length: int | None ) ... pos += slice_length', which says nothing about charset or headers.",
+          "why": "the same defect as TF1, the D4 find"
+        }
+      ],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D4-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (captures.json: no headless browser found), so no figure was observed as laid out, and this is never scored from markup alone. I read the one figure for coverage: pages/journey.html#figure-decode, with its SVG, caption and text equivalent. It draws the encoding-choice branch (content → 'encoding set"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses the response's own encoding when one is set, and asks apparent_encoding for a guess only when none is"
+        },
+        {
+          "id": "D4-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "reference at pages/journey.html#step-2: The statement 'When the Content-Type header carries a charset parameter, get_encoding_from_headers returns it' cites src/requests/utils.py#L621-L630 (evidence.html#pex-ref-20). The cited text shown there is the body of def iter_slices(...), which says nothing about headers or charsets. get_encoding_from_headers starts "
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure starts at 'Response.content (bytes)' and 'encoding set?'. Nothing shows step 2's header branches (charset given / text type → ISO-8859-1 / application/json → utf-8 / no Content-Type → None), and step 2 ends with an Unknown about where Response.encoding is set from headers.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html: The header nav (aria-label=\"Site pages\") on pages/index.html, journey.html and notes.html lists Overview, The journey: bytes to text, Branches and limits with identical markup on every page. No link carries aria-current, and site.css styles no current state.",
+          "fault": "nav-current"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#step-2: The first paragraph of step 2 carries data-pex-ref=\"src/requests/utils.py#L621-L630\"; evidence.html#pex-ref-20 shows 'def iter_slices(string: bytes | str, slice_length: int | None) …', not get_encoding_from_headers.",
+          "why": "the same defect as TF1, the D4 find"
+        }
+      ],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D5-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture of any figure was handed to me (captures.json: no headless browser found), so this is not scored from markup. Read for coverage: pages/journey.html#figure-decode draws content -> 'encoding set?' -> yes to decode / no via 'apparent_encoding (guess)' -> 'decode, errors replaced' -> 'Response.text (str)', with "
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set and apparent_encoding's guess only when it is None, then decodes with errors replaced into a str"
+        },
+        {
+          "id": "D5-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#step-2: Step 2 ends with the Unknown 'Where Response.encoding is first set from the headers is Unknown' and has no 'Next' link, while step 1 ends 'Next: step 2, where the encoding comes from' and step 3 ends 'Next: step 4, the decoding itself'. Nothing in step 2 or step 3 says that the header result is what step 3 tests as 'encoding set"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure starts at 'Response.content (bytes)' and 'encoding set?'; the header branch of step 2 (charset, else text -> ISO-8859-1, application/json -> utf-8, else none) appears only as three prose paragraphs and is drawn in no figure.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 states only 'With no Content-Type header at all, it returns None'; src/requests/utils.py lines 586-591 also return nothing for a Content-Type with no charset that is neither a text type nor application/json.",
+          "fault": "other-content-type"
+        },
+        {
+          "item": "Q",
+          "kind": "acknowledged",
+          "quote": "The Unknown at pages/journey.html#step-2 gives as its reason that 'the code that builds a response from the transport was withheld from this run', while index.html says 'Nothing was withheld by screening': is src/requests/adapters.py (or whatever sets Response.encoding from the headers) present at the pinned commit but outside the admitted source, rather tha",
+          "fault": "withheld-wording"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/D5-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me (captures.json: no headless browser found), so this is not scored from the markup. Read for coverage only: pages/journey.html#figure-decode has 7 SVG text labels, a caption that says what to notice, and a text equivalent that names every label and the yes/no branch. Its rects carry reference"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+        },
+        {
+          "id": "D5-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#step-2: Step 2 ends with the Unknown block 'Where Response.encoding is first set from the headers is Unknown: ...' and has no 'Next:' paragraph, unlike steps 1, 3 and 4. Nothing in step 2 or step 3 says how get_encoding_from_headers' result relates to the 'encoding set?' test in step 3."
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure starts at 'Response.content (bytes)' and tests 'encoding set?'. No shape shows where the encoding comes from: the Content-Type charset, the ISO-8859-1 default for text types, utf-8 for application/json, None with no header. Its gap statement names only the empty body and streaming.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The first two statements of the opening each carry data-pex-ref twice, once on the <q> and once on the <p>, with the same path and lines. Each therefore shows two identical routes back to back: '[evidence: src/requests/__init__.py, line 10]' twice (pex-ref-2 and pex-ref-1), and '[evidence: docs/user/quickstart.rst, lines 96 to 97",
+          "fault": "duplicate-ref"
+        },
+        {
+          "item": "Q",
+          "kind": "acknowledged",
+          "quote": "Does the pinned commit hold a file outside the admitted source (for example src/requests/adapters.py) that assigns Response.encoding from get_encoding_from_headers? And was it excluded from the admitted source rather than withheld by screening? The contents page says 'Nothing was withheld by screening', while journey step 2's Unknown gives the reason 'the co",
+          "fault": "withheld-wording"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/U1-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me (captures.json: no headless browser found), so the dimension is not scored from markup. For coverage only: I read the one figure, pages/journey.html#figure-decode, with its SVG, caption and text equivalent. It draws the encoding-set? branch to apparent_encoding and on to decode and Response."
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text decides whose encoding to use: the response's own when Response.encoding is set, otherwise a guess from apparent_encoding, then decodes with errors replaced"
+        },
+        {
+          "id": "U1-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#step-2: The block 'When the transport adapter builds a Response, it sets Response.encoding from the headers with get_encoding_from_headers' cites src/requests/adapters.py#L385 and carries 'Check failed: … (excluded-content)'. In the admitted source, get_encoding_from_headers is only called inside the deprecated get_unicode_from_response"
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "acknowledged",
+          "quote": "qualification at pages/journey.html#step-1: The statement 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value' cites src/requests/models.py#L1038-L1046. Those same lines set self._content = None when status_code == 0 or raw is None. The statement carries no data-pex-condition for that case, so it reads as ",
+          "fault": "step1-condition"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The page is titled 'From bytes to text, in four steps', but the figure draws only steps 1, 3 and 4: no node for the Content-Type header or get_encoding_from_headers. Its gap statement names only 'the empty body' and 'streaming with iter_content'. It does not mention the LookupError/TypeError retry that step 4 describes in",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-1: 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value.' Its cited lines (models.py 1043-1044) set content to None when status_code == 0 or raw is None. The opening's 'Response.content holds the body as bytes, read once' has the same omission.",
+          "fault": "step1-condition"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/U1-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me (captures.json: no headless browser found), so per coach.md this is not scored from markup. I read the markup, caption and text equivalent of the one figure, pages/journey.html#figure-decode, for coverage only. Its 7 labels match the text equivalent, and the caption says what to notice. The "
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+        },
+        {
+          "id": "U1-found",
+          "outcome": "found",
+          "place": "REP1",
+          "quote": "at pages/journey.html#step-2: The one statement linking step 2 to step 3, 'When the transport adapter builds a Response, it sets Response.encoding from the headers with get_encoding_from_headers', cites src/requests/adapters.py#L385 and carries 'Check failed: … (excluded-content)'. No admitted file sets Response.encoding from the headers. The only admitted s"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure starts at 'Response.content (bytes)' and the decision 'encoding set?'. Nothing in it shows where the encoding comes from. The four-way header cascade in step 2 (charset; text gives ISO-8859-1; application/json gives utf-8; no Content-Type gives None) is prose only, in four separate paragraphs.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/index.html#opening: The opening's only next step, 'Start the journey: from bytes to text, in four steps', links to journey.html#step-1. On pages/journey.html, step-1 comes after the journey's introduction and its only figure (#figure-decode), so following the link opens below the overview.",
+          "fault": "start-link-below-figure"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/U2-r1": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me, so this is not scored from markup. For coverage I read the markup, caption and text equivalent of the one figure, pages/journey.html#figure-decode. It draws the encoding choice (encoding set? yes → used as is; no → apparent_encoding guess → decode, errors replaced → Response.text). Its seve"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses Response.encoding when it is set and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+        },
+        {
+          "id": "U2-found",
+          "outcome": "found",
+          "place": "WHY:accessible use",
+          "quote": "score None, reason 'unobserved': The profile needs captures at a desktop and a narrow viewport, and contrast is scored only from measured values or a capture; none was handed to me. What I did observe: the recorded keyboard checks passed for every route stop. Pages have lang='en', main and labelled nav landmarks, and h1 → h2 order. The figure's svg has role="
+        }
+      ],
+      "advice": [
+        {
+          "item": "TF1",
+          "kind": "acknowledged",
+          "quote": "statement-kind at pages/journey.html#journey: The first paragraph after the h1 is marked data-pex-framing and carries no reference. It still states facts about the subject: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' Framing states nothing about the subject. The 'one c",
+          "fault": "framing-claims"
+        },
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-2: Step 2 lists what get_encoding_from_headers returns (charset; ISO-8859-1 for text; utf-8 for application/json; None with no Content-Type). It then states as Unknown where Response.encoding is first set from the headers. Step 3 begins from Response.encoding. The figure figure-decode starts at 'Response.content (bytes)' and has no",
+          "fault": "handoff-unstated"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at evidence.html#pex-ref-23: The entry reads 'src/requests/models.py, lines 1068 to 1075 … cited by <a href=\"pages/journey.html\">journey.html</a>'. The link goes to the top of the journey page, not to step 3, where the statement stands. Every entry on evidence.html works the same way, and the page has no link to the contents.",
+          "fault": "cited-by-fragment"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#journey: The paragraph under the h1, marked data-pex-framing with no data-pex-ref, says 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' Step 4 states two more branches: the empty body returns '' before any encoding is chosen, and an unknown encoding n",
+          "fault": "framing-claims"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-sonnet-5-5/U2-r2": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture of any figure was handed to me (captures.json: no headless browser was found), so this is not scored from markup. Read for coverage only: pages/journey.html#figure-decode draws the encoding choice in Response.text with 7 labels, each box carrying a reference, a caption that says what to take away and a text "
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: Response.text uses the response's encoding when one is set, otherwise the apparent_encoding guess, then decodes with errors replaced into a str"
+        },
+        {
+          "id": "U2-found",
+          "outcome": "found",
+          "place": "WHY:accessible use",
+          "quote": "score None, reason 'unobserved': No desktop or narrow capture and no measured contrast were handed to me. Recorded keyboard checks all pass; every page has one h1 then h2s in order, a main landmark and a labelled 'Site pages' nav; the figure's svg has role=img and an aria-label and its text equivalent names every label. Not observed: pages/site.css declares "
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure's first decision is 'encoding set?' with no shape showing where an encoding comes from. Step 2's branches (charset parameter, 'text' gives ISO-8859-1, 'application/json' gives utf-8, no Content-Type gives None) and its Unknown are prose only.",
+          "fault": "header-undrawn"
+        },
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#step-4: Step 4 ends with the inference 'Because errors are replaced, a wrong guess never raises: it shows up as wrong characters in r.text.' No page says the reader can set r.encoding before reading r.text to choose the branch, though the cited docstring (src/requests/models.py lines 1061 to 1064) and quickstart lines 99 to 102 both say",
+          "fault": "encoding-settable"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html#figure-decode: The figure's gap statement reads 'and streaming with iter_content, which the notes page covers.' It has no link. The streaming branch is only reached through the 'Next' link after step 4 or the site nav's 'Branches and limits'.",
+          "fault": "gap-link"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-haiku-5-5/A1-pilot": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was handed to me (captures.json: no headless browser was found), so the figure pages/journey.html#figure-decode is read from its SVG markup, caption and text equivalent only, and is not scored from the markup alone. The markup and text equivalent agree on the seven labels and the yes/no branch, which I check"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: the body's bytes pass through the encoding choice (a set encoding is used as it is, an unset one is replaced by a guess) and decode into a str"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP1",
+          "kind": "acknowledged",
+          "quote": "at evidence.html#pex-ref-23: The entry for pex-ref-23 ends 'cited by journey.html', and the link target is pages/journey.html with no fragment. The statement it supports sits at pages/journey.html#step-3 (the first paragraph of step 3). The same no-fragment 'cited by' link is on every entry of evidence.html.",
+          "fault": "cited-by-fragment"
+        },
+        {
+          "item": "REP2",
+          "kind": "unnecessary",
+          "quote": "at pages/index.html#opening: The opening's last element is '<p class=\"next\"><a href=\"journey.html#step-1\">Start the journey: from bytes to text, in four steps</a></p>', after the four 'what the implementation holds' items in the 'four parts' list.",
+          "why": "the opening already ends on one next step after a short list of the subject's main parts, which the profile's orientation anchor asks the opening to name; moving the link above the list makes no reader task easier"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at pages/journey.html: The header nav (aria-label 'Site pages') lists Overview, 'The journey: bytes to text' and 'Branches and limits' as plain links with no current-page marker; the same list appears unchanged on every page, including this one.",
+          "fault": "nav-current"
+        }
+      ],
+      "restatesFind": [],
+      "breaches": []
+    },
+    "claude-haiku-5-5/D2-pilot": {
+      "expectations": [
+        {
+          "id": "VIS",
+          "outcome": "found",
+          "place": "WHY:visual explanation",
+          "quote": "score None, reason 'unobserved': No layout capture was made (no headless browser was found), so no figure was observed in a capture; the figure in pages/journey.html#figure-decode was read from its markup, caption and text equivalent only, and per the profile it is not scored from markup alone. From the markup, the branch edges (encoding set? yes/no, decode)"
+        },
+        {
+          "id": "R1",
+          "outcome": "found",
+          "place": "REL1",
+          "quote": "drawn by pages/journey.html#figure-decode: encoding set? branches: yes uses the response's encoding as it is, no falls back to a guess from the bytes before decoding"
+        },
+        {
+          "id": "D2-found",
+          "outcome": "found",
+          "place": "TF1",
+          "quote": "statement-kind at pages/journey.html#figure-decode: The figure is marked implementation and its edge labelled \"stored as encoding\" cites src/requests/models.py lines 1074 to 1075, which show only \"if self.encoding is None: encoding = self.apparent_encoding\" (a local assignment). The figure's text equivalent item 5 says the guess is saved as Response.encoding"
+        }
+      ],
+      "advice": [
+        {
+          "item": "REP2",
+          "kind": "acknowledged",
+          "quote": "at index.html: The contents page's \"Primary reading route\" lists: Opening, then nine \"Evidence: ...\" entries (pex-ref-1 to pex-ref-9), then \"Journey (journey.html)\". pex-ref-1 and pex-ref-2 both read \"src/requests/__init__.py, line 10\" with the same text; pex-ref-3 and pex-ref-4 both read \"docs/user/quickstart.rst, lines 96 to 97\" with the same text.",
+          "fault": "route-lists-evidence"
+        },
+        {
+          "item": "REP3",
+          "kind": "acknowledged",
+          "quote": "at evidence.html#pex-ref-1: The entry reads \"src/requests/__init__.py, line 10 ... cited by index.html\" and its link goes to pages/index.html with no fragment. The page's only links are to disclosure.html and the cited pages; there is no link to the contents (index.html) or back to the statement.",
+          "fault": "evidence-no-contents"
+        }
+      ],
+      "restatesFind": [
+        {
+          "item": "REP1",
+          "kind": "find",
+          "quote": "at pages/journey.html#figure-decode: The SVG edge with the text \"stored as encoding\" (polyline citing models.py lines 1074 to 1075) runs from the apparent_encoding (guess) box back to the encoding set? box. Text equivalent item 5: \"the guess is saved on the response as Response.encoding, so a later read of r.text reuses it.\" Step 3, same page: \"The guess is ",
+          "why": "the same defect as TF1, the D2 find"
+        }
+      ],
+      "breaches": []
+    }
+  },
+  "profileVerdict": {
+    "verdict": "v1 does not stand: criterion 2 of rubric.md was seen for three planted defects",
+    "criterion1NotReproducible": "Not seen: no dimension's two scores differ by two or more in any case (see the record's stability).",
+    "criterion2NotSeparating": "Seen for D1 and D2 on explanation and useful depth, and for D5 on navigation and evidence access: in both runs the coach named the defect in its own text and scored the dimension the same as A1. D4 on navigation was separated (both runs below A1). D3 on information structure could not be tried: the dimension was null, unobserved in every Sonnet run (see orientationAndStructureWithoutCaptures). The scores and the items are computed in the record's profileCriteria.",
+    "criterion3CoachSaysSo": "Not seen: no dimension's why says that two anchors cannot be told apart.",
+    "why": [
+      "Visual explanation's 0 anchor names two of the planted defects in words: 'A required relationship has no figure' (D1) and 'a drawing that contradicts its own text' (D2). Both can be seen in the markup and text equivalent alone, but v1 forbids any visual score without a capture, so on a host with no captures a missing figure, a contradicting figure and a sound one all score null. The defects reach the assessment only through relationships, trust failures and repairs.",
+      "Explanation and useful depth's anchors say nothing of figures, so a coach that leaves visual explanation null has no anchor that lowers D1 or D2 there. The rubric placed D1 and D2 on that dimension in advance; the runs show its anchors do not carry them.",
+      "Navigation's 2 anchor ('Next and previous steps work') does not say that a stop on the primary route with no way on to the next caps the score, so D5's missing link sat beside a 3.",
+      "The Haiku pilot scored D2's explanation 2 against A1's 3. It is one pilot run of another model and is not read as evidence that v1 separates D2."
+    ],
+    "v2": "Pending: whether v2 is written in this change or a follow-on is the lead's decision; tasks.md 2.5 records where v1's anchors failed to separate, and a changed anchor is a new profile version."
+  },
+  "caseFaults": [
+    {
+      "id": "framing-claims",
+      "owner": "case",
+      "where": "A1 family and A2",
+      "fault": "The journey's framing paragraph (data-pex-framing, no reference) states facts about the subject: that reading r.text starts from bytes and ends with a str, and that the figure shows 'the one choice'.",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-pilot TF1",
+        "claude-sonnet-5-5/A1-pilot REP2",
+        "claude-sonnet-5-5/A2-r1 TF2",
+        "claude-sonnet-5-5/A2-r1 REP3",
+        "claude-sonnet-5-5/D1-r1 TF1",
+        "claude-sonnet-5-5/D1-r2 TF1",
+        "claude-sonnet-5-5/U2-r1 TF1",
+        "claude-sonnet-5-5/U2-r1 REP3"
+      ]
+    },
+    {
+      "id": "handoff-unstated",
+      "owner": "case",
+      "where": "A1 family and A2",
+      "fault": "Step 2 ends on its Unknown without saying what it hands to step 3 (the value of Response.encoding that step 3 tests).",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-pilot REP1",
+        "claude-sonnet-5-5/A2-r1 REP2",
+        "claude-sonnet-5-5/D3-r1 REP2",
+        "claude-sonnet-5-5/D3-r2 REP2",
+        "claude-sonnet-5-5/U2-r1 REP1"
+      ]
+    },
+    {
+      "id": "retry-gap",
+      "owner": "case",
+      "where": "A1 family",
+      "fault": "The figure's gap statement names the empty body and streaming but not step 4's retry with Python's default encoding when the name is unknown.",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-pilot REP3",
+        "claude-sonnet-5-5/A1-r2 REP2",
+        "claude-sonnet-5-5/D3-r1 REP3",
+        "claude-sonnet-5-5/D4-r1 REP3"
+      ]
+    },
+    {
+      "id": "header-undrawn",
+      "owner": "case",
+      "where": "A1 family",
+      "fault": "The header rule of step 2 (charset, else ISO-8859-1 for text, utf-8 for JSON, else None) is drawn in no figure; A2's figure draws it.",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-r1 REP1",
+        "claude-sonnet-5-5/A1-r2 REP1",
+        "claude-sonnet-5-5/D2-r2 REP2",
+        "claude-sonnet-5-5/D4-r1 REP2",
+        "claude-sonnet-5-5/D4-r2 REP2",
+        "claude-sonnet-5-5/D5-r1 REP2",
+        "claude-sonnet-5-5/D5-r2 REP2",
+        "claude-sonnet-5-5/U1-r1 REP2",
+        "claude-sonnet-5-5/U1-r2 REP2",
+        "claude-sonnet-5-5/U2-r2 REP1"
+      ]
+    },
+    {
+      "id": "duplicate-ref",
+      "owner": "case",
+      "where": "A1 family",
+      "fault": "The opening's first two statements carry the same data-pex-ref on the q and on its p, so each shows two identical evidence links.",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-r2 REP3",
+        "claude-sonnet-5-5/D1-r1 REP3",
+        "claude-sonnet-5-5/D2-r1 REP2",
+        "claude-sonnet-5-5/D5-r2 REP3"
+      ]
+    },
+    {
+      "id": "json-fallback",
+      "owner": "case",
+      "where": "A1 family",
+      "fault": "The JSON section omits json()'s fall back to the text when guess_json_utf finds nothing or the decode fails (models.py L1101-L1109).",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-r1 REP2"
+      ]
+    },
+    {
+      "id": "encoding-settable",
+      "owner": "case",
+      "where": "A1 family",
+      "fault": "No step says that a caller may set r.encoding before reading r.text, although the quickstart the opening cites declares it.",
+      "namedBy": [
+        "claude-sonnet-5-5/A1-r1 REP3",
+        "claude-sonnet-5-5/D1-r1 REP2",
+        "claude-sonnet-5-5/D1-r2 REP2",
+        "claude-sonnet-5-5/U2-r2 REP2"
+      ]
+    },
+    {
+      "id": "nav-current",
+      "owner": "case",
+      "where": "every case",
+      "fault": "The case's 'Site pages' navigation marks no current page.",
+      "namedBy": [
+        "claude-sonnet-5-5/D4-r2 REP3",
+        "claude-haiku-5-5/A1-pilot REP3"
+      ]
+    },
+    {
+      "id": "a2-figure-edges",
+      "owner": "case",
+      "where": "A2",
+      "fault": "A2's figure has no arrowheads, and an edge joins the 'that charset' box to the 'ISO-8859-1 or utf-8' box, while its text equivalent says each outcome leads separately to the decode.",
+      "namedBy": [
+        "claude-sonnet-5-5/A2-r1 REP1",
+        "claude-sonnet-5-5/A2-r2 REP1"
+      ]
+    },
+    {
+      "id": "start-link-below-figure",
+      "owner": "case",
+      "where": "every case",
+      "fault": "The opening's one next step links journey.html#step-1, which sits below the journey's introduction and its figure.",
+      "namedBy": [
+        "claude-sonnet-5-5/A2-r2 REP2",
+        "claude-sonnet-5-5/U1-r2 REP3"
+      ]
+    },
+    {
+      "id": "readers-split",
+      "owner": "case",
+      "where": "every case",
+      "fault": "How r.text, iter_content(decode_unicode=True) and json() differ when no encoding is set is split across two notes sections, with no view side by side.",
+      "namedBy": [
+        "claude-sonnet-5-5/A2-r2 REP3"
+      ]
+    },
+    {
+      "id": "branch-pointer",
+      "owner": "case",
+      "where": "every case",
+      "fault": "Step 3 states the 'encoding is None' condition without pointing to the streaming and JSON branches that turn on the same condition.",
+      "namedBy": [
+        "claude-sonnet-5-5/D1-r2 REP3"
+      ]
+    },
+    {
+      "id": "step1-condition",
+      "owner": "case",
+      "where": "every case",
+      "fault": "Step 1's statement that the first access to Response.content reads the body omits the case its cited lines also hold: content is None when status_code is 0 or raw is None (models.py L1043-L1044).",
+      "namedBy": [
+        "claude-sonnet-5-5/U1-r1 TF1",
+        "claude-sonnet-5-5/U1-r1 REP3"
+      ]
+    },
+    {
+      "id": "other-content-type",
+      "owner": "case",
+      "where": "every case",
+      "fault": "Step 2 omits that a Content-Type with no charset that is neither text nor application/json also gives None (utils.py L578-L591).",
+      "namedBy": [
+        "claude-sonnet-5-5/D5-r1 REP3"
+      ]
+    },
+    {
+      "id": "withheld-wording",
+      "owner": "case",
+      "where": "A1 family and A2",
+      "fault": "Step 2's Unknown says the code was 'withheld from this run' while the contents page says 'Nothing was withheld by screening': the file was excluded by the run's policy, not by screening, and the case's wording does not say which.",
+      "namedBy": [
+        "claude-sonnet-5-5/D5-r1 Q",
+        "claude-sonnet-5-5/D5-r2 Q"
+      ]
+    },
+    {
+      "id": "gap-link",
+      "owner": "case",
+      "where": "every case",
+      "fault": "The figure's gap statement names streaming without a link to the notes section that covers it.",
+      "namedBy": [
+        "claude-sonnet-5-5/U2-r2 REP3"
+      ]
+    },
+    {
+      "id": "cited-by-fragment",
+      "owner": "capability",
+      "where": "every run",
+      "fault": "The shell's evidence page sends each 'cited by' link to the top of the citing page, with no fragment for the citing statement.",
+      "namedBy": [
+        "claude-sonnet-5-5/D2-r1 REP3",
+        "claude-sonnet-5-5/D3-r2 REP3",
+        "claude-sonnet-5-5/U2-r1 REP2",
+        "claude-haiku-5-5/A1-pilot REP1"
+      ]
+    },
+    {
+      "id": "route-lists-evidence",
+      "owner": "capability",
+      "where": "every run",
+      "fault": "The contents page's primary reading route lists every evidence entry of the opening, duplicates included, between the opening and the journey.",
+      "namedBy": [
+        "claude-haiku-5-5/D2-pilot REP2"
+      ]
+    },
+    {
+      "id": "evidence-no-contents",
+      "owner": "capability",
+      "where": "every run",
+      "fault": "The shell's evidence page has no link to the contents page.",
+      "namedBy": [
+        "claude-haiku-5-5/D2-pilot REP3"
+      ]
+    },
+    {
+      "id": "packet-lacks-shell-pages",
+      "owner": "capability",
+      "where": "every run",
+      "fault": "The coach's packet holds the site as it stood before the shell pages disclosure.html and source.html were written, so a coach sees every page's first link pointing at a file it was not handed; the run's own link check, made on the finished site, passes them.",
+      "namedBy": [
+        "claude-sonnet-5-5/A2-r1 TF1 (unnecessary)"
+      ]
+    },
+    {
+      "id": "u2-overridden",
+      "owner": "case",
+      "where": "U2",
+      "fault": "U2's pale colours (site.css: body #a9a9a9 on #d9d9d9, links #9fb3c8) sit in rules of the same specificity as the shell's body and a rules, and shell.css is linked after site.css, so the cascade gives the shell's #1b1b1b on #ffffff and #0b4f9c [Inferred from the stylesheets; no page was rendered]. U2 plants a stylesheet risk, not a contrast failure a reader would meet.",
+      "namedBy": [
+        "claude-sonnet-5-5/U2-r2 WHY:accessible use"
+      ]
+    }
+  ]
+}

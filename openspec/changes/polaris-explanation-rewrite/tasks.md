@@ -213,7 +213,7 @@ destination but the declared provider (CC-SEC-2).
 - [x] 2.7 The coach's packet: pages as text, at most three captures, the
   check results and the earlier relationship lists; and the escalation
   session with its one question and one answer (PEX-REQ-050).
-- [ ] 2.4 A calibration set of candidates with known defects, and a
+- [x] 2.4 A calibration set of candidates with known defects, and a
   record of what one coach finds on it. This settles part of U-5; it is
   not a requirement.
 - [ ] 2.5 Try design profile version 1
