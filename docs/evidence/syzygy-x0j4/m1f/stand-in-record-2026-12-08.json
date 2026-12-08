@@ -1,0 +1,175 @@
+{
+ "record": "polaris-explanation M1-F phase 1: a stand-in run of the built explain command on the reference subject",
+ "bead": "syzygy-x0j4.4.6",
+ "date": "2026-12-08",
+ "subject": {
+  "repository": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "tree": "a8f1d6ead92f7257e9312909e23406609acfdc49",
+  "trackedFiles": 130,
+  "clone": "git fetch --depth 1 of the one commit into a new directory outside the checkout, made read-only (chmod -R a-w); nothing in it was run"
+ },
+ "command": {
+  "syzygyCommit": "fe1d69a61b85087d6fd067820e7a7765830b57ec",
+  "built": "npm run build at that commit",
+  "invocation": "tools/run_stand_in.sh",
+  "environment": [
+   "HOME",
+   "PATH"
+  ]
+ },
+ "standIn": {
+  "input": "stand-in-2026-12-08/input",
+  "authoredPage": {
+   "path": "input/author/out/index.html",
+   "sha256": "5044b3d4c87ec7b0661e2ffc38736afa77bb76a8a79ac6d646323a63787a1137"
+  },
+  "note": "written by the implementing session by hand from the subject's source, as a plumbing fixture; it is not an author session's work and is not assessed"
+ },
+ "observed": {
+  "exit": 0,
+  "stdoutRecordDigest": "833636112455f08d36fbd2c7525dea60bcf968ed288f9c56ee1ec71b497c0fcf",
+  "runRecordSha256": "833636112455f08d36fbd2c7525dea60bcf968ed288f9c56ee1ec71b497c0fcf",
+  "state": "stopped",
+  "stop": {
+   "reason": "recipe defect",
+   "detail": "candidate 3e1bc40176d443d9395f3c4967c7995bb7341d763eb713443c4f20a60aab8101 was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment",
+   "instant": "2026-12-08T11:34:48.813Z"
+  },
+  "outcomes": 1,
+  "admitted": 50,
+  "excluded": 80,
+  "excludedByClass": {
+   "unclassifiable-excluded": 66,
+   "excluded-artifact": 14
+  },
+  "admittedByClass": {
+   "project-documentation": 18,
+   "code-content": 32
+  },
+  "sends": [
+   {
+    "attempt": "author-1",
+    "provider": "anthropic",
+    "classes": [
+     "code-content",
+     "project-documentation",
+     "derived-composites"
+    ],
+    "instant": "2026-12-08T11:34:48.762Z",
+    "outcome": "sent"
+   }
+  ],
+  "redactions": [],
+  "disclosure": {
+   "unscreenedCloneRead": false,
+   "providers": [
+    "anthropic"
+   ],
+   "statement": "No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."
+  },
+  "attempt": {
+   "attempt": "author-1",
+   "role": "author",
+   "provider": "anthropic",
+   "launch": {
+    "mode": "stand-in",
+    "from": "author/"
+   },
+   "end": "completed"
+  },
+  "candidate": {
+   "identity": "3e1bc40176d443d9395f3c4967c7995bb7341d763eb713443c4f20a60aab8101",
+   "origin": "stand-in",
+   "provider": {
+    "unknown": "the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it"
+   },
+   "refused": [],
+   "references": [
+    {
+     "reference": "src/requests/sessions.py#L200-L219",
+     "result": "fails",
+     "reason": "excluded-content"
+    },
+    {
+     "reference": "src/requests/models.py#L877-L881",
+     "result": "resolves"
+    },
+    {
+     "reference": "src/requests/models.py#L95-L101",
+     "result": "resolves"
+    },
+    {
+     "reference": "src/requests/sessions.py#L216-L219",
+     "result": "fails",
+     "reason": "excluded-content"
+    },
+    {
+     "reference": "src/requests/sessions.py#L218",
+     "result": "fails",
+     "reason": "excluded-content"
+    },
+    {
+     "reference": "src/requests/models.py#L103",
+     "result": "resolves"
+    },
+    {
+     "reference": "src/requests/sessions.py#L379-L390",
+     "result": "fails",
+     "reason": "excluded-content"
+    },
+    {
+     "reference": "src/requests/sessions.py#L384-L385",
+     "result": "fails",
+     "reason": "excluded-content"
+    }
+   ],
+   "trustFailures": 5
+  },
+  "checks": {
+   "keyboard passed": 10,
+   "link passed": 32,
+   "offline passed": 3,
+   "qualification passed": 1,
+   "reference failed": 5,
+   "reference passed": 3,
+   "shell-constructs passed": 4,
+   "statement-kind passed": 1,
+   "text-equivalent passed": 1
+  },
+  "files": {
+   "manifest.json": "b3e1abe6b3ba96ef3c5a3379fcececc27c9a89181088abe55ac3fbdb97167f49",
+   "site/disclosure.html": "09afd6a4cfdc428a46d81b4fb1775ddf674d46f49aeb61b7d5bec6fde8e7fcde",
+   "site/evidence.html": "dbd3d80809f0ba8dd5f5fbc6bfec81fdc3e48dea81b6b4493640e9e0bdbfd5aa",
+   "site/index.html": "52903efac6608e78eb97d0c073340e979dac4d26bf38bbdf02c2985fcc5800b5",
+   "site/pages/index.html": "f3633e3e0432495f60b25d7242339665b0eb3a6fa74a74a630cd2d66b69c65f7",
+   "site/shell.css": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf",
+   "site/source.html": "d45d7190c41067669a4e2070fa63353eee348729b98e0c1e63fdbeacadfc1c4c"
+  }
+ },
+ "surprises": [
+  {
+   "what": "The declared screening policy withholds src/requests/sessions.py, adapters.py and auth.py whole, as excluded-artifact, with HISTORY.md, docs/user/advanced.rst and two test files",
+   "detectors": {
+    "src/requests/sessions.py": "detectors:credential-assignment lines 359",
+    "src/requests/adapters.py": "detectors:credential-assignment lines 284,288,627",
+    "src/requests/auth.py": "detectors:credential-assignment lines 62,69,98,143",
+    "HISTORY.md": "detectors:credential-bearing-url lines 213; scopeDetectors:credential-url-any-scheme lines 213",
+    "docs/user/advanced.rst": "detectors:credential-bearing-url lines 631,634,637; scopeDetectors:credential-url-any-scheme lines 631,634,637,689,690",
+    "tests/test_requests.py": "detectors:credential-bearing-url lines 674,675,1771,2222; scopeDetectors:credential-url-any-scheme lines 674,675,1771,2222",
+    "tests/test_utils.py": "detectors:credential-assignment lines 445; detectors:credential-bearing-url lines 452,455,457,462,466,545,546,550 +12; scopeDetectors:credential-url-any-scheme lines 452,455,457,462,466,545,546,550 +12"
+   },
+   "reading": "[Inferred] each code match is a credential-assignment match on a line that assigns a variable named password from a call (sessions.py line 359 is a tuple assignment of username and password); the documentation and test matches are credential-bearing-url and credential-url-any-scheme matches on example URLs. The detectors named are read by tools/which_detector.mjs, which prints detector ids and line numbers only",
+   "consequence": "A session is never given the file that holds the redirect loop, the Session class, the transport adapter or authentication; references into them fail as excluded-content. The real author run can explain only a mechanism whose source is admitted (models.py, utils.py, cookies.py, api.py, hooks.py and the like). Changing the detectors or the whole-file withholding is the owner's (SEC-5); nothing was changed"
+  },
+  {
+   "what": "The run stops with reason \"recipe defect\"",
+   "detail": "candidate 3e1bc40176d443d9395f3c4967c7995bb7341d763eb713443c4f20a60aab8101 was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment",
+   "reading": "[Observed] the command has no assessment step yet, and names a published but unassessed candidate a recipe defect; it is the one outcome the record carries"
+  }
+ ],
+ "notChecked": [
+  "No headless browser opened this site: the offline and keyboard results above are the command's own static checks",
+  "The stand-in page was not assessed; it is a fixture, not a candidate for comparison with the baseline"
+ ]
+}
