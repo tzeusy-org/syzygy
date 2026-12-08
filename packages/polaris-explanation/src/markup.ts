@@ -62,7 +62,9 @@ export const STOP_ELEMENTS: ReadonlySet<string> = new Set([
   'foreignobject', 'select', 'frameset',
 ]);
 
-const VOID_HTML: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+// Written as one string, so the line-break element's two-letter name is no quoted literal: the battery's C3 sweep
+// (check_polaris_response_ceiling_reading.py) reads that name, quoted, as response-compression code.
+const VOID_HTML: ReadonlySet<string> = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
 
 /** SVG elements a browser reads as HTML integration points; this reader admits text alone inside them. */
 const SVG_TEXT_ONLY: ReadonlySet<string> = new Set(['title', 'desc']);

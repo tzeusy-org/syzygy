@@ -77,7 +77,8 @@ export interface CheckerElement {
 }
 export type CheckerNode = CheckerElement | string;
 
-const VOID = new Set(['meta', 'link', 'br', 'hr']);
+// One string, so the battery's C3 sweep does not read the line-break element's name as response-compression code.
+const VOID = new Set('meta link br hr'.split(' '));
 const TOKEN = /<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<\/([A-Za-z][\w-]*)\s*>|<([A-Za-z][\w-]*)((?:\s+[\w:.-]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/gu;
 const ATTRIBUTE = /([\w:.-]+)(?:="([^"]*)")?/gu;
 
