@@ -34,7 +34,9 @@ import {
   stopRunRecord,
   stopWithoutLoop,
   unknownBecause,
+  type AdmittedSource,
   DISCLOSURE_PAGE,
+  authorshipStatement,
   discloseRawRead,
   renderDisclosurePage,
   type CandidateOrigin,
@@ -52,6 +54,9 @@ import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { authorStep, realLauncher, standInLauncher, type SessionLauncher } from './session-runner.js';
+
+/** Why a stand-in's authorship statement names no provider: it was handed in, and no session was sent. */
+const STAND_IN_PROVIDER = 'the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it';
 
 export interface ExplainIo {
   readonly stdout: (text: string) => void;
@@ -330,9 +335,9 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       else if (answered?.authored !== undefined) {
         // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
         const { attempt, origin } = answered.authored;
-        published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, write, () => record);
+        published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, prepared.source, write, () => record);
       } else if (inputs.standIn !== null) {
-        published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, write, () => record);
+        published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
       }
     }
     return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
@@ -347,6 +352,9 @@ interface Prepared {
   readonly blocked?: string;
   /** The recipe's files as read for its identity, so the run uses the bytes its record names; absent when unreadable. */
   readonly recipe?: readonly RecipeFile[];
+  /** The admitted files' bytes at the pin and the excluded paths, which evidence references resolve against; absent when the
+   * source was not read. */
+  readonly source?: AdmittedSource;
   /** The admitted files' bytes, by path, as read at the pin; present once the source is prepared. */
   readonly admittedBytes?: ReadonlyMap<string, Uint8Array>;
   /** The declared policy, for generated text and classes; absent with a stand-in source screen. */
@@ -418,7 +426,9 @@ async function prepare(
   const admittedBytes = new Map<string, Uint8Array>();
   const admittedPaths = new Set(prepared.admitted.map((file) => file.path));
   for (const file of tree.files) if (admittedPaths.has(file.path)) admittedBytes.set(file.path, file.bytes);
-  return { ...recipeRead, admittedBytes, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
+  // The bytes the run admitted, read from git at the pin: references resolve against these, never against a working tree.
+  const source: AdmittedSource = { admitted: admittedBytes, excluded: new Set(prepared.excluded.map((file) => file.path)) };
+  return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
 type Published = { readonly candidate: string } | { readonly unpublished: string };
@@ -440,25 +450,32 @@ async function publishAuthored(
   attempt: string,
   recipe: readonly RecipeFile[] | undefined,
   policy: DeclaredPolicy | undefined,
+  source: AdmittedSource | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<Published> {
   const read = await readAuthorOut(directory);
   if ('fault' in read) return { unpublished: read.fault };
+  if (source === undefined) return { unpublished: 'the admitted source was not read, so no evidence reference can be resolved' };
   const screened = screenGeneratedFiles(policy, attempt, read);
   if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
   const authored = screened.kept;
+  // The provider the authorship statement names (PEX-REQ-033). A stand-in is a result handed in, with no send record: no session
+  // was sent, so no provider is known to have composed it, and the statement says so rather than naming the provider a session
+  // would have been sent to (#1205 review N4). An author session's result names the provider of its attempt's send record.
+  const provider = origin === 'stand-in' ? unknownBecause(STAND_IN_PROVIDER) : providerOfAttempt(current().sends, attempt);
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
   const publication = await publishCandidate({
-    out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure,
+    out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
   });
   await write({
     ...current(),
     candidates: [...current().candidates, {
       identity: publication.candidate,
       origin,
+      provider,
       authored: publication.authored,
       refused: publication.refused,
       evidenceReferences: publication.evidenceReferences,
@@ -468,6 +485,16 @@ async function publishAuthored(
     checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
   });
   return { candidate: publication.candidate };
+}
+
+/** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is
+ * recorded or its sends name more than one provider. */
+function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string | ReturnType<typeof unknownBecause> {
+  const providers = [...new Set(sends.filter((send) => send.attempt === attempt && send.outcome === 'sent').map((send) => send.provider))];
+  if (providers.length === 1) return providers[0]!;
+  return unknownBecause(providers.length === 0
+    ? `the run records no send of attempt ${attempt}, so no provider is known to have composed it`
+    : `the run records sends of attempt ${attempt} to more than one provider (${providers.join(', ')})`);
 }
 
 /** The stop: the site's source page and the manifest written, their digests and the stop recorded, the record's digest printed. */
@@ -486,7 +513,10 @@ async function finish(
   const site = path.join(out, 'site');
   await mkdir(site, { recursive: true });
   await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(closed));
-  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(closed.disclosure, closed.declaration, closed.screeningPolicy.identity));
+  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
+  const candidate = closed.candidates[0];
+  const authorship = candidate === undefined ? undefined : authorshipStatement(closed.recipe.identity, candidate.provider);
+  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(closed.disclosure, closed.declaration, closed.screeningPolicy.identity, authorship));
   const pages: Record<string, string> = {};
   const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
   for (const name of names) {

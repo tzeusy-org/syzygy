@@ -14,11 +14,11 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
-  findBrowserExecutable, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+  findBrowserExecutable, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
-  '<figure data-pex-figure="">',
+  '<figure data-pex-figure="" data-pex-kind="implementation">',
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 40"><text x="10" y="20" data-pex-ref="${ref}">${name} in</text><text x="150" y="20">${name} out</text></svg>`,
   `<figcaption>${name}</figcaption>`,
   `<div data-pex-text-equivalent=""><p>${name} in, then ${name} out.</p></div>`,
@@ -28,8 +28,8 @@ const FIGURE = (name: string, ref: string): string => [
 const FILES = {
   'a-opening.html': page('Opening', [
     '<main>',
-    '<section data-pex-opening=""><h1>What the fixture is for</h1><p data-pex-ref="README.md#L1">It prints one line.</p></section>',
-    '<section data-pex-journey=""><h2>One run</h2><p>Read, then print.</p></section>',
+    '<section data-pex-opening=""><h1 data-pex-framing="">What the fixture is for</h1><p data-pex-kind="declares" data-pex-ref="README.md#L1">It prints one line.</p></section>',
+    '<section data-pex-journey=""><h2 data-pex-framing="">One run</h2><p data-pex-framing="">Read, then print.</p></section>',
     FIGURE('Reading', 'src/main.py#L1'),
     '</main>',
   ].join('\n'), '<link rel="stylesheet" href="look.css">\n'),
@@ -38,6 +38,17 @@ const FILES = {
 };
 
 const ROUTE = 'nav[aria-label="Primary reading route"] a';
+
+// A link on the shell's white and a link on an author background of the focus outline's own colour, #b3261e, which hid a
+// one-colour ring (#1203 review S1).
+const RING_FILES = {
+  'a-ring.html': page('On the ring\'s colour', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="b-plain.html">the plain page</a> after.</p>\n</main>', '<link rel="stylesheet" href="ring.css">\n'),
+  'b-plain.html': page('On white', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="a-ring.html">the ring page</a> after.</p>\n</main>'),
+  'ring.css': 'main { background-color: #b3261e; padding: 1rem; }\n',
+  // A link the shell's external mark follows at once: the mark is raised above later boxes, and the focused link above the
+  // mark, so the mark does not cover the ring's right side (#1205 recheck B1b).
+  'c-marked.html': page('A mark beside the link', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="https://example.invalid/page">an outside page</a> after.</p>\n</main>'),
+};
 const executable = findBrowserExecutable();
 
 describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () => {
@@ -76,8 +87,10 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
   let browser: Browser;
   let run: PublishedRun;
   let broken: PublishedRun;
+  let ring: PublishedRun;
   beforeAll(async () => {
     run = await runWithCandidate(FILES);
+    ring = await runWithCandidate(RING_FILES);
     broken = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
     browser = await launchBrowser(executable!);
     process.stdout.write(`PEX-REQ-013 browser build: ${browser.version} (${executable})\n`);
@@ -115,6 +128,30 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     const recorded = ((broken.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
       .map((failure) => [failure['class'], failure['subject']]);
     expect(recorded).toEqual([['offline-or-keyboard', 'pages/b-detail.html']]);
+  });
+
+  it('shows the focus ring in pixels, a band at least one pixel wide all round the link, on white and on the ring\'s own colour', async () => {
+    const seen: [string, boolean][] = [];
+    for (const name of ['b-plain.html', 'a-ring.html']) {
+      const ringPixels = await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(join(ring.site, 'pages', name)).href);
+        return focusRingPixels(tab, 'ring-target');
+      });
+      process.stdout.write(`PEX-REQ-013 focus ring on ${name}: ${ringPixels.differing} pixels changed, perimeter ${ringPixels.perimeter}, ${ringPixels.tabs} Tab presses\n`);
+      seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
+    }
+    expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
+  });
+
+  it('shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)', async () => {
+    const ringPixels = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(ring.site, 'pages', 'c-marked.html')).href);
+      return focusRingPixels(tab, 'ring-target');
+    });
+    process.stdout.write(`PEX-REQ-013 focus ring beside a mark: ${JSON.stringify(ringPixels.sides)}, ${ringPixels.tabs} Tab presses\n`);
+    const { sides, width, height } = ringPixels;
+    // Each side changes along at least its own length: one band of the ring, at least a pixel deep, the whole way along.
+    expect([sides.top >= width, sides.right >= height, sides.bottom >= width, sides.left >= height]).toEqual([true, true, true, true]);
   });
 
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {

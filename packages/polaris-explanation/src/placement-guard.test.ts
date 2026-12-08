@@ -259,6 +259,9 @@ const ALLOWED_GLOBALS = new Set([
   'Number.isInteger',
   // Publication's reader and admission (syzygy-x0j4.4.3): pure parsing and conversion.
   'Number.parseFloat', 'Number.parseInt', 'Object.entries', 'String.fromCodePoint', 'Uint8Array.from',
+  // Evidence references, links and admission's value rules (syzygy-x0j4.4.4): a line number's conversion, an own-key test of a
+  // literal table, and the magnitude of a skew angle.
+  'Number', 'Object.hasOwn', 'Math.abs',
 ]);
 
 describe('the core is pure and imports @syzygy/support alone', () => {

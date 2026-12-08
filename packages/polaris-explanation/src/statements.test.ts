@@ -1,0 +1,94 @@
+// The statement reader's cases the conformance fixtures of PEX-REQ-033 and 034 do not hold (syzygy-x0j4.4.4): an Unknown with no
+// reason, a block with both marks, a kind the conventions do not name, a disagreement mark on an element that is not a block,
+// nested blocks, unmarked text owned by its outermost block element, a qualification outside any block, and the authorship
+// statement when the recipe or the provider is Unknown. Expected values are literals.
+import { describe, expect, it } from 'vitest';
+import { readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
+import { authorshipStatement } from './publication.js';
+import { readStatements } from './statements.js';
+
+const read = (markup: string): ReturnType<typeof readStatements> => {
+  const document = readMarkup(`<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n</head>\n<body>\n${markup}\n</body>\n</html>\n`);
+  if ('fault' in document) throw new Error(document.fault);
+  const parentOf = new Map<ElementNode, ElementNode | null>();
+  const link = (nodes: readonly Node[], parent: ElementNode | null): void => {
+    for (const node of nodes) {
+      if (node.kind !== 'element') continue;
+      parentOf.set(node, parent);
+      link(node.children, node);
+    }
+  };
+  link((document as MarkupDocument).children, null);
+  const html = (document as MarkupDocument).children.find((node): node is ElementNode => node.kind === 'element')!;
+  const body = html.children.filter((node): node is ElementNode => node.kind === 'element')[1]!;
+  return readStatements(body, parentOf);
+};
+
+const findings = (body: string): string[][] => read(body).findings.map((finding) => [finding.check, finding.element.name, finding.detail]);
+
+describe('the statement reader', () => {
+  it('fails an Unknown with no reason, or with an empty one', () => {
+    expect(findings('<p data-pex-kind="unknown">Unknown.</p><p data-pex-kind="unknown">Unknown: <span data-pex-reason=""> </span></p>')).toEqual([
+      ['statement-kind', 'p', 'the Unknown block states no reason'],
+      ['statement-kind', 'p', 'the Unknown block states no reason'],
+    ]);
+  });
+
+  it('fails a block with both marks, and a kind the conventions do not name', () => {
+    expect(findings('<p data-pex-kind="unknown" data-pex-framing="">x <span data-pex-reason="">r</span></p><p data-pex-kind="observed" data-pex-ref="a#L1">y</p>')).toEqual([
+      ['statement-kind', 'p', 'the block is marked with a kind and as framing, so its kind cannot be told'],
+      ['statement-kind', 'p', 'the block names the kind "observed", which the conventions do not name'],
+    ]);
+  });
+
+  it('fails a disagreement mark on an element that is not a block, and one whose other side is not of the other kind', () => {
+    expect(findings([
+      '<p data-pex-framing="">x <span data-pex-disagrees="b">y</span></p>',
+      '<p id="a" data-pex-kind="declares" data-pex-ref="r#L1" data-pex-disagrees="b">a</p>',
+      '<p id="b" data-pex-kind="work" data-pex-ref="r#L1" data-pex-disagrees="a">b</p>',
+    ].join(''))).toEqual([
+      ['statement-kind', 'p', 'the block is marked as disagreeing with "b", and no block of the other side of a declares and implementation pair marks it back'],
+      ['statement-kind', 'p', 'the block is marked as disagreeing with "a", and no block of the other side of a declares and implementation pair marks it back'],
+      ['statement-kind', 'span', 'the element is marked as disagreeing but is not a block of a recognised kind'],
+    ]);
+  });
+
+  it('counts a reference for the nearest block only, so a nested block needs its own', () => {
+    expect(findings('<section data-pex-kind="implementation" data-pex-ref="a#L1"><p data-pex-kind="inference">inner</p></section>')).toEqual([
+      ['statement-kind', 'p', 'the inference carries no evidence reference: a statement that rests on no source is Unknown'],
+    ]);
+  });
+
+  it('gives unmarked text to its outermost block element, or else to its nearest HTML element that is not phrasing', () => {
+    expect(findings('<figure><figcaption>c</figcaption><div><p>d</p></div></figure><div>loose <em>words</em></div><ul><li>one</li><li>two</li></ul>')).toEqual([
+      ['statement-kind', 'figure', 'the block is marked with no kind of statement and not as framing'],
+      ['statement-kind', 'div', 'the block is marked with no kind of statement and not as framing'],
+      ['statement-kind', 'li', 'the block is marked with no kind of statement and not as framing'],
+      ['statement-kind', 'li', 'the block is marked with no kind of statement and not as framing'],
+    ]);
+  });
+
+  it('fails a qualification with no block around it, and passes one inside a block element', () => {
+    expect(read('<main><p data-pex-framing="">x</p><div><em data-pex-gap="" data-pex-framing="">g</em></div><p><em data-pex-condition="">c</em></p></main>').findings
+      .filter((finding) => finding.check === 'qualification').map((finding) => [finding.element.name, finding.after, finding.detail])).toEqual([
+      ['em', true, 'the qualification (data-pex-gap) stands outside the block of any statement or figure'],
+    ]);
+  });
+
+  it('reads a complete disagreement pair at both sides', () => {
+    const statements = read('<p id="a" data-pex-kind="declares" data-pex-ref="r#L1" data-pex-disagrees="b">a</p><p id="b" data-pex-kind="implementation" data-pex-ref="r#L2" data-pex-disagrees="a">b</p>');
+    expect(statements.findings).toEqual([]);
+    expect(statements.disagreements.map((side) => [side.kind, side.otherId, side.otherKind])).toEqual([['declares', 'b', 'implementation'], ['implementation', 'a', 'declares']]);
+  });
+});
+
+describe('the authorship statement', () => {
+  it('names an Unknown recipe or provider with its reason', () => {
+    expect(authorshipStatement({ unknown: 'the recipe cannot be read' }, 'p1')).toBe(
+      '<p data-pex-shell="authorship">This account was composed by a model session: recipe <span data-pex-unknown="">Unknown: the recipe cannot be read</span>, provider <code>p1</code>. Each statement in it is the author\'s reading of the source, whatever kind it is marked.</p>',
+    );
+    expect(authorshipStatement(undefined, { unknown: 'the declaration names no provider' })).toBe(
+      '<p data-pex-shell="authorship">This account was composed by a model session: recipe <span data-pex-unknown="">Unknown: the run could not establish the recipe&#39;s identity</span>, provider <span data-pex-unknown="">Unknown: the declaration names no provider</span>. Each statement in it is the author\'s reading of the source, whatever kind it is marked.</p>',
+    );
+  });
+});

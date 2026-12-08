@@ -4,7 +4,8 @@
   "html": {
     "globalAttributes": [
       "id", "class", "lang", "title", "aria-label", "aria-labelledby", "aria-describedby",
-      "data-pex-figure", "data-pex-text-equivalent", "data-pex-ref", "data-pex-opening", "data-pex-journey"
+      "data-pex-figure", "data-pex-text-equivalent", "data-pex-ref", "data-pex-opening", "data-pex-journey",
+      "data-pex-kind", "data-pex-framing", "data-pex-quote", "data-pex-reason", "data-pex-condition", "data-pex-gap", "data-pex-disagrees"
     ],
     "elements": {
       "html": [], "head": [], "title": [], "body": [],
@@ -65,7 +66,7 @@
       "attributes": ["data-pex-shell", "data-pex-check", "data-pex", "data-pex-unknown", "data-pex-class", "data-pex-disclosure", "data-pex-provider"]
     },
     "css": {
-      "properties": { "outline": "*", "outline-offset": "*" },
+      "properties": { "outline": "*", "outline-offset": "*", "box-shadow": "*", "position": "*", "z-index": "*" },
       "pseudoClasses": ["focus-visible"]
     }
   }

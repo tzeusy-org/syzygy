@@ -6,8 +6,9 @@
 // publication-fixtures.testkit.ts) and runs on files; it shares nothing with publication.
 //
 // Not exercised here, and why: a span redacted under PEX-REQ-002 is screening's (syzygy-x0j4.4.2); the failure mark a failing
-// reference gets at its claim is PEX-REQ-022's (task 1.12). The failing reference below is one no check yet fails; its block is
-// observed present, with the shell's mark (its evidence route) inside it.
+// reference gets at its claim is PEX-REQ-022's (task 1.12), tested there; here its block is observed present, with the shell's
+// marks (its kind, its evidence route and the failure) inside it. Each block carries a kind or the framing mark (PEX-REQ-033)
+// so that no kind check fails here.
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -17,19 +18,19 @@ import {
 const GUIDE = page('A guide to the fixture', [
   '<main>',
   '<section data-pex-opening="">',
-  '<h1>What the fixture is for</h1>',
-  '<p data-pex-ref="src/main.py#L1">The fixture prints one line, <em>but only when it is run as a script</em> and not imported.</p>',
+  '<h1 data-pex-framing="">What the fixture is for</h1>',
+  '<p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">The fixture prints one line, <em>but only when it is run as a script</em> and not imported.</p>',
   '</section>',
   '<section data-pex-journey="">',
-  '<h2>One run</h2>',
-  '<ol>',
+  '<h2 data-pex-framing="">One run</h2>',
+  '<ol data-pex-kind="implementation">',
   '<li>The interpreter reads <code>src/main.py</code>.</li>',
   '<li data-pex-ref="src/main.py#L1-L1">It calls <code>print</code> once.</li>',
   '<li>The process ends.</li>',
   '</ol>',
-  '<p data-pex-ref="missing/nowhere.py#L4">A reference to a path the subject does not have.</p>',
+  '<p data-pex-kind="implementation" data-pex-ref="missing/nowhere.py#L4">A reference to a path the subject does not have.</p>',
   '</section>',
-  '<figure data-pex-figure="">',
+  '<figure data-pex-figure="" data-pex-kind="implementation">',
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 40" role="img" aria-label="Read, then print">',
   '<rect x="1" y="1" width="80" height="30" fill="none" stroke="#333"></rect>',
   '<text x="10" y="20" data-pex-ref="src/main.py#L1">Read source</text>',
@@ -39,13 +40,13 @@ const GUIDE = page('A guide to the fixture', [
   '<figcaption>The fixture reads its source, then prints a line.</figcaption>',
   '<div data-pex-text-equivalent=""><p>First Read source, then Print a line.</p></div>',
   '</figure>',
-  '<table><caption>Files</caption><thead><tr><th scope="col">Path</th><th scope="col">Role</th></tr></thead>',
+  '<table data-pex-kind="implementation"><caption>Files</caption><thead><tr><th scope="col">Path</th><th scope="col">Role</th></tr></thead>',
   '<tbody><tr data-pex-ref="README.md#L1"><td>README.md</td><td>Says what the subject is</td></tr></tbody></table>',
-  '<p>See <a href="second.html#more">the second page</a> and <a href="https://example.invalid/doc">an outside page</a>.</p>',
+  '<p data-pex-framing="">See <a href="second.html#more">the second page</a> and <a href="https://example.invalid/doc">an outside page</a>.</p>',
   '</main>',
 ].join('\n'), '<link rel="stylesheet" href="guide.css">\n');
 
-const SECOND = page('Second page', '<main><h1 id="more">More</h1><p>Back to <a href="guide.html">the guide</a>.</p></main>');
+const SECOND = page('Second page', '<main><h1 id="more" data-pex-framing="">More</h1><p data-pex-framing="">Back to <a href="guide.html">the guide</a>.</p></main>');
 
 const FILES = { 'guide.html': GUIDE, 'second.html': SECOND, 'guide.css': 'main { max-width: 40rem; }\n' };
 
@@ -111,7 +112,10 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     expect(textUnder(withoutShell(block))).toBe('A reference to a path the subject does not have.');
     const marks = [...walk(block)].filter((element: CheckerElement) => element.attributes['data-pex-shell'] !== undefined);
     expect(marks.map((mark) => [mark.attributes['data-pex-shell'], textUnder(mark)])).toEqual([
+      ['kind', '[what the implementation holds]'],
       ['evidence-route', '[evidence: missing/nowhere.py, line 4]'],
+      ['failed-check', 'Check failed: this reference does not resolve at the pinned commit (path-absent): missing/nowhere.py is not a path at the pinned commit.'],
+      ['what-a-check-shows', 'What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.'],
     ]);
   });
 
@@ -119,8 +123,8 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     const tree = readHtml(readText(join(run.site, 'pages', 'guide.html')));
     const shell = [...walk(tree)].filter((element) => element.attributes['data-pex-shell'] !== undefined).map((element) => element.attributes['data-pex-shell']);
     expect(shell).toEqual([
-      'style', 'disclosure', 'navigation', 'anchor', 'evidence-route', 'anchor', 'evidence-route', 'evidence-route', 'anchor', 'anchor', 'evidence-routes',
-      'evidence-route', 'evidence-route',
+      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'evidence-route', 'anchor', 'kind', 'evidence-route', 'kind', 'evidence-route',
+      'failed-check', 'what-a-check-shows', 'kind', 'anchor', 'anchor', 'evidence-routes', 'evidence-route', 'kind', 'evidence-route', 'external',
     ]);
   });
 });
