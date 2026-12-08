@@ -7,24 +7,28 @@
     "1.18"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444; design as amended by A-445)",
-  "commit": "be4fc3e61029918c315a83fc134e728388cf7717",
+  "commit": "0da810c283fff50461371774f3edfb03efff6d4e",
   "subject": [
     "packages/polaris-explanation/src/session.ts",
     "packages/polaris-explanation/src/run-record.ts",
     "apps/syzygy/src/explain/session-runner.ts",
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/egress.ts",
+    "packages/polaris-explanation/src/source-preparation.ts",
+    "packages/polaris-explanation/src/placement-guard.test.ts",
     "packages/polaris-explanation/recipe/author.md",
     "packages/polaris-explanation/recipe/repair.md",
     "packages/polaris-explanation/recipe/reader-tasks.md",
     "packages/polaris-explanation/recipe/settings.json"
   ],
   "subjectSha256": {
-    "packages/polaris-explanation/src/session.ts": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+    "packages/polaris-explanation/src/session.ts": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
     "packages/polaris-explanation/src/run-record.ts": "0cba3ab0e8d7ea3d359e4bf8102f92d282f2592438664e83457802057b74412b",
     "apps/syzygy/src/explain/session-runner.ts": "b5fbef7131815bc722a1b9d200bf6fecd2a185126e8b10c6bc26898afefa25b9",
-    "apps/syzygy/src/explain/command.ts": "ea9665a4ae6cf11f3e2f727e49dac105595ca3e695038982c86d4dd8a395a86a",
-    "apps/syzygy/src/explain/egress.ts": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+    "apps/syzygy/src/explain/command.ts": "2a31d0b642c69d6c8d21d881a9075b25bf6d6c2597a287c592b447b6268e0ff5",
+    "apps/syzygy/src/explain/egress.ts": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
+    "packages/polaris-explanation/src/source-preparation.ts": "4c5253fe9787c18e93d6b9d4a585076daf4fb0cfae762a69c3d054a2edaa82df",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
     "packages/polaris-explanation/recipe/author.md": "3761d2629d2908cbd0fdddf7f32c0aef7de08ae0eadf4ec321658a75c572754b",
     "packages/polaris-explanation/recipe/repair.md": "92d8b0b74e80709c69337438817d8e37d0d3df76631b518ee22e6860b5aa1e1d",
     "packages/polaris-explanation/recipe/reader-tasks.md": "c6113e40301fbfa62facc17639bccce0cbb07d72d2b5ac698af309de3871e56a",
@@ -33,16 +37,18 @@
   "testFilesSha256": {
     "packages/polaris-explanation/src/session.test.ts": "dd5210a74e00024aa4c628566fea986461093e0e06acc936a8ae7dc53d89bbc9",
     "apps/syzygy/src/explain/session-runner.test.ts": "fe497b0880fb460bbdf37b95852f540632cd859ca0935f9ead509ceafe1998d4",
-    "apps/syzygy/src/explain/pex-req-003.test.ts": "21b134a980633540a52ee7befa604ffa1d3d48cb693ca24bb026a809450a25f5",
-    "apps/syzygy/src/explain/pex-req-050.test.ts": "9aaa4e947969d157b3a1767bc733036d3ca8d344eca568dc16c46414bcd96662",
-    "apps/syzygy/src/explain/pex-req-052.test.ts": "d13df18de74e8321dae02bf7901ddf74d8ea5a84635ffb9e46edcd0c8af3c8a5"
+    "apps/syzygy/src/explain/pex-req-003.test.ts": "cdd57e455e15bbc883d31064614bd68db96bad770bffa74dad9b0d405182180f",
+    "apps/syzygy/src/explain/pex-req-050.test.ts": "f4a8ca4e9ddf9a9858eecb8d277685c7d636a683bca85dbb2562fc39d35d4128",
+    "apps/syzygy/src/explain/pex-req-052.test.ts": "d13df18de74e8321dae02bf7901ddf74d8ea5a84635ffb9e46edcd0c8af3c8a5",
+    "apps/syzygy/src/explain/pex-req-002.test.ts": "0979ec1f5515731c3cb76735decd60849f09af8b973f9ddea01bc9b55b3f508e",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca"
   },
   "mutationRecord": {
     "path": "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
-    "commit": "be4fc3e61029918c315a83fc134e728388cf7717",
-    "killed": 26,
+    "commit": "0da810c283fff50461371774f3edfb03efff6d4e",
+    "killed": 30,
     "survived": 0,
-    "of": 26,
+    "of": 30,
     "unmutatedRunsGreen": true,
     "unmutatedRunsIdentical": true
   },
@@ -188,6 +194,28 @@
         "mutant": "118-O4-started-elsewhere",
         "outcome": "killed"
       }
+    ],
+    "PEX-REQ-004": [
+      {
+        "falsifier": "assignment destructuring by a string-literal key ({ 'constructor': F } = f)",
+        "mutant": "guard-G1-literal-assignment-key",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "assignment destructuring by a computed key ({ ['constructor']: F } = f, { [key]: F } = f)",
+        "mutant": "guard-G2-computed-assignment-key",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a cast to a string-literal type that bounds a key the checker does not hold",
+        "mutant": "guard-G3-cast-to-literal-key",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a cast whose operand is already one of the literals refused with the rest",
+        "mutant": "guard-G4-cast-of-same-literal-refused",
+        "outcome": "killed"
+      }
     ]
   },
   "realModeProof": {
@@ -217,15 +245,22 @@
     "An attempt that ends without a usable result is charged, recorded and its whole working directory removed unread (discard); it is not tried again (PEX-REQ-050).",
     "The tool runs with HOME and PATH only, plus the one switch that keeps its traffic to the provider; it uses its own login under HOME, which the runner neither copies nor reads."
   ],
+  "carriedFromTheRecheckOf1204": [
+    "The publish step screens every author result as generated text before publishing it, a session's kept copy (screened again, unchanged) and a stand-in's recorded author/out/ alike; redactions name the session's attempt, or 'stand-in'; every page carries the disclosure route.",
+    "The placement guard reads an object literal's member names as it reads a binding element's: a string-literal reflective name, or a computed key that is reflective or unbounded, is refused, so assignment destructuring ({ 'constructor': F } = f) is closed.",
+    "The guard refuses a cast to a string-literal type unless the operand's own type is already one of its literals (('constr' + 'uctor') as 'x' made an unbounded key look bounded); the three product casts of that kind became narrowings.",
+    "PEX-REQ-050 observes the discarded attempt's directory as the step answers: the command's work/ cleanup after the step had made the after-run check blind to discard (mutant 050-D1 survived the first rebased run, and is killed now)."
+  ],
   "recoveredFromPolarisV1Final": "nothing",
   "gates": {
-    "commit": "be4fc3e61 (the mutation record's commit, on agent/syzygy-x0j4.4.2 at 6f380b3ba; rebases onto main after #1204 merges)",
-    "npm run check": "exit 0; typecheck clean; unit tier 2,839 passed",
-    "npm run check:all": "exit 0; unit 2,839 passed; integration 1,003 passed; e2e 5 skipped, and 79 passed with 68 skipped; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
+    "commit": "0da810c28 (the mutation record's commit and the gate runs', on main bf962b2d7 after #1204 merged)",
+    "environment": "SYZYGY_POC_BROWSER=Chrome for Testing 159.0.8154.6 (ms-playwright chromium-1255) and XDG_RUNTIME_DIR set, so the browser rows ran",
+    "npm run check:all": "exit 0; typecheck clean; unit 2,839 passed; integration 1,005 passed; e2e 5 passed, then 146 passed with 1 skipped of 147; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
     "read census, unit tier": "npm test under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs --require-canaries: files=135 paths=379 pairs=1372 misses=0",
-    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=67 paths=7519 pairs=8405 misses=0. The e2e tier's census was not run locally",
-    "mutants": "26 killed, 0 survived, of 26; unmutated selection green and identical twice",
+    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=67 paths=7520 pairs=8411 misses=0",
+    "read census, e2e tier": "npm run test:e2e under SYZYGY_READ_CENSUS with the browser env, then scripts/check_read_census.mjs: files=12 paths=221 pairs=223 misses=0",
+    "mutants": "30 killed, 0 survived, of 30; unmutated selection green and identical twice",
     "check_governance": "22 OK, 17 WARN, 0 FAIL (warnings pre-existing)",
-    "check_polaris_explanation_spec": "OK, no finding"
+    "check_polaris_explanation_spec": "OK, no finding (tasks: 47)"
   }
 }

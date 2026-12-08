@@ -1,18 +1,20 @@
 {
   "title": "syzygy-x0j4.4.5 rule-6 mutants: the session runner's falsifiers of PEX-REQ-003, PEX-REQ-050 and PEX-REQ-052, and the real-mode options of task 1.18",
   "bead": "syzygy-x0j4.4.5",
-  "commit": "be4fc3e61029918c315a83fc134e728388cf7717",
+  "commit": "0da810c283fff50461371774f3edfb03efff6d4e",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/egress.ts",
     "apps/syzygy/src/explain/session-runner.ts",
+    "packages/polaris-explanation/src/placement-guard.test.ts",
     "packages/polaris-explanation/src/session.ts"
   ],
   "subjectSha256": {
-    "apps/syzygy/src/explain/command.ts": "ea9665a4ae6cf11f3e2f727e49dac105595ca3e695038982c86d4dd8a395a86a",
-    "apps/syzygy/src/explain/egress.ts": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+    "apps/syzygy/src/explain/command.ts": "2a31d0b642c69d6c8d21d881a9075b25bf6d6c2597a287c592b447b6268e0ff5",
+    "apps/syzygy/src/explain/egress.ts": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
     "apps/syzygy/src/explain/session-runner.ts": "b5fbef7131815bc722a1b9d200bf6fecd2a185126e8b10c6bc26898afefa25b9",
-    "packages/polaris-explanation/src/session.ts": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203"
+    "packages/polaris-explanation/src/placement-guard.test.ts": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
+    "packages/polaris-explanation/src/session.ts": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8"
   },
   "tool": "docs/evidence/syzygy-x0j4-4-5/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -35,10 +37,11 @@
       "attempt": 1,
       "project": "unit",
       "files": [
-        "packages/polaris-explanation/src/session.test.ts"
+        "packages/polaris-explanation/src/session.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 30,
+      "total": 45,
       "failed": []
     },
     {
@@ -58,10 +61,11 @@
       "attempt": 2,
       "project": "unit",
       "files": [
-        "packages/polaris-explanation/src/session.test.ts"
+        "packages/polaris-explanation/src/session.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 30,
+      "total": 45,
       "failed": []
     }
   ],
@@ -89,9 +93,9 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a session's candidate published from anything but intake's screened copy",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "ea9665a4ae6cf11f3e2f727e49dac105595ca3e695038982c86d4dd8a395a86a",
-      "old": "await publishAuthored(out, path.join(out, 'candidates', answered.authored.attempt), answered.authored.origin,",
-      "new": "await publishAuthored(out, path.join(out, 'work', answered.authored.attempt, 'out'), answered.authored.origin,",
+      "subjectSha256": "2a31d0b642c69d6c8d21d881a9075b25bf6d6c2597a287c592b447b6268e0ff5",
+      "old": "published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt,",
+      "new": "published = await publishAuthored(out, path.join(out, 'work', attempt, 'out'), origin, attempt,",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
       "total": 9,
@@ -107,7 +111,7 @@
       "requirement": "PEX-REQ-050",
       "falsifier": "what an attempt with no usable result wrote left in the output directory",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+      "subjectSha256": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
       "old": "    async discard(attempt) {\n      await rm(directoryOf(attempt), { recursive: true, force: true });",
       "new": "    async discard(attempt) {\n      void attempt;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
@@ -161,7 +165,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a result read from outside out/",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+      "subjectSha256": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
       "old": "      const returned = path.join(directory, 'out');\n      const keptRoot",
       "new": "      const returned = directory;\n      const keptRoot",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -179,7 +183,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a symlink under out/ followed out of the working directory",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+      "subjectSha256": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
       "old": "      const stats = await lstat(full);",
       "new": "      const stats = await (await import('node:fs/promises')).stat(full);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -197,7 +201,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a working directory holding a symlink sent",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+      "subjectSha256": "c95f1ebf9c44afa02956f33119cc00a847b06503981ea5a3f236e04dfd015676",
       "old": "      else found.push({ path: relative, kind: 'other', sha256: '' });",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -235,7 +239,7 @@
       "requirement": "PEX-REQ-050",
       "falsifier": "the result of an attempt with no usable result taken as a candidate",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "    resultTaken: report.end === 'completed',",
       "new": "    resultTaken: true,",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
@@ -255,7 +259,7 @@
       "requirement": "PEX-REQ-050",
       "falsifier": "an attempt whose usage was not reported charged below its ceiling",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "isUnknown(figure) ? { measure, amount: ceiling, basis: 'ceiling' }",
       "new": "isUnknown(figure) ? { measure, amount: 0, basis: 'ceiling' }",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
@@ -361,7 +365,7 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "a figure the tool did not report recorded as zero",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "    usage[measure] = isCount(figure, 0) ? figure : unreported(`usage.${USAGE_FIELDS[measure]}`);",
       "new": "    usage[measure] = isCount(figure, 0) ? figure : 0;",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
@@ -379,7 +383,7 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "a stand-in attempt's unreported figures recorded as zero",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "  const missing = unknownBecause(why);",
       "new": "  const missing = 0 as never;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-052.test.ts",
@@ -413,7 +417,7 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "the model the tool reported not recorded",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "    models: report.models,",
       "new": "    models: [],",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-052.test.ts",
@@ -431,7 +435,7 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "the tool's worked-out cost recorded as a reported count",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+      "subjectSha256": "b6cb77899c389e022377b77eee8a63d6722ab62496cf98e4e10feefcc7e32da8",
       "old": "{ value: cost, label: 'Inferred',",
       "new": "{ value: cost, label: 'Observed',",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
@@ -529,9 +533,77 @@
       ],
       "outcome": "killed",
       "restored": true
+    },
+    {
+      "id": "guard-G1-literal-assignment-key",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "assignment destructuring by a string-literal key ({ 'constructor': F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
+      "old": "if ((ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {",
+      "new": "if (ts.isIdentifier(name) && REFLECTIVE_MEMBERS.has(name.text)) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-G2-computed-assignment-key",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "assignment destructuring by a computed key ({ ['constructor']: F } = f, { [key]: F } = f)",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
+      "old": "        } else if (ts.isComputedPropertyName(name)\n",
+      "new": "        } else if (false && ts.isComputedPropertyName(name)\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-G3-cast-to-literal-key",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "a cast to a string-literal type that bounds a key the checker does not hold",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
+      "old": "        if (literals.size > 0) {",
+      "new": "        if (false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-G4-cast-of-same-literal-refused",
+      "requirement": "PEX-REQ-004",
+      "falsifier": "a cast whose operand is already one of the literals refused with the rest",
+      "file": "packages/polaris-explanation/src/placement-guard.test.ts",
+      "subjectSha256": "667a360a0e85643c29ddb59e5012d22032eaea4201c438c95f1595547c1ee4ca",
+      "old": "if (!parts.every((part) => part.isStringLiteral() && literals.has(part.value))) reflective.push",
+      "new": "if (!parts.every((part) => part.isStringLiteral() && false)) reflective.push",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck)"
+      ],
+      "outcome": "killed",
+      "restored": true
     }
   ],
-  "killed": 26,
+  "killed": 30,
   "survived": 0,
-  "of": 26
+  "of": 30
 }
