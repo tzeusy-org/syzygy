@@ -133,7 +133,9 @@ since commit `520b0b50d`.
   subskill with `information-design` and `accessibility`
   (`docs/polaris-explanation/DESIGN-PROFILE.md`). It is working guidance,
   not a requirement and not an oracle. `[Inferred]` It is uncalibrated
-  (U-4).
+  (U-4). *Stale since 2026-12-09 (0.2.1, A-456): version 1 was tried on
+  the calibration set and replaced by version 2, itself tried on five
+  cases with a mixed result; U-4 in `spec.md` says what stands.*
 - Experience expectations that are observable are requirements: offline
   and keyboard use (PEX-REQ-013), text equivalents (PEX-REQ-012),
   failures shown at the claim (PEX-REQ-022).

@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.0, adopted by agent adoption A-444
-> (2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.1, adopted by agent adoption A-456
+> (2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -223,11 +223,17 @@ destination but the declared provider (CC-SEC-2).
   Tried; anchors did not separate (D1, D2, D5); v2 follows in
   syzygy-x0j4.5.2 part 3
   (`docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`).
-  Version 2 (part 3) separates D1 and D2 on visual explanation and caps
-  D5's navigation; it does not separate D3 on information structure, and
-  its navigation cap also caught a shell defect in A1
+  Version 2 (part 3) separates D1 and D2 on visual explanation. V2-D5
+  did not hold: the navigation cap caps D5, and caps A1 too, at an
+  evidence entry of the contents route; `[Inferred]` that stop is the
+  shell's, not the case's. V2-D3 did not hold: D3 scores as A1 on
+  information structure
   (`docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`).
-  Those two follow in syzygy-x0j4.26, after syzygy-x0j4.24's route fix.
+  Version 2 ships with both. Its navigation cap fires on the shell's own
+  evidence stops, which syzygy-x0j4.24 moved to the end of the route but
+  left on it, so a candidate with two or more references has a capped
+  stop its author cannot repair. Version 3 (syzygy-x0j4.26) must decide
+  both.
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per
