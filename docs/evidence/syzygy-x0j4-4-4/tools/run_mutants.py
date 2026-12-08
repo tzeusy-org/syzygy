@@ -48,6 +48,7 @@ TPUB = ("unit", "packages/polaris-explanation/src/publication.test.ts")
 T012 = ("integration", "apps/syzygy/src/explain/pex-req-012.test.ts")
 T010 = ("e2e", "apps/syzygy/src/explain/pex-req-010.test.ts")
 T013 = ("e2e", "apps/syzygy/src/explain/pex-req-013.test.ts")
+TSESS = ("integration", "apps/syzygy/src/explain/session-runner.test.ts")
 
 PUB = "packages/polaris-explanation/src/publication.ts"
 EVI = "packages/polaris-explanation/src/evidence.ts"
@@ -145,8 +146,8 @@ MUTANTS = [
      "    if (kind === 'none' as StatementKind && !own.some(", TSTMT),
     # AC-5: the Unknown paths the package adds
     ("ac5-U2-provider-unknown-named", "AC-5", "a stand-in, which no session sent, shows a provider anyway (#1205 review N4)", CMD,
-     "  const provider = unknownBecause(STAND_IN_PROVIDER);",
-     "  const provider = 'fixture-provider';", T033),
+     "  const provider = origin === 'stand-in' ? unknownBecause(STAND_IN_PROVIDER) : providerOfAttempt(current().sends, attempt);",
+     "  const provider = origin === 'stand-in' ? 'fixture-provider' : providerOfAttempt(current().sends, attempt);", T033),
     ("ac5-U3-recipe-unknown-hidden", "AC-5", "an Unknown recipe identity rendered as if known", PUB,
      "  const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\\'s identity' });",
      "  const recipe = named(isUnknown(recipeIdentity) || recipeIdentity === undefined ? 'unknown' : recipeIdentity);", TSTMT),
@@ -371,6 +372,10 @@ MUTANTS = [
     ('R2-pin-font-style', '#1205 recheck2 pins', "the marks' style not pinned, so italic reaches them", 'packages/polaris-explanation/src/publication.ts',
      "    + 'font-style: normal !important; white-space",
      "    + 'white-space", T034),
+    # The merge with M1-E (#1206): an author session's result names its attempt's provider
+    ("M1E-session-provider-unknown", "PEX-REQ-033", "an author session's result names no provider, though its attempt's send record names one", 'apps/syzygy/src/explain/command.ts',
+     "  const provider = origin === 'stand-in' ? unknownBecause(STAND_IN_PROVIDER) : providerOfAttempt(current().sends, attempt);",
+     "  const provider = unknownBecause(STAND_IN_PROVIDER);", TSESS),
     # AC-9
     ("guard-K1-new-core-module-imports-fs", "AC-9", "a new core module imports a file-system module", EVI,
      "import { decodeUtf8 } from '@syzygy/support';",
