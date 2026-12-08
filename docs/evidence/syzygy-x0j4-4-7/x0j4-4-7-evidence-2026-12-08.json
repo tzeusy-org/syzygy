@@ -1,0 +1,111 @@
+{
+  "title": "syzygy-x0j4.4.7 evidence: the residuals of the review of M1-E (#1206 at 45ea5a7f4): S1, S2, N1, N2",
+  "bead": "syzygy-x0j4.4.7",
+  "review": "reviewer-m1b's one-round review of #1206, verdict READY; the residuals are the bead's description (D10: the review gated nothing)",
+  "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
+  "commit": "39e770af3add41019002a45a1e5f9a82d4aa8341",
+  "subject": [
+    "apps/syzygy/src/explain/session-runner.ts",
+    "apps/syzygy/src/explain/publish-step.ts",
+    "apps/syzygy/src/explain/egress.ts",
+    "packages/polaris-explanation/src/placement-guard.test.ts",
+    "docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/session-runner.ts": "8add013bc1104fba142cbff846192f7f70221d17dac909b36e6c683679bbd285",
+    "apps/syzygy/src/explain/publish-step.ts": "83822bde2ae01eb452acef09b2b56b14e44812bcc8218836d39eb03de3d1f4ae",
+    "apps/syzygy/src/explain/egress.ts": "974bc4b5a8865c45f7ca27c16de9f299e80aa0ed34c182b0f8c76a84d65498b9",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "d19b5ec7a2d1dd9369c44eb4ca5350a05c18efe2e814e33cb9627647038ec8b2",
+    "docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json": "a2a826076d2f25d23ff26b7ad3f844b21bf02fc8deedf001a0b3e100977fcd35"
+  },
+  "testFilesSha256": {
+    "apps/syzygy/src/explain/session-runner.test.ts": "18ff3f76bc1495b705c991fb1bd56e1632614dbedd7594c68af2ca1cd2e911da",
+    "apps/syzygy/src/explain/pex-req-050.test.ts": "04e1a1440b1466716cd56cfcc3db486ab07f27ca211b7a436233608388eaa3c7",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "d19b5ec7a2d1dd9369c44eb4ca5350a05c18efe2e814e33cb9627647038ec8b2"
+  },
+  "mutationRecord": {
+    "path": "docs/evidence/syzygy-x0j4-4-7/mutants-2026-12-08.json",
+    "commit": "39e770af3add41019002a45a1e5f9a82d4aa8341",
+    "killed": 9,
+    "survived": 0,
+    "of": 9,
+    "unmutatedRunsGreen": true,
+    "unmutatedRunsIdentical": true
+  },
+  "falsifiersByRequirement": {
+    "PEX-REQ-050": [
+      {
+        "falsifier": "the step waits for the pipes to close, however long a process outside the group holds them",
+        "mutant": "S1-1-no-drain-bound",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the step ends on the pipes' close only, not on the process's exit",
+        "mutant": "S1-2-exit-not-taken",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an oversized out/ taken as a completed attempt's result",
+        "mutant": "N1-1-step-measures-nothing",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an out/ with more entries than the limit taken",
+        "mutant": "N1-2-entry-limit-raised",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an out/ with more bytes than the limit taken",
+        "mutant": "N1-3-byte-limit-raised",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a stand-in's recorded result past the limits read and published",
+        "mutant": "N1-4-stand-in-read-whole",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-004": [
+      {
+        "falsifier": "a key typed 'x' by a predicate, an assertion or never reads a callable member",
+        "mutant": "S2-1-callable-member-rule-off",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a receiver whose callable member is a property is not seen",
+        "mutant": "S2-2-properties-not-read",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a number key on such a receiver refused with the rest (list[i])",
+        "mutant": "S2-3-number-key-refused",
+        "outcome": "killed"
+      }
+    ]
+  },
+  "residuals": {
+    "S1": "The real launcher settles on the process's exit, or PIPE_DRAIN_MILLISECONDS after SIGKILL with its exit Unknown; it then reads the pipes for at most PIPE_DRAIN_MILLISECONDS and destroys them. [Observed] a stub whose grandchild leaves the group and holds standard output for 30 s: the stalled attempt (wall clock 1 s) and the completed one both end within 12 s, the holder still alive (not ended by the command, as the header states).",
+    "S2": "The placement guard refuses an element access whose key is neither a syntactic literal nor number-typed on a receiver with a callable, any, unknown or never member (apparent type, union parts and properties). [Observed] refusal fixtures for a type predicate (v is 'x'), an assertion function (asserts v is 'x') and a cast to never, each of which typechecks under --strict; o['f'] and list[i] stay allowed; an honest literal-typed key on such a receiver (o[k], k: 'n') is refused too, the rule's cost; no product module trips it.",
+    "N1": "An author's out/ past OUT_LIMITS (1,000 entries or 32 MiB) is not read. The step measures it by lstat before taking it and ends a completed attempt unreadable-result (charged as reported), with the reason in the stop; the stand-in reader refuses it as a fault; intake reads each file only within the bytes left and the first 1,000 files, withholding the rest.",
+    "N2": "docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json gains subject.reachableAnchor: session-runner.ts at 33eaeb9d4 on main, with its digest and a scripted comparison of the launch code against the commit the proof ran at (only the toolState string differs)."
+  },
+  "notChecked": [
+    "The bound after SIGKILL for a process never seen to exit (its exit recorded Unknown) is not exercised: no test process survives SIGKILL; it holds by reading, and no mutant of it is recorded.",
+    "Destroying the pipes after the drain is not observable by the tests (the step's promise resolves either way); it holds by reading.",
+    "Intake's own limits (bytes left, the first 1,000 files) are reached only when out/ grows after the step measured it (a process outside the group still writing); not exercised, and no mutant of them is recorded.",
+    "The walk that lists out/ at intake reads no file bodies but is not itself bounded in entries; the step's measurement bounds it unless out/ grows after it.",
+    "A process that left the group is not ended by the command and may outlive the run; the runner's header states it."
+  ],
+  "recoveredFromPolarisV1Final": "nothing",
+  "gates": {
+    "commit": "39e770af3 (the mutation record's commit and the gate runs', on main 33eaeb9d4)",
+    "environment": "SYZYGY_POC_BROWSER=Chrome for Testing 159.0.8154.6 (ms-playwright chromium-1255) and XDG_RUNTIME_DIR set, so the browser rows ran",
+    "npm run check:all": "exit 0; typecheck clean; unit 2,839 passed; integration 1,010 passed; e2e 5 passed, then 146 passed with 1 skipped of 147; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
+    "read census, unit tier": "npm test under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs --require-canaries: files=135 paths=379 pairs=1372 misses=0",
+    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=67 paths=7520 pairs=8411 misses=0",
+    "read census, e2e tier": "npm run test:e2e under SYZYGY_READ_CENSUS with the browser env, then scripts/check_read_census.mjs: files=12 paths=221 pairs=223 misses=0",
+    "mutants": "9 killed, 0 survived, of 9; unmutated selection green and identical twice",
+    "check_governance": "22 OK, 17 WARN, 0 FAIL (warnings pre-existing)",
+    "check_polaris_explanation_spec": "OK, no finding"
+  }
+}
