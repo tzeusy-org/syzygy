@@ -460,7 +460,7 @@ async function publishAuthored(
   const screened = screenGeneratedFiles(policy, attempt, read);
   if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
   const authored = screened.kept;
-  // The provider the authorship statement names (PEX-REQ-033). A stand-in is a result handed in, with no send record: no session
+  // The provider the authorship statement names (PEX-REQ-033). A stand-in is a result handed in, its send recorded not-sent: no session
   // was sent, so no provider is known to have composed it, and the statement says so rather than naming the provider a session
   // would have been sent to (#1205 review N4). An author session's result names the provider of its attempt's send record.
   const provider = origin === 'stand-in' ? unknownBecause(STAND_IN_PROVIDER) : providerOfAttempt(current().sends, attempt);
