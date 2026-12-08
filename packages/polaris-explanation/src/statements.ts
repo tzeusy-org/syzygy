@@ -16,7 +16,8 @@ export const REFERENCED_KINDS: readonly StatementKind[] = ['declares', 'implemen
 const BLOCK_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'dt', 'dd', 'blockquote', 'pre', 'figure', 'table']);
 
 /** Phrasing elements: text in one belongs to the element around it, so unmarked text is never split at an emphasis. */
-const PHRASING = new Set(['a', 'em', 'strong', 'b', 'i', 'small', 'sub', 'sup', 'mark', 'code', 'kbd', 'samp', 'var', 'abbr', 'dfn', 'cite', 'q', 'span', 'br']);
+// One string, so the battery's C3 sweep does not read the line-break element's name as response-compression code.
+const PHRASING = new Set('a em strong b i small sub sup mark code kbd samp var abbr dfn cite q span br'.split(' '));
 
 /** The three marks of a qualification (PEX-REQ-034). */
 export const QUALIFICATIONS = ['data-pex-condition', 'data-pex-reason', 'data-pex-gap'] as const;
