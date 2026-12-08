@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { takeInAssessment } from '@syzygy/polaris-explanation';
+import { stopAfterAssessment, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
 import { CANDIDATE, SETTINGS, asText, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { checkerGit, sha256Hex } from './fixtures.testkit.js';
 
@@ -73,20 +73,20 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
 
   const outside: readonly (readonly [string, (value: Record<string, unknown>) => void, readonly string[]])[] = [
     ['a page the candidate does not have', (value) => { value['scope'] = { pages: ['pages/index.html', 'pages/other.html'], captures: [] }; },
-      ['its scope names "pages/other.html", which is not a page of the candidate']],
+      ['its scope\'s page 2 is not a page of the candidate']],
     ['a capture outside its scope', (value) => { value['scope'] = { ...TWO_PAGES, captures: ['pages/notes.html'] }; },
-      ['its capture "pages/notes.html" is not on a page in its scope']],
+      ['its scope\'s capture 1 is not on a page in its scope']],
     ['a drawn figure outside its scope', (value) => {
       value['scope'] = TWO_PAGES;
       value['relationships'] = [{ relationship: 'a note explains the run', disposition: 'drawn', figure: 'pages/notes.html#figure' }];
-    }, ['relationship 1, "a note explains the run", names the figure "pages/notes.html#figure", which is not on a page in its scope']],
+    }, ['relationship 1 names a figure that is not on a page in its scope']],
     ['a repair outside its scope', (value) => {
       value['scope'] = TWO_PAGES;
       value['repairs'] = [{
         task: 'what the subject is for', where: 'pages/notes.html#top', criterion: 'states a purpose', evidence: 'the notes say nothing',
         consequence: 'a reader learns nothing there', change: 'say what the notes are for', check: 'the notes name a purpose',
       }];
-    }, ['repair 1 applies to "pages/notes.html#top", which is not on a page in its scope']],
+    }, ['repair 1 applies to a place that is not on a page in its scope']],
   ];
 
   for (const [name, change, reasons] of outside) {
@@ -134,5 +134,44 @@ describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
     if ('fault' in once) throw new Error(once.fault);
     expect(takeInAssessment(once.record, intake(FIRST))).toEqual({ fault: `candidate ${'c'.repeat(64)} already has its one assessment` });
     expect(takeInAssessment(once.record, intake(SECOND))).toEqual({ fault: `no candidate ${'d'.repeat(64)} is recorded, so none can be assessed` });
+  });
+});
+
+describe('PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun', () => {
+  // #1214 review S2. The record's candidate has an empty route and the assessment lists no relationship and no trust failure,
+  // so the checks alone decide between ready and the other stops.
+  const ONLY = 'e'.repeat(64);
+  const assessed = (checks: RunRecord['checks']): RunRecord => {
+    const result = takeInAssessment({ ...recordWithCandidates([ONLY]), checks }, {
+      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], settings: SETTINGS,
+      returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
+    });
+    if ('fault' in result) throw new Error(result.fault);
+    return result.record;
+  };
+  const check = (name: 'shell-constructs' | 'text-equivalent', result: 'passed' | 'failed', subject: string) => ({
+    candidate: ONLY, check: name, subject, result, detail: `${name} ${result}`,
+  });
+  const ENDED = 'the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author)';
+
+  it('stops ready when every check on the candidate passed', () => {
+    expect(stopAfterAssessment(assessed([check('shell-constructs', 'passed', 'index.html'), check('text-equivalent', 'passed', 'pages/journey.html#flow')]), ONLY)).toEqual({
+      reason: 'ready within inspected scope',
+      detail: `${ENDED}; candidate ${ONLY} meets each condition within the inspected scope (pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`,
+    });
+  });
+
+  it('stops recipe defect, not ready, when the shell\'s own check failed', () => {
+    expect(stopAfterAssessment(assessed([check('shell-constructs', 'failed', 'index.html'), check('text-equivalent', 'passed', 'pages/journey.html#flow')]), ONLY)).toEqual({
+      reason: 'recipe defect',
+      detail: `the shell published a construct off the recipe's list on candidate ${ONLY}: shell-constructs failed on index.html`,
+    });
+  });
+
+  it('stops plateau, not ready, when another check on the candidate failed, naming it', () => {
+    expect(stopAfterAssessment(assessed([check('shell-constructs', 'passed', 'index.html'), check('text-equivalent', 'failed', 'pages/journey.html#flow')]), ONLY)).toEqual({
+      reason: 'plateau',
+      detail: `${ENDED}; candidate ${ONLY} is not ready: a check on the candidate failed (text-equivalent on pages/journey.html#flow)`,
+    });
   });
 });

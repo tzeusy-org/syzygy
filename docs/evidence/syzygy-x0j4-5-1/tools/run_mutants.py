@@ -30,21 +30,23 @@ T041 = ("integration", "apps/syzygy/src/explain/pex-req-041.test.ts")
 T042 = ("integration", "apps/syzygy/src/explain/pex-req-042.test.ts")
 CORE = "packages/polaris-explanation/src/assessment.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
+STOP = "packages/polaris-explanation/src/stop.ts"
 
 MUTANTS = [
     # PEX-REQ-040: a malformed assessment accepted; a corrected or completed one; a total anywhere; not-applicable accepted
     # after required content was removed.
     ("A1-seventh-dimension-accepted", "PEX-REQ-040", "a malformed assessment accepted: a seventh dimension", CORE,
-     "    if (!names.includes(key)) judged.reasons.push(", "    if (false) judged.reasons.push(", T040),
+     "  if (unnamed > 0) judged.reasons.push(", "  if (false) judged.reasons.push(", T040),
     ("A2-score-five-accepted", "PEX-REQ-040", "a malformed assessment accepted: a score of 5", CORE,
      "score < 0 || score > 4) {", "score < 0 || score > 5) {", T040),
     ("A3-reasonless-null-accepted", "PEX-REQ-040", "a malformed assessment accepted: a null with no reason, completed as unobserved", CORE,
      "      if (reason === undefined) judged.reasons.push(",
      "      if (reason === undefined) dimensions.push({ dimension, score: null, reason: 'unobserved' }); else if (false) judged.reasons.push(", T040),
     ("A4-total-accepted", "PEX-REQ-040", "a total anywhere: an assessment holding a total accepted", CORE,
-     "    if (!(FIELDS as readonly string[]).includes(key)) {", "    if (!(FIELDS as readonly string[]).includes(key) && key !== 'total') {", T040),
+     "  const foreign = Object.keys(value).filter((key) => !(FIELDS as readonly string[]).includes(key)).length;",
+     "  const foreign = Object.keys(value).filter((key) => !(FIELDS as readonly string[]).includes(key) && key !== 'total').length;", T040),
     ("A5-score-corrected", "PEX-REQ-040", "a corrected assessment: a score of 5 clamped to 4 and accepted", CORE,
-     "      judged.reasons.push(`${quoted(dimension)} is scored ${JSON.stringify(score)}, which is not a whole number from 0 to 4`);",
+     "      judged.reasons.push(`${quoted(dimension)} is scored with a value that is not a whole number from 0 to 4`);",
      "      dimensions.push({ dimension, score: 4 });", T040),
     ("A6-invalid-completed", "PEX-REQ-040", "a completed assessment: an invalid one keeps the scores it gave", CORE,
      "        dimensions: unobservedDimensions(intake.settings.dimensions, INVALID),",
@@ -52,8 +54,8 @@ MUTANTS = [
     ("A7-na-after-score-accepted", "PEX-REQ-040", "not-applicable accepted for a dimension an earlier valid assessment scored", CORE,
      "    if (scored !== undefined) {", "    if (scored !== undefined && false) {", T040),
     ("A8-na-with-relationships-accepted", "PEX-REQ-040", "not-applicable accepted for visual explanation while the run lists a required relationship", CORE,
-     "    if (value.dimension === names[VISUAL_DIMENSION_INDEX] && listed.length > 0) {",
-     "    if (value.dimension === names[VISUAL_DIMENSION_INDEX] && listed.length > 99) {", T040),
+     "    if (value.dimension === VISUAL_DIMENSION && listed.length > 0) {",
+     "    if (value.dimension === VISUAL_DIMENSION && listed.length > 99) {", T040),
     # PEX-REQ-041: an assessment with no candidate identity or no scope; scores carried to a changed candidate; a score reported
     # for pages outside the scope.
     ("B1-no-candidate-identity", "PEX-REQ-041", "an assessment with no candidate identity", CORE,
@@ -98,6 +100,21 @@ MUTANTS = [
      "      const screened = { kept: [{ path: ASSESSMENT_FILE, bytes }], redactions: [] as ReturnType<typeof screenGeneratedFiles>['redactions'] };", T040),
     ("D3-scope-not-held-to-route", "PEX-REQ-041", "a stop of ready claimed beyond the inspected scope: the reading route's pages not required in it", "packages/polaris-explanation/src/stop.ts",
      "  if (outside.length > 0) unmet.push(", "  if (false) unmet.push(", T041),
+    # The #1214 review corrections, one mutant each: the coach's own text quoted into a reason (B1); a duplicate member kept as
+    # JSON.parse keeps it (S1); ready despite a failed check, and the shell's own failed check not a recipe defect (S2);
+    # visual explanation found by its place in the settings' list (S3).
+    ("E1-coach-text-quoted", "PEX-REQ-040", "the coach's own text quoted into a reason: a score's value (#1214 B1)", CORE,
+     "      judged.reasons.push(`${quoted(dimension)} is scored with a value that is not a whole number from 0 to 4`);",
+     "      judged.reasons.push(`${quoted(dimension)} is scored ${JSON.stringify(score)}, which is not a whole number from 0 to 4`);", T040),
+    ("E2-duplicate-member-kept", "PEX-REQ-040", "a member named twice kept as JSON.parse keeps it, the last (#1214 S1)", CORE,
+     "  if (namesAMemberTwice(text)) judged.reasons.push(", "  if (false) judged.reasons.push(", T040),
+    ("E3-ready-despite-failed-check", "PEX-REQ-041", "ready within inspected scope although a check on the candidate failed (#1214 S2)", STOP,
+     "  if (failed.length > 0) unmet.push(", "  if (false) unmet.push(", T041),
+    ("E4-shell-check-not-a-defect", "PEX-REQ-041", "the shell's own failed check stops plateau, not recipe defect (#1214 S2)", STOP,
+     "  if (offList.length > 0) {", "  if (false) {", T041),
+    ("E5-visual-by-position", "PEX-REQ-040", "visual explanation found by its place in the settings' list, not its name (#1214 S3)", CORE,
+     "    if (value.dimension === VISUAL_DIMENSION && listed.length > 0) {",
+     "    if (value.dimension === ([...judged.dimensions.map((entry) => entry.dimension)][4] ?? '') && listed.length > 0) {", T040),
 ]
 
 def sha256(data: bytes) -> str:

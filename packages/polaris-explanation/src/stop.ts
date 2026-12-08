@@ -28,9 +28,10 @@ export function stopWithoutLoop(blocked: string | undefined, published?: { reado
 }
 
 /** The stop of a run whose one candidate has its one assessment (syzygy-x0j4.5.1). This version has no repair step, so the loop
- * ends at the first assessment. In order: *recipe defect* when the assessment is invalid or a check on the candidate is recorded
- * as not run; *ready within inspected scope* when the scope holds every stop of the primary reading route, every required
- * relationship the run lists is drawn, and no trust failure is known, found by a check or reported by the coach; else
+ * ends at the first assessment. In order: *recipe defect* when the assessment is invalid, a check on the candidate is recorded
+ * as not run, or the shell's own check (shell-constructs) failed; *ready within inspected scope* when no check on the candidate
+ * failed, the scope holds every stop of the primary reading route, every required relationship the run lists is drawn, and no
+ * trust failure is known, found by a check or reported by the coach; else
  * *plateau*, naming each condition not met (`design.md`, "A run's states"; PEX-REQ-051). No score enters the decision. */
 export function stopAfterAssessment(record: RunRecord, candidate: string): StopDecision {
   const assessments = record.assessments;
@@ -40,11 +41,19 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
   if (!assessment.valid) {
     return { reason: 'recipe defect', detail: `candidate ${candidate} has no valid assessment: its assessment is invalid (${assessment.reasons.join('; ')})` };
   }
-  const notRun = record.checks.filter((check) => check.candidate === candidate && check.result === 'not-run');
+  const checks = record.checks.filter((check) => check.candidate === candidate);
+  const notRun = checks.filter((check) => check.result === 'not-run');
   if (notRun.length > 0) {
     return { reason: 'recipe defect', detail: `a check on candidate ${candidate} is recorded as not run: ${notRun.map((check) => `${check.check} on ${check.subject}`).join(', ')}` };
   }
+  // Every published file was built by the shell from admitted pages, so a construct off the recipe's list is the shell's own.
+  const offList = checks.filter((check) => check.result === 'failed' && check.check === 'shell-constructs');
+  if (offList.length > 0) {
+    return { reason: 'recipe defect', detail: `the shell published a construct off the recipe's list on candidate ${candidate}: shell-constructs failed on ${offList.map((check) => check.subject).join(', ')}` };
+  }
   const unmet: string[] = [];
+  const failed = checks.filter((check) => check.result === 'failed');
+  if (failed.length > 0) unmet.push(`${failed.length === 1 ? 'a check on the candidate failed' : `${failed.length} checks on the candidate failed`} (${failed.map((check) => `${check.check} on ${check.subject}`).join(', ')})`);
   const outside = [...new Set(published.route.map((stop) => stop.href.split('#')[0] ?? ''))].filter((page) => !assessment.scope.pages.includes(page));
   if (outside.length > 0) unmet.push(`the inspected scope leaves out ${outside.length === 1 ? 'a page' : 'pages'} of the primary reading route (${outside.join(', ')})`);
   const drawn = new Set(assessment.relationships.filter((entry) => entry.disposition === 'drawn').map((entry) => entry.relationship));

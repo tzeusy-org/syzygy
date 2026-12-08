@@ -88,13 +88,13 @@ describe('PEX-REQ-040: the scorecard has six dimensions, each a whole number or 
 
   const cases: readonly (readonly [string, (value: Record<string, unknown>) => void, readonly string[]])[] = [
     ['a seventh dimension', (value) => { (value['dimensions'] as Record<string, unknown>)['humour'] = { score: 2 }; },
-      ['it holds a seventh dimension, "humour", which the recipe does not name']],
+      ['it holds one dimension the recipe does not name']],
     ['a score of 5', (value) => { (value['dimensions'] as Record<string, unknown>)['orientation'] = { score: 5 }; },
-      ['"orientation" is scored 5, which is not a whole number from 0 to 4']],
+      ['"orientation" is scored with a value that is not a whole number from 0 to 4']],
     ['a null and no reason', (value) => { (value['dimensions'] as Record<string, unknown>)['accessible use'] = { score: null }; },
       ['"accessible use" is null with no reason: a null needs the reason unobserved or not-applicable']],
     ['a total', (value) => { value['total'] = 12; },
-      ['it holds "total", which is not a field of an assessment: no total, average or other figure across dimensions is accepted']],
+      ['it holds one field that is not an assessment\'s: no total, average or other figure across dimensions is accepted']],
   ];
 
   for (const [name, change, reasons] of cases) {
@@ -129,6 +129,65 @@ describe('PEX-REQ-040: the scorecard has six dimensions, each a whole number or 
     const site = siteText(run.site);
     expect(site.match(/\b(?:total|average|weighted)\b/giu)).toBeNull();
     expect(site.match(/\b12\b/gu)).toBeNull();
+  });
+
+  it('names the coach\'s own text in no reason, so a total spelled into a name, a score or a reason reaches neither record nor output', async () => {
+    // #1214 review B1: each defect is named by its position and kind; only names of the capability's own (the six dimensions,
+    // the fields) are quoted.
+    const SPELLED = 'TOTAL-SEVENTEEN';
+    const value = wellFormed();
+    value[`${SPELLED}=17`] = true;
+    const dimensions = value['dimensions'] as Record<string, unknown>;
+    dimensions[`${SPELLED} dimension`] = { score: 1 };
+    dimensions['orientation'] = { score: `${SPELLED}: the sum of six is 17` };
+    dimensions['accessible use'] = { score: null, reason: `${SPELLED} 17` };
+    value['relationships'] = [{ relationship: `${SPELLED} 17`, disposition: 'summed' }];
+    value['repairs'] = [{
+      task: 'what the subject is for', where: 'pages/index.html#top', criterion: 'states a purpose', evidence: 'none',
+      consequence: 'a reader learns nothing', change: 'say what it is for', check: 'it names a purpose', [`${SPELLED} 17`]: 17,
+    }];
+    const run = await runAssessed(asText(value));
+    const reasons = [
+      'it holds one field that is not an assessment\'s: no total, average or other figure across dimensions is accepted',
+      'it holds one dimension the recipe does not name',
+      '"orientation" is scored with a value that is not a whole number from 0 to 4',
+      '"accessible use" is null with a reason that is neither unobserved nor not-applicable',
+      'relationship 1 has no disposition of drawn, with its figure, or missing',
+      'repair 1 holds one part a repair does not have',
+    ];
+    expect(assessmentsOf(run.record)[0]!['reasons']).toEqual(reasons);
+    expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(SPELLED);
+    expect(run.result.stdout).not.toContain(SPELLED);
+    expect(run.result.stderr).not.toContain(SPELLED);
+  });
+
+  // #1214 review S1: JSON.parse keeps the last of two members of one name, which would correct an assessment silently (CC-OBS-2).
+  const REPAIR = {
+    task: 'what the subject is for', where: 'pages/index.html#top', criterion: 'states a purpose', evidence: 'none',
+    consequence: 'a reader learns nothing', change: 'say what it is for', check: 'it names a purpose',
+  };
+  const twice: readonly (readonly [string, (text: string) => string])[] = [
+    ['a dimension', (text) => text.replace('"dimensions": {', '"dimensions": {\n    "orientation": { "score": 1 },')],
+    ['a dimension spelled with an escape', (text) => text.replace('"dimensions": {', '"dimensions": {\n    "orient\\u0061tion": { "score": 1 },')],
+    ['the repairs, four and then none', (text) => text.replace('"repairs": []', `"repairs": ${JSON.stringify([REPAIR, REPAIR, REPAIR, REPAIR])},\n  "repairs": []`)],
+    ['the dimensions, the first hiding a total', (text) => text.replace('"dimensions": {', '"dimensions": { "total": { "score": 17 } },\n  "dimensions": {')],
+  ];
+  for (const [name, change] of twice) {
+    it(`records an assessment naming ${name} twice as invalid, rather than keeping the last`, async () => {
+      const text = change(asText(wellFormed()));
+      expect(text).not.toBe(asText(wellFormed()));
+      expect(() => JSON.parse(text) as unknown).not.toThrow();
+      const run = await runAssessed(text);
+      expect(assessmentsOf(run.record)[0]!['valid']).toBe(false);
+      expect(assessmentsOf(run.record)[0]!['reasons']).toEqual(['it names a member twice in one object']);
+    });
+  }
+
+  it('accepts one member name in two different objects, and a name that only appears inside a string', async () => {
+    const value = wellFormed();
+    value['repairs'] = [REPAIR, { ...REPAIR, task: 'the "task": "twice" text is a string' }];
+    const run = await runAssessed(asText(value));
+    expect(assessmentsOf(run.record)[0]!['valid']).toBe(true);
   });
 
   it('records a coach directory with no assessment as invalid, with every dimension unobserved (Unknown path)', async () => {
@@ -213,7 +272,7 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
     expect(later.candidate).toBe(LATER);
     expect('reasons' in later ? later.reasons : undefined).toEqual([
       `"visual explanation" is marked not-applicable, but an earlier valid assessment of this run, of candidate ${'a'.repeat(64)}, scored it 3`,
-      '"visual explanation" is marked not-applicable, but the run lists required relationships: "a request becomes a retry"',
+      '"visual explanation" is marked not-applicable, but the run lists one required relationship',
     ]);
     expect(later.dimensions).toEqual(UNOBSERVED_SIX);
     expect(second.candidates.map((candidate) => candidate.dimensions)).toEqual([
@@ -239,7 +298,20 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
     const only = taken(recordWithCandidates([EARLIER]), EARLIER,
       scored({ score: null, reason: 'not-applicable' }, [{ relationship: 'a request becomes a retry', disposition: 'missing' }])).assessments[0]!;
     expect('reasons' in only ? only.reasons : undefined).toEqual([
-      '"visual explanation" is marked not-applicable, but the run lists required relationships: "a request becomes a retry"',
+      '"visual explanation" is marked not-applicable, but the run lists one required relationship',
+    ]);
+  });
+
+  it('finds visual explanation by its name, whatever order the settings list the six in', () => {
+    // #1214 review S3: the settings may list the six in any order.
+    const reordered = { ...SETTINGS, dimensions: [...SETTINGS.dimensions].reverse() };
+    expect(reordered.dimensions[4]).not.toBe('visual explanation');
+    const value = scored({ score: null, reason: 'not-applicable' }, [{ relationship: 'a request becomes a retry', disposition: 'missing' }]);
+    const result = takeInAssessment(recordWithCandidates([EARLIER]), { ...intake(EARLIER, value), settings: reordered });
+    if ('fault' in result) throw new Error(result.fault);
+    const only = result.record.assessments[0]!;
+    expect('reasons' in only ? only.reasons : undefined).toEqual([
+      '"visual explanation" is marked not-applicable, but the run lists one required relationship',
     ]);
   });
 

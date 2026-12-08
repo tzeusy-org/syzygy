@@ -40,8 +40,9 @@ export type NullReason = (typeof NULL_REASONS)[number];
 /** The seven parts of a repair, in the order PEX-REQ-042 names them. */
 export const REPAIR_PARTS = ['task', 'where', 'criterion', 'evidence', 'consequence', 'change', 'check'] as const;
 export type RepairPart = (typeof REPAIR_PARTS)[number];
-/** The dimension a deleted figure may not turn into not-applicable (PEX-REQ-040), by its place in the settings' list. */
-export const VISUAL_DIMENSION_INDEX = 4;
+/** The dimension a deleted figure may not turn into not-applicable (PEX-REQ-040), by its name: the settings may list the six in
+ * any order. */
+export const VISUAL_DIMENSION = 'visual explanation';
 
 const FIELDS = ['format', 'scope', 'dimensions', 'relationships', 'trustFailures', 'repairs', 'question'] as const;
 
@@ -128,7 +129,10 @@ export function unobservedDimensions(names: readonly string[], why: string): Dim
 export const NOT_ASSESSED = 'no assessment of this candidate is recorded';
 const INVALID = 'the assessment of this candidate is invalid, so this dimension counts as unobserved';
 
+/** Quotes a name from a closed set the capability owns (a dimension the settings name, a field, a page of the candidate); never
+ * the coach's own text, which a reason names only by its position and kind, so no figure the coach wrote reaches the record. */
 const quoted = (value: string): string => JSON.stringify(value);
+const counted = (count: number, noun: string): string => `${count === 1 ? 'one' : count} ${noun}${count === 1 ? '' : 's'}`;
 const pageOf = (site: string): string => site.split('#')[0] ?? '';
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const isNullReason = (value: unknown): value is NullReason => NULL_REASONS.some((reason) => reason === value);
@@ -162,13 +166,13 @@ function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number
   }
   const scopePages = named as string[];
   if (new Set(scopePages).size !== scopePages.length) judged.reasons.push('its scope names a page twice');
-  for (const page of scopePages) {
-    if (!pages.has(page)) judged.reasons.push(`its scope names ${quoted(page)}, which is not a page of the candidate`);
-  }
+  scopePages.forEach((page, at) => {
+    if (!pages.has(page)) judged.reasons.push(`its scope's page ${at + 1} is not a page of the candidate`);
+  });
   if (shots.length > captures) judged.reasons.push(`its scope names ${shots.length} captures, more than the ${captures} the recipe allows`);
-  for (const shot of shots as string[]) {
-    if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its capture ${quoted(shot)} is not on a page in its scope`);
-  }
+  (shots as string[]).forEach((shot, at) => {
+    if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its scope's capture ${at + 1} is not on a page in its scope`);
+  });
   if (judged.reasons.length === before) judged.scope = { pages: scopePages, captures: shots as string[] };
 }
 
@@ -178,9 +182,8 @@ function judgeDimensions(value: unknown, names: readonly string[], judged: Judge
     return;
   }
   const before = judged.reasons.length;
-  for (const key of Object.keys(value)) {
-    if (!names.includes(key)) judged.reasons.push(`it holds a seventh dimension, ${quoted(key)}, which the recipe does not name`);
-  }
+  const unnamed = Object.keys(value).filter((key) => !names.includes(key)).length;
+  if (unnamed > 0) judged.reasons.push(`it holds ${counted(unnamed, 'dimension')} the recipe does not name`);
   const given = new Map(Object.entries(value));
   const dimensions: DimensionValue[] = [];
   for (const dimension of names) {
@@ -199,10 +202,10 @@ function judgeDimensions(value: unknown, names: readonly string[], judged: Judge
     if (score === null) {
       const reason = entry['reason'];
       if (reason === undefined) judged.reasons.push(`${quoted(dimension)} is null with no reason: a null needs the reason unobserved or not-applicable`);
-      else if (!isNullReason(reason)) judged.reasons.push(`${quoted(dimension)} is null with the reason ${JSON.stringify(reason)}, which is neither unobserved nor not-applicable`);
+      else if (!isNullReason(reason)) judged.reasons.push(`${quoted(dimension)} is null with a reason that is neither unobserved nor not-applicable`);
       else dimensions.push({ dimension, score: null, reason, ...why });
     } else if (typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 4) {
-      judged.reasons.push(`${quoted(dimension)} is scored ${JSON.stringify(score)}, which is not a whole number from 0 to 4`);
+      judged.reasons.push(`${quoted(dimension)} is scored with a value that is not a whole number from 0 to 4`);
     } else if ('reason' in entry) {
       judged.reasons.push(`${quoted(dimension)} is scored and also given a null's reason`);
     } else {
@@ -228,25 +231,24 @@ function judgeRelationships(value: unknown, scope: InspectedScope | undefined, j
     const relationship = entry['relationship'];
     if (entry['disposition'] === 'drawn') {
       if (Object.keys(entry).length !== 3 || !isText(entry['figure'])) {
-        judged.reasons.push(`${which}, ${quoted(relationship)}, is marked drawn but names no figure`);
+        judged.reasons.push(`${which} is marked drawn but names no figure`);
         return;
       }
       const figure = entry['figure'];
       if (scope !== undefined && !scope.pages.includes(pageOf(figure))) {
-        judged.reasons.push(`${which}, ${quoted(relationship)}, names the figure ${quoted(figure)}, which is not on a page in its scope`);
+        judged.reasons.push(`${which} names a figure that is not on a page in its scope`);
         return;
       }
       listed.push({ relationship, disposition: 'drawn', figure });
     } else if (entry['disposition'] === 'missing' && Object.keys(entry).length === 2) {
       listed.push({ relationship, disposition: 'missing' });
     } else {
-      judged.reasons.push(`${which}, ${quoted(relationship)}, has no disposition of drawn, with its figure, or missing`);
+      judged.reasons.push(`${which} has no disposition of drawn, with its figure, or missing`);
     }
   });
   const names = listed.map((entry) => entry.relationship);
-  for (const name of new Set(names)) {
-    if (names.filter((other) => other === name).length > 1) judged.reasons.push(`it lists the relationship ${quoted(name)} more than once`);
-  }
+  const repeated = [...new Set(names)].filter((name) => names.filter((other) => other === name).length > 1).length;
+  if (repeated > 0) judged.reasons.push(`it lists ${counted(repeated, 'relationship')} more than once`);
   if (judged.reasons.length === before) judged.relationships = listed;
 }
 
@@ -286,11 +288,11 @@ function judgeRepairs(value: unknown, most: number, scope: InspectedScope | unde
     const missing = REPAIR_PARTS.filter((part) => !isText(parts.get(part)));
     const extra = Object.keys(entry).filter((key) => !REPAIR_PARTS.some((part) => part === key));
     if (missing.length > 0) judged.reasons.push(`${which} names no ${missing.join(', no ')}: a repair has all seven parts (${REPAIR_PARTS.join(', ')})`);
-    if (extra.length > 0) judged.reasons.push(`${which} holds ${extra.map(quoted).join(', ')}, which a repair does not have`);
+    if (extra.length > 0) judged.reasons.push(`${which} holds ${counted(extra.length, 'part')} a repair does not have`);
     if (missing.length > 0 || extra.length > 0) return;
     const repair: Repair = Object.fromEntries(REPAIR_PARTS.map((part) => [part, String(parts.get(part))])) as Repair;
     if (scope !== undefined && !scope.pages.includes(pageOf(repair.where))) {
-      judged.reasons.push(`${which} applies to ${quoted(repair.where)}, which is not on a page in its scope`);
+      judged.reasons.push(`${which} applies to a place that is not on a page in its scope`);
       return;
     }
     listed.push(repair);
@@ -300,7 +302,7 @@ function judgeRepairs(value: unknown, most: number, scope: InspectedScope | unde
 
 /** The rules across assessments of one run (PEX-REQ-040): a dimension an earlier valid assessment scored is not then
  * not-applicable, and visual explanation is not not-applicable while the run lists a required relationship. */
-function judgeNotApplicable(record: RunRecord, names: readonly string[], judged: Judged): void {
+function judgeNotApplicable(record: RunRecord, judged: Judged): void {
   if (judged.dimensions === undefined) return;
   const earlier = record.assessments.filter((entry): entry is ValidAssessment => entry.valid);
   const listed = [...new Set([
@@ -314,10 +316,49 @@ function judgeNotApplicable(record: RunRecord, names: readonly string[], judged:
       const score = scored.dimensions.find((other) => other.dimension === value.dimension)!.score;
       judged.reasons.push(`${quoted(value.dimension)} is marked not-applicable, but an earlier valid assessment of this run, of candidate ${scored.candidate}, scored it ${score}`);
     }
-    if (value.dimension === names[VISUAL_DIMENSION_INDEX] && listed.length > 0) {
-      judged.reasons.push(`${quoted(value.dimension)} is marked not-applicable, but the run lists required relationships: ${listed.map(quoted).join(', ')}`);
+    if (value.dimension === VISUAL_DIMENSION && listed.length > 0) {
+      judged.reasons.push(`${quoted(value.dimension)} is marked not-applicable, but the run lists ${counted(listed.length, 'required relationship')}`);
     }
   }
+}
+
+/** Whether any object of `text`, which is well-formed JSON, names one member twice. Each member name is compared as JSON reads
+ * it, so two spellings of one name are one name. */
+function namesAMemberTwice(text: string): boolean {
+  const open: (Set<string> | null)[] = [];
+  let expectName = false;
+  let at = 0;
+  while (at < text.length) {
+    const character = text.charAt(at);
+    if (character === '"') {
+      let end = at + 1;
+      while (end < text.length && text.charAt(end) !== '"') end += text.charAt(end) === '\\' ? 2 : 1;
+      const names = open.at(-1);
+      if (expectName && names !== undefined && names !== null) {
+        const name = String(JSON.parse(text.slice(at, end + 1)));
+        if (names.has(name)) return true;
+        names.add(name);
+        expectName = false;
+      }
+      at = end + 1;
+      continue;
+    }
+    if (character === '{') {
+      open.push(new Set());
+      expectName = true;
+    } else if (character === '[') {
+      open.push(null);
+      expectName = false;
+    } else if (character === '}' || character === ']') {
+      open.pop();
+      expectName = false;
+    } else if (character === ',') {
+      const names = open.at(-1);
+      expectName = names !== undefined && names !== null;
+    }
+    at += 1;
+  }
+  return false;
 }
 
 /** Judges what the coach returned against the shape and the run's rules: every defect found, and the parts that were well formed. */
@@ -348,10 +389,11 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     judged.reasons.push(`${ASSESSMENT_FILE} is not a JSON object`);
     return judged;
   }
-  for (const key of Object.keys(value)) {
-    if (!(FIELDS as readonly string[]).includes(key)) {
-      judged.reasons.push(`it holds ${quoted(key)}, which is not a field of an assessment: no total, average or other figure across dimensions is accepted`);
-    }
+  // JSON.parse keeps the last of two members of one name, which would correct the assessment silently (CC-OBS-2).
+  if (namesAMemberTwice(text)) judged.reasons.push('it names a member twice in one object');
+  const foreign = Object.keys(value).filter((key) => !(FIELDS as readonly string[]).includes(key)).length;
+  if (foreign > 0) {
+    judged.reasons.push(`it holds ${counted(foreign, 'field')} that ${foreign === 1 ? 'is' : 'are'} not an assessment's: no total, average or other figure across dimensions is accepted`);
   }
   for (const key of FIELDS) {
     if (key !== 'scope' && !(key in value)) judged.reasons.push(`it holds no ${key}`);
@@ -368,7 +410,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     if (question === null || isText(question)) judged.question = question;
     else judged.reasons.push('its question is neither null nor text');
   }
-  judgeNotApplicable(record, settings.dimensions, judged);
+  judgeNotApplicable(record, judged);
   return judged;
 }
 
