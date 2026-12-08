@@ -16,7 +16,9 @@
 // - Each view is one navigation at its viewport (`VIEWPORTS`), scrolled to its fragment by the browser, and one DOM snapshot of
 //   the laid-out page (`DOMSnapshot.captureSnapshot`, which needs no page script), read into the view's layout capture. A view
 //   that cannot be captured is Unknown with why; the browser that cannot be started makes every view Unknown.
-// - The whole packet's captures are bounded in time; past the bound the process group is killed and the rest are Unknown.
+// - The whole packet's captures are bounded in time (`CAPTURE_MILLISECONDS` from the browser's start), within a view as well as
+//   between views: the view in progress at the bound, and every one after it, is Unknown with why. Closing the browser then
+//   takes at most twice `CLOSE_MILLISECONDS` more before its process group is killed (#1217 review N1).
 // - Chrome's own sandbox stays on. Where the host gives it none (a kernel that refuses unprivileged user namespaces, as this
 //   repository's development host does), Chrome refuses to start and every view is Unknown with that reason: the command never
 //   renders a candidate's pages in a browser without its sandbox. Only a checker's test turns it off, on a site the test wrote.
@@ -25,7 +27,7 @@
 // is built, as every file of the packet is (PEX-REQ-002); a capture the screen withholds is recorded by digest, and the coach is
 // told it was not handed over.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -193,10 +195,22 @@ function underSite(site: string, page: string): string | undefined {
   return file.startsWith(`${path.resolve(site)}${path.sep}`) ? file : undefined;
 }
 
+/** Whether `file` is a regular file, not a link, whose real path lies under the site's real path: a page linked from the site
+ * to elsewhere, or reached through a linked directory, is not opened (#1217 review N2). */
+async function regularUnderSite(site: string, file: string): Promise<boolean> {
+  try {
+    if (!(await lstat(file)).isFile()) return false;
+    return (await realpath(file)).startsWith(`${await realpath(site)}${path.sep}`);
+  } catch {
+    return false;
+  }
+}
+
 /** One view: a fresh page, offline and with script disabled, at the view's viewport, opened at its fragment; its layout capture. */
 async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Promise<string> {
   const file = underSite(site, target.page);
   if (file === undefined) throw new Error(`${target.page} is not a path under the site`);
+  if (!(await regularUnderSite(site, file))) throw new Error(`${target.page} is not a regular file under the site`);
   const url = pathToFileURL(file);
   if (target.fragment !== null) url.hash = target.fragment;
   const created = await pipe.send('Target.createTarget', { url: 'about:blank' });
@@ -288,16 +302,25 @@ export function browserCapturer(executable: string | undefined, options: { reado
           ? 'the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one'
           : `the headless browser could not be started: ${version}`);
       }
+      const late = `the captures ran past their bound of ${CAPTURE_MILLISECONDS / 1000} seconds`;
       const captured: Captured[] = [];
       for (const target of request.targets) {
         if (Date.now() >= deadline) {
-          captured.push({ target, unknown: `the captures ran past their bound of ${CAPTURE_MILLISECONDS / 1000} seconds` });
+          captured.push({ target, unknown: late });
           continue;
         }
+        let timer: NodeJS.Timeout | undefined;
+        const bound = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), deadline - Date.now()); });
         try {
-          captured.push({ target, text: await captureView(pipe, request.site, target) });
+          const view = captureView(pipe, request.site, target);
+          // A view abandoned at the bound may still settle; its outcome is not wanted.
+          view.catch(() => undefined);
+          const text = await Promise.race([view, bound]);
+          captured.push(text === 'late' ? { target, unknown: late } : { target, text });
         } catch (cause) {
           captured.push({ target, unknown: `the view could not be captured: ${reason(cause)}` });
+        } finally {
+          clearTimeout(timer);
         }
       }
       await pipe.send('Browser.close').catch(() => undefined);

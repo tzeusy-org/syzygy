@@ -26,6 +26,7 @@ import {
   SETTINGS_FILE,
   SITE_DIRECTORY,
   captureTargets,
+  viewName,
   capturesList,
   coachChecks,
   coachHandover,
@@ -175,12 +176,17 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   const returned: ReturnedAssessment = 'noResult' in ended
     ? { unread: ended.noResult }
     : await keptFile(input, COACH_ATTEMPT, ended.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
+  // The captures the coach was handed: those made, less any the screen withheld as the working directory was built.
+  const withheld = new Set(input.current().redactions.filter((entry) => entry.attempt === COACH_ATTEMPT).map((entry) => entry.file));
+  const handed = 'unknown' in captures.outcomes ? []
+    : captures.outcomes.flatMap((outcome) => ('file' in outcome && !withheld.has(outcome.file) ? [viewName(outcome.target)] : []));
   const taken = takeInAssessment(input.current(), {
     candidate,
     attempt: COACH_ATTEMPT,
     origin: input.launcher.origin === 'stand-in' ? 'stand-in' : 'session',
     pages,
     settings,
+    captures: handed,
     returned,
   });
   if ('fault' in taken) throw new Error(taken.fault);

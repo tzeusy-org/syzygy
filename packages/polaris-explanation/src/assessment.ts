@@ -120,6 +120,9 @@ export interface AssessmentIntake {
   /** The rendered candidate's pages, by site path. */
   readonly pages: readonly string[];
   readonly settings: RecipeSettings | { readonly fault: string };
+  /** The views of the captures handed to the coach, as `captures.json` names them (`viewName`): those made and not withheld by
+   * screening. A scope may name no other capture, so no score rests on a capture the coach was never given (VIS-2). */
+  readonly captures: readonly string[];
   readonly returned: ReturnedAssessment;
 }
 
@@ -150,7 +153,7 @@ interface Judged {
   question?: string | null;
 }
 
-function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number, judged: Judged): void {
+function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number, handed: ReadonlySet<string>, judged: Judged): void {
   if (value === undefined) {
     judged.reasons.push('it names no inspected scope');
     return;
@@ -174,6 +177,7 @@ function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number
   });
   if (shots.length > captures) judged.reasons.push(`its scope names ${shots.length} captures, more than the ${captures} the recipe allows`);
   (shots as string[]).forEach((shot, at) => {
+    if (!handed.has(shot)) judged.reasons.push(`its scope's capture ${at + 1} is not a capture handed to the coach`);
     if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its scope's capture ${at + 1} is not on a page in its scope`);
   });
   if (judged.reasons.length === before) judged.scope = { pages: scopePages, captures: shots as string[] };
@@ -402,7 +406,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     if (key !== 'scope' && !(key in value)) judged.reasons.push(`it holds no ${key}`);
   }
   if ('format' in value && value['format'] !== ASSESSMENT_FORMAT) judged.reasons.push(`its format is not ${ASSESSMENT_FORMAT}`);
-  judgeScope(value['scope'], new Set(intake.pages), settings.captures, judged);
+  judgeScope(value['scope'], new Set(intake.pages), settings.captures, new Set(intake.captures), judged);
   if ('dimensions' in value) judgeDimensions(value['dimensions'], settings.dimensions, judged);
   if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, judged);
   if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], judged);

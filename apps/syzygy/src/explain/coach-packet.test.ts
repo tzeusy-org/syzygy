@@ -228,6 +228,33 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
   });
 });
 
+describe('an assessment rests only on captures the coach was handed (#1217 review S1, VIS-2)', () => {
+  /** The well-formed stand-in assessment, naming the opening's capture and scoring visual explanation on it. */
+  const naming = (): string => {
+    const value = wellFormed();
+    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: ['pages/index.html#pex-opening-1'] };
+    (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 2, why: 'the opening capture' };
+    return asText(value);
+  };
+  const reasonsOf = (run: Awaited<ReturnType<typeof runCoached>>): unknown => (run.record['assessments'] as { valid: boolean; reasons?: string[] }[]).map((entry) => entry.reasons ?? entry.valid);
+
+  it('records the assessment as invalid when the captures were Unknown and it names one', async () => {
+    const run = await runCoached({ coach: naming(), capture: standInCapturer([], () => ({ unknown: 'the headless browser found no usable sandbox on this host' })) });
+    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach']]);
+  });
+
+  it('records the assessment as invalid when it names a capture the screen withheld', async () => {
+    const leaky = `{"elements":[{"text":"${PLANTED_ASSIGNMENT}"}]}\n`;
+    const run = await runCoached({ coach: naming(), capture: standInCapturer([], (request) => request.targets.map((target) => ({ target, text: leaky }))) });
+    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach']]);
+  });
+
+  it('records it as given when the capture it names was handed over', async () => {
+    const run = await runCoached({ coach: naming() });
+    expect(reasonsOf(run)).toEqual([true]);
+  });
+});
+
 describe('the design profile: handed only as the recipe names it, by version and digest', () => {
   it.each([
     ['its digest is not the one the recipe names', { profileDigest: '0'.repeat(64) }, 'the design profile FIXTURE-PROFILE.md does not match the digest the recipe names for version 1'],

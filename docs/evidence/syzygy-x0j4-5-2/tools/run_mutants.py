@@ -130,6 +130,14 @@ MUTANTS = [
     ("K7-viewport-ignored", "task 2.7", "a view captured at another viewport than it names", CAPTURE,
      "{ width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false }",
      "{ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }", TCAPTURE),
+    # The #1217 review: a scope capture the coach was never handed accepted (S1); a withheld capture counted as handed (S1); a page
+    # linked from the site to elsewhere opened (N2). N1, the bound inside a view, has no mutant: no test drives a view past it.
+    ("R1-unhanded-capture-accepted", "PEX-REQ-041", "a score resting on a capture the coach was not handed (#1217 S1, VIS-2)", ASSESSMENT,
+     "    if (!handed.has(shot)) judged.reasons.push(", "    if (false) judged.reasons.push(", TPACKET),
+    ("R2-withheld-capture-handed", "PEX-REQ-041", "a capture the screen withheld counted as handed (#1217 S1)", STEP,
+     "('file' in outcome && !withheld.has(outcome.file) ?", "('file' in outcome ?", TPACKET),
+    ("K8-linked-page-opened", "task 2.7", "a page linked from the site to elsewhere opened for a capture (#1217 N2)", CAPTURE,
+     "  if (!(await regularUnderSite(site, file))) throw new Error(", "  if (false) throw new Error(", TCAPTURE),
     ("L1-hidden-shown", "task 2.7", "an element the page hides named in its layout capture", LAYOUT,
      "visibility !== 'hidden' && opacity !== '0'", "opacity !== '0'", TLAYOUT),
     ("L2-scroll-ignored", "task 2.7", "boxes given in the page's frame, not the viewport's", LAYOUT,

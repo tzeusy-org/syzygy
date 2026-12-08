@@ -6,7 +6,7 @@
 // site the test wrote itself. Observable: each layout capture's JSON, the Unknown entries with why, the scratch directory and the
 // browser's process group. Text boxes depend on the host's fonts, so only boxes the fixture's own styles fix are compared.
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BROWSER_OPTIONS, browserArguments, browserCapturer, findCaptureBrowser, type Captured } from './capture.js';
@@ -30,6 +30,12 @@ function site(): { readonly root: string; readonly site: string } {
     '<script>document.body.append("script ran"); document.querySelectorAll("div").forEach((d) => d.remove());</script>',
     '</body></html>',
   ].join('\n'));
+  // Outside the site: a page and a directory, each reached from inside it by a link.
+  writeFileSync(join(root, 'outside.html'), '<!DOCTYPE html><html><body><p>Outside words</p></body></html>');
+  mkdirSync(join(root, 'elsewhere'));
+  writeFileSync(join(root, 'elsewhere', 'index.html'), '<!DOCTYPE html><html><body><p>Elsewhere words</p></body></html>');
+  symlinkSync(join(root, 'outside.html'), join(directory, 'pages', 'linked.html'));
+  symlinkSync(join(root, 'elsewhere'), join(directory, 'linked'));
   return { root, site: directory };
 }
 
@@ -84,10 +90,12 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
         { page: 'pages/index.html', fragment: 'below', viewport: 'narrow' },
         { page: 'pages/missing.html', fragment: null, viewport: 'desktop' },
         { page: '../outside.html', fragment: null, viewport: 'desktop' },
+        { page: 'pages/linked.html', fragment: null, viewport: 'desktop' },
+        { page: 'linked/index.html', fragment: null, viewport: 'desktop' },
       ],
     });
     if ('unknown' in captured) throw new Error(captured.unknown);
-    const [top, below, missing, outside] = captured.map(layoutOf) as [Layout, Layout, string, string];
+    const [top, below, missing, outside, linkedPage, linkedDirectory] = captured.map(layoutOf) as [Layout, Layout, string, string, string, string];
     // The top of the page at the desktop viewport: the red block and its words, as laid out; nothing below the fold.
     expect([top.view, top.viewport, top.scroll]).toEqual(['pages/index.html', { name: 'desktop', width: 1280, height: 800 }, { x: 0, y: 0 }]);
     expect(top.elements.map(({ box: _box, ...entry }) => entry)).toEqual([
@@ -107,9 +115,13 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
       { element: 'rect', depth: 3, box: [0, 0, 200, 100], fontSize: '20px', color: 'rgb(17, 17, 17)', fill: 'rgb(238, 238, 238)' },
     ]);
     expect(JSON.stringify(captured)).not.toContain('script ran');
-    expect([missing, outside]).toEqual([
-      'the view could not be captured: the page did not open: net::ERR_FILE_NOT_FOUND',
+    // A page that is not a regular file of the site is not opened: one missing, one outside it by path, one a link to a file
+    // outside it, and one reached through a linked directory (#1217 review N2).
+    expect([missing, outside, linkedPage, linkedDirectory]).toEqual([
+      'the view could not be captured: pages/missing.html is not a regular file under the site',
       'the view could not be captured: ../outside.html is not a path under the site',
+      'the view could not be captured: pages/linked.html is not a regular file under the site',
+      'the view could not be captured: linked/index.html is not a regular file under the site',
     ]);
     // The scratch directory is gone, and no process the browser started is left: its group is empty.
     expect(existsSync(scratch)).toBe(false);

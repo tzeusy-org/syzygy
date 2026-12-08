@@ -546,6 +546,8 @@ async function assessStandIn(
     origin: 'stand-in',
     pages: published.pages,
     settings: readSettings(recipe?.find((entry) => entry.path === SETTINGS_FILE)?.bytes),
+    // A coach result handed in with --stand-in, with no coach attempt, was handed no capture.
+    captures: [],
     returned,
   });
   if ('fault' in taken) throw new Error(taken.fault);
