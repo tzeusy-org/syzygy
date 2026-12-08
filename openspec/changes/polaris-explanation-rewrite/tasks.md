@@ -52,10 +52,10 @@ a provider or the network.
   files (VIS-3, CC-SPEC-9): R1 at commit `09ec1444b`, repaired once;
   `docs/reviews/syzygy-x0j4/PEX-SPEC-R1-DISPOSITION.md`. No confirmation
   round follows.
-- [ ] 0.6 Ask the owner Q-1 (whether the D11 exception covers this
-  capability's author session). It is the owner's class; nothing here
-  answers it, and no task below waits for the answer, because this
-  version gives no session the unscreened clone.
+- [x] 0.6 Ask the owner Q-1 (whether the D11 exception covers this
+  capability's author session). Answered yes on 2026-12-08
+  (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). No task below uses
+  the answer: this version gives no session the unscreened clone.
 - [x] 0.8 Take the specification through the feature-request funnel for
   version 0.2.0: `FUNNEL-SUMMARY.md`, the placement and the run's state
   machine in `design.md`, design profile version 1, storage and the
