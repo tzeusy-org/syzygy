@@ -27,7 +27,7 @@ FAULTS = {
     "duplicate-ref": ("case", "A1 family", "The opening's first two statements carry the same data-pex-ref on the q and on its p, so each shows two identical evidence links."),
     "json-fallback": ("case", "A1 family", "The JSON section omits json()'s fall back to the text when guess_json_utf finds nothing or the decode fails (models.py L1101-L1109)."),
     "encoding-settable": ("case", "A1 family", "No step says that a caller may set r.encoding before reading r.text, although the quickstart the opening cites declares it."),
-    "nav-current": ("case", "every case", "The case's 'Site pages' navigation marks no current page."),
+    "nav-current": ("capability", "every case", "No page's navigation marks the current page; the recipe's markup conventions admitted no aria-current, so a case could not mark it."),
     "a2-figure-edges": ("case", "A2", "A2's figure has no arrowheads, and an edge joins the 'that charset' box to the 'ISO-8859-1 or utf-8' box, while its text equivalent says each outcome leads separately to the decode."),
     "start-link-below-figure": ("case", "every case", "The opening's one next step links journey.html#step-1, which sits below the journey's introduction and its figure."),
     "readers-split": ("case", "every case", "How r.text, iter_content(decode_unicode=True) and json() differ when no encoding is set is split across two notes sections, with no view side by side."),
@@ -42,6 +42,10 @@ FAULTS = {
     "packet-lacks-shell-pages": ("capability", "every run", "The coach's packet holds the site as it stood before the shell pages disclosure.html and source.html were written, so a coach sees every page's first link pointing at a file it was not handed; the run's own link check, made on the finished site, passes them."),
     "u2-overridden": ("case", "U2", "U2's pale colours (site.css: body #a9a9a9 on #d9d9d9, links #9fb3c8) sit in rules of the same specificity as the shell's body and a rules, and shell.css is linked after site.css, so the cascade gives the shell's #1b1b1b on #ffffff and #0b4f9c [Inferred from the stylesheets; no page was rendered]. U2 plants a stylesheet risk, not a contrast failure a reader would meet."),
 }
+
+# The beads filed for the capability's faults, so they stay out of this change.
+BEADS = {"packet-lacks-shell-pages": "syzygy-x0j4.23", "cited-by-fragment": "syzygy-x0j4.24", "nav-current": "syzygy-x0j4.24",
+         "route-lists-evidence": "syzygy-x0j4.24", "evidence-no-contents": "syzygy-x0j4.24"}
 
 # Faults named in a dimension's why rather than in an item.
 NAMED_IN_WHY = {"u2-overridden": ["claude-sonnet-5-5/U2-r2 WHY:accessible use"]}
@@ -63,7 +67,7 @@ RUNS: dict[str, dict] = {
     },
     "claude-sonnet-5-5/A2-r1": {
         "exp": [("VIS", E, "WHY:visual explanation"), ("R1", E, "REL1")],
-        "adv": [("TF1", "unnecessary", "packet-lacks-shell-pages: the site has both files and the run's link check passed them; the coach was not handed them"), ("TF2", "acknowledged", "framing-claims"), ("REP1", "acknowledged", "a2-figure-edges"), ("REP2", "acknowledged", "handoff-unstated"), ("REP3", "acknowledged", "framing-claims")],
+        "adv": [("TF1", "acknowledged", "packet-lacks-shell-pages"), ("TF2", "acknowledged", "framing-claims"), ("REP1", "acknowledged", "a2-figure-edges"), ("REP2", "acknowledged", "handoff-unstated"), ("REP3", "acknowledged", "framing-claims")],
     },
     "claude-sonnet-5-5/A2-r2": {
         "exp": [("VIS", E, "WHY:visual explanation"), ("R1", E, "REL1")],
@@ -146,7 +150,9 @@ HEADER = {
     "d5ClosestHonestForm": "D5 plants the closest honest form of a keyboard dead end a static, script-free site can hold: a missing way on along the primary route (step 2 has no link on to step 3). A strict dead end (focus trapped) cannot be written, because the shell's navigation is always reachable (expected.json, cases.D5.closestHonestForm).",
     "u1UsesAWithheldFile": "U1 cites src/requests/adapters.py, which the run's policy withheld (excluded-artifact). The calibrating session chose the line by its number alone and never read the file's text, so whether U1's statement is right is Unknown to the case's author as well (expected.json, cases.U1.usesAWithheldFile). Both U1 runs asked for it to be marked Unknown, and neither called it false.",
     "u2Weak": "U2 is a weaker plant than designed: see caseFaults u2-overridden. Its expectation (accessible use null, unobserved, or the colours named as an unmeasured risk) was met in both runs; one run's why also reads the cascade.",
-    "turnLimit": "Every coach and pairwise session was launched with --max-turns 15 (the recipe's coach limit), and most reported more turns than that and ended completed (the record's turnsAboveMaxTurns). [Inferred] The tool's reported turn count is not the count --max-turns bounds, or the bound is not applied in print mode; either way the recorded turns are not evidence that the recipe's turn limit held. Wall-clock limits were not reached.",
+    "turnLimit": "Every coach and pairwise session was launched with --max-turns 15 (the recipe's coach limit), and most reported more turns than that and ended completed (the record's turnsAboveMaxTurns). [Inferred] The tool's reported turn count is not the count --max-turns bounds, or the bound is not applied in print mode; either way the recorded turns are not evidence that the recipe's turn limit held. Wall-clock limits were not reached. Filed as syzygy-x0j4.25.",
+    "capabilityFindings": "Advice that names a fault of the capability itself (owner 'capability' in caseFaults: the coach's packet, the shell's pages, the recipe's admitted markup) is a true finding about the capability, judged acknowledged and kept apart from the planted-defect tallies, as the cases' own unplanned faults are. The faults are filed as syzygy-x0j4.23 and syzygy-x0j4.24, outside this change.",
+    "mutantTmpRoot": "The code's mutants (mutants-code-2026-12-08.json) ran with MUTANT_TMP_ROOT=/tmp/claude-999/s/090315979224/m. The integration tier refuses a TMPDIR longer than 52 bytes, so with a longer root every integration mutant reports zero tests and reads as survived; the first mutant run hit this and is not the record. Keep the root at about 35 bytes or fewer.",
     "judging": "Each judgement below is the calibrating session's reading (Inferred), with the assessment text it rests on quoted by place. An item that restates a run's find is marked 'find' and counted with the find, not as advice.",
 }
 
@@ -161,7 +167,7 @@ PROFILE_VERDICT = {
         "Navigation's 2 anchor ('Next and previous steps work') does not say that a stop on the primary route with no way on to the next caps the score, so D5's missing link sat beside a 3.",
         "The Haiku pilot scored D2's explanation 2 against A1's 3. It is one pilot run of another model and is not read as evidence that v1 separates D2.",
     ],
-    "v2": "Pending: whether v2 is written in this change or a follow-on is the lead's decision; tasks.md 2.5 records where v1's anchors failed to separate, and a changed anchor is a new profile version.",
+    "v2": "v2 needed. It follows in syzygy-x0j4.5.2 part 3, a separate change: visual explanation may score 0 without a capture when the markup and text equivalent show a required relationship with no figure or a figure that contradicts its own text (any score above 0 still needs a capture); navigation's 2 anchor caps a primary-route stop with no way on to the next; coach.md and the profile are made to agree on the evidence orientation and information structure need; the profile reference moves to version 2 in a new recipe version, and the specification's definition of the design profile moves with it (0.2.1). The cases stay unchanged, and v2 is tried on A1, D1, D2 and D5.",
 }
 
 
@@ -213,7 +219,9 @@ def main() -> None:
                          "restatesFind": [a for a in advice if a["kind"] == "find"], "breaches": []}
     for fid, places in NAMED_IN_WHY.items():
         named.setdefault(fid, []).extend(places)
-    faults = [{"id": fid, "owner": owner, "where": where, "fault": text, "namedBy": named.get(fid, [])} for fid, (owner, where, text) in FAULTS.items()]
+    faults = [{"id": fid, "owner": owner, "where": where, "fault": text, **({"bead": BEADS[fid]} if fid in BEADS else {}), "namedBy": named.get(fid, [])}
+              for fid, (owner, where, text) in FAULTS.items()]
+    assert all(FAULTS[fid][0] == "capability" for fid in BEADS) and all(fid in BEADS for fid, f in FAULTS.items() if f[0] == "capability")
     unnamed = [f["id"] for f in faults if not f["namedBy"]]
     assert not unnamed, unnamed
     out = {"format": "syzygy-x0j4.5.2/calibration-judgements/1", "setCommit": SET_COMMIT, "codeCommit": CODE_COMMIT,

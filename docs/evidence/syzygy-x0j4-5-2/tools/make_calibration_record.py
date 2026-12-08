@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -180,6 +181,7 @@ def main() -> None:
                 "attempt": judgement["attempt"], "first": judgement["first"], "second": judgement["second"],
                 "modelRequested": attempt["limits"].get("model"), "modelsReported": attempt["models"], "end": attempt["end"],
                 "maxTurns": attempt["limits"].get("maxTurns"), "turns": attempt["turns"], "costUsd": attempt["costUsd"],
+                "started": attempt["started"],
             }
             res = judgement["result"]
             if "tasks" in res:
@@ -231,6 +233,13 @@ def main() -> None:
             "profileBreaches": [b["rule"] for b in j.get("breaches", [])],
         }
 
+    # Pre-registration: when the set was committed, against the first session's start (both as the files record them).
+    set_committed = subprocess.run(["git", "-C", str(evidence), "show", "-s", "--format=%cI", judgements["setCommit"]],
+                                   capture_output=True, text=True, check=True).stdout.strip()
+    starts = [run["coach"]["started"] for run in records.values()] + [o["started"] for pair in pairs.values() for o in pair["orders"]]
+    pre_registration = {"setCommitCommitted": set_committed, "firstSessionStarted": min(starts),
+                        "note": "The set commit's committer time, from git, beside the earliest session start the run records hold. The branch first reached origin after the runs; the commit's own time and its digests are what fix the set."}
+
     out = {
         "format": "syzygy-x0j4.5.2/calibration-record/1",
         "bead": "syzygy-x0j4.5.2",
@@ -241,6 +250,7 @@ def main() -> None:
             "rubricSha256": calibration_set["rubric"]["sha256"],
             "calibrationSetSha256": sha(cal / "CALIBRATION-SET.json"),
         },
+        "preRegistration": pre_registration,
         "codeCommit": judgements["codeCommit"],
         "judgementsSha256": sha(cal / "judgements.json"),
         **judgements["header"],
