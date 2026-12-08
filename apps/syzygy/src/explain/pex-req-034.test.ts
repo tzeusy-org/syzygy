@@ -89,7 +89,7 @@ describe('PEX-REQ-034: a qualification sits with the statement it qualifies (in 
 
   it('records a condition outside any block as a failed check, and marks it where it stands', async () => {
     const outside = await runWithCandidate({
-      'outside.html': page('Outside', '<main><p data-pex-kind="unknown">Unknown: <span data-pex-reason="">nothing says</span>.</p><span data-pex-condition="">only on Tuesdays</span></main>'),
+      'outside.html': page('Outside', '<main><p data-pex-kind="unknown">Unknown: <span data-pex-reason="">nothing says</span>.</p><span data-pex-condition="">only on Tuesdays</span><p data-pex-framing="">End.</p></main>'),
     }, { subject: SUBJECT });
     const failed = (outside.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'qualification');
     expect(failed.map((check) => [check['result'], check['detail']])).toEqual([

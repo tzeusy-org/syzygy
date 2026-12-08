@@ -3,8 +3,8 @@
 //
 // A block is an element marked `data-pex-kind` or `data-pex-framing`. A text the author wrote that no marked element holds is an
 // unmarked block, owned by its outermost ancestor among the block elements (headings, paragraphs, list items, terms and
-// definitions, quotations, preformatted text, figures and tables), or else by its nearest HTML element; an unmarked block is a
-// failed check. So every authored word of the body is in exactly one block, marked or not. Each finding names the element where
+// definitions, quotations, preformatted text, figures and tables), or else by its nearest HTML element that is not phrasing (a
+// `div`, a `section`, `main`, the body); an unmarked block is a failed check. So every authored word of the body is in exactly one block, marked or not. Each finding names the element where
 // its mark goes; publication places the mark inside that element.
 import { attributeOf, textOf, type ElementNode, type Node } from './markup.js';
 import { STATEMENT_KINDS, type StatementKind } from './vocabulary.js';
@@ -14,6 +14,9 @@ export const REFERENCED_KINDS: readonly StatementKind[] = ['declares', 'implemen
 
 /** Elements whose text is one block when no marked element holds it. */
 const BLOCK_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'dt', 'dd', 'blockquote', 'pre', 'figure', 'table']);
+
+/** Phrasing elements: text in one belongs to the element around it, so unmarked text is never split at an emphasis. */
+const PHRASING = new Set(['a', 'em', 'strong', 'b', 'i', 'small', 'sub', 'sup', 'mark', 'code', 'kbd', 'samp', 'var', 'abbr', 'dfn', 'cite', 'q', 'span', 'br']);
 
 /** The three marks of a qualification (PEX-REQ-034). */
 export const QUALIFICATIONS = ['data-pex-condition', 'data-pex-reason', 'data-pex-gap'] as const;
@@ -165,7 +168,7 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
     let found: ElementNode | undefined;
     let html: ElementNode | undefined;
     for (let at: ElementNode | null = parent; at !== null; at = at === body ? null : parentOf.get(at) ?? null) {
-      if (html === undefined && isHtml(at)) html = at;
+      if (html === undefined && isHtml(at) && !PHRASING.has(at.name)) html = at;
       if (isHtml(at) && BLOCK_ELEMENTS.has(at.name)) found = at;
     }
     return found ?? html ?? body;
