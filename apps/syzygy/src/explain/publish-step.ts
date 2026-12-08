@@ -14,7 +14,7 @@
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown } from '@syzygy/polaris-explanation';
+import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown, type WithheldItem } from '@syzygy/polaris-explanation';
 
 /** Where a stand-in's recorded author result is read from, under the `--stand-in` directory. */
 export const STAND_IN_AUTHOR_OUT = path.join('author', 'out');
@@ -130,10 +130,12 @@ export async function publishCandidate(input: {
   /** The source the run admitted at the pin (syzygy-x0j4.4.4): evidence references resolve against it. */
   readonly source: AdmittedSource;
   readonly provider: string | Unknown;
+  /** The run's redaction entries for the attempt whose result this is (syzygy-x0j4.13). */
+  readonly withheld?: readonly WithheldItem[];
 }): Promise<Publication> {
   const publication = publish({
     commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, disclosure: input.disclosure,
-    source: input.source, provider: input.provider,
+    source: input.source, provider: input.provider, ...(input.withheld === undefined ? {} : { withheld: input.withheld }),
   });
   const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');
   for (const file of input.authored) {

@@ -33,6 +33,7 @@ import {
   type TrajectoryClosedLanding,
   type WorkItemFact,
   type WorkItemTitle,
+  recordedInstant,
 } from '@syzygy/three-surface-poc-core';
 import type { TrajectoryAnswer, TrajectoryAnswerId, TrajectoryColumn, TrajectoryLaneItem, WorkItemStatus } from '@syzygy/three-surface-poc-core';
 import type { TestArtifactVerificationResult } from '@syzygy/three-surface-poc-core';
@@ -223,6 +224,38 @@ const CHANGE_WINDOW_NAME: Readonly<Record<ChangeWindow, string>> = {
 /** How many changed items the page lists; the rest are counted (POC-REQ-044). */
 export const CHANGED_LIST_LIMIT = 250;
 
+/** Each served item's page in the all-items-by-id view. */
+function servedPages(model: PocModel): ReadonlyMap<string, number> {
+  return new Map([...(model.workItems.kind === 'observed' ? model.workItems.items : [])].map((item) => item.id).sort().map((id, index) => [id, Math.floor(index / TRAJECTORY_PAGE_SIZE) + 1]));
+}
+
+/** An item's identifier, linked to its card when the item is served. */
+function itemLink(served: ReadonlyMap<string, number>, mountPrefix: string, id: string): string {
+  const page = served.get(id);
+  return page === undefined
+    ? `<code>${escapeHtml(id)}</code>`
+    : `<a href="${viewHref(mountPrefix, { page })}#${escapeHtml(encodeURIComponent(`workitem-${id}`))}"><code>${escapeHtml(id)}</code></a>`;
+}
+
+const WINDOW_SPAN: Readonly<Partial<Record<ChangeWindow, { readonly words: string; readonly milliseconds: number }>>> = {
+  day: { words: '24 hours', milliseconds: 24 * 60 * 60 * 1000 },
+  week: { words: '7 days', milliseconds: 7 * 24 * 60 * 60 * 1000 },
+};
+
+/** syzygy-oj20.13: a timed window in the reader's terms. The start revision is
+ * the tracker's newest at or before the bound (POC-REQ-044), so the tracker
+ * held that state at the bound, and the net change between the two revisions
+ * is the change over the period. Says nothing when the instant cannot be read. */
+function windowPeriod(model: PocModel, selected: Extract<TrajectoryChangeWindow, { kind: 'observed' }>): string {
+  const span = WINDOW_SPAN[selected.window];
+  if (span === undefined || model.workItems.kind !== 'observed') return '';
+  const captured = Date.parse(model.workItems.capturedAt);
+  if (!Number.isFinite(captured)) return '';
+  const bound = new Date(captured - span.milliseconds).toISOString();
+  const time = (value: string): string => `<time datetime="${escapeHtml(value)}">${escapeHtml(value)}</time>`;
+  return ` <span data-change-period="${selected.window}">This is the change over the ${span.words} ending at the observation instant ${time(model.workItems.capturedAt)}: the start revision is the tracker's newest at or before ${time(bound)}, so the tracker did not change between that revision and the start of the period.</span>`;
+}
+
 /** syzygy-t3jk.21: the changed answer for the selected window, with links to
  * the others. Counts are the tracker's net change between the two named
  * revisions: never a velocity, a verdict or a per-person figure. */
@@ -249,15 +282,39 @@ function changedAnswer(model: PocModel, windows: readonly TrajectoryChangeWindow
   const point = (field: string, label: string, commit: { readonly revision: string; readonly at: string }): string =>
     `${label} <code data-parity-field="${field}" data-revision="${escapeHtml(commit.revision)}">${escapeHtml(commit.revision.slice(0, 8))}</code> (<time datetime="${escapeHtml(commit.at)}">${escapeHtml(commit.at)}</time>)`;
   const counts = CHANGE_KINDS.map((kind) => `<span data-parity-field="answer-changed-${kind}">${selected.counts[kind]}</span> ${kind}`).join(', ');
-  const served = new Map([...(model.workItems.kind === 'observed' ? model.workItems.items : [])].map((item) => item.id).sort().map((id, index) => [id, Math.floor(index / TRAJECTORY_PAGE_SIZE) + 1]));
+  const served = servedPages(model);
+  const items = new Map((model.workItems.kind === 'observed' ? model.workItems.items : []).map((item) => [item.id, item]));
+  const joins = model.commitJoins;
+  const commitsOf = new Map((joins.kind === 'observed' ? joins.items : []).map((entry) => [entry.id, entry.commits]));
+  const time = (value: string): string => `<time datetime="${escapeHtml(value)}">${escapeHtml(value)}</time>`;
+  // syzygy-oj20.13: where a listed item stands now, from facts already served:
+  // its closed instant and the newest commit that names it, or its last update.
+  const standing = (id: string, to: WorkItemStatus | null): string => {
+    const item = items.get(id);
+    if (item === undefined) return '';
+    if (to !== 'closed') return ` · updated ${time(item.updatedAt)}`;
+    const closed = item.closedAt === null ? '' : ` · closed ${time(item.closedAt)}`;
+    if (joins.kind !== 'observed') return `${closed} · Landing: Unknown`;
+    const newest = commitsOf.get(id)?.[0];
+    return newest === undefined
+      ? `${closed} · ${escapeHtml(noNamingCommitLabel(joins.truncated, joins.read))}`
+      : `${closed} · named by commit <code>${escapeHtml(newest.hash.slice(0, 12))}</code> ${escapeHtml(newest.at)} (naming convention)`;
+  };
   const listed = selected.facts.slice(0, CHANGED_LIST_LIMIT).map((fact) => {
-    const page = served.get(fact.id);
-    const id = page === undefined
-      ? `<code>${escapeHtml(fact.id)}</code>`
-      : `<a href="${viewHref(context.mountPrefix, { page })}#${escapeHtml(encodeURIComponent(`workitem-${fact.id}`))}"><code>${escapeHtml(fact.id)}</code></a>`;
+    const id = itemLink(served, context.mountPrefix, fact.id);
     const statuses = `${fact.from === null ? '—' : `<code>${escapeHtml(fact.from)}</code>`} → ${fact.to === null ? '—' : `<code>${escapeHtml(fact.to)}</code>`}`;
-    return `<li data-change-kind="${fact.kind}" data-change-id="${escapeHtml(fact.id)}">${itemName(model, fact.id, id)} ${fact.kind} (${statuses})</li>`;
+    return `<li data-change-kind="${fact.kind}" data-change-id="${escapeHtml(fact.id)}">${itemName(model, fact.id, id)} ${fact.kind} (${statuses})${standing(fact.id, fact.to)}</li>`;
   }).join('');
+  const endedClosed = selected.facts.filter((fact) => fact.to === 'closed');
+  const named = endedClosed.filter((fact) => (commitsOf.get(fact.id)?.length ?? 0) > 0).length;
+  const closedSummary = endedClosed.length === 0
+    ? ''
+    : ` <span data-change-ended-closed="${endedClosed.length}">${endedClosed.length} of the changed items ended <code>closed</code>: ${selected.counts.closed} closed and ${endedClosed.length - selected.counts.closed} added already closed.${
+      joins.kind === 'observed'
+        ? ` A commit names ${named} of them (naming convention); where the other ${endedClosed.length - named} landed is Unknown.`
+        : ' Where they landed is Unknown: the commit join was not read.'
+    }</span>`;
+  const period = windowPeriod(model, selected);
   const remainder = selected.facts.length - Math.min(selected.facts.length, CHANGED_LIST_LIMIT);
   const list = selected.facts.length === 0
     ? '<p>No item changed state between these revisions: an observed zero.</p>'
@@ -265,7 +322,7 @@ function changedAnswer(model: PocModel, windows: readonly TrajectoryChangeWindow
   const elsewhere = unknownElsewhere && disclosureId !== undefined
     ? `<p class="answer-note">${answerDisclosure(model, 'answer-changed-disclosure', disclosureId, 'Other windows')}</p>`
     : '';
-  return `${head}${elsewhere}<p data-parity-field="answer-changed" data-change-window="${selected.window}">Between ${point('answer-changed-from', 'revision', selected.from)} and ${point('answer-changed-to', 'the observed revision', selected.to)}: <span data-parity-field="answer-changed-total">${selected.facts.length}</span> items changed state (${counts}). <span data-parity-field="answer-changed-updated-only">${selected.updatedWithoutStatusChange}</span> more were updated without a status change, and <span data-parity-field="answer-changed-outside-prefix">${selected.outsidePrefix}</span> changed rows are outside this tracker's prefix, counted only. Net change between the two revisions, from the tracker's history; not a rate or a verdict.</p>${list}`;
+  return `${head}${elsewhere}<p data-parity-field="answer-changed" data-change-window="${selected.window}">Between ${point('answer-changed-from', 'revision', selected.from)} and ${point('answer-changed-to', 'the observed revision', selected.to)}: <span data-parity-field="answer-changed-total">${selected.facts.length}</span> items changed state (${counts}). <span data-parity-field="answer-changed-updated-only">${selected.updatedWithoutStatusChange}</span> more were updated without a status change, and <span data-parity-field="answer-changed-outside-prefix">${selected.outsidePrefix}</span> changed rows are outside this tracker's prefix, counted only. Net change between the two revisions, from the tracker's history; not a rate or a verdict.${period}${closedSummary}</p>${list}`;
 }
 
 /** How many commits a card lists; the machine answer lists every one. */
@@ -408,7 +465,30 @@ function eligibilityCount(label: string, count: number): string {
   return `<span data-eligibility-count="${escapeHtml(label)}">${escapeHtml(label)} ${count}</span>`;
 }
 
-function eligibilityRegion(eligibility: TrajectoryEligibility): string {
+/** How many ready items the page lists in order; the count gives the rest. */
+export const READY_LIST_LIMIT = 10;
+
+/** syzygy-oj20.13: the ready items in one stated order, so "what can start
+ * next" has an answer a reader can check. The order uses only served facts:
+ * tracker priority, then the recorded created instant (an unreadable one
+ * last), then id. It is an order, never a recommendation or a score. */
+function readyOrder(model: PocModel, eligibility: TrajectoryEligibility, mountPrefix: string): string {
+  if (model.workItems.kind !== 'observed' || eligibility.counts.ready === 0) return '';
+  const ready = model.workItems.items
+    .filter((item) => eligibility.items[item.id]?.state === 'ready')
+    .map((item) => ({ item, created: recordedInstant(item.createdAt) }))
+    .sort((a, b) =>
+      a.item.priority - b.item.priority ||
+      (a.created === b.created ? 0 : a.created === null ? 1 : b.created === null ? -1 : a.created < b.created ? -1 : 1) ||
+      (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0));
+  const served = servedPages(model);
+  const listed = ready.slice(0, READY_LIST_LIMIT).map(({ item }) =>
+    `<li data-ready-id="${escapeHtml(item.id)}">${itemName(model, item.id, itemLink(served, mountPrefix, item.id))} · priority ${item.priority} · created <time datetime="${escapeHtml(item.createdAt)}">${escapeHtml(item.createdAt)}</time></li>`).join('');
+  return `<p data-ready-order="priority-created-id">Ready items in order, the first ${Math.min(ready.length, READY_LIST_LIMIT)} of ${ready.length}: by tracker priority (lowest number first), then oldest created, then id. Ready means the tracker status is <code>open</code> and no blocking dependency is open. The tracker's assignee is not read, so an item listed here may already be assigned to someone. An order, not a recommendation.</p>
+    <ol class="ready-list">${listed}</ol>`;
+}
+
+function eligibilityRegion(model: PocModel, eligibility: TrajectoryEligibility, mountPrefix: string): string {
   const counts = Object.entries(eligibility.counts).map(([label, count]) => eligibilityCount(label, count));
   const feed = eligibility.feed.kind === 'unknown'
     ? `Unknown. ${ELIGIBILITY_REASONS[eligibility.feed.reason]}`
@@ -422,6 +502,7 @@ function eligibilityRegion(eligibility: TrajectoryEligibility): string {
       ].join(' · ');
   return `<section class="notice" aria-label="Work-item eligibility">
     <p>Eligibility across ${eligibilityCount('served non-closed', eligibility.served)} items. ${counts.join(' · ')}</p>
+    ${readyOrder(model, eligibility, mountPrefix)}
     <p data-dependency-feed="${eligibility.feed.kind}">Dependency rows. ${feed}</p>
   </section>`;
 }
@@ -850,7 +931,7 @@ export function renderTrajectoryPage(model: PocModel, mountPrefix = '', status?:
     body = `
       ${answersRegion(model, trajectory.answers, { window: changed, view: trajectory.narrowing.view, mountPrefix })}
       ${timeMeasuresRegion(trajectory.timeMeasures)}
-      ${eligibilityRegion(trajectory.eligibility)}
+      ${eligibilityRegion(model, trajectory.eligibility, mountPrefix)}
       <p class="scope-statement notice" data-parity-field="trajectory-scope">
         Rendering ${trajectory.renderedCount} of ${trajectory.totalCount} observed work items (${trajectory.selectionRule});
         <span data-parity-field="trajectory-excluded-count">${trajectory.excludedCount}</span> items are outside this selection and not shown.

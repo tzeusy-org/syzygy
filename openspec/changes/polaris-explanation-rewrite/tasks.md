@@ -169,7 +169,7 @@ an author session second.
   (`apps/syzygy/src/explain/session-runner.ts`): the run publishes the
   result as intake kept it, screened, never the files the session
   wrote.
-- [ ] 1.18 The session runner, real mode: one child process per attempt
+- [x] 1.18 The session runner, real mode: one child process per attempt
   of the agent tool, confined to the working directory, with no
   execution, web or connector tool; the wall-clock and turn limits; usage
   read from the tool's final result. Confirm each option against the
@@ -177,8 +177,13 @@ an author session second.
   on the reference subject for one mechanism ends milestone 1. Runner
   done by syzygy-x0j4.4.5, the options confirmed against the installed
   tool and one real author attempt proved on a synthetic public-shaped
-  subject (`docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json`);
-  the attempt on the reference subject is still to run.
+  subject (`docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json`).
+  The attempt on the reference subject ran in syzygy-x0j4.4.6 on request
+  preparation, since the policy withholds the transport files (owner
+  question syzygy-08i9): a site published, one of its five pages withheld
+  by screening, the run stopped "recipe defect" for want of a coach
+  (syzygy-x0j4.11). Milestone 1's acceptance is decided item by item in
+  `docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json`.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

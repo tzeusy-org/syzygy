@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How requests follows redirects</title>
+</head>
+<body>
+<main>
+<h1 data-pex-framing="">How requests follows redirects</h1>
+<p data-pex-opening="" data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L877-L881">A response counts as a redirect when it carries a <code>location</code> header and its status is one of the five redirect statuses.</p>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L95-L101">The five statuses are 301, 302, 303, 307 and 308.</p>
+<section data-pex-journey="">
+<h2 data-pex-framing="">The loop</h2>
+<figure id="loop" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L200-L219">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120">
+<rect x="10" y="40" width="120" height="40" fill="#ffffff" stroke="#1b1b1b"></rect>
+<text x="20" y="65">Response</text>
+<rect x="200" y="40" width="130" height="40" fill="#ffffff" stroke="#1b1b1b"></rect>
+<text x="210" y="65">Redirect target</text>
+<rect x="400" y="40" width="110" height="40" fill="#ffffff" stroke="#1b1b1b"></rect>
+<text x="410" y="65">Limit check</text>
+<line x1="130" y1="60" x2="200" y2="60" stroke="#1b1b1b"></line>
+<line x1="330" y1="60" x2="400" y2="60" stroke="#1b1b1b"></line>
+</svg>
+<figcaption>Each pass of the redirect loop</figcaption>
+<div data-pex-text-equivalent="">
+<ol>
+<li>Response: the loop starts from the response just received.</li>
+<li>Redirect target: the loop reads the target from the response; with no target, the loop ends and the response is final.</li>
+<li>Limit check: when the history already holds as many responses as the limit allows, the loop raises TooManyRedirects; otherwise it sends the next request.</li>
+</ol>
+</div>
+<p data-pex-gap="">The figure leaves out how the next request is rebuilt: its method, headers and authentication.</p>
+</figure>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L216-L219">When the history reaches the session's limit, the loop raises <code>TooManyRedirects</code> with the message <q data-pex-ref="src/requests/sessions.py#L218" data-pex-quote="">f"Exceeded {self.max_redirects} redirects.", response=resp</q>.</p>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103">The default limit is 30 redirects.</p>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L379-L390">A 303 turns any method but HEAD into GET; so does a 302, as browsers do; and a 301 turns a POST into a GET.</p>
+<p data-pex-kind="inference" data-pex-ref="src/requests/sessions.py#L384-L385">The 302 rule follows browser practice rather than the HTTP specification, so a client relying on the specification's reading of 302 would see a different method.</p>
+<p data-pex-kind="unknown">Whether any caller lowers the limit in practice is Unknown: <span data-pex-reason="">the admitted source sets only the default</span>.</p>
+</section>
+</main>
+</body>
+</html>

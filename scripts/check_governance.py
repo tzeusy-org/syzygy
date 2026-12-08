@@ -573,6 +573,12 @@ def _is_active_lane(rel):
 HISTORY_REVIEW_RAW = re.compile(
     r"docs/evidence/polaris-understanding-reconciliation-2026-09-28/"
     r"HISTORY-REVIEW-[1-9][0-9]*-RAW\.md")
+#: The polaris-explanation M1-F fresh assessment is raw output kept beside the
+#: run it assessed (syzygy-x0j4.4.6): it quotes the subject's paths, which no
+#: clone of this repository holds.
+PEX_ASSESSMENT_RAW = re.compile(
+    r"docs/evidence/syzygy-x0j4/m1f/assessment-[0-9]{4}-[0-9]{2}-[0-9]{2}/"
+    r"[A-Z0-9]+(?:-[A-Z0-9]+)*-RAW\.md")
 
 
 def _is_raw_review(rel):
@@ -581,7 +587,8 @@ def _is_raw_review(rel):
     implementation_raw = (rel.startswith("docs/reviews/")
                           and rel.endswith("-RAW.md"))
     return (candidate_raw or implementation_raw
-            or HISTORY_REVIEW_RAW.fullmatch(rel) is not None)
+            or HISTORY_REVIEW_RAW.fullmatch(rel) is not None
+            or PEX_ASSESSMENT_RAW.fullmatch(rel) is not None)
 
 
 #: The exemption enumeration `VERBATIM_SOURCES` is declared far later in this
@@ -3205,6 +3212,13 @@ def selftest():
                   and not _is_raw_review("docs/evidence/other/HISTORY-REVIEW-1-RAW.md")
                   and not _is_raw_review("x/" + history_dir + "HISTORY-REVIEW-1-RAW.md")
                   and not _is_raw_review(history_dir + "HISTORY-REVIEW-1-RAW.md.orig")))
+    m1f_dir = "docs/evidence/syzygy-x0j4/m1f/assessment-2026-12-08/"
+    cases.append(("raw-review shape covers the M1-F assessment raw only",
+                  _is_raw_review(m1f_dir + "M1F-ASSESSMENT-RAW.md")
+                  and not _is_raw_review(m1f_dir + "brief.md")
+                  and not _is_raw_review(m1f_dir + "M1F-ASSESSMENT-RAW.md.orig")
+                  and not _is_raw_review("docs/evidence/syzygy-x0j4/m1f/M1F-ASSESSMENT-RAW.md")
+                  and not _is_raw_review("docs/evidence/syzygy-x0j4/m1f/real-2026-12-08/M1F-ASSESSMENT-RAW.md")))
 
     c = Cap()
     cg4b_no_accepted_claim([], c, corpus=[])

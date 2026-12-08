@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: sources</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>4301faba2510e46908c849ccd83b701f6ea4f2bef97179368408094cfe4af76a</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<header>
+  <h1 data-pex-framing="">Sources</h1>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: Request to PreparedRequest</a></li>
+      <li><a href="body.html">How the body is chosen</a></li>
+      <li><a href="conditions.html">Failures, defaults and surprises</a></li>
+      <li><a href="sources.html">Sources</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+
+<p class="lede" data-pex-framing="">Every statement on this site points at lines in one of the files below. Paths are relative to the root of the Requests repository at the commit this site describes.</p>
+
+<section aria-labelledby="files" data-pex-framing="">
+  <h2 id="files" data-pex-framing="">Files this site cites</h2>
+  <table data-pex-framing="">
+    <caption data-pex-framing="">Cited files and what each holds</caption>
+    <thead>
+      <tr data-pex-framing=""><th scope="col">File</th><th scope="col">What it holds</th><th scope="col">Used on</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1-L6">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/models.py</code></td><td><code>Request</code>, <code>PreparedRequest</code> and <code>Response</code>; every <code>prepare_*</code> step; redirect status codes and limit</td><td><a href="journey.html#journey">Journey</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-4"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id journey).</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span>, <a href="body.html#decide">body</a>, <a href="conditions.html#failures">conditions</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-119">[evidence: src/requests/models.py, lines 1 to 6]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L160">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/utils.py</code></td><td>Helpers: <code>super_len</code>, <code>requote_uri</code>, <code>check_header_validity</code>, <code>get_auth_from_url</code>, <code>default_headers</code>, <code>rewind_body</code></td><td><a href="journey.html#step-url">Journey</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-5"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-url).</span>, <a href="body.html#length">body</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-120">[evidence: src/requests/utils.py, line 160]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/cookies.py#L1-L8">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/cookies.py</code></td><td>The bridge to the standard library's cookie jar: <code>MockRequest</code>, <code>get_cookie_header</code>, <code>cookiejar_from_dict</code>, <code>create_cookie</code></td><td><a href="journey.html#step-cookies">Journey, step 4</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-6"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-cookies).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-121">[evidence: src/requests/cookies.py, lines 1 to 8]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/hooks.py#L1-L11">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/hooks.py</code></td><td>The hook events (only <code>response</code>), the default hook table and <code>dispatch_hook</code></td><td><a href="journey.html#step-hooks">Journey, step 7</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-7"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-hooks).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-122">[evidence: src/requests/hooks.py, lines 1 to 11]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/_internal_utils.py#L1-L7">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/_internal_utils.py</code></td><td><code>to_native_string</code>, <code>unicode_is_ascii</code> and the header-validation patterns</td><td><a href="journey.html#step-headers">Journey, steps 1 and 3</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-8"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-headers).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-123">[evidence: src/requests/_internal_utils.py, lines 1 to 7]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/structures.py#L20-L21">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/structures.py</code></td><td><code>CaseInsensitiveDict</code>, the type of every header map</td><td><a href="journey.html#step-headers">Journey, step 3</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-9"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-headers).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-124">[evidence: src/requests/structures.py, lines 20 to 21]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L1-L6">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/exceptions.py</code></td><td>The exception classes and warnings</td><td><a href="conditions.html#failures">Conditions</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-125">[evidence: src/requests/exceptions.py, lines 1 to 6]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/compat.py#L20-L51">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/compat.py</code></td><td>Version detection for urllib3, the choice of character-detection and JSON libraries, string type aliases</td><td><a href="index.html#opening">Overview</a>, <a href="conditions.html#defaults">conditions</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-126">[evidence: src/requests/compat.py, lines 20 to 51]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L1-L9">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/api.py</code></td><td>The module-level functions <code>request</code>, <code>get</code>, <code>post</code> and the rest, each opening a <code>Session</code></td><td><a href="index.html#opening">Overview</a>, <a href="conditions.html#unknowns">conditions</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-127">[evidence: src/requests/api.py, lines 1 to 9]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L6-L39">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/__init__.py</code></td><td>The package's description, its dependency version checks, and its public names</td><td><a href="index.html#opening">Overview</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-128">[evidence: src/requests/__init__.py, lines 6 to 39]</a></span></td>
+      </tr>
+      <tr data-pex-kind="declares" data-pex-ref="README.md#L9">
+        <td><span data-pex-shell="kind">[what the subject declares] </span><code>README.md</code></td><td>The project's own summary, features and supported Python versions</td><td><a href="index.html#opening">Overview</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-129">[evidence: README.md, line 9]</a></span></td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-ref="tests/test_hooks.py#L17-L18">
+        <td><span data-pex-shell="kind">[what the implementation holds] </span><code>tests/test_hooks.py</code></td><td>The only admitted caller of <code>dispatch_hook</code></td><td><a href="journey.html#step-end">Journey, where it stops</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-10"> Check failed: this link does not resolve in the site (pages/journey.html holds no element with the id step-end).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-130">[evidence: tests/test_hooks.py, lines 17 to 18]</a></span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="missing" data-pex-framing="">
+  <h2 id="missing" data-pex-framing="">Files the journey reaches but this site cannot show</h2>
+  <p data-pex-framing="">These files are imported by the cited code but are not in the admitted source. Each limits what the site can say.</p>
+  <ul data-pex-framing="">
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L15"><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/sessions.py</code>: imported by <code>api.py</code>, which takes the <code>Session</code> class from it.
+      <span data-pex-gap="">Because it is missing, redirects, session defaults and the moment hooks run are described only at their edges.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-131">[evidence: src/requests/api.py, line 15]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L40"><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/auth.py</code>: imported by <code>models.py</code> for <code>HTTPBasicAuth</code>.
+      <span data-pex-gap="">Because it is missing, the exact header basic auth writes is not shown.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-132">[evidence: src/requests/models.py, line 40]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L90"><span data-pex-shell="kind">[what the implementation holds] </span><code>src/requests/adapters.py</code>: named by <code>models.py</code> for the <code>HTTPAdapter</code> type, which a response records as its connection.
+      <span data-pex-gap="">Because it is missing, timeouts, retries and the urllib3 call are not shown.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-133">[evidence: src/requests/models.py, line 90]</a></span></li>
+  </ul>
+</section>
+
+</main>
+<footer data-pex-framing="">
+  <p data-pex-framing="">Start again at the <a href="index.html#opening">overview</a>.</p>
+</footer>
+</body>
+</html>
