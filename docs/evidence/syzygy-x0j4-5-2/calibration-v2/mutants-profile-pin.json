@@ -1,0 +1,12 @@
+{
+  "format": "syzygy-x0j4.5.2/mutants/1",
+  "test": "apps/syzygy/src/explain/coach-packet.test.ts, 'names design profile version 2 by the digest of the file the specification names'",
+  "ranAt": "the tree of 22edf47af (uncommitted then; the mutants were applied by hand and reverted after each run)",
+  "command": "npx vitest run apps/syzygy/src/explain/coach-packet.test.ts",
+  "unmutated": "21 passed (21)",
+  "mutants": [
+    {"id": "P2-1", "file": "docs/polaris-explanation/DESIGN-PROFILE.md and packages/polaris-explanation/recipe/profile.json", "old": "# Polaris explanation — design profile, version 2", "new": "# Polaris explanation — design profile, version 1 (profile.json's sha256 recomputed to match)", "outcome": "killed: 1 failed | 20 passed (21)"},
+    {"id": "P2-2", "file": "packages/polaris-explanation/recipe/profile.json", "old": "\"version\": 2", "new": "\"version\": 1", "outcome": "killed: 1 failed | 20 passed (21)"},
+    {"id": "P2-3", "file": "docs/polaris-explanation/DESIGN-PROFILE.md", "old": "(end of file)", "new": "a line 'x' appended, profile.json unchanged", "outcome": "killed: 1 failed | 20 passed (21)"}
+  ]
+}

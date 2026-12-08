@@ -1,0 +1,71 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "First screen read from text and markup in reading order, because no capture was made. On pages/index.html#opening, the first authored block after the shell's disclosure, contents link, authorship note and the site nav is the h1 'Requests: how a response's body becomes text'. It is followed by the quoted purpose ('an HTTP library, written in Python, for human beings'), the decoding promise from the quickstart, a marked inference naming the audience (someone who reads r.text and wants to know which encoding decoded it), a list of the four parts (content, encoding, apparent_encoding, text) and one obvious next step, 'Start the journey'. Task 1 can be answered from the opening. It leans to 3, not 4, because the opening reaches the reader only after four shell and navigation blocks, and it states the whole library's purpose in a single quoted line before narrowing to the decoding slice without saying why that slice was chosen."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from an input (the body's bytes, step 1) to an outcome (a str, step 4) in four steps. Each step says what happens, and conditions sit inline (data-pex-condition on 'only when it is None', 'With no charset,'). Terms are introduced on the opening before the journey uses them. Tasks 2, 3 and 5 can be answered: the encoding-is-None branch at step 3, the streaming and JSON branches on pages/notes.html#branches, and the Unknowns at step 2 and notes.html#unknowns. It is held below 4 by two things. Step 2 does not say what it hands to step 3: the link from headers to Response.encoding is an Unknown, and no sentence tells the reader that step 3 then decides on whatever encoding holds, including a value the caller set (the quickstart at docs/user/quickstart.rst lines 99 to 102, cited on the opening, says r.encoding can be changed). Step 2 also omits that a Content-Type with no charset that is neither text nor application/json yields None (src/requests/utils.py lines 586 to 591 fall through)."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "Judged from text and blocks without a capture. The heading outline reads as an argument. Journey: 'From bytes to text, in four steps' > 'Step 1. The body is read once, as bytes' / 'Step 2. The headers may name an encoding' / 'Step 3. A guess, only when no encoding is set' / 'Step 4. The bytes are decoded'. Notes: 'Branches and limits' > 'Streaming with iter_content' / 'JSON' / 'Not known'. Each page opens with its point, and qualifications sit inside their statements. All three pages are read in full. It is held below 4 by density: each step is a run of one-sentence paragraphs, each carrying a kind label and one or two evidence routes (quoted statements carry two routes to the same lines, e.g. pex-ref-1 and pex-ref-2), so the reasoning that joins the steps is thin next to the apparatus."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The site nav (Overview / The journey / Branches and limits) is the same on pages/index.html, journey.html and notes.html. The opening links on to journey.html#step-1. Every journey step ends with a 'Next:' link (#step-2, #step-3, #step-4, then notes.html#branches), and notes.html links back to the journey. I followed a reference from each page. pages/index.html's '[evidence: src/requests/models.py, lines 786 to 787]' goes to evidence.html#pex-ref-7, which shows the path, the pinned commit 76dfda3 and the cited lines. journey.html's pex-ref-17 and notes.html's pex-ref-26 behave the same way. Evidence links are told apart from internal links by their bracketed '[evidence: …]' text. It is held below 4 because the way back from an evidence entry ('cited by index.html') goes to the top of the page, not to the claim, so the reader loses their place. The nav also does not mark the current page. On the cap: every authored stop on the route (opening, steps 1 to 4) offers a link on to the next. Evidence stops are left by the back link, and I did not treat that as a missing way on."
+    },
+    "visual explanation": {
+      "score": 0,
+      "why": "No capture was made. The score comes from markup alone and rests on the first case of the 0 anchor: no required relationship is drawn. No page in scope holds a figure (no <figure data-pex-figure> and no <svg> on pages/index.html, pages/journey.html or pages/notes.html). Relationships left to prose: the flow from body bytes through encoding choice to str (journey steps 1 to 4); the branch at Response.encoding is None, guess versus use as is (step 3); the header decision tree, charset / text / application/json / none (step 2); and how text, iter_content and json() each treat a missing encoding (notes.html)."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The keyboard check recorded passes for the route's stops (pex-opening-1, pex-journey-1 and the evidence entries), and the pages have <header>, <nav aria-label>, <main> landmarks and a single h1 with h2s in order. But no capture at a desktop or narrow viewport was handed over, so focus visibility, contrast and reflow were not observed."
+    }
+  },
+  "relationships": [
+    { "relationship": "a response body's bytes become text: bytes are read once, an encoding is taken or guessed, then the bytes are decoded to a str", "disposition": "missing" },
+    { "relationship": "the branch in Response.text: when encoding is None the apparent_encoding guess is used, otherwise the set encoding is used as is, with the utf-8 fallback when the guess is empty", "disposition": "missing" },
+    { "relationship": "the header decision in get_encoding_from_headers: charset parameter, else text type gives ISO-8859-1, else application/json gives utf-8, else None", "disposition": "missing" },
+    { "relationship": "the three readers of the body (text, iter_content with decode_unicode, json) and what each does when no encoding is set", "disposition": "missing" }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#journey",
+      "criterion": "Profile v2, visual explanation, 0 anchor: no required relationship is drawn. Conventions, 'Figures': a figure is one data-pex-figure block with SVG text labels, a caption and a text equivalent.",
+      "evidence": "The journey section holds an h1, a framing paragraph and four step sections of prose only. There is no <figure> or <svg> anywhere on the page or the site.",
+      "consequence": "A reader cannot see the whole path at a glance: bytes, then encoding (from the headers or set by the caller), then a guess only if it is None, then decode with replacement. They must hold four sections of one-line paragraphs in mind to reconstruct it, and cannot see where the step 3 decision splits the path.",
+      "change": "Near the top of the journey, a figure draws the four steps as a flow from body bytes to str. A labelled decision at 'Response.encoding is None?' leads to 'apparent_encoding guess' on one edge and 'use as set' on the other, then 'decode, errors replaced', with the LookupError fallback as a side edge. Edges carry evidence references to models.py lines 1068 to 1087. The caption says what to notice: the guess happens only when no encoding is set, and it is never stored. The text equivalent lists every label in order with its conditions.",
+      "check": "pages/journey.html#journey contains a <figure data-pex-figure> with an inline <svg> whose <text> labels include the encoding-is-None decision and both of its outcomes. Its data-pex-text-equivalent names every label, and a layout capture of the figure shows the labels where the text equivalent places them."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#branches",
+      "criterion": "Profile v2, visual explanation, 2 and 4 anchors: each required relationship has one figure that shows it at a glance; a relationship left to prose holds the score down.",
+      "evidence": "The branches page compares three readers of the body only in prose: iter_content(decode_unicode=True) 'hands the chunks back as bytes, undecoded: streaming makes no guess'; json() 'picks a UTF codec from the body's first bytes with guess_json_utf'; text guesses with apparent_encoding (journey step 3). There is no figure.",
+      "consequence": "A reader cannot compare, side by side, how the same missing encoding produces a guessed str (text), raw bytes (streaming) or a UTF codec sniff (json). That contrast is the point of the page and has to be assembled from two pages.",
+      "change": "The page opens with one figure. It shows 'Response.encoding is None' fanning out to the three readers, each edge labelled with what that reader does (guess via apparent_encoding / yield bytes undecoded / guess_json_utf when the body is longer than 3 bytes) and referenced to its cited lines. The caption names the contrast to take away.",
+      "check": "pages/notes.html#branches contains a data-pex-figure whose SVG text labels name text, iter_content and json and each one's no-encoding behaviour. Its text equivalent lists the same three outcomes with their conditions."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile v2, explanation and useful depth, 4 anchor: each step says what happens, why, and what it hands to the next; branches are stated where a reader meets them.",
+      "evidence": "Step 2 states the charset, text, application/json and missing-header cases, then ends with the Unknown 'Where Response.encoding is first set from the headers is Unknown'. It never says that a Content-Type with no charset that is neither text nor application/json also yields None (src/requests/utils.py lines 586 to 591 fall through). It also never says what step 3 receives: whatever Response.encoding holds, including a value the caller set, which the quickstart's 'change it, using the r.encoding property' (docs/user/quickstart.rst lines 99 to 102) allows.",
+      "consequence": "A reader leaving step 2 does not know what value step 3 decides on, or that an image or other non-text type with no charset reaches step 3 as None and gets guessed. So they cannot predict when the guess runs.",
+      "change": "Step 2 states the remaining no-charset case with its reference and closes with one sentence on what step 3 receives: Response.encoding as it stands, from the headers by a path this run cannot see, or from the caller. The Unknown stays.",
+      "check": "pages/journey.html#step-2 holds a referenced statement covering the other-content-type case citing utils.py lines 586 to 591 or the whole function, and a statement naming what is handed to step 3, including the caller-set case, citing the quickstart."
+    }
+  ],
+  "question": null
+}

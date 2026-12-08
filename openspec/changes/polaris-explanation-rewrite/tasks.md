@@ -223,6 +223,10 @@ destination but the declared provider (CC-SEC-2).
   Tried; anchors did not separate (D1, D2, D5); v2 follows in
   syzygy-x0j4.5.2 part 3
   (`docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`).
+  Version 2 (part 3) separates D1 and D2 on visual explanation and caps
+  D5's navigation; it does not separate D3 on information structure, and
+  its navigation cap also caught a shell defect in A1
+  (`docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per
