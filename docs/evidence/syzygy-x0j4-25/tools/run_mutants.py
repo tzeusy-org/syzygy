@@ -33,7 +33,7 @@ TRUNNER = ("integration", "apps/syzygy/src/explain/session-runner.test.ts")
 SESSION = "packages/polaris-explanation/src/session.ts"
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 
-STOP_CHECK = "stream.line(Buffer.concat(pending).toString('utf8')) > request.limits.maxTurns) stop('turn-limit');"
+STOP_CHECK = "stream.line(line) > request.limits.maxTurns) stop('turn-limit');"
 
 MUTANTS = [
     # The command's stop: none past the limit; one at the limit; recorded as the wall clock; the result read over it.
@@ -62,6 +62,11 @@ MUTANTS = [
     ("T10-last-line-dropped", "PEX-REQ-052", "a last line with no line feed after it is not read", RUNNER,
      "      // A last line with no line feed after it is still a line.\n      endLine();\n",
      "      // A last line with no line feed after it is still a line.\n", TRUNNER),
+    # The byte cap on the raw stream: no cap; output past it read on without ending the process.
+    ("T11-no-output-cap", "PEX-REQ-050", "output past the cap is read and held", RUNNER,
+     "      if (size > STDOUT_LIMIT) {", "      if (false) {", TRUNNER),
+    ("T12-cap-without-stop", "PEX-REQ-050", "output past the cap leaves the process running to the wall clock", RUNNER,
+     "        pending = [];\n        endGroup();\n        return;\n", "        pending = [];\n        return;\n", TRUNNER),
 ]
 
 

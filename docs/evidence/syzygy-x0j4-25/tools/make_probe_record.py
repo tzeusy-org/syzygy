@@ -99,7 +99,9 @@ def main() -> int:
         "bead": "syzygy-x0j4.25",
         "subject": {"tool": "claude", "version": version, "model": "claude-haiku-5-5",
                     "launchers": LAUNCHERS},
-        "tools": ["docs/evidence/syzygy-x0j4-25/tools/probe_max_turns.mjs", "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"],
+        "tools": ["docs/evidence/syzygy-x0j4-25/tools/probe_max_turns.mjs", "docs/evidence/syzygy-x0j4-25/tools/retain_probe_outputs.mjs",
+                  "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"],
+        "screening": "probe-2026-12-09/SCREENING.json: every output screened under the declared policy before it was retained",
         "tasks": {
             "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
             "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls",

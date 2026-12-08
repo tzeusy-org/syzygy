@@ -1,0 +1,110 @@
+{
+  "format": "syzygy-x0j4.25/retained-probe-outputs/1",
+  "note": "The probe's outputs, screened under the declared policy before retention: the tool's stream carries its tool results. A file the policy withholds is retained as its digest only.",
+  "policy": {
+    "file": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+    "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "files": [
+    {
+      "file": "after-chain-haiku/probe.json",
+      "sha256": "b9b5bf9cff047ebec1ecbb2877e8e05fbe9ea6f54bceba776255b31c8aa9479c",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-chain-haiku/runner-stream-json-2.stdout.jsonl",
+      "sha256": "63405cd5f1f8bcd4838fb569a53f7d3988e5a996d07019f72bbc77557dcf69a4",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-chain-haiku/runner-stream-json-20.stdout.jsonl",
+      "sha256": "875daeb4f37310dd2ebae8b3e0d44b97dc45e1cccce10ccaaec77d0d7dc01622",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-chain-haiku/stream-json-2.stdout.jsonl",
+      "sha256": "a29098cea64497ce8105790ca8c153e197311249a2b17c55255272e341743f70",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-chain-haiku/stream-json-20.stdout.jsonl",
+      "sha256": "2447be14dd74705d2d5959b24455e8b800a31f51779a48dcb724c153e2b9454a",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-parallel-haiku/probe.json",
+      "sha256": "4bb22cc366a23cc5573bfaf3b6306fc4dc186e562ca82c58621fed3f23672dca",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-parallel-haiku/runner-stream-json-2.stdout.jsonl",
+      "sha256": "2f820777228bbd27cefc017b06f1982822130ebf2a23d81c4dd729851cee2a30",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-parallel-haiku/runner-stream-json-20.stdout.jsonl",
+      "sha256": "b3c7b08d255a3901fbe49b050495e2f3ee26fca5a57d5e1be852b06d4fef6394",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-parallel-haiku/stream-json-2.stdout.jsonl",
+      "sha256": "a7da88358a1b923af67f86c2a2cc6d7786d20f0698db1f05b5a4f32cc98933f9",
+      "retained": "verbatim"
+    },
+    {
+      "file": "after-parallel-haiku/stream-json-20.stdout.jsonl",
+      "sha256": "bf9099c51729b324ff707f9badf0355a92cfa10578e33fef209866bfa84b9888",
+      "retained": "verbatim"
+    },
+    {
+      "file": "chain-haiku/probe.json",
+      "sha256": "14cb77b1d528f6a941bd56f5cca8dd90cdc75625c8f7bb3b8f2f4c3204949a2b",
+      "retained": "verbatim"
+    },
+    {
+      "file": "chain-haiku/runner-json-2.stdout.json",
+      "sha256": "504c726f1e806f17c9e7e90832e14c94060eb69a78969ec79d58db4926c3ce87",
+      "retained": "verbatim"
+    },
+    {
+      "file": "chain-haiku/runner-json-20.stdout.json",
+      "sha256": "29de7a839f9b42b0cccef89bf69276ed2cf543e46792393951b51259aa826e95",
+      "retained": "verbatim"
+    },
+    {
+      "file": "chain-haiku/stream-json-2.stdout.jsonl",
+      "sha256": "6eb7335482f7a944bf5185070aee64345321dd905c79db88b8d87d248536ea0a",
+      "retained": "verbatim"
+    },
+    {
+      "file": "chain-haiku/stream-json-20.stdout.jsonl",
+      "sha256": "61af17d68e9293ff213c32da3257b6cf296059ea56823d11c851f572a1e6a7d1",
+      "retained": "verbatim"
+    },
+    {
+      "file": "parallel-haiku/probe.json",
+      "sha256": "4119b14ce350434279ae7e2042f8c740e25e42d797ad83838c72b5a2df2fb514",
+      "retained": "verbatim"
+    },
+    {
+      "file": "parallel-haiku/runner-json-2.stdout.json",
+      "sha256": "f60b06248608b493ce4607a1b3047b2a201183682c65e35903b8a23a529cd5de",
+      "retained": "verbatim"
+    },
+    {
+      "file": "parallel-haiku/runner-json-20.stdout.json",
+      "sha256": "627661418808704b777fefbb23ea67309e972b30ad30a933fc0168b8546bc4c8",
+      "retained": "verbatim"
+    },
+    {
+      "file": "parallel-haiku/stream-json-2.stdout.jsonl",
+      "sha256": "a818d1f2dbe398e3f5e0ea03d38ec3421068dc5619aed82979b59a1e55e78448",
+      "retained": "verbatim"
+    },
+    {
+      "file": "parallel-haiku/stream-json-20.stdout.jsonl",
+      "sha256": "e1f37f18b60ddaa49aa441476add14a6bdf38c1851fd02fc3ff1ee8fab5a0131",
+      "retained": "verbatim"
+    }
+  ]
+}

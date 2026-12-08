@@ -55,6 +55,12 @@ process.stdin.on('end', () => {
     writeFileSync(pidFile, String(child.pid));
     let index = 0;
     setInterval(() => { index += 1; process.stdout.write(turn('m' + index)); }, 50);
+  } else if (mode === 'overflow') {
+    // Output past the command's limit, in pieces with no line feed, from a tool that then keeps running.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const piece = 'x'.repeat(1024 * 1024);
+    for (let index = 0; index < 9; index += 1) process.stdout.write(piece);
+    setInterval(() => undefined, 1000);
   } else if (mode === 'silent') {
     process.exitCode = 1;
   } else if (mode === 'detached-holder' || mode === 'detached-holder-done') {
@@ -268,6 +274,20 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   it('ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success', async () => {
     const { out, record } = await run('turns-past-done');
     expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['turns'], attempt['resultTaken']])).toEqual([['turn-limit', 8, false]]);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('ends the process when its output runs past the limit, as unreadable-result, holding no line past it', async () => {
+    const began = Date.now();
+    const { out, record } = await run('overflow');
+    expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }))).toEqual([{
+      end: 'unreadable-result',
+      exit: { code: null, signal: 'SIGTERM' },
+      turns: { unknown: 'the session tool printed more than 8388608 bytes' },
+      resultTaken: false,
+    }]);
+    // Ended by its output, well before the 30-second wall clock.
+    expect(Date.now() - began).toBeLessThan(12_000);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
   });
 

@@ -10,8 +10,9 @@
 // Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
 // fixed switches, the options below, and the prompt on standard input. The command reads the tool's standard output as it comes,
-// one event per line, and counts the model's turns. At the step's wall-clock limit, or when a model turn past the step's turn
-// limit begins, the command signals the process's group (SIGTERM, then SIGKILL after a grace). The tool stops itself at the turn
+// one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
+// step's wall-clock limit, when a model turn past the step's turn limit begins, or when standard output runs past its limit, the
+// command signals the process's group (SIGTERM, then SIGKILL after a grace). The tool stops itself at the turn
 // limit too, and was not seen to pass it (`docs/evidence/syzygy-x0j4-25/`); the command's own stop does not rest on that. The step ends once the process is seen to exit, or a bound after the
 // SIGKILL if it never is (its exit then Unknown); its pipes are read for a short bound after that and then destroyed, so a
 // process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
@@ -310,8 +311,9 @@ export const CLAUDE_CODE: AgentTool = {
 /** The environment a real attempt is given: the names here and nothing else of the command's own. */
 export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
 
-/** The longest line of standard output read: a line past it is not one of the tool's events, and the attempt's result is not read. */
-const LINE_LIMIT = 8 * 1024 * 1024;
+/** The most of standard output read, the stream's lines together: past it the stream can no longer be counted, so the command
+ * ends the process, and the attempt's result is not read. A line, partial or whole, is never held past it. */
+const STDOUT_LIMIT = 8 * 1024 * 1024;
 
 /** How long the pipes are still read once the process has exited (or was not seen to exit after SIGKILL): output a process that
  * left the group still holds open is not waited for past it. */
@@ -377,7 +379,7 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         report: ran.startFault !== undefined
           ? unreportedAttempt('tool-error', ran.startFault)
           : ran.overflow
-            ? unreportedAttempt('unreadable-result', `the session tool printed a line of more than ${LINE_LIMIT} bytes`)
+            ? unreportedAttempt('unreadable-result', `the session tool printed more than ${STDOUT_LIMIT} bytes`)
             : processReport({ stopped: ran.stopped, limits: request.limits, stream: ran.stream }),
       };
     },
@@ -392,17 +394,16 @@ interface ProcessRun {
   readonly startFault?: string;
 }
 
-/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit or when a model turn
- * past the turn limit begins. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
+/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit, when a model turn
+ * past the turn limit begins, or when its standard output runs past the limit. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
  * process's pipes. */
 function runProcess(tool: AgentTool, options: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
   return new Promise((resolve) => {
     const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
     const stream = readToolStream();
-    // The line being read: its pieces so far, unless it ran past the limit, when the rest of it is dropped.
+    // The line being read, its pieces so far; and all of standard output read so far, which bounds it.
     let pending: Buffer[] = [];
-    let pendingSize = 0;
-    let dropping = false;
+    let size = 0;
     let overflow = false;
     let stopped: CommandStop;
     let startFault: string | undefined;
@@ -415,31 +416,28 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
         // The group has already gone.
       }
     };
-    const take = (piece: Buffer): void => {
-      if (dropping || piece.length === 0) return;
-      pendingSize += piece.length;
-      if (pendingSize > LINE_LIMIT) {
-        overflow = true;
-        dropping = true;
-        pending = [];
-      } else {
-        pending.push(piece);
-      }
-    };
     const endLine = (): void => {
-      if (!dropping && pendingSize > 0 && stream.line(Buffer.concat(pending).toString('utf8')) > request.limits.maxTurns) stop('turn-limit');
+      const line = Buffer.concat(pending).toString('utf8');
       pending = [];
-      pendingSize = 0;
-      dropping = false;
+      if (!overflow && stopped === undefined && line !== '' && stream.line(line) > request.limits.maxTurns) stop('turn-limit');
     };
     child.stdout.on('data', (chunk: Buffer) => {
+      // Once the command has stopped the process, or its output ran past the limit, nothing more is read.
+      if (overflow || stopped !== undefined) return;
+      size += chunk.length;
+      if (size > STDOUT_LIMIT) {
+        overflow = true;
+        pending = [];
+        endGroup();
+        return;
+      }
       let start = 0;
       for (let at = chunk.indexOf(0x0a); at !== -1; at = chunk.indexOf(0x0a, start)) {
-        take(chunk.subarray(start, at));
+        pending.push(chunk.subarray(start, at));
         endLine();
         start = at + 1;
       }
-      take(chunk.subarray(start));
+      if (start < chunk.length) pending.push(chunk.subarray(start));
     });
     // Standard error is drained and dropped: it may hold anything the tool chose to print.
     child.stderr.resume();
@@ -470,17 +468,23 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
       draining = true;
       timers.push(setTimeout(settle, PIPE_DRAIN_MILLISECONDS));
     };
-    // The first stop is the one recorded; a process that has exited is not signalled.
-    function stop(why: Exclude<CommandStop, undefined>): void {
-      if (stopped !== undefined || done) return;
-      stopped = why;
-      if (exit !== undefined) return;
+    // The process group is ended once, however many reasons arise; a process that has exited is not signalled.
+    let ending = false;
+    function endGroup(): void {
+      if (ending || done || exit !== undefined) return;
+      ending = true;
       signalGroup('SIGTERM');
       timers.push(setTimeout(() => {
         signalGroup('SIGKILL');
         // A process not seen to exit even after SIGKILL does not hold the step: its exit is Unknown.
         timers.push(setTimeout(drain, PIPE_DRAIN_MILLISECONDS));
       }, tool.graceMilliseconds));
+    }
+    // The first stop is the one recorded; output past the limit is recorded as that, and no stop after it.
+    function stop(why: Exclude<CommandStop, undefined>): void {
+      if (stopped !== undefined || overflow || done) return;
+      stopped = why;
+      endGroup();
     }
     timers.push(setTimeout(() => stop('wall-clock-limit'), request.limits.wallClockSeconds * 1000));
     child.on('error', (cause: NodeJS.ErrnoException) => {

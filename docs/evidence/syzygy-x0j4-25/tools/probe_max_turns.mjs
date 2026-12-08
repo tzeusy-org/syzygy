@@ -14,6 +14,9 @@
 //                     launcher reads it
 //   stream-json-<n>   the same options with --output-format stream-json --verbose: every message as it happens
 // The model is passed as --model <model> after the launcher's options.
+//
+// Write <out-dir> outside the tree: the streams carry the tool results, which are file text. retain_probe_outputs.mjs then
+// screens them under the declared policy and retains them in the evidence tree.
 import { spawn } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
