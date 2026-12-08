@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Rule-6 mutants for syzygy-x0j4.4.4 (polaris-explanation 0.2.0, M1-D): one mutant per
 falsifier of PEX-REQ-020, 021, 022, 033 and 034, one per Unknown path the package adds
-(AC-5), and two for the placement guard over the new core modules (AC-9).
+(AC-5), two for the placement guard over the new core modules (AC-9), and one per fix
+or fixture of the #1203 review residuals this package carries (S1, S3, N1 to N4; S2 is a
+wording change and has none). The N1 mutants are the reviewer's own fragments, except X13,
+whose line S3 changed.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one
 file, runs the conformance file that owns the predicate, records the outcome and restores
@@ -40,6 +43,10 @@ T034 = ("e2e", "apps/syzygy/src/explain/pex-req-034.test.ts")
 TSTMT = ("unit", "packages/polaris-explanation/src/statements.test.ts")
 TEVI = ("unit", "packages/polaris-explanation/src/evidence.test.ts")
 TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
+TPUB = ("unit", "packages/polaris-explanation/src/publication.test.ts")
+T012 = ("integration", "apps/syzygy/src/explain/pex-req-012.test.ts")
+T010 = ("e2e", "apps/syzygy/src/explain/pex-req-010.test.ts")
+T013 = ("e2e", "apps/syzygy/src/explain/pex-req-013.test.ts")
 
 PUB = "packages/polaris-explanation/src/publication.ts"
 EVI = "packages/polaris-explanation/src/evidence.ts"
@@ -152,6 +159,97 @@ MUTANTS = [
     ("034-F3-outside-qualification-passes", "PEX-REQ-034", "a qualification outside its statement's block, published with no failed check", STM,
      "    if (!inBlock) {",
      "    if (!inBlock && mark === 'never') {", T034),
+    # The #1203 review residuals (S1, S3, N1 to N4), landed as their own commits on this branch
+    ('S1a-ring-one-colour', '#1203 S1', "the focus ring in the outline's colour alone, invisible on an author background of that colour", 'packages/polaris-explanation/src/publication.ts',
+     ' outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }',
+     ' outline-offset: 2px; }', T013),
+    ('S1b-band-not-shell-only', '#1203 S1', "box-shadow off the shell-only list, so an author stylesheet naming it is not refused as the shell's", 'packages/polaris-explanation/recipe/constructs.json',
+     '"outline-offset": "*", "box-shadow": "*" }',
+     '"outline-offset": "*" }', TPUB),
+    ('S3a-svg-value-rules-skipped', '#1203 S3', 'an SVG presentation attribute not judged by the value rules', 'packages/polaris-explanation/src/admission.ts',
+     '  if (SVG_PRESENTATION.has(name) && !LOCAL_PAINT.test(value)) {',
+     "  if (SVG_PRESENTATION.has('') && !LOCAL_PAINT.test(value)) {", TPUB),
+    ('S3b-svg-judged-raw', '#1203 S3', 'an SVG presentation attribute judged as written, not decoded', 'packages/polaris-explanation/src/admission.ts',
+     'svgValueRules(element, name, value)',
+     'svgValueRules(element, name, attribute.value.trim())', TPUB),
+    ('S3c-zero-scale', '#1203 S3', 'a zero scale admitted', 'packages/polaris-explanation/src/admission.ts',
+     "if (name === 'scale' && numbers.some",
+     "if (name === 'scale-' && numbers.some", TPUB),
+    ('S3d-flat-matrix', '#1203 S3', 'a matrix with no area admitted', 'packages/polaris-explanation/src/admission.ts',
+     'numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 0',
+     'numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 1e9', TPUB),
+    ('S3e-right-skew', '#1203 S3', 'a right-angle skew admitted', 'packages/polaris-explanation/src/admission.ts',
+     'Math.abs(numbers[0]!) % 180 === 90',
+     'Math.abs(numbers[0]!) % 180 === 91', TPUB),
+    ('S3f-zero-viewbox', '#1203 S3', 'a viewBox of no width admitted', 'packages/polaris-explanation/src/admission.ts',
+     'if (numbers.length === 4 && (numbers[2] === 0 || numbers[3] === 0))',
+     'if (numbers.length === 5 && (numbers[2] === 0 || numbers[3] === 0))', TPUB),
+    ('S3g-no-fill-on-text', '#1203 S3', 'fill="none" on <text> admitted', 'packages/polaris-explanation/src/admission.ts',
+     '(SVG_TEXT_ELEMENTS.has(element.name) || [...elementsOf',
+     "(SVG_TEXT_ELEMENTS.has('') || [...elementsOf", TPUB),
+    ('S3h-no-fill-on-group', '#1203 S3', 'fill="none" on a group holding text admitted', 'packages/polaris-explanation/src/admission.ts',
+     ' || [...elementsOf(element.children)].some((inner) => SVG_TEXT_ELEMENTS.has(inner.name))',
+     '', TPUB),
+    ('S3i-zero-line-height', '#1203 S3', 'a zero line height admitted', 'packages/polaris-explanation/src/admission.ts',
+     "'max-width', 'max-height', 'line-height']);",
+     "'max-width', 'max-height']);", TPUB),
+    ('S3j-zero-track', '#1203 S3', 'a zero grid track admitted', 'packages/polaris-explanation/src/admission.ts',
+     "if (zeros > minima) refused.push('a zero track');",
+     "if (zeros > minima + 9) refused.push('a zero track');", TPUB),
+    ('S3k-minmax-zero-refused', '#1203 S3', 'a zero minimum inside minmax() refused as a zero track', 'packages/polaris-explanation/src/admission.ts',
+     "if (zeros > minima) refused.push('a zero track');",
+     "if (zeros > 0) refused.push('a zero track');", TPUB),
+    ('S3l-currentcolor-background', '#1203 S3', 'background-color: currentcolor admitted', 'packages/polaris-explanation/src/admission.ts',
+     "declaration.identifiers.includes('currentcolor')",
+     "declaration.identifiers.includes('currentcolour')", TPUB),
+    ('N1-X4-heading-parent-only', '#1203 N1', 'reviewer mutant X4-heading-parent-only (#1203 review, adhoc set)', 'packages/polaris-explanation/src/admission.ts',
+     'HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))',
+     'HEADINGS.has(child.name) && HEADINGS.has(element.name)', TPUB),
+    ('N1-X7-slash-not-split', '#1203 N1', 'reviewer mutant X7-slash-not-split (#1203 review, adhoc set)', 'packages/polaris-explanation/src/admission.ts',
+     'call.arguments.split(/[\\s,/]+/u)',
+     'call.arguments.split(/[\\s,]+/u)', TPUB),
+    ('N1-X8-calc-font-size', '#1203 N1', 'reviewer mutant X8-calc-font-size (#1203 review, adhoc set)', 'packages/polaris-explanation/src/admission.ts',
+     "const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height']);",
+     "const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height', 'font-size']);", TPUB),
+    ('N1-X12-runon-js-whitespace', '#1203 N1', 'reviewer mutant X12-runon-js-whitespace (#1203 review, adhoc set)', 'packages/polaris-explanation/src/markup.ts',
+     "if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {",
+     "if (after !== undefined && !/\\s/u.test(after) && after !== '/' && after !== '>') {", TPUB),
+    ('N1-X10-label-any-order', '#1203 N1', 'reviewer mutant X10-label-any-order (#1203 review, adhoc set)', 'packages/polaris-explanation/src/publication.ts',
+     'for (let at = 0; at + wanted.length <= words.length; at += 1) {\n    if (wanted.every((word, k) => words[at + k] === word)) return true;\n  }\n  return false;',
+     'return wanted.every((word) => words.includes(word));', T012),
+    ('N1-X13-max-width-zero-allowed', '#1203 N1', 'reviewer mutant X13-max-width-zero-allowed, on the SIZES line as it stands after S3', 'packages/polaris-explanation/src/admission.ts',
+     "const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);",
+     "const SIZES = new Set(['font-size', 'width', 'height', 'line-height']);", TPUB),
+    ('N2-named-reference-case-folded', '#1203 N2', 'a named reference looked up case-blind, so &Colon; reads as a colon', 'packages/polaris-explanation/src/markup.ts',
+     'Object.hasOwn(NAMED, match[3]) ? NAMED[match[3]] : undefined',
+     'NAMED[match[3].toLowerCase()]', TPUB),
+    ('N3a-url-window', '#1203 N3', 'url( read through a 64-character window, so a quoted address after spaces is classed by its quote', 'packages/polaris-explanation/src/css.ts',
+     '    URL_OPEN.lastIndex = i;\n    const url = URL_OPEN.exec(source);',
+     '    const url = /^url\\(\\s*/iu.exec(source.slice(i, i + 64));', TPUB),
+    ('N3b-comment-before-address', '#1203 N3', 'a stylesheet address classed by its raw text, a leading comment and quote included', 'packages/polaris-explanation/src/admission.ts',
+     'classOfAddress(address.replace(/^(?:\\s|\\/\\*[\\s\\S]*?\\*\\/)*["\']?/u, \'\').trim())',
+     'classOfAddress(address.trim())', TPUB),
+    ('N3c-xurl-read-as-url', '#1203 N3', 'xurl( read as url(, so its argument is reported as a load', 'packages/polaris-explanation/src/css.ts',
+     'const URL_OPEN = /(?<![A-Za-z0-9_-])url\\(\\s*/iuy;',
+     'const URL_OPEN = /url\\(\\s*/iuy;', TPUB),
+    ('N3d-exponent-split', '#1203 N3', "a number's exponent read as a second, negative number", 'packages/polaris-explanation/src/css.ts',
+     '(?:[eE][+-]?[0-9]+)?(?:%|[A-Za-z]+)?/u',
+     '(?:%|[A-Za-z]+)?/u', TPUB),
+    ('N3e-local-paint-raw', '#1203 N3', 'an SVG local paint judged as written, so url(&#35;a) is refused', 'packages/polaris-explanation/src/admission.ts',
+     '      read = value;\n',
+     '', TPUB),
+    ('N3f-local-paint-case', '#1203 N3', 'URL(#a) not read as a local paint', 'packages/polaris-explanation/src/admission.ts',
+     'const LOCAL_PAINT = /^url\\(#[A-Za-z][A-Za-z0-9_.-]*\\)$/iu;',
+     'const LOCAL_PAINT = /^url\\(#[A-Za-z][A-Za-z0-9_.-]*\\)$/u;', TPUB),
+    ('N3g-dl-div-refused', '#1203 N3', 'a <dt> grouped in a <div> child of <dl> refused', 'packages/polaris-explanation/src/admission.ts',
+     '!parents.has(element.name) && !grouped)',
+     '!parents.has(element.name))', TPUB),
+    ('N3h-dl-div-any-depth', '#1203 N3', "a <dt> in a <div> admitted whatever the <div>'s parent", 'packages/polaris-explanation/src/admission.ts',
+     "element.name === 'div' && ancestors[ancestors.length - 1] === 'dl'",
+     "element.name === 'div' && ancestors.includes('dl')", TPUB),
+    ('N4-oracle-ignores-nesting', '#1203 N4', 'the CSSOM oracle reads a rule holding nested rules as a flat rule', 'apps/syzygy/src/explain/pex-req-010.test.ts',
+     ': rule.cssRules.length > 0',
+     ': rule.cssRules.length > 99', T010),
     # AC-9
     ("guard-K1-new-core-module-imports-fs", "AC-9", "a new core module imports a file-system module", EVI,
      "import { decodeUtf8 } from '@syzygy/support';",
@@ -253,7 +351,7 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.4.4 rule-6 mutants: PEX-REQ-020, 021, 022, 033 and 034, their AC-5 paths and the AC-9 placement guard",
+        "title": "syzygy-x0j4.4.4 rule-6 mutants: PEX-REQ-020, 021, 022, 033 and 034, their AC-5 paths, the AC-9 placement guard and the #1203 review residuals",
         "bead": "syzygy-x0j4.4.4",
         "browser": {"executable": browser, "build": browser_build},
         "commit": commit,
