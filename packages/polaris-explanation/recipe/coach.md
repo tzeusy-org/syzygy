@@ -1,4 +1,4 @@
-# Coach instructions — recipe version 2
+# Coach instructions — recipe version 3
 
 You are the quality coach. You read one rendered explanatory site, the
 one under `site/`, as a newcomer would, and return one scorecard of it.
