@@ -170,3 +170,79 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     expect([...cache, ...stages].map((figure) => equivalentOf(figure) !== undefined)).toEqual([true, false, true, true]);
   });
 });
+
+// The 2026-12-08 audit (syzygy-x0j4.17): a drawing outside a figure marked data-pex-figure was published with no check, and a
+// figure's second drawing went unread. Every drawing of the site is a figure for this requirement, by the checker's own count.
+const UNMARKED_IN_TEXT = '<p data-pex-framing="">The handshake: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Hello</text></svg> in short.</p>';
+const UNMARKED_FIGURE = [
+  '<figure data-pex-framing="">',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Unmarked box</text></svg>',
+  '<figcaption>A figure without the marker</figcaption>',
+  '</figure>',
+].join('\n');
+const TWO_DRAWINGS = [
+  '<figure data-pex-figure="" data-pex-framing="">',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Alpha</text></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20">Beta</text></svg>',
+  '<figcaption>Two drawings</figcaption>',
+  '<div data-pex-text-equivalent=""><p>Alpha only.</p></div>',
+  '</figure>',
+].join('\n');
+
+describe('PEX-REQ-012: every drawing is checked, inside a marked figure or not (syzygy-x0j4.17)', () => {
+  let run: PublishedRun;
+  let tree: CheckerElement;
+  beforeAll(async () => {
+    run = await runWithCandidate({ 'drawings.html': page('Drawings', `<main>\n${UNMARKED_IN_TEXT}\n${UNMARKED_FIGURE}\n${TWO_DRAWINGS}\n</main>`) });
+    tree = readHtml(readText(join(run.site, 'pages', 'drawings.html')));
+  });
+
+  /** The checker's own count: each outermost drawing, and whether a marked figure holds it. */
+  const drawings = (root: CheckerElement): { readonly marked: boolean; readonly labels: string[] }[] => {
+    const found: { marked: boolean; labels: string[] }[] = [];
+    const visit = (node: CheckerElement, marked: boolean): void => {
+      for (const child of node.children) {
+        if (typeof child === 'string') continue;
+        if (child.tag === 'svg') found.push({ marked, labels: [...walk(child)].filter((inner) => inner.tag === 'text').map(textUnder) });
+        else visit(child, marked || (child.tag === 'figure' && child.attributes['data-pex-figure'] !== undefined));
+      }
+    };
+    visit(root, false);
+    return found;
+  };
+
+  it('fails the check of each drawing outside a marked figure, with a mark beside the drawing and a trust failure', () => {
+    expect(drawings(tree)).toEqual([
+      { marked: false, labels: ['Hello'] },
+      { marked: false, labels: ['Unmarked box'] },
+      { marked: true, labels: ['Alpha'] },
+      { marked: true, labels: ['Beta'] },
+    ]);
+    const marks = [...walk(tree)].filter((element) => element.attributes['data-pex-check'] === 'text-equivalent').map((element) => [element.attributes['id'] ?? '', textUnder(element)]);
+    expect(marks).toEqual([
+      ['pex-check-1', 'Check failed: the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent.'],
+      ['pex-check-2', 'Check failed: the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent.'],
+      ['', 'Check failed: the text equivalent does not name "Beta", which the figure shows.'],
+    ]);
+  });
+
+  it('records one result per figure or unmarked drawing, each failure a trust failure and a stop of the route', () => {
+    const checks = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'text-equivalent')
+      .map((check) => [check['subject'], check['result'], check['detail']]);
+    expect(checks).toEqual([
+      ['pages/drawings.html#pex-check-1', 'failed', 'the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent'],
+      ['pages/drawings.html#pex-check-2', 'failed', 'the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent'],
+      ['pages/drawings.html#pex-figure-1', 'failed', 'the text equivalent does not name "Beta"'],
+    ]);
+    // The denominator: every unmarked drawing, and every marked figure, by the checker's own count.
+    const unmarked = drawings(tree).filter((drawing) => !drawing.marked).length;
+    const figures = [...walk(tree)].filter((element) => element.tag === 'figure' && element.attributes['data-pex-figure'] !== undefined).length;
+    expect(checks.length).toBe(unmarked + figures);
+    const candidate = (run.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect((candidate['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'text-equivalent').map((failure) => failure['subject']))
+      .toEqual(['pages/drawings.html#pex-check-1', 'pages/drawings.html#pex-check-2', 'pages/drawings.html#pex-figure-1']);
+    expect((candidate['route'] as Record<string, unknown>[]).filter((stop) => stop['kind'] === 'figure' || stop['kind'] === 'text-equivalent').map((stop) => stop['href'])).toEqual([
+      'pages/drawings.html#pex-check-1', 'pages/drawings.html#pex-check-2', 'pages/drawings.html#pex-text-1',
+    ]);
+  });
+});

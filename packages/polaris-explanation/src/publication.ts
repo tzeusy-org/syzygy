@@ -16,7 +16,14 @@
 //   of a failed or unrun check at the figure it is about.
 // - The shell's pages: `index.html` (the contents, whose navigation lists the primary reading route), `evidence.html` (one entry
 //   per evidence reference) and `shell.css`. They hold only constructs on the recipe's list, and publication checks that they do.
-// - The checks: each figure's text equivalent names every label the figure's drawing shows (PEX-REQ-012); every local resource a
+//   An authored page whose published form, with the shell's marks placed, is not one the list admits is refused in place like
+//   any refused page, and the site is assembled without it (syzygy-x0j4.18): the marks never make a page admission refuses. A
+//   file whose name reads as a page but is not one publication admits is a refused page too, named in the contents, since the
+//   site has no place at that name for a notice.
+// - The checks: each figure's text equivalent names every label its drawings show, all of them (PEX-REQ-012); a drawing outside
+//   a figure marked `data-pex-figure` is a figure with no text equivalent, a failed check at the drawing (syzygy-x0j4.17). The
+//   check reads labels, not order: whether an equivalent states the figure's order, conditions and outcomes no parse decides
+//   here. Every local resource a
 //   published page loads exists in the site, and every stop the navigation lists exists where it points (PEX-REQ-013). The
 //   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
 //   narrows what a page can do: no load from elsewhere, no script, no tabindex, no hiding property (display:none, visibility,
@@ -179,6 +186,8 @@ export const SHELL_ATTRIBUTE = 'data-pex-shell';
 export const ROUTE_LABEL = 'Primary reading route';
 
 const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
+/** A file name a browser would open as a page, in any folder and any case. */
+const READS_AS_PAGE = /\.html?$/iu;
 
 /** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline`, `box-shadow` or `:focus-visible`.
  * The focus ring is two-tone, a dark red outline outside a white band, so it shows on any one background an author may paint
@@ -300,6 +309,10 @@ function phrasingStart(element: ElementNode): ElementNode {
   if (['ul', 'ol'].includes(element.name)) return first(['li']) ?? element;
   if (element.name === 'dl') return first(['dt', 'dd']) ?? element;
   if (element.name === 'tr') return first(['td', 'th']) ?? element;
+  if (['thead', 'tbody', 'tfoot'].includes(element.name)) {
+    const row = first(['tr']);
+    return row === undefined ? element : phrasingStart(row);
+  }
   if (element.name === 'table') {
     const caption = first(['caption']);
     if (caption !== undefined) return caption;
@@ -337,6 +350,15 @@ function applyInsertions(text: string, insertions: readonly Insertion[]): string
     from = insertion.at;
   }
   return out + text.slice(from);
+}
+
+/** What a site holds as it is assembled: its files, its refusals, its trust failures, and the site paths that stand as a notice in
+ * place of an authored page, with what a link into one should say. */
+interface SiteState {
+  readonly files: Record<string, string>;
+  readonly refused: RefusedFile[];
+  readonly trustFailures: TrustFailure[];
+  readonly notices: Map<string, string>;
 }
 
 interface PageOutcome {
@@ -440,15 +462,28 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     });
   }
 
-  const counters = { opening: 0, journey: 0, figure: 0 };
+  const counters = { opening: 0, journey: 0, figure: 0, drawing: 0 };
   const inFigure = new Set<ElementNode>();
   for (const element of elementsOf(body.children)) {
+    // A drawing outside a figure marked data-pex-figure is a figure with no text equivalent: its check fails at the drawing, and
+    // it is a stop of the route like every figure (syzygy-x0j4.17). Elements are visited in document order, so a marked figure's
+    // drawings are in `inFigure` before they are reached.
+    if (element.namespace === 'svg' && element.name === 'svg' && parentOf.get(element)?.namespace !== 'svg' && !inFigure.has(element)) {
+      counters.drawing += 1;
+      const detail = 'the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent';
+      const failed = failedMark('text-equivalent', detail);
+      insertions.push({ at: element.close!.end, text: failed.mark });
+      checks.push({ check: 'text-equivalent', subject: failed.subject, result: 'failed', detail });
+      route.push({ kind: 'figure', href: failed.subject, label: `Drawing ${counters.drawing} of ${name}, outside a marked figure (no text equivalent: check failed)` });
+      continue;
+    }
     if (element.namespace !== 'html') continue;
     for (const kind of ['opening', 'journey'] as const) {
       if (hasAttribute(element, `data-pex-${kind}`) && element.close !== null) {
         put(counters, kind, entry(counters, kind) + 1);
         const id = `pex-${kind}-${entry(counters, kind)}`;
-        insertions.push({ at: element.open.end, text: anchor(id) });
+        // At the element's first phrasing, so a table, list or row never holds the anchor as a child (syzygy-x0j4.18).
+        insertions.push({ at: phrasingStart(element).open.end, text: anchor(id) });
         route.push({ kind, href: `${site}#${id}`, label: `${kind === 'opening' ? 'Opening' : 'Journey'} (${name})` });
       }
     }
@@ -462,8 +497,9 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     const descendants = [...elementsOf(element.children)];
     for (const inner of descendants) inFigure.add(inner);
     const equivalent = descendants.find((inner) => inner.namespace === 'html' && hasAttribute(inner, 'data-pex-text-equivalent') && inner.close !== null);
-    const drawing = descendants.find((inner) => inner.namespace === 'svg' && inner.name === 'svg');
-    const labels = drawing === undefined ? [] : [...elementsOf(drawing.children)].filter((inner) => inner.name === 'text').map((inner) => textOf(inner)).filter((label) => label !== '');
+    // Every drawing of the figure is read, not its first alone (syzygy-x0j4.17).
+    const drawings = descendants.filter((inner) => inner.namespace === 'svg' && inner.name === 'svg' && parentOf.get(inner)?.namespace !== 'svg');
+    const labels = descendants.filter((inner) => inner.namespace === 'svg' && inner.name === 'text').map((inner) => textOf(inner)).filter((label) => label !== '');
     const subject = `${site}#${figureId}`;
     const atEnd: string[] = [];
     if (equivalent === undefined) {
@@ -472,10 +508,10 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: this figure has no text equivalent.</p>`);
     } else {
       const textId = `pex-text-${n}`;
-      insertions.push({ at: equivalent.open.end, text: anchor(textId) });
+      insertions.push({ at: phrasingStart(equivalent).open.end, text: anchor(textId) });
       route.push({ kind: 'text-equivalent', href: `${site}#${textId}`, label: `${title} (text equivalent)` });
       if (labels.length === 0) {
-        const why = drawing === undefined ? 'the figure holds no SVG drawing' : 'the drawing has no label a parser reads as text';
+        const why = drawings.length === 0 ? 'the figure holds no SVG drawing' : drawings.length === 1 ? 'the drawing has no label a parser reads as text' : 'no drawing of the figure has a label a parser reads as text';
         checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });
         atEnd.push(`<p ${SHELL_ATTRIBUTE}="check-not-run" data-pex-check="text-equivalent">Label check not run: ${why}.</p>`);
       } else {
@@ -486,7 +522,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
           checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: `the text equivalent does not name ${list}` });
           atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: the text equivalent does not name ${escapeHtml(list)}, which the figure shows.</p>`);
         } else {
-          checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `the text equivalent names all ${labels.length} labels of the drawing` });
+          const of = drawings.length === 1 ? 'the drawing' : `its ${drawings.length} drawings`;
+          checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `the text equivalent names all ${labels.length} labels of ${of}` });
         }
       }
     }
@@ -505,8 +542,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     if (element.namespace === 'svg') while (place.name !== 'svg' || parentOf.get(place)?.namespace === 'svg') place = parentOf.get(place)!;
     const mark = evidenceMark(element, undefined);
     insertions.push({ at: place.namespace === 'svg' ? place.close!.end : inlinePlace(place, parentOf), text: mark.mark });
-    // The route holds the evidence routes of its own stops: a figure's, an opening's and a journey's.
-    let onRoute = inFigure.has(element);
+    // The route holds the evidence routes of its own stops: a figure's, a drawing's outside a figure, an opening's and a journey's.
+    let onRoute = inFigure.has(element) || element.namespace === 'svg';
     for (let at: ElementNode | null = element; at !== null && !onRoute; at = parentOf.get(at) ?? null) {
       onRoute = at.namespace === 'html' && (hasAttribute(at, 'data-pex-opening') || hasAttribute(at, 'data-pex-journey'));
     }
@@ -543,12 +580,15 @@ const shellPage = (title: string, stylesheet: string, body: string, disclosure: 
   '',
 ].join('\n');
 
-function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure, authorship: string): string {
+function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure, authorship: string, marked = false): string {
   const named = classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ');
+  const why = marked
+    ? 'was admitted, but with the shell\'s marks placed in it the page holds what publication does not admit, so it is not published'
+    : 'holds what publication does not admit, so it is not published';
   return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="refusal">`,
     '<h1>This page was refused at publication</h1>',
-    `<p>The authored page <code>${escapeHtml(name)}</code> holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
+    `<p>The authored page <code>${escapeHtml(name)}</code> ${why}, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
@@ -736,27 +776,26 @@ function besideFirstMark(text: string): string {
 /** Publishes one candidate. */
 export function publish(input: PublicationInput): Publication {
   const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored);
-  const files: Record<string, string> = {};
-  const refused: RefusedFile[] = [];
-  const checks: CheckResult[] = [];
-  const trustFailures: TrustFailure[] = [];
-  const references: EvidenceReference[] = [];
-  const route: RouteStop[] = [];
-  const entries: ResolvedEntry[] = [];
   const authorship = authorshipStatement(input.recipeIdentity, input.provider);
   const authored = [...input.authored].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  // Site paths that stand as a notice in place of an authored page, with what a link into one should say.
-  const notices = new Map<string, string>();
-  const refuse = (path: string, findings: readonly Finding[], page: boolean): void => {
+  // What classifying the authored files decides, before any page is published: notices, refusals and trust failures.
+  const classified: SiteState = { files: {}, refused: [], trustFailures: [], notices: new Map() };
+  const { files, refused, trustFailures, notices } = classified;
+  const refuseIn = (into: SiteState, path: string, findings: readonly Finding[], page: boolean, marked = false): void => {
     const classes = classesOf(findings);
     const notice = page ? pagePath(path) : null;
-    refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
+    into.refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
     if (notice !== null) {
-      put(files, notice, refusalNotice(path, classes, input.disclosure, authorship));
-      notices.set(notice, `${notice} stands as a notice in place of the page, which publication refused (${classes.join(', ')})`);
-      trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
+      put(into.files, notice, refusalNotice(path, classes, input.disclosure, authorship, marked));
+      into.notices.set(notice, `${notice} stands as a notice in place of the page, which publication refused (${classes.join(', ')})`);
+      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
+    } else if (READS_AS_PAGE.test(path)) {
+      // A page refused for its name has no place in the site to hold a notice: the contents name it, and it is a refused page all
+      // the same (syzygy-x0j4.18). Its subject is the authored path, since it is published nowhere.
+      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: path, detail: `the page was refused for its name, which publication does not admit, so no notice stands in its place: ${classes.join(', ')}` });
     }
   };
+  const refuse = (path: string, findings: readonly Finding[], page: boolean): void => refuseIn(classified, path, findings, page);
 
   // What the run's screening withheld from this result. A body item is recognised only where the authored file is the marker
   // itself and the run recorded the withholding at that path: a page the author wrote to read like the marker is judged as
@@ -821,65 +860,93 @@ export function publish(input: PublicationInput): Publication {
     trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; ${digestOf(item)}` });
   }
 
-  const published: string[] = [];
-  let referenceCount = 0;
-  for (const file of pages) {
-    if (list === undefined) break;
-    const judgment = judgePage(file.bytes, list);
-    const inherited = judgment.stylesheets.flatMap((sheet) => (stylesheets.get(sheet) ?? [])
-      .map((finding) => ({ class: finding.class, detail: `through its stylesheet ${sheet}: ${finding.detail}` })));
-    const findings = [...judgment.findings, ...inherited];
-    if (findings.length > 0 || judgment.document === undefined) {
-      refuse(file.path, findings, true);
-      continue;
+  // The site is assembled from the admitted pages. A page whose published form, with every mark of the shell placed, is not one
+  // the list admits is refused in place, and the site is assembled again without it, so no published page holds what admission
+  // refuses (syzygy-x0j4.18). Each round refuses at least one page more, so the rounds end.
+  const late = new Map<string, readonly Finding[]>();
+  for (;;) {
+    const site = assemble(late);
+    const marked = list === undefined ? [] : site.published.filter((path) => site.checks.some((check) => check.check === 'shell-constructs' && check.result === 'failed' && check.subject === pagePath(path)));
+    if (marked.length === 0) {
+      return {
+        candidate,
+        files: site.files,
+        authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
+        refused: site.refused,
+        withheld,
+        evidenceReferences: site.references,
+        route: site.route,
+        checks: site.checks,
+        trustFailures: site.trustFailures,
+      };
     }
-    const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, {
-      nextReference: () => (referenceCount += 1),
-      source: input.source,
-      authorship,
-      disclosure: input.disclosure,
-    });
-    put(files, pagePath(file.path), outcome.text);
-    published.push(file.path);
-    route.push(...outcome.route);
-    checks.push(...outcome.checks);
-    references.push(...outcome.references);
-    entries.push(...outcome.entries);
-    trustFailures.push(...outcome.trustFailures);
-  }
-  for (const check of checks) {
-    if (check.check === 'text-equivalent' && check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
+    for (const path of marked) {
+      const findings = judgePage(encodeUtf8(own(site.files, pagePath(path))!), list!, 'shell').findings;
+      late.set(path, findings.map((finding) => ({ class: finding.class, detail: `with the shell's marks placed: ${finding.detail}` })));
+    }
   }
 
-  refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  put(files, ENTRY_PAGE, entryPage(route, published, refused, withheld, input.disclosure, authorship));
-  put(files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
-  put(files, SHELL_STYLESHEET, SHELL_CSS);
+  /** The site from the classified files and every admitted page but those `lateRefusals` refuses in place. */
+  function assemble(lateRefusals: ReadonlyMap<string, readonly Finding[]>) {
+    const site: SiteState = { files: { ...files }, refused: [...refused], trustFailures: [...trustFailures], notices: new Map(notices) };
+    const checks: CheckResult[] = [];
+    const references: EvidenceReference[] = [];
+    const route: RouteStop[] = [];
+    const entries: ResolvedEntry[] = [];
+    const published: string[] = [];
+    let referenceCount = 0;
+    for (const file of pages) {
+      if (list === undefined) break;
+      const refusedLate = lateRefusals.get(file.path);
+      if (refusedLate !== undefined) {
+        refuseIn(site, file.path, refusedLate, true, true);
+        continue;
+      }
+      const judgment = judgePage(file.bytes, list);
+      const inherited = judgment.stylesheets.flatMap((sheet) => (stylesheets.get(sheet) ?? [])
+        .map((finding) => ({ class: finding.class, detail: `through its stylesheet ${sheet}: ${finding.detail}` })));
+      const findings = [...judgment.findings, ...inherited];
+      if (findings.length > 0 || judgment.document === undefined) {
+        refuseIn(site, file.path, findings, true);
+        continue;
+      }
+      const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, {
+        nextReference: () => (referenceCount += 1),
+        source: input.source,
+        authorship,
+        disclosure: input.disclosure,
+      });
+      put(site.files, pagePath(file.path), outcome.text);
+      published.push(file.path);
+      route.push(...outcome.route);
+      checks.push(...outcome.checks);
+      references.push(...outcome.references);
+      entries.push(...outcome.entries);
+      site.trustFailures.push(...outcome.trustFailures);
+    }
+    for (const check of checks) {
+      if (check.check === 'text-equivalent' && check.result === 'failed') site.trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
+    }
 
-  const links = markLinks(files, notices);
-  checks.push(...links.checks);
-  trustFailures.push(...links.trustFailures);
-  for (const path of Object.keys(files)) {
-    if (path.endsWith('.html')) put(files, path, besideFirstMark(own(files, path)!));
+    site.refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+    withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+    put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship));
+    put(site.files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
+    put(site.files, SHELL_STYLESHEET, SHELL_CSS);
+
+    const links = markLinks(site.files, site.notices);
+    checks.push(...links.checks);
+    site.trustFailures.push(...links.trustFailures);
+    for (const path of Object.keys(site.files)) {
+      if (path.endsWith('.html')) put(site.files, path, besideFirstMark(own(site.files, path)!));
+    }
+
+    // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
+    const whole = checkSite(site.files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
+    checks.push(...whole.checks);
+    site.trustFailures.push(...whole.trustFailures);
+    return { ...site, checks, references, route, published };
   }
-
-  // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
-  const site = checkSite(files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
-  checks.push(...site.checks);
-  trustFailures.push(...site.trustFailures);
-
-  return {
-    candidate,
-    files,
-    authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
-    refused,
-    withheld,
-    evidenceReferences: references,
-    route,
-    checks,
-    trustFailures,
-  };
 }
 
 /** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);

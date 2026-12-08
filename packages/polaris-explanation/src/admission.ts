@@ -5,7 +5,8 @@
 // may admit, whatever the recipe says: a script, an event-handler attribute, embedded active content, a load from outside the
 // site's own files, any address-bearing attribute but a link's `href` and a stylesheet link's `href`, an SVG presentation value
 // outside a plain grammar, a stylesheet value that hides text or a focus ring or reorders a box (`valueRules`), a nesting a
-// browser would end early by an implied end tag, and what only the shell writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
+// browser would end early by an implied end tag, an HTML title in the body, which a browser never shows, a page that does not
+// declare its encoding within the bytes a browser looks in (syzygy-x0j4.18), and what only the shell writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
 // published site against the list finds nothing off it.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
@@ -223,6 +224,9 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     fault('<head> holds something other than <meta>, <title> and <link>');
   }
   for (const element of elementsOf(parts[1]!.children)) {
+    // A browser reads an HTML title in the body as text and never shows it, so a statement there would be claimed and unseen, and
+    // the shell's marks inside it would be read as literal text (syzygy-x0j4.18).
+    if (element.namespace === 'html' && element.name === 'title') findings.push({ class: 'unlisted-construct', detail: 'a <title> in <body>, which a browser never shows' });
     const allowed = element.namespace === 'html' ? own(TABLE_CHILDREN, element.name) : undefined;
     if (allowed !== undefined && !element.children.every((node) => isBlank(node) || (node.kind === 'element' && allowed.has(node.name)))) {
       fault(`<${element.name}> holds text or an element a browser would move out of it`);
@@ -328,7 +332,36 @@ export function judgePage(bytes: Uint8Array, list: ConstructList, writer: Writer
     return { findings, stylesheets };
   }
   judgeStructure(read, findings, writer);
+  judgeEncoding(text, read, findings);
   return { findings, stylesheets, document: read };
+}
+
+/** How far into a page a browser looks for its encoding before it reads text (HTML's prescan): the declaration must end within it. */
+export const ENCODING_PRESCAN_BYTES = 1024;
+
+/** A page declares its encoding as `<meta charset="utf-8">` in `<head>`, ending within the first 1024 bytes: without it a browser
+ * opening the file from disk guesses the encoding and reads a UTF-8 page's non-ASCII text wrongly (syzygy-x0j4.18). The value
+ * itself is judged with the attribute. */
+function judgeEncoding(text: string, document: MarkupDocument, findings: Finding[]): void {
+  const html = elementChildren(document.children)[0];
+  const head = html === undefined ? undefined : elementChildren(html.children)[0];
+  if (head === undefined || head.name !== 'head') return;
+  const meta = elementChildren(head.children).find((element) => element.name === 'meta' && attributeOf(element, 'charset') !== undefined);
+  if (meta === undefined) {
+    findings.push({ class: 'unparseable', detail: 'the page does not declare its encoding: no <meta charset="utf-8"> in <head>' });
+  } else if (utf8Length(text.slice(0, meta.open.end)) > ENCODING_PRESCAN_BYTES) {
+    findings.push({ class: 'unparseable', detail: `the page declares its encoding past its first ${ENCODING_PRESCAN_BYTES} bytes, where a browser no longer looks for it` });
+  }
+}
+
+/** The length in UTF-8 bytes of `text`, by code point. */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
 }
 
 function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: string }>, list: CssList, shellOnly: Pick<CssList, 'properties' | 'pseudoClasses'>, writer: Writer, findings: Finding[]): void {
