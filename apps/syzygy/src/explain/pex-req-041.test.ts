@@ -75,7 +75,7 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     ['a page the candidate does not have', (value) => { value['scope'] = { pages: ['pages/index.html', 'pages/other.html'], captures: [] }; },
       ['its scope\'s page 2 is not a page of the candidate']],
     ['a capture outside its scope', (value) => { value['scope'] = { ...TWO_PAGES, captures: ['pages/notes.html'] }; },
-      ['its scope\'s capture 1 is not on a page in its scope']],
+      ['its scope\'s capture 1 is not a capture handed to the coach', 'its scope\'s capture 1 is not on a page in its scope']],
     ['a drawn figure outside its scope', (value) => {
       value['scope'] = TWO_PAGES;
       value['relationships'] = [{ relationship: 'a note explains the run', disposition: 'drawn', figure: 'pages/notes.html#figure' }];
@@ -108,6 +108,7 @@ describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
     origin: 'stand-in' as const,
     pages: ['index.html', 'evidence.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html'],
     settings: SETTINGS,
+    captures: [],
     returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
   });
 
@@ -143,7 +144,7 @@ describe('PEX-REQ-041: the stop is ready only when no check on the candidate fai
   const ONLY = 'e'.repeat(64);
   const assessed = (checks: RunRecord['checks']): RunRecord => {
     const result = takeInAssessment({ ...recordWithCandidates([ONLY]), checks }, {
-      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], settings: SETTINGS,
+      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], settings: SETTINGS, captures: [],
       returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
     });
     if ('fault' in result) throw new Error(result.fault);

@@ -10,10 +10,12 @@
 // installed agent tool otherwise, records it, and keeps its screened result under `candidates/author-1/`; the run publishes
 // that kept result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). With no
 // author step, a stand-in's recorded result is published directly (the M1-C route its tests drive). At the stop the site's
-// shell pages and the manifest are written and the run record closed. A coach's recorded result handed in with `--stand-in`
-// (`<stand-in>/coach/out/assessment.json`) is screened and taken in as the published candidate's one assessment, valid or
-// invalid (syzygy-x0j4.5.1, `assessment.ts`); the coach session that is sent a packet arrives with task 2.7. A missing or unreadable policy stops the run before it
-// reads any source (PEX-REQ-002).
+// shell pages and the manifest are written and the run record closed. With a launcher, a published candidate is then handed to
+// one coach attempt with its packet, and its `assessment.json` taken in as the candidate's one assessment, valid or invalid; an
+// assessment that names a question is answered by the run's one escalation attempt (syzygy-x0j4.5.2, `coach-step.ts`). A stand-in
+// starts a coach attempt only when it records one (`<stand-in>/coach/`). With no launcher, a coach's recorded result handed in
+// with `--stand-in` (`<stand-in>/coach/out/assessment.json`) is screened and taken in directly (syzygy-x0j4.5.1,
+// `assessment.ts`). A missing or unreadable policy stops the run before it reads any source (PEX-REQ-002).
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
@@ -61,6 +63,8 @@ import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded } from './publish-step.js';
+import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
+import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { authorStep, realLauncher, standInLauncher, type SessionLauncher } from './session-runner.js';
@@ -94,8 +98,14 @@ export interface ExplainDependencies {
   readonly defaultRecipe: string;
   /** The session step, run after preparation, in place of the author step a launcher gives (tests of the egress seam). */
   readonly sessions?: SessionStep;
-  /** How the author step launches its attempt: a stand-in when `--stand-in` is given, else the real agent tool (`session-runner.ts`). */
+  /** How the author step launches its attempt: a stand-in when `--stand-in` is given, else the real agent tool (`session-runner.ts`).
+   * The coach and escalation attempts launch on the same launcher. */
   readonly launcher?: (standIn: string | null) => SessionLauncher;
+  /** The directory the recipe's `profile.json` names the design profile in; without it the coach is handed no profile, and told
+   * why. */
+  readonly profiles?: string;
+  /** How the coach's captures are made; without it the packet holds none, and says why (`capture.ts`). */
+  readonly capture?: Capturer;
 }
 
 export function productionDependencies(): ExplainDependencies {
@@ -104,6 +114,9 @@ export function productionDependencies(): ExplainDependencies {
     loadScreeningPolicy: () => loadDeclaredPolicy(),
     defaultRecipe: fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url)),
     launcher: (standIn) => (standIn === null ? realLauncher() : standInLauncher(standIn)),
+    profiles: fileURLToPath(new URL('../../../../docs/polaris-explanation/', import.meta.url)),
+    // The browser is looked for when a capture is asked for, not when the dependencies are made.
+    capture: (request) => browserCapturer(findCaptureBrowser())(request),
   };
 }
 
@@ -318,9 +331,12 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     const prepared = await prepare(inputs, deps, write, () => record, io);
     let blocked = prepared.blocked;
     let answered: Awaited<ReturnType<SessionStep>>;
-    const step = deps.sessions ?? (deps.launcher === undefined ? undefined : authorStep(deps.launcher(inputs.standIn)));
+    const launcher = deps.launcher?.(inputs.standIn);
+    const step = deps.sessions ?? (launcher === undefined ? undefined : authorStep(launcher));
+    let run: PreparedRun | undefined;
+    let published: Published | undefined;
     if (blocked === undefined && step !== undefined) {
-      const run = openPreparedRun({
+      run = openPreparedRun({
         out,
         declarationFile: inputs.declaration,
         now: deps.now,
@@ -330,28 +346,31 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
         policy: prepared.policy,
         recipe: prepared.recipe,
       });
-      try {
+    }
+    try {
+      if (run !== undefined && step !== undefined) {
         answered = await step(run);
         blocked = answered?.blocked;
-      } finally {
-        // Whatever the session step did or threw, no attempt's working directory outlives it: intake and discard remove each one
-        // as it ends, and this removes any a step left between its send and its intake.
-        await rm(path.join(out, 'work'), { recursive: true, force: true });
       }
-    }
-    let published: Published | undefined;
-    if (blocked === undefined) {
-      if (answered?.unpublished !== undefined) published = { unpublished: answered.unpublished };
-      else if (answered?.authored !== undefined) {
-        // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
-        const { attempt, origin } = answered.authored;
-        published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, prepared.source, write, () => record);
-      } else if (inputs.standIn !== null) {
-        published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
+      if (blocked === undefined) {
+        if (answered?.unpublished !== undefined) published = { unpublished: answered.unpublished };
+        else if (answered?.authored !== undefined) {
+          // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
+          const { attempt, origin } = answered.authored;
+          published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, prepared.source, write, () => record);
+        } else if (inputs.standIn !== null) {
+          published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
+        }
+        if (published !== undefined && 'candidate' in published) {
+          const assessed = await assess(published, launcher, run, inputs.standIn, prepared, deps, out, write, () => record);
+          if ('blocked' in assessed) blocked = assessed.blocked;
+          else if ('unassessed' in assessed) published = { ...published, unassessed: assessed.unassessed };
+        }
       }
-      if (published !== undefined && 'candidate' in published && inputs.standIn !== null) {
-        await assessStandIn(inputs.standIn, published, prepared.recipe, prepared.policy, write, () => record);
-      }
+    } finally {
+      // Whatever a session step did or threw, no attempt's working directory outlives it: intake and discard remove each one as
+      // it ends, and this removes any a step left between its send and its intake, and any capture's scratch directory.
+      await rm(path.join(out, 'work'), { recursive: true, force: true });
     }
     return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
   } catch (cause) {
@@ -444,14 +463,38 @@ async function prepare(
   return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
-type Published = { readonly candidate: string; readonly pages: readonly string[] } | { readonly unpublished: string };
+type Published =
+  | { readonly candidate: string; readonly pages: readonly string[]; readonly unassessed?: string }
+  | { readonly unpublished: string };
+
+/** The published candidate's one assessment: a coach attempt on the run's launcher, when there is one and (for a stand-in) it
+ * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked, or why
+ * no coach attempt was started, or nothing. */
+async function assess(
+  published: { readonly candidate: string; readonly pages: readonly string[] },
+  launcher: SessionLauncher | undefined,
+  run: PreparedRun | undefined,
+  standIn: string | null,
+  prepared: Prepared,
+  deps: ExplainDependencies,
+  out: string,
+  write: (next: RunRecord) => Promise<void>,
+  current: () => RunRecord,
+): Promise<{ readonly blocked: string } | { readonly unassessed: string } | Record<string, never>> {
+  if (launcher !== undefined && run !== undefined) {
+    if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
+      return { unassessed: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
+    }
+    return coachStep({ run, launcher, out, published, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
+  }
+  if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
+  return { unassessed: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };
+}
 
 /** The attempt a coach result handed in with `--stand-in` is recorded under: no attempt of the run made it. */
 export const STAND_IN_COACH = 'stand-in-coach';
 /** Where a stand-in's recorded coach result is, under the stand-in directory. */
 export const STAND_IN_COACH_DIRECTORY = 'coach';
-/** The most bytes of an `assessment.json` read; a longer one is not read. */
-export const ASSESSMENT_LIMIT = 1024 * 1024;
 
 /** Takes in the stand-in's recorded coach result as the published candidate's one assessment, when the stand-in holds a
  * `coach/` directory. Only `out/assessment.json` is read, as a regular file within the bound; it is screened as generated text
@@ -463,12 +506,12 @@ async function assessStandIn(
   policy: DeclaredPolicy | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
-): Promise<void> {
+): Promise<boolean> {
   const directory = path.join(standIn, STAND_IN_COACH_DIRECTORY);
   try {
-    if (!(await lstat(directory)).isDirectory()) return;
+    if (!(await lstat(directory)).isDirectory()) return false;
   } catch {
-    return;
+    return false;
   }
   const file = path.join(directory, 'out', ASSESSMENT_FILE);
   let returned: ReturnedAssessment;
@@ -503,10 +546,13 @@ async function assessStandIn(
     origin: 'stand-in',
     pages: published.pages,
     settings: readSettings(recipe?.find((entry) => entry.path === SETTINGS_FILE)?.bytes),
+    // A coach result handed in with --stand-in, with no coach attempt, was handed no capture.
+    captures: [],
     returned,
   });
   if ('fault' in taken) throw new Error(taken.fault);
   await write(taken.record);
+  return true;
 }
 
 /** What the run's redaction entries name as the attempt for a recorded author result handed in by `--stand-in`, which no

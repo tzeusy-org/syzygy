@@ -21,6 +21,7 @@ export const TIERS = ['unit', 'integration', 'e2e', 'live'] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const INTEGRATION_TESTS: readonly string[] = [
+  'apps/syzygy/src/explain/coach-packet.test.ts',
   'apps/syzygy/src/explain/command-run.test.ts',
   'apps/syzygy/src/explain/pex-req-001.test.ts',
   'apps/syzygy/src/explain/pex-req-002.test.ts',
@@ -97,6 +98,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/three-surface-poc-core/src/worker-change-observation.test.ts',
 ];
 export const E2E_TESTS: readonly string[] = [
+  'apps/syzygy/src/explain/capture.test.ts',
   'apps/syzygy/src/explain/pex-req-010.test.ts',
   'apps/syzygy/src/explain/pex-req-013.test.ts',
   'apps/syzygy/src/explain/pex-req-034.test.ts',

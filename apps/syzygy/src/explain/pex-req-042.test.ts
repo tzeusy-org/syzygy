@@ -15,7 +15,8 @@ import { repairHandOver, type RunRecord } from '@syzygy/polaris-explanation';
 import { CANDIDATE, asText, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { page } from './publication-fixtures.testkit.js';
 
-const SCOPE = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: ['pages/journey.html#run'] };
+// A coach result handed in with --stand-in was handed no capture, so its scope names none (#1217 review S1).
+const SCOPE = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: [] };
 
 const repair = (n: number): Record<string, string> => ({
   task: `reader task ${n}: how one input becomes an outcome`,
@@ -91,6 +92,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
       repairs: REPAIRS,
       coach: { relationships: RELATIONSHIPS, trustFailures: TRUST_FAILURES },
       checks: { results: checks, trustFailures: found },
+      escalation: null,
     });
     expect(run.record['stop']).toEqual({
       reason: 'plateau',

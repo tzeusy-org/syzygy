@@ -11,6 +11,7 @@
 // invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Rounds and the usage totals arrive with the steps that make them
 // (milestone 3 of `tasks.md`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
+import type { EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
@@ -104,6 +105,8 @@ export interface RunRecord {
   readonly checks: readonly RecordedCheck[];
   /** Every assessment taken in, valid or invalid, each of one candidate (PEX-REQ-040, 041). */
   readonly assessments: readonly AssessmentRecord[];
+  /** The run's escalation, at most one: the question a valid assessment named and the answer as kept (PEX-REQ-050). */
+  readonly escalations: readonly EscalationRecord[];
   readonly keptCandidate: null;
   readonly stop?: RunStop;
   /** Path under the output directory to SHA-256, for the manifest and every file under `site/`. Present once stopped. */
@@ -139,6 +142,7 @@ export function openRunRecord(input: {
     candidates: [],
     checks: [],
     assessments: [],
+    escalations: [],
     keptCandidate: null,
   };
 }
@@ -190,6 +194,7 @@ export function serializeRunRecord(record: RunRecord): string {
     candidates: record.candidates,
     checks: record.checks,
     assessments: record.assessments,
+    escalations: record.escalations,
     keptCandidate: record.keptCandidate,
     ...(record.stop === undefined ? {} : { stop: record.stop }),
     ...(record.files === undefined ? {} : { files: record.files }),

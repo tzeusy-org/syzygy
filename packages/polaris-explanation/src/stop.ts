@@ -10,14 +10,18 @@ export interface StopDecision {
   readonly detail: string;
 }
 
-/** `published` names the candidate a stand-in author's result published (syzygy-x0j4.4.3), when one did: it has no coach's
- * assessment, so the run still stops *recipe defect*, and says why. `unpublished` says why a stand-in published none. */
-export function stopWithoutLoop(blocked: string | undefined, published?: { readonly candidate?: string; readonly unpublished?: string }): StopDecision {
+/** `published` names the candidate an author's result published (syzygy-x0j4.4.3), when one did, and `unassessed` why no coach
+ * attempt assessed it: it has no assessment, so the run stops *recipe defect*, and says why. `unpublished` says why none was
+ * published. */
+export function stopWithoutLoop(
+  blocked: string | undefined,
+  published?: { readonly candidate?: string; readonly unassessed?: string; readonly unpublished?: string },
+): StopDecision {
   if (blocked !== undefined) return { reason: 'evidence or access blocked', detail: blocked };
   if (published?.candidate !== undefined) {
     return {
       reason: 'recipe defect',
-      detail: `candidate ${published.candidate} was published, but no coach assessed it: no coach result was handed in with --stand-in, and this version of the explain command starts no coach session, so no candidate has a valid assessment`,
+      detail: `candidate ${published.candidate} was published, but no coach assessed it: ${published.unassessed ?? 'no coach attempt was started'}, so no candidate has a valid assessment`,
     };
   }
   if (published?.unpublished !== undefined) return { reason: 'recipe defect', detail: `no candidate was published: ${published.unpublished}` };
@@ -63,7 +67,9 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
   const found = published.trustFailures.length;
   const reported = assessment.trustFailures.length;
   if (found + reported > 0) unmet.push(`trust failures are known: ${found} found by the capability's checks and ${reported} reported by the coach`);
-  const ended = `the loop ended at the first assessment, because this version of the explain command has no repair step (${assessment.repairs.length === 1 ? 'one repair is' : `${assessment.repairs.length} repairs are`} recorded and handed to no author)`;
+  const repairs = assessment.repairs.length === 1 ? 'one repair' : `${assessment.repairs.length} repairs`;
+  const handed = record.escalations.some((entry) => entry.candidate === candidate) ? `${repairs} and the escalation's answer are` : `${repairs} ${assessment.repairs.length === 1 ? 'is' : 'are'}`;
+  const ended = `the loop ended at the first assessment, because this version of the explain command has no repair step (${handed} recorded and handed to no author)`;
   if (unmet.length === 0) {
     return { reason: 'ready within inspected scope', detail: `${ended}; candidate ${candidate} meets each condition within the inspected scope (${assessment.scope.pages.join(', ')}), which is not a statement that the explanation is complete, correct or verified` };
   }
