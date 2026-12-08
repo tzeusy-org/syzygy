@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The journey: from bytes to text</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: bytes to text</a></li>
+      <li><a href="notes.html">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="journey" data-pex-journey="" data-pex-framing="">
+  <h1 data-pex-framing="">From bytes to text, in four steps</h1>
+  <p data-pex-framing="">Reading <code>r.text</code> starts from the body's bytes and ends with a <code>str</code>. The figure shows where the encoding comes from: the header first, a guess last.</p>
+  <figure id="figure-decode" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L569-L591">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 330" role="img" aria-label="Where the encoding r.text uses comes from">
+      <g font-family="sans-serif" font-size="14">
+        <rect x="20" y="20" width="190" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/utils.py#L583"/>
+        <text x="115" y="45" text-anchor="middle">charset in header?</text>
+        <line x1="210" y1="40" x2="430" y2="40" stroke="#1f2328" stroke-width="2"/>
+        <text x="300" y="34" font-size="12">yes</text>
+        <rect x="430" y="20" width="210" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/utils.py#L584"/>
+        <text x="535" y="45" text-anchor="middle">that charset</text>
+        <line x1="115" y1="60" x2="115" y2="100" stroke="#1f2328" stroke-width="2"/>
+        <text x="123" y="85" font-size="12">no</text>
+        <rect x="20" y="100" width="190" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/requests/utils.py#L586-L591"/>
+        <text x="115" y="125" text-anchor="middle">text or JSON type?</text>
+        <line x1="210" y1="120" x2="430" y2="120" stroke="#1f2328" stroke-width="2"/>
+        <text x="300" y="114" font-size="12">yes</text>
+        <rect x="430" y="100" width="210" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/utils.py#L586-L591"/>
+        <text x="535" y="125" text-anchor="middle">ISO-8859-1 or utf-8</text>
+        <line x1="115" y1="140" x2="115" y2="180" stroke="#1f2328" stroke-width="2"/>
+        <text x="123" y="165" font-size="12">no</text>
+        <rect x="20" y="180" width="190" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L1074-L1075"/>
+        <text x="115" y="205" text-anchor="middle">guess from the bytes</text>
+        <line x1="115" y1="220" x2="115" y2="260" stroke="#1f2328" stroke-width="2"/>
+        <line x1="535" y1="60" x2="535" y2="100" stroke="#1f2328" stroke-width="2"/>
+        <polyline points="535,140 535,280 210,280" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <rect x="20" y="260" width="190" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/requests/models.py#L1078-L1079"/>
+        <text x="115" y="285" text-anchor="middle">decode into r.text</text>
+      </g>
+    </svg>
+    <figcaption>The header decides the encoding when it can; the bytes are guessed at only when it cannot.</figcaption>
+    <div data-pex-text-equivalent="">
+      <ol>
+        <li>charset in header? If the Content-Type header names a charset, yes leads to that charset.</li>
+        <li>text or JSON type? With no charset, a text type gives ISO-8859-1 and a JSON type gives utf-8: ISO-8859-1 or utf-8.</li>
+        <li>no to both: guess from the bytes, with apparent_encoding, when r.text is read.</li>
+        <li>decode into r.text: every path ends by decoding the body with the encoding found.</li>
+      </ol>
+    </div>
+    <p data-pex-gap="">The figure leaves out who stores the header's answer on the response, which this run cannot show, and the streaming path.</p>
+  </figure>
+
+  <section id="step-1" data-pex-framing="">
+    <h2 data-pex-framing="">Step 1. The body is read once, as bytes</h2>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1038-L1046">The first access to <code>Response.content</code> reads the whole body in chunks and joins them into one <code>bytes</code> value.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1048-L1051"><span data-pex-condition="">After that first read,</span> every later access returns the same stored bytes.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1040-L1041">If the body was already consumed by streaming, reading <code>content</code> raises a <code>RuntimeError</code>: <q data-pex-ref="src/requests/models.py#L1041" data-pex-quote="">raise RuntimeError("The content for this response was already consumed")</q>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-2">Next: step 2, where the encoding comes from</a></p>
+  </section>
+
+  <section id="step-2" data-pex-framing="">
+    <h2 data-pex-framing="">Step 2. The headers may name an encoding</h2>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L583-L584">When the <code>Content-Type</code> header carries a <code>charset</code> parameter, <code>get_encoding_from_headers</code> returns it.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L586-L591"><span data-pex-condition="">With no charset,</span> a <code>text</code> type gives <code>ISO-8859-1</code> and <code>application/json</code> gives <code>utf-8</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L576-L579">With no <code>Content-Type</code> header at all, it returns <code>None</code>.</p>
+    <p data-pex-kind="unknown">Where <code>Response.encoding</code> is first set from the headers is Unknown: <span data-pex-reason="">the code that builds a response from the transport was withheld from this run, and no admitted file assigns it</span>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-3">Next: step 3, what happens when no encoding is named</a></p>
+  </section>
+
+  <section id="step-3" data-pex-framing="">
+    <h2 data-pex-framing="">Step 3. A guess, only when no encoding is set</h2>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1068-L1075"><code>Response.text</code> takes <code>Response.encoding</code> as it is; <span data-pex-condition="">only when it is <code>None</code></span> does it ask <code>apparent_encoding</code> for a guess.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1068-L1075">The guess is kept in a local variable: <code>Response.encoding</code> itself stays <code>None</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L899-L904"><code>apparent_encoding</code> asks the installed detection library; <span data-pex-condition="">when neither library is installed,</span> it answers <code>utf-8</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/compat.py#L36-L45">The detection library is <code>chardet</code> when it imports, else <code>charset_normalizer</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-4">Next: step 4, the decoding itself</a></p>
+  </section>
+
+  <section id="step-4" data-pex-framing="">
+    <h2 data-pex-framing="">Step 4. The bytes are decoded</h2>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1078-L1079">The bytes are decoded with the chosen encoding, or <code>utf-8</code> if none was found, and any byte the encoding cannot decode becomes a replacement character instead of an error.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1080-L1087"><span data-pex-condition="">When the encoding's name is not one Python knows,</span> the decode is tried again with Python's default encoding.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1070-L1071">An empty body returns an empty string before any encoding is chosen.</p>
+    <p data-pex-kind="inference" data-pex-ref="src/requests/models.py#L1079">Because errors are replaced, a wrong guess never raises: it shows up as wrong characters in <code>r.text</code>.</p>
+    <p class="next" data-pex-framing=""><a href="notes.html#branches">Next: the branches this journey leaves out</a></p>
+  </section>
+</section>
+
+</main>
+</body>
+</html>

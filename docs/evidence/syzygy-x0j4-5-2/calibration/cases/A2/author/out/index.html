@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: from response bytes to text</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: bytes to text</a></li>
+      <li><a href="notes.html">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="opening" data-pex-opening="" data-pex-framing="">
+  <h1 data-pex-framing="">Requests: how a response's body becomes text</h1>
+  <p data-pex-kind="declares" data-pex-ref="src/requests/__init__.py#L10">The package describes itself in one line:
+    <q data-pex-ref="src/requests/__init__.py#L10" data-pex-quote="">Requests is an HTTP library, written in Python, for human beings.</q></p>
+  <p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L96-L97">Its quickstart promises that reading a response needs no decoding by hand:
+    <q data-pex-ref="docs/user/quickstart.rst#L96-L97" data-pex-quote="">Requests will automatically decode content from the server. Most unicode charsets are seamlessly decoded.</q></p>
+  <p data-pex-kind="inference" data-pex-ref="docs/user/quickstart.rst#L99-L102">This site is for someone who calls <code>requests</code> and reads <code>r.text</code>, and wants to know which encoding decoded it and what happens when the server names none.</p>
+  <h2 data-pex-framing="">The parts this site follows</h2>
+  <ul data-pex-framing="">
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1034-L1051"><code>Response.content</code> holds the body as bytes, read once.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L786-L787"><code>Response.encoding</code> names the encoding <code>r.text</code> decodes with; it starts as <code>None</code>.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L896-L904"><code>Response.apparent_encoding</code> guesses an encoding from the bytes themselves.</li>
+    <li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1053-L1089"><code>Response.text</code> decodes the bytes into a <code>str</code>.</li>
+  </ul>
+  <p class="next" data-pex-framing=""><a href="journey.html#step-1">Start the journey: from bytes to text, in four steps</a></p>
+</section>
+
+</main>
+</body>
+</html>
