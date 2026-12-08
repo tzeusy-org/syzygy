@@ -13,6 +13,10 @@ export interface CssUse {
   readonly atRules: readonly string[];
   /** Every address the stylesheet names to load (a `url(` or an `@import`), as written. */
   readonly addresses: readonly string[];
+  /** Every attribute a selector names (`[name]` or `[name="value"]`), its name lowercased and its value as written. */
+  readonly selectorAttributes: readonly { readonly name: string; readonly value?: string }[];
+  /** Every id a selector names (`#id`), as written. */
+  readonly selectorIds: readonly string[];
 }
 
 export interface Declaration {
@@ -26,6 +30,10 @@ export interface Declaration {
   /** Each function call: its name, lowercased, and its arguments' text as written. */
   readonly calls: readonly { readonly name: string; readonly arguments: string }[];
   readonly important: boolean;
+  /** The value as written, `!important` removed. */
+  readonly value: string;
+  /** The index of the rule the declaration stands in, counted from 0; -1 for a value read alone. */
+  readonly rule: number;
 }
 
 export interface CssFault {
@@ -34,6 +42,8 @@ export interface CssFault {
 
 const IDENT = /-?[A-Za-z_][A-Za-z0-9_-]*/uy;
 const STRING_TEXT = /^[A-Za-z0-9 ,._-]*$/u;
+/** `url(` as CSS reads it: the whole identifier `url`, not the tail of a longer one (`xurl(` is a function of its own). */
+const URL_OPEN = /(?<![A-Za-z0-9_-])url\(\s*/iuy;
 
 /** Reads a stylesheet's text. */
 export function readCss(source: string): CssUse | CssFault {
@@ -49,7 +59,8 @@ export function readCss(source: string): CssUse | CssFault {
   let i = 0;
   while (i < source.length) {
     const c = source[i]!;
-    const url = /^url\(\s*/iu.exec(source.slice(i, i + 64));
+    URL_OPEN.lastIndex = i;
+    const url = URL_OPEN.exec(source);
     if (c === '/' && source[i + 1] === '*') {
       const close = source.indexOf('*/', i + 2);
       if (close < 0) return { fault: 'a comment is not closed' };
@@ -64,7 +75,7 @@ export function readCss(source: string): CssUse | CssFault {
       const close = source.indexOf(c, i + 1);
       if (close < 0) return { fault: 'a string is not closed' };
       const inner = source.slice(i + 1, close);
-      if (/(?:url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
+      if (/(?:(?<![A-Za-z0-9_-])url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
       else if (!STRING_TEXT.test(inner)) return { fault: `a string holding a character other than letters, digits, spaces and ",._-": ${JSON.stringify(inner.slice(0, 24))}` };
       text += STRING_TEXT.test(inner) ? source.slice(i, close + 1) : '""';
       i = close + 1;
@@ -77,13 +88,16 @@ export function readCss(source: string): CssUse | CssFault {
   const atRules = [...text.matchAll(/@(-?[A-Za-z_][A-Za-z0-9_-]*)/gu)].map((match) => match[1]!.toLowerCase());
   if (atRules.length > 0 || addresses.length > 0) {
     // Read no further: an at-rule or a load is refused whatever the rest says, and its own grammar is not this reader's.
-    return { declarations: [], pseudoClasses: [], pseudoElements: [], functions: [], atRules, addresses };
+    return { declarations: [], pseudoClasses: [], pseudoElements: [], functions: [], atRules, addresses, selectorAttributes: [], selectorIds: [] };
   }
 
   const declarations: Declaration[] = [];
   const pseudoClasses: string[] = [];
   const pseudoElements: string[] = [];
   const functions: string[] = [];
+  const selectorAttributes: { name: string; value?: string }[] = [];
+  const selectorIds: string[] = [];
+  let rule = 0;
   let at = 0;
   for (;;) {
     while (at < text.length && /\s/u.test(text[at]!)) at += 1;
@@ -96,7 +110,7 @@ export function readCss(source: string): CssUse | CssFault {
     if (close < 0) return { fault: 'a rule whose block is not closed' };
     const block = text.slice(open + 1, close);
     if (block.includes('{')) return { fault: 'a nested block' };
-    const selectorFault = readSelectors(selectors, pseudoClasses, pseudoElements);
+    const selectorFault = readSelectors(selectors, pseudoClasses, pseudoElements, selectorAttributes, selectorIds);
     if (selectorFault !== undefined) return { fault: selectorFault };
     for (const part of block.split(';')) {
       if (part.trim() === '') continue;
@@ -115,14 +129,23 @@ export function readCss(source: string): CssUse | CssFault {
       const valueFault = readValue(value, parts);
       if (valueFault !== undefined) return { fault: `the value of ${property}: ${valueFault}` };
       for (const call of parts.calls) functions.push(call.name);
-      declarations.push({ property, ...parts, important });
+      declarations.push({ property, ...parts, important, value, rule });
     }
     at = close + 1;
+    rule += 1;
   }
-  return { declarations, pseudoClasses, pseudoElements, functions, atRules: [], addresses: [] };
+  return { declarations, pseudoClasses, pseudoElements, functions, atRules: [], addresses: [], selectorAttributes, selectorIds };
 }
 
-function readSelectors(text: string, pseudoClasses: string[], pseudoElements: string[]): string | undefined {
+/** One declaration's value read as this reader reads a stylesheet's: for an SVG presentation attribute, which a browser reads as
+ * CSS, so that the same value rules judge it. */
+export function readDeclaration(property: string, value: string): Declaration | CssFault {
+  const parts: ValueParts = { identifiers: [], numbers: [], hexColours: [], calls: [] };
+  const fault = readValue(value.trim(), parts);
+  return fault === undefined ? { property, ...parts, important: false, value: value.trim(), rule: -1 } : { fault: `the value of ${property}: ${fault}` };
+}
+
+function readSelectors(text: string, pseudoClasses: string[], pseudoElements: string[], attributes: { name: string; value?: string }[], ids: string[]): string | undefined {
   const selector = text.trim();
   if (selector === '') return 'an empty selector';
   let i = 0;
@@ -139,12 +162,15 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
       i += 1;
     } else if (c === '.' || c === '#') {
       i += 1;
-      if (ident() === undefined) return `a selector this reader does not read: ${selector}`;
+      const name = ident();
+      if (name === undefined) return `a selector this reader does not read: ${selector}`;
+      if (c === '#') ids.push(name);
     } else if (c === '[') {
       const close = selector.indexOf(']', i);
-      if (close < 0 || !/^\[[A-Za-z_][A-Za-z0-9_-]*(?:="[^"\]]*"|='[^'\]]*')?\]$/u.test(selector.slice(i, close + 1))) {
-        return `an attribute selector this reader does not read: ${selector}`;
-      }
+      const attribute = close < 0 ? null : /^\[([A-Za-z_][A-Za-z0-9_-]*)(?:="([^"\]]*)"|='([^'\]]*)')?\]$/u.exec(selector.slice(i, close + 1));
+      if (attribute === null) return `an attribute selector this reader does not read: ${selector}`;
+      const value = attribute[2] ?? attribute[3];
+      attributes.push(value === undefined ? { name: attribute[1]!.toLowerCase() } : { name: attribute[1]!.toLowerCase(), value });
       i = close + 1;
     } else if (c === ':') {
       if (selector[i + 1] === ':') {
@@ -191,7 +217,7 @@ function readValue(value: string, parts: ValueParts): string | undefined {
     } else if ((match = /^#[0-9A-Fa-f]{3,8}(?![0-9A-Za-z])/u.exec(rest)) !== null) {
       parts.hexColours.push(match[0]);
       i += match[0].length;
-    } else if ((match = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|[A-Za-z]+)?/u.exec(rest)) !== null) {
+    } else if ((match = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?(?:%|[A-Za-z]+)?/u.exec(rest)) !== null) {
       parts.numbers.push(match[0]);
       i += match[0].length;
     } else if ((match = /^"[^"]*"|^'[^']*'/u.exec(rest)) !== null) {

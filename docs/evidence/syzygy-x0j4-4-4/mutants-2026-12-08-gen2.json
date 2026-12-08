@@ -1,0 +1,1311 @@
+{
+  "title": "syzygy-x0j4.4.4 rule-6 mutants: PEX-REQ-020, 021, 022, 033 and 034, their AC-5 paths, the AC-9 placement guard and the #1203 review residuals",
+  "bead": "syzygy-x0j4.4.4",
+  "browser": {
+    "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "build": "Google Chrome for Testing 159.0.8154.6"
+  },
+  "commit": "894a5903fd938ffe23d2f8f3fed6e8f68e2c9072",
+  "subject": [
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/pex-req-010.test.ts",
+    "apps/syzygy/src/explain/publish-step.ts",
+    "packages/polaris-explanation/recipe/constructs.json",
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/css.ts",
+    "packages/polaris-explanation/src/evidence.ts",
+    "packages/polaris-explanation/src/links.ts",
+    "packages/polaris-explanation/src/markup.ts",
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/shell-pages.ts",
+    "packages/polaris-explanation/src/statements.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/command.ts": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+    "apps/syzygy/src/explain/pex-req-010.test.ts": "19a249d310c0b98cf2edd2a71bf4dbbc83319c2734a8b631fd3753a3ac7b2f2f",
+    "apps/syzygy/src/explain/publish-step.ts": "834d893aeee2fabe40040951c52d041213ef5a37e153908e76e120f92b6cd3ff",
+    "packages/polaris-explanation/recipe/constructs.json": "775745ad925507d0c27a1ef3a134b89929beea24e4c3af9fba755b3469c0d1eb",
+    "packages/polaris-explanation/src/admission.ts": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+    "packages/polaris-explanation/src/css.ts": "a4f19535f9ad462a1718e84a7fe41ba162ce3162c5e41e3684f02f445f736506",
+    "packages/polaris-explanation/src/evidence.ts": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+    "packages/polaris-explanation/src/links.ts": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+    "packages/polaris-explanation/src/markup.ts": "5c40e082d2e9b02235cdebde4746321d0514f50df483438aff1bc52324f3c794",
+    "packages/polaris-explanation/src/publication.ts": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+    "packages/polaris-explanation/src/shell-pages.ts": "efeb00f6e5918d842b29af96684ab606872d475c6d9d14c4dcad684c277318d0",
+    "packages/polaris-explanation/src/statements.ts": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-4-4/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts",
+        "apps/syzygy/src/explain/pex-req-013.test.ts",
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 24,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-020.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-022.test.ts",
+        "apps/syzygy/src/explain/pex-req-033.test.ts",
+        "apps/syzygy/src/explain/pex-req-012.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 25,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/evidence.test.ts",
+        "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 133,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts",
+        "apps/syzygy/src/explain/pex-req-013.test.ts",
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 24,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-020.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-022.test.ts",
+        "apps/syzygy/src/explain/pex-req-033.test.ts",
+        "apps/syzygy/src/explain/pex-req-012.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 25,
+      "failed": [],
+      "skipped": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/evidence.test.ts",
+        "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 133,
+      "failed": [],
+      "skipped": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "020-F1a-excluded-read-as-absent",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: an excluded path's reason",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "    return source.excluded.has(parsed.path)",
+      "new": "    return source.excluded.has('')",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1b-range-unchecked",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: lines past the end resolve",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (parsed.end > lines.length) {",
+      "new": "  if (parsed.end > lines.length + 100) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1c-whitespace-not-folded",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: a quotation differing only in wrapping fails",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (parts.length === 1) return parts[0] === source;",
+      "new": "  if (parts.length === 1) return quotation === cited;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1d-quotation-unchecked",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: a quotation differing by a word resolves",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  if (quotation !== null && !quotationMatches(quotation, cited)) {",
+      "new": "  if (quotation === '\\u0000' && !quotationMatches(quotation, cited)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1e-elision-tail-anywhere",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a recorded result that differs from the checker's: an elided quotation's last part need not end the lines",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  return source.endsWith(last) && source.length - last.length >= at;",
+      "new": "  return source.includes(last);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/evidence.test.ts",
+      "exitCode": 1,
+      "total": 2,
+      "failedTests": [
+        "the quotation rule matches an elided quotation part by part, in order, and nothing that differs by more than whitespace"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F1f-unadmitted-bytes-read",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a reference to an unadmitted path resolves: the composition root hands the core every file at the pin",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+      "old": "  for (const file of tree.files) if (admittedPaths.has(file.path)) admitted.set(file.path, file.bytes);",
+      "new": "  for (const file of tree.files) admitted.set(file.path, file.bytes);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F2-failure-without-reason",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a failing reference with no reason",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "      : { id, page: site, reference, result: 'fails', reason: outcome.reason };",
+      "new": "      : { id, page: site, reference, result: 'fails' } as EvidenceReference;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F3a-route-other-lines",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a route showing text other than the source's at that range: the lines after",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "  const cited = lines.slice(parsed.start - 1, parsed.end)",
+      "new": "  const cited = lines.slice(parsed.start, parsed.end + 1)",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records a reason with every failing reference, and a failed check naming it",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches records each of the six references as the checker resolves it from git at the pinned commit, six of six",
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "020-F3b-route-text-rewritten",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a route showing text other than the source's at that range: rewritten",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "<pre data-pex=\"cited-text\">${escapeHtml(outcome.cited)}</pre>",
+      "new": "<pre data-pex=\"cited-text\">${escapeHtml(outcome.cited.toUpperCase())}</pre>",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-020.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-020: every evidence reference resolves at the pinned commit, and every quotation matches shows at each resolving reference's route the path, the pinned commit, the lines and the text git returns for them"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F1a-missing-fragment-resolves",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unresolved internal link not recorded: a missing fragment",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "      } else if (fragment !== '' && !(ids.get(target)?.has(fragment) ?? false)) {",
+      "new": "      } else if (fragment === '\\u0000' && !(ids.get(target)?.has(fragment) ?? false)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve checks every link the crawler finds, the shell's included, and fails none the crawler resolves",
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F1b-missing-page-resolves",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unresolved internal link not recorded: a missing page",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "      } else if (files[target] === undefined && !others.includes(target)) {",
+      "new": "      } else if (files[target] === undefined && others.includes(target)) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F2-unresolved-link-unmarked",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a link removed with no mark: the failure recorded but nothing marked where the link stands",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "    list.push({ at: link.at, text });",
+      "new": "    if (link.result === 'external') list.push({ at: link.at, text });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve records each unresolved link as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F3-external-unmarked",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an unmarked external link",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "      text = `<span ${SHELL_ATTRIBUTE}=\"external\"> (an external link, outside this explanation: not fetched)</span>`;",
+      "new": "      text = '';",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve marks the external link as external, and nothing requests it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "021-F4-external-fetched",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a request to the external address at the network boundary",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "834d893aeee2fabe40040951c52d041213ef5a37e153908e76e120f92b6cd3ff",
+      "old": "  const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');",
+      "new": "  for (const check of publication.checks) if (check.check === 'link' && check.result === 'not-run') await fetch(check.subject.split(': ')[1]!).catch(() => undefined);\n  const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve marks the external link as external, and nothing requests it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F1-failed-reference-unmarked",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a failed reference with no mark",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "      mark += failed.mark;",
+      "new": "      void failed;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof keeps each failing reference's block, with a failure mark inside it",
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof states, beside the first mark of every page that carries one, what a resolving reference shows"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F2-failing-block-dropped",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a block removed after failing",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "    files[pagePath(file.path)] = outcome.text;",
+      "new": "    files[pagePath(file.path)] = outcome.text.replace(/<p data-pex-kind=\"implementation\" data-pex-ref=\"src\\/missing[^]*?<\\/p>/u, '');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof keeps each failing reference's block, with a failure mark inside it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F3a-check-called-verification",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a wording that asserts truth: a resolving reference's check result",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "detail: quotation === null ? 'the cited lines exist in the admitted source at the pinned commit' :",
+      "new": "detail: quotation === null ? 'the statement is verified at the pinned commit' :",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof uses none of the checker's words of proof or observation in the shell's wording or the run record's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F3b-kind-called-observed",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a wording that asserts observation of an authored statement: a kind label",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "  implementation: 'what the implementation holds',",
+      "new": "  implementation: 'what the implementation holds, observed',",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof uses none of the checker's words of proof or observation in the shell's wording or the run record's"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "022-F4-no-sentence-beside-first-mark",
+      "requirement": "PEX-REQ-022",
+      "falsifier": "a marked page without the sentence on what a mark shows",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "    if (path.endsWith('.html')) files[path] = besideFirstMark(files[path]!);",
+      "new": "    if (path.endsWith('.none')) files[path] = besideFirstMark(files[path]!);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-022.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "PEX-REQ-022: a failed reference is shown as failed, and a resolving one is never called proof states, beside the first mark of every page that carries one, what a resolving reference shows"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F1-kind-not-in-words",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a kind recoverable only by colour or position: no label in words",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "text: `<span ${SHELL_ATTRIBUTE}=\"kind\">[${escapeHtml(KIND_WORDS[kind])}] </span>` });",
+      "new": "text: '' });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown recovers each block's kind or framing mark from the page's structure, and each kind from the shell's words"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F2-unmarked-block-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "an unmarked block published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "      if (node.kind === 'text' && /[^\\t\\n\\f\\r ]/u.test(node.text)) unmarked.add(owner(parent));",
+      "new": "      if (node.kind === 'text' && /\\u0000/u.test(node.text)) unmarked.add(owner(parent));",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F3-unreferenced-kind-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "an unreferenced kind published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (REFERENCED_KINDS.includes(kind) && !own.some((element) => has(element, 'data-pex-ref'))) {",
+      "new": "    if (REFERENCED_KINDS.includes('none' as StatementKind) && !own.some((element) => has(element, 'data-pex-ref'))) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F4-one-sided-disagreement-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a one-sided disagreement passing",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    const other = byId.get(otherId);",
+      "new": "    const other = byId.get(otherId);\n    if (other === undefined) continue;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown records the block with neither mark, the unreferenced inference and the one-sided disagreement as failed checks, marked in place"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F5a-authored-page-without-authorship",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a page without the authorship statement: an authored page",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "Contents of this explanation</a></p>${context.authorship}` },",
+      "new": "Contents of this explanation</a></p>` },",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states on every page of the site that a model session composed it, with the recipe identity and the provider",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F5b-source-page-without-authorship",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a page without the authorship statement: the source page",
+      "file": "packages/polaris-explanation/src/shell-pages.ts",
+      "subjectSha256": "efeb00f6e5918d842b29af96684ab606872d475c6d9d14c4dcad684c277318d0",
+      "old": "    ...(candidate === undefined ? [] : [authorshipStatement(record.recipe.identity, candidate.provider)]),",
+      "new": "    ...([] as string[]),",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states on every page of the site that a model session composed it, with the recipe identity and the provider",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-F6-kind-labelled-observed",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "a kind labelled Observed",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "  work: 'what the work record shows',",
+      "new": "  work: 'what the work record shows, observed',",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown labels no kind observed, anywhere in the site",
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown recovers each block's kind or framing mark from the page's structure, and each kind from the shell's words"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "033-U1-unknown-without-reason-passes",
+      "requirement": "PEX-REQ-033",
+      "falsifier": "Unknown carries its reason: an Unknown with none passes",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (kind === 'unknown' && !own.some(",
+      "new": "    if (kind === 'none' as StatementKind && !own.some(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "the statement reader fails an Unknown with no reason, or with an empty one"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "ac5-U2-provider-unknown-named",
+      "requirement": "AC-5",
+      "falsifier": "a declaration that names no provider shows a provider anyway",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "8b82f6c125f049f1f310add98443952e11c1c08c18f3bda4525d51e75f7a173a",
+      "old": "    : declaration.providers[0]?.name ?? unknownBecause('the declaration names no provider');",
+      "new": "    : declaration.providers[0]?.name ?? 'fixture-provider';",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-033.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-033: kinds of statement stay distinguishable, and missing evidence renders Unknown states the provider as Unknown, with the reason, when the declaration names none"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "ac5-U3-recipe-unknown-hidden",
+      "requirement": "AC-5",
+      "falsifier": "an Unknown recipe identity rendered as if known",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "  const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\\'s identity' });",
+      "new": "  const recipe = named(isUnknown(recipeIdentity) || recipeIdentity === undefined ? 'unknown' : recipeIdentity);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "the authorship statement names an Unknown recipe or provider with its reason"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F1-mark-after-its-block",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification outside its statement's block: the shell's marks after the block",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "  return holder.close === null ? holder.open.end : holder.close.start;",
+      "new": "  return holder.close === null ? holder.open.end : holder.close.end;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (in the published file) holds each of the four qualifications inside the block of its statement or figure",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws each of the four qualifications inside its block, before any interaction",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws every mark the shell added with words in it, each block mark inside its block"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F2-mark-hidden",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification hidden until interaction: a failure mark not drawn",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "  `[${SHELL_ATTRIBUTE}=\"failed-check\"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,",
+      "new": "  `[${SHELL_ATTRIBUTE}=\"failed-check\"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; display: none; }`,",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws each of the four qualifications inside its block, before any interaction",
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction) draws every mark the shell added with words in it, each block mark inside its block"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "034-F3-outside-qualification-passes",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification outside its statement's block, published with no failed check",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+      "old": "    if (!inBlock) {",
+      "new": "    if (!inBlock && mark === 'never') {",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-034.test.ts",
+      "exitCode": 1,
+      "total": 5,
+      "failedTests": [
+        "PEX-REQ-034: a qualification sits with the statement it qualifies (in the published file) records a condition outside any block as a failed check, and marks it where it stands"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1a-ring-one-colour",
+      "requirement": "#1203 S1",
+      "falsifier": "the focus ring in the outline's colour alone, invisible on an author background of that colour",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": " outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }",
+      "new": " outline-offset: 2px; }",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser shows the focus ring in pixels, a band at least one pixel wide all round the link, on white and on the ring's own colour"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1b-band-not-shell-only",
+      "requirement": "#1203 S1",
+      "falsifier": "box-shadow off the shell-only list, so an author stylesheet naming it is not refused as the shell's",
+      "file": "packages/polaris-explanation/recipe/constructs.json",
+      "subjectSha256": "775745ad925507d0c27a1ef3a134b89929beea24e4c3af9fba755b3469c0d1eb",
+      "old": "\"outline-offset\": \"*\", \"box-shadow\": \"*\" }",
+      "new": "\"outline-offset\": \"*\" }",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "publication keeps every file it publishes on the recipe's list, the shell's included",
+        "stylesheets are judged by the same list refuses the shell's focus band"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3a-svg-value-rules-skipped",
+      "requirement": "#1203 S3",
+      "falsifier": "an SVG presentation attribute not judged by the value rules",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "  if (SVG_PRESENTATION.has(name) && !LOCAL_PAINT.test(value)) {",
+      "new": "  if (SVG_PRESENTATION.has('') && !LOCAL_PAINT.test(value)) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a fill with an alpha digit",
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a transparent fill",
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a transparent fill spelled with a reference",
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a zero drawing width",
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a zero font size"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3b-svg-judged-raw",
+      "requirement": "#1203 S3",
+      "falsifier": "an SVG presentation attribute judged as written, not decoded",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "svgValueRules(element, name, value)",
+      "new": "svgValueRules(element, name, attribute.value.trim())",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do admits a local paint written with a reference or in capitals, as a browser reads it",
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a transparent fill spelled with a reference"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3c-zero-scale",
+      "requirement": "#1203 S3",
+      "falsifier": "a zero scale admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "if (name === 'scale' && numbers.some",
+      "new": "if (name === 'scale-' && numbers.some",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a zero scale"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3d-flat-matrix",
+      "requirement": "#1203 S3",
+      "falsifier": "a matrix with no area admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 0",
+      "new": "numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 1e9",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a matrix with no area"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3e-right-skew",
+      "requirement": "#1203 S3",
+      "falsifier": "a right-angle skew admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "Math.abs(numbers[0]!) % 180 === 90",
+      "new": "Math.abs(numbers[0]!) % 180 === 91",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a skew of a right angle"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3f-zero-viewbox",
+      "requirement": "#1203 S3",
+      "falsifier": "a viewBox of no width admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "if (numbers.length === 4 && (numbers[2] === 0 || numbers[3] === 0))",
+      "new": "if (numbers.length === 5 && (numbers[2] === 0 || numbers[3] === 0))",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses a viewBox of no width, which disables rendering"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3g-no-fill-on-text",
+      "requirement": "#1203 S3",
+      "falsifier": "fill=\"none\" on <text> admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "(SVG_TEXT_ELEMENTS.has(element.name) || [...elementsOf",
+      "new": "(SVG_TEXT_ELEMENTS.has('') || [...elementsOf",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses no fill on text"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3h-no-fill-on-group",
+      "requirement": "#1203 S3",
+      "falsifier": "fill=\"none\" on a group holding text admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": " || [...elementsOf(element.children)].some((inner) => SVG_TEXT_ELEMENTS.has(inner.name))",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules judge an SVG attribute as the CSS a browser reads it as refuses no fill on a group that holds text"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3i-zero-line-height",
+      "requirement": "#1203 S3",
+      "falsifier": "a zero line height admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "'max-width', 'max-height', 'line-height']);",
+      "new": "'max-width', 'max-height']);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules close the residuals a stylesheet rule can name refuses a zero line height"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3j-zero-track",
+      "requirement": "#1203 S3",
+      "falsifier": "a zero grid track admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "if (zeros > minima) refused.push('a zero track');",
+      "new": "if (zeros > minima + 9) refused.push('a zero track');",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules close the residuals a stylesheet rule can name refuses repeated zero grid tracks",
+        "the value rules close the residuals a stylesheet rule can name refuses zero grid tracks"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3k-minmax-zero-refused",
+      "requirement": "#1203 S3",
+      "falsifier": "a zero minimum inside minmax() refused as a zero track",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "if (zeros > minima) refused.push('a zero track');",
+      "new": "if (zeros > 0) refused.push('a zero track');",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules close the residuals a stylesheet rule can name admits a zero minimum inside minmax(), which is not a zero track"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3l-currentcolor-background",
+      "requirement": "#1203 S3",
+      "falsifier": "background-color: currentcolor admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "declaration.identifiers.includes('currentcolor')",
+      "new": "declaration.identifiers.includes('currentcolour')",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the value rules close the residuals a stylesheet rule can name refuses a background in the text's own colour"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X4-heading-parent-only",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X4-heading-parent-only (#1203 review, adhoc set)",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))",
+      "new": "HEADINGS.has(child.name) && HEADINGS.has(element.name)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the cases the M1-C review found no fixture for refuses a heading inside a heading through an inline element between them (X4)"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X7-slash-not-split",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X7-slash-not-split (#1203 review, adhoc set)",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "call.arguments.split(/[\\s,/]+/u)",
+      "new": "call.arguments.split(/[\\s,]+/u)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the cases the M1-C review found no fixture for admits an opaque colour whose alpha follows a slash (X7)"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X8-calc-font-size",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X8-calc-font-size (#1203 review, adhoc set)",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height']);",
+      "new": "const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height', 'font-size']);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the cases the M1-C review found no fixture for refuses calc() in a font size (X8)"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X12-runon-js-whitespace",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X12-runon-js-whitespace (#1203 review, adhoc set)",
+      "file": "packages/polaris-explanation/src/markup.ts",
+      "subjectSha256": "5c40e082d2e9b02235cdebde4746321d0514f50df483438aff1bc52324f3c794",
+      "old": "if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {",
+      "new": "if (after !== undefined && !/\\s/u.test(after) && after !== '/' && after !== '>') {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the cases the M1-C review found no fixture for refuses a tag name run on by a vertical tab or a no-break space, which HTML does not end a name at (X12)"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X10-label-any-order",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X10-label-any-order (#1203 review, adhoc set)",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "5d50ad623b16e44de0ff00bb526391734dc28e520e9a4ad7302f8df9786e104a",
+      "old": "for (let at = 0; at + wanted.length <= words.length; at += 1) {\n    if (wanted.every((word, k) => words[at + k] === word)) return true;\n  }\n  return false;",
+      "new": "return wanted.every((word) => words.includes(word));",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content does not take a label's words, scattered or out of order, for the label",
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-X13-max-width-zero-allowed",
+      "requirement": "#1203 N1",
+      "falsifier": "reviewer mutant X13-max-width-zero-allowed, on the SIZES line as it stands after S3",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);",
+      "new": "const SIZES = new Set(['font-size', 'width', 'height', 'line-height']);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "the cases the M1-C review found no fixture for refuses a zero maximum width (X13)"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N2-named-reference-case-folded",
+      "requirement": "#1203 N2",
+      "falsifier": "a named reference looked up case-blind, so &Colon; reads as a colon",
+      "file": "packages/polaris-explanation/src/markup.ts",
+      "subjectSha256": "5c40e082d2e9b02235cdebde4746321d0514f50df483438aff1bc52324f3c794",
+      "old": "Object.hasOwn(NAMED, match[3]) ? NAMED[match[3]] : undefined",
+      "new": "NAMED[match[3].toLowerCase()]",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "character references decode as a browser decodes them decodes a named reference only in the case HTML's table holds it",
+        "character references decode as a browser decodes them refuses an address whose colon is written &Colon;, which a browser does not read as a colon"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3a-url-window",
+      "requirement": "#1203 N3",
+      "falsifier": "url( read through a 64-character window, so a quoted address after spaces is classed by its quote",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "a4f19535f9ad462a1718e84a7fe41ba162ce3162c5e41e3684f02f445f736506",
+      "old": "    URL_OPEN.lastIndex = i;\n    const url = URL_OPEN.exec(source);",
+      "new": "    const url = /^url\\(\\s*/iu.exec(source.slice(i, i + 64));",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do reads xurl() as a function of its own, which loads nothing"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3b-comment-before-address",
+      "requirement": "#1203 N3",
+      "falsifier": "a stylesheet address classed by its raw text, a leading comment and quote included",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "classOfAddress(address.replace(/^(?:\\s|\\/\\*[\\s\\S]*?\\*\\/)*[\"']?/u, '').trim())",
+      "new": "classOfAddress(address.trim())",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do classes a quoted address after spaces or a comment by the address it names"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3c-xurl-read-as-url",
+      "requirement": "#1203 N3",
+      "falsifier": "xurl( read as url(, so its argument is reported as a load",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "a4f19535f9ad462a1718e84a7fe41ba162ce3162c5e41e3684f02f445f736506",
+      "old": "const URL_OPEN = /(?<![A-Za-z0-9_-])url\\(\\s*/iuy;",
+      "new": "const URL_OPEN = /url\\(\\s*/iuy;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do reads xurl() as a function of its own, which loads nothing"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3d-exponent-split",
+      "requirement": "#1203 N3",
+      "falsifier": "a number's exponent read as a second, negative number",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "a4f19535f9ad462a1718e84a7fe41ba162ce3162c5e41e3684f02f445f736506",
+      "old": "(?:[eE][+-]?[0-9]+)?(?:%|[A-Za-z]+)?/u",
+      "new": "(?:%|[A-Za-z]+)?/u",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do reads a number with an exponent as one number, so 1E-2px is not negative and -1E-2px is"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3e-local-paint-raw",
+      "requirement": "#1203 N3",
+      "falsifier": "an SVG local paint judged as written, so url(&#35;a) is refused",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "      read = value;\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do admits a local paint written with a reference or in capitals, as a browser reads it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3f-local-paint-case",
+      "requirement": "#1203 N3",
+      "falsifier": "URL(#a) not read as a local paint",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "const LOCAL_PAINT = /^url\\(#[A-Za-z][A-Za-z0-9_.-]*\\)$/iu;",
+      "new": "const LOCAL_PAINT = /^url\\(#[A-Za-z][A-Za-z0-9_.-]*\\)$/u;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do admits a local paint written with a reference or in capitals, as a browser reads it"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3g-dl-div-refused",
+      "requirement": "#1203 N3",
+      "falsifier": "a <dt> grouped in a <div> child of <dl> refused",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "!parents.has(element.name) && !grouped)",
+      "new": "!parents.has(element.name))",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do admits terms and descriptions grouped in a <div> of a <dl>, and no deeper"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3h-dl-div-any-depth",
+      "requirement": "#1203 N3",
+      "falsifier": "a <dt> in a <div> admitted whatever the <div>'s parent",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ee0d4c0e34eb424db5416ce1484ac3ec0a1828d26fc7cd974df88d6afff5d382",
+      "old": "element.name === 'div' && ancestors[ancestors.length - 1] === 'dl'",
+      "new": "element.name === 'div' && ancestors.includes('dl')",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 112,
+      "failedTests": [
+        "refusal classes and details name what a browser would do admits terms and descriptions grouped in a <div> of a <dl>, and no deeper"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N4-oracle-ignores-nesting",
+      "requirement": "#1203 N4",
+      "falsifier": "the CSSOM oracle reads a rule holding nested rules as a flat rule",
+      "file": "apps/syzygy/src/explain/pex-req-010.test.ts",
+      "subjectSha256": "19a249d310c0b98cf2edd2a71bf4dbbc83319c2734a8b631fd3753a3ac7b2f2f",
+      "old": ": rule.cssRules.length > 0",
+      "new": ": rule.cssRules.length > 99",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 13,
+      "failedTests": [
+        "PEX-REQ-010: what a browser does with the published site flags, in the browser's parse, a rule holding nested rules, whose nested declarations its own style does not show"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-K1-new-core-module-imports-fs",
+      "requirement": "AC-9",
+      "falsifier": "a new core module imports a file-system module",
+      "file": "packages/polaris-explanation/src/evidence.ts",
+      "subjectSha256": "1c900921b43c4c1ad97d6c69d532c803dee306ee3b209b180a1b44511779205c",
+      "old": "import { decodeUtf8 } from '@syzygy/support';",
+      "new": "import { decodeUtf8 } from '@syzygy/support';\nimport 'node:fs';",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone names no module but @syzygy/support and its own siblings, and loads none dynamically"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-K2-new-core-module-reads-process",
+      "requirement": "AC-9",
+      "falsifier": "a new core module reads a global outside the allow-list",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "65dcc824f2c21f8a173b3ba82714b0dce4efc3ffcb736f22086f8c36f3178b56",
+      "old": "const EXTERNAL = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\\/\\/)/u;",
+      "new": "const EXTERNAL = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\\/\\/)/u;\nexport const CWD = process.cwd();",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone names no global outside its allowlist: no clock, process, network, loader, timer or global object"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 64,
+  "survived": 0,
+  "of": 64
+}

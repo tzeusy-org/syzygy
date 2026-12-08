@@ -69,10 +69,12 @@ const COVERAGE_HTML = page('Every HTML construct', [
   '<article><section data-pex-opening=""><h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6></section>',
   '<section data-pex-journey=""><p lang="en">Text with <em>em</em>, <strong>strong</strong>, <b>b</b>, <i>i</i>, <small>small</small>, <sub>sub</sub>, <sup>sup</sup>, <mark>mark</mark>, <code>code</code>, <kbd>kbd</kbd>, <samp>samp</samp>, <var>var</var>, <abbr title="abbreviation">abbr</abbr>, <dfn>dfn</dfn>, <cite>cite</cite>, <q>q</q> and <span data-pex-ref="README.md#L1">span</span>.<br>After a break.</p></section>',
   '<hr>',
+  // The kind, quotation, qualification and disagreement marks (syzygy-x0j4.4.4), so the coverage holds every listed attribute.
+  '<section><p id="said" data-pex-kind="declares" data-pex-disagrees="done">It says <q data-pex-ref="README.md#L1" data-pex-quote="">fixture subject, first commit</q> <em data-pex-condition="">at the first commit</em>.</p><p id="done" data-pex-kind="implementation" data-pex-ref="src/main.py#L1" data-pex-disagrees="said">It prints.</p><p data-pex-framing="">Framing.</p><p data-pex-kind="unknown">Unknown. <span data-pex-reason="">No source says.</span></p></section>',
   '<pre>pre</pre><blockquote><p>quote</p></blockquote>',
   '<ul><li>u</li></ul><ol start="3"><li>o</li></ol><dl><dt>term</dt><dd>definition</dd></dl>',
   '<div><table><caption>Table</caption><thead><tr><th scope="col" colspan="1" rowspan="1">H</th></tr></thead><tbody><tr><td colspan="1" rowspan="1">D</td></tr></tbody><tfoot><tr><td>F</td></tr></tfoot></table></div>',
-  '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Label</text></svg><figcaption>Caption</figcaption><div data-pex-text-equivalent=""><p>Label.</p></div></figure>',
+  '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Label</text></svg><figcaption>Caption</figcaption><div data-pex-text-equivalent=""><p>Label.</p></div><p data-pex-gap="">The drawing shows one label only.</p></figure>',
   '</article>',
   '<aside><p>Aside.</p></aside>',
   '</main>',
@@ -106,7 +108,7 @@ const COVERAGE_CSS = [
   'main { margin: 0; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; }',
   'table { border: 1px solid hsl(0, 0%, 50%); border-top: 1px solid #999; border-right: 1px solid #999; border-bottom: 1px solid #999; border-left: 1px solid #999; border-color: hsla(0, 0%, 50%, 1); border-style: solid; border-width: 1px; border-radius: 2px; border-collapse: collapse; border-spacing: 0; caption-side: top; }',
   'figure { width: calc(100% - 2rem); min-width: 10rem; max-width: 40rem; height: auto; box-sizing: border-box; display: block; }',
-  'nav { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 1rem; }',
+  'nav { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: safe center; gap: 1rem; }',
   'dl { display: grid; grid-template-columns: repeat(2, minmax(5rem, 1fr)); }',
   'ul { list-style-type: disc; list-style-position: outside; }',
   'li:first-child, li:last-child, tr:nth-child(2n+1), section:target { color: #000; }',
@@ -299,44 +301,62 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
     expect(off).toEqual([]);
   });
 
+  type ParsedSheet = { longhands: string[]; rules: ({ selector: string; declarations: [string, string][] } | { other: string })[] };
+
+  /** Hands a stylesheet's bytes to the browser's own parser in a <style> element of a blank page and reads back the rules it
+   * built. A style rule that holds rules of its own (CSS nesting) is read back as other, with its selector, since its nested
+   * rules' declarations are not in its own style (#1203 review N4). */
+  const browserParse = (text: string): Promise<ParsedSheet> => withTab(async (tab) => {
+    const listed = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
+    await tab.navigate('about:blank');
+    return tab.evaluate<ParsedSheet>(`(() => {
+      const probe = document.createElement('div').style;
+      const longhands = ${JSON.stringify(listed)}.flatMap((property) => { probe.cssText = ''; probe.setProperty(property, 'initial'); return [...probe]; });
+      const style = document.createElement('style');
+      style.textContent = ${JSON.stringify(text)};
+      document.head.appendChild(style);
+      const rules = [...style.sheet.cssRules].map((rule) => !(rule instanceof CSSStyleRule)
+        ? { other: rule.cssText }
+        : rule.cssRules.length > 0
+          ? { other: 'a rule holding nested rules: ' + rule.selectorText }
+          : { selector: rule.selectorText, declarations: [...rule.style].map((property) => [property, rule.style.getPropertyValue(property)]) });
+      return { longhands, rules };
+    })()`);
+  });
+
+  /** What of `parsed` is off the recipe's list, each entry prefixed with the stylesheet's name. */
+  const offList = (name: string, parsed: ParsedSheet): string[] => {
+    const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
+    const off: string[] = [];
+    if (parsed.rules.length === 0) off.push(`${name}: no rule the browser read`);
+    for (const rule of parsed.rules) {
+      if ('other' in rule) {
+        off.push(`${name}: ${rule.other}`);
+        continue;
+      }
+      for (const pseudoClass of rule.selector.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
+      if (rule.selector.includes('::')) off.push(`${name}: a pseudo-element`);
+      for (const [property, value] of rule.declarations) {
+        if (!parsed.longhands.includes(property)) off.push(`${name}: ${property}`);
+        for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
+      }
+    }
+    return off;
+  };
+
   it('finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe\'s list', async () => {
     // Chrome refuses a file page the rules of a linked file stylesheet, so each published stylesheet's bytes are handed to the
     // browser's own parser in a <style> element of a blank page, and the rules it builds are read back.
-    const listed = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
-    const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
     const sheets = filesUnder(run.site).filter((file) => file.endsWith('.css'));
     expect(sheets).toEqual(['pages/coverage.css', 'shell.css']);
     const off: string[] = [];
-    for (const name of sheets) {
-      const parsed = await withTab(async (tab) => {
-        await tab.navigate('about:blank');
-        return tab.evaluate<{ longhands: string[]; rules: ({ selector: string; declarations: [string, string][] } | { other: string })[] }>(`(() => {
-          const probe = document.createElement('div').style;
-          const longhands = ${JSON.stringify(listed)}.flatMap((property) => { probe.cssText = ''; probe.setProperty(property, 'initial'); return [...probe]; });
-          const style = document.createElement('style');
-          style.textContent = ${JSON.stringify(readText(join(run.site, name)))};
-          document.head.appendChild(style);
-          const rules = [...style.sheet.cssRules].map((rule) => rule instanceof CSSStyleRule
-            ? { selector: rule.selectorText, declarations: [...rule.style].map((property) => [property, rule.style.getPropertyValue(property)]) }
-            : { other: rule.cssText });
-          return { longhands, rules };
-        })()`);
-      });
-      if (parsed.rules.length === 0) off.push(`${name}: no rule the browser read`);
-      for (const rule of parsed.rules) {
-        if ('other' in rule) {
-          off.push(`${name}: ${rule.other}`);
-          continue;
-        }
-        for (const pseudoClass of rule.selector.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
-        if (rule.selector.includes('::')) off.push(`${name}: a pseudo-element`);
-        for (const [property, value] of rule.declarations) {
-          if (!parsed.longhands.includes(property)) off.push(`${name}: ${property}`);
-          for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
-        }
-      }
-    }
+    for (const name of sheets) off.push(...offList(name, await browserParse(readText(join(run.site, name)))));
     expect(off).toEqual([]);
+  });
+
+  it('flags, in the browser\'s parse, a rule holding nested rules, whose nested declarations its own style does not show', async () => {
+    expect(offList('nested.css', await browserParse('p { color: #333333; em { position: absolute; } }'))).toEqual(['nested.css: a rule holding nested rules: p']);
+    expect(offList('flat.css', await browserParse('p { color: #333333; }'))).toEqual([]);
   });
 
   it('opens each adversarial and remote-loading fixture, as authored, and sees it load from outside: the refusals were live', async () => {

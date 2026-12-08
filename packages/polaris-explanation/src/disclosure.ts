@@ -52,7 +52,13 @@ export function disclosureRoute(disclosure: Disclosure, toSite = ''): string {
 }
 
 /** The disclosure page: the statement, and every provider the run declared (PEX-REQ-003 asks the site to name each). */
-export function renderDisclosurePage(disclosure: Disclosure, declaration: Declaration | Unknown, policyIdentity: string | Unknown): string {
+export function renderDisclosurePage(
+  disclosure: Disclosure,
+  declaration: Declaration | Unknown,
+  policyIdentity: string | Unknown,
+  /** The authorship statement, when the run published a candidate: this page is then one of its site's pages (PEX-REQ-033). */
+  authorship?: string,
+): string {
   const providers = isUnknown(declaration)
     ? `<p data-pex="providers"><span data-pex-unknown="">Unknown: ${escapeHtml(declaration.unknown)}</span></p>`
     : declaration.providers.length === 0
@@ -72,6 +78,7 @@ export function renderDisclosurePage(disclosure: Disclosure, declaration: Declar
     '</head>',
     '<body>',
     disclosureRoute(disclosure),
+    ...(authorship === undefined ? [] : [authorship]),
     '<main>',
     '<h1>About this run: providers and disclosure</h1>',
     `<p data-pex="disclosure">${escapeHtml(disclosure.statement)}</p>`,

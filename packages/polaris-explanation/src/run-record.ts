@@ -52,6 +52,8 @@ export interface CandidateRecord {
   readonly identity: string;
   /** Where the published result came from: a stand-in's recorded result, or an author session's kept result. */
   readonly origin: CandidateOrigin;
+  /** The provider the authorship statement names (PEX-REQ-033), or Unknown with the reason. */
+  readonly provider: string | Unknown;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
   readonly evidenceReferences: readonly EvidenceReference[];

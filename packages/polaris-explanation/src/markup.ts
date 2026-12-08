@@ -267,7 +267,8 @@ export function decodeReferences(text: string): string | undefined {
     }
     if (!match[0].endsWith(';')) return undefined;
     if (match[3] !== undefined) {
-      const named = NAMED[match[3].toLowerCase()];
+      // Named references are case-sensitive, as HTML's table is: `&Colon;` is U+2237, not `&colon;`.
+      const named = Object.hasOwn(NAMED, match[3]) ? NAMED[match[3]] : undefined;
       if (named === undefined) return undefined;
       out += named;
     } else {
@@ -278,6 +279,14 @@ export function decodeReferences(text: string): string | undefined {
     i = amp + match[0].length;
   }
   return out;
+}
+
+/** An address as a browser reads it: references decoded, tabs and line breaks removed, controls and spaces trimmed; undefined
+ * when it holds a reference this reader does not decode. Admission and the link check read an address the same way. */
+export function readAddress(raw: string): string | undefined {
+  const decoded = decodeReferences(raw);
+  if (decoded === undefined) return undefined;
+  return decoded.replace(/[\t\n\r]/gu, '').replace(/^[\u0000- ]+|[\u0000- ]+$/gu, '');
 }
 
 /** Every element of `nodes`, depth first, in document order. */

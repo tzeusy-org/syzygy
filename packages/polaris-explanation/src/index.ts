@@ -26,6 +26,16 @@ export {
 export type {
   AuthoredFile, CheckName, CheckResult, EvidenceReference, Publication, PublicationInput, RefusedFile, RouteStop, TrustFailure,
 } from './publication.js';
+// Evidence references, links and kinds of statement (syzygy-x0j4.4.4).
+export { ELISION, parseReference, quotationMatches, resolveReference } from './evidence.js';
+export type { AdmittedSource, ParsedReference, ReferenceOutcome } from './evidence.js';
+export { checkLinks, resolveSitePath } from './links.js';
+export type { LinkResult } from './links.js';
+export { KIND_WORDS, QUALIFICATIONS, REFERENCED_KINDS, readStatements } from './statements.js';
+export type { Disagreement, MarkedBlock, StatementFinding, Statements } from './statements.js';
+export { REFERENCE_FAILURES, STATEMENT_KINDS } from './vocabulary.js';
+export type { ReferenceFailure, StatementKind } from './vocabulary.js';
+export { WHAT_A_CHECK_SHOWS, authorshipStatement } from './publication.js';
 export { classifyPath } from './classification.js';
 export type { ClassificationRules } from './classification.js';
 export { WITHHELD_MARKER, screenGenerated, screenGeneratedBytes, sourceScreen } from './screening.js';

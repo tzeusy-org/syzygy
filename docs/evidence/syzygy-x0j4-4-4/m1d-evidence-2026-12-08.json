@@ -1,0 +1,1025 @@
+{
+  "title": "polaris-explanation 0.2.0, milestone 1, package M1-D (syzygy-x0j4.4.4): what was observed, and what was not checked",
+  "bead": "syzygy-x0j4.4.4",
+  "tasks": [
+    "1.10",
+    "1.11",
+    "1.12",
+    "1.13"
+  ],
+  "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
+  "commit": "ccb84da5df58f46dbd44e475d704ff416e1635e1",
+  "subject": [
+    "packages/polaris-explanation/recipe/constructs.json",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "packages/polaris-explanation/src/evidence.ts",
+    "packages/polaris-explanation/src/links.ts",
+    "packages/polaris-explanation/src/statements.ts",
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/vocabulary.ts",
+    "packages/polaris-explanation/src/run-record.ts",
+    "packages/polaris-explanation/src/shell-pages.ts",
+    "packages/polaris-explanation/src/index.ts",
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/publish-step.ts",
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/css.ts",
+    "packages/polaris-explanation/src/markup.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/recipe/constructs.json": "c4bf18f2d5e55eff05d193dee1be3ac97cb063807912176138e19c3c425cea24",
+    "packages/polaris-explanation/recipe/conventions.md": "8b6c4449bf3e644ca86016e2b0b344bcf3dbb3093fce216d835e99097d2db1f6",
+    "packages/polaris-explanation/src/evidence.ts": "61b0673d49c6cccaf3facab4f1105bcc7af07d2b243703d929da3990940014db",
+    "packages/polaris-explanation/src/links.ts": "4ff3d6d0e53371991533dc10e3c4d01c388d87c0dc737cdef98b182ab00bb574",
+    "packages/polaris-explanation/src/statements.ts": "9242324db7a367762a045e6e0cda48068ad1540eee69f061488e0b472f7ac67c",
+    "packages/polaris-explanation/src/publication.ts": "122643dbd7380fdcea688e4770d860744f0eb5f5739a6f6d8906ccdfe0119bf9",
+    "packages/polaris-explanation/src/vocabulary.ts": "021db7a17c437fe8e06a44ca30c83f0d0ce5df1607abdc49a8831a761eb01a76",
+    "packages/polaris-explanation/src/run-record.ts": "a6c8762bdc7aa9db1b19d2420846d28e9c57cd30949d62fc63b055d5d17514ef",
+    "packages/polaris-explanation/src/shell-pages.ts": "309929f53af0b32347081fb4ff15aaed4eca7d0367fc63f772a16454a5a196a7",
+    "packages/polaris-explanation/src/index.ts": "92b52b63986d48e0c2cc367532bdc2def1fda5b1d6cc5ead027aa72aa3584570",
+    "apps/syzygy/src/explain/command.ts": "0a21c24a68da624e620d623ddf2c49530fc8077022b24cba7ff690e7c2866844",
+    "apps/syzygy/src/explain/publish-step.ts": "ea956021acadcb4206aac36b193cd5d538df24a9c3414d13916205333fd6cbbc",
+    "packages/polaris-explanation/src/admission.ts": "f2e37a96a6651d029f6d7705fe474b078978672b347839eecd68376c46641bb5",
+    "packages/polaris-explanation/src/css.ts": "f266c9e8adb00b8783ef1883e8cb287e89f9796556630caf358288da88cfc479",
+    "packages/polaris-explanation/src/markup.ts": "fb751a636312afaf9fec54a2527d81684c746746816853dbac17e9788abd75d9"
+  },
+  "testFilesSha256": {
+    "apps/syzygy/src/explain/pex-req-020.test.ts": "ac022d8f49462ca0b0c8d718da6a37d47acd8ce052bb3d17489e80f918156732",
+    "apps/syzygy/src/explain/pex-req-021.test.ts": "deae055755aa975a16c8ec55d05b329c7cf947ec0417918c462bb611a23f269e",
+    "apps/syzygy/src/explain/pex-req-022.test.ts": "4db7a2d86817a2f9110b0bc3018de186bc7ec8ac22e6a8772c82f749e86206ac",
+    "apps/syzygy/src/explain/pex-req-033.test.ts": "2ddde76484dabe8309345f4518cbc9d33243ce83d3fd0788f6b3c8087564a9be",
+    "apps/syzygy/src/explain/pex-req-034.test.ts": "419703f5daf4ef44a971ee69930721177a6d9127469c313f8ef8f541555b4344",
+    "apps/syzygy/src/explain/evidence-fixtures.testkit.ts": "33bb74144424242a341d80f0c25684b205ea03eb4c7a384fa8dc4f6f4e55a077",
+    "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "faa3a276437de728e7ac50e3a909806cab9790399aa32eec8cf2e8aab4ac31d0",
+    "apps/syzygy/src/explain/fixtures.testkit.ts": "bf98e9e4b3dafe9b894119467518d648f03d5fdc4fb39a371358a57537a586eb",
+    "packages/polaris-explanation/src/statements.test.ts": "abd2e3333763121bbc8f290deb7c84bff32d36321a59cffc696501f649f2927f",
+    "packages/polaris-explanation/src/evidence.test.ts": "c3520c9f99e365f37beaf53ca682ffbaa3077fd1b6ffd291fb8489b13670113d",
+    "packages/polaris-explanation/src/publication.test.ts": "4d5ecbb8b84d2976b1505c508f25febee628aabe93aeb5a00abfcc93f57b16a8",
+    "apps/syzygy/src/explain/pex-req-010.test.ts": "e021caac99267aae459715a632fd99cda5c67f0aa92370c8c6bdc4c8cd9d4b5c",
+    "apps/syzygy/src/explain/pex-req-012.test.ts": "a5fca92bb596850467d88f71aeded28ad154f1929a737c5da3b661545568150d",
+    "apps/syzygy/src/explain/pex-req-013.test.ts": "8b2d7e717230ce029d765977384fef8eddfc79b1543604f3ecefcee121189b3f",
+    "apps/syzygy/src/explain/site-browser.testkit.ts": "9ee63569d879e4df5a562964f9583d640d0949d682e0dd1934109e2b961051a2"
+  },
+  "browser": {
+    "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "build": "Google Chrome for Testing 159.0.8154.6"
+  },
+  "mutationRecord": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+  "earlierMutationRecords": [
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json",
+      "commit": "b1153ce7d56a5b141c4be83efbb04f5f75ebaada",
+      "note": "the 34 M1-D mutants before the #1203 residuals landed, all killed; every one is re-run in the current record"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+      "commit": "894a5903fd938ffe23d2f8f3fed6e8f68e2c9072",
+      "note": "the 64 mutants with the #1203 residuals, all killed, the head the #1205 review read; every one is re-run in the current record, three with fragments moved to their lines after the corrections (020-F1e, ac5-U2, 034-F2)"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+      "commit": "cfee6b2d201dd4681abcfdc8800e602330604a69",
+      "note": "the 84 mutants with the #1205 corrections, all killed, before main (M1-B) was merged in; every one is re-run in the current record, 020-F1f with its fragment following the renamed admittedBytes map"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+      "commit": "afa4f25b3758996c40c76756ae6c3a342216dd24",
+      "note": "the 84 mutants at the merge with M1-B, all killed, the head the #1205 recheck read; every one is re-run in the current record, S1a, S1b and N1a with fragments following their changed lines"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+      "commit": "48c0d815b0ce01b2f017b534f715a5a57ac83fe3",
+      "note": "the 94 mutants with the #1205 recheck, all killed, the head the second recheck read; every one is re-run in the current record"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+      "commit": "2493328d8f467524c99ff8d0d8c6c94a62d80317",
+      "note": "the 103 mutants with the #1205 second recheck, all killed, before main (M1-E) was merged in; every one is re-run in the current record, ac5-U2 following the provider line"
+    }
+  ],
+  "requirements": {
+    "PEX-REQ-020": {
+      "scope": "whole requirement, on a stand-in candidate over a fixture subject whose later commit rewrites every cited file",
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts",
+      "tier": "integration",
+      "scenarios": [
+        "A reference to a path that is not admitted fails",
+        "A quotation that differs by a word fails"
+      ],
+      "notExercised": [],
+      "falsifiers": [
+        {
+          "falsifier": "a recorded result that differs from the checker's: an excluded path's reason",
+          "mutant": "020-F1a-excluded-read-as-absent",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a recorded result that differs from the checker's: lines past the end resolve",
+          "mutant": "020-F1b-range-unchecked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a recorded result that differs from the checker's: a quotation differing only in wrapping fails",
+          "mutant": "020-F1c-whitespace-not-folded",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a recorded result that differs from the checker's: a quotation differing by a word resolves",
+          "mutant": "020-F1d-quotation-unchecked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a recorded result that differs from the checker's: an elided quotation's last part need not end the lines",
+          "mutant": "020-F1e-elision-tail-anywhere",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/evidence.test.ts"
+        },
+        {
+          "falsifier": "a reference to an unadmitted path resolves: the composition root hands the core every file at the pin",
+          "mutant": "020-F1f-unadmitted-bytes-read",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a failing reference with no reason",
+          "mutant": "020-F2-failure-without-reason",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a route showing text other than the source's at that range: the lines after",
+          "mutant": "020-F3a-route-other-lines",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        },
+        {
+          "falsifier": "a route showing text other than the source's at that range: rewritten",
+          "mutant": "020-F3b-route-text-rewritten",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts"
+        }
+      ]
+    },
+    "PEX-REQ-021": {
+      "scope": "whole requirement; the external link names a loopback server the checker runs, and the run makes no request to it",
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts",
+      "tier": "integration",
+      "scenarios": [
+        "A link to a missing fragment is reported in place"
+      ],
+      "notExercised": [],
+      "falsifiers": [
+        {
+          "falsifier": "an unresolved internal link not recorded: a missing fragment",
+          "mutant": "021-F1a-missing-fragment-resolves",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        },
+        {
+          "falsifier": "an unresolved internal link not recorded: a missing page",
+          "mutant": "021-F1b-missing-page-resolves",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        },
+        {
+          "falsifier": "a link removed with no mark: the failure recorded but nothing marked where the link stands",
+          "mutant": "021-F2-unresolved-link-unmarked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        },
+        {
+          "falsifier": "an unmarked external link",
+          "mutant": "021-F3-external-unmarked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        },
+        {
+          "falsifier": "a request to the external address at the network boundary",
+          "mutant": "021-F4-external-fetched",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        }
+      ]
+    },
+    "PEX-REQ-022": {
+      "scope": "whole requirement, over the fixture of PEX-REQ-020 and a second candidate whose references all resolve",
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts",
+      "tier": "integration",
+      "scenarios": [
+        "A failed reference is marked at its claim",
+        "A passing check claims only what it checked"
+      ],
+      "notExercised": [],
+      "falsifiers": [
+        {
+          "falsifier": "a failed reference with no mark",
+          "mutant": "022-F1-failed-reference-unmarked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        },
+        {
+          "falsifier": "a block removed after failing",
+          "mutant": "022-F2-failing-block-dropped",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        },
+        {
+          "falsifier": "a wording that asserts truth: a resolving reference's check result",
+          "mutant": "022-F3a-check-called-verification",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        },
+        {
+          "falsifier": "a wording that asserts observation of an authored statement: a kind label",
+          "mutant": "022-F3b-kind-called-observed",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        },
+        {
+          "falsifier": "a marked page without the sentence on what a mark shows",
+          "mutant": "022-F4-no-sentence-beside-first-mark",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        }
+      ]
+    },
+    "PEX-REQ-033": {
+      "scope": "whole requirement on stand-in candidates; the provider named is the declaration's first (a stand-in has no send record), and Unknown with the reason when the declaration names none",
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts",
+      "tier": "integration",
+      "scenarios": [
+        "A statement that rests on nothing is not passed off as inference",
+        "A marked disagreement is shown at both sides"
+      ],
+      "notExercised": [
+        "That a work block cites a work record: the check requires every reference to resolve in the admitted set, so history outside it is never read, but which admitted files are work records is not decided by any check."
+      ],
+      "falsifiers": [
+        {
+          "falsifier": "a kind recoverable only by colour or position: no label in words",
+          "mutant": "033-F1-kind-not-in-words",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "an unmarked block published with no failed check",
+          "mutant": "033-F2-unmarked-block-passes",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "an unreferenced kind published with no failed check",
+          "mutant": "033-F3-unreferenced-kind-passes",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "a one-sided disagreement passing",
+          "mutant": "033-F4-one-sided-disagreement-passes",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "a page without the authorship statement: an authored page",
+          "mutant": "033-F5a-authored-page-without-authorship",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "a page without the authorship statement: the source page",
+          "mutant": "033-F5b-source-page-without-authorship",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "a kind labelled Observed",
+          "mutant": "033-F6-kind-labelled-observed",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        },
+        {
+          "falsifier": "Unknown carries its reason: an Unknown with none passes",
+          "mutant": "033-U1-unknown-without-reason-passes",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/statements.test.ts"
+        },
+        {
+          "falsifier": "an author session's result names no provider, though its attempt's send record names one",
+          "mutant": "M1E-session-provider-unknown",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/session-runner.test.ts"
+        }
+      ]
+    },
+    "PEX-REQ-034": {
+      "scope": "whole requirement; the coach's reports of a misplaced qualification are milestone 2's",
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts",
+      "tier": "e2e",
+      "scenarios": [
+        "A condition is read with its statement"
+      ],
+      "notExercised": [],
+      "falsifiers": [
+        {
+          "falsifier": "a qualification outside its statement's block: the shell's marks after the block",
+          "mutant": "034-F1-mark-after-its-block",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "falsifier": "a qualification hidden until interaction: a failure mark not drawn",
+          "mutant": "034-F2-mark-hidden",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "falsifier": "a qualification outside its statement's block, published with no failed check",
+          "mutant": "034-F3-outside-qualification-passes",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        }
+      ]
+    }
+  },
+  "readCensus": {
+    "commands": [
+      "SYZYGY_READ_CENSUS=<dir> npm test; node scripts/check_read_census.mjs <dir> --require-canaries",
+      "SYZYGY_READ_CENSUS=<dir> npm run test:integration; node scripts/check_read_census.mjs <dir>",
+      "SYZYGY_READ_CENSUS=<dir> npm run test:e2e; node scripts/check_read_census.mjs <dir>"
+    ],
+    "commit": "ccb84da5df58f46dbd44e475d704ff416e1635e1",
+    "unit": "read-census files=137 paths=383 pairs=1387 full-run-paths=14 misses=0",
+    "integration": "read-census files=71 paths=7538 pairs=8452 full-run-paths=31 misses=0",
+    "e2e": "read-census files=13 paths=224 pairs=228 full-run-paths=22 misses=0",
+    "tree": "380c3ab220107edaba8201f318219b09b56d1069",
+    "note": "run at ccb84da5d, the commit this record describes (main with M1-E merged in at f519b38b0). npm run check (2895 unit tests) and npm run check:all exited 0 at the same commit (battery: 89 ok, 0 failed, 89 commands; integration 1026 tests; e2e 5 + 158 passed, 1 skipped, system 50 passed, 1 skipped; the explain browser rows ran: pex-req-010 13 tests, 013 7, 034 9, on Chrome/159.0.8154.6)."
+  },
+  "reviewResiduals": {
+    "S1": {
+      "commit": "3c7cf68246345bc5edb14fba7f5b37bfa89a0560",
+      "what": "the focus ring is an outline outside a white box-shadow band; box-shadow is shell-only; PEX-REQ-013 gains a pixel oracle (focusRingPixels)",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-013.test.ts: shows the focus ring in pixels, a band at least one pixel wide all round the link, on white and on the ring's own colour",
+        "packages/polaris-explanation/src/publication.test.ts: refuses the shell's focus band"
+      ],
+      "mutants": [
+        {
+          "mutant": "S1a-ring-one-colour",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-013.test.ts"
+        },
+        {
+          "mutant": "S1b-band-not-shell-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "S2": {
+      "commit": "bf8cad76177a2ec05d101515c07b55ff77fa257a",
+      "what": "the valueRules docstring says the rules narrow and are not proof; M1-C notChecked[1] keeps its sentence with a dated later-edit note",
+      "fixtures": [],
+      "mutants": [],
+      "noMutant": "a wording change, with no behaviour to falsify (notChecked)"
+    },
+    "S3": {
+      "commit": "0c875d800c66c4161bc16a9045c045ba8d070fb4",
+      "what": "SVG presentation attributes judged decoded by the value rules, plus flattening transforms, a zero viewBox and fill none on text; zero line height, zero grid tracks and a currentcolor background refused; the rest named",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: the value rules judge an SVG attribute as the CSS a browser reads it as",
+        "packages/polaris-explanation/src/publication.test.ts: the value rules close the residuals a stylesheet rule can name"
+      ],
+      "mutants": [
+        {
+          "mutant": "S3a-svg-value-rules-skipped",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3b-svg-judged-raw",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3c-zero-scale",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3d-flat-matrix",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3e-right-skew",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3f-zero-viewbox",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3g-no-fill-on-text",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3h-no-fill-on-group",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3i-zero-line-height",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3j-zero-track",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3k-minmax-zero-refused",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3l-currentcolor-background",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N1": {
+      "commit": "9d00ed7b6a14d23b3cf5c8be29ee488ae49ace4d",
+      "what": "a fixture for each surviving reviewer mutant X4, X7, X8, X10, X12, X13",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: the cases the M1-C review found no fixture for",
+        "apps/syzygy/src/explain/pex-req-012.test.ts: does not take a label's words, scattered or out of order, for the label"
+      ],
+      "mutants": [
+        {
+          "mutant": "N1-X4-heading-parent-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N1-X7-slash-not-split",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N1-X8-calc-font-size",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N1-X12-runon-js-whitespace",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N1-X10-label-any-order",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-012.test.ts"
+        },
+        {
+          "mutant": "N1-X13-max-width-zero-allowed",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ],
+      "followUp": {
+        "commit": "894a5903fd938ffe23d2f8f3fed6e8f68e2c9072",
+        "why": "the first run of the residual mutants, at 4a06b1e09 (64 mutants, record not retained), found N1-X12 survived: a vertical tab or no-break space read as a space still leaves the page refused unparseable, for an unquoted attribute, so the fixture now pins the run-on finding's detail; every mutant was re-run at the commit this record names"
+      }
+    },
+    "N2": {
+      "commit": "741f43e143217afdc45c98200afd9396314efd78",
+      "what": "named references are looked up in the case written, own properties only",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: character references decode as a browser decodes them"
+      ],
+      "mutants": [
+        {
+          "mutant": "N2-named-reference-case-folded",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N3": {
+      "commit": "5be289769611cc188f649424c2cec7ded2cde604",
+      "what": "a quoted address after spaces or a comment is external-load; xurl() is its own function; 1E-2px is one number; url(&#35;a) and URL(#a) are local paints; dt in a div of dl is admitted",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refusal classes and details name what a browser would do"
+      ],
+      "mutants": [
+        {
+          "mutant": "N3a-url-window",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3b-comment-before-address",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3c-xurl-read-as-url",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3d-exponent-split",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3e-local-paint-raw",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3f-local-paint-case",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3g-dl-div-refused",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N3h-dl-div-any-depth",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N4": {
+      "commit": "b111c2ac0e64c7025e6a8329a1888ce8461827a0",
+      "what": "the browser-parse oracle of PEX-REQ-010 reads a rule holding nested rules as off the list",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts: flags, in the browser's parse, a rule holding nested rules, whose nested declarations its own style does not show"
+      ],
+      "mutants": [
+        {
+          "mutant": "N4-oracle-ignores-nesting",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts"
+        }
+      ]
+    }
+  },
+  "reviewCorrections": {
+    "B1": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "shell marks pinned with !important in SHELL_CSS; authored selectors naming a shell attribute or pex- id refused; PEX-REQ-034 legibility row",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts: draws every worded mark legibly whatever an admitted stylesheet sets: contrast, place and ink (#1205 review B1)",
+        "packages/polaris-explanation/src/publication.test.ts: refuses a selector naming a shell mark or a shell id, in any case (B1)",
+        "packages/polaris-explanation/src/publication.test.ts: admits the shell's own stylesheet, whose pins on its marks are the only !important a stylesheet may carry (B1)"
+      ],
+      "mutants": [
+        {
+          "mutant": "B1a-marks-unpinned",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "B1b-shell-attribute-selector-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "B1c-shell-id-selector-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "B1d-author-important-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "B2": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a block, or a data-pex- mark, inside or on a link refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses a block, or a mark, inside a link, and a mark on a link (B2)"
+      ],
+      "mutants": [
+        {
+          "mutant": "B2a-block-in-link-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "B2b-mark-in-link-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "B3": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a character reference in an id or a mark attribute read as written refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses a character reference in an id or a mark the shell reads as written (B3)"
+      ],
+      "mutants": [
+        {
+          "mutant": "B3-reference-in-id-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "S1": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "the link check reads an address decoded and trimmed (readAddress, shared with admission)",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-021.test.ts: marks an outside link as external however its address is spelled, as a browser reads it, and nothing requests it"
+      ],
+      "mutants": [
+        {
+          "mutant": "S1-link-address-raw",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts"
+        }
+      ]
+    },
+    "S2": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a quoted part meets an elision between words; an elision alone matches nothing",
+      "fixtures": [
+        "packages/polaris-explanation/src/evidence.test.ts: meets an elision between words, never inside one, and matches nothing with an elision alone (#1205 review S2)"
+      ],
+      "mutants": [
+        {
+          "mutant": "S2a-elision-cuts-words",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/evidence.test.ts"
+        },
+        {
+          "mutant": "S2b-bare-elision-matches",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/evidence.test.ts"
+        }
+      ]
+    },
+    "S3": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a rule whose text colour equals its own background refused, however spelled",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses a rule whose text colour equals its own background, however each is spelled (S3)"
+      ],
+      "mutants": [
+        {
+          "mutant": "S3a-equal-colours-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "S3b-colour-names-not-read",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N1": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "authored text holding the shell's words refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses authored text that reads as the shell's, across an element boundary too (N1)"
+      ],
+      "mutants": [
+        {
+          "mutant": "N1a-shell-words-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "N1b-shell-words-per-text-node",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N2": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a mark on a void element refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses a mark on an element that holds no text (N2)"
+      ],
+      "mutants": [
+        {
+          "mutant": "N2-mark-on-void-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N3": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "one id on two elements refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: refuses one id on two elements (N3)"
+      ],
+      "mutants": [
+        {
+          "mutant": "N3-duplicate-id-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N4": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "a stand-in's provider is Unknown with its reason",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-033.test.ts: records a stand-in's provider as Unknown with the reason, whether the declaration names a provider or none"
+      ],
+      "mutants": [
+        {
+          "mutant": "ac5-U2-provider-unknown-named",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts"
+        }
+      ]
+    },
+    "N6": {
+      "commit": "6d22a049dbce7e9b68c3dcc6bcd73c92df6dcbc5",
+      "what": "fixtures for the reviewer mutants E1, E7, E9, E12",
+      "fixtures": [
+        "packages/polaris-explanation/src/evidence.test.ts: does not let the last part overlap a part before it (#1205 review N6, E1)",
+        "apps/syzygy/src/explain/pex-req-022.test.ts: states the same sentence beside a page's first mark when that mark is a check not run (#1205 review N6, E7)",
+        "packages/polaris-explanation/src/evidence.test.ts: cites a line of a CRLF file without its carriage return (#1205 review N6, E9)",
+        "packages/polaris-explanation/src/publication.test.ts: refuses a skew of a right angle in either direction (E12)"
+      ],
+      "mutants": [
+        {
+          "mutant": "N6-E1-elision-overlap-unchecked",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/evidence.test.ts"
+        },
+        {
+          "mutant": "N6-E7-not-run-mark-ignored",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts"
+        },
+        {
+          "mutant": "N6-E9-crlf-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/evidence.test.ts"
+        },
+        {
+          "mutant": "N6-E12-skew-only-plus-90",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "N5": {
+      "notChecked": "named under notChecked: the pixel oracle covers the ring fixtures only"
+    },
+    "N7": {
+      "notChecked": "named under notChecked: minmax(1px, 0) is refused, erring toward refusal"
+    }
+  },
+  "recheckCorrections": {
+    "B1a": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "an authored text-decoration carries only underline, overline, none and a line style: a line-through, a thickness or a colour is refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: admits a text decoration only as a line under or over the text, with its style (#1205 recheck B1a)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-B1a-decoration-unread",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1a-line-through-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1a-first-word-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "B1b": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "every mark is raised (position: relative; z-index: 1, pinned) above later boxes, a focused link above the marks; position and z-index are the shell's",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts: draws the marks of an earlier flex or grid item, or block, above a later box painted over it (#1205 recheck B1b)",
+        "packages/polaris-explanation/src/publication.test.ts: refuses an authored position or z-index, which the shell keeps to raise its marks (#1205 recheck B1b)",
+        "apps/syzygy/src/explain/pex-req-013.test.ts: shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-B1b-marks-not-raised",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "R-B1b-position-not-shell-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1b-focused-link-not-raised",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-013.test.ts"
+        }
+      ]
+    },
+    "N1": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "the shell-words check folds case, hyphens and dashes, runs of spaces and spaces beside a colon or bracket",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: reads the shell's words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-N1-case-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-N1-hyphen-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-N1-bracket-space-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "V6": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "a shell phrase split across a line break is read whole",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: reads the shell's words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-V6-line-break-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "near-equal colours": {
+      "notChecked": "named under notChecked: a text colour near, not equal, to its background passes"
+    }
+  },
+  "secondRecheckCorrections": {
+    "alignment": {
+      "commit": "87fb08e33aeb0022e07b7b977f4ce2e064718ab3",
+      "what": "an authored alignment (justify-content, align-items and the other alignment properties) aligns only at the start (normal, start, flex-start, stretch) or carries safe",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: admits alignment only at the start, or safe, and vertical-align only by keyword (#1205 second recheck)",
+        "apps/syzygy/src/explain/pex-req-034.test.ts: places every failure mark of every published page inside the page's scrollable area, both runs (#1205 second recheck)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R2-alignment-unread",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R2-alignment-center-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R2-alignment-end-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R2-alignment-safe-refused",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        }
+      ]
+    },
+    "vertical-align": {
+      "commit": "87fb08e33aeb0022e07b7b977f4ce2e064718ab3",
+      "what": "an authored vertical-align is a keyword, never a length or percentage",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: admits alignment only at the start, or safe, and vertical-align only by keyword (#1205 second recheck)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R2-vertical-align-length-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "pins": {
+      "commit": "87fb08e33aeb0022e07b7b977f4ce2e064718ab3",
+      "what": "the marks' font-family (system-ui; code in monospace), font-weight 400, font-style normal and white-space normal are pinned",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts: draws the marks of a safely aligned, hairline, unbroken or raised statement legibly, in the shell's own face (#1205 second recheck)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R2-pin-white-space",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "R2-pin-font-weight",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "R2-pin-font-family",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "R2-pin-font-style",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        }
+      ]
+    }
+  },
+  "acceptance": {
+    "AC-1": "one conformance file per requirement, pex-req-020, 021, 022, 033 and 034.test.ts, each describe block carrying PEX-REQ-NNN",
+    "AC-2": "expected results, reasons, check rows, trust failures, mark texts, kind labels and the authorship sentence are literals in the tests; the checker's resolution of PEX-REQ-020 comes from git show at the pin and its own whitespace rule; fixtures (evidence-fixtures.testkit.ts, publication-fixtures.testkit.ts) supply inputs only",
+    "AC-3": "the conformance files read the published files, the run record, the fixture repository through git, the loopback server's request log (PEX-REQ-021) and what a headless Chrome draws (PEX-REQ-034); no core function is called by a conformance file. The quotation rule's elision cases are unit tests of the module (evidence.test.ts)",
+    "AC-4": "one mutant per falsifier, 104 killed of 104 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
+    "AC-5": "Unknown paths tested: a stand-in, which no session sent, gives the authorship statement a provider Unknown with its reason on every page, whatever the declaration names (033, mutant ac5-U2; #1205 review N4); an Unknown recipe identity is written Unknown with its reason (statements.test.ts, mutant ac5-U3); an Unknown block with no reason, or an empty one, is a failed check (statements.test.ts, mutant 033-U1). The composition root's other two absence branches (the declaration not read; the admitted source not read) cannot be reached by a run that publishes, since publication runs only when preparation was not blocked; they answer Unknown or unpublished, untested",
+    "AC-6": "the unmutated selection ran twice with identical per-test results (unmutatedRunsIdentical True, green True); the only server is the checker's loopback one, and the browser rows run with the network emulated offline",
+    "AC-7": "not applicable: no egress check and no screening call are in this package (tasks 1.2, 1.3)",
+    "AC-8": "the fixture subjects hold short invented files; the withheld file holds no secret-shaped string; no record or fixture holds an excluded body (the evidence page shows cited text only for admitted paths)",
+    "AC-9": "packages/polaris-explanation/src/placement-guard.test.ts passes over evidence.ts, links.ts and statements.ts; mutants guard-K1 and guard-K2 killed",
+    "AC-10": "see the report: npm run check and npm run check:all with their logs; the independent review is the lead's to dispatch",
+    "AC-11": "this record"
+  },
+  "milestoneAcceptance": {
+    "covered": "AC-1 to AC-11 for PEX-REQ-020, 021, 022, 033 and 034",
+    "browser": "PEX-REQ-034's rendered rows run in headless Chrome through launchBrowser with Network.emulateNetworkConditions offline; the build is recorded under browser"
+  },
+  "notChecked": [
+    "A real candidate: every candidate is a fixture handed in by --stand-in <dir>/author/out; the session runner (1.17, 1.18) reads a real author result and names the provider of its own send record.",
+    "Whether cited text is in truth what a statement says it is: a resolving reference shows only that the cited text exists at the pinned commit (U-2).",
+    "Which admitted files are work records: a work block's references must resolve in the admitted set, and nothing decides that a resolving path is a work record.",
+    "A qualification written where the conventions do not put it (a title attribute, a sentence in another block with no mark): no check can tell it is a qualification; the conventions require the marked element, and the coach reads the rest (milestone 2).",
+    "A qualification drawn but unreadable (a colour equal to its background): the rendering rows test that each is drawn with area, visible and opaque, not its contrast.",
+    "A marked disagreement across two pages: the conventions put both sides on one page, and a side naming an id on another page fails as one-sided.",
+    "Percent-encoded link targets: a link is compared as written, so a percent-encoded file name or fragment that a browser would decode fails the link check (a false failure, never a false pass).",
+    "Line endings: a cited line ends at LF, with one trailing CR dropped; a file with bare CR line ends is one line.",
+    "A checkout with no Chrome: the rendered rows of 034 skip. The hosted e2e job fails closed without a browser, so this is a local-run limit only.",
+    "An independent review by a fresh session: required before merge (complexity:medium), not done by this worker.",
+    "Residuals of the static offline and keyboard checks that the value rules do not reach, after #1203 review S3 (named in publication.ts's header): a text colour equal to a background set by another rule or on another element (it needs the cascade, which the core does not compute); a size tiny but not zero (font-size: 0.001px, max-width: 0.0001px: no unit-free floor separates a small size from a hidden one); a one-pixel box whose content overflows onto its neighbours (height: 1px); a calc() width that comes to zero; fill: none set on SVG text by a stylesheet rule (the selector's reach is not computed); an SVG transform or position that moves text outside its drawing. No browser row checks them.",
+    "The focus ring's white inner band painted over in part by a neighbouring inline element's background where that background is the outline's colour (#1203 review S1): the pixel oracle of PEX-REQ-013 compares a link on white and on the outline's own colour, not a link between painted neighbours.",
+    "S2 of the #1203 review is a wording change (the valueRules docstring; a dated later-edit note at notChecked[1] of docs/evidence/syzygy-x0j4-4-3/m1c-evidence-2026-12-08.json): it has no behaviour, so no fixture or mutant.",
+    "A text colour near, not equal, to its own background (#fffffe on #ffffff) passes: the equal-colour refusal compares spellings of one colour, and no contrast is computed at admission (#1205 recheck nit).",
+    "The #1205 recheck B1a stylesheets are refused at admission, so they cannot stand in PEX-REQ-034's admitted hostile stylesheet; their falsifier is the refusal fixture, and its mutants are killed by the unit test. An admitted underline or overline, in the author's text colour, still reaches a mark: it is drawn under or over the mark's words, never through them.",
+    "An authored block wider than the page (an unbroken statement, or a width past the page) runs to the right with its marks; they stay where scrolling reaches them (x >= 0, y >= 0, the PEX-REQ-034 row), not inside the first screen.",
+    "The four #1205 second-recheck stylesheets are refused at admission, so they stand in no admitted hostile stylesheet; the browser row that every failure mark lies in the scrollable area runs over the admitted hostile run (safe alignment, an unbroken statement, a raised word) and the plain one.",
+    "The #1205 review N5: the focus-ring pixel oracle runs on the two ring fixtures of PEX-REQ-013 only, not on every link of every page.",
+    "The #1205 review N7: a zero maximum inside minmax() (minmax(1px, 0)) is refused as a zero track; it errs toward refusal and is not narrowed.",
+    "Authored text that paraphrases the shell (its words reworded, or split by a character the whitespace fold does not join) is not refused: the refusal matches the shell's fixed openings and labels literally (#1205 review N1).",
+    "An authored block moved off the page by a large margin takes the shell's marks inside it with it, along with the statement they are about; the pins hold the marks to their block, not the block to the page.",
+    "The legibility row of PEX-REQ-034 (contrast at least 4.5, inside the page, at least 20 ink pixels) runs on one hostile stylesheet, on Chrome for Testing 159; its thresholds are the checker's choice.",
+    "The pixel oracle's threshold (at least the link's perimeter in pixels changing by more than 48 of 255 in some channel) is the checker's choice; it was run on Chrome for Testing 159 only."
+  ],
+  "decisions": [
+    "Owner feedback syzygy-ea4w.7 (citations linked to the repository host at the pinned commit and lines) is left to a later version and 0.2.0 is not widened: PEX-REQ-020 asks that the route give the path, commit, lines and cited text from the site's own files, PEX-REQ-021 marks every outside link and never fetches it, and PEX-REQ-013 requires the site to work offline. A host link would be an outside address beside each route, and the clone's remote is not recorded; a later version can add it as a marked external link beside the in-site route.",
+    "References resolve against the bytes the composition root read from git at the pin and the run admitted (command.ts keeps them in memory from readPinnedTree); the core never reads a file, and an unadmitted path has no bytes to resolve.",
+    "A failing reference is marked inside its block, right after its evidence route, with an anchor the run record names (pages/<page>#pex-check-N); the evidence page entry says why. A failed check mark is always inside the block it is about: a mark about a list, table or row goes in its last item, caption or cell.",
+    "Kinds are labelled in words, as shell text at each kind block's start, so a kind is recoverable with no stylesheet; the label words never say observed, and the authorship statement says every statement is the author's reading.",
+    "Unmarked authored text is an unmarked block owned by its outermost block element, else its nearest non-phrasing element, so every authored word is in exactly one block.",
+    "A stand-in's authorship statement names its provider Unknown, with the reason that it was handed in and no session was sent (#1205 review N4); it no longer names the declaration's first provider. The session runner names the provider of the session's send record.",
+    "The #1205 review's S2 (an elision cutting a word, or standing alone) is read as implementation of PEX-REQ-020's \"no other difference is allowed\", not a specification change: a cut word is a difference. conventions.md says so; the specification is not amended and no adoption row is added.",
+    "M1-B (#1204) was merged into this branch (afa4f25b3) rather than rebased under it, so the commits the #1205 review cites stay reachable. Every page carries the disclosure route first, then the navigation and the authorship statement; the disclosure page carries the authorship statement when a candidate was published, as the source page does; and the link check knows the disclosure page, which the run writes when it stops, beside the source page.",
+    "M1-E (#1206) was merged into this branch (f519b38b0). The publish step is M1-E's, for a stand-in's result and an author session's kept result; it takes the admitted source. A stand-in's provider is Unknown with its reason; an author session's is the provider of its attempt's send record, or Unknown with the reason when none or several are recorded. The session fixture asserting the session provider sits in M1-E's session-runner.test.ts, where the stub tool that runs a session lives, not in pex-req-033.test.ts.",
+    "The shell's marks are pinned in SHELL_CSS with !important, the one place !important is admitted (#1205 review B1); an authored selector naming a shell attribute or a pex- id is refused, so the pins and the refusals together keep authored rules off the marks.",
+    "The sentence on what a check shows stands right after the first failed or unrun check mark of each page, the evidence page included; text-equivalent marks of PEX-REQ-012 count as check marks.",
+    "Link checks cover every link of the site, the shell's included; an external link is recorded as not-run, never passed.",
+    "The #1203 review residuals ride in this package as their own commits (reviewResiduals): the focus ring is two-tone (an outline outside a white box-shadow band), and box-shadow is the shell's alone; SVG presentation attributes are judged decoded by the stylesheet value rules; the residuals one value names are refused and the rest are named.",
+    "The tests of PEX-REQ-011 and 013 now mark every block with a kind or framing, so their trust-failure expectations stay about their own checks; publication.test.ts filters its check rows to the checks it is about."
+  ],
+  "recoveredFromPolarisV1Final": "nothing"
+}

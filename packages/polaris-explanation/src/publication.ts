@@ -16,15 +16,46 @@
 //   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
 //   narrows what a page can do: no load from elsewhere, no script, no tabindex, no hiding property (display:none, visibility,
 //   opacity, overflow, position), no author focus style, and the core's value rules (no transparent or translucent colour, no
-//   zero font size, width or height, no negative value, no reversed direction). They are not proof: a colour equal to its
-//   background, a calc() width that comes to zero or a one-pixel font still pass them. The conformance test's browser sweep
-//   (PEX-REQ-013) is the oracle.
+//   zero font size, width, height, line height or grid track, no negative value, no reversed direction, no background in the
+//   text's own colour; on an SVG presentation attribute, read decoded as a browser reads it, the same rules, and no transform
+//   that flattens, no viewBox of no width or height and no `fill="none"` on text). They are not proof. What still passes them
+//   (#1203 review S3; a rule whose text colour equals its own background is refused since #1205 review S3): a text colour equal
+//   to a background set by another rule or on another element; a size tiny but not zero
+//   (`font-size: 0.001px`, `max-width: 0.0001px`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
+//   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
+//   text outside its drawing; a neighbour's background painted over the white inner band of the focus ring where it meets the
+//   ring's outline colour; an authored block moved off the page (a large margin), which takes the shell's marks inside it along
+//   with the statement they are about; a later authored box painted over an earlier one's overflowing text (a flex or grid
+//   item, or a tall block with a background or a wide border), which covers that text but not the shell's marks inside it,
+//   since the marks paint above every authored box (#1205 recheck B1b); and a text colour near, not equal, to its background
+//   (`#fffffe` on `#ffffff`); and an authored block wider than the page, which runs to the right with its marks, where
+//   scrolling reaches them. The shell's own marks are pinned against every other listed property (`SHELL_CSS`), their face,
+//   weight, style and wrapping included; an authored text decoration may only underline or overline (#1205 recheck B1a); and
+//   an authored alignment is at the start or `safe`, and a vertical-align a keyword, so no overflow and no mark lands before
+//   the page's start or far from its line (#1205 second recheck). The
+//   conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
+//   ring's pixels on the outline's own colour; no browser row checks the other residuals.
+//
+// Evidence, links and kinds (PEX-REQ-020 to 022, 033, 034; syzygy-x0j4.4.4):
+// - Every evidence reference is resolved against the source the run admitted at the pinned commit (`evidence.ts`), never a
+//   working tree. The evidence page shows each one's path, commit and lines and, when it resolves, the cited text from the site's
+//   own files; a failing one is marked at its claim, inside the claim's block, and the block stays.
+// - Every link of the site is resolved against the site's files (`links.ts`); one that does not resolve is marked where it
+//   stands and kept, and a link outside the site is marked external and never fetched.
+// - Every authored block is of one kind or framing (`statements.ts`); the shell labels each kind in words at the block's start,
+//   marks a block that fails a kind check inside the block, and shows a complete marked disagreement in both of its blocks.
+// - Every page states that a model session composed the account, naming the recipe identity and the provider; on every page
+//   that carries a check mark, the sentence on what a check shows stands beside the first mark.
+// No wording the shell writes calls a statement true, verified or proven, and none calls an authored statement observed.
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
 import type { ConstructList } from './constructs.js';
-import { disclosureRoute, type Disclosure } from './disclosure.js';
+import { resolveReference, type AdmittedSource } from './evidence.js';
+import { checkLinks } from './links.js';
+import { KIND_WORDS, readStatements, type StatementFinding } from './statements.js';
+import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
-import type { RefusalClass, TrustFailureClass } from './vocabulary.js';
+import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown } from './vocabulary.js';
 
 export interface AuthoredFile {
   /** Relative to the author's `out/`, with `/` between segments. */
@@ -42,7 +73,7 @@ export interface RefusedFile {
   readonly notice: string | null;
 }
 
-export type CheckName = 'shell-constructs' | 'text-equivalent' | 'offline' | 'keyboard';
+export type CheckName = 'shell-constructs' | 'text-equivalent' | 'offline' | 'keyboard' | 'reference' | 'link' | 'statement-kind' | 'qualification';
 
 export interface CheckResult {
   readonly check: CheckName;
@@ -67,6 +98,10 @@ export interface EvidenceReference {
   readonly page: string;
   /** As written in the page's `data-pex-ref`. */
   readonly reference: string;
+  /** Whether it resolves in the admitted source at the pinned commit, with its quotation when it claims one (PEX-REQ-020). */
+  readonly result: 'resolves' | 'fails';
+  /** Why it fails; absent when it resolves. */
+  readonly reason?: ReferenceFailure;
 }
 
 export interface RouteStop {
@@ -94,6 +129,10 @@ export interface PublicationInput {
   readonly authored: readonly AuthoredFile[];
   /** The recipe's closed list, or why the recipe states none (then every file is refused). */
   readonly constructs: ConstructList | { readonly fault: string };
+  /** The source the run admitted at `commit`, against which every evidence reference is resolved. */
+  readonly source: AdmittedSource;
+  /** The provider whose session composed the candidate, or Unknown with the reason. */
+  readonly provider: string | Unknown;
   /** The run's raw-read disclosure, which every page the publication emits carries (PEX-REQ-004). */
   readonly disclosure: Disclosure;
 }
@@ -108,12 +147,31 @@ export const ROUTE_LABEL = 'Primary reading route';
 
 const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
 
-/** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline` or `:focus-visible`. */
+/** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline`, `box-shadow` or `:focus-visible`.
+ * The focus ring is two-tone, a dark red outline outside a white band, so it shows on any one background an author may paint
+ * around a link: an author background of the outline's own colour hid a one-colour ring (#1203 review S1).
+ *
+ * The shell's marks are drawn as the shell says, whatever an authored stylesheet says (#1205 review B1): every property on the
+ * authored list that could hide or move a mark's words is pinned with `!important` on each mark and everything inside it, and an
+ * authored `!important` is refused, so no authored rule outranks these. A selector naming a mark or a shell id is refused too. */
 export const SHELL_CSS = [
   'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
   'a { color: #0b4f9c; }',
-  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; }',
-  `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,
+  // A focused link paints above the marks, which paint above any later box (#1205 recheck B1b), so no mark covers its ring.
+  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; position: relative; z-index: 2; }',
+  `[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; `
+    + 'line-height: 1.5 !important; letter-spacing: normal !important; text-transform: none !important; vertical-align: baseline !important; '
+    + 'width: auto !important; min-width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; '
+    + 'padding: 0 !important; border: none !important; font-family: system-ui, sans-serif !important; font-weight: 400 !important; '
+    + 'font-style: normal !important; white-space: normal !important; }',
+  // Code in a mark (the authorship statement's recipe identity) stays code.
+  `[${SHELL_ATTRIBUTE}] code { font-family: monospace !important; }`,
+  `a[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] a { color: #0b4f9c !important; }`,
+  // A flex or grid item paints whole and in order, so a later item would paint over an earlier one's overflowing marks; a mark
+  // paints above them (#1205 recheck B1b). An authored position, z-index, opacity, transform or filter is refused, so nothing
+  // authored competes.
+  `[${SHELL_ATTRIBUTE}] { position: relative !important; z-index: 1 !important; }`,
+  `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }`,
   '',
 ].join('\n');
 
@@ -176,25 +234,65 @@ function parents(nodes: readonly Node[], parent: ElementNode | null, into: Map<E
   return into;
 }
 
-/** Where an inline mark about `element` goes: inside it, before its end tag; after a link that holds it, since a link may hold no
- * link; in a table row's last cell; after a table; after a void element. */
+const childElements = (element: ElementNode): ElementNode[] => element.children.filter((node): node is ElementNode => node.kind === 'element');
+
+/** The cell a table's last row ends with, or its caption when it has one: where a mark goes inside a table. */
+function tableEnd(table: ElementNode): ElementNode | undefined {
+  const caption = childElements(table).find((child) => isHtml(child, 'caption'));
+  if (caption !== undefined) return caption;
+  const rows = [...elementsOf(table.children)].filter((inner) => isHtml(inner, 'tr'));
+  const cells = rows.length === 0 ? [] : childElements(rows[rows.length - 1]!).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th'));
+  return cells[cells.length - 1];
+}
+
+/** The element inside `element` that holds phrasing at its end: a list's last item, a table's caption or last cell, a row's last
+ * cell, or the element itself. */
+function phrasingEnd(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): ElementNode {
+  if (element.namespace !== 'html') return element;
+  if (['ul', 'ol'].includes(element.name)) return childElements(element).filter((child) => isHtml(child, 'li')).pop() ?? element;
+  if (element.name === 'dl') return childElements(element).filter((child) => isHtml(child, 'dt') || isHtml(child, 'dd')).pop() ?? element;
+  if (element.name === 'tr') return childElements(element).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th')).pop() ?? element;
+  if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name)) {
+    let table: ElementNode = element;
+    while (!isHtml(table, 'table')) table = parentOf.get(table)!;
+    return tableEnd(table) ?? element;
+  }
+  return element;
+}
+
+/** The element inside `element` that holds phrasing at its start, as `phrasingEnd` for the end. */
+function phrasingStart(element: ElementNode): ElementNode {
+  if (element.namespace !== 'html') return element;
+  const first = (names: readonly string[]): ElementNode | undefined => childElements(element).find((child) => child.namespace === 'html' && names.includes(child.name));
+  if (['ul', 'ol'].includes(element.name)) return first(['li']) ?? element;
+  if (element.name === 'dl') return first(['dt', 'dd']) ?? element;
+  if (element.name === 'tr') return first(['td', 'th']) ?? element;
+  if (element.name === 'table') {
+    const caption = first(['caption']);
+    if (caption !== undefined) return caption;
+    const row = [...elementsOf(element.children)].find((inner) => isHtml(inner, 'tr'));
+    return row === undefined ? element : phrasingStart(row);
+  }
+  return element;
+}
+
+/** Whether `element` or one of its ancestors is a link, so a mark there may hold no link. */
+function inLink(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): boolean {
+  for (let at: ElementNode | null = element; at !== null; at = parentOf.get(at) ?? null) if (isHtml(at, 'a')) return true;
+  return false;
+}
+
+/** Where an inline mark about `element` goes: inside it, before its end tag, or inside the list item, caption or cell that ends
+ * it, so the mark stays inside the block (PEX-REQ-034); after a link that holds it, since a link may hold no link; after a void
+ * element. */
 function inlinePlace(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): number {
   let outerLink: ElementNode | undefined;
   for (let at: ElementNode | null = element; at !== null; at = parentOf.get(at) ?? null) {
     if (isHtml(at, 'a')) outerLink = at;
   }
   if (outerLink !== undefined) return outerLink.close!.end;
-  if (isHtml(element, 'tr')) {
-    const cells = element.children.filter((node): node is ElementNode => node.kind === 'element');
-    const last = cells[cells.length - 1];
-    if (last?.close !== null && last !== undefined) return last.close.start;
-  }
-  if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name) && element.namespace === 'html') {
-    let table: ElementNode = element;
-    while (!isHtml(table, 'table')) table = parentOf.get(table)!;
-    return table.close!.end;
-  }
-  return element.close === null ? element.open.end : element.close.start;
+  const holder = phrasingEnd(element, parentOf);
+  return holder.close === null ? holder.open.end : holder.close.start;
 }
 
 function applyInsertions(text: string, insertions: readonly Insertion[]): string {
@@ -213,32 +311,101 @@ interface PageOutcome {
   readonly route: RouteStop[];
   readonly checks: CheckResult[];
   readonly references: EvidenceReference[];
+  readonly entries: ResolvedEntry[];
+  readonly trustFailures: TrustFailure[];
 }
 
-/** One admitted page with the shell's marks inserted, its route stops, its figure checks and its evidence references. */
-function publishPage(name: string, text: string, document: MarkupDocument, nextReference: () => number, disclosure: Disclosure): PageOutcome {
+interface PageContext {
+  readonly nextReference: () => number;
+  readonly source: AdmittedSource;
+  /** The authorship statement, as the shell writes it on every page. */
+  readonly authorship: string;
+  /** The run's raw-read disclosure, which every page carries (PEX-REQ-004). */
+  readonly disclosure: Disclosure;
+}
+
+const MARKED_CHECKS: Readonly<Record<StatementFinding['check'], TrustFailureClass>> = { 'statement-kind': 'statement-kind', qualification: 'qualification' };
+
+/** One admitted page with the shell's marks inserted, its route stops, its checks and its evidence references. */
+function publishPage(name: string, text: string, document: MarkupDocument, context: PageContext): PageOutcome {
   const site = pagePath(name);
   const { head, body } = headAndBody(document);
   const parentOf = parents(document.children, null, new Map());
   const insertions: Insertion[] = [
     { at: head.close!.start, text: `<link rel="stylesheet" href="../${SHELL_STYLESHEET}" ${SHELL_ATTRIBUTE}="style">` },
-    { at: body.open.end, text: `${disclosureRoute(disclosure, '../')}<p ${SHELL_ATTRIBUTE}="navigation"><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>` },
+    { at: body.open.end, text: `${disclosureRoute(context.disclosure, '../')}<p ${SHELL_ATTRIBUTE}="navigation"><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>${context.authorship}` },
   ];
   const route: RouteStop[] = [];
   const checks: CheckResult[] = [];
   const references: EvidenceReference[] = [];
+  const entries: ResolvedEntry[] = [];
+  const trustFailures: TrustFailure[] = [];
+  let markCount = 0;
+  /** A failed check's mark, with an anchor so the run record can name where it stands. */
+  const failedMark = (check: CheckName, detail: string, element: 'span' | 'p' = 'span'): { mark: string; subject: string } => {
+    markCount += 1;
+    const id = `pex-check-${markCount}`;
+    return {
+      mark: `<${element} ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${check}" id="${id}"> Check failed: ${escapeHtml(detail)}.</${element}>`,
+      subject: `${site}#${id}`,
+    };
+  };
   const anchor = (id: string): string => `<span ${SHELL_ATTRIBUTE}="anchor" id="${id}"></span>`;
   const evidenceMark = (element: ElementNode, figure: ElementNode | undefined): { mark: string; stop: RouteStop } => {
     const reference = attributeOf(element, 'data-pex-ref')!;
-    const id = `pex-ref-${nextReference()}`;
-    references.push({ id, page: site, reference });
+    const id = `pex-ref-${context.nextReference()}`;
+    const quotation = attributeOf(element, 'data-pex-quote') === undefined ? null : textOf(element);
+    const outcome = resolveReference(reference, quotation, context.source);
+    const subject = `${EVIDENCE_PAGE}#${id}`;
+    const recorded: EvidenceReference = outcome.result === 'resolves'
+      ? { id, page: site, reference, result: 'resolves' }
+      : { id, page: site, reference, result: 'fails', reason: outcome.reason };
+    references.push(recorded);
+    entries.push({ reference: recorded, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
-    return {
-      mark: `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`,
-      stop: { kind: 'evidence', href: `${EVIDENCE_PAGE}#${id}`, label },
-    };
+    let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`;
+    if (outcome.result === 'resolves') {
+      checks.push({ check: 'reference', subject, result: 'passed', detail: quotation === null ? 'the cited lines exist in the admitted source at the pinned commit' : 'the cited lines exist in the admitted source at the pinned commit, and the quotation matches them' });
+    } else {
+      const detail = `this reference does not resolve at the pinned commit (${outcome.reason}): ${outcome.detail}`;
+      const failed = failedMark('reference', detail);
+      mark += failed.mark;
+      checks.push({ check: 'reference', subject, result: 'failed', detail: `${outcome.reason}: ${outcome.detail}` });
+      trustFailures.push({ class: 'reference', foundBy: 'check:reference', subject: failed.subject, detail: `${outcome.reason}: ${outcome.detail}` });
+    }
+    return { mark, stop: { kind: 'evidence', href: `${EVIDENCE_PAGE}#${id}`, label } };
   };
+
+  // Kinds (PEX-REQ-033): a label in words at each kind block's start; a failed kind or qualification check marked at its block.
+  const statements = readStatements(body, parentOf);
+  for (const { element, kind } of statements.kinds) {
+    const start = phrasingStart(element);
+    insertions.push({ at: start.open.end, text: `<span ${SHELL_ATTRIBUTE}="kind">[${escapeHtml(KIND_WORDS[kind])}] </span>` });
+  }
+  for (const finding of statements.findings) {
+    const failed = failedMark(finding.check, finding.detail);
+    const at = finding.after ? (finding.element.close ?? finding.element.open).end : inlinePlace(finding.element, parentOf);
+    insertions.push({ at, text: failed.mark });
+    checks.push({ check: finding.check, subject: failed.subject, result: 'failed', detail: finding.detail });
+    trustFailures.push({ class: MARKED_CHECKS[finding.check], foundBy: `check:${finding.check}`, subject: failed.subject, detail: finding.detail });
+  }
+  for (const check of ['statement-kind', 'qualification'] as const) {
+    if (statements.findings.some((finding) => finding.check === check)) continue;
+    checks.push({
+      check, subject: site, result: 'passed',
+      detail: check === 'statement-kind' ? 'every block of the page is marked with one kind the conventions name, or as framing' : 'every qualification of the page stands inside a block',
+    });
+  }
+  for (const side of statements.disagreements) {
+    const other = inLink(side.element, parentOf)
+      ? `the statement of ${escapeHtml(KIND_WORDS[side.otherKind])} marked <code>${escapeHtml(side.otherId)}</code>`
+      : `<a href="#${escapeHtml(side.otherId)}">the statement of ${escapeHtml(KIND_WORDS[side.otherKind])}</a>`;
+    insertions.push({
+      at: inlinePlace(side.element, parentOf),
+      text: `<span ${SHELL_ATTRIBUTE}="disagreement"> Marked disagreement: this statement of ${escapeHtml(KIND_WORDS[side.kind])} disagrees with ${other}.</span>`,
+    });
+  }
 
   const counters = { opening: 0, journey: 0, figure: 0 };
   const inFigure = new Set<ElementNode>();
@@ -312,11 +479,21 @@ function publishPage(name: string, text: string, document: MarkupDocument, nextR
     }
     if (onRoute) route.push(mark.stop);
   }
-  return { text: applyInsertions(text, insertions), route, checks, references };
+  return { text: applyInsertions(text, insertions), route, checks, references, entries, trustFailures };
 }
 
-/** A page of the shell's own, with the disclosure's route and machine form first in its body. */
-const shellPage = (title: string, stylesheet: string, body: string, disclosure: Disclosure): string => [
+/** The statement every page of a published candidate carries (PEX-REQ-033): a model session composed the account, under this
+ * recipe, through this provider. Either may be Unknown, with its reason. */
+export function authorshipStatement(recipeIdentity: string | Unknown | undefined, provider: string | Unknown): string {
+  const named = (value: string | Unknown): string => (isUnknown(value)
+    ? `<span data-pex-unknown="">Unknown: ${escapeHtml(value.unknown)}</span>`
+    : `<code>${escapeHtml(value)}</code>`);
+  const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\'s identity' });
+  return `<p ${SHELL_ATTRIBUTE}="authorship">This account was composed by a model session: recipe ${recipe}, provider ${named(provider)}. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>`;
+}
+
+/** A page of the shell's own, with the disclosure's route and machine form first in its body, then the authorship statement. */
+const shellPage = (title: string, stylesheet: string, body: string, disclosure: Disclosure, authorship: string): string => [
   '<!DOCTYPE html>',
   '<html lang="en">',
   '<head>',
@@ -326,13 +503,14 @@ const shellPage = (title: string, stylesheet: string, body: string, disclosure: 
   '</head>',
   '<body>',
   disclosureRoute(disclosure, stylesheet.startsWith('../') ? '../' : ''),
+  authorship,
   body,
   '</body>',
   '</html>',
   '',
 ].join('\n');
 
-function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure): string {
+function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure, authorship: string): string {
   const named = classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ');
   return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="refusal">`,
@@ -340,10 +518,10 @@ function refusalNotice(name: string, classes: readonly RefusalClass[], disclosur
     `<p>The authored page <code>${escapeHtml(name)}</code> holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
-  ].join('\n'), disclosure);
+  ].join('\n'), disclosure, authorship);
 }
 
-function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], disclosure: Disclosure): string {
+function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], disclosure: Disclosure, authorship: string): string {
   const stops = route.length === 0
     ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
     : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
@@ -371,22 +549,41 @@ function entryPage(route: readonly RouteStop[], pages: readonly string[], refuse
     '<h2>Refused at publication</h2>',
     refusals,
     '</section>',
-    '<p><a href="source.html">The source this explanation reads</a></p>',
+    `<p><a href="${SOURCE_PAGE_PATH}">The source this explanation reads</a></p>`,
     '</main>',
-  ].join('\n'), disclosure);
+  ].join('\n'), disclosure, authorship);
 }
 
-function evidencePage(commit: string, references: readonly EvidenceReference[], disclosure: Disclosure): string {
-  const items = references.length === 0
+/** What a check shows, said beside the first check mark of every page that carries one (PEX-REQ-022). */
+export const WHAT_A_CHECK_SHOWS = 'What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.';
+
+/** The site path of the run's source page, written when the run stops (`shell-pages.ts`). */
+const SOURCE_PAGE_PATH = 'source.html';
+
+interface ResolvedEntry {
+  readonly reference: EvidenceReference;
+  /** The cited lines when the reference resolves, or why it fails. */
+  readonly outcome: { readonly cited: string } | { readonly failure: string };
+}
+
+function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
+  const entry = ({ reference: ref, outcome }: ResolvedEntry): string => {
+    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
+    const result = 'cited' in outcome
+      ? `<p>The cited text exists at the pinned commit:</p>\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`
+      : `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
+    return `<li id="${ref.id}">${where}\n${result}</li>`;
+  };
+  const items = entries.length === 0
     ? '<p>No page cites an evidence reference.</p>'
-    : `<ol>\n${references.map((ref) => `<li id="${ref.id}"><code>${escapeHtml(describeReference(ref.reference))}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a></li>`).join('\n')}\n</ol>`;
+    : `<ol>\n${entries.map(entry).join('\n')}\n</ol>`;
   return shellPage('Evidence routes', SHELL_STYLESHEET, [
     `<main ${SHELL_ATTRIBUTE}="evidence">`,
     '<h1>Evidence routes</h1>',
-    `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code> and the lines a statement cites. This page says where a statement points; it does not say that the statement is right.</p>`,
+    `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
     '</main>',
-  ].join('\n'), disclosure);
+  ].join('\n'), disclosure, authorship);
 }
 
 /** Every local stylesheet a published HTML file links, resolved to a site path. */
@@ -408,6 +605,53 @@ function linkedStylesheets(sitePath: string, document: MarkupDocument): string[]
   return found;
 }
 
+/** Checks every link of the site (PEX-REQ-021), marks each that does not resolve where it stands and each external one as
+ * external, and keeps every link. */
+function markLinks(files: Record<string, string>): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
+  const checks: CheckResult[] = [];
+  const trustFailures: TrustFailure[] = [];
+  const byPage = new Map<string, Insertion[]>();
+  let count = 0;
+  // The source page and the disclosure page are the shell's, written when the run stops: every run writes both.
+  for (const link of checkLinks(files, [SOURCE_PAGE_PATH, DISCLOSURE_PAGE])) {
+    const subject = `${link.page}: ${link.href}`;
+    if (link.result === 'resolves') {
+      checks.push({ check: 'link', subject, result: 'passed', detail: link.detail });
+      continue;
+    }
+    let text: string;
+    if (link.result === 'external') {
+      checks.push({ check: 'link', subject, result: 'not-run', detail: link.detail });
+      text = `<span ${SHELL_ATTRIBUTE}="external"> (an external link, outside this explanation: not fetched)</span>`;
+    } else {
+      count += 1;
+      const id = `pex-link-${count}`;
+      checks.push({ check: 'link', subject: `${link.page}#${id}`, result: 'failed', detail: `the link to ${link.href} does not resolve: ${link.detail}` });
+      trustFailures.push({ class: 'link', foundBy: 'check:link', subject: `${link.page}#${id}`, detail: `the link to ${link.href} does not resolve: ${link.detail}` });
+      text = `<span ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="link" id="${id}"> Check failed: this link does not resolve in the site (${escapeHtml(link.detail)}).</span>`;
+    }
+    const list = byPage.get(link.page) ?? [];
+    list.push({ at: link.at, text });
+    byPage.set(link.page, list);
+  }
+  for (const [page, insertions] of byPage) files[page] = applyInsertions(files[page]!, insertions);
+  return { checks, trustFailures };
+}
+
+/** `text` with the sentence on what a check shows beside its first check mark, a failed or unrun check's, when it has one. */
+function besideFirstMark(text: string): string {
+  const document = readMarkup(text);
+  if ('fault' in document) return text;
+  for (const element of elementsOf(document.children)) {
+    const value = attributeOf(element, SHELL_ATTRIBUTE);
+    if (value !== 'failed-check' && value !== 'check-not-run') continue;
+    const tag = element.name === 'p' ? 'p' : 'span';
+    const at = (element.close ?? element.open).end;
+    return `${text.slice(0, at)}<${tag} ${SHELL_ATTRIBUTE}="what-a-check-shows"> ${WHAT_A_CHECK_SHOWS}</${tag}>${text.slice(at)}`;
+  }
+  return text;
+}
+
 /** Publishes one candidate. */
 export function publish(input: PublicationInput): Publication {
   const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored);
@@ -417,13 +661,15 @@ export function publish(input: PublicationInput): Publication {
   const trustFailures: TrustFailure[] = [];
   const references: EvidenceReference[] = [];
   const route: RouteStop[] = [];
+  const entries: ResolvedEntry[] = [];
+  const authorship = authorshipStatement(input.recipeIdentity, input.provider);
   const authored = [...input.authored].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const refuse = (path: string, findings: readonly Finding[], page: boolean): void => {
     const classes = classesOf(findings);
     const notice = page ? pagePath(path) : null;
     refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
     if (notice !== null) {
-      files[notice] = refusalNotice(path, classes, input.disclosure);
+      files[notice] = refusalNotice(path, classes, input.disclosure, authorship);
       trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
     }
   };
@@ -459,21 +705,35 @@ export function publish(input: PublicationInput): Publication {
       refuse(file.path, findings, true);
       continue;
     }
-    const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, () => (referenceCount += 1), input.disclosure);
+    const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, {
+      nextReference: () => (referenceCount += 1),
+      source: input.source,
+      authorship,
+      disclosure: input.disclosure,
+    });
     files[pagePath(file.path)] = outcome.text;
     published.push(file.path);
     route.push(...outcome.route);
     checks.push(...outcome.checks);
     references.push(...outcome.references);
+    entries.push(...outcome.entries);
+    trustFailures.push(...outcome.trustFailures);
   }
   for (const check of checks) {
-    if (check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
+    if (check.check === 'text-equivalent' && check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
   }
 
   refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  files[ENTRY_PAGE] = entryPage(route, published, refused, input.disclosure);
-  files[EVIDENCE_PAGE] = evidencePage(input.commit, references, input.disclosure);
+  files[ENTRY_PAGE] = entryPage(route, published, refused, input.disclosure, authorship);
+  files[EVIDENCE_PAGE] = evidencePage(input.commit, entries, input.disclosure, authorship);
   files[SHELL_STYLESHEET] = SHELL_CSS;
+
+  const links = markLinks(files);
+  checks.push(...links.checks);
+  trustFailures.push(...links.trustFailures);
+  for (const path of Object.keys(files)) {
+    if (path.endsWith('.html')) files[path] = besideFirstMark(files[path]!);
+  }
 
   const site = checkSite(files, route, list);
   checks.push(...site.checks);

@@ -115,8 +115,11 @@ describe('the real launcher: one process per attempt, in the working directory, 
     const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) as Record<string, unknown>;
     expect(seen).toEqual({ cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH'], stdin: 'fixture prompt: read handover.md\n', turns: '7' });
     expect(readdirSync(join(out, 'candidates/author-1')).sort()).toEqual(['index.html', 'seen.json']);
-    const candidates = record['candidates'] as { origin: string; authored: { path: string; sha256: string }[] }[];
+    const candidates = record['candidates'] as { origin: string; provider: unknown; authored: { path: string; sha256: string }[] }[];
     expect(candidates.map((candidate) => candidate.origin)).toEqual(['author-session']);
+    // PEX-REQ-033 (syzygy-x0j4.4.4): a session's result names the provider of its attempt's send record, on every page.
+    expect(candidates.map((candidate) => candidate.provider)).toEqual(['fixture-provider']);
+    expect(readFileSync(join(out, 'site/index.html'), 'utf8')).toContain('provider <code>fixture-provider</code>.');
     expect(candidates[0]!.authored).toEqual([
       { path: 'index.html', sha256: sha256Hex('<p>stub page</p>\n') },
       { path: 'seen.json', sha256: sha256Hex(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) },

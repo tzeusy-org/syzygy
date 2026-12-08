@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
-import { elementsOf, readMarkup } from './markup.js';
-import { checkSite, publish, type AuthoredFile } from './publication.js';
+import { decodeReferences, elementsOf, readMarkup } from './markup.js';
+import { checkSite, publish, SHELL_CSS, type AuthoredFile } from './publication.js';
 
 /** A disclosure input, as the command passes it; the pages carry it (PEX-REQ-004 is tested through the command). */
 const DISCLOSURE = { unscreenedCloneRead: false, providers: ['p'], statement: 'No session of this run was given the unscreened clone.' } as const;
@@ -15,6 +15,8 @@ const DISCLOSURE = { unscreenedCloneRead: false, providers: ['p'], statement: 'N
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
 const list = readConstructList(shipped) as ConstructList;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+/** No admitted source and a named provider: these tests are about publication, not about references (syzygy-x0j4.4.4). */
+const SOURCELESS = { source: { admitted: new Map<string, Uint8Array>(), excluded: new Set<string>() }, provider: 'provider-p' };
 
 const page = (body: string, head = ''): string =>
   `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n${head}</head>\n<body>\n${body}\n</body>\n</html>\n`;
@@ -34,7 +36,7 @@ describe('the shipped list reads, and a list that does not read admits nothing',
   });
 
   it('refuses every authored file when the recipe states no list', () => {
-    const published = publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
+    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
     expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
   });
 });
@@ -112,6 +114,231 @@ describe('admission refuses by class', () => {
   });
 });
 
+describe('character references decode as a browser decodes them', () => {
+  // #1203 review N2: HTML's named references are case-sensitive, so `&Colon;` is U+2237 and never a colon; this reader holds a
+  // short table, and a name outside it, in any case, is a reference it does not decode.
+  it('decodes a named reference only in the case HTML\'s table holds it', () => {
+    expect(decodeReferences('a&colon;b')).toEqual('a:b');
+    expect(decodeReferences('a&Colon;b')).toEqual(undefined);
+    expect(decodeReferences('a&AMP;b')).toEqual(undefined);
+    expect(decodeReferences('a&constructor;b')).toEqual(undefined);
+  });
+
+  it('refuses an address whose colon is written &Colon;, which a browser does not read as a colon', () => {
+    expect(classes(page('<p><a href="https&Colon;//example.invalid/">x</a></p>'))).toEqual(['unparseable']);
+  });
+});
+
+describe('refusal classes and details name what a browser would do', () => {
+  // #1203 review N3: each case below was refused or admitted for a reason other than the one a browser gives it.
+  const sheetFindings = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('classes a quoted address after spaces or a comment by the address it names', () => {
+    expect(sheetClasses(`p { background-color: url(${' '.repeat(70)}"https://example.invalid/x"); }`)).toEqual(['external-load']);
+    expect(sheetClasses('p { background-color: url(/**/"https://example.invalid/x"); }')).toEqual(['external-load']);
+  });
+
+  it('reads xurl() as a function of its own, which loads nothing', () => {
+    expect(sheetFindings('p { color: xurl(a); }')).toEqual(['unlisted-construct: the function xurl()']);
+  });
+
+  it('reads a number with an exponent as one number, so 1E-2px is not negative and -1E-2px is', () => {
+    expect(sheetFindings('p { margin-left: 1E-2px; }')).toEqual([]);
+    expect(sheetFindings('p { margin-left: -1E-2px; }')).toEqual(['unlisted-construct: a negative value in margin-left']);
+  });
+
+  it('admits a local paint written with a reference or in capitals, as a browser reads it', () => {
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(&#35;a)"></rect><rect fill="URL(#a)"></rect></svg>'))).toEqual([]);
+  });
+
+  it('admits terms and descriptions grouped in a <div> of a <dl>, and no deeper', () => {
+    expect(classes(page('<dl><div><dt>a</dt><dd>b</dd></div></dl>'))).toEqual([]);
+    expect(classes(page('<dl><div><div><dt>a</dt></div></div></dl>'))).toEqual(['unparseable']);
+  });
+});
+
+describe('the cases the M1-C review found no fixture for', () => {
+  // #1203 review N1: a reviewer mutant of each rule below survived the M1-C tests (X4, X7, X8, X12, X13; X10 is PEX-REQ-012's).
+  const sheetFindings = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('refuses a heading inside a heading through an inline element between them (X4)', () => {
+    expect(classes(page('<h1>a <em><h2>b</h2></em></h1>'))).toEqual(['unparseable']);
+  });
+
+  it('admits an opaque colour whose alpha follows a slash (X7)', () => {
+    expect(sheetFindings('a { color: rgb(0 0 0 / 1); }')).toEqual([]);
+  });
+
+  it('refuses calc() in a font size (X8)', () => {
+    expect(sheetFindings('p { font-size: calc(1rem + 1px); }')).toEqual(['unlisted-construct: calc() outside a width or height in font-size']);
+  });
+
+  it('refuses a tag name run on by a vertical tab or a no-break space, which HTML does not end a name at (X12)', () => {
+    // By the run-on rule itself: read as a space, the same bytes would be refused anyway, for an unquoted attribute.
+    const runOn = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+    expect(runOn(page('<p><em\u000bx>y</em></p>'))).toEqual(['unparseable: a tag name that runs on past <em> as a browser reads it']);
+    expect(runOn(page('<p><em\u00a0x>y</em></p>'))).toEqual(['unparseable: a tag name that runs on past <em> as a browser reads it']);
+  });
+
+  it('refuses a zero maximum width (X13)', () => {
+    expect(sheetFindings('p { max-width: 0; }')).toEqual(['unlisted-construct: a zero size in max-width']);
+  });
+});
+
+describe('the value rules judge an SVG attribute as the CSS a browser reads it as', () => {
+  // #1203 review S3: SVG presentation attributes bypassed the value rules, so a drawing's text could be hidden by its own
+  // attributes. They are judged decoded, by the same rules as a stylesheet's declarations, and a few drawing-only rules beside.
+  const svg = (inner: string, attributes = ''): string => page(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"${attributes}>${inner}</svg>`);
+  const details = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it.each([
+    ['a transparent fill', svg('<text x="1" y="15" fill="transparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
+    ['a transparent fill spelled with a reference', svg('<text x="1" y="15" fill="&#116;ransparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
+    ['a fill with an alpha digit', svg('<text x="1" y="15" fill="#0000">Hidden</text>'), 'unlisted-construct: a colour with an alpha channel in fill on <text>'],
+    ['a zero font size', svg('<text x="1" y="15" font-size="0">Hidden</text>'), 'unlisted-construct: a zero size in font-size on <text>'],
+    ['a zero scale', svg('<text x="1" y="15" transform="scale(0)">Hidden</text>'), 'unlisted-construct: a zero scale in transform on <text>'],
+    ['a matrix with no area', svg('<text x="1" y="15" transform="matrix(1 0 0 0 0 0)">Hidden</text>'), 'unlisted-construct: a matrix that flattens in transform on <text>'],
+    ['a skew of a right angle', svg('<text x="1" y="15" transform="skewX(90)">Hidden</text>'), 'unlisted-construct: a skew of a right angle in transform on <text>'],
+    ['no fill on text', svg('<text x="1" y="15" fill="none">Hidden</text>'), 'unlisted-construct: no fill on text in fill on <text>'],
+    ['no fill on a group that holds text', svg('<g fill="none"><text x="1" y="15">Hidden</text></g>'), 'unlisted-construct: no fill on text in fill on <g>'],
+    ['a zero drawing width', svg('<text x="1" y="15">Hidden</text>', ' width="0"'), 'unlisted-construct: a zero size in width on <svg>'],
+  ])('refuses %s', (_name, html, expected) => {
+    expect(details(html)).toEqual([expected]);
+  });
+
+  it('refuses a viewBox of no width, which disables rendering', () => {
+    expect(details(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 20"><text x="1" y="15">Hidden</text></svg>'))).toEqual(['unlisted-construct: a viewBox of no width or height in viewbox on <svg>']);
+  });
+
+  it('admits negative geometry, a turned or moved drawing, no fill on a shape, and text in its current colour', () => {
+    expect(details(svg('<rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#333"></rect><text x="1" y="15" fill="currentColor" transform="translate(-5 0) rotate(-5) scale(2)">Shown</text>'))).toEqual([]);
+  });
+});
+
+describe('the value rules close the residuals a stylesheet rule can name', () => {
+  // #1203 review S3: the residuals the reviewer found that one value names alone. A colour equal to a background set elsewhere,
+  // a tiny but non-zero size and a one-pixel box whose content overflows stay residuals (publication.ts and the evidence record).
+  it.each([
+    ['a zero line height', 'p { line-height: 0; }', 'a zero size in line-height'],
+    ['zero grid tracks', 'main { display: grid; grid-template-columns: 0 0; }', 'a zero track in grid-template-columns'],
+    ['repeated zero grid tracks', 'main { display: grid; grid-template-columns: repeat(3, 0px); }', 'a zero track in grid-template-columns'],
+    ['a background in the text\'s own colour', 'p { background-color: currentcolor; }', 'a background the colour of the text in background-color'],
+  ])('refuses %s', (_name, css, expected) => {
+    expect(judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`)).toEqual([`unlisted-construct: ${expected}`]);
+  });
+
+  it('admits a zero minimum inside minmax(), which is not a zero track', () => {
+    expect(sheetClasses('main { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; }')).toEqual([]);
+  });
+});
+
+describe('the #1205 review: what an authored page or stylesheet may not do to the shell', () => {
+  const details = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+  const sheetDetails = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('refuses a selector naming a shell mark or a shell id, in any case (B1)', () => {
+    expect(sheetDetails('main p [data-pex-shell="failed-check"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-shell]']);
+    expect(sheetDetails('[DATA-PEX-CHECK] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-check]']);
+    expect(sheetDetails('#pex-check-1 { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s id #pex-check-1']);
+    expect(sheetDetails('[id="PEX-check-1"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [id]']);
+    expect(sheetDetails('span { color: #ffffff; } #mine { color: #333333; }')).toEqual([]);
+  });
+
+  it('admits the shell\'s own stylesheet, whose pins on its marks are the only !important a stylesheet may carry (B1)', () => {
+    expect(judgeStylesheet(encode(SHELL_CSS), list, 'shell')).toEqual([]);
+    expect(SHELL_CSS).toContain('[data-pex-shell], [data-pex-shell] * { color: #1b1b1b !important; background-color: #ffffff !important;');
+    expect(sheetDetails('span { color: #1b1b1b !important; }')).toEqual(['unlisted-construct: !important on color']);
+  });
+
+  it('refuses a block, or a mark, inside a link, and a mark on a link (B2)', () => {
+    expect(details(page('<main><a href="b.html"><p data-pex-kind="declares">x</p></a></main>'))).toEqual([
+      'unlisted-construct: <p> inside a link, where the shell could not mark it',
+      'unlisted-construct: the mark data-pex-kind on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><p data-pex-framing=""><a href="b.html"><span data-pex-ref="a.py#L1">x</span></a></p></main>'))).toEqual([
+      'unlisted-construct: the mark data-pex-ref on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><a href="b.html" data-pex-kind="declares">x</a></main>'))).toEqual([
+      'unlisted-construct: the mark data-pex-kind on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><p data-pex-framing="">See <a href="b.html"><em>b</em></a>.</p></main>'))).toEqual([]);
+  });
+
+  it('refuses a character reference in an id or a mark the shell reads as written (B3)', () => {
+    expect(details(page('<main><p data-pex-framing="" id="pex&#45;check-1">x</p></main>'))).toEqual(['unparseable: a character reference in id on <p>, which the shell reads as written']);
+    expect(details(page('<main><p data-pex-kind="decl&#97;res" data-pex-ref="a.py#L1">x</p></main>'))).toEqual(['unparseable: a character reference in data-pex-kind on <p>, which the shell reads as written']);
+  });
+
+  it('refuses one id on two elements (N3)', () => {
+    expect(details(page('<main><p data-pex-framing="" id="a">x</p><p data-pex-framing="" id="a">y</p></main>'))).toEqual(['unparseable: the id "a" on more than one element']);
+  });
+
+  it('refuses a mark on an element that holds no text (N2)', () => {
+    expect(details(page('<main><hr data-pex-kind="declares"><p data-pex-framing="">after</p></main>'))).toEqual(['unlisted-construct: the mark data-pex-kind on <hr>, an element that holds no text']);
+  });
+
+  it('refuses authored text that reads as the shell\'s, across an element boundary too (N1)', () => {
+    expect(details(page('<main><p data-pex-framing="">Check failed: nothing.</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(details(page('<main><p data-pex-framing="">This account was <em>composed by a model session</em>: mine.</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "This account was composed by a model session"']);
+    expect(details(page('<main><p data-pex-framing="">[the author&#39;s inference] x</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[the author\'s inference]"']);
+    expect(details(page('<main><p data-pex-framing="">A check failed once; it is Unknown why.</p></main>'))).toEqual([]);
+  });
+
+  it('reads the shell\'s words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)', () => {
+    const reads = (text: string): string[] => details(page(`<main><p data-pex-framing="">${text}</p></main>`));
+    expect(reads('Check\nfailed: nothing.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(reads('check  failed : nothing.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(reads('This account was composed by a model-session.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "This account was composed by a model session"']);
+    expect(reads('See [evidence : a.py, line 1].')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[evidence:"']);
+    expect(reads('[UNKNOWN] owner')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[Unknown]"']);
+    expect(reads('The evidence: a.py, line 1.')).toEqual([]);
+  });
+
+  it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
+    expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
+    expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
+    expect(sheetDetails('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual([]);
+    expect(sheetDetails('p { color: #1b1b1b; background-color: #ffffff; }')).toEqual([]);
+  });
+
+  it('admits a text decoration only as a line under or over the text, with its style (#1205 recheck B1a)', () => {
+    const decoration = 'unlisted-construct: a decoration other than a line under or over the text in text-decoration';
+    expect(sheetDetails('body { text-decoration: line-through #ffffff 60px; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: line-through; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline #1b1b1b; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline 9px; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline overline wavy; }')).toEqual([]);
+    expect(sheetDetails('a { text-decoration: none; }')).toEqual([]);
+  });
+
+  it('admits alignment only at the start, or safe, and vertical-align only by keyword (#1205 second recheck)', () => {
+    const alignment = (property: string): string => `unlisted-construct: an alignment that can put overflow before the page's start in ${property}`;
+    expect(sheetDetails('div { display: flex; justify-content: flex-end; } p.c { white-space: nowrap; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: grid; justify-content: end; } p.c { width: 5000px; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: grid; justify-content: center; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: flex; height: 1px; align-items: center; } p.c { width: 1px; }')).toEqual([alignment('align-items')]);
+    expect(sheetDetails('div { justify-content: space-around; align-items: unsafe center; }')).toEqual([alignment('justify-content'), alignment('align-items')]);
+    expect(sheetDetails('p.c { display: inline; vertical-align: 9000px; }')).toEqual(['unlisted-construct: a raise or drop by a length in vertical-align']);
+    expect(sheetDetails('em { vertical-align: 50%; }')).toEqual(['unlisted-construct: a raise or drop by a length in vertical-align']);
+    expect(sheetDetails('div { display: flex; justify-content: safe center; align-items: stretch; } em { vertical-align: super; }')).toEqual([]);
+    expect(sheetDetails('div { display: grid; justify-content: start; align-items: normal; }')).toEqual([]);
+  });
+
+  it('refuses an authored position or z-index, which the shell keeps to raise its marks (#1205 recheck B1b)', () => {
+    expect(sheetDetails('p { position: relative; z-index: 9; }')).toEqual([
+      'reserved-for-shell: the shell\'s property position',
+      'reserved-for-shell: the shell\'s property z-index',
+    ]);
+  });
+
+  it('refuses a skew of a right angle in either direction (E12)', () => {
+    expect(details(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text x="1" y="15" transform="skewX(-90)">a</text><text x="1" y="15" transform="skewY(270)">b</text></svg>'))).toEqual([
+      'unlisted-construct: a skew of a right angle in transform on <text>',
+      'unlisted-construct: a skew of a right angle in transform on <text>',
+    ]);
+  });
+});
+
 describe('stylesheets are judged by the same list', () => {
   it('admits an opaque colour function and a string of plain words', () => {
     expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);
@@ -127,10 +354,11 @@ describe('stylesheets are judged by the same list', () => {
     ['a local url()', 'p { background-color: url(x.png); }', ['unlisted-construct']],
     ['an expression()', 'p { width: expression(1); }', ['script']],
     ['an at-rule', '@media print { p { color: red; } }', ['unlisted-construct']],
-    ['an unlisted property', 'p { position: absolute; }', ['unlisted-construct']],
+    ['an unlisted property', 'p { float: left; }', ['unlisted-construct']],
     ['a value outside its list', 'p { display: none; }', ['unlisted-construct']],
     ['a pseudo-element', 'p::before { color: red; }', ['unlisted-construct']],
     ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
+    ['the shell\'s focus band', 'a { box-shadow: 0 0 0 2px #b3261e; }', ['reserved-for-shell']],
     ['!important', 'p { color: red !important; }', ['unlisted-construct']],
     ['an escape', 'p { color: \\72 ed; }', ['unparseable']],
     ['a load hidden behind a comment opened in a string', 'p{font-family:"/*"}p{background-color:url(https://example.invalid/x)}p{font-family:"*/"}', ['unparseable']],
@@ -181,7 +409,7 @@ describe('publication', () => {
     { path: 'bad.html', bytes: encode(page('<script>1</script>')) },
     { path: 'notes.txt', bytes: encode('x') },
   ];
-  const result = publish({ disclosure: DISCLOSURE, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
+  const result = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
 
   it('keeps every authored byte of an admitted page, in order, around the shell\'s marks', () => {
     const published = result.files['pages/a.html']!;
@@ -216,7 +444,8 @@ describe('publication', () => {
   });
 
   it('checks each figure\'s text equivalent and each published page\'s loads, and records each failure as a trust failure', () => {
-    expect(result.checks.filter((check) => check.check !== 'shell-constructs' && check.check !== 'keyboard')).toEqual([
+    // The checks of PEX-REQ-012 and 013; those of the evidence, link and kind checks are the conformance tests' (syzygy-x0j4.4.4).
+    expect(result.checks.filter((check) => check.check === 'text-equivalent' || check.check === 'offline')).toEqual([
       { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-1', result: 'passed', detail: 'the text equivalent names all 2 labels of the drawing' },
       { check: 'text-equivalent', subject: 'pages/a.html#pex-figure-2', result: 'failed', detail: 'the figure has no text equivalent' },
       { check: 'offline', subject: 'evidence.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
@@ -224,7 +453,8 @@ describe('publication', () => {
       { check: 'offline', subject: 'pages/a.html', result: 'failed', detail: 'the page loads pages/missing.css, which the site does not hold' },
       { check: 'offline', subject: 'pages/bad.html', result: 'passed', detail: 'every resource the page loads is a file of the site' },
     ]);
-    expect(result.trustFailures.map((failure) => [failure.class, failure.subject])).toEqual([
+    expect(result.trustFailures.filter((failure) => ['refused-page', 'text-equivalent', 'offline-or-keyboard'].includes(failure.class))
+      .map((failure) => [failure.class, failure.subject])).toEqual([
       ['refused-page', 'pages/bad.html'],
       ['text-equivalent', 'pages/a.html#pex-figure-2'],
       ['offline-or-keyboard', 'pages/a.html'],
@@ -247,13 +477,13 @@ describe('publication', () => {
     ]);
     expect(result.checks.filter((check) => check.check === 'keyboard').map((check) => check.result)).toEqual(['passed', 'passed', 'passed', 'passed']);
     expect(result.evidenceReferences).toEqual([
-      { id: 'pex-ref-1', page: 'pages/a.html', reference: 'src/a.py#L1-L2' },
-      { id: 'pex-ref-2', page: 'pages/a.html', reference: 'src/b.py#L3' },
+      { id: 'pex-ref-1', page: 'pages/a.html', reference: 'src/a.py#L1-L2', result: 'fails', reason: 'path-absent' },
+      { id: 'pex-ref-2', page: 'pages/a.html', reference: 'src/b.py#L3', result: 'fails', reason: 'path-absent' },
     ]);
   });
 
   it('marks a figure\'s missing labels at the figure, and records a drawing with no text label as a check not run', () => {
-    const missing = publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
+    const missing = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'm.html', bytes: encode(page([
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg><div data-pex-text-equivalent=""><p>Alpha only.</p></div></figure>',
       '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"></rect></svg><div data-pex-text-equivalent=""><p>A square.</p></div></figure>',
     ].join('\n'))) }] });
@@ -266,11 +496,11 @@ describe('publication', () => {
 
   it('gives two candidates that differ in one authored byte, the commit or the recipe different identities', () => {
     const one = [{ path: 'a.html', bytes: encode('a') }];
-    const base = publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
-    expect(publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
-    expect(publish({ disclosure: DISCLOSURE, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
-    expect(publish({ disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+    const base = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path: 'a.html', bytes: encode('b') }] }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
   });
 });
 

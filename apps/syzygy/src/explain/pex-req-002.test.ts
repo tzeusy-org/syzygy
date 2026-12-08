@@ -161,7 +161,8 @@ describe('PEX-REQ-002: a stand-in author result is screened before it is kept or
     const out = join(scratch, 'out');
     const overlap = `token=AAAAAAAApassword = ${SYNTHETIC_STEM}0003`;
     const planted = page(`Setup: ${PLANTED_ASSIGNMENT}`, `<h1>Setup</h1>\n<p>The service lives at ${PLANTED_URL} today; ${overlap}.</p>`);
-    const clean = page('A guide', '<h1>A guide</h1>\n<p>What the subject does.</p>');
+    // Framing blocks, so the kinds-of-statement check (PEX-REQ-033, syzygy-x0j4.4.4) adds no mark to the published page.
+    const clean = page('A guide', '<h1 data-pex-framing="">A guide</h1>\n<p data-pex-framing="">What the subject does.</p>');
     const named = page('Named', '<p>a page whose file name holds the planted value</p>');
     const standIn = writeStandIn(scratch, { 'index.html': planted, 'guide.html': clean, [`${PLANTED_ASSIGNMENT.replace(/ /gu, '')}.html`]: named });
     const withRecipe = args(out).map((arg, index, all) => (all[index - 1] === '--recipe' ? writePublishingRecipe(scratch) : arg));
@@ -178,7 +179,7 @@ describe('PEX-REQ-002: a stand-in author result is screened before it is kept or
       { path: 'index.html', sha256: sha256Hex(MARKER) },
     ]);
     expect(readFileSync(join(out, 'candidates', candidates[0]!.identity, 'authored', 'index.html'), 'utf8')).toBe(MARKER);
-    expect(readFileSync(join(out, 'site/pages/guide.html'), 'utf8')).toContain('<p>What the subject does.</p>');
+    expect(readFileSync(join(out, 'site/pages/guide.html'), 'utf8')).toContain('<p data-pex-framing="">What the subject does.</p>');
     expect(sweep(out)).toEqual([]);
   });
 });

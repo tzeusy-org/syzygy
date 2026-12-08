@@ -9,8 +9,8 @@
 // published site against the list finds nothing off it.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
-import { readCss, type Declaration } from './css.js';
-import { attributeOf, decodeReferences, elementsOf, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
+import { readCss, readDeclaration, type Declaration } from './css.js';
+import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { REFUSAL_CLASSES, type RefusalClass } from './vocabulary.js';
 
 export interface Finding {
@@ -25,6 +25,27 @@ export type Writer = 'authored' | 'shell';
 const ACTIVE = new Set(['iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'portal', 'fencedframe', 'foreignobject', 'noembed', 'noframes']);
 
 /** Attributes whose value is an address a browser loads or follows. Only a link's and a stylesheet link's `href` are admitted. */
+/** Attributes the shell and its checks read as written: their values may hold no character reference. */
+const READ_AS_WRITTEN: ReadonlySet<string> = new Set([
+  'id', 'data-pex-kind', 'data-pex-framing', 'data-pex-ref', 'data-pex-disagrees', 'data-pex-figure', 'data-pex-text-equivalent',
+  'data-pex-opening', 'data-pex-journey', 'data-pex-condition', 'data-pex-reason', 'data-pex-gap',
+]);
+/** HTML's void elements, which hold no text and so can be no block of a statement. */
+const VOID: ReadonlySet<string> = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
+/** Elements that make a block, which the shell could not mark inside a link: its marks after a link stand after the whole link. */
+const BLOCKS_IN_LINK: ReadonlySet<string> = new Set([
+  'address', 'article', 'aside', 'blockquote', 'details', 'dialog', 'div', 'dl', 'dt', 'dd', 'fieldset', 'figcaption', 'figure', 'footer',
+  'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup', 'hr', 'li', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'search', 'section',
+  'table', 'ul',
+]);
+/** Words only the shell writes: the openings of its marks and its kind labels. Authored text that holds one would pass for the
+ * shell (#1205 review N1). */
+const SHELL_WORDS: readonly string[] = [
+  'Check failed:', 'What a check shows:', 'This account was composed by a model session', 'Marked disagreement:', 'Label check not run',
+  '[evidence:', 'an external link, outside this explanation', '[what the subject declares]', '[what the implementation holds]',
+  '[what the work record shows]', "[the author's inference]", '[Unknown]',
+];
+
 const ADDRESS_ATTRIBUTES = new Set([
   'href', 'src', 'srcset', 'srcdoc', 'action', 'formaction', 'xlink:href', 'poster', 'data', 'background', 'ping', 'codebase',
   'lowsrc', 'dynsrc', 'manifest', 'cite', 'longdesc', 'usemap', 'archive', 'classid', 'profile', 'icon', 'imagesrcset', 'content',
@@ -36,7 +57,7 @@ const LOCAL_PAGE = /^[a-z0-9][a-z0-9._-]*\.html(?:#[A-Za-z][A-Za-z0-9_.:-]*)?$/u
 const LOCAL_STYLESHEET = /^[a-z0-9][a-z0-9._-]*\.css$/u;
 const OUTSIDE_LINK = /^https?:\/\/[^\s"'<>\\]+$/iu;
 const SHELL_LEVEL = /^(?:\.\.\/|pages\/)/u;
-const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/u;
+const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/iu;
 /** The SVG attributes that are text, names or references, never read as CSS; xmlns is compared whole below. */
 const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
   'id', 'class', 'role', 'lang', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-pex-ref', 'data-pex-figure',
@@ -44,13 +65,14 @@ const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
 ]);
 const SVG_PLAIN_VALUE = /^[A-Za-z0-9#%., +-]*$/u;
 const SVG_TRANSFORM = /^(?:(?:matrix|translate|scale|rotate|skewx|skewy)\([0-9eE., +-]*\)[ ,]*)+$/iu;
+/** The SVG attributes a browser reads as CSS properties, so the core's value rules judge their decoded values as they judge a
+ * stylesheet's (#1203 review S3). Geometry (x, y, d, points and the like) may be negative and is not among them. */
+const SVG_PRESENTATION: ReadonlySet<string> = new Set([
+  'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-family', 'font-weight', 'width', 'height',
+]);
+/** The SVG elements that draw text, which `fill="none"` on them or an ancestor makes invisible. */
+const SVG_TEXT_ELEMENTS: ReadonlySet<string> = new Set(['text', 'tspan']);
 
-/** An address as a browser reads it: references decoded, tabs and line breaks removed, controls and spaces trimmed. */
-function addressOf(raw: string): string | undefined {
-  const decoded = decodeReferences(raw);
-  if (decoded === undefined) return undefined;
-  return decoded.replace(/[\t\n\r]/gu, '').replace(/^[\u0000- ]+|[\u0000- ]+$/gu, '');
-}
 
 /** The class of an address that is not one this capability admits where it stands. */
 function classOfAddress(address: string): RefusalClass {
@@ -82,12 +104,22 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       findings.push({ class: 'reserved-for-shell', detail: `the shell's attribute ${said}` });
       continue;
     }
+    if (READ_AS_WRITTEN.has(name) && attribute.value.includes('&')) {
+      // The shell and its checks read these as written, and a browser decodes them: `pex&#45;check-1` would be a second
+      // `pex-check-1` (#1205 review B3). Refused rather than decoded in every reader.
+      findings.push({ class: 'unparseable', detail: `a character reference in ${said}, which the shell reads as written` });
+      continue;
+    }
+    if (writer === 'authored' && name.startsWith('data-pex-') && element.namespace === 'html' && VOID.has(element.name)) {
+      findings.push({ class: 'unlisted-construct', detail: `the mark ${said}, an element that holds no text` });
+      continue;
+    }
     if (writer === 'authored' && name === 'id' && attribute.value.toLowerCase().startsWith('pex-')) {
       findings.push({ class: 'reserved-for-shell', detail: `the id ${attribute.value}, whose prefix pex- is the shell's` });
       continue;
     }
     if (ADDRESS_ATTRIBUTES.has(name)) {
-      const address = addressOf(attribute.value);
+      const address = readAddress(attribute.value);
       if (address === undefined) {
         findings.push({ class: 'unparseable', detail: `a character reference in ${said} this reader does not decode` });
         continue;
@@ -113,6 +145,8 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       findings.push({ class: classOfAddress(loaded.trim()), detail: `the address ${JSON.stringify(address)} in ${said}` });
       continue;
     }
+    // The value a browser reads: an SVG presentation attribute's decoded value, else the value as written.
+    let read = attribute.value.trim();
     if (element.namespace === 'svg' && !SVG_TEXT_ATTRIBUTES.has(name)) {
       // A browser reads an SVG presentation attribute as CSS, after decoding its character references: so the decoded value
       // must be numbers, keywords and hex colours alone, a local paint `url(#id)`, or a transform list. No escape, no other
@@ -130,9 +164,11 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
           : { class: 'unlisted-construct', detail: `a value of ${said} that is not numbers, keywords, a hex colour, a local paint or a transform` });
         continue;
       }
+      read = value;
+      for (const detail of svgValueRules(element, name, value)) findings.push({ class: 'unlisted-construct', detail: `${detail} in ${said}` });
     }
-    if (/url\(/iu.test(attribute.value) && !LOCAL_PAINT.test(attribute.value.trim())) {
-      const inner = /url\(\s*["']?([^"')]*)/iu.exec(attribute.value)?.[1] ?? '';
+    if (/url\(/iu.test(read) && !LOCAL_PAINT.test(read)) {
+      const inner = /url\(\s*["']?([^"')]*)/iu.exec(read)?.[1] ?? '';
       findings.push({ class: classOfAddress(inner.trim()), detail: `the address in ${said}` });
       continue;
     }
@@ -166,7 +202,7 @@ const TABLE_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
 
 /** The page's shape, which publication needs to place the shell: a doctype, then `html` holding `head` then `body`; and the
  * structures a browser would rebuild differently from the text (text loose in a table, a link inside a link). */
-function judgeStructure(document: MarkupDocument, findings: Finding[]): void {
+function judgeStructure(document: MarkupDocument, findings: Finding[], writer: Writer): void {
   const fault = (detail: string): void => { findings.push({ class: 'unparseable', detail }); };
   if (!document.doctype) fault('the page does not open with <!DOCTYPE html>');
   if (!document.children.every((node) => node.kind === 'element' || isBlank(node))) fault('text outside the <html> element');
@@ -193,8 +229,52 @@ function judgeStructure(document: MarkupDocument, findings: Finding[]): void {
     if (element.namespace === 'html' && element.name === 'a' && [...elementsOf(element.children)].some((inner) => inner.name === 'a')) {
       fault('a link inside a link');
     }
+    if (writer === 'authored' && element.name === 'a') judgeLink(element, findings);
   }
   judgeImpliedEnds(parts[1]!, [], fault);
+  const seen = new Set<string>();
+  for (const element of elementsOf(html.children)) {
+    const id = attributeOf(element, 'id');
+    if (id === undefined) continue;
+    if (seen.has(id)) fault(`the id ${JSON.stringify(id)} on more than one element`);
+    seen.add(id);
+  }
+  if (writer === 'authored') {
+    const said = foldWords(textOf(parts[1]!.children));
+    for (const words of SHELL_WORDS) {
+      if (said.includes(foldWords(words))) findings.push({ class: 'reserved-for-shell', detail: `text that reads as the shell's: ${JSON.stringify(words)}` });
+    }
+  }
+}
+
+/** Text as the shell-words check compares it (#1205 recheck): case folded, a hyphen or dash read as a space, every run of
+ * spaces one space, and no space beside a colon or a square bracket; so `check  failed :`, `model-session` and `[evidence : x]`
+ * read as the shell's words do. */
+function foldWords(text: string): string {
+  return text.toLowerCase().replace(/[-\u2010-\u2015\u2212]/gu, ' ').replace(/\s+/gu, ' ').replace(/ ?([:[\]]) ?/gu, '$1');
+}
+
+/** A link holds no block and carries no mark, on itself or inside it: the shell places a block's marks after any link the block
+ * holds, which for a block inside a link is after the block (#1205 review B2). */
+function judgeLink(link: ElementNode, findings: Finding[]): void {
+  for (const element of [link, ...elementsOf(link.children)]) {
+    if (element !== link && element.namespace === 'html' && BLOCKS_IN_LINK.has(element.name)) {
+      findings.push({ class: 'unlisted-construct', detail: `<${element.name}> inside a link, where the shell could not mark it` });
+    }
+    for (const attribute of element.attributes) {
+      if (attribute.name.startsWith('data-pex-')) findings.push({ class: 'unlisted-construct', detail: `the mark ${attribute.name} on or inside a link, where the shell could not place its marks` });
+    }
+  }
+}
+
+/** The text a reader reads under `nodes`, references decoded, element boundaries joined. */
+function textOf(nodes: readonly Node[]): string {
+  let text = '';
+  for (const node of nodes) {
+    if (node.kind === 'text') text += decodeReferences(node.text) ?? node.text;
+    else if (node.kind === 'element') text += textOf(node.children);
+  }
+  return text;
 }
 
 /** Elements whose start tag closes an open `<p>` (HTML's parsing rules), so a browser would end the paragraph before them. */
@@ -204,6 +284,8 @@ const CLOSES_P: ReadonlySet<string> = new Set([
 ]);
 const HEADINGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const REQUIRED_PARENT: Readonly<Record<string, ReadonlySet<string>>> = { li: new Set(['ul', 'ol']), dt: new Set(['dl']), dd: new Set(['dl']) };
+/** A term or description may also stand in a `<div>` that is itself a child of `<dl>`, as HTML allows for grouping. */
+const GROUPED_IN_DL: ReadonlySet<string> = new Set(['dt', 'dd']);
 
 /** The nestings a browser ends early by an implied end tag, so that its tree would differ from the text's: a block inside a
  * paragraph, a heading inside a heading, a list item outside a list, a term or description outside a description list. Refused
@@ -214,7 +296,8 @@ function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fa
       if (CLOSES_P.has(child.name) && ancestors.concat(element.name).includes('p')) fault(`<${child.name}> inside a <p>, which a browser ends before it`);
       if (HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))) fault(`<${child.name}> inside a heading`);
       const parents = REQUIRED_PARENT[child.name];
-      if (parents !== undefined && !parents.has(element.name)) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
+      const grouped = GROUPED_IN_DL.has(child.name) && element.name === 'div' && ancestors[ancestors.length - 1] === 'dl';
+      if (parents !== undefined && !parents.has(element.name) && !grouped) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
     }
     judgeImpliedEnds(child, ancestors.concat(element.name), fault);
   }
@@ -243,7 +326,7 @@ export function judgePage(bytes: Uint8Array, list: ConstructList, writer: Writer
     findings.push({ class: cls, detail: `a <${name}> element, whose content is not read` });
     return { findings, stylesheets };
   }
-  judgeStructure(read, findings);
+  judgeStructure(read, findings, writer);
   return { findings, stylesheets, document: read };
 }
 
@@ -251,7 +334,7 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
   for (const property of use.declarations) {
     const shellAllowed = shellOnly.properties.get(property.property);
     const allowed = list.properties.get(property.property) ?? (writer === 'shell' ? shellAllowed : undefined);
-    if (property.important) findings.push({ class: 'unlisted-construct', detail: `!important on ${property.property}` });
+    if (property.important && writer !== 'shell') findings.push({ class: 'unlisted-construct', detail: `!important on ${property.property}` });
     if (allowed === undefined) {
       findings.push(writer === 'authored' && shellAllowed !== undefined
         ? { class: 'reserved-for-shell', detail: `the shell's property ${property.property}` }
@@ -278,15 +361,107 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
   }
 }
 
-const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height']);
+/** What the value rules refuse in an SVG attribute's decoded value: those of a stylesheet for a presentation attribute; a
+ * transform that flattens what it draws; a viewBox of no width or height, which disables rendering; and no fill on an element
+ * that draws text or holds one. */
+function svgValueRules(element: ElementNode, name: string, value: string): string[] {
+  const refused: string[] = [];
+  if (SVG_PRESENTATION.has(name) && !LOCAL_PAINT.test(value)) {
+    const declaration = readDeclaration(name, value);
+    if ('fault' in declaration) refused.push(`a value this reader does not read (${declaration.fault})`);
+    else refused.push(...valueRules(declaration));
+  }
+  if (name === 'transform') refused.push(...transformRules(value));
+  if (name === 'viewbox') {
+    const numbers = value.split(/[\s,]+/u).filter((part) => part !== '').map(Number.parseFloat);
+    if (numbers.length === 4 && (numbers[2] === 0 || numbers[3] === 0)) refused.push('a viewBox of no width or height');
+  }
+  if (name === 'fill' && value.toLowerCase() === 'none'
+    && (SVG_TEXT_ELEMENTS.has(element.name) || [...elementsOf(element.children)].some((inner) => SVG_TEXT_ELEMENTS.has(inner.name)))) {
+    refused.push('no fill on text');
+  }
+  return refused;
+}
+
+/** A transform list's functions that flatten what they draw to a line or a point: a zero scale, a matrix with no area, a skew of
+ * a right angle. */
+function transformRules(value: string): string[] {
+  const refused: string[] = [];
+  for (const call of value.matchAll(/([A-Za-z]+)\(([^)]*)\)/gu)) {
+    const name = call[1]!.toLowerCase();
+    const numbers = call[2]!.split(/[\s,]+/u).filter((part) => part !== '').map(Number.parseFloat);
+    if (name === 'scale' && numbers.some((number) => number === 0)) refused.push('a zero scale');
+    if (name === 'matrix' && numbers.length === 6 && numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 0) refused.push('a matrix that flattens');
+    if ((name === 'skewx' || name === 'skewy') && numbers.length === 1 && Math.abs(numbers[0]!) % 180 === 90) refused.push('a skew of a right angle');
+  }
+  return refused;
+}
+
+/** The basic named colours, as hex, so that a rule writing one colour two ways is read as one colour. */
+const NAMED_COLOURS: Readonly<Record<string, string>> = {
+  black: '#000000', silver: '#c0c0c0', gray: '#808080', grey: '#808080', white: '#ffffff', maroon: '#800000', red: '#ff0000',
+  purple: '#800080', fuchsia: '#ff00ff', green: '#008000', lime: '#00ff00', olive: '#808000', yellow: '#ffff00', navy: '#000080',
+  blue: '#0000ff', teal: '#008080', aqua: '#00ffff',
+};
+
+/** A colour value as one spelling: a hex colour, long form; a basic named colour as hex; an rgb() of integers as hex; any other
+ * value lowercased with its spaces removed. */
+function colourKey(value: string): string {
+  const v = value.toLowerCase().replace(/\s+/gu, '');
+  const named = Object.hasOwn(NAMED_COLOURS, v) ? NAMED_COLOURS[v]! : v;
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/u.exec(named);
+  if (short !== null) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+  const rgb = /^rgba?\( ?([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})(?: (?:1|1\.0+|100%))? ?\)$/u.exec(value.toLowerCase().replace(/[\s,/]+/gu, ' '));
+  if (rgb !== null) return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`;
+  return named;
+}
+
+/** A rule whose text colour equals its own background colour, however each is spelled (#1205 review S3). A colour equal to a
+ * background set by another rule or on another element is a residual: it needs the cascade. */
+function equalColours(declarations: readonly Declaration[]): Finding[] {
+  const findings: Finding[] = [];
+  const rules = new Map<number, { color?: string; background?: string }>();
+  for (const declaration of declarations) {
+    const entry = rules.get(declaration.rule) ?? {};
+    if (declaration.property === 'color') entry.color = colourKey(declaration.value);
+    if (declaration.property === 'background-color') entry.background = colourKey(declaration.value);
+    rules.set(declaration.rule, entry);
+  }
+  for (const entry of rules.values()) {
+    if (entry.color !== undefined && entry.color === entry.background) {
+      findings.push({ class: 'unlisted-construct', detail: 'a text colour equal to its background in one rule' });
+    }
+  }
+  return findings;
+}
+
+/** The words a text decoration may carry: a line under or over the text and its style. Line-through strikes the text, and a
+ * thickness or a colour can paint over it; a decoration propagates to every inline descendant, the shell's marks included, and
+ * no descendant rule removes it (#1205 recheck B1a). */
+/** The alignment properties, and the words one may carry: alignment at the start, or `safe` alignment, which falls back to the
+ * start when the content overflows. Any other alignment (`end`, `center`, `flex-end`, `space-around`, ...) puts the overflow of
+ * a wide or tall item, and the marks in it, before the page's start, where scrolling cannot reach it (#1205 second recheck). */
+const ALIGNMENTS = new Set([
+  'justify-content', 'justify-items', 'justify-self', 'align-content', 'align-items', 'align-self', 'place-content', 'place-items', 'place-self',
+]);
+const ALIGNMENT_WORDS = new Set(['normal', 'start', 'flex-start', 'stretch']);
+const DECORATION_WORDS = new Set(['none', 'underline', 'overline', 'solid', 'double', 'dotted', 'dashed', 'wavy']);
+const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);
+/** Properties whose zero tracks lay boxes over one another; a zero minimum inside `minmax()` is not a zero track. */
+const TRACKS = new Set(['grid-template-columns']);
+const BACKGROUNDS = new Set(['background-color']);
 const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height']);
 const COLOUR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla']);
 const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
 
 /** The values the core refuses whatever the recipe lists, because they hide text or a focus ring, move a box over another or
- * reorder what is read: so that the static offline and keyboard checks hold for every admitted stylesheet. A negative number;
+ * reorder what is read. They narrow what an admitted stylesheet can do, so the static offline and keyboard checks hold for more
+ * of what admission lets through; they are not proof, and `publication.ts` names the residuals that pass them. A negative number;
  * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
- * fourth component other than 1); `calc()` outside a width or height; a zero font size, width or height. */
+ * fourth component other than 1); `calc()` outside a width or height; a zero font size, width, height or line height; a zero grid
+ * track; a background in the text's own colour (`currentcolor`); a text decoration other than an underline or overline and its
+ * style (a line-through, a thickness or a colour); an alignment other than at the start, unless `safe`; a `vertical-align` by a
+ * length or percentage. */
 function valueRules(declaration: Declaration): string[] {
   const refused: string[] = [];
   if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');
@@ -301,6 +476,20 @@ function valueRules(declaration: Declaration): string[] {
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
   if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+  if (TRACKS.has(declaration.property)) {
+    const zeros = declaration.numbers.filter((number) => Number.parseFloat(number) === 0).length;
+    const minima = declaration.calls.filter((call) => call.name === 'minmax' && Number.parseFloat(call.arguments.split(',')[0]!.trim()) === 0).length;
+    if (zeros > minima) refused.push('a zero track');
+  }
+  if (BACKGROUNDS.has(declaration.property) && declaration.identifiers.includes('currentcolor')) refused.push('a background the colour of the text');
+  if (ALIGNMENTS.has(declaration.property)) {
+    const words = declaration.value.trim().toLowerCase().split(/\s+/u);
+    if (!words.includes('safe') && !words.every((word) => ALIGNMENT_WORDS.has(word))) refused.push('an alignment that can put overflow before the page\'s start');
+  }
+  if (declaration.property === 'vertical-align' && (declaration.numbers.length > 0 || declaration.calls.length > 0)) refused.push('a raise or drop by a length');
+  if (declaration.property === 'text-decoration' && !declaration.value.trim().toLowerCase().split(/\s+/u).every((word) => DECORATION_WORDS.has(word))) {
+    refused.push('a decoration other than a line under or over the text');
+  }
   return refused;
 }
 
@@ -312,13 +501,26 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
   if ('fault' in use) return [{ class: 'unparseable', detail: use.fault }];
   const findings: Finding[] = [];
   for (const address of use.addresses) {
-    const cls = classOfAddress(address.trim());
+    // Classed by what it names: an address read as unquoted may still open with spaces, a comment or a quote (`url(/**/"x")`).
+    const cls = classOfAddress(address.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*["']?/u, '').trim());
     findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });
   }
   for (const name of use.atRules) {
     if (name !== 'import' || use.addresses.length === 0) findings.push({ class: 'unlisted-construct', detail: `the at-rule @${name}` });
   }
+  if (writer === 'authored') {
+    // Selectors that name the shell's marks or ids: the shell's presentation is its own (#1205 review B1).
+    for (const attribute of use.selectorAttributes) {
+      if (list.shellOnly.htmlAttributes.has(attribute.name) || (attribute.name === 'id' && (attribute.value ?? '').toLowerCase().startsWith('pex-'))) {
+        findings.push({ class: 'reserved-for-shell', detail: `a selector naming the shell's attribute [${attribute.name}]` });
+      }
+    }
+    for (const id of use.selectorIds) {
+      if (id.toLowerCase().startsWith('pex-')) findings.push({ class: 'reserved-for-shell', detail: `a selector naming the shell's id #${id}` });
+    }
+  }
   judgeDeclarations(use, list.css, list.shellOnly.css, writer, findings);
+  findings.push(...equalColours(use.declarations));
   return findings;
 }
 
