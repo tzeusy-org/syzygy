@@ -116,8 +116,13 @@ MUTANTS = [
      "    await pipe.send('Emulation.setScriptExecutionDisabled', { value: true }, sessionId);\n", "", TCAPTURE),
     ("K3-network-reachable", "task 2.7", "a host resolvable while a page is captured", CAPTURE,
      "  '--host-resolver-rules=MAP * ~NOTFOUND',\n", "", TCAPTURE),
-    ("K4-outside-site-opened", "task 2.7", "a page outside the site opened for a capture", CAPTURE,
-     " || segment === '.' || segment === '..')) return undefined;", " || segment === '.')) return undefined;", TCAPTURE),
+    # The site-path guard is two checks, a step out (`..`) refused by name and the resolved path held under the site; each alone
+    # refuses `../outside.html`, so a mutant of one survives (the first run of this file, K4 on the `..` test alone). K4 removes both.
+    ("K4-outside-site-opened", "task 2.7", "a page outside the site opened for a capture: both site-path guards removed", CAPTURE,
+     "  if (page === '' || page.includes('\\\\') || page.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')) return undefined;\n"
+     "  const file = path.resolve(site, ...page.split('/'));\n"
+     "  return file.startsWith(`${path.resolve(site)}${path.sep}`) ? file : undefined;",
+     "  return path.resolve(site, ...page.split('/'));", TCAPTURE),
     ("K5-scratch-left", "task 2.7", "the capture's scratch directory left in the output directory", CAPTURE,
      "      await rm(request.scratch, { recursive: true, force: true });\n", "", TCAPTURE),
     ("K6-socket-bound-unchecked", "task 2.7", "a scratch too deep for the browser's socket not said", CAPTURE,
