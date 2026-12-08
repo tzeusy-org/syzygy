@@ -8,6 +8,7 @@
 // its mark goes; publication places the mark inside that element.
 import { attributeOf, textOf, type ElementNode, type Node } from './markup.js';
 import { STATEMENT_KINDS, type StatementKind } from './vocabulary.js';
+import { entry } from './keyed.js';
 
 /** The kinds that carry at least one evidence reference. */
 export const REFERENCED_KINDS: readonly StatementKind[] = ['declares', 'implementation', 'work', 'inference'];
@@ -148,7 +149,7 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
     if (otherId === undefined) continue;
     const other = byId.get(otherId);
     const otherKind = other === undefined ? undefined : kindOf(other);
-    const complete = other !== undefined && otherKind !== undefined && OPPOSITE[kind] === otherKind
+    const complete = other !== undefined && otherKind !== undefined && entry(OPPOSITE, kind) === otherKind
       && attributeOf(other, 'data-pex-disagrees') === attributeOf(element, 'id') && attributeOf(element, 'id') !== undefined;
     if (complete) {
       disagreements.push({ element, kind, other, otherId, otherKind });

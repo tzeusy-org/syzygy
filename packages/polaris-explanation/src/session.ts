@@ -13,6 +13,7 @@
 // at its step's ceiling.
 import { decodeUtf8 } from '@syzygy/support';
 import { isUnknown, unknownBecause, type Unknown } from './vocabulary.js';
+import { entry, own, put } from './keyed.js';
 
 export const SETTINGS_FILE = 'settings.json';
 export const SETTINGS_FORMAT = 'polaris-explanation/settings/1';
@@ -87,7 +88,7 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
     return { fault: `${SETTINGS_FILE} ceilings must name one usage measure (${USAGE_MEASURES.join(', ')}) and the steps` };
   }
   const steps = ceilings['steps'];
-  if (!isPlainObject(steps) || !exactKeys(steps, STEP_ROLES) || STEP_ROLES.some((role) => !isCount(steps[role], 1))) {
+  if (!isPlainObject(steps) || !exactKeys(steps, STEP_ROLES) || STEP_ROLES.some((role) => !isCount(own(steps, role), 1))) {
     return { fault: `${SETTINGS_FILE} ceilings must give each of ${STEP_ROLES.join(', ')} a whole number of at least 1` };
   }
   if (!isCount(value['captures'], 0)) return { fault: `${SETTINGS_FILE} captures must be a whole number` };
@@ -97,11 +98,11 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
   }
   const limits: Partial<Record<StepRole, SessionLimits>> = {};
   for (const role of STEP_ROLES) {
-    const entry = sessions[role];
-    if (!isPlainObject(entry) || !exactKeys(entry, ['wallClockSeconds', 'maxTurns']) || !isCount(entry['wallClockSeconds'], 1) || !isCount(entry['maxTurns'], 1)) {
+    const limit = own(sessions, role);
+    if (!isPlainObject(limit) || !exactKeys(limit, ['wallClockSeconds', 'maxTurns']) || !isCount(limit['wallClockSeconds'], 1) || !isCount(limit['maxTurns'], 1)) {
       return { fault: `${SETTINGS_FILE} sessions.${role} must be wallClockSeconds and maxTurns, each a whole number of at least 1` };
     }
-    limits[role] = { wallClockSeconds: entry['wallClockSeconds'], maxTurns: entry['maxTurns'] };
+    put(limits, role, { wallClockSeconds: limit['wallClockSeconds'], maxTurns: limit['maxTurns'] });
   }
   return {
     format: SETTINGS_FORMAT,
@@ -194,8 +195,8 @@ export function readToolResult(text: string | undefined): ToolReport {
   const usageObject = isPlainObject(value['usage']) ? value['usage'] : undefined;
   const usage = {} as Record<UsageMeasure, number | Unknown>;
   for (const measure of USAGE_MEASURES) {
-    const figure = usageObject?.[USAGE_FIELDS[measure]];
-    usage[measure] = isCount(figure, 0) ? figure : unreported(`usage.${USAGE_FIELDS[measure]}`);
+    const figure = usageObject === undefined ? undefined : own(usageObject, entry(USAGE_FIELDS, measure));
+    put(usage, measure, isCount(figure, 0) ? figure : unreported(`usage.${entry(USAGE_FIELDS, measure)}`));
   }
   const modelUsage = isPlainObject(value['modelUsage']) ? Object.keys(value['modelUsage']).sort() : [];
   const turns = value['num_turns'];
@@ -219,7 +220,7 @@ export interface Charge {
 }
 
 export function chargeAttempt(report: ToolReport, measure: UsageMeasure, ceiling: number): Charge {
-  const figure = report.usage[measure];
+  const figure = entry(report.usage, measure);
   return isUnknown(figure) ? { measure, amount: ceiling, basis: 'ceiling' } : { measure, amount: figure, basis: 'reported' };
 }
 
