@@ -267,7 +267,8 @@ export function decodeReferences(text: string): string | undefined {
     }
     if (!match[0].endsWith(';')) return undefined;
     if (match[3] !== undefined) {
-      const named = NAMED[match[3].toLowerCase()];
+      // Named references are case-sensitive, as HTML's table is: `&Colon;` is U+2237, not `&colon;`.
+      const named = Object.hasOwn(NAMED, match[3]) ? NAMED[match[3]] : undefined;
       if (named === undefined) return undefined;
       out += named;
     } else {

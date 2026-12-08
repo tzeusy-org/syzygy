@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
-import { elementsOf, readMarkup } from './markup.js';
+import { decodeReferences, elementsOf, readMarkup } from './markup.js';
 import { checkSite, publish, type AuthoredFile } from './publication.js';
 
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
@@ -108,6 +108,21 @@ describe('admission refuses by class', () => {
     expect(judge('<iframe></iframe>')).toEqual(['active-content']);
     expect(judge('<img src="https://example.invalid/a.png">')).toEqual(['external-load']);
     expect(judge('<img src="a.png">')).toEqual(['unlisted-construct']);
+  });
+});
+
+describe('character references decode as a browser decodes them', () => {
+  // #1203 review N2: HTML's named references are case-sensitive, so `&Colon;` is U+2237 and never a colon; this reader holds a
+  // short table, and a name outside it, in any case, is a reference it does not decode.
+  it('decodes a named reference only in the case HTML\'s table holds it', () => {
+    expect(decodeReferences('a&colon;b')).toEqual('a:b');
+    expect(decodeReferences('a&Colon;b')).toEqual(undefined);
+    expect(decodeReferences('a&AMP;b')).toEqual(undefined);
+    expect(decodeReferences('a&constructor;b')).toEqual(undefined);
+  });
+
+  it('refuses an address whose colon is written &Colon;, which a browser does not read as a colon', () => {
+    expect(classes(page('<p><a href="https&Colon;//example.invalid/">x</a></p>'))).toEqual(['unparseable']);
   });
 });
 
