@@ -8,7 +8,7 @@
     "1.13"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "2493328d8f467524c99ff8d0d8c6c94a62d80317",
+  "commit": "ccb84da5df58f46dbd44e475d704ff416e1635e1",
   "subject": [
     "packages/polaris-explanation/recipe/constructs.json",
     "packages/polaris-explanation/recipe/conventions.md",
@@ -31,13 +31,13 @@
     "packages/polaris-explanation/recipe/conventions.md": "8b6c4449bf3e644ca86016e2b0b344bcf3dbb3093fce216d835e99097d2db1f6",
     "packages/polaris-explanation/src/evidence.ts": "61b0673d49c6cccaf3facab4f1105bcc7af07d2b243703d929da3990940014db",
     "packages/polaris-explanation/src/links.ts": "4ff3d6d0e53371991533dc10e3c4d01c388d87c0dc737cdef98b182ab00bb574",
-    "packages/polaris-explanation/src/statements.ts": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
+    "packages/polaris-explanation/src/statements.ts": "9242324db7a367762a045e6e0cda48068ad1540eee69f061488e0b472f7ac67c",
     "packages/polaris-explanation/src/publication.ts": "122643dbd7380fdcea688e4770d860744f0eb5f5739a6f6d8906ccdfe0119bf9",
     "packages/polaris-explanation/src/vocabulary.ts": "021db7a17c437fe8e06a44ca30c83f0d0ce5df1607abdc49a8831a761eb01a76",
-    "packages/polaris-explanation/src/run-record.ts": "cd1dc2a39804d3a0a7d421e4910a696ffefb903753f0ad5f3ec5fa0540cb024b",
+    "packages/polaris-explanation/src/run-record.ts": "a6c8762bdc7aa9db1b19d2420846d28e9c57cd30949d62fc63b055d5d17514ef",
     "packages/polaris-explanation/src/shell-pages.ts": "309929f53af0b32347081fb4ff15aaed4eca7d0367fc63f772a16454a5a196a7",
-    "packages/polaris-explanation/src/index.ts": "a091497ec326e90767566e9a3664732de5f5420c5c805257410d4e3dce9770d5",
-    "apps/syzygy/src/explain/command.ts": "243e72150a529d0a02a403cef613851e57e122fc209b83071b9c86802e3d6481",
+    "packages/polaris-explanation/src/index.ts": "92b52b63986d48e0c2cc367532bdc2def1fda5b1d6cc5ead027aa72aa3584570",
+    "apps/syzygy/src/explain/command.ts": "0a21c24a68da624e620d623ddf2c49530fc8077022b24cba7ff690e7c2866844",
     "apps/syzygy/src/explain/publish-step.ts": "ea956021acadcb4206aac36b193cd5d538df24a9c3414d13916205333fd6cbbc",
     "packages/polaris-explanation/src/admission.ts": "f2e37a96a6651d029f6d7705fe474b078978672b347839eecd68376c46641bb5",
     "packages/polaris-explanation/src/css.ts": "f266c9e8adb00b8783ef1883e8cb287e89f9796556630caf358288da88cfc479",
@@ -64,7 +64,7 @@
     "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
     "build": "Google Chrome for Testing 159.0.8154.6"
   },
-  "mutationRecord": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+  "mutationRecord": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
   "earlierMutationRecords": [
     {
       "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json",
@@ -90,6 +90,11 @@
       "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
       "commit": "48c0d815b0ce01b2f017b534f715a5a57ac83fe3",
       "note": "the 94 mutants with the #1205 recheck, all killed, the head the second recheck read; every one is re-run in the current record"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+      "commit": "2493328d8f467524c99ff8d0d8c6c94a62d80317",
+      "note": "the 103 mutants with the #1205 second recheck, all killed, before main (M1-E) was merged in; every one is re-run in the current record, ac5-U2 following the provider line"
     }
   ],
   "requirements": {
@@ -301,6 +306,12 @@
           "mutant": "033-U1-unknown-without-reason-passes",
           "outcome": "killed",
           "conformanceFile": "packages/polaris-explanation/src/statements.test.ts"
+        },
+        {
+          "falsifier": "an author session's result names no provider, though its attempt's send record names one",
+          "mutant": "M1E-session-provider-unknown",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/session-runner.test.ts"
         }
       ]
     },
@@ -340,12 +351,12 @@
       "SYZYGY_READ_CENSUS=<dir> npm run test:integration; node scripts/check_read_census.mjs <dir>",
       "SYZYGY_READ_CENSUS=<dir> npm run test:e2e; node scripts/check_read_census.mjs <dir>"
     ],
-    "commit": "2493328d8f467524c99ff8d0d8c6c94a62d80317",
-    "unit": "read-census files=136 paths=380 pairs=1378 full-run-paths=14 misses=0",
-    "integration": "read-census files=69 paths=7524 pairs=8429 full-run-paths=31 misses=0",
-    "e2e": "read-census files=13 paths=222 pairs=226 full-run-paths=22 misses=0",
-    "tree": "d440db5ddb1c6efdd957a663c35934052e35cee9",
-    "note": "run at 2493328d8, the commit this record describes. npm run check (2865 unit tests) and npm run check:all exited 0 at the same commit (battery: 89 ok, 0 failed, 89 commands; integration 1008 tests; e2e 5 + 158 passed, 1 skipped, system 50 passed, 1 skipped; the explain browser rows ran: pex-req-010 13 tests, 013 7, 034 9, on Chrome/159.0.8154.6)."
+    "commit": "ccb84da5df58f46dbd44e475d704ff416e1635e1",
+    "unit": "read-census files=137 paths=383 pairs=1387 full-run-paths=14 misses=0",
+    "integration": "read-census files=71 paths=7538 pairs=8452 full-run-paths=31 misses=0",
+    "e2e": "read-census files=13 paths=224 pairs=228 full-run-paths=22 misses=0",
+    "tree": "380c3ab220107edaba8201f318219b09b56d1069",
+    "note": "run at ccb84da5d, the commit this record describes (main with M1-E merged in at f519b38b0). npm run check (2895 unit tests) and npm run check:all exited 0 at the same commit (battery: 89 ok, 0 failed, 89 commands; integration 1026 tests; e2e 5 + 158 passed, 1 skipped, system 50 passed, 1 skipped; the explain browser rows ran: pex-req-010 13 tests, 013 7, 034 9, on Chrome/159.0.8154.6)."
   },
   "reviewResiduals": {
     "S1": {
@@ -956,7 +967,7 @@
     "AC-1": "one conformance file per requirement, pex-req-020, 021, 022, 033 and 034.test.ts, each describe block carrying PEX-REQ-NNN",
     "AC-2": "expected results, reasons, check rows, trust failures, mark texts, kind labels and the authorship sentence are literals in the tests; the checker's resolution of PEX-REQ-020 comes from git show at the pin and its own whitespace rule; fixtures (evidence-fixtures.testkit.ts, publication-fixtures.testkit.ts) supply inputs only",
     "AC-3": "the conformance files read the published files, the run record, the fixture repository through git, the loopback server's request log (PEX-REQ-021) and what a headless Chrome draws (PEX-REQ-034); no core function is called by a conformance file. The quotation rule's elision cases are unit tests of the module (evidence.test.ts)",
-    "AC-4": "one mutant per falsifier, 103 killed of 103 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
+    "AC-4": "one mutant per falsifier, 104 killed of 104 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
     "AC-5": "Unknown paths tested: a stand-in, which no session sent, gives the authorship statement a provider Unknown with its reason on every page, whatever the declaration names (033, mutant ac5-U2; #1205 review N4); an Unknown recipe identity is written Unknown with its reason (statements.test.ts, mutant ac5-U3); an Unknown block with no reason, or an empty one, is a failed check (statements.test.ts, mutant 033-U1). The composition root's other two absence branches (the declaration not read; the admitted source not read) cannot be reached by a run that publishes, since publication runs only when preparation was not blocked; they answer Unknown or unpublished, untested",
     "AC-6": "the unmutated selection ran twice with identical per-test results (unmutatedRunsIdentical True, green True); the only server is the checker's loopback one, and the browser rows run with the network emulated offline",
     "AC-7": "not applicable: no egress check and no screening call are in this package (tasks 1.2, 1.3)",
@@ -1003,6 +1014,7 @@
     "A stand-in's authorship statement names its provider Unknown, with the reason that it was handed in and no session was sent (#1205 review N4); it no longer names the declaration's first provider. The session runner names the provider of the session's send record.",
     "The #1205 review's S2 (an elision cutting a word, or standing alone) is read as implementation of PEX-REQ-020's \"no other difference is allowed\", not a specification change: a cut word is a difference. conventions.md says so; the specification is not amended and no adoption row is added.",
     "M1-B (#1204) was merged into this branch (afa4f25b3) rather than rebased under it, so the commits the #1205 review cites stay reachable. Every page carries the disclosure route first, then the navigation and the authorship statement; the disclosure page carries the authorship statement when a candidate was published, as the source page does; and the link check knows the disclosure page, which the run writes when it stops, beside the source page.",
+    "M1-E (#1206) was merged into this branch (f519b38b0). The publish step is M1-E's, for a stand-in's result and an author session's kept result; it takes the admitted source. A stand-in's provider is Unknown with its reason; an author session's is the provider of its attempt's send record, or Unknown with the reason when none or several are recorded. The session fixture asserting the session provider sits in M1-E's session-runner.test.ts, where the stub tool that runs a session lives, not in pex-req-033.test.ts.",
     "The shell's marks are pinned in SHELL_CSS with !important, the one place !important is admitted (#1205 review B1); an authored selector naming a shell attribute or a pex- id is refused, so the pins and the refusals together keep authored rules off the marks.",
     "The sentence on what a check shows stands right after the first failed or unrun check mark of each page, the evidence page included; text-equivalent marks of PEX-REQ-012 count as check marks.",
     "Link checks cover every link of the site, the shell's included; an external link is recorded as not-run, never passed.",
