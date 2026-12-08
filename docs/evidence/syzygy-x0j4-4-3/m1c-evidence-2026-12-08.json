@@ -8,7 +8,7 @@
     "1.9"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "b483f3daee9932ac2fa89c059ab28df4e99ae458",
+  "commit": "0ad812779f943ee2548da83715fe4ce488917559",
   "subject": [
     "packages/polaris-explanation/recipe/constructs.json",
     "packages/polaris-explanation/recipe/conventions.md",
@@ -32,14 +32,14 @@
     "packages/polaris-explanation/src/markup.ts": "b4d9b2b78dc6f77b7e798a53f2220d94d317595a1c56392400bc1281cffe14a9",
     "packages/polaris-explanation/src/css.ts": "9d5b1d6b6694727da40a5f7f4f6398df6c108c13a92f8d95ebf6aff6525484a5",
     "packages/polaris-explanation/src/constructs.ts": "afdc20dc331665dd76e13ca6bf64fdbe0f6c6f5fd53f1db0a08942098a0e4acb",
-    "packages/polaris-explanation/src/admission.ts": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+    "packages/polaris-explanation/src/admission.ts": "ec6fdc42ebd5b8919602d62370d1a2a73213e325d79f85cb02300d25e81107d9",
     "packages/polaris-explanation/src/publication.ts": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
     "packages/polaris-explanation/src/vocabulary.ts": "69ea1a6aaac04149efedadb3f3f4be881c2a2cbba43f09a47ab956fdba83af34",
     "packages/polaris-explanation/src/run-record.ts": "0f4cb95b0fd10a2391c175df89aec12e948bca6baf492ce227e0e9618091a76e",
     "packages/polaris-explanation/src/stop.ts": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
     "packages/polaris-explanation/src/shell-pages.ts": "3a28ebf327a3f871554734a59df428b296d5da6fb76f47472c936de41d88fb44",
     "packages/polaris-explanation/src/index.ts": "d9fa96698d775bcc6bfb17da79410457bb77d64c3cf390f2fe82870ff561c0d7",
-    "apps/syzygy/src/explain/command.ts": "1f8570d08ec7cdf578b667de439e5c703be14621e3ba4e93972485df455cd665",
+    "apps/syzygy/src/explain/command.ts": "bec84e615c9350756806e1513ecfc648f465d51bf80121c78fa5cf10915693bb",
     "apps/syzygy/src/explain/publish-step.ts": "52fe95e227d9c00d3b687645aae390efccd5a51cedd16d6f9715777acf9ad7df",
     "apps/three-surface-poc/src/cdp-browser.ts": "4fb74f1fba51db76c2d0098ea05c6f43a582e0be2d9961e634f16c490dd86ac0"
   },
@@ -66,7 +66,12 @@
     {
       "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
       "commit": "a21ea6294",
-      "outcome": "25 killed of 25. The independent review at a87460ada then found two loads this battery had no fixture for (a comment opened inside a CSS string; an SVG presentation value spelled with references or a CSS escape) and an oracle that shared the reader's comment regex; the record above is the run after the corrections (review section)."
+      "outcome": "25 killed of 25. The independent review at a87460ada then found two loads this battery had no fixture for (a comment opened inside a CSS string; an SVG presentation value spelled with references or a CSS escape) and an oracle that shared the reader's comment regex (review section)."
+    },
+    {
+      "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+      "commit": "b483f3dae",
+      "outcome": "38 killed of 38, after the review corrections and before the rebase onto main d87de56df (#1202)."
     }
   ],
   "requirements": {
@@ -341,10 +346,25 @@
       ]
     }
   },
+  "rebase": {
+    "onto": "d87de56df (main, #1202 merged)",
+    "note": "Every commit of the branch was replayed; the only conflict was command.ts, where #1202 added the io argument and the operator note to prepare and this package changed its return to Prepared; both kept. The placement guard of #1202 then named six type-level names and parseFloat in the new core modules: the list grew by the six type names, and parseFloat is read off Number (its own commit)."
+  },
+  "readCensus": {
+    "commands": [
+      "SYZYGY_READ_CENSUS=<dir> npm test; node scripts/check_read_census.mjs <dir> --require-canaries",
+      "SYZYGY_READ_CENSUS=<dir> npm run test:integration; node scripts/check_read_census.mjs <dir>",
+      "SYZYGY_READ_CENSUS=<dir> npm run test:e2e; node scripts/check_read_census.mjs <dir>"
+    ],
+    "commit": "0ad812779f943ee2548da83715fe4ce488917559",
+    "unit": "read-census files=132 paths=369 pairs=1334 full-run-paths=14 misses=0",
+    "integration": "read-census files=62 paths=7492 pairs=8344 full-run-paths=31 misses=0",
+    "e2e": "read-census files=12 paths=212 pairs=213 full-run-paths=22 misses=0"
+  },
   "review": {
     "reviewedCommit": "a87460ada",
     "verdict": "CORRECTIONS",
-    "correctedAt": "b483f3dae",
+    "correctedAt": "b483f3dae, ad7311a8b after the rebase onto main d87de56df",
     "items": [
       {
         "item": 1,
