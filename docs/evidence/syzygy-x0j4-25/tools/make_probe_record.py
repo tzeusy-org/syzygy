@@ -111,7 +111,9 @@ def main() -> int:
                      f"was retained. The reduction removed rate_limit_info ({removed.get('rate_limit_info', 0)} members) and "
                      f"credential_expires_at ({removed.get('credential_expires_at', 0)}), which describe the account and not the probe, "
                      f"and replaced the probe's scratch directory, in any string, by {screening['replacedWith']} ({replaced} places); "
-                     "nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one",
+                     "nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one. The "
+                     "reduction applies from the review's corrections commit (5b879cce6ec401506f6c800ed66c37f06f933ae2) on: the "
+                     "branch's earlier commits keep the unreduced streams, and stay reachable once it lands",
         "tasks": {
             "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
             "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls",

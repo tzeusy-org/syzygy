@@ -23,7 +23,7 @@
     "docs/evidence/syzygy-x0j4-25/tools/retain_probe_outputs.mjs",
     "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"
   ],
-  "screening": "probe-2026-12-09/SCREENING.json: every output reduced and then screened under the declared policy before it was retained. The reduction removed rate_limit_info (12 members) and credential_expires_at (16), which describe the account and not the probe, and replaced the probe's scratch directory, in any string, by <probe-directory> (266 places); nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one",
+  "screening": "probe-2026-12-09/SCREENING.json: every output reduced and then screened under the declared policy before it was retained. The reduction removed rate_limit_info (12 members) and credential_expires_at (16), which describe the account and not the probe, and replaced the probe's scratch directory, in any string, by <probe-directory> (266 places); nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one. The reduction applies from the review's corrections commit (5b879cce6ec401506f6c800ed66c37f06f933ae2) on: the branch's earlier commits keep the unreduced streams, and stay reachable once it lands",
   "tasks": {
     "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
     "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls"
