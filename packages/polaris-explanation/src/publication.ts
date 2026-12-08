@@ -292,7 +292,7 @@ function tableEnd(table: ElementNode): ElementNode | undefined {
 function phrasingEnd(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): ElementNode {
   if (element.namespace !== 'html') return element;
   if (['ul', 'ol'].includes(element.name)) return childElements(element).filter((child) => isHtml(child, 'li')).pop() ?? element;
-  if (element.name === 'dl') return childElements(element).filter((child) => isHtml(child, 'dt') || isHtml(child, 'dd')).pop() ?? element;
+  if (element.name === 'dl') return termsOf(element).pop() ?? element;
   if (element.name === 'tr') return childElements(element).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th')).pop() ?? element;
   if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name)) {
     let table: ElementNode = element;
@@ -302,12 +302,21 @@ function phrasingEnd(element: ElementNode, parentOf: ReadonlyMap<ElementNode, El
   return element;
 }
 
-/** The element inside `element` that holds phrasing at its start, as `phrasingEnd` for the end. */
+/** A description list's terms and descriptions in order, those grouped in a `<div>` of the list included (#1220 review N1). */
+const termsOf = (list: ElementNode): ElementNode[] => childElements(list)
+  .flatMap((child) => (isHtml(child, 'div') ? childElements(child) : [child]))
+  .filter((child) => isHtml(child, 'dt') || isHtml(child, 'dd'));
+
+/** The element inside `element` that holds phrasing at its start, as `phrasingEnd` for the end: a list's first item, a
+ * description list's first term or description (in a group too), a table's caption or first row's first cell, a row group's or
+ * row's first cell. A container with none of these holds the mark itself: a browser keeps an element written in a list where it
+ * stands, and one written in a table or row group outside the table, which publication's own check then refuses (syzygy-x0j4.18,
+ * #1220 review N1). */
 function phrasingStart(element: ElementNode): ElementNode {
   if (element.namespace !== 'html') return element;
   const first = (names: readonly string[]): ElementNode | undefined => childElements(element).find((child) => child.namespace === 'html' && names.includes(child.name));
   if (['ul', 'ol'].includes(element.name)) return first(['li']) ?? element;
-  if (element.name === 'dl') return first(['dt', 'dd']) ?? element;
+  if (element.name === 'dl') return termsOf(element)[0] ?? element;
   if (element.name === 'tr') return first(['td', 'th']) ?? element;
   if (['thead', 'tbody', 'tfoot'].includes(element.name)) {
     const row = first(['tr']);

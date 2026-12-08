@@ -597,6 +597,21 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed')).toEqual([]);
   });
 
+  it('places a start anchor in a description list\'s first grouped term, in an empty list as written, and refuses an empty row group\'s page (#1220 review N1)', () => {
+    const published = one([
+      '<dl data-pex-opening=""><div><dt data-pex-framing="">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
+      '<ul data-pex-journey=""></ul>',
+    ].join('\n'));
+    const text = published.files['pages/a.html']!;
+    expect(text).toContain('<dl data-pex-opening=""><div><dt data-pex-framing=""><span data-pex-shell="anchor" id="pex-opening-1"></span>Term</dt>');
+    expect(text).toContain('<ul data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span></ul>');
+    expect(published.refused).toEqual([]);
+    const empty = one('<table><tbody data-pex-opening=""></tbody></table>');
+    expect(empty.refused.map((file) => [file.path, file.found])).toEqual([
+      ['a.html', ['unparseable: with the shell\'s marks placed: <tbody> holds text or an element a browser would move out of it']],
+    ]);
+  });
+
   it('refuses in place a page the shell\'s marks would make one admission refuses, and publishes the rest without it (x0j4.18 item 2)', () => {
     const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
       { path: 'a.html', bytes: encode(page('<table data-pex-opening=""></table><p data-pex-kind="declares" data-pex-ref="src/a.py#L1">x</p>')) },
