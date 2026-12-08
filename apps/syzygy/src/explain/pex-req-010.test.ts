@@ -64,7 +64,7 @@ const BITES: Readonly<Record<string, string>> = {
 };
 
 const COVERAGE_HTML = page('Every HTML construct', [
-  '<header id="top" class="band" title="Header" aria-label="Header"><nav aria-labelledby="top"><a href="#top">Top</a> <a href="clean.html">Clean</a> <a href="https://example.invalid/outside">Outside</a></nav></header>',
+  '<header id="top" class="band" title="Header" aria-label="Header"><nav aria-labelledby="top"><a href="#top" aria-current="page">Top</a> <a href="clean.html">Clean</a> <a href="https://example.invalid/outside">Outside</a></nav></header>',
   '<main aria-describedby="top">',
   '<article><section data-pex-opening=""><h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6></section>',
   '<section data-pex-journey=""><p lang="en">Text with <em>em</em>, <strong>strong</strong>, <b>b</b>, <i>i</i>, <small>small</small>, <sub>sub</sub>, <sup>sup</sup>, <mark>mark</mark>, <code>code</code>, <kbd>kbd</kbd>, <samp>samp</samp>, <var>var</var>, <abbr title="abbreviation">abbr</abbr>, <dfn>dfn</dfn>, <cite>cite</cite>, <q>q</q> and <span data-pex-ref="README.md#L1">span</span>.<br>After a break.</p></section>',

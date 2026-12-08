@@ -103,8 +103,8 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
     const start = run.seen.find((seen) => seen.attempt === 'escalation-1')!;
     expect(start.role).toBe('escalation');
     expect(Object.keys(start.files).sort()).toEqual([
-      'handover.md', 'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html', 'site/shell.css',
-      'source/README.md', 'source/src/main.py',
+      'handover.md', 'site/disclosure.html', 'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html',
+      'site/shell.css', 'site/source.html', 'source/README.md', 'source/src/main.py',
     ]);
     expect(start.texts['handover.md']).toBe([
       '# Hand-over: escalation attempt escalation-1',

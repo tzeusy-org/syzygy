@@ -84,7 +84,8 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     const checks = (run.record['checks'] as Record<string, unknown>[])
       .filter((check) => check['candidate'] === identity)
       .map(({ candidate: _candidate, ...check }) => check);
-    expect(checks.length).toBe(45);
+    // 46 since the evidence page links back to the contents, one more link check (x0j4.24).
+    expect(checks.length).toBe(46);
 
     expect(repairHandOver(run.record as unknown as RunRecord, identity)).toEqual({
       format: 'polaris-explanation/repair-hand-over/1',

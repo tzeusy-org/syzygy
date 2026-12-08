@@ -47,8 +47,9 @@ const escapeHtml = (text: string): string =>
  * mark (`data-pex-shell`, so a reader removing the shell gets an authored page back) whose `data-pex-disclosure` attribute is the
  * statement and whose link resolves to the disclosure page. `toSite` is the path from the page to the site's top (`../` from
  * `pages/`). Both attributes are on the recipe's shell-only list, so no authored page can forge either. */
-export function disclosureRoute(disclosure: Disclosure, toSite = ''): string {
-  return `<nav data-pex-shell="disclosure" ${DISCLOSURE_ATTRIBUTE}="${escapeHtml(disclosure.statement)}"><a href="${toSite}${DISCLOSURE_PAGE}">About this run: providers and disclosure</a></nav>`;
+export function disclosureRoute(disclosure: Disclosure, toSite = '', current = false): string {
+  // On the disclosure page itself the route's link is to the current page, and says so (syzygy-x0j4.24).
+  return `<nav data-pex-shell="disclosure" ${DISCLOSURE_ATTRIBUTE}="${escapeHtml(disclosure.statement)}"><a href="${toSite}${DISCLOSURE_PAGE}"${current ? ' aria-current="page"' : ''}>About this run: providers and disclosure</a></nav>`;
 }
 
 /** The disclosure page: the statement, and every provider the run declared (PEX-REQ-003 asks the site to name each). */
@@ -77,7 +78,7 @@ export function renderDisclosurePage(
     '<title>About this run: providers and disclosure</title>',
     '</head>',
     '<body>',
-    disclosureRoute(disclosure),
+    disclosureRoute(disclosure, '', true),
     ...(authorship === undefined ? [] : [authorship]),
     '<main>',
     '<h1>About this run: providers and disclosure</h1>',
