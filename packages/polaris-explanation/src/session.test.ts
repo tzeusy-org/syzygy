@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { chargeAttempt, processReport, readSettings, readToolResult, readToolStream, recordAttempt, type ToolStream } from './session.js';
 
 /** Why a result read alone gives no turn count, as the core says it. */
+const NO_PROCESS_OUTPUT = 'the attempt ran no process whose output the command read';
 const NO_RESULT_TURNS = "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn";
 
 /** A stream read from the given lines, as the command reads the tool's standard output. */
@@ -178,6 +179,20 @@ describe('the session tool\'s final result', () => {
     });
   });
 
+  it('does not read a result whose output ran past a bound: unreadable-result, nothing reported, and the turns it counted first', () => {
+    const why = 'the session tool printed a line longer than 8388608 bytes';
+    const report = processReport({ stopped: undefined, limits: { wallClockSeconds: 30, maxTurns: 5 }, stream: streamOf(said('m1'), said('m2'), JSON.stringify(SUCCESS)), overflow: why });
+    expect(report).toEqual({
+      end: 'unreadable-result',
+      models: { unknown: why },
+      usage: { 'input-tokens': { unknown: why }, 'output-tokens': { unknown: why }, 'cache-creation-input-tokens': { unknown: why }, 'cache-read-input-tokens': { unknown: why } },
+      turns: 2,
+      costUsd: { unknown: why },
+    });
+    // Past a bound before any event, the turns stay Unknown for that reason.
+    expect(processReport({ stopped: undefined, limits: { wallClockSeconds: 30, maxTurns: 5 }, stream: streamOf(), overflow: why }).turns).toEqual({ unknown: why });
+  });
+
   it('records the turns the command counted beside the result it read, and keeps the result\'s reason when no event was read', () => {
     const limits = { wallClockSeconds: 30, maxTurns: 5 };
     expect(processReport({ stopped: undefined, limits, stream: streamOf(said('m1'), said('m2'), JSON.stringify(SUCCESS)) })).toMatchObject({ end: 'completed', turns: 2 });
@@ -243,6 +258,7 @@ describe('the charge and the attempt\'s entry', () => {
       models: ['claude-opus-5-5'],
       usage: { 'input-tokens': 31, 'output-tokens': 5120, 'cache-creation-input-tokens': 20480, 'cache-read-input-tokens': 90112 },
       turns: { unknown: NO_RESULT_TURNS },
+      outputBytes: { unknown: NO_PROCESS_OUTPUT },
       costUsd: { value: 0.4125, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
       charged: { measure: 'output-tokens', amount: 5120, basis: 'reported' },
       resultTaken: true,
@@ -250,8 +266,9 @@ describe('the charge and the attempt\'s entry', () => {
     for (const result of [{ ...SUCCESS, subtype: 'error_max_turns' }, { ...SUCCESS, api_error_status: 401 }]) {
       expect(recordAttempt({ ...base, report: readToolResult(JSON.stringify(result)) }).resultTaken).toBe(false);
     }
-    expect(recordAttempt({ ...base, report: processReport({ stopped: 'wall-clock-limit', limits: base.limits, stream: streamOf() }) })).toMatchObject({
+    expect(recordAttempt({ ...base, report: processReport({ stopped: 'wall-clock-limit', limits: base.limits, stream: streamOf() }), outputBytes: 4096 })).toMatchObject({
       end: 'wall-clock-limit',
+      outputBytes: 4096,
       charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' },
       resultTaken: false,
     });

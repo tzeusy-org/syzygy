@@ -90,6 +90,12 @@ def main() -> int:
                 **({"launcherReport": {"end": probe["report"]["end"], "turns": probe["report"]["turns"]}} if via_runner else {}),
                 "wroteOut": sorted(probe["outWritten"]),
             })
+    screening = json.loads((root / "probe-2026-12-09" / "SCREENING.json").read_text())
+    removed: dict[str, int] = {}
+    for entry in screening["files"]:
+        for key, count in entry["removedMembers"].items():
+            removed[key] = removed.get(key, 0) + count
+    replaced = sum(entry["replacedPaths"] for entry in screening["files"])
     streams = [probe for probe in probes if "modelMessages" in probe]
     stopped = [probe for probe in streams if probe["subtype"] == "error_max_turns"]
     completed = [probe for probe in streams if probe["subtype"] == "success"]
@@ -101,7 +107,11 @@ def main() -> int:
                     "launchers": LAUNCHERS},
         "tools": ["docs/evidence/syzygy-x0j4-25/tools/probe_max_turns.mjs", "docs/evidence/syzygy-x0j4-25/tools/retain_probe_outputs.mjs",
                   "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"],
-        "screening": "probe-2026-12-09/SCREENING.json: every output screened under the declared policy before it was retained",
+        "screening": "probe-2026-12-09/SCREENING.json: every output reduced and then screened under the declared policy before it "
+                     f"was retained. The reduction removed rate_limit_info ({removed.get('rate_limit_info', 0)} members) and "
+                     f"credential_expires_at ({removed.get('credential_expires_at', 0)}), which describe the account and not the probe, "
+                     f"and replaced the probe's scratch directory, in any string, by {screening['replacedWith']} ({replaced} places); "
+                     "nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one",
         "tasks": {
             "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
             "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls",
@@ -127,6 +137,12 @@ def main() -> int:
              "holds": all(probe["launcherReport"]["turns"] <= probe["maxTurns"] for probe in after)
              and all(probe["launcherReport"]["turns"] == probe["maxTurns"] for probe in after if probe["launcherReport"]["end"] == "turn-limit"),
              "over": [f"{probe['set']}/{probe['probe']}" for probe in after]},
+            {"label": "Inferred",
+             "claim": "the count is shown only for what was probed: one model (claude-haiku-5-5) and two shapes of session (chain and "
+                      "parallel), each run ending cleanly. A retry after a partial emit, a synthetic error message, or a compaction may "
+                      "print a message under a new id the command would count as a turn, so a session could be stopped a turn early; "
+                      "none of these was probed",
+             "unprobed": ["other models", "a retry after a partial emit", "a synthetic error message", "a compaction"]},
             {"label": "Inferred",
              "claim": "the calibration coaches' turns of 18 to 28 above a limit of 15, each ended completed "
                       "(docs/evidence/syzygy-x0j4-5-2/, PR #1219), were num_turns counting parallel tool calls, not sessions past their limit: "

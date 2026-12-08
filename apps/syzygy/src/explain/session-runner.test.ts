@@ -55,8 +55,41 @@ process.stdin.on('end', () => {
     writeFileSync(pidFile, String(child.pid));
     let index = 0;
     setInterval(() => { index += 1; process.stdout.write(turn('m' + index)); }, 50);
+  } else if (mode === 'turns-past-stubborn') {
+    // A tool that ignores the request to stop and goes on printing turns until it is killed; it notes how many bytes it had
+    // printed after each turn.
+    process.on('SIGTERM', () => undefined);
+    let index = 0;
+    let printed = 0;
+    setInterval(() => {
+      index += 1;
+      const text = turn('m' + index);
+      process.stdout.write(text);
+      printed += Buffer.byteLength(text);
+      writeFileSync(pidFile + '.printed', String(printed) + '\\n', { flag: 'a' });
+    }, 50);
+  } else if (mode === 'long-stream' || mode === 'stream-overflow') {
+    // Two turns, then many lines each well under the line bound: 9 of them past the line bound in all (a large author run),
+    // or 129 past the stream's bound, from a tool that then keeps running.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    process.stdout.write(turn('m1') + turn('m2'));
+    const line = JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: 'x'.repeat(1024 * 1024 - 100) }] } }) + '\\n';
+    const count = mode === 'long-stream' ? 9 : 129;
+    for (let index = 0; index < count; index += 1) process.stdout.write(line);
+    if (mode === 'long-stream') process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    else setInterval(() => undefined, 1000);
+  } else if (mode === 'stderr-flood') {
+    // A tool that prints far more on standard error than a pipe holds before it reports.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    process.stderr.write('e'.repeat(4 * 1024 * 1024), () => process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))}));
+  } else if (mode === 'line-over') {
+    // A line one byte past the line bound, ended by a line feed, then a result, from a tool that exits.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const piece = 'x'.repeat(1024 * 1024);
+    for (let index = 0; index < 8; index += 1) process.stdout.write(piece);
+    process.stdout.write('x\\n' + ${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'overflow') {
-    // Output past the command's limit, in pieces with no line feed, from a tool that then keeps running.
+    // One line past the line bound, in pieces with no line feed, from a tool that then keeps running.
     writeFileSync('out/index.html', '<p>stub page</p>\\n');
     const piece = 'x'.repeat(1024 * 1024);
     for (let index = 0; index < 9; index += 1) process.stdout.write(piece);
@@ -277,18 +310,64 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     expect(existsSync(join(out, 'candidates'))).toBe(false);
   });
 
-  it('ends the process when its output runs past the limit, as unreadable-result, holding no line past it', async () => {
+  it('ends the process when a line runs past the line bound, as unreadable-result, holding no line past it', async () => {
     const began = Date.now();
     const { out, record } = await run('overflow');
     expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }))).toEqual([{
       end: 'unreadable-result',
       exit: { code: null, signal: 'SIGTERM' },
-      turns: { unknown: 'the session tool printed more than 8388608 bytes' },
+      turns: { unknown: 'the session tool printed a line longer than 8388608 bytes' },
       resultTaken: false,
     }]);
+    // Nothing past the bound was read beyond the piece that crossed it.
+    expect((record['attempts'] as Attempt[])[0]!['outputBytes']).toBeLessThanOrEqual(9 * 1024 * 1024);
     // Ended by its output, well before the 30-second wall clock.
     expect(Date.now() - began).toBeLessThan(12_000);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('does not read a line one byte past the line bound, though a line feed ends it and a result follows', async () => {
+    const { record } = await run('line-over');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['turns'], attempt['resultTaken']])).toEqual([
+      ['unreadable-result', { unknown: 'the session tool printed a line longer than 8388608 bytes' }, false],
+    ]);
+  });
+
+  it('reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size', async () => {
+    const { record } = await run('long-stream');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect([attempt['end'], attempt['turns'], attempt['resultTaken']]).toEqual(['completed', 2, true]);
+    expect(attempt['outputBytes']).toBeGreaterThan(9 * (1024 * 1024 - 100));
+    expect(attempt['outputBytes']).toBeLessThan(10 * 1024 * 1024);
+  });
+
+  it('ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it', async () => {
+    const { out, record } = await run('stream-overflow');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }).toEqual({
+      end: 'unreadable-result', exit: { code: null, signal: 'SIGTERM' }, turns: 2, resultTaken: false,
+    });
+    expect(attempt['outputBytes']).toBeGreaterThan(128 * 1024 * 1024);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(129 * 1024 * 1024 + 4096);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('reads nothing more once it has stopped the process, though the process goes on printing until it is killed', async () => {
+    const { scratch, record } = await run('turns-past-stubborn');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect([attempt['end'], attempt['turns']]).toEqual(['turn-limit', 8]);
+    // The stub's own tally of what it printed after each turn: the command read up to the eighth turn and at most one more.
+    const printed = readFileSync(join(scratch, 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
+    expect(printed.length).toBeGreaterThan(10);
+    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(printed[7]!);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[8]!);
+  });
+
+  it('drains standard error, so a tool that prints much there is not held, and reports', async () => {
+    const began = Date.now();
+    const { record } = await run('stderr-flood', 10);
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
+    expect(Date.now() - began).toBeLessThan(9_000);
   });
 
   it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {

@@ -23,7 +23,7 @@
     "docs/evidence/syzygy-x0j4-25/tools/retain_probe_outputs.mjs",
     "docs/evidence/syzygy-x0j4-25/tools/make_probe_record.py"
   ],
-  "screening": "probe-2026-12-09/SCREENING.json: every output screened under the declared policy before it was retained",
+  "screening": "probe-2026-12-09/SCREENING.json: every output reduced and then screened under the declared policy before it was retained. The reduction removed rate_limit_info (12 members) and credential_expires_at (16), which describe the account and not the probe, and replaced the probe's scratch directory, in any string, by <probe-directory> (266 places); nothing else changed, and each file's digest as the probe wrote it is kept beside its retained one",
   "tasks": {
     "chain": "six files, each naming the next: one Read per model turn, each needing the last, then one Write",
     "parallel": "eight independent files the hand-over asks to be read at once, then one Write: few turns, many tool calls"
@@ -37,7 +37,7 @@
       "through": "the real launcher",
       "launcher": "before",
       "stdout": "probe-2026-12-09/chain-haiku/runner-json-2.stdout.json",
-      "stdoutSha256": "504c726f1e806f17c9e7e90832e14c94060eb69a78969ec79d58db4926c3ce87",
+      "stdoutSha256": "ccee77279e56f6206e229e703dc6418b65537b72452a636c3eb1e01c01f4c7ea",
       "exit": {
         "code": 1,
         "signal": null
@@ -58,7 +58,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/chain-haiku/stream-json-2.stdout.jsonl",
-      "stdoutSha256": "6eb7335482f7a944bf5185070aee64345321dd905c79db88b8d87d248536ea0a",
+      "stdoutSha256": "eed67d9f37e1b63a4f8173963467eb8892ffb0b421f7a2defa7e3bd2c18ca2c7",
       "exit": {
         "code": 1,
         "signal": null
@@ -78,7 +78,7 @@
       "through": "the real launcher",
       "launcher": "before",
       "stdout": "probe-2026-12-09/chain-haiku/runner-json-20.stdout.json",
-      "stdoutSha256": "29de7a839f9b42b0cccef89bf69276ed2cf543e46792393951b51259aa826e95",
+      "stdoutSha256": "31efeb8c2f0441e422d37e45e3e35262a4abfed5b84405c551ed4b73a46e42b9",
       "exit": {
         "code": 0,
         "signal": null
@@ -101,7 +101,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/chain-haiku/stream-json-20.stdout.jsonl",
-      "stdoutSha256": "61af17d68e9293ff213c32da3257b6cf296059ea56823d11c851f572a1e6a7d1",
+      "stdoutSha256": "586fcd7dc37e0793d98d715672886e6ebd53d386b1476d1e7be880a825c64e9d",
       "exit": {
         "code": 0,
         "signal": null
@@ -123,7 +123,7 @@
       "through": "the real launcher",
       "launcher": "before",
       "stdout": "probe-2026-12-09/parallel-haiku/runner-json-2.stdout.json",
-      "stdoutSha256": "f60b06248608b493ce4607a1b3047b2a201183682c65e35903b8a23a529cd5de",
+      "stdoutSha256": "f6f581cd63deaf34358d5f04cc1b4d348ab28a9e47b1afa0157d92fd78da714f",
       "exit": {
         "code": 1,
         "signal": null
@@ -144,7 +144,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/parallel-haiku/stream-json-2.stdout.jsonl",
-      "stdoutSha256": "a818d1f2dbe398e3f5e0ea03d38ec3421068dc5619aed82979b59a1e55e78448",
+      "stdoutSha256": "3224fda28634ec2164e3daab3aa50685afd8b05f15c82523ca7050378cf03870",
       "exit": {
         "code": 1,
         "signal": null
@@ -164,7 +164,7 @@
       "through": "the real launcher",
       "launcher": "before",
       "stdout": "probe-2026-12-09/parallel-haiku/runner-json-20.stdout.json",
-      "stdoutSha256": "627661418808704b777fefbb23ea67309e972b30ad30a933fc0168b8546bc4c8",
+      "stdoutSha256": "dfaa804e7b56a138bfbdb06969513ad5d94e1af66af0594f24be4e84930f6aac",
       "exit": {
         "code": 0,
         "signal": null
@@ -187,7 +187,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/parallel-haiku/stream-json-20.stdout.jsonl",
-      "stdoutSha256": "e1f37f18b60ddaa49aa441476add14a6bdf38c1851fd02fc3ff1ee8fab5a0131",
+      "stdoutSha256": "44b17ec37f0e2d7831488d802d8ac26d5baceac4759ec44a33babfe572b14a21",
       "exit": {
         "code": 0,
         "signal": null
@@ -209,7 +209,7 @@
       "through": "the real launcher",
       "launcher": "after",
       "stdout": "probe-2026-12-09/after-chain-haiku/runner-stream-json-2.stdout.jsonl",
-      "stdoutSha256": "63405cd5f1f8bcd4838fb569a53f7d3988e5a996d07019f72bbc77557dcf69a4",
+      "stdoutSha256": "b278313e1d3d9208c25ffc9a8a086256c5181f2b4351734e5bb0c29b4e87cecd",
       "exit": {
         "code": 1,
         "signal": null
@@ -233,7 +233,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/after-chain-haiku/stream-json-2.stdout.jsonl",
-      "stdoutSha256": "a29098cea64497ce8105790ca8c153e197311249a2b17c55255272e341743f70",
+      "stdoutSha256": "9cf463dbb9f7a3d017eebba3e8d95d67e2892ba648674a140e270dcb2ed3862b",
       "exit": {
         "code": 1,
         "signal": null
@@ -253,7 +253,7 @@
       "through": "the real launcher",
       "launcher": "after",
       "stdout": "probe-2026-12-09/after-chain-haiku/runner-stream-json-20.stdout.jsonl",
-      "stdoutSha256": "875daeb4f37310dd2ebae8b3e0d44b97dc45e1cccce10ccaaec77d0d7dc01622",
+      "stdoutSha256": "1d696699cbe08aca95249281803d14205a02d92c68af374fe94e441d7a1e491b",
       "exit": {
         "code": 0,
         "signal": null
@@ -279,7 +279,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/after-chain-haiku/stream-json-20.stdout.jsonl",
-      "stdoutSha256": "2447be14dd74705d2d5959b24455e8b800a31f51779a48dcb724c153e2b9454a",
+      "stdoutSha256": "7d7f70233bc5524e63d302e0252b22dd9acf3b557449984ff7fff701d404ba5c",
       "exit": {
         "code": 0,
         "signal": null
@@ -301,7 +301,7 @@
       "through": "the real launcher",
       "launcher": "after",
       "stdout": "probe-2026-12-09/after-parallel-haiku/runner-stream-json-2.stdout.jsonl",
-      "stdoutSha256": "2f820777228bbd27cefc017b06f1982822130ebf2a23d81c4dd729851cee2a30",
+      "stdoutSha256": "acb18209b6749282dcc003a1d23d93eca31e7a7c191ef6d33fb687d7fa70c442",
       "exit": {
         "code": 1,
         "signal": null
@@ -325,7 +325,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/after-parallel-haiku/stream-json-2.stdout.jsonl",
-      "stdoutSha256": "a7da88358a1b923af67f86c2a2cc6d7786d20f0698db1f05b5a4f32cc98933f9",
+      "stdoutSha256": "f215f27d3adc20a1fa4eda629cc7c8a72e20d0a2c34634b661a4b15a95f5d449",
       "exit": {
         "code": 1,
         "signal": null
@@ -345,7 +345,7 @@
       "through": "the real launcher",
       "launcher": "after",
       "stdout": "probe-2026-12-09/after-parallel-haiku/runner-stream-json-20.stdout.jsonl",
-      "stdoutSha256": "b3c7b08d255a3901fbe49b050495e2f3ee26fca5a57d5e1be852b06d4fef6394",
+      "stdoutSha256": "1bd884e699f98ff4d1eb411033c62acfb396d341837b333cc55183e7e2f0b6f3",
       "exit": {
         "code": 0,
         "signal": null
@@ -371,7 +371,7 @@
       "through": "the same options with stream-json, started directly",
       "launcher": null,
       "stdout": "probe-2026-12-09/after-parallel-haiku/stream-json-20.stdout.jsonl",
-      "stdoutSha256": "bf9099c51729b324ff707f9badf0355a92cfa10578e33fef209866bfa84b9888",
+      "stdoutSha256": "377e8701409ba9f37e6cbf03146e1cfdd710ffc1b6fd2857aadb4c87813b5437",
       "exit": {
         "code": 0,
         "signal": null
@@ -428,6 +428,16 @@
         "after-chain-haiku/runner-stream-json-20",
         "after-parallel-haiku/runner-stream-json-2",
         "after-parallel-haiku/runner-stream-json-20"
+      ]
+    },
+    {
+      "label": "Inferred",
+      "claim": "the count is shown only for what was probed: one model (claude-haiku-5-5) and two shapes of session (chain and parallel), each run ending cleanly. A retry after a partial emit, a synthetic error message, or a compaction may print a message under a new id the command would count as a turn, so a session could be stopped a turn early; none of these was probed",
+      "unprobed": [
+        "other models",
+        "a retry after a partial emit",
+        "a synthetic error message",
+        "a compaction"
       ]
     },
     {

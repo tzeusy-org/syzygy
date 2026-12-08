@@ -63,6 +63,8 @@ export interface Launched {
   readonly ended: string;
   readonly exit: ProcessExit;
   readonly report: ToolReport;
+  /** The bytes the process printed on standard output, as read; absent when no process ran. */
+  readonly outputBytes?: number;
 }
 
 export interface SessionLauncher {
@@ -148,6 +150,7 @@ export async function runAttempt(
     ended: ended.ended,
     exit: ended.exit,
     report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
+    ...(ended.outputBytes === undefined ? {} : { outputBytes: ended.outputBytes }),
   });
   await run.recordAttempt(entry);
   if (!entry.resultTaken) {
@@ -311,9 +314,14 @@ export const CLAUDE_CODE: AgentTool = {
 /** The environment a real attempt is given: the names here and nothing else of the command's own. */
 export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
 
-/** The most of standard output read, the stream's lines together: past it the stream can no longer be counted, so the command
- * ends the process, and the attempt's result is not read. A line, partial or whole, is never held past it. */
-const STDOUT_LIMIT = 8 * 1024 * 1024;
+/** The longest line of the stream held: a line, partial or whole, is never held past it. A line past it cannot be read, so the
+ * command ends the process and the attempt's result is not read. */
+export const LINE_LIMIT = 8 * 1024 * 1024;
+
+/** The most of standard output read, the stream's lines together. It bounds how long the command reads, not what it holds: a
+ * large author run prints every file it reads twice in the stream, and only a line is ever held. Past it the command ends the
+ * process and the attempt's result is not read. */
+export const STREAM_LIMIT = 128 * 1024 * 1024;
 
 /** How long the pipes are still read once the process has exited (or was not seen to exit after SIGKILL): output a process that
  * left the group still holds open is not waited for past it. */
@@ -378,9 +386,8 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         exit: ran.exit,
         report: ran.startFault !== undefined
           ? unreportedAttempt('tool-error', ran.startFault)
-          : ran.overflow
-            ? unreportedAttempt('unreadable-result', `the session tool printed more than ${STDOUT_LIMIT} bytes`)
-            : processReport({ stopped: ran.stopped, limits: request.limits, stream: ran.stream }),
+          : processReport({ stopped: ran.stopped, limits: request.limits, stream: ran.stream, ...(ran.overflow === undefined ? {} : { overflow: ran.overflow }) }),
+        outputBytes: ran.outputBytes,
       };
     },
   };
@@ -389,7 +396,10 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
 interface ProcessRun {
   readonly exit: ProcessExit;
   readonly stream: ToolStream;
-  readonly overflow: boolean;
+  /** Why the output could not be read, when it ran past a bound. */
+  readonly overflow: string | undefined;
+  /** The bytes of standard output read before the command stopped reading. */
+  readonly outputBytes: number;
   readonly stopped: CommandStop;
   readonly startFault?: string;
 }
@@ -401,10 +411,11 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
   return new Promise((resolve) => {
     const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
     const stream = readToolStream();
-    // The line being read, its pieces so far; and all of standard output read so far, which bounds it.
+    // The line being read, its pieces and their length so far; and all of standard output read so far.
     let pending: Buffer[] = [];
+    let held = 0;
     let size = 0;
-    let overflow = false;
+    let overflow: string | undefined;
     let stopped: CommandStop;
     let startFault: string | undefined;
     let exit: ProcessExit | undefined;
@@ -419,25 +430,35 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
     const endLine = (): void => {
       const line = Buffer.concat(pending).toString('utf8');
       pending = [];
-      if (!overflow && stopped === undefined && line !== '' && stream.line(line) > request.limits.maxTurns) stop('turn-limit');
+      held = 0;
+      if (overflow === undefined && stopped === undefined && line !== '' && stream.line(line) > request.limits.maxTurns) stop('turn-limit');
     };
     child.stdout.on('data', (chunk: Buffer) => {
       // Once the command has stopped the process, or its output ran past the limit, nothing more is read.
-      if (overflow || stopped !== undefined) return;
+      if (overflow !== undefined || stopped !== undefined) return;
       size += chunk.length;
-      if (size > STDOUT_LIMIT) {
-        overflow = true;
-        pending = [];
-        endGroup();
+      if (size > STREAM_LIMIT) {
+        overflowed(`the session tool printed more than ${STREAM_LIMIT} bytes`);
         return;
       }
       let start = 0;
       for (let at = chunk.indexOf(0x0a); at !== -1; at = chunk.indexOf(0x0a, start)) {
+        if (held + (at - start) > LINE_LIMIT) {
+          overflowed(`the session tool printed a line longer than ${LINE_LIMIT} bytes`);
+          return;
+        }
         pending.push(chunk.subarray(start, at));
         endLine();
         start = at + 1;
       }
-      if (start < chunk.length) pending.push(chunk.subarray(start));
+      if (start < chunk.length) {
+        held += chunk.length - start;
+        if (held > LINE_LIMIT) {
+          overflowed(`the session tool printed a line longer than ${LINE_LIMIT} bytes`);
+          return;
+        }
+        pending.push(chunk.subarray(start));
+      }
     });
     // Standard error is drained and dropped: it may hold anything the tool chose to print.
     child.stderr.resume();
@@ -457,6 +478,7 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
         exit: exit ?? unknownBecause(startFault ?? `the process was not seen to exit within ${PIPE_DRAIN_MILLISECONDS} ms of SIGKILL`),
         stream,
         overflow,
+        outputBytes: size,
         stopped,
         ...(startFault === undefined ? {} : { startFault }),
       });
@@ -480,9 +502,16 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
         timers.push(setTimeout(drain, PIPE_DRAIN_MILLISECONDS));
       }, tool.graceMilliseconds));
     }
-    // The first stop is the one recorded; output past the limit is recorded as that, and no stop after it.
+    // Output past a bound: nothing held is kept, and the process is ended; no stop is recorded after it.
+    function overflowed(why: string): void {
+      overflow = why;
+      pending = [];
+      held = 0;
+      endGroup();
+    }
+    // The first stop is the one recorded; output past a bound is recorded as that, and no stop after it.
     function stop(why: Exclude<CommandStop, undefined>): void {
-      if (stopped !== undefined || overflow || done) return;
+      if (stopped !== undefined || overflow !== undefined || done) return;
       stopped = why;
       endGroup();
     }

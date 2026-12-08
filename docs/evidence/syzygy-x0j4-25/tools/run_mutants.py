@@ -62,11 +62,32 @@ MUTANTS = [
     ("T10-last-line-dropped", "PEX-REQ-052", "a last line with no line feed after it is not read", RUNNER,
      "      // A last line with no line feed after it is still a line.\n      endLine();\n",
      "      // A last line with no line feed after it is still a line.\n", TRUNNER),
-    # The byte cap on the raw stream: no cap; output past it read on without ending the process.
-    ("T11-no-output-cap", "PEX-REQ-050", "output past the cap is read and held", RUNNER,
-     "      if (size > STDOUT_LIMIT) {", "      if (false) {", TRUNNER),
-    ("T12-cap-without-stop", "PEX-REQ-050", "output past the cap leaves the process running to the wall clock", RUNNER,
-     "        pending = [];\n        endGroup();\n        return;\n", "        pending = [];\n        return;\n", TRUNNER),
+    # The two bounds on the stream (review S1): the stream's bound gone, or not ending the process; the line bound made cumulative
+    # (the review's X3), the stream's bound set at the line's, and the line bound unchecked held or at a line feed.
+    ("T11-no-stream-cap", "PEX-REQ-050", "output past the stream's bound is read on", RUNNER,
+     "      if (size > STREAM_LIMIT) {", "      if (false) {", TRUNNER),
+    ("T12-cap-without-stop", "PEX-REQ-050", "output past a bound leaves the process running to the wall clock", RUNNER,
+     "      held = 0;\n      endGroup();\n", "      held = 0;\n", TRUNNER),
+    ("T13-line-bound-cumulative", "PEX-REQ-050", "the line bound counts every line read so far, so a large run is thrown away", RUNNER,
+     "      pending = [];\n      held = 0;\n      if (overflow", "      pending = [];\n      if (overflow", TRUNNER),
+    ("T14-stream-bound-at-line-size", "PEX-REQ-050", "the stream's bound is the line's, so a large run is thrown away", RUNNER,
+     "export const STREAM_LIMIT = 128 * 1024 * 1024;", "export const STREAM_LIMIT = 8 * 1024 * 1024;", TRUNNER),
+    ("T15-held-line-unbounded", "PEX-REQ-050", "a line with no line feed yet is held past the line bound", RUNNER,
+     "        if (held > LINE_LIMIT) {", "        if (false) {", TRUNNER),
+    ("T16-ended-line-unbounded", "PEX-REQ-050", "a line ended by a line feed is read past the line bound", RUNNER,
+     "        if (held + (at - start) > LINE_LIMIT) {", "        if (false) {", TRUNNER),
+    # Reading after a stop (the review's X1), standard error not drained (X2), and what an overflow records (S2, S1).
+    ("T17-reads-after-stop", "PEX-REQ-050", "output is read on after the command stopped the process", RUNNER,
+     "      if (overflow !== undefined || stopped !== undefined) return;", "      if (false) return;", TRUNNER),
+    ("T18-stderr-not-drained", "PEX-REQ-050", "standard error is not drained, so a tool that prints there is held", RUNNER,
+     "    child.stderr.resume();\n", "", TRUNNER),
+    ("T19-overflow-drops-turns", "PEX-REQ-052", "an attempt past a bound records its counted turns as Unknown", SESSION,
+     "  return stream.events > 0 ? { ...report, turns: stream.turns } : report;",
+     "  return stream.events > 0 && overflow === undefined ? { ...report, turns: stream.turns } : report;", TCORE),
+    ("T20-overflow-not-reported", "PEX-REQ-052", "an attempt past a bound is read as if its output were whole", RUNNER,
+     ", ...(ran.overflow === undefined ? {} : { overflow: ran.overflow }) })", " })", TRUNNER),
+    ("T21-size-not-recorded", "PEX-REQ-052", "the stream's byte count is not recorded", RUNNER,
+     "        outputBytes: size,\n", "        outputBytes: 0,\n", TRUNNER),
 ]
 
 
@@ -165,7 +186,7 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.25 rule-6 mutants: the session's turn limit, counted from the tool's stream and enforced by the command",
+        "title": "syzygy-x0j4.25 rule-6 mutants: the session's turn limit, counted from the tool's stream and enforced by the command, and the stream's two bounds",
         "bead": "syzygy-x0j4.25",
         "commit": commit,
         "subject": subjects,

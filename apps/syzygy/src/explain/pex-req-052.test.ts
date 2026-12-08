@@ -142,6 +142,7 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       usage: { 'input-tokens': 12, 'output-tokens': 640, 'cache-creation-input-tokens': 2048, 'cache-read-input-tokens': 4096 },
       // A stand-in has no stream, and the result's num_turns is not the count the turn limit bounds (syzygy-x0j4.25).
       turns: { unknown: "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn" },
+      outputBytes: { unknown: 'the attempt ran no process whose output the command read' },
       costUsd: { value: 0.25, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
       charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
       resultTaken: true,

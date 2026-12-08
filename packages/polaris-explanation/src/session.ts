@@ -275,6 +275,8 @@ export interface AttemptRecord {
   readonly models: readonly string[] | Unknown;
   readonly usage: Readonly<Record<UsageMeasure, number | Unknown>>;
   readonly turns: number | Unknown;
+  /** The bytes the process printed on standard output, as the command read them; Unknown for an attempt with no process. */
+  readonly outputBytes: number | Unknown;
   readonly costUsd: ToolReport['costUsd'];
   readonly charged: Charge;
   /** Whether the attempt's `out/` was taken into the run: only a completed attempt's is. */
@@ -291,9 +293,13 @@ export function processReport(input: {
   readonly stopped: CommandStop;
   readonly limits: SessionLimits;
   readonly stream: ToolStream;
+  /** Why the output could not be read, when it ran past a bound: the result is not read, the turns counted before it are kept. */
+  readonly overflow?: string;
 }): ToolReport {
-  const { stopped, limits, stream } = input;
-  const report = stopped === 'wall-clock-limit'
+  const { stopped, limits, stream, overflow } = input;
+  const report = overflow !== undefined
+    ? unreportedAttempt('unreadable-result', overflow)
+    : stopped === 'wall-clock-limit'
     ? unreportedAttempt('wall-clock-limit', `the command ended the process at the wall-clock limit of ${limits.wallClockSeconds} seconds, before it reported a result`)
     : stopped === 'turn-limit'
       ? unreportedAttempt('turn-limit', `the command ended the process when model turn ${limits.maxTurns + 1} began, past the turn limit of ${limits.maxTurns}, before it reported a result`)
@@ -351,6 +357,9 @@ export function readToolStream(): ToolStream {
 }
 
 /** The attempt's entry: how it was launched and ended, the report as read, and the charge. */
+/** Why an attempt's output byte count is Unknown: no process of the attempt printed any (a stand-in's result is handed in). */
+export const NO_PROCESS_OUTPUT = 'the attempt ran no process whose output the command read';
+
 export function recordAttempt(input: {
   readonly attempt: string;
   readonly role: StepRole;
@@ -363,6 +372,8 @@ export function recordAttempt(input: {
   readonly ended: string;
   readonly exit: ProcessExit;
   readonly report: ToolReport;
+  /** The bytes a process printed on standard output; absent for an attempt with no process. */
+  readonly outputBytes?: number;
 }): AttemptRecord {
   const report = input.report;
   return {
@@ -379,6 +390,7 @@ export function recordAttempt(input: {
     models: report.models,
     usage: report.usage,
     turns: report.turns,
+    outputBytes: input.outputBytes ?? unknownBecause(NO_PROCESS_OUTPUT),
     costUsd: report.costUsd,
     charged: chargeAttempt(report, input.measure, input.ceiling),
     resultTaken: report.end === 'completed',

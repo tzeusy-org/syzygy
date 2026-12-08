@@ -1,6 +1,11 @@
 {
-  "format": "syzygy-x0j4.25/retained-probe-outputs/1",
-  "note": "The probe's outputs, screened under the declared policy before retention: the tool's stream carries its tool results. A file the policy withholds is retained as its digest only.",
+  "format": "syzygy-x0j4.25/retained-probe-outputs/2",
+  "note": "The probe's outputs, reduced and then screened under the declared policy before retention: the tool's stream carries its tool results. The reduction removed every member named in `dropped` (the account's rate-limit state and its login's expiry) and replaced the probe's scratch directory, in any string, by `<probe-directory>`; nothing else changed (each value printed again unreduced is the bytes the probe wrote). `asWrittenSha256` is a file's digest as the probe wrote it, `sha256` as retained. A file the policy withholds is retained as its digest only.",
+  "dropped": [
+    "rate_limit_info",
+    "credential_expires_at"
+  ],
+  "replacedWith": "<probe-directory>",
   "policy": {
     "file": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
     "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
@@ -8,103 +13,207 @@
   "files": [
     {
       "file": "after-chain-haiku/probe.json",
-      "sha256": "b9b5bf9cff047ebec1ecbb2877e8e05fbe9ea6f54bceba776255b31c8aa9479c",
-      "retained": "verbatim"
+      "sha256": "d12e1e747c168c7c6b7bf9477cd51ad20f14c437aa03773c2a29a946c5125151",
+      "retained": "reduced",
+      "asWrittenSha256": "b9b5bf9cff047ebec1ecbb2877e8e05fbe9ea6f54bceba776255b31c8aa9479c",
+      "removedMembers": {},
+      "replacedPaths": 11
     },
     {
       "file": "after-chain-haiku/runner-stream-json-2.stdout.jsonl",
-      "sha256": "63405cd5f1f8bcd4838fb569a53f7d3988e5a996d07019f72bbc77557dcf69a4",
-      "retained": "verbatim"
+      "sha256": "b278313e1d3d9208c25ffc9a8a086256c5181f2b4351734e5bb0c29b4e87cecd",
+      "retained": "reduced",
+      "asWrittenSha256": "63405cd5f1f8bcd4838fb569a53f7d3988e5a996d07019f72bbc77557dcf69a4",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 6
     },
     {
       "file": "after-chain-haiku/runner-stream-json-20.stdout.jsonl",
-      "sha256": "875daeb4f37310dd2ebae8b3e0d44b97dc45e1cccce10ccaaec77d0d7dc01622",
-      "retained": "verbatim"
+      "sha256": "1d696699cbe08aca95249281803d14205a02d92c68af374fe94e441d7a1e491b",
+      "retained": "reduced",
+      "asWrittenSha256": "875daeb4f37310dd2ebae8b3e0d44b97dc45e1cccce10ccaaec77d0d7dc01622",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 19
     },
     {
       "file": "after-chain-haiku/stream-json-2.stdout.jsonl",
-      "sha256": "a29098cea64497ce8105790ca8c153e197311249a2b17c55255272e341743f70",
-      "retained": "verbatim"
+      "sha256": "9cf463dbb9f7a3d017eebba3e8d95d67e2892ba648674a140e270dcb2ed3862b",
+      "retained": "reduced",
+      "asWrittenSha256": "a29098cea64497ce8105790ca8c153e197311249a2b17c55255272e341743f70",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 6
     },
     {
       "file": "after-chain-haiku/stream-json-20.stdout.jsonl",
-      "sha256": "2447be14dd74705d2d5959b24455e8b800a31f51779a48dcb724c153e2b9454a",
-      "retained": "verbatim"
+      "sha256": "7d7f70233bc5524e63d302e0252b22dd9acf3b557449984ff7fff701d404ba5c",
+      "retained": "reduced",
+      "asWrittenSha256": "2447be14dd74705d2d5959b24455e8b800a31f51779a48dcb724c153e2b9454a",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 20
     },
     {
       "file": "after-parallel-haiku/probe.json",
-      "sha256": "4bb22cc366a23cc5573bfaf3b6306fc4dc186e562ca82c58621fed3f23672dca",
-      "retained": "verbatim"
+      "sha256": "89ccf27be97226756f6a238523f3e4c59d79c4ae97b37cdf29e24495743e5626",
+      "retained": "reduced",
+      "asWrittenSha256": "4bb22cc366a23cc5573bfaf3b6306fc4dc186e562ca82c58621fed3f23672dca",
+      "removedMembers": {},
+      "replacedPaths": 19
     },
     {
       "file": "after-parallel-haiku/runner-stream-json-2.stdout.jsonl",
-      "sha256": "2f820777228bbd27cefc017b06f1982822130ebf2a23d81c4dd729851cee2a30",
-      "retained": "verbatim"
+      "sha256": "acb18209b6749282dcc003a1d23d93eca31e7a7c191ef6d33fb687d7fa70c442",
+      "retained": "reduced",
+      "asWrittenSha256": "2f820777228bbd27cefc017b06f1982822130ebf2a23d81c4dd729851cee2a30",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 20
     },
     {
       "file": "after-parallel-haiku/runner-stream-json-20.stdout.jsonl",
-      "sha256": "b3c7b08d255a3901fbe49b050495e2f3ee26fca5a57d5e1be852b06d4fef6394",
-      "retained": "verbatim"
+      "sha256": "1bd884e699f98ff4d1eb411033c62acfb396d341837b333cc55183e7e2f0b6f3",
+      "retained": "reduced",
+      "asWrittenSha256": "b3c7b08d255a3901fbe49b050495e2f3ee26fca5a57d5e1be852b06d4fef6394",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 23
     },
     {
       "file": "after-parallel-haiku/stream-json-2.stdout.jsonl",
-      "sha256": "a7da88358a1b923af67f86c2a2cc6d7786d20f0698db1f05b5a4f32cc98933f9",
-      "retained": "verbatim"
+      "sha256": "f215f27d3adc20a1fa4eda629cc7c8a72e20d0a2c34634b661a4b15a95f5d449",
+      "retained": "reduced",
+      "asWrittenSha256": "a7da88358a1b923af67f86c2a2cc6d7786d20f0698db1f05b5a4f32cc98933f9",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 20
     },
     {
       "file": "after-parallel-haiku/stream-json-20.stdout.jsonl",
-      "sha256": "bf9099c51729b324ff707f9badf0355a92cfa10578e33fef209866bfa84b9888",
-      "retained": "verbatim"
+      "sha256": "377e8701409ba9f37e6cbf03146e1cfdd710ffc1b6fd2857aadb4c87813b5437",
+      "retained": "reduced",
+      "asWrittenSha256": "bf9099c51729b324ff707f9badf0355a92cfa10578e33fef209866bfa84b9888",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 23
     },
     {
       "file": "chain-haiku/probe.json",
-      "sha256": "14cb77b1d528f6a941bd56f5cca8dd90cdc75625c8f7bb3b8f2f4c3204949a2b",
-      "retained": "verbatim"
+      "sha256": "cfeb52f31e847b4ebc994cd0e761bdd44bcf44a365ea6be417b50960bc3e9cfd",
+      "retained": "reduced",
+      "asWrittenSha256": "14cb77b1d528f6a941bd56f5cca8dd90cdc75625c8f7bb3b8f2f4c3204949a2b",
+      "removedMembers": {},
+      "replacedPaths": 10
     },
     {
       "file": "chain-haiku/runner-json-2.stdout.json",
-      "sha256": "504c726f1e806f17c9e7e90832e14c94060eb69a78969ec79d58db4926c3ce87",
-      "retained": "verbatim"
+      "sha256": "ccee77279e56f6206e229e703dc6418b65537b72452a636c3eb1e01c01f4c7ea",
+      "retained": "reduced",
+      "asWrittenSha256": "504c726f1e806f17c9e7e90832e14c94060eb69a78969ec79d58db4926c3ce87",
+      "removedMembers": {
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 0
     },
     {
       "file": "chain-haiku/runner-json-20.stdout.json",
-      "sha256": "29de7a839f9b42b0cccef89bf69276ed2cf543e46792393951b51259aa826e95",
-      "retained": "verbatim"
+      "sha256": "31efeb8c2f0441e422d37e45e3e35262a4abfed5b84405c551ed4b73a46e42b9",
+      "retained": "reduced",
+      "asWrittenSha256": "29de7a839f9b42b0cccef89bf69276ed2cf543e46792393951b51259aa826e95",
+      "removedMembers": {
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 0
     },
     {
       "file": "chain-haiku/stream-json-2.stdout.jsonl",
-      "sha256": "6eb7335482f7a944bf5185070aee64345321dd905c79db88b8d87d248536ea0a",
-      "retained": "verbatim"
+      "sha256": "eed67d9f37e1b63a4f8173963467eb8892ffb0b421f7a2defa7e3bd2c18ca2c7",
+      "retained": "reduced",
+      "asWrittenSha256": "6eb7335482f7a944bf5185070aee64345321dd905c79db88b8d87d248536ea0a",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 6
     },
     {
       "file": "chain-haiku/stream-json-20.stdout.jsonl",
-      "sha256": "61af17d68e9293ff213c32da3257b6cf296059ea56823d11c851f572a1e6a7d1",
-      "retained": "verbatim"
+      "sha256": "586fcd7dc37e0793d98d715672886e6ebd53d386b1476d1e7be880a825c64e9d",
+      "retained": "reduced",
+      "asWrittenSha256": "61af17d68e9293ff213c32da3257b6cf296059ea56823d11c851f572a1e6a7d1",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 19
     },
     {
       "file": "parallel-haiku/probe.json",
-      "sha256": "4119b14ce350434279ae7e2042f8c740e25e42d797ad83838c72b5a2df2fb514",
-      "retained": "verbatim"
+      "sha256": "05cdc07cd80b7954eafd5d0894455baa429dc8214119a04a43b5c13122663df6",
+      "retained": "reduced",
+      "asWrittenSha256": "4119b14ce350434279ae7e2042f8c740e25e42d797ad83838c72b5a2df2fb514",
+      "removedMembers": {},
+      "replacedPaths": 19
     },
     {
       "file": "parallel-haiku/runner-json-2.stdout.json",
-      "sha256": "f60b06248608b493ce4607a1b3047b2a201183682c65e35903b8a23a529cd5de",
-      "retained": "verbatim"
+      "sha256": "f6f581cd63deaf34358d5f04cc1b4d348ab28a9e47b1afa0157d92fd78da714f",
+      "retained": "reduced",
+      "asWrittenSha256": "f60b06248608b493ce4607a1b3047b2a201183682c65e35903b8a23a529cd5de",
+      "removedMembers": {
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 0
     },
     {
       "file": "parallel-haiku/runner-json-20.stdout.json",
-      "sha256": "627661418808704b777fefbb23ea67309e972b30ad30a933fc0168b8546bc4c8",
-      "retained": "verbatim"
+      "sha256": "dfaa804e7b56a138bfbdb06969513ad5d94e1af66af0594f24be4e84930f6aac",
+      "retained": "reduced",
+      "asWrittenSha256": "627661418808704b777fefbb23ea67309e972b30ad30a933fc0168b8546bc4c8",
+      "removedMembers": {
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 0
     },
     {
       "file": "parallel-haiku/stream-json-2.stdout.jsonl",
-      "sha256": "a818d1f2dbe398e3f5e0ea03d38ec3421068dc5619aed82979b59a1e55e78448",
-      "retained": "verbatim"
+      "sha256": "3224fda28634ec2164e3daab3aa50685afd8b05f15c82523ca7050378cf03870",
+      "retained": "reduced",
+      "asWrittenSha256": "a818d1f2dbe398e3f5e0ea03d38ec3421068dc5619aed82979b59a1e55e78448",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 20
     },
     {
       "file": "parallel-haiku/stream-json-20.stdout.jsonl",
-      "sha256": "e1f37f18b60ddaa49aa441476add14a6bdf38c1851fd02fc3ff1ee8fab5a0131",
-      "retained": "verbatim"
+      "sha256": "44b17ec37f0e2d7831488d802d8ac26d5baceac4759ec44a33babfe572b14a21",
+      "retained": "reduced",
+      "asWrittenSha256": "e1f37f18b60ddaa49aa441476add14a6bdf38c1851fd02fc3ff1ee8fab5a0131",
+      "removedMembers": {
+        "rate_limit_info": 1,
+        "credential_expires_at": 1
+      },
+      "replacedPaths": 25
     }
   ]
 }

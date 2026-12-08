@@ -115,55 +115,55 @@
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/handover.md"
+              "file_path": "<probe-directory>/handover.md"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p1.txt"
+              "file_path": "<probe-directory>/p1.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p2.txt"
+              "file_path": "<probe-directory>/p2.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p3.txt"
+              "file_path": "<probe-directory>/p3.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p4.txt"
+              "file_path": "<probe-directory>/p4.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p5.txt"
+              "file_path": "<probe-directory>/p5.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p6.txt"
+              "file_path": "<probe-directory>/p6.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p7.txt"
+              "file_path": "<probe-directory>/p7.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-5EbKHp/p8.txt"
+              "file_path": "<probe-directory>/p8.txt"
             }
           }
         ],
@@ -295,61 +295,61 @@
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/handover.md"
+              "file_path": "<probe-directory>/handover.md"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p1.txt"
+              "file_path": "<probe-directory>/p1.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p2.txt"
+              "file_path": "<probe-directory>/p2.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p3.txt"
+              "file_path": "<probe-directory>/p3.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p4.txt"
+              "file_path": "<probe-directory>/p4.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p5.txt"
+              "file_path": "<probe-directory>/p5.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p6.txt"
+              "file_path": "<probe-directory>/p6.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p7.txt"
+              "file_path": "<probe-directory>/p7.txt"
             }
           },
           {
             "name": "Read",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/p8.txt"
+              "file_path": "<probe-directory>/p8.txt"
             }
           },
           {
             "name": "Write",
             "input": {
-              "file_path": "/tmp/claude-999/s/090315979224/scratchpad/x25-probe-qWonDC/out/words.txt",
+              "file_path": "<probe-directory>/out/words.txt",
               "content": "amber\nbirch\ncedar\ndelta\nember\nfjord\ngrove\nheron\n"
             }
           }
