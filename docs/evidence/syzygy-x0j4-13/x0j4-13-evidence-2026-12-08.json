@@ -36,7 +36,7 @@
  "sweepOfRefusalPaths": {
   "fixed": [
    "a withheld page: refused unparseable with the notice \"nothing of it was removed or rewritten\" -> a withheld-by-screening notice, not refused",
-   "a withheld stylesheet: refused unparseable, and every page linking it refused with its classes -> not judged; a page linking it is published and its offline check names the missing file",
+   "a withheld stylesheet: refused unparseable, and every page linking it refused with its classes -> not judged (tested: no refusal of style.css); [Inferred from the code, not tested] a page linking it is published and its offline check names the missing file",
    "a link failing into a refused or withheld page: \"holds no element with the id\" alone -> adds which notice stands there and why",
    "a withheld page or name: no trust failure at all (the specification class (e) was never recorded) -> class redaction, found by check:screening"
   ],
