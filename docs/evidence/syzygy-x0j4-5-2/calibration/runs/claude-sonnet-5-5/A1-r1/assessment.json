@@ -1,0 +1,83 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "evidence.html", "pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the opening as rendered at a desktop and a narrow viewport, first screen included; captures.json says no capture was made. From markup alone: pages/index.html#opening states the purpose in a quoted declaration (src/requests/__init__.py L10), names the audience in a marked inference (someone reading r.text), lists four parts and ends with one next link to journey.html#step-1; but the shell's disclosure, contents link and authorship paragraph (with a 64-character recipe hash) precede the h1, and whether they fill the first screen cannot be judged without a capture."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Read pages/journey.html and pages/notes.html in full and tried tasks 1, 2, 3 and 5. The journey runs from Response.content bytes to a str in four sections; each states what happens with a reference, conditions sit in their sentences (data-pex-condition), and Unknowns are given where met (step-2 Unknown on where Response.encoding is set; notes#unknowns on the detection library). Checked against source: the claims at models.py L1034-1089, utils.py L576-610 and compat.py L36-45 match. Leans toward 3 rather than 4: the JSON branch on notes.html#json omits that json() falls back to self.text when guess_json_utf finds nothing or the decode fails (models.py L1110-1120); the step-2-to-step-3 hand-off stops at an Unknown, and the site never says the reader can set r.encoding themselves, which quickstart L99-102 and the text docstring (models.py L1062-1063) declare and which is the action the opening's stated audience needs."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the rendered pages at one viewport; no capture was handed to me. From markup: heading outlines read as an outline (journey.html: h1 'From bytes to text, in four steps', h2 Step 1 to Step 4; notes.html: h1 then Streaming, JSON, Not known), each page opens with its point, and qualifications sit inside their statements. But every statement starts with a shell kind label and many end with one or two bracketed evidence links, and I could not see how dense that renders."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "Followed pages/index.html's quoted claim to evidence.html#pex-ref-2 and journey.html step 4 to evidence.html#pex-ref-27: each entry shows the path, pinned commit 76dfda3d… and the cited lines, and the evidence link sits at the end of its claim. checks.json records every link and reference passing. The same three-item site nav and a Contents link appear on all three authored pages, and each journey step ends in a labelled next link. Leans away from 4: the site nav does not mark which page the reader is on; the way back from an evidence entry is 'cited by index.html', which goes to the top of the page, not to the claim; and a quoted sentence carries two identical-looking [evidence: …] links (pex-ref-1 and pex-ref-2)."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed to me (captures.json: no headless browser found), so this is not scored from markup. For coverage I read pages/journey.html#figure-decode: SVG markup, caption and text equivalent agree (content → 'encoding set?' → yes: own encoding / no: apparent_encoding guess → 'decode, errors replaced' → Response.text), with a gap statement for the empty body and streaming."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The keyboard check passed for every route stop in checks.json, and the markup has lang, main and nav landmarks, one h1 per page and ordered h2s, and an svg with role=img and aria-label plus a text equivalent. But the profile requires captures at a desktop and a narrow viewport and contrast from measured values or a capture; none was handed to me, so reflow, focus visibility and contrast were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text decodes with the response's own encoding when one is set and with a guessed encoding only when none is",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "where Response.encoding comes from: the Content-Type charset, the text/JSON defaults, or nothing, and how that value reaches the decode choice",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the streaming branch (iter_content with decode_unicode) against r.text: with no encoding set, streaming returns undecoded bytes while r.text guesses",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 2, anchor 4: each step says what happens and what it hands to the next; conventions, Figures: the text equivalent states the figure's order, conditions and outcomes",
+      "evidence": "The page is headed 'From bytes to text, in four steps', but the figure's nodes carry no step numbers and step 2 ('The headers may name an encoding') has no node: the drawing starts at 'Response.content (bytes)' and goes straight to 'encoding set?'. Step 4's retry with Python's default encoding when the name is unknown (models.py L1080-1087) is neither drawn nor named in the gap statement, which mentions only the empty body and streaming.",
+      "consequence": "A reader can't line the figure up with the four steps below it, can't see where a 'yes' to 'encoding set?' comes from, and may think an unknown encoding name ends at the decode box.",
+      "change": "Each node of the figure is tied to the step it belongs to (Step 1 to Step 4). The header-supplied encoding either appears as the source of the 'yes' path, or the gap statement says the headers step is not drawn and why. The gap statement also names the retry with the default encoding.",
+      "check": "The figure's text equivalent names steps 1 to 4 in order, and the figure or its data-pex-gap paragraph mentions both the headers/charset source and the retry when the encoding name is unknown."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#json",
+      "criterion": "Profile dimension 2, anchor 4: branches and limits are stated where a reader meets them",
+      "evidence": "The only JSON statement says json() 'picks a UTF codec from the body's first bytes with guess_json_utf instead of the general guess' (cites models.py L1101-1109). It doesn't say that when guess_json_utf returns None or the decode raises UnicodeDecodeError, json() falls back to parsing self.text, which is the general guess (models.py L1110-1120).",
+      "consequence": "A reader following the JSON branch concludes that JSON never goes through the general guess, and can't predict what happens on a body whose codec isn't detected.",
+      "change": "The JSON section states both outcomes of the branch: the UTF codec when one is detected and decodes, and the fall back to r.text (and so to the step-3 guess) otherwise, each with its reference.",
+      "check": "notes.html#json holds a referenced statement citing models.py lines in the range 1110 to 1120 that names the fall back to self.text."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile dimension 2, anchor 4: each step says what it hands to the next, at the depth the reader needs; the opening's stated audience is someone who 'wants to know which encoding decoded it'",
+      "evidence": "Step 2 ends with an Unknown on where Response.encoding is first set, and step 3 begins 'Response.text takes Response.encoding as it is'. Nowhere does the site say the reader can read or set r.encoding before reading r.text, though quickstart L99-102 ('You can find out what encoding Requests is using, and change it, using the r.encoding property') and the text docstring (models.py L1062-1063) declare it.",
+      "consequence": "The reader learns the choice is made but not how to see or override it, which is the action the opening says the site is for, and the step-2 hand-off ends in an Unknown with no way forward.",
+      "change": "Step 2 or step 3 states, as a declared and referenced statement, that r.encoding can be read and set by the caller before r.text, and that a value set this way is the one the 'yes' path uses. The existing Unknown about where the transport sets it stays.",
+      "check": "journey.html step 2 or step 3 holds a data-pex-kind=\"declares\" block that cites docs/user/quickstart.rst around lines 99 to 102 or src/requests/models.py lines 1060 to 1063 and says r.encoding can be set."
+    }
+  ],
+  "question": null
+}

@@ -31,7 +31,7 @@ export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-c
 
 /** A recipe that can publish, judge an assessment and hand a coach its packet: the scorecard recipe, with coach instructions,
  * reader tasks, conventions and a `profile.json` naming the checker's profile by `digest` (its true digest unless given). */
-export function writeCoachRecipe(scratch: string, options: { readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null } = {}): string {
+export function writeCoachRecipe(scratch: string, options: { readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null; readonly coachModel?: string } = {}): string {
   const directory = writeAssessingRecipe(scratch);
   writeFileSync(join(directory, 'coach.md'), 'fixture coach instructions\n');
   writeFileSync(join(directory, 'reader-tasks.md'), 'fixture reader tasks\n');
@@ -41,6 +41,9 @@ export function writeCoachRecipe(scratch: string, options: { readonly escalation
     ...settings,
     bounds: { ...(settings['bounds'] as object), escalations: options.escalations ?? 1 },
     captures: options.captures ?? 3,
+    ...(options.coachModel === undefined ? {} : {
+      sessions: { ...(settings['sessions'] as object), coach: { wallClockSeconds: 60, maxTurns: 5, model: options.coachModel } },
+    }),
   }, null, 2)}\n`);
   if (options.profileReference !== null) {
     writeFileSync(join(directory, 'profile.json'), options.profileReference ?? `${JSON.stringify({
@@ -84,8 +87,17 @@ export function standInCapturer(requests: { site: string; views: string[]; scrat
   };
 }
 
+/** The checker's stand-in for a real launcher (`--live`): the recorded results under `directory`, launched as a session would be,
+ * with a provider and with no `recorded` (a real launcher runs every step), each start kept in `seen`. */
+export function liveStandIn(directory: string, seen: SeenStart[], keep: readonly string[]): SessionLauncher {
+  const watched = watchedLauncher(directory, seen, keep);
+  return { provider: 'fixture-provider', origin: 'author-session', launch: (request) => watched.launch(request) };
+}
+
 export interface CoachedRun extends PublishedRun {
   readonly seen: readonly SeenStart[];
+  /** The starts on the checker's live launcher (`--live`), apart from the stand-in's. */
+  readonly liveSeen: readonly SeenStart[];
   readonly captures: readonly { site: string; views: string[]; scratch: string }[];
   readonly scratch: string;
 }
@@ -102,6 +114,8 @@ export async function runCoached(options: {
   readonly keep?: readonly string[];
   /** The stand-in author's result, when not `CANDIDATE`. */
   readonly candidate?: Readonly<Record<string, string>>;
+  /** `--live`'s value, and what the checker's live launcher returns for the coach and the escalation. */
+  readonly live?: { readonly roles: string; readonly coach?: string; readonly answer?: string };
 }): Promise<CoachedRun> {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
@@ -120,17 +134,26 @@ export async function runCoached(options: {
     if (options.coach !== null) write('coach/out/assessment.json', options.coach);
   }
   if (options.answer !== undefined) write('escalation/out/answer.md', options.answer);
+  const liveDirectory = join(scratch, 'live');
+  const writeLive = (file: string, text: string): void => {
+    mkdirSync(dirname(join(liveDirectory, file)), { recursive: true });
+    writeFileSync(join(liveDirectory, file), text);
+  };
+  if (options.live?.coach !== undefined) writeLive('coach/out/assessment.json', options.live.coach);
+  if (options.live?.answer !== undefined) writeLive('escalation/out/answer.md', options.live.answer);
+  const liveSeen: SeenStart[] = [];
   const seen: SeenStart[] = [];
   const captures: { site: string; views: string[]; scratch: string }[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
-  const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipe, '--stand-in', standIn];
+  const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipe, '--stand-in', standIn,
+    ...(options.live === undefined ? [] : ['--live', options.live.roles])];
   const result = await runExplain(args, {
     ...base,
     now: steppingClock(),
-    launcher: (directory) => watchedLauncher(directory!, seen, options.keep ?? []),
+    launcher: (directory) => (directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? []) : watchedLauncher(directory, seen, options.keep ?? [])),
     profiles,
     ...(options.capture === 'none' ? {} : { capture: options.capture ?? standInCapturer(captures) }),
   });
-  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, captures, scratch };
+  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, captures, scratch };
 }
 

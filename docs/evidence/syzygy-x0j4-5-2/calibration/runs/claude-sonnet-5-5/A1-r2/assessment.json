@@ -1,0 +1,75 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile requires the opening as rendered at a desktop and a narrow viewport, and captures.json records that no capture was made. From markup alone: pages/index.html#opening quotes the declared purpose (src/requests/__init__.py line 10) and the quickstart's decoding promise, names its audience in a marked inference, lists four parts and ends with one next-step link to journey.html#step-1. Before the h1, though, the shell's disclosure, contents and authorship lines and the site nav come first. Whether the purpose falls within the first screen was not observed."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I read pages/journey.html in full. It runs from Response.content (bytes) to Response.text (str) in four steps, each saying what happens under which condition. Step 3 explains why the guess never changes Response.encoding, and step 4 ends with the consequence that a wrong guess shows up as wrong characters, not an error. The Unknown in step 2 (where Response.encoding is set from headers) sits where a reader meets it, with its reason. Tasks 1, 2, 3 (the no-encoding branch in step 3; streaming in notes.html#streaming), 4 and 5 (notes.html#unknowns, step 2) can all be answered from the pages. It leans to 3 rather than 4 for two reasons. First, the hand-off from step 2 to step 3 is left implicit: the page never says that a text/* response with no charset gets ISO-8859-1 from the headers, so the guess would not run. Second, the JSON branch on notes.html stops at the condition and does not say what happens when guess_json_utf finds nothing or decoding fails."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile requires the rendered pages at one viewport, and no capture was made. From markup: each page has one h1 then h2 sections. The journey's headings (\"Step 1. The body is read once, as bytes\" … \"Step 4. The bytes are decoded\") read as an outline, and most conditions sit inside their statements in data-pex-condition. Some conditions are not marked, e.g. step 2's \"When the Content-Type header carries a charset parameter\" and step 1's \"If the body was already consumed by streaming\". Rendered hierarchy and density were not observed."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "Every page carries the same three-item site nav and a contents link, and each journey step ends with a bold 'Next:' link. Evidence routes sit at their claims as bracketed '[evidence: path, lines]' links, which look different from the prose links. I followed pages/journey.html step 2's reference to evidence.html#pex-ref-20 and pages/index.html's to #pex-ref-6. Each opens on the path, the pinned commit 76dfda3d… and the cited text. All link checks in checks.json passed. It falls short of 4 in three ways. The way back from an evidence entry is 'cited by journey.html', which goes to the page top, not the claim. The nav does not mark the current page. On the opening, a quote and its block cite the same line, so two identical evidence links stand side by side (pex-ref-1/2, pex-ref-3/4). The figure's six evidence routes are bundled under it, not at the drawn element each supports. Links to disclosure.html and source.html were not followed: neither file was handed to me."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was made (captures.json: no headless browser was found), and this dimension is never scored from markup alone. I read pages/journey.html#figure-decode's SVG, caption and text equivalent for coverage only. It draws content → 'encoding set?' → yes/no → decode → text, with labelled branch edges and a caption that says what to take away. It does not draw where the encoding comes from or the unknown-codec retry; see relationships."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was made, so contrast and reflow were not observed. What I could see: the keyboard check in checks.json passed for every stop of the primary reading route. shell.css gives links a visible 3px focus outline. Pages have header/nav/main landmarks, and headings go h1 then h2 without skips. The figure carries role=img with an aria-label and a text equivalent, and its yes/no branches are labelled in words, not colour."
+    }
+  },
+  "relationships": [
+    { "relationship": "the body's bytes flow through a decode step to become Response.text", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "the branch in Response.text: a set encoding is used as it is, and only a None encoding triggers the apparent_encoding guess", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "the response headers (charset, or the ISO-8859-1 / utf-8 defaults by content type) feed the encoding that the 'encoding set?' decision tests", "disposition": "missing" },
+    { "relationship": "the fallback in decoding: an encoding name Python does not know is retried with Python's default encoding", "disposition": "missing" },
+    { "relationship": "streaming with iter_content(decode_unicode=True) takes a different branch from Response.text: with no encoding it yields undecoded bytes and makes no guess", "disposition": "missing" }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile, explanation and useful depth, anchor 4: 'Each step says what happens, why, and what it hands to the next'; visual explanation, anchor 4: 'Each required relationship has one figure that shows it at a glance'.",
+      "evidence": "The figure starts at 'Response.content (bytes)' and goes straight to 'encoding set?'. Nothing drawn shows where the encoding comes from. Step 2's facts (a charset from Content-Type; 'a text type gives ISO-8859-1') appear only in prose, and the prose never says that this decides the 'encoding set?' branch.",
+      "consequence": "A reader following the figure cannot tell that most text/* responses with no charset take the 'yes' branch with ISO-8859-1, so the guess never runs. They cannot predict which branch their own response takes.",
+      "change": "The journey's figure shows the headers as the source of the encoding the 'encoding set?' decision tests, including the defaults by content type. The step that sets Response.encoding from them is marked Unknown in the drawing. The text equivalent names the new labels and states that link.",
+      "check": "The SVG of pages/journey.html#figure-decode has a text label for the headers / get_encoding_from_headers leading into 'encoding set?'. Its text equivalent mentions ISO-8859-1 and says the link from headers to Response.encoding is Unknown."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Conventions, Qualifications: a gap statement 'saying what a figure or statement leaves out'; profile, visual explanation, anchor 4: 'the text equivalent tells the same story'.",
+      "evidence": "The gap statement names only 'the empty body' and 'streaming with iter_content'. Step 4 states a third path, 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding'. It is neither drawn nor named as left out.",
+      "consequence": "A reader who trusts the figure believes decoding always uses the chosen or guessed encoding. They miss the retry branch, the one way the named encoding can be silently ignored.",
+      "change": "The figure either draws the unknown-encoding retry from 'decode, errors replaced', or its gap statement names that branch as left out alongside the empty body and streaming.",
+      "check": "pages/journey.html#figure-decode either has a labelled element for the default-encoding retry, or its data-pex-gap text mentions the unknown encoding name / LookupError fallback."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "pages/index.html#opening",
+      "criterion": "Profile, navigation and evidence access, anchor 4: 'A reference sits at its claim … Internal, evidence and external links are told apart at a glance'.",
+      "evidence": "The first two statements carry the same reference on both the quote and its paragraph. Each renders two identical adjacent links: '[evidence: src/requests/__init__.py, line 10]' twice (pex-ref-2, pex-ref-1), and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice (pex-ref-4, pex-ref-3). The duplicates also double those stops in index.html's primary reading route.",
+      "consequence": "On the first screen of the site, a reader sees paired identical evidence links and must open both to learn they point at the same lines. Each duplicate also adds a stop to the reading route.",
+      "change": "Each opening statement shows one evidence link per distinct cited range. The quote's own reference serves the paragraph it sits in.",
+      "check": "pages/index.html#opening holds no two adjacent evidence routes with the same path and lines. index.html's primary reading route lists src/requests/__init__.py line 10 and docs/user/quickstart.rst lines 96 to 97 once each."
+    }
+  ],
+  "question": null
+}

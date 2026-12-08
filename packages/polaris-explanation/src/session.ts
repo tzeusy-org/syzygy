@@ -37,7 +37,13 @@ export interface SessionLimits {
   readonly wallClockSeconds: number;
   /** The tool is told to stop after this many turns. */
   readonly maxTurns: number;
+  /** The model the session tool is asked to use, when the settings name one; the tool's own default otherwise. What the tool
+   * reports it used is recorded beside it (`models`), never replaced by it. */
+  readonly model?: string;
 }
+
+/** A model name the settings may give: a lowercase name the session tool reads as one option value, never as an option. */
+export const MODEL_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 
 /** The recipe's `settings.json`: the six dimensions' names, the bounds of PEX-REQ-050, the per-step ceilings in the budget's
  * measure, the capture count, and each step's session limits. */
@@ -99,10 +105,15 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
   const limits: Partial<Record<StepRole, SessionLimits>> = {};
   for (const role of STEP_ROLES) {
     const limit = own(sessions, role);
-    if (!isPlainObject(limit) || !exactKeys(limit, ['wallClockSeconds', 'maxTurns']) || !isCount(limit['wallClockSeconds'], 1) || !isCount(limit['maxTurns'], 1)) {
-      return { fault: `${SETTINGS_FILE} sessions.${role} must be wallClockSeconds and maxTurns, each a whole number of at least 1` };
+    if (!isPlainObject(limit) || !(exactKeys(limit, ['wallClockSeconds', 'maxTurns']) || exactKeys(limit, ['wallClockSeconds', 'maxTurns', 'model']))
+      || !isCount(limit['wallClockSeconds'], 1) || !isCount(limit['maxTurns'], 1)) {
+      return { fault: `${SETTINGS_FILE} sessions.${role} must be wallClockSeconds and maxTurns, each a whole number of at least 1, and optionally model` };
     }
-    put(limits, role, { wallClockSeconds: limit['wallClockSeconds'], maxTurns: limit['maxTurns'] });
+    const model = limit['model'];
+    if (model !== undefined && (typeof model !== 'string' || !MODEL_NAME.test(model))) {
+      return { fault: `${SETTINGS_FILE} sessions.${role}.model must be a lowercase model name of letters, digits, '.', '_' and '-'` };
+    }
+    put(limits, role, { wallClockSeconds: limit['wallClockSeconds'], maxTurns: limit['maxTurns'], ...(model === undefined ? {} : { model }) });
   }
   return {
     format: SETTINGS_FORMAT,
