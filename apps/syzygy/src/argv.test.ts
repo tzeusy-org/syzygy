@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { isArgvFault, readArgv, type ArgvSpec } from './argv.js';
 
 // syzygy-bpyt.8.32 (the review of syzygy-bpyt.8.2, N1 and N5): what readArgv answers under each caller's policy, as literals. The
-// policies are copies of the ones the callers passed: the daemon's parseCli (apps/syzygy/src/main.ts) and, until the Polaris v1
+// policies are copies of the ones the callers passed: the daemon's parseCli (apps/syzygy/src/daemon.ts since syzygy-x0j4.4.1 moved it out of main.ts), `syzygy explain`'s
+// parseInputs (apps/syzygy/src/explain/command.ts, syzygy-x0j4.4.1) and, until the Polaris v1
 // archive of 2026-12-07 (tag polaris-v1-final), the dossier cli.ts's one-argument and options readings and `syzygy polaris`'s
 // parseArgs. The daemon is the one caller left; the other three tables stay as rows over readArgv's remaining arms. Each table holds a row per predicate the policy reaches: `--`, a
 // short group, a group starting with `-h`, a lone `-`, a negative number, an inline `--x=v`, a dash-led value, a repeat, a missing
@@ -15,6 +16,11 @@ import { isArgvFault, readArgv, type ArgvSpec } from './argv.js';
 // export each spec and pin it once.
 
 const DAEMON: ArgvSpec = { valued: ['--root', '--state-dir', '--port'], stopAt: ['--help', '-h'], dashValue: 'take', repeat: 'last', positionals: false };
+/** `syzygy explain` (polaris-explanation 0.2.0, `design.md`, "The command"): every value refused when it starts with `-`, a repeat refused. */
+const EXPLAIN: ArgvSpec = {
+  valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in'],
+  stopAt: ['--help', '-h'], dashValue: 'refuse', repeat: 'refuse', positionals: false,
+};
 const DOSSIER_ONE: ArgvSpec = { valued: [], dashValue: 'refuse', repeat: 'refuse', positionals: true };
 /** `allow-execution`'s options; every options command is read the same way. */
 const DOSSIER_OPTIONS: ArgvSpec = { valued: ['--revision', '--declare'], dashValue: 'refuse', repeat: 'refuse', positionals: true };
@@ -53,6 +59,21 @@ describe('readArgv under the daemon policy: values taken whatever they start wit
     [['--bogus'], { fault: 'unknown', arg: '--bogus' }],
   ])('%j reads as %j', (args, expected) => {
     expect(answer(args, DAEMON)).toEqual(expected);
+  });
+});
+
+describe('readArgv under the explain policy: no positionals, a dash-led value or a repeat refused, stop at help', () => {
+  it.each<[readonly string[], unknown]>([
+    [['--repo', '/r', '--commit', 'HEAD'], { values: { '--repo': '/r', '--commit': 'HEAD' }, flags: [], positional: [] }],
+    [['--commit', '-1'], { fault: 'missing-value', arg: '--commit' }],
+    [['--out', '/a', '--out', '/b'], { fault: 'repeated', arg: '--out' }],
+    [['--out'], { fault: 'missing-value', arg: '--out' }],
+    [['/r'], { fault: 'unknown', arg: '/r' }],
+    [['--repo=/r'], { fault: 'unknown', arg: '--repo=/r' }],
+    [['--repo', '/r', '-h', '--bogus'], { values: { '--repo': '/r' }, flags: [], positional: [], stoppedAt: '-h' }],
+    [['--bogus'], { fault: 'unknown', arg: '--bogus' }],
+  ])('%j reads as %j', (args, expected) => {
+    expect(answer(args, EXPLAIN)).toEqual(expected);
   });
 });
 
@@ -214,8 +235,8 @@ function readArgvCallers(files: readonly string[] = treeFiles(), read: (file: st
 describe('each policy copy above, against the spec its caller passes', () => {
   it('is the spec of every readArgv call, and no other module names readArgv', () => {
     const { modules, calls } = readArgvCallers();
-    expect(modules).toEqual(['apps/syzygy/src/argv.ts', 'apps/syzygy/src/main.ts']);
-    expect(calls).toEqual([{ module: 'apps/syzygy/src/main.ts', spec: DAEMON }]);
+    expect(modules).toEqual(['apps/syzygy/src/argv.ts', 'apps/syzygy/src/daemon.ts', 'apps/syzygy/src/explain/command.ts']);
+    expect(calls).toEqual([{ module: 'apps/syzygy/src/daemon.ts', spec: DAEMON }, { module: 'apps/syzygy/src/explain/command.ts', spec: EXPLAIN }]);
   });
 
   it('names readArgv only where the lift reads it: its declaration, an import or export of it, and the callee of a call', () => {

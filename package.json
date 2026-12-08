@@ -18,7 +18,7 @@
     "check:battery": "python3 scripts/run_status_battery.py",
     "check:all": "npm run check && npm run test:tiers && npm run test:integration && npm run test:e2e && npm run check:battery",
     "test:system": "npm run build && vitest run --config packages/cap1-system/vitest.config.ts",
-    "build": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core apps/syzygy apps/three-surface-poc",
+    "build": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core packages/polaris-explanation apps/syzygy apps/three-surface-poc",
     "build:poc": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core apps/three-surface-poc",
     "poc": "npm run build:poc --silent && node apps/three-surface-poc/dist/main.js",
     "poc:restart": "node apps/three-surface-poc/dist/restart-main.js",

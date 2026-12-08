@@ -87,6 +87,11 @@ export const DECLARED_READERS: ReadonlyArray<{ readonly reader: string; readonly
     why: 'type-checks each product build program over the repository and compares what it would emit (test files excluded; the build still emits two kits)',
   },
   {
+    reader: 'packages/polaris-explanation/src/placement-guard.test.ts',
+    reads: /^(apps|packages)\/[^/]+\/src\/(?!.*\.(test|testkit)\.[cm]?tsx?$).+\.[cm]?tsx?$/u,
+    why: 'parses every product module of every workspace to prove that only the explain command imports the polaris-explanation core and that the daemon and the command never reach each other (AC-9)',
+  },
+  {
     reader: 'packages/three-surface-poc-core/src/test-artifact-verification-live-source.test.ts',
     reads: /^packages\/(cap1-core|support)\/src\/.+\.ts$/u,
     why: 'parses the source of the cap1-core closure it verifies, resolved from the imports',

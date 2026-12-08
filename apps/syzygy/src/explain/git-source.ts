@@ -1,0 +1,156 @@
+// Reading the subject at its pin (PEX-REQ-001): the revision resolved in the operator's clone to exactly one commit, and that
+// commit's tree and blobs read from the object database. The working tree and the index are never read, so uncommitted changes
+// cannot enter a run, and no command here refreshes an index, runs a filter or a hook, or writes into the clone (PEX-REQ-005).
+// Every call runs with an environment of `PATH` alone plus the variables set here: no inherited `GIT_*` variable, no `HOME` or
+// `XDG_CONFIG_HOME`, and neither the system nor the global git configuration read (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`), so
+// the operator's own git settings cannot change what is read; and with no lazy fetch from a promisor remote, every transport
+// refused, replace refs ignored and fsmonitor off, so the command fetches nothing and reads the commit's own objects. A clone
+// git would trust only through the operator's `safe.directory` is then refused, and the run stops blocked: that is fail-closed.
+import { spawn } from 'node:child_process';
+import { decodeUtf8 } from '@syzygy/support';
+import type { SourceFile } from '@syzygy/polaris-explanation';
+
+const COMMIT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+
+interface GitResult {
+  readonly code: number | null;
+  readonly stdout: Buffer;
+  readonly stderr: string;
+}
+
+function gitEnvironment(): NodeJS.ProcessEnv {
+  const inherited = process.env['PATH'];
+  return {
+    ...(inherited === undefined ? {} : { PATH: inherited }),
+    LC_ALL: 'C',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_NO_LAZY_FETCH: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_NO_REPLACE_OBJECTS: '1',
+  };
+}
+
+function runGit(clone: string, args: readonly string[], input?: string): Promise<GitResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', '-C', clone, ...args], {
+      env: gitEnvironment(),
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    const { stdout, stderr } = child;
+    if (stdout === null || stderr === null) {
+      child.kill('SIGKILL');
+      reject(new Error('git was started without its output pipes'));
+      return;
+    }
+    stdout.on('data', (chunk: Buffer) => { out.push(chunk); });
+    stderr.on('data', (chunk: Buffer) => { err.push(chunk); });
+    child.once('error', reject);
+    child.once('close', (code) => resolve({ code, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf8').trim() }));
+    if (child.stdin !== null) {
+      // git may exit before it reads all of its input; its exit status, not the pipe, says whether it answered.
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
+  });
+}
+
+/** A fault's `reason` is recorded and may be published on the site, so it names neither the clone's path nor anything git
+ * printed (which can carry that path); `detail` is git's own message, for the operator's terminal alone. */
+export interface GitFault {
+  readonly fault: string;
+  readonly detail?: string;
+}
+
+export type Resolution = { readonly commit: string } | GitFault;
+
+/** The one commit `revision` names in the clone, or why it names none. */
+export async function resolvePin(clone: string, revision: string): Promise<Resolution> {
+  if (revision === '' || revision.startsWith('-')) return { fault: `the revision ${JSON.stringify(revision)} is not a revision` };
+  const result = await runGit(clone, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`]);
+  const commit = result.stdout.toString('utf8').trim();
+  if (result.code !== 0 || !COMMIT_ID.test(commit)) {
+    const fault = `the revision ${JSON.stringify(revision)} does not resolve to exactly one commit in the clone`;
+    return result.stderr === '' ? { fault } : { fault, detail: result.stderr };
+  }
+  return { commit };
+}
+
+interface TreeEntry {
+  readonly mode: string;
+  readonly type: string;
+  readonly oid: string;
+  readonly pathBytes: Buffer;
+}
+
+function parseTree(listing: Buffer): TreeEntry[] {
+  const entries: TreeEntry[] = [];
+  let start = 0;
+  while (start < listing.length) {
+    const end = listing.indexOf(0, start);
+    if (end < 0) throw new Error('git ls-tree output ends without a NUL');
+    const record = listing.subarray(start, end);
+    const tab = record.indexOf(9);
+    const [mode, type, oid] = record.subarray(0, tab).toString('utf8').split(' ');
+    if (tab < 0 || mode === undefined || type === undefined || oid === undefined) throw new Error('git ls-tree printed an entry it does not document');
+    entries.push({ mode, type, oid, pathBytes: Buffer.from(record.subarray(tab + 1)) });
+    start = end + 1;
+  }
+  return entries;
+}
+
+function parseBatch(output: Buffer): Map<string, Buffer> {
+  const objects = new Map<string, Buffer>();
+  let start = 0;
+  while (start < output.length) {
+    const newline = output.indexOf(10, start);
+    if (newline < 0) throw new Error('git cat-file output ends inside a header');
+    const [oid, type, size] = output.subarray(start, newline).toString('utf8').split(' ');
+    if (oid === undefined || type !== 'blob' || size === undefined) throw new Error(`git cat-file did not print a blob for ${oid ?? 'an object'}`);
+    const bodyStart = newline + 1;
+    const bodyEnd = bodyStart + Number(size);
+    objects.set(oid, Buffer.from(output.subarray(bodyStart, bodyEnd)));
+    start = bodyEnd + 1;
+  }
+  return objects;
+}
+
+/** A path's bytes as text, or, when they are not UTF-8, a spelling that escapes each byte outside printable ASCII. */
+function pathText(bytes: Buffer): { readonly path: string; readonly pathIsUtf8: boolean } {
+  const decoded = decodeUtf8(bytes);
+  if (decoded !== undefined) return { path: decoded, pathIsUtf8: true };
+  let escaped = '';
+  for (const byte of bytes) escaped += byte >= 0x20 && byte < 0x7f && byte !== 0x5c ? String.fromCharCode(byte) : `\\x${byte.toString(16).padStart(2, '0')}`;
+  return { path: escaped, pathIsUtf8: false };
+}
+
+export type TreeReading = { readonly files: readonly SourceFile[] } | GitFault;
+
+/** Every entry of the commit's tree, with its bytes read from the clone's objects. */
+export async function readPinnedTree(clone: string, commit: string): Promise<TreeReading> {
+  const listing = await runGit(clone, ['ls-tree', '-r', '-z', '--full-tree', commit]);
+  if (listing.code !== 0) return { fault: `the tree of ${commit} cannot be read`, detail: listing.stderr };
+  const entries = parseTree(listing.stdout);
+  const blobs = [...new Set(entries.filter((entry) => entry.type === 'blob').map((entry) => entry.oid))];
+  let objects = new Map<string, Buffer>();
+  if (blobs.length > 0) {
+    const batch = await runGit(clone, ['cat-file', '--batch'], `${blobs.join('\n')}\n`);
+    if (batch.code !== 0) return { fault: `the blobs of ${commit} cannot be read`, detail: batch.stderr };
+    objects = parseBatch(batch.stdout);
+  }
+  const files: SourceFile[] = [];
+  for (const entry of entries) {
+    const { path, pathIsUtf8 } = pathText(entry.pathBytes);
+    if (entry.type === 'commit') {
+      files.push({ path, pathIsUtf8, kind: 'submodule', bytes: Buffer.from(entry.oid, 'utf8') });
+      continue;
+    }
+    const bytes = objects.get(entry.oid);
+    if (entry.type !== 'blob' || bytes === undefined) return { fault: `the entry ${path} of ${commit} is not a readable blob` };
+    files.push({ path, pathIsUtf8, kind: entry.mode === '120000' ? 'symlink' : 'file', bytes });
+  }
+  return { files };
+}

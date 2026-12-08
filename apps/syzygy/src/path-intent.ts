@@ -1,5 +1,7 @@
 // resolvePathIntent, kept from the archived Polaris v1 dossier package (packages/polaris-dossier/src/state-directory.ts at tag
-// polaris-v1-final) because the daemon entry judges its state directory with it (RTF-1). The function is unchanged.
+// polaris-v1-final) because the daemon entry judges its state directory with it (RTF-1). The function is unchanged. Since
+// syzygy-x0j4.4.1 the explain command judges its output directory and its declaration with it too: like argv.ts, it is a helper
+// of the binary's two entries and belongs to neither.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -9,7 +11,7 @@ type PathIntent =
 
 /** Resolve symbolic links component by component without requiring the target to exist, so a
  * dangling link is judged by where it would land. Loops and unreadable components are refusals.
- * The daemon judges its state directory with it (RTF-1). */
+ * The daemon judges its state directory with it (RTF-1); the explain command, its output directory. */
 export function resolvePathIntent(absolutePath: string): PathIntent {
   let candidate = path.resolve(absolutePath);
   const visited = new Set<string>();

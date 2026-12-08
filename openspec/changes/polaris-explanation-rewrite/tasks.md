@@ -82,7 +82,7 @@ One mechanism of one small public repository: a static figure, prose, a
 text equivalent and evidence routes, from a fixture candidate first and
 an author session second.
 
-- [ ] 1.1 Source preparation: pin, admitted set, exclusions by digest,
+- [x] 1.1 Source preparation: pin, admitted set, exclusions by digest,
   the site's commit and exclusion counts (PEX-REQ-001).
 - [ ] 1.2 Screening over everything sent, kept or rendered, generated
   text and publication metadata included; missing policy stops the run
@@ -95,7 +95,7 @@ an author session second.
   page's machine form (PEX-REQ-004). The configured fixtures run with
   a stand-in author only: no input of the command gives a session
   started on a provider the unscreened clone, for any subject.
-- [ ] 1.0 Create the workspace package `packages/polaris-explanation`
+- [x] 1.0 Create the workspace package `packages/polaris-explanation`
   and the `explain` command on `apps/syzygy`: `main.ts` becomes the
   dispatcher and the daemon entry moves to its own module unchanged
   (`design.md`, "Where it lives" and "The command"), with the guard
@@ -119,12 +119,17 @@ an author session second.
 - [ ] 1.13 Statement kinds, Unknown with a reason, the authorship
   statement, and qualifications in their blocks (PEX-REQ-033,
   PEX-REQ-034).
-- [ ] 1.14 A minimal run record for a run with no loop: written as the
+- [x] 1.14 A minimal run record for a run with no loop: written as the
   run goes, incomplete until a stop, unwritable by a session, with the
-  file digests and the printed record digest (PEX-REQ-052).
-- [ ] 1.15 The command's inputs and the output directory's layout as
+  file digests and the printed record digest (PEX-REQ-052). Done for a
+  run with no loop (syzygy-x0j4.4.1); a session's attempt to write the
+  record or a page is tested with the session runner (1.17).
+- [x] 1.15 The command's inputs and the output directory's layout as
   `design.md` gives them ("The command", "Where an explanation is
   kept"), the declaration file re-read before every send included.
+  Done by syzygy-x0j4.4.1 for every input; the re-read before a send is
+  the session runner's to call (1.17), since a run of this version
+  sends nothing.
 - [ ] 1.16 Recipe version 1, first half (`design.md`, "The recipe"): the
   markup conventions in their one named place, the admitted constructs,
   the settings, and the author and repair instructions. Record which

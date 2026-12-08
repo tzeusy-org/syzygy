@@ -6,7 +6,9 @@
   "main": "./dist/main.js",
   "dependencies": {
     "@syzygy/cap1-daemon": "0.0.0",
-    "@syzygy/http-host": "0.0.0"
+    "@syzygy/http-host": "0.0.0",
+    "@syzygy/polaris-explanation": "0.0.0",
+    "@syzygy/support": "0.0.0"
   },
   "devDependencies": {
     "@syzygy/test-kit": "0.0.0"

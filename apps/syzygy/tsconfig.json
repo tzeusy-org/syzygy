@@ -18,6 +18,12 @@
     },
     {
       "path": "../../packages/http-host"
+    },
+    {
+      "path": "../../packages/polaris-explanation"
+    },
+    {
+      "path": "../../packages/support"
     }
   ]
 }
