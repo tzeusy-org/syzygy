@@ -8,5 +8,6 @@
   "V2-scored-above-0": "Holds: no run scored visual explanation above 0 without a capture.",
   "standing": "Version 2 separates what version 1 could not on visual explanation (D1, D2) and gives D5 the score its anchor intends; it does not separate D3 on information structure, and the navigation cap's reach over the shell's evidence stops is unsettled. One run per case; nothing here measures stability.",
   "recipe": "The trial ran on this branch's recipe (design profile version 2, coach.md as changed for it), copied with sessions.coach.model set and bounds.escalations 0 as in the version 1 calibration; each run's recipe identity is in the record. Its file headers still read 'recipe version 1': the version number is taken at merge, after syzygy-x0j4.23/.24 take version 2, so this profile ships in recipe version 3 and that later recipe's identity differs from the one tried here.",
-  "turnLimit": "Every trial session again reported more turns than --max-turns 15 (syzygy-x0j4.25)."
+  "turnLimit": "Every trial session again reported more turns than --max-turns 15 (syzygy-x0j4.25).",
+  "followOn": "Filed as syzygy-x0j4.26 (blocked on syzygy-x0j4.24): an information-structure cap for a qualification lost on the primary route, and whether evidence entries count as navigation stops; A1, D3 and D5 are re-run once x0j4.24's route fix lands. Version 2 ships as it stands, with this trial's mixed result."
 }
