@@ -1,0 +1,154 @@
+// The coach's packet and the escalation in the core (syzygy-x0j4.5.2): which views are captured, how the recipe names the
+// design profile, what the packet's JSON files say, at most one escalation, and the answer handed beside the repairs. Every
+// expected value is a literal; the inputs are built here.
+import { describe, expect, it } from 'vitest';
+import { repairHandOver, type AssessmentRecord, type RelationshipDisposition } from './assessment.js';
+import {
+  captureTargets,
+  capturesList,
+  earlierRelationships,
+  escalationOwed,
+  readProfileReference,
+  recordEscalation,
+  viewName,
+  type EscalationRecord,
+} from './coach.js';
+import type { RouteStop } from './publication.js';
+import { openRunRecord, type RunRecord } from './run-record.js';
+
+const ROUTE: RouteStop[] = [
+  { kind: 'opening', href: 'pages/index.html#pex-opening-1', label: 'Opening' },
+  { kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'Evidence' },
+  { kind: 'journey', href: 'pages/journey.html#pex-journey-1', label: 'Journey' },
+  { kind: 'figure', href: 'pages/journey.html#pex-figure-1', label: 'Figure one' },
+  { kind: 'text-equivalent', href: 'pages/flow.html#pex-text-2', label: 'Figure two (text equivalent)' },
+  { kind: 'journey', href: 'pages/journey.html#pex-journey-2', label: 'Journey, step two' },
+];
+
+const views = (route: readonly RouteStop[], count: number): string[] => captureTargets(route, count).map((target) => `${viewName(target)} ${target.viewport}`);
+
+describe('captureTargets: the route\'s figure stops first, then the opening at both viewports (A-453)', () => {
+  it('orders the views and stops at the count; a journey stop is not captured', () => {
+    expect(views(ROUTE, 6)).toEqual([
+      'pages/journey.html#pex-figure-1 desktop',
+      'pages/flow.html#pex-text-2 desktop',
+      'pages/index.html#pex-opening-1 desktop',
+      'pages/index.html#pex-opening-1 narrow',
+    ]);
+    expect(views(ROUTE, 3)).toEqual(['pages/journey.html#pex-figure-1 desktop', 'pages/flow.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop']);
+    expect(views(ROUTE, 1)).toEqual(['pages/journey.html#pex-figure-1 desktop']);
+    expect(views(ROUTE, 0)).toEqual([]);
+  });
+
+  it('names each view once, splits a page from its fragment, and asks for nothing on a route with no figure or opening', () => {
+    const repeated: RouteStop[] = [{ kind: 'figure', href: 'pages/a.html', label: 'a' }, { kind: 'figure', href: 'pages/a.html', label: 'a again' }];
+    expect(captureTargets(repeated, 3)).toEqual([{ page: 'pages/a.html', fragment: null, viewport: 'desktop' }]);
+    expect(captureTargets([
+      { kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'Evidence' }, { kind: 'journey', href: 'pages/a.html#s', label: 'Step' },
+    ], 3)).toEqual([]);
+  });
+});
+
+describe('readProfileReference: the recipe names the profile by version, one file name and its digest', () => {
+  const digest = 'a'.repeat(64);
+  it('reads a well-formed reference', () => {
+    expect(readProfileReference(JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 1, file: 'DESIGN-PROFILE.md', sha256: digest })))
+      .toEqual({ version: 1, file: 'DESIGN-PROFILE.md', sha256: digest });
+  });
+
+  it.each([
+    [undefined, 'the recipe holds no profile.json'],
+    ['{', 'profile.json is not JSON'],
+    [JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 1, file: 'P.md', sha256: digest, extra: 1 }), 'profile.json must hold exactly format, version, file and sha256'],
+    [JSON.stringify({ format: 'other/1', version: 1, file: 'P.md', sha256: digest }), 'profile.json is not format polaris-explanation/profile-reference/1'],
+    [JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 0, file: 'P.md', sha256: digest }), 'profile.json version must be a whole number of at least 1'],
+    [JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 1, file: 'docs/P.md', sha256: digest }), 'profile.json file must be one Markdown file name, with no directory'],
+    [JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 1, file: '.P.md', sha256: digest }), 'profile.json file must be one Markdown file name, with no directory'],
+    [JSON.stringify({ format: 'polaris-explanation/profile-reference/1', version: 1, file: 'P.md', sha256: 'A'.repeat(64) }), 'profile.json sha256 must be 64 lowercase hexadecimal digits'],
+  ])('refuses %j: %s', (text, fault) => {
+    expect(readProfileReference(text)).toEqual({ fault });
+  });
+});
+
+describe('capturesList', () => {
+  it('lists each view with its viewport and its file or why it has none; or why none was made', () => {
+    expect(capturesList([
+      { target: { page: 'pages/a.html', fragment: 'f', viewport: 'narrow' }, file: 'captures/1.json' },
+      { target: { page: 'pages/b.html', fragment: null, viewport: 'desktop' }, unknown: 'the page did not open' },
+    ])).toBe([
+      '[', '  {', '    "view": "pages/a.html#f",', '    "viewport": {', '      "name": "narrow",', '      "width": 390,', '      "height": 844', '    },',
+      '    "file": "captures/1.json"', '  },', '  {', '    "view": "pages/b.html",', '    "viewport": {', '      "name": "desktop",', '      "width": 1280,',
+      '      "height": 800', '    },', '    "unknown": "the page did not open"', '  }', ']', '',
+    ].join('\n'));
+    expect(capturesList({ unknown: 'no browser' })).toBe('{\n  "unknown": "no browser"\n}\n');
+  });
+});
+
+function recordOf(assessments: readonly AssessmentRecord[], escalations: readonly EscalationRecord[] = []): RunRecord {
+  const opened = openRunRecord({
+    started: '2026-12-08T00:00:00.000Z',
+    clone: '/fixture/clone',
+    revision: 'HEAD',
+    configuration: { output: '/fixture/out', declaration: '/fixture/declaration.json', budget: { limit: 1000, measure: 'output-tokens' }, recipe: '/fixture/recipe', standIn: null, authorReadsUnscreenedClone: false },
+  });
+  return {
+    ...opened,
+    candidates: ['c-1', 'c-2'].map((identity) => ({
+      identity, origin: 'stand-in', provider: { unknown: 'a stand-in' }, authored: [], refused: [], evidenceReferences: [], route: [], trustFailures: [], dimensions: [],
+    })),
+    assessments,
+    escalations,
+  };
+}
+
+const valid = (candidate: string, question: string | null, relationships: readonly RelationshipDisposition[] = []): AssessmentRecord => ({
+  candidate, attempt: `coach-${candidate}`, origin: 'session', sha256: 'b'.repeat(64), valid: true,
+  scope: { pages: ['pages/index.html'], captures: [] }, dimensions: [], relationships, trustFailures: [],
+  repairs: [{ task: '1', where: 'pages/index.html', criterion: 'c', evidence: 'e', consequence: 'q', change: 'g', check: 'k' }], question,
+});
+const invalid = (candidate: string): AssessmentRecord => ({
+  candidate, attempt: `coach-${candidate}`, origin: 'session', sha256: 'c'.repeat(64), valid: false, reasons: ['its format is not polaris-explanation/assessment/1'],
+  scope: { unknown: 'not read' }, dimensions: [],
+});
+
+describe('earlierRelationships: the lists of the run\'s earlier valid assessments, or Unknown until one exists', () => {
+  it('is Unknown with no valid assessment, and lists each valid one by its candidate', () => {
+    expect(earlierRelationships(recordOf([invalid('c-1')]))).toBe('{\n  "unknown": "no valid assessment is recorded in this run yet, so the run lists no required relationship"\n}\n');
+    const listed = earlierRelationships(recordOf([
+      valid('c-1', null, [{ relationship: 'parse feeds run', disposition: 'missing' }]),
+      invalid('c-2'),
+    ]));
+    expect(JSON.parse(listed)).toEqual([{ candidate: 'c-1', relationships: [{ relationship: 'parse feeds run', disposition: 'missing' }] }]);
+  });
+});
+
+describe('PEX-REQ-050: a run escalates at most once, for one named question of a valid assessment', () => {
+  const answered: EscalationRecord = { candidate: 'c-1', attempt: 'escalation-1', question: 'Q?', answer: { file: 'candidates/escalation-1/answer.md', sha256: 'd'.repeat(64) } };
+
+  it('owes an escalation only for a valid assessment that asks, while the settings allow one and none has been made', () => {
+    expect(escalationOwed(recordOf([valid('c-1', 'Q?')]), 'c-1', 1)).toBe('Q?');
+    expect(escalationOwed(recordOf([valid('c-1', null)]), 'c-1', 1)).toBeUndefined();
+    expect(escalationOwed(recordOf([invalid('c-1')]), 'c-1', 1)).toBeUndefined();
+    expect(escalationOwed(recordOf([valid('c-1', 'Q?')]), 'c-1', 0)).toBeUndefined();
+    expect(escalationOwed(recordOf([valid('c-1', 'Q?')]), 'c-2', 1)).toBeUndefined();
+    // A second candidate's assessment that asks again, after the run's one escalation, is owed none, whatever the settings say.
+    expect(escalationOwed(recordOf([valid('c-1', 'Q?'), valid('c-2', 'Q2?')], [answered]), 'c-2', 1)).toBeUndefined();
+    expect(escalationOwed(recordOf([valid('c-1', 'Q?'), valid('c-2', 'Q2?')], [answered]), 'c-2', 5)).toBeUndefined();
+  });
+
+  it('records the one escalation and refuses a second', () => {
+    const once = recordEscalation(recordOf([valid('c-1', 'Q?')]), answered);
+    expect('record' in once && once.record.escalations).toEqual([answered]);
+    expect(recordEscalation(recordOf([valid('c-1', 'Q?')], [answered]), { ...answered, candidate: 'c-2' }))
+      .toEqual({ fault: 'the run has escalated once already, and escalates at most once' });
+  });
+
+  it('hands the question and the kept answer to the author beside the repairs, or the answer as Unknown with why', () => {
+    const record = recordOf([valid('c-1', 'Q?')], [answered]);
+    expect(repairHandOver(record, 'c-1', 'Once per run.\n')?.escalation).toEqual({ question: 'Q?', answer: 'Once per run.\n' });
+    expect(repairHandOver(record, 'c-1')?.escalation).toEqual({ question: 'Q?', answer: { unknown: 'the kept answer was not read for this hand-over' } });
+    const unanswered = recordOf([valid('c-1', 'Q?')], [{ ...answered, answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } }]);
+    expect(repairHandOver(unanswered, 'c-1', 'ignored')?.escalation).toEqual({ question: 'Q?', answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } });
+    expect(repairHandOver(recordOf([valid('c-1', null)]), 'c-1')?.escalation).toBeNull();
+  });
+});

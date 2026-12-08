@@ -41,11 +41,11 @@ PUBLICATION = "packages/polaris-explanation/src/publication.ts"
 MUTANTS = [
     # x0j4.15: the send record says whether anything was transmitted (PEX-REQ-003)
     ("S1-stand-in-flag-dropped", "PEX-REQ-003", "a stand-in attempt whose send is recorded 'sent' (the step passes no flag)", RUNNER,
-     "    }, launcher.origin !== 'stand-in');\n", "    });\n", T003),
+     "  }, launcher.origin !== 'stand-in');\n", "  });\n", T003),
     ("S2-not-sent-branch-off", "PEX-REQ-003", "a send recorded 'sent' although its start transmits nothing", EGRESS,
      "      const sent = transmits\n", "      const sent = true\n", T003),
     ("S3-real-recorded-not-sent", "PEX-REQ-003", "a real launch whose send is recorded not-sent", RUNNER,
-     "    }, launcher.origin !== 'stand-in');\n", "    }, false);\n", TRUNNER),
+     "  }, launcher.origin !== 'stand-in');\n", "  }, false);\n", TRUNNER),
     # x0j4.16 (1): an item intake does not read is withheld unread, and says why (PEX-REQ-002)
     ("U1-link-reason-wrong", "PEX-REQ-002", "a link under out/ recorded with a reason other than not-a-regular-file", EGRESS,
      "            ? 'not-a-regular-file'\n", "            ? 'past-the-file-limit'\n", T003),

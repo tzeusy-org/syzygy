@@ -26,7 +26,6 @@
 // Recording an invalid assessment's fields would copy a total, where one was given, into the run record.
 import { decodeUtf8, isRecord, sha256 } from '@syzygy/support';
 import type { RecordedCheck, RunRecord } from './run-record.js';
-import type { CandidateOrigin } from './run-record.js';
 import type { TrustFailure } from './publication.js';
 import type { RecipeSettings } from './session.js';
 import { TRUST_FAILURE_CLASSES, unknownBecause, type TrustFailureClass, type Unknown } from './vocabulary.js';
@@ -75,7 +74,8 @@ interface AssessmentHead {
   readonly candidate: string;
   /** The attempt that returned it, or the name a handed-in stand-in result is recorded under. */
   readonly attempt: string;
-  readonly origin: CandidateOrigin;
+  /** A stand-in's recorded result, or a coach session's. */
+  readonly origin: AssessmentOrigin;
   /** The digest of `assessment.json` as returned, or Unknown when none was read. */
   readonly sha256: string | Unknown;
 }
@@ -110,13 +110,19 @@ export type ReturnedAssessment =
   /** Not read: absent, not a regular file, or past the bound; with why. */
   | { readonly unread: string };
 
+/** Where an assessment came from: a stand-in's recorded coach result, or a coach session started on the agent tool. */
+export type AssessmentOrigin = 'stand-in' | 'session';
+
 export interface AssessmentIntake {
   readonly candidate: string;
   readonly attempt: string;
-  readonly origin: CandidateOrigin;
+  readonly origin: AssessmentOrigin;
   /** The rendered candidate's pages, by site path. */
   readonly pages: readonly string[];
   readonly settings: RecipeSettings | { readonly fault: string };
+  /** The views of the captures handed to the coach, as `captures.json` names them (`viewName`): those made and not withheld by
+   * screening. A scope may name no other capture, so no score rests on a capture the coach was never given (VIS-2). */
+  readonly captures: readonly string[];
   readonly returned: ReturnedAssessment;
 }
 
@@ -147,7 +153,7 @@ interface Judged {
   question?: string | null;
 }
 
-function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number, judged: Judged): void {
+function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number, handed: ReadonlySet<string>, judged: Judged): void {
   if (value === undefined) {
     judged.reasons.push('it names no inspected scope');
     return;
@@ -171,6 +177,7 @@ function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number
   });
   if (shots.length > captures) judged.reasons.push(`its scope names ${shots.length} captures, more than the ${captures} the recipe allows`);
   (shots as string[]).forEach((shot, at) => {
+    if (!handed.has(shot)) judged.reasons.push(`its scope's capture ${at + 1} is not a capture handed to the coach`);
     if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its scope's capture ${at + 1} is not on a page in its scope`);
   });
   if (judged.reasons.length === before) judged.scope = { pages: scopePages, captures: shots as string[] };
@@ -399,7 +406,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     if (key !== 'scope' && !(key in value)) judged.reasons.push(`it holds no ${key}`);
   }
   if ('format' in value && value['format'] !== ASSESSMENT_FORMAT) judged.reasons.push(`its format is not ${ASSESSMENT_FORMAT}`);
-  judgeScope(value['scope'], new Set(intake.pages), settings.captures, judged);
+  judgeScope(value['scope'], new Set(intake.pages), settings.captures, new Set(intake.captures), judged);
   if ('dimensions' in value) judgeDimensions(value['dimensions'], settings.dimensions, judged);
   if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, judged);
   if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], judged);
@@ -472,13 +479,17 @@ export interface RepairHandOver {
   readonly repairs: readonly Repair[];
   readonly coach: { readonly relationships: readonly RelationshipDisposition[]; readonly trustFailures: readonly ReportedTrustFailure[] };
   readonly checks: { readonly results: readonly Omit<RecordedCheck, 'candidate'>[]; readonly trustFailures: readonly TrustFailure[] };
+  /** The run's escalation for this candidate, handed beside the repairs (PEX-REQ-050): its question and the answer's text as kept,
+   * or why there is none; null when the run did not escalate for it. */
+  readonly escalation: { readonly question: string; readonly answer: string | Unknown } | null;
 }
 
 export const HANDOVER_FORMAT = 'polaris-explanation/repair-hand-over/1';
 
 /** The hand-over to the author for `candidate`, or undefined when there is nothing to hand: no valid assessment of it, or one
- * that names no repair. */
-export function repairHandOver(record: RunRecord, candidate: string): RepairHandOver | undefined {
+ * that names no repair. `answer` is the text of the escalation's kept answer, when the run escalated for it and the answer was
+ * kept; the record holds only its digest. */
+export function repairHandOver(record: RunRecord, candidate: string, answer?: string): RepairHandOver | undefined {
   const assessment = record.assessments.find((entry) => entry.candidate === candidate);
   const published = record.candidates.find((entry) => entry.identity === candidate);
   if (assessment === undefined || !assessment.valid || assessment.repairs.length === 0 || published === undefined) return undefined;
@@ -491,5 +502,13 @@ export function repairHandOver(record: RunRecord, candidate: string): RepairHand
       results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => check),
       trustFailures: published.trustFailures,
     },
+    escalation: escalationFor(record, candidate, answer),
   };
+}
+
+function escalationFor(record: RunRecord, candidate: string, answer: string | undefined): RepairHandOver['escalation'] {
+  const entry = record.escalations.find((escalation) => escalation.candidate === candidate);
+  if (entry === undefined) return null;
+  if ('unknown' in entry.answer) return { question: entry.question, answer: entry.answer };
+  return { question: entry.question, answer: answer ?? unknownBecause('the kept answer was not read for this hand-over') };
 }

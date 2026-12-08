@@ -31,13 +31,14 @@ import {
   type AttemptLaunch,
   type CandidateOrigin,
   type ProcessExit,
+  type RecipeSettings,
   type SessionLimits,
   type StepRole,
   type ToolReport,
   type Unknown,
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
-import type { FileToBuild } from './egress.js';
+import type { FileToBuild, PreparedRun } from './egress.js';
 import { OUT_LIMIT_REASON, measureOut } from './publish-step.js';
 
 /** What a launcher is asked to run: one attempt, in its built working directory. */
@@ -63,6 +64,9 @@ export interface SessionLauncher {
   readonly provider: string | undefined;
   /** What a candidate published from this launcher's result is recorded as coming from. */
   readonly origin: CandidateOrigin;
+  /** Whether a step of `role` has a recorded result to stand in for it; absent for a launcher that starts real sessions, which
+   * runs every step. A stand-in without a recorded coach result starts no coach attempt. */
+  readonly recorded?: (role: StepRole) => Promise<boolean>;
   launch(request: LaunchRequest): Promise<Launched>;
 }
 
@@ -74,6 +78,80 @@ export type AuthorOutcome =
   | { readonly blocked: string }
   | { readonly kept: readonly string[]; readonly attempt: string }
   | { readonly noCandidate: string };
+
+/** How one attempt of any role ended for its step: blocked (the run cannot go on), no result (with why), or its `out/` as intake
+ * kept it, under `candidates/<attempt>/`. */
+export type AttemptOutcome =
+  | { readonly blocked: string }
+  | { readonly noResult: string }
+  | { readonly kept: readonly string[] };
+
+/** One attempt of `role`, on the launcher given, recorded whatever its end: its working directory built from `files` (and
+ * `source/`), started only through `send`, recorded as it ended, and its `out/` taken through the screened intake when it
+ * completed. `noun` names the attempt in what the run records ("the author attempt"); `noResult` says what the step's result is
+ * when there is none ("no candidate", "an invalid assessment"). */
+export async function runAttempt(
+  run: PreparedRun,
+  launcher: SessionLauncher,
+  input: {
+    readonly attempt: string;
+    readonly role: StepRole;
+    readonly files: readonly FileToBuild[];
+    readonly settings: RecipeSettings;
+    readonly noun: string;
+    readonly noResult: string;
+  },
+): Promise<AttemptOutcome> {
+  const record = run.record();
+  const left = providersLeft(record.declaration, record.withdrawals.map((entry) => entry.provider));
+  const provider = launcher.provider ?? left[0];
+  if (provider === undefined) return { blocked: `no declared provider is left to send ${input.noun} to` };
+  await run.workingDirectory(input.attempt, input.files);
+  const limits = input.settings.sessions[input.role];
+  let launched: Launched | undefined;
+  let unread: string | undefined;
+  // A stand-in launcher reaches no provider: its send is recorded not-sent (x0j4.15).
+  const sent = await run.send(input.attempt, provider, async (directory) => {
+    launched = await launcher.launch({ attempt: input.attempt, role: input.role, directory, limits, now: run.now });
+    // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
+    if (launched.report.end === 'completed') {
+      try {
+        if ((await measureOut(path.join(directory, 'out'))).over) unread = OUT_LIMIT_REASON;
+      } catch (cause) {
+        unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
+      }
+    }
+  }, launcher.origin !== 'stand-in');
+  if ('blocked' in sent) return { blocked: sent.blocked };
+  if ('refused' in sent) {
+    await run.discard(input.attempt);
+    return launcher.provider === undefined
+      ? { noResult: `${input.noun}'s send was refused: ${sent.refused}` }
+      : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` };
+  }
+  const ended = launched!;
+  const entry = recordAttempt({
+    attempt: input.attempt,
+    role: input.role,
+    provider,
+    launch: ended.launch,
+    limits,
+    ceiling: input.settings.ceilings.steps[input.role],
+    measure: input.settings.ceilings.measure,
+    started: ended.started,
+    ended: ended.ended,
+    exit: ended.exit,
+    report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
+  });
+  await run.recordAttempt(entry);
+  if (!entry.resultTaken) {
+    await run.discard(input.attempt);
+    if (entry.end === 'provider-refused') return { blocked: `the provider ${provider} refused ${input.noun}` };
+    return { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
+  }
+  const intake = await run.intake(input.attempt);
+  return { kept: intake.kept };
+}
 
 /** The author step: one attempt, on the launcher given, recorded whatever its end. */
 export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void): SessionStep {
@@ -88,60 +166,15 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     if (run.recipe === undefined) return answer({ noCandidate: 'the recipe could not be read, so no author attempt was started' });
     const settings = readSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
     if ('fault' in settings) return answer({ noCandidate: `no author attempt was started: ${settings.fault}` });
-    const record = run.record();
-    const left = providersLeft(record.declaration, record.withdrawals.map((entry) => entry.provider));
-    const provider = launcher.provider ?? left[0];
-    if (provider === undefined) return answer({ blocked: 'no declared provider is left to send the author attempt to' });
-
     const encoder = new TextEncoder();
     const files: FileToBuild[] = [
       ...run.recipe.map((file) => ({ path: `recipe/${file.path}`, bytes: file.bytes })),
       { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT)) },
     ];
-    await run.workingDirectory(AUTHOR_ATTEMPT, files);
-    const limits = settings.sessions.author;
-    let launched: Launched | undefined;
-    let unread: string | undefined;
-    // A stand-in launcher reaches no provider: its send is recorded not-sent (x0j4.15).
-    const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {
-      launched = await launcher.launch({ attempt: AUTHOR_ATTEMPT, role: 'author', directory, limits, now: run.now });
-      // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
-      if (launched.report.end === 'completed') {
-        try {
-          if ((await measureOut(path.join(directory, 'out'))).over) unread = OUT_LIMIT_REASON;
-        } catch (cause) {
-          unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
-        }
-      }
-    }, launcher.origin !== 'stand-in');
-    if ('blocked' in sent) return answer({ blocked: sent.blocked });
-    if ('refused' in sent) {
-      return answer(launcher.provider === undefined
-        ? { noCandidate: `the author attempt's send was refused: ${sent.refused}` }
-        : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` });
-    }
-    const ended = launched!;
-    const entry = recordAttempt({
-      attempt: AUTHOR_ATTEMPT,
-      role: 'author',
-      provider,
-      launch: ended.launch,
-      limits,
-      ceiling: settings.ceilings.steps.author,
-      measure: settings.ceilings.measure,
-      started: ended.started,
-      ended: ended.ended,
-      exit: ended.exit,
-      report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
-    });
-    await run.recordAttempt(entry);
-    if (!entry.resultTaken) {
-      await run.discard(AUTHOR_ATTEMPT);
-      if (entry.end === 'provider-refused') return answer({ blocked: `the provider ${provider} refused the author attempt` });
-      return answer({ noCandidate: `the author attempt ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is no candidate` });
-    }
-    const intake = await run.intake(AUTHOR_ATTEMPT);
-    return answer({ kept: intake.kept, attempt: AUTHOR_ATTEMPT });
+    const ended = await runAttempt(run, launcher, { attempt: AUTHOR_ATTEMPT, role: 'author', files, settings, noun: 'the author attempt', noResult: 'no candidate' });
+    if ('blocked' in ended) return answer({ blocked: ended.blocked });
+    if ('noResult' in ended) return answer({ noCandidate: ended.noResult });
+    return answer({ kept: ended.kept, attempt: AUTHOR_ATTEMPT });
   };
 }
 
@@ -166,6 +199,13 @@ export function standInLauncher(standIn: string): SessionLauncher {
   return {
     provider: undefined,
     origin: 'stand-in',
+    async recorded(role) {
+      try {
+        return (await lstat(path.join(standIn, role))).isDirectory();
+      } catch {
+        return false;
+      }
+    },
     async launch(request) {
       const started = request.now();
       const recorded = path.join(standIn, request.role);

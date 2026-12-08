@@ -145,12 +145,13 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
       resultTaken: true,
     }]);
-    // The kept result is published as the stand-in's; with no assessment step the run stops recipe defect over it.
+    // The kept result is published as the stand-in's; the stand-in records no coach result, so no coach attempt is started and
+    // the run stops recipe defect over it.
     const candidates = record['candidates'] as { identity: string; origin: string }[];
     expect(candidates.map((candidate) => candidate.origin)).toEqual(['stand-in']);
     expect(record['stop']).toEqual({
       reason: 'recipe defect',
-      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: no coach result was handed in with --stand-in, and this version of the explain command starts no coach session, so no candidate has a valid assessment`,
+      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: the stand-in records no coach result (no coach/ directory) and no coach attempt was started, so no candidate has a valid assessment`,
       instant: '2026-12-08T00:00:04.000Z',
     });
   });
