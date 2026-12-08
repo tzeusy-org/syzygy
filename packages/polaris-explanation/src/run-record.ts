@@ -40,6 +40,9 @@ export interface GeneratedRedaction {
   readonly class: 'excluded-artifact' | 'unclassifiable-excluded';
   /** The whole file's content digest, never a digest of a matched part or of a name alone. */
   readonly sha256: string;
+  /** The ids of the declared policy's detectors that matched the item (the policy's `matchAction.retainedFields` keeps
+   * `detectorId`); empty when the item was withheld because it could not be screened. Never the matched text or its place. */
+  readonly detectors: readonly string[];
 }
 
 /** Where a published candidate's result came from (task 1.17): a stand-in's recorded result, or a session started on the
