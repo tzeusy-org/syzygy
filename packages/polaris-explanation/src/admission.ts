@@ -31,7 +31,7 @@ const READ_AS_WRITTEN: ReadonlySet<string> = new Set([
   'data-pex-opening', 'data-pex-journey', 'data-pex-condition', 'data-pex-reason', 'data-pex-gap',
 ]);
 /** HTML's void elements, which hold no text and so can be no block of a statement. */
-const VOID: ReadonlySet<string> = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const VOID: ReadonlySet<string> = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
 /** Elements that make a block, which the shell could not mark inside a link: its marks after a link stand after the whole link. */
 const BLOCKS_IN_LINK: ReadonlySet<string> = new Set([
   'address', 'article', 'aside', 'blockquote', 'details', 'dialog', 'div', 'dl', 'dt', 'dd', 'fieldset', 'figcaption', 'figure', 'footer',
