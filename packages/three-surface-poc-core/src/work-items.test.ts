@@ -293,8 +293,13 @@ describe('work-items observer', () => {
     it('selects the eight earlier columns and title, and no other free-text column', () => {
       const calls: string[] = [];
       observe([ITEM_ROW], calls);
-      const columns = /^SELECT (.*) FROM issues /.exec(calls[0] ?? '')?.[1]?.split(', ');
-      expect(columns).toEqual(["dolt_hashof('HEAD') AS revision", 'id', 'status', 'issue_type', 'priority', 'created_at', 'updated_at', 'closed_at', 'title']);
+      // Each instant is spelled with its zone: read through the union as
+      // text, a bare DATETIME has none and no time measure covers it.
+      const instant = (column: string) => `DATE_FORMAT(${column}, '%Y-%m-%dT%H:%i:%sZ') AS ${column}`;
+      const columns = /^SELECT (.*) FROM issues /.exec(calls[0] ?? '')?.[1];
+      expect(columns).toBe(
+        ["dolt_hashof('HEAD') AS revision", 'id', 'status', 'issue_type', 'priority', instant('created_at'), instant('updated_at'), instant('closed_at'), 'title'].join(', '),
+      );
       expect(calls[0]).not.toMatch(/\b(?:description|notes|design|acceptance_criteria|metadata|created_by|assignee|external_ref|close_reason)\b/i);
       expect(calls[0]).toContain('UNION ALL SELECT dolt_hashof(\'HEAD\'), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL ORDER BY id');
     });
