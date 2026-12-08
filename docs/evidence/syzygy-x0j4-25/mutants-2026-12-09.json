@@ -1,0 +1,279 @@
+{
+  "title": "syzygy-x0j4.25 rule-6 mutants: the session's turn limit, counted from the tool's stream and enforced by the command",
+  "bead": "syzygy-x0j4.25",
+  "commit": "49822826c05e335903571237f338ec023f45a4d4",
+  "subject": [
+    "apps/syzygy/src/explain/session-runner.ts",
+    "packages/polaris-explanation/src/session.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/session-runner.ts": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+    "packages/polaris-explanation/src/session.ts": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-25/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/session-runner.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 16,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 39,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/session-runner.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 16,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 39,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "T1-no-command-stop",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a session past its turn limit is not ended by the command",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "stream.line(line) > request.limits.maxTurns) stop('turn-limit');",
+      "new": "stream.line(line) > Number.MAX_SAFE_INTEGER) stop('turn-limit');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process group when a turn past the limit begins, as turn-limit, charged at the ceiling, with no candidate"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T2-stop-at-the-limit",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a session is ended when it reaches its limit, not when it passes it",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "stream.line(line) > request.limits.maxTurns) stop('turn-limit');",
+      "new": "stream.line(line) >= request.limits.maxTurns) stop('turn-limit');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate counts the model's turns from the stream, one per message however many events print it, and takes a result within the limit",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process group when a turn past the limit begins, as turn-limit, charged at the ceiling, with no candidate"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T3-stop-recorded-as-wall-clock",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the command's stop at the turn limit is recorded as a wall-clock end",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "stream.line(line) > request.limits.maxTurns) stop('turn-limit');",
+      "new": "stream.line(line) > request.limits.maxTurns) stop('wall-clock-limit');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process group when a turn past the limit begins, as turn-limit, charged at the ceiling, with no candidate"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T4-result-read-over-the-stop",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a result is read from a session the command ended at its turn limit",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a",
+      "old": "    : stopped === 'turn-limit'\n",
+      "new": "    : stopped === ('no-stop' as CommandStop)\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the session tool's final result does not read a result the command ended at the turn limit: that end, nothing reported, and the turns it counted"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T5-events-counted-as-turns",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "every event of a message counted as a turn",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a",
+      "old": "            if (typeof id === 'string') messages.add(id);\n            else unnamed += 1;\n",
+      "new": "            unnamed += 1;\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the session tool's stream counts one turn per message of the model, however many events print it, and a message with no id alone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T6-unnamed-message-uncounted",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "a message that names no id is not counted",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a",
+      "old": "            else unnamed += 1;\n",
+      "new": "            else unnamed += 0;\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the session tool's stream counts one turn per message of the model, however many events print it, and a message with no id alone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T7-num-turns-read",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the tool's num_turns read as the turns",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a",
+      "old": "    turns: unknownBecause(RESULT_TURNS_UNKNOWN),",
+      "new": "    turns: typeof value['num_turns'] === 'number' ? value['num_turns'] : unknownBecause(RESULT_TURNS_UNKNOWN),",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the charge and the attempt's entry takes the result only of a completed attempt",
+        "the session tool's final result reads a completed attempt: each measure, the model, the turns, and the tool's cost as Inferred"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T8-count-not-recorded",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the turns the command counted are not recorded",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "11afa1b0bf10398175e4178f0a70f048d19def01607f685ba84be845b3a3976a",
+      "old": "  return stream.events > 0 ? { ...report, turns: stream.turns } : report;",
+      "new": "  return report;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the session tool's final result does not read a result the command ended at the turn limit: that end, nothing reported, and the turns it counted",
+        "the session tool's final result does not read a result the command ended at the wall clock: that end, and nothing reported",
+        "the session tool's final result records the turns the command counted beside the result it read, and keeps the result's reason when no event was read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T9-no-stream-asked",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the tool is run with one JSON result, so no turn can be counted",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "    '--output-format', 'stream-json',\n    '--verbose',\n",
+      "new": "    '--output-format', 'json',\n",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: one process per attempt, in the working directory, with only the named environment takes from the environment only the names it lists, and the installed tool's switch that keeps its traffic to the provider"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T10-last-line-dropped",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "a last line with no line feed after it is not read",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "      // A last line with no line feed after it is still a line.\n      endLine();\n",
+      "new": "      // A last line with no line feed after it is still a line.\n",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that completes while a process that left its group holds standard output ends within its bound (review S1)",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate counts the model's turns from the stream, one per message however many events print it, and takes a result within the limit",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote",
+        "the real launcher: one process per attempt, in the working directory, with only the named environment asks for the model the settings name for the step, and records it beside the models the tool reports",
+        "the real launcher: one process per attempt, in the working directory, with only the named environment publishes the session's result as intake kept it: a page holding a planted value is published as the withheld marker",
+        "the real launcher: one process per attempt, in the working directory, with only the named environment starts the tool in the working directory with the prompt on standard input and reads its result"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T11-no-output-cap",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "output past the cap is read and held",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "      if (size > STDOUT_LIMIT) {",
+      "new": "      if (false) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its output runs past the limit, as unreadable-result, holding no line past it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T12-cap-without-stop",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "output past the cap leaves the process running to the wall clock",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "9d74d0a19ecc3f2fca20835eac48fb6677dd20a154c8c2f29c176d33221cd22c",
+      "old": "        pending = [];\n        endGroup();\n        return;\n",
+      "new": "        pending = [];\n        return;\n",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its output runs past the limit, as unreadable-result, holding no line past it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 12,
+  "survived": 0,
+  "of": 12
+}
