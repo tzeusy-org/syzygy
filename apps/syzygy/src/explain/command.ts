@@ -10,7 +10,9 @@
 // installed agent tool otherwise, records it, and keeps its screened result under `candidates/author-1/`; the run publishes
 // that kept result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). With no
 // author step, a stand-in's recorded result is published directly (the M1-C route its tests drive). At the stop the site's
-// shell pages and the manifest are written and the run record closed. A missing or unreadable policy stops the run before it
+// shell pages and the manifest are written and the run record closed. A coach's recorded result handed in with `--stand-in`
+// (`<stand-in>/coach/out/assessment.json`) is screened and taken in as the published candidate's one assessment, valid or
+// invalid (syzygy-x0j4.5.1, `assessment.ts`); the coach session that is sent a packet arrives with task 2.7. A missing or unreadable policy stops the run before it
 // reads any source (PEX-REQ-002).
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
@@ -33,7 +35,15 @@ import {
   serializeRunRecord,
   stopRunRecord,
   stopWithoutLoop,
+  ASSESSMENT_FILE,
+  NOT_ASSESSED,
+  SETTINGS_FILE,
+  readSettings,
+  stopAfterAssessment,
+  takeInAssessment,
+  unobservedDimensions,
   unknownBecause,
+  type ReturnedAssessment,
   type AdmittedSource,
   DISCLOSURE_PAGE,
   authorshipStatement,
@@ -50,7 +60,7 @@ import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
-import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded } from './publish-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { authorStep, realLauncher, standInLauncher, type SessionLauncher } from './session-runner.js';
@@ -339,6 +349,9 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       } else if (inputs.standIn !== null) {
         published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
       }
+      if (published !== undefined && 'candidate' in published && inputs.standIn !== null) {
+        await assessStandIn(inputs.standIn, published, prepared.recipe, prepared.policy, write, () => record);
+      }
     }
     return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
   } catch (cause) {
@@ -431,7 +444,68 @@ async function prepare(
   return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
-type Published = { readonly candidate: string } | { readonly unpublished: string };
+type Published = { readonly candidate: string; readonly pages: readonly string[] } | { readonly unpublished: string };
+
+/** The attempt a coach result handed in with `--stand-in` is recorded under: no attempt of the run made it. */
+export const STAND_IN_COACH = 'stand-in-coach';
+/** Where a stand-in's recorded coach result is, under the stand-in directory. */
+export const STAND_IN_COACH_DIRECTORY = 'coach';
+/** The most bytes of an `assessment.json` read; a longer one is not read. */
+export const ASSESSMENT_LIMIT = 1024 * 1024;
+
+/** Takes in the stand-in's recorded coach result as the published candidate's one assessment, when the stand-in holds a
+ * `coach/` directory. Only `out/assessment.json` is read, as a regular file within the bound; it is screened as generated text
+ * (PEX-REQ-002) before anything of it is judged or recorded, and a withheld one is an invalid assessment. */
+async function assessStandIn(
+  standIn: string,
+  published: { readonly candidate: string; readonly pages: readonly string[] },
+  recipe: readonly RecipeFile[] | undefined,
+  policy: DeclaredPolicy | undefined,
+  write: (next: RunRecord) => Promise<void>,
+  current: () => RunRecord,
+): Promise<void> {
+  const directory = path.join(standIn, STAND_IN_COACH_DIRECTORY);
+  try {
+    if (!(await lstat(directory)).isDirectory()) return;
+  } catch {
+    return;
+  }
+  const file = path.join(directory, 'out', ASSESSMENT_FILE);
+  let returned: ReturnedAssessment;
+  let stats;
+  try {
+    stats = await lstat(file);
+  } catch (cause) {
+    stats = (cause as NodeJS.ErrnoException).code ?? 'unknown-error';
+  }
+  if (typeof stats === 'string') {
+    returned = { unread: `the stand-in's recorded coach result holds no out/${ASSESSMENT_FILE} (${stats})` };
+  } else if (!stats.isFile()) {
+    returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
+  } else {
+    const bytes = await readBounded(file, ASSESSMENT_LIMIT);
+    if (bytes === undefined) {
+      returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} holds more than ${ASSESSMENT_LIMIT} bytes` };
+    } else {
+      const screened = screenGeneratedFiles(policy, STAND_IN_COACH, [{ path: ASSESSMENT_FILE, bytes }]);
+      if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
+      const withheld = screened.redactions[0];
+      returned = withheld === undefined
+        ? { bytes: screened.kept[0]!.bytes }
+        : { withheld: withheld.class === 'excluded-artifact' ? 'it matched the secret-detection policy' : 'it could not be screened', sha256: withheld.sha256 };
+    }
+  }
+  const taken = takeInAssessment(current(), {
+    candidate: published.candidate,
+    attempt: STAND_IN_COACH,
+    origin: 'stand-in',
+    pages: published.pages,
+    settings: readSettings(recipe?.find((entry) => entry.path === SETTINGS_FILE)?.bytes),
+    returned,
+  });
+  if ('fault' in taken) throw new Error(taken.fault);
+  await write(taken.record);
+}
 
 /** What the run's redaction entries name as the attempt for a recorded author result handed in by `--stand-in`, which no
  * attempt of the run made. */
@@ -470,6 +544,7 @@ async function publishAuthored(
   const publication = await publishCandidate({
     out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
   });
+  const settings = readSettings(recipe?.find((file) => file.path === SETTINGS_FILE)?.bytes);
   await write({
     ...current(),
     candidates: [...current().candidates, {
@@ -481,10 +556,13 @@ async function publishAuthored(
       evidenceReferences: publication.evidenceReferences,
       route: publication.route,
       trustFailures: publication.trustFailures,
+      // Unassessed until its one assessment is taken in (PEX-REQ-041).
+      dimensions: 'fault' in settings ? unknownBecause(`the recipe's settings name no dimensions: ${settings.fault}`) : unobservedDimensions(settings.dimensions, NOT_ASSESSED),
     }],
     checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
   });
-  return { candidate: publication.candidate };
+  const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
+  return { candidate: publication.candidate, pages };
 }
 
 /** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is
@@ -508,7 +586,9 @@ async function finish(
   write: (next: RunRecord) => Promise<void>,
   io: ExplainIo,
 ): Promise<number> {
-  const stop = stopWithoutLoop(blocked, published);
+  const assessed = published !== undefined && 'candidate' in published && blocked === undefined
+    && current().assessments.some((entry) => entry.candidate === published.candidate);
+  const stop = assessed ? stopAfterAssessment(current(), (published as { readonly candidate: string }).candidate) : stopWithoutLoop(blocked, published);
   const closed = closeUnreached(current(), stop.reason);
   const site = path.join(out, 'site');
   await mkdir(site, { recursive: true });

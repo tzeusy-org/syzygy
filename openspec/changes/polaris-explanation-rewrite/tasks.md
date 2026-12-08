@@ -201,11 +201,11 @@ destination but the declared provider (CC-SEC-2).
 
 ## 2. Calibrate one coach
 
-- [ ] 2.1 Assessment intake: six dimensions, reasoned nulls, no total,
+- [x] 2.1 Assessment intake: six dimensions, reasoned nulls, no total,
   invalid assessments recorded and not corrected (PEX-REQ-040).
-- [ ] 2.2 Candidate identity and inspected scope on every assessment
+- [x] 2.2 Candidate identity and inspected scope on every assessment
   (PEX-REQ-041).
-- [ ] 2.3 Repairs: at most three, seven parts each, with relationship
+- [x] 2.3 Repairs: at most three, seven parts each, with relationship
   coverage and trust failures in full beside them (PEX-REQ-042).
 - [ ] 2.6 Recipe version 1, second half: the coach instructions, the
   five fixed reader tasks and the shape of `assessment.json`

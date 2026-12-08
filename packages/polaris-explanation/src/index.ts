@@ -11,7 +11,16 @@ export { recipeIdentity } from './recipe-identity.js';
 export type { RecipeFile } from './recipe-identity.js';
 export { RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
 export type { CandidateOrigin, CandidateRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
-export { stopWithoutLoop } from './stop.js';
+export { stopAfterAssessment, stopWithoutLoop } from './stop.js';
+// The coach's scorecard taken in, and the repair hand-over (syzygy-x0j4.5.1).
+export {
+  ASSESSMENT_FILE, ASSESSMENT_FORMAT, HANDOVER_FORMAT, MOST_REPAIRS, NOT_ASSESSED, NULL_REASONS, REPAIR_PARTS, repairHandOver, takeInAssessment,
+  unobservedDimensions,
+} from './assessment.js';
+export type {
+  AssessmentIntake, AssessmentRecord, DimensionValue, InspectedScope, InvalidAssessment, NullReason, RelationshipDisposition, Repair,
+  RepairHandOver, ReportedTrustFailure, ReturnedAssessment, ValidAssessment,
+} from './assessment.js';
 export type { StopDecision } from './stop.js';
 export { SOURCE_PAGE, renderManifest, renderSourcePage } from './shell-pages.js';
 export { REFUSAL_CLASSES, TRUST_FAILURE_CLASSES } from './vocabulary.js';

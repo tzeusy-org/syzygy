@@ -2,6 +2,7 @@
 // at preparation (a declaration, policy, subject or commit it could not read) stops *evidence or access blocked*; any other run
 // of this version stops *recipe defect*, because it published no candidate (`design.md`, "A run's states", row 3). The author
 // step that can publish one arrives with tasks 1.16 to 1.18; until then this is honest about why nothing was published.
+import type { RunRecord } from './run-record.js';
 import type { StopReason } from './vocabulary.js';
 
 export interface StopDecision {
@@ -16,7 +17,7 @@ export function stopWithoutLoop(blocked: string | undefined, published?: { reado
   if (published?.candidate !== undefined) {
     return {
       reason: 'recipe defect',
-      detail: `candidate ${published.candidate} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`,
+      detail: `candidate ${published.candidate} was published, but no coach assessed it: no coach result was handed in with --stand-in, and this version of the explain command starts no coach session, so no candidate has a valid assessment`,
     };
   }
   if (published?.unpublished !== undefined) return { reason: 'recipe defect', detail: `no candidate was published: ${published.unpublished}` };
@@ -24,4 +25,38 @@ export function stopWithoutLoop(blocked: string | undefined, published?: { reado
     reason: 'recipe defect',
     detail: 'no candidate was published: this version of the explain command prepares the source and has no author step yet',
   };
+}
+
+/** The stop of a run whose one candidate has its one assessment (syzygy-x0j4.5.1). This version has no repair step, so the loop
+ * ends at the first assessment. In order: *recipe defect* when the assessment is invalid or a check on the candidate is recorded
+ * as not run; *ready within inspected scope* when the scope holds every stop of the primary reading route, every required
+ * relationship the run lists is drawn, and no trust failure is known, found by a check or reported by the coach; else
+ * *plateau*, naming each condition not met (`design.md`, "A run's states"; PEX-REQ-051). No score enters the decision. */
+export function stopAfterAssessment(record: RunRecord, candidate: string): StopDecision {
+  const assessments = record.assessments;
+  const assessment = assessments.find((entry) => entry.candidate === candidate);
+  const published = record.candidates.find((entry) => entry.identity === candidate);
+  if (assessment === undefined || published === undefined) return stopWithoutLoop(undefined, { candidate });
+  if (!assessment.valid) {
+    return { reason: 'recipe defect', detail: `candidate ${candidate} has no valid assessment: its assessment is invalid (${assessment.reasons.join('; ')})` };
+  }
+  const notRun = record.checks.filter((check) => check.candidate === candidate && check.result === 'not-run');
+  if (notRun.length > 0) {
+    return { reason: 'recipe defect', detail: `a check on candidate ${candidate} is recorded as not run: ${notRun.map((check) => `${check.check} on ${check.subject}`).join(', ')}` };
+  }
+  const unmet: string[] = [];
+  const outside = [...new Set(published.route.map((stop) => stop.href.split('#')[0] ?? ''))].filter((page) => !assessment.scope.pages.includes(page));
+  if (outside.length > 0) unmet.push(`the inspected scope leaves out ${outside.length === 1 ? 'a page' : 'pages'} of the primary reading route (${outside.join(', ')})`);
+  const drawn = new Set(assessment.relationships.filter((entry) => entry.disposition === 'drawn').map((entry) => entry.relationship));
+  const listed = [...new Set(assessments.filter((entry) => entry.valid).flatMap((entry) => (entry.valid ? entry.relationships.map((one) => one.relationship) : [])))];
+  const missing = listed.filter((relationship) => !drawn.has(relationship));
+  if (missing.length > 0) unmet.push(`${missing.length === 1 ? 'a required relationship is' : `${missing.length} required relationships are`} not drawn (${missing.join('; ')})`);
+  const found = published.trustFailures.length;
+  const reported = assessment.trustFailures.length;
+  if (found + reported > 0) unmet.push(`trust failures are known: ${found} found by the capability's checks and ${reported} reported by the coach`);
+  const ended = `the loop ended at the first assessment, because this version of the explain command has no repair step (${assessment.repairs.length === 1 ? 'one repair is' : `${assessment.repairs.length} repairs are`} recorded and handed to no author)`;
+  if (unmet.length === 0) {
+    return { reason: 'ready within inspected scope', detail: `${ended}; candidate ${candidate} meets each condition within the inspected scope (${assessment.scope.pages.join(', ')}), which is not a statement that the explanation is complete, correct or verified` };
+  }
+  return { reason: 'plateau', detail: `${ended}; candidate ${candidate} is not ready: ${unmet.join('; ')}` };
 }
