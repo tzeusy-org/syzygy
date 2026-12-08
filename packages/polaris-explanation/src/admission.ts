@@ -284,7 +284,8 @@ const COLOUR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla']);
 const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
 
 /** The values the core refuses whatever the recipe lists, because they hide text or a focus ring, move a box over another or
- * reorder what is read: so that the static offline and keyboard checks hold for every admitted stylesheet. A negative number;
+ * reorder what is read. They narrow what an admitted stylesheet can do, so the static offline and keyboard checks hold for more
+ * of what admission lets through; they are not proof, and `publication.ts` names the residuals that pass them. A negative number;
  * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
  * fourth component other than 1); `calc()` outside a width or height; a zero font size, width or height. */
 function valueRules(declaration: Declaration): string[] {
