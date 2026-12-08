@@ -5,7 +5,7 @@
 // is not in the clone, are each withheld as `unclassifiable-excluded`. An excluded file's bytes are digested and dropped; no
 // value this module returns holds them.
 import { sha256 } from '@syzygy/support';
-import { EXCLUSION_CLASSES, type ExclusionClass, type WithholdingClass } from './vocabulary.js';
+import { CONTENT_CLASSES, EXCLUSION_CLASSES, type ContentClass, type ExclusionClass, type WithholdingClass } from './vocabulary.js';
 
 /** One entry of the pinned commit's tree, as the command read it from the clone's objects. */
 export interface SourceFile {
@@ -17,18 +17,25 @@ export interface SourceFile {
   readonly bytes: Uint8Array;
 }
 
-/** What a screening policy answers for one file of the subject. */
-export type SourceDecision = { readonly admit: true } | { readonly admit: false; readonly class: WithholdingClass };
+/** What a screening policy answers for one file of the subject. An admitted file carries the content class the classification
+ * policy places it in (PEX-REQ-003); one admitted with none is kept, and the egress check never sends it. */
+export type SourceDecision =
+  | { readonly admit: true; readonly class?: ContentClass }
+  | { readonly admit: false; readonly class: WithholdingClass };
 
 /** The seam the screening policy fills (PEX-REQ-002). Its identity is recorded with every exclusion and in every run record. */
 export interface SourceScreen {
   readonly policyIdentity: string;
-  decide(path: string, bytes: Uint8Array): SourceDecision;
+  decide(path: string, bytes: Uint8Array, kind?: SourceFile['kind']): SourceDecision;
+  /** The path as a record may hold it: a span of a path the policy matches is replaced by the withheld marker. */
+  readonly redactPath?: (path: string) => string;
 }
 
 export interface AdmittedFile {
   readonly path: string;
   readonly sha256: string;
+  /** The content class, when the screen placed the file in one (PEX-REQ-003). */
+  readonly class?: ContentClass;
 }
 
 export interface ExcludedFile {
@@ -50,17 +57,30 @@ function decisionOf(screen: SourceScreen, file: SourceFile): SourceDecision {
   if (!file.pathIsUtf8 || file.kind === 'submodule') return { admit: false, class: 'unclassifiable-excluded' };
   let decision: unknown;
   try {
-    decision = screen.decide(file.path, file.bytes);
+    decision = screen.decide(file.path, file.bytes, file.kind);
   } catch {
     return { admit: false, class: 'unclassifiable-excluded' };
   }
   if (typeof decision !== 'object' || decision === null) return { admit: false, class: 'unclassifiable-excluded' };
   const { admit, class: withheldAs } = decision as { admit?: unknown; class?: unknown };
-  if (admit === true) return { admit: true };
+  if (admit === true && withheldAs === undefined) return { admit: true };
+  if (admit === true && typeof withheldAs === 'string' && (CONTENT_CLASSES as readonly string[]).includes(withheldAs)) {
+    return { admit: true, class: withheldAs as ContentClass };
+  }
   if (admit === false && typeof withheldAs === 'string' && WITHHOLDING.includes(withheldAs)) {
     return { admit: false, class: withheldAs as WithholdingClass };
   }
   return { admit: false, class: 'unclassifiable-excluded' };
+}
+
+/** An excluded file's path as the record holds it: redacted where the policy matches it, and withheld whole when the screen fails. */
+function recordablePath(screen: SourceScreen, path: string): string {
+  if (screen.redactPath === undefined) return path;
+  try {
+    return screen.redactPath(path);
+  } catch {
+    return '[withheld: the path could not be screened]';
+  }
 }
 
 const byPath = (left: { readonly path: string }, right: { readonly path: string }): number =>
@@ -73,8 +93,8 @@ export function prepareSource(files: readonly SourceFile[], screen: SourceScreen
   for (const file of files) {
     const digest = sha256(file.bytes);
     const decision = decisionOf(screen, file);
-    if (decision.admit) admitted.push({ path: file.path, sha256: digest });
-    else excluded.push({ path: file.path, sha256: digest, policy: screen.policyIdentity, class: decision.class });
+    if (decision.admit) admitted.push(decision.class === undefined ? { path: file.path, sha256: digest } : { path: file.path, sha256: digest, class: decision.class });
+    else excluded.push({ path: recordablePath(screen, file.path), sha256: digest, policy: screen.policyIdentity, class: decision.class });
   }
   return { admitted: admitted.sort(byPath), excluded: excluded.sort(byPath) };
 }

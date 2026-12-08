@@ -23,6 +23,9 @@ export type Tier = (typeof TIERS)[number];
 export const INTEGRATION_TESTS: readonly string[] = [
   'apps/syzygy/src/explain/command-run.test.ts',
   'apps/syzygy/src/explain/pex-req-001.test.ts',
+  'apps/syzygy/src/explain/pex-req-002.test.ts',
+  'apps/syzygy/src/explain/pex-req-003.test.ts',
+  'apps/syzygy/src/explain/pex-req-004.test.ts',
   'apps/syzygy/src/explain/pex-req-005.test.ts',
   'apps/syzygy/src/explain/pex-req-011.test.ts',
   'apps/syzygy/src/explain/pex-req-012.test.ts',

@@ -5,6 +5,7 @@
 import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
 import type { RunRecord } from './run-record.js';
+import { disclosureRoute } from './disclosure.js';
 
 /** Where the page sits under `site/`. */
 export const SOURCE_PAGE = 'source.html';
@@ -31,6 +32,7 @@ export function renderSourcePage(record: RunRecord): string {
     '<title>The source this explanation reads</title>',
     '</head>',
     '<body>',
+    disclosureRoute(record.disclosure),
     '<main>',
     '<h1>The source this explanation reads</h1>',
     `<p>Pinned commit: <span data-pex="pinned-commit">${commitCell}</span></p>`,
@@ -56,6 +58,7 @@ export function renderManifest(record: RunRecord, pages: Readonly<Record<string,
     candidate: candidate?.identity ?? null,
     source: { clone: record.subject.clone, commit: record.subject.commit },
     recipe: record.recipe,
+    disclosure: record.disclosure,
     pages: Object.keys(pages).sort().map((path) => ({ path, sha256: pages[path] })),
     evidenceReferences: candidate?.evidenceReferences ?? [],
   };
