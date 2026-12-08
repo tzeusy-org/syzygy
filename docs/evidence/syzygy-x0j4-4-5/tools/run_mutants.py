@@ -36,19 +36,30 @@ TSESSION = ("unit", "packages/polaris-explanation/src/session.test.ts")
 
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 EGRESS_CMD = "apps/syzygy/src/explain/egress.ts"
+CMD = "apps/syzygy/src/explain/command.ts"
 SESSION = "packages/polaris-explanation/src/session.ts"
 
 MUTANTS = [
+    # The kept result is what the run publishes (the join with syzygy-x0j4.4.3's publish step)
+    ("pub-K1-session-published-as-stand-in", "PEX-REQ-010", "a session's candidate recorded as a stand-in's", RUNNER,
+     "    origin: 'author-session',",
+     "    origin: 'stand-in',", TRUN),
+    ("pub-K2-published-from-elsewhere", "PEX-REQ-002", "a session's candidate published from anything but intake's screened copy", CMD,
+     "await publishAuthored(out, path.join(out, 'candidates', answered.authored.attempt), answered.authored.origin,",
+     "await publishAuthored(out, path.join(out, 'work', answered.authored.attempt, 'out'), answered.authored.origin,", TRUN),
+    ("050-D1-unused-attempt-left", "PEX-REQ-050", "what an attempt with no usable result wrote left in the output directory", EGRESS_CMD,
+     "    async discard(attempt) {\n      await rm(directoryOf(attempt), { recursive: true, force: true });",
+     "    async discard(attempt) {\n      void attempt;", T050),
     # PEX-REQ-003: what the attempt is given, and when
     ("003-S1-started-before-send", "PEX-REQ-003", "an attempt started before its send record is written", RUNNER,
      "    const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {",
      "    launched = await launcher.launch({ attempt: AUTHOR_ATTEMPT, role: 'author', directory: path.join(run.output, 'work', AUTHOR_ATTEMPT), limits, now: run.now });\n    const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {", T003),
     ("003-S2-handover-missing", "PEX-REQ-003", "a working directory that does not hold what the session is handed", RUNNER,
-     "      { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT)), class: BUILT_CLASS },\n",
+     "      { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT)) },\n",
      "", T003),
     ("003-S3-result-read-beyond-out", "PEX-REQ-003", "a result read from outside out/", EGRESS_CMD,
-     "      const returned = path.join(directoryOf(attempt), 'out');\n      const keptRoot",
-     "      const returned = directoryOf(attempt);\n      const keptRoot", T003),
+     "      const returned = path.join(directory, 'out');\n      const keptRoot",
+     "      const returned = directory;\n      const keptRoot", T003),
     ("003-S4-symlink-under-out-followed", "PEX-REQ-003", "a symlink under out/ followed out of the working directory", EGRESS_CMD,
      "      const stats = await lstat(full);",
      "      const stats = await (await import('node:fs/promises')).stat(full);", T003),
