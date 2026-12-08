@@ -146,21 +146,26 @@ process.stdin.on('end', () => {
 
 /** The version the stub prints by default, and the one proven list every stub carries. */
 const STUB_VERSION = '9.9.9 (stub tool)';
-const STUB_PROVEN = { '9.9.9': 'fixture: the stub is proven by construction' };
+/** The stub's proven versions: 9.9.9, bound to the digest of the options it is started with, worked out here as the gate is
+ * specified to (sha256 over the JSON of the options at turn limit 987654, without a model and with `<model>`). */
+function provenFor(options: AgentTool['options']): AgentTool['proven'] {
+  return { '9.9.9': { options: sha256Hex(JSON.stringify([options(987654), options(987654, '<model>')])), proof: 'fixture: the stub is proven by construction' } };
+}
 
 function stubTool(scratch: string, mode: string, provider = 'fixture-provider', version = STUB_VERSION): AgentTool {
   const stub = join(scratch, 'stub-tool.mjs');
   writeFileSync(stub, STUB);
+  const options: AgentTool['options'] = (maxTurns, model) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])];
   return {
     command: process.execPath,
     provider,
-    options: (maxTurns, model) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])],
+    options,
     prompt: 'fixture prompt: read handover.md\n',
     toolState: 'fixture: the stub keeps no state',
     graceMilliseconds: 300,
     switches: { PEX_FIXTURE_SWITCH: '1' },
     versionOptions: [stub, 'version', version],
-    proven: STUB_PROVEN,
+    proven: provenFor(options),
   };
 }
 
@@ -262,6 +267,19 @@ describe('the real launcher: one process per attempt, in the working directory, 
     ]);
     // A model named in the settings is asked for with --model, last; with none named, the option is absent (above).
     expect(CLAUDE_CODE.options(15, 'claude-sonnet-5-5')).toEqual([...CLAUDE_CODE.options(15), '--model', 'claude-sonnet-5-5']);
+    // The one proven version is bound to these options, by the digest worked out here from the literal list: a change to the
+    // options fails here until the version is re-proven with them (review S2).
+    const literal = (turns: string): string[] => [
+      '-p', '--restricted', '--tools', 'Read,Grep,Glob,Write', '--safe-mode', '--strict-mcp-config', '--setting-sources', '',
+      '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', turns, '--output-format', 'stream-json', '--verbose',
+      '--no-session-persistence', '--disable-slash-commands',
+    ];
+    expect(CLAUDE_CODE.proven).toEqual({
+      '2.1.339': {
+        options: sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']])),
+        proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json',
+      },
+    });
   });
 
   it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {
@@ -423,10 +441,10 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
 });
 
 describe('the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19)', () => {
-  async function gated(version: string) {
+  async function gated(version: string, change: (tool: AgentTool) => AgentTool = (tool) => tool) {
     const { scratch, subject } = scratchWithSubject();
     const out = join(scratch, 'out');
-    const tool = stubTool(scratch, 'success', 'fixture-provider', version);
+    const tool = change(stubTool(scratch, 'success', 'fixture-provider', version));
     const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
     const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
     expect(result.status).toBe(0);
@@ -462,6 +480,19 @@ describe('the real launcher: a session starts only on a version of the tool its 
     expect(existsSync(`${directory}.tmp`)).toBe(false);
   });
 
+  it('stops the run evidence or access blocked on a proven version whose options are not the ones proven (review S2)', async () => {
+    const other = 'f'.repeat(64);
+    const { out, tool, record } = await gated(STUB_VERSION, (stub) => ({ ...stub, proven: { '9.9.9': { options: other, proof: 'fixture' } } }));
+    expect(record['attempts']).toEqual([]);
+    expect(existsSync(join(out, 'work/author-1'))).toBe(false);
+    const proven = sha256Hex(JSON.stringify([tool.options(987654), tool.options(987654, '<model>')]));
+    expect(record['stop']).toMatchObject({
+      reason: 'evidence or access blocked',
+      detail: `the session tool ${tool.command} at version 9.9.9 would be started with options (sha256 ${proven}) other than the ones its`
+        + ` confinement was proven with (sha256 ${other}): ${remedy}`,
+    });
+  });
+
   it('ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)', async () => {
     const { scratch } = scratchWithSubject();
     const directory = join(scratch, 'work', 'author-1');
@@ -479,7 +510,8 @@ describe('the real launcher: a session starts only on a version of the tool its 
     const directory = join(scratch, 'work', 'author-1');
     mkdirSync(directory, { recursive: true });
     // An argument the process cannot be started with: the start throws, after the directory was made.
-    const tool = { ...stubTool(scratch, 'success'), options: () => ['bad\u0000argument'] };
+    const options = (): readonly string[] => ['bad\u0000argument'];
+    const tool = { ...stubTool(scratch, 'success'), options, proven: provenFor(options) };
     await expect(realLauncher(tool).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' })).rejects.toThrow();
     expect(existsSync(`${directory}.tmp`)).toBe(false);
   });

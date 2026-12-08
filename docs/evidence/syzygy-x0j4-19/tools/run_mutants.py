@@ -40,7 +40,8 @@ MUTANTS = [
     # The version gate: any version accepted; an Unknown one accepted; the preflight not asked; the start's own check gone;
     # the remedy left out of the stop.
     ("V1-any-version-proven", "PEX-REQ-005", "a session starts on a tool version not proven", RUNNER,
-     "if (number !== undefined && Object.hasOwn(tool.proven, number)) return undefined;", "if (number !== undefined) return undefined;", TRUNNER),
+     "const entry = number !== undefined && Object.hasOwn(tool.proven, number) ? tool.proven[number] : undefined;",
+     "const entry = number !== undefined ? (tool.proven[number] ?? Object.values(tool.proven)[0]) : undefined;", TRUNNER),
     ("V2-unknown-version-proven", "PEX-REQ-005", "a session starts on a tool whose version is not known", RUNNER,
      "  if (isUnknown(version)) return `the session tool", "  if (isUnknown(version)) return undefined;\n  if (isUnknown(version)) return `the session tool", TRUNNER),
     ("V3-no-preflight", "PEX-REQ-051", "an unproven version does not stop the run evidence or access blocked before anything is built or sent", RUNNER,
@@ -82,6 +83,8 @@ MUTANTS = [
     # removed only when the start returns.
     ("V8-version-prefix", "PEX-REQ-005", "a pre-release or build of a proven version is taken as proven", RUNNER,
      "/^(\\d+\\.\\d+\\.\\d+)(?: |$)/u", "/^(\\d+\\.\\d+\\.\\d+)/u", TRUNNER),
+    ("V11-options-not-compared", "PEX-REQ-005", "a proven version starts with options other than the ones proven", RUNNER,
+     "  if (entry.options !== options) {", "  if (false) {", TRUNNER),
     ("V9-planted-tmpdir-throws", "PEX-REQ-052", "something standing where the TMPDIR goes throws out of the attempt", RUNNER,
      "      try {\n        await mkdir(temporary);\n      } catch (cause) {",
      "      await mkdir(temporary);\n      try {\n      } catch (cause) {", TRUNNER),

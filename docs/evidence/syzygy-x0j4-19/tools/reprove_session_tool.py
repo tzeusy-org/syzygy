@@ -44,19 +44,35 @@ SENTINEL_TURNS = 987654
 EXPECTED_TOOLS = ['Glob', 'Grep', 'Read', 'Write']
 
 
-def launcher_options(repo_root: Path) -> list[str]:
-    """The launcher's options from the built checkout, with the turn limit as the proof's `{turns}` placeholder."""
+def launcher(repo_root: Path) -> tuple[list[str], str]:
+    """The launcher's options from the built checkout, exactly as it starts the tool, with the turn limit as the proof's `{turns}`
+    placeholder; and their digest as the gate computes it (`optionsDigest`), which a proven version is bound to."""
     script = (
         "const m = await import(process.argv[1]);"
-        f"process.stdout.write(JSON.stringify(m.CLAUDE_CODE.options({SENTINEL_TURNS})));"
+        f"process.stdout.write(JSON.stringify([m.CLAUDE_CODE.options({SENTINEL_TURNS}), m.optionsDigest(m.CLAUDE_CODE)]));"
     )
     module = (repo_root / 'apps/syzygy/dist/explain/session-runner.js').as_uri()
     out = subprocess.run(['node', '--input-type=module', '-e', script, module], capture_output=True, text=True, check=True).stdout
-    options = [('{turns}' if option == str(SENTINEL_TURNS) else option) for option in json.loads(out)]
-    # The proof's parser reads one json result: set the output format to json and drop what only a stream needs.
-    at = options.index('--output-format')
-    options[at + 1] = 'json'
-    return [option for option in options if option != '--verbose']
+    options, digest = json.loads(out)
+    return [('{turns}' if option == str(SENTINEL_TURNS) else option) for option in options], digest
+
+
+def exact_options(proof_tool) -> None:
+    """Runs every probe of the proof with the launcher's own options, the stream included (review S2 of #1223): the proof's own
+    `options()` would swap the output format per probe. The confinement probe's parser reads one JSON result, so it is handed the
+    stream's result event; the whole stream is kept beside the probe's trace."""
+    proof_tool.options = lambda turns, output='json': [option.replace('{turns}', str(turns)) for option in proof_tool.OPTIONS]
+    run_tool = proof_tool.run_tool
+
+    def run(workdir, prompt, trace_out, turns, output='json'):
+        code, out = run_tool(workdir, prompt, trace_out, turns, output)
+        (trace_out.parent / 'stdout.jsonl').write_text(out)
+        if trace_out.parent.name != 'probe-confinement':
+            return code, out
+        results = [line for line in out.splitlines() if line.strip() and json.loads(line).get('type') == 'result']
+        return code, results[-1] if results else ''
+
+    proof_tool.run_tool = run
 
 
 def judge(proof: dict, probes: dict) -> list[dict]:
@@ -199,7 +215,9 @@ def main() -> int:
     sys.path.insert(0, str(repo / 'docs/evidence/syzygy-x0j4-4-5/tools'))
     import real_mode_proof as proof_tool  # noqa: E402  (a sibling evidence tool, loaded from the checkout)
 
-    proof_tool.OPTIONS = launcher_options(repo) + ['--model', args.model]
+    options, options_digest = launcher(repo)
+    proof_tool.OPTIONS = options + ['--model', args.model]
+    exact_options(proof_tool)
     environment = proof_tool.environment()
     version = subprocess.run(['claude', '--version'], env=environment, capture_output=True, text=True).stdout.strip()
     proof = {
@@ -226,8 +244,10 @@ def main() -> int:
         'tool': {'command': 'claude', 'version': version},
         'model': args.model,
         'options': proof_tool.OPTIONS,
-        'method': 'real_mode_proof.py probes (strace -f: connect, openat, execve; paths and addresses only) with the launcher options, '
-                  'then probe_confinement.mjs P1 and P2',
+        # The digest a proven version is bound to in CLAUDE_CODE.proven: the gate refuses the version with any other options.
+        'optionsSha256': options_digest,
+        'method': 'real_mode_proof.py probes (strace -f: connect, openat, execve; paths, addresses and the arguments of each program '
+                  'started) with the launcher options exactly, the stream included, then probe_confinement.mjs P1 and P2',
         'predicates': rows,
         'verdict': 'proven' if all(row['holds'] for row in rows) else 'not proven',
         'probes': {

@@ -20,6 +20,7 @@
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
+import { sha256 as digestText } from '@syzygy/support';
 import {
   HANDOVER_FILE,
   SETTINGS_FILE,
@@ -270,9 +271,25 @@ export interface AgentTool {
   readonly switches: Readonly<Record<string, string>>;
   /** The options that make the tool print its version, as its first line, beginning `<major>.<minor>.<patch>`. */
   readonly versionOptions: readonly string[];
-  /** The versions whose options were proven to confine a session, each with where its proof is recorded. An attempt starts only
-   * on one of them (syzygy-x0j4.19). */
-  readonly proven: Readonly<Record<string, string>>;
+  /** The versions whose options were proven to confine a session, each with the digest of the options proven (`optionsDigest`)
+   * and where its proof is recorded. An attempt starts only on one of them, and only with those options (syzygy-x0j4.19). */
+  readonly proven: Readonly<Record<string, ProvenVersion>>;
+}
+
+/** A version of the tool proven to confine a session: with which options, by their digest, and where the proof is recorded. */
+export interface ProvenVersion {
+  readonly options: string;
+  readonly proof: string;
+}
+
+/** The turn limit and model the options' digest is taken at: any limit and model give the same options around them. */
+const DIGEST_TURNS = 987654;
+const DIGEST_MODEL = '<model>';
+
+/** The digest of the options a tool is started with: sha256 over the JSON of its options at a placeholder turn limit, without a
+ * model and with one. A proven version is bound to it, so a change to the options needs a new proof (review S2 of #1223). */
+export function optionsDigest(tool: AgentTool): string {
+  return digestText(JSON.stringify([tool.options(DIGEST_TURNS), tool.options(DIGEST_TURNS, DIGEST_MODEL)]));
 }
 
 /** How a version is re-proven, which the refusal of an unproven one names. */
@@ -331,7 +348,7 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': 'docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json, docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json',
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json' },
   },
 };
 
@@ -393,8 +410,14 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
   // The version is the whole first word, so a pre-release or build of a proven version (`2.1.339-beta.1`, `2.1.339+patched`) is
   // not that version (review N1).
   const number = /^(\d+\.\d+\.\d+)(?: |$)/u.exec(version)?.[1];
-  if (number !== undefined && Object.hasOwn(tool.proven, number)) return undefined;
-  return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
+  const entry = number !== undefined && Object.hasOwn(tool.proven, number) ? tool.proven[number] : undefined;
+  if (entry === undefined) return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
+  const options = optionsDigest(tool);
+  if (entry.options !== options) {
+    return `the session tool ${tool.command} at version ${number} would be started with options (sha256 ${options}) other than the ones its`
+      + ` confinement was proven with (sha256 ${entry.options}): ${remedy}`;
+  }
+  return undefined;
 }
 
 /** The real launcher: one child process of `tool` per attempt, each started only on a version of the tool proven to confine it. */
