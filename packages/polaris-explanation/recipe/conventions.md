@@ -1,4 +1,4 @@
-# Markup conventions — recipe version 1 (publication part)
+# Markup conventions — recipe version 2 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly

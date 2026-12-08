@@ -145,6 +145,14 @@ export interface RouteStop {
   readonly label: string;
 }
 
+/** Where a stop stands in the route's reading order: the opening, the journey, the figures, the evidence. */
+function routePart(stop: RouteStop): number {
+  if (stop.kind === 'opening') return 0;
+  if (stop.kind === 'journey') return 1;
+  if (stop.kind === 'evidence') return 3;
+  return 2;
+}
+
 export interface Publication {
   readonly candidate: string;
   /** Every file of the site this module writes, by path under `site/`. */
@@ -405,6 +413,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const entries: ResolvedEntry[] = [];
   const trustFailures: TrustFailure[] = [];
   let markCount = 0;
+  let citeCount = 0;
   /** A failed check's mark, with an anchor so the run record can name where it stands. */
   const failedMark = (check: CheckName, detail: string, element: 'span' | 'p' = 'span'): { mark: string; subject: string } => {
     markCount += 1;
@@ -415,7 +424,10 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     };
   };
   const anchor = (id: string): string => `<span ${SHELL_ATTRIBUTE}="anchor" id="${id}"></span>`;
-  const evidenceMark = (element: ElementNode, figure: ElementNode | undefined): { mark: string; stop: RouteStop } => {
+  /** An evidence reference's route mark, its entry and its checks. `citedAt` is the fragment where the citing statement begins
+   * in this page, which the entry's "cited by" link targets: the figure's anchor for a figure's reference, else an anchor the
+   * caller inserts at the statement's start. */
+  const evidenceMark = (element: ElementNode, figure: ElementNode | undefined, citedAt: string): { mark: string; stop: RouteStop } => {
     const reference = attributeOf(element, 'data-pex-ref')!;
     const id = `pex-ref-${context.nextReference()}`;
     const quotation = attributeOf(element, 'data-pex-quote') === undefined ? null : textOf(element);
@@ -425,7 +437,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       ? { id, page: site, reference, result: 'resolves' }
       : { id, page: site, reference, result: 'fails', reason: outcome.reason };
     references.push(recorded);
-    entries.push({ reference: recorded, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
+    entries.push({ reference: recorded, citedAt, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
     let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`;
@@ -538,7 +550,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     }
     // A reference on the drawing's parts or on the figure itself: its route sits in the figure, after the drawing.
     const figureReferences = [element, ...descendants].filter((inner) => hasAttribute(inner, 'data-pex-ref') && (inner === element || inner.namespace === 'svg'));
-    const marks = figureReferences.map((inner) => evidenceMark(inner, element));
+    const marks = figureReferences.map((inner) => evidenceMark(inner, element, figureId));
     if (marks.length > 0) atEnd.unshift(`<p ${SHELL_ATTRIBUTE}="evidence-routes">${marks.map((mark) => mark.mark).join('')}</p>`);
     route.push(...marks.map((mark) => mark.stop));
     insertions.push({ at: element.close.start, text: atEnd.join('') });
@@ -549,7 +561,11 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     let place: ElementNode = element;
     // A reference inside a drawing outside a figure: its route goes after the drawing.
     if (element.namespace === 'svg') while (place.name !== 'svg' || parentOf.get(place)?.namespace === 'svg') place = parentOf.get(place)!;
-    const mark = evidenceMark(element, undefined);
+    // The way back from the evidence page: an anchor where the citing statement begins, before a drawing it is in (x0j4.24).
+    citeCount += 1;
+    const citedAt = `pex-cite-${citeCount}`;
+    insertions.push({ at: place.namespace === 'svg' ? place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });
+    const mark = evidenceMark(element, undefined, citedAt);
     insertions.push({ at: place.namespace === 'svg' ? place.close!.end : inlinePlace(place, parentOf), text: mark.mark });
     // The route holds the evidence routes of its own stops: a figure's, a drawing's outside a figure, an opening's and a journey's.
     let onRoute = inFigure.has(element) || element.namespace === 'svg';
@@ -687,13 +703,15 @@ const SOURCE_PAGE_PATH = 'source.html';
 
 interface ResolvedEntry {
   readonly reference: EvidenceReference;
+  /** The fragment, in the citing page, of where the citing statement begins: the way back from the entry (syzygy-x0j4.24). */
+  readonly citedAt: string;
   /** The cited lines when the reference resolves, or why it fails. */
   readonly outcome: { readonly cited: string } | { readonly failure: string };
 }
 
 function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
-  const entry = ({ reference: ref, outcome }: ResolvedEntry): string => {
-    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
+  const entry = ({ reference: ref, citedAt, outcome }: ResolvedEntry): string => {
+    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
     const result = 'cited' in outcome
       ? `<p>The cited text exists at the pinned commit:</p>\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`
       : `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
@@ -707,6 +725,8 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
     '<h1>Evidence routes</h1>',
     `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
+    // The way back to the contents, in one step (syzygy-x0j4.24).
+    `<p><a href="${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
 }
@@ -933,6 +953,10 @@ export function publish(input: PublicationInput): Publication {
       entries.push(...outcome.entries);
       site.trustFailures.push(...outcome.trustFailures);
     }
+    // The route in reading order (syzygy-x0j4.24): every opening, then every journey, then the figures with their text
+    // equivalents, then the evidence routes, each part in page order, so no evidence entry stands between the opening and the
+    // journey. The sort is stable.
+    route.sort((left, right) => routePart(left) - routePart(right));
     for (const check of checks) {
       if (check.check === 'text-equivalent' && check.result === 'failed') site.trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
     }

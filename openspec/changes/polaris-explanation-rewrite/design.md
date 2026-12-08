@@ -219,9 +219,11 @@ gives a session the clone.
 
 ## The recipe
 
-Recipe version 1 lives in the package, under
+The recipe lives in the package, under
 `packages/polaris-explanation/recipe/`, and its identity is one digest
-over these files. Changing any of them is a new recipe.
+over these files. Changing any of them is a new recipe and a new recipe
+version, which each instruction file's heading names; version 1 is the
+recipe tasks 1.16 and 2.6 wrote.
 
 | Part | File | What it holds |
 |---|---|---|
