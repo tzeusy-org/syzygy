@@ -1,0 +1,18 @@
+{
+  "name": "@syzygy/polaris-explanation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The pure core of the polaris-explanation capability (polaris-explanation 0.2.0, A-444): inputs in, values out. No file, network, clock or process access; it imports @syzygy/support alone, and only the explain command of apps/syzygy imports it.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@syzygy/support": "0.0.0"
+  }
+}

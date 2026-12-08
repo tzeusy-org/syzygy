@@ -1,0 +1,125 @@
+// PEX-REQ-001 — A run pins one commit and records what it admitted and excluded (polaris-explanation 0.2.0).
+//
+// Observable: the run record's commit, admitted list and exclusion list; the site's statement of the commit and the exclusion
+// counts. Expected values come from git and from the checker's own digests, and the digests of the fixture's bytes are written
+// here as literals (AC-2). The screening decision is a stand-in for the seam: the detector itself is task 1.2's (PEX-REQ-002).
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  PLANTED_MARKER, checkerGit, checkerGitBytes, dependencies, filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, standInPolicy,
+  withholdPlanted, writeDeclaration, writeRecipe,
+} from './fixtures.testkit.js';
+
+const README_FIRST = '44d21243f32b4646d2f0548f1678808fd5dae2a3de788a562e52e09413b74050';
+const MAIN_FIRST = '42c32de975c6e7d1c87b52341e4666c1a2f730968b9f0897e4186a9e4a6c002b';
+const PLANTED = '0afab34623f99a9cfca424a4e360f679b7ed15f90ee1bba65738dbce408d7a89';
+const POLICY = 'pex-fixture-policy-1';
+
+/** The site's statement of the pinned commit and of the count in each exclusion class, read from its source page. */
+function siteStatement(out: string): { commit: string | undefined; counts: Record<string, string> } {
+  const page = readFileSync(join(out, 'site', 'source.html'), 'utf8');
+  const commit = /<span data-pex="pinned-commit">(.*?)<\/span><\/p>/u.exec(page)?.[1]?.replace(/<[^>]*>/gu, '');
+  const counts = Object.fromEntries([...page.matchAll(/<td data-pex-class="([a-z-]+)">([^<]*)<\/td>/gu)].map((match) => [match[1]!, match[2]!]));
+  return { commit, counts };
+}
+
+async function run(revision: string, decide = withholdPlanted, prepare?: (subject: string) => void) {
+  const { scratch, subject } = scratchWithSubject();
+  prepare?.(subject);
+  const out = join(scratch, 'out');
+  const result = await runExplain(
+    ['--repo', subject, '--commit', revision, '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+    dependencies(standInPolicy(POLICY, decide)),
+  );
+  return { scratch, subject, out, result, record: readJson(join(out, 'run-record.json')) };
+}
+
+describe('PEX-REQ-001: the pin and the admitted set are recorded', () => {
+  it('names the requested commit, not the later one, and lists every admitted path with the digest of its blob at that commit', async () => {
+    const { subject, out, result, record } = await run('HEAD~1');
+    expect(result.status).toBe(0);
+    const requested = checkerGit(subject, 'rev-parse', 'HEAD~1^{commit}');
+    expect(requested).not.toBe(checkerGit(subject, 'rev-parse', 'HEAD'));
+    expect((record['subject'] as Record<string, unknown>)['commit']).toBe(requested);
+    expect(record['admitted']).toEqual([
+      { path: 'README.md', sha256: README_FIRST },
+      { path: 'src/main.py', sha256: MAIN_FIRST },
+    ]);
+    // The checker's own digest of each blob at the pin agrees with the literal above.
+    for (const { path, sha256 } of record['admitted'] as { path: string; sha256: string }[]) {
+      expect(sha256Hex(checkerGitBytes(subject, 'cat-file', 'blob', `${requested}:${path}`)), path).toBe(sha256);
+    }
+    expect(siteStatement(out).commit).toBe(requested);
+  });
+
+  it('reads the commit and never the working tree: an uncommitted change to an admitted file enters no digest', async () => {
+    const { subject, record } = await run('HEAD', withholdPlanted, (clone) => {
+      checkerGit(clone, 'checkout', '-q', 'HEAD~1');
+      writeFileSync(join(clone, 'README.md'), 'fixture subject, uncommitted working tree\n');
+    });
+    expect((record['subject'] as Record<string, unknown>)['commit']).toBe(checkerGit(subject, 'rev-parse', 'HEAD^{commit}'));
+    expect(record['admitted']).toEqual([
+      { path: 'README.md', sha256: README_FIRST },
+      { path: 'src/main.py', sha256: MAIN_FIRST },
+    ]);
+  });
+});
+
+describe('PEX-REQ-001: an exclusion is recorded by digest and shown by count', () => {
+  it('lists the excluded file by path, digest, policy identity and class, without its content, and the site counts one', async () => {
+    const { out, record } = await run('HEAD~1');
+    expect(record['excluded']).toEqual([
+      { path: 'secrets/planted.env', sha256: PLANTED, policy: POLICY, class: 'excluded-artifact' },
+    ]);
+    expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '1', 'unclassifiable-excluded': '0', 'redacted-span': '0' });
+    const holding = filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes(PLANTED_MARKER));
+    expect(filesUnder(out).length).toBeGreaterThanOrEqual(3);
+    expect(holding).toEqual([]);
+  });
+
+  it('withholds a file the policy cannot decide as unclassifiable-excluded, one of the three classes, and counts it', async () => {
+    const { out, record } = await run('HEAD~1', (path) => {
+      if (path === 'secrets/planted.env') throw new Error('the stand-in policy cannot place this file');
+      return { admit: true };
+    });
+    expect(record['excluded']).toEqual([
+      { path: 'secrets/planted.env', sha256: PLANTED, policy: POLICY, class: 'unclassifiable-excluded' },
+    ]);
+    expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '0', 'unclassifiable-excluded': '1', 'redacted-span': '0' });
+  });
+
+  it('withholds a file whose decision names a class outside the two that withhold a file, as unclassifiable-excluded', async () => {
+    const { record } = await run('HEAD~1', (path) => (path === 'secrets/planted.env' ? { admit: false, class: 'redacted-span' } : { admit: true }));
+    expect(record['excluded']).toEqual([
+      { path: 'secrets/planted.env', sha256: PLANTED, policy: POLICY, class: 'unclassifiable-excluded' },
+    ]);
+  });
+});
+
+describe('PEX-REQ-001: what a run did not establish is Unknown, and an empty admitted set is an observed empty', () => {
+  it.each([
+    ['a revision that names no commit', 'no-such-revision'],
+    ['a revision that names a tree, not a commit', 'HEAD^{tree}'],
+    ['a revision that names a blob, not a commit', 'HEAD:README.md'],
+  ])('%s stops the run blocked, with the commit, the lists and the site counts Unknown, never zero', async (_case, revision) => {
+    const { out, result, record } = await run(revision);
+    expect(result.status).toBe(0);
+    expect((record['stop'] as Record<string, unknown>)['reason']).toBe('evidence or access blocked');
+    const commit = (record['subject'] as Record<string, unknown>)['commit'] as Record<string, string>;
+    expect(commit['unknown']).toContain(JSON.stringify(revision));
+    expect(Object.keys(record['admitted'] as object)).toEqual(['unknown']);
+    expect(Object.keys(record['excluded'] as object)).toEqual(['unknown']);
+    const statement = siteStatement(out);
+    expect(statement.commit).toMatch(/^Unknown: /u);
+    expect(Object.keys(statement.counts)).toEqual(['excluded-artifact', 'unclassifiable-excluded', 'redacted-span']);
+    for (const count of Object.values(statement.counts)) expect(count).toMatch(/^Unknown: /u);
+  });
+
+  it('a run whose policy withholds every file records an empty admitted set and counts each withheld file', async () => {
+    const { out, record } = await run('HEAD~1', () => ({ admit: false, class: 'excluded-artifact' }));
+    expect(record['admitted']).toEqual([]);
+    expect((record['excluded'] as unknown[]).length).toBe(3);
+    expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '3', 'unclassifiable-excluded': '0', 'redacted-span': '0' });
+  });
+});

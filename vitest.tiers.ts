@@ -21,6 +21,9 @@ export const TIERS = ['unit', 'integration', 'e2e', 'live'] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const INTEGRATION_TESTS: readonly string[] = [
+  'apps/syzygy/src/explain/pex-req-001.test.ts',
+  'apps/syzygy/src/explain/pex-req-005.test.ts',
+  'apps/syzygy/src/explain/pex-req-052.test.ts',
   'apps/three-surface-poc/src/block-provenance-sweep.test.ts',
   'apps/three-surface-poc/src/capture-test-artifact-main.test.ts',
   'apps/three-surface-poc/src/cross-cutting.test.ts',

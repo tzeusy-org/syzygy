@@ -1,0 +1,61 @@
+// The shell's own statements about a run's source (PEX-REQ-001): the site states the pinned commit and the count of excluded
+// items in each of the three classes. These are the shell's, not authored content, and they are the only statements on the
+// page. A count the run never established (it stopped before it read the source) is Unknown with the reason, never zero; a
+// commit it never resolved is the same. The page is static and inert: no script, no style, no external reference.
+import { exclusionCounts } from './source-preparation.js';
+import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
+import type { RunRecord } from './run-record.js';
+
+/** Where the page sits under `site/`. */
+export const SOURCE_PAGE = 'source.html';
+
+const escapeHtml = (text: string): string =>
+  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+
+const unknownText = (value: Unknown): string => `Unknown: ${escapeHtml(value.unknown)}`;
+
+/** The source page of a stopped run's site. */
+export function renderSourcePage(record: RunRecord): string {
+  const commit = record.subject.commit;
+  const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${escapeHtml(commit)}</code>`;
+  const counts = isUnknown(record.excluded) ? undefined : exclusionCounts(record.excluded);
+  const rows = EXCLUSION_CLASSES.map((name) => {
+    const cell = counts === undefined ? unknownText(record.excluded as Unknown) : String(counts[name]);
+    return `<tr><th scope="row">${name}</th><td data-pex-class="${name}">${cell}</td></tr>`;
+  });
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<title>The source this explanation reads</title>',
+    '</head>',
+    '<body>',
+    '<main>',
+    '<h1>The source this explanation reads</h1>',
+    `<p>Pinned commit: <span data-pex="pinned-commit">${commitCell}</span></p>`,
+    '<table data-pex="exclusion-counts">',
+    '<caption>Items excluded from the source, by class</caption>',
+    '<thead><tr><th scope="col">Class</th><th scope="col">Items</th></tr></thead>',
+    `<tbody>${rows.join('')}</tbody>`,
+    '</table>',
+    '</main>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+}
+
+/** The run's manifest (`design.md`, "Where an explanation is kept"): source and recipe identity, and each page with its digest.
+ * A run with no loop has no candidate and no evidence reference. */
+export function renderManifest(record: RunRecord, pages: Readonly<Record<string, string>>): string {
+  const manifest = {
+    format: 'polaris-explanation/manifest/1',
+    candidate: null,
+    source: { clone: record.subject.clone, commit: record.subject.commit },
+    recipe: record.recipe,
+    pages: Object.keys(pages).sort().map((path) => ({ path, sha256: pages[path] })),
+    evidenceReferences: [],
+  };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
