@@ -10,6 +10,7 @@
 // a cut word or an empty quotation would be a difference the specification does not allow (#1205 review S2). A resolving reference shows only that the cited text exists at the pinned commit, never that a statement is right.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ReferenceFailure } from './vocabulary.js';
+import { at as charAt } from './keyed.js';
 
 /** The source a run admitted at its pin: each admitted path's bytes, and every path it excluded. */
 export interface AdmittedSource {
@@ -48,7 +49,7 @@ const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 
 /** Whether a quoted part may meet an elision at offset `at` of `source`: not between two word characters, so no word is cut. */
 const between = (source: string, at: number): boolean =>
-  at <= 0 || at >= source.length || !(WORD_CHARACTER.test(source[at - 1]!) && WORD_CHARACTER.test(source[at]!));
+  at <= 0 || at >= source.length || !(WORD_CHARACTER.test(charAt(source, at - 1)!) && WORD_CHARACTER.test(charAt(source, at)!));
 
 /** Whether `quotation` matches `cited` by the rule above. */
 export function quotationMatches(quotation: string, cited: string): boolean {
@@ -57,7 +58,7 @@ export function quotationMatches(quotation: string, cited: string): boolean {
   if (parts.length === 1) return parts[0] === source;
   if (parts.every((part) => part === '')) return false;
   const first = parts[0]!;
-  const last = parts[parts.length - 1]!;
+  const last = parts.at(-1)!;
   if (!source.startsWith(first) || !between(source, first.length)) return false;
   let at = first.length;
   // The middle parts, each at its leftmost place after the one before that meets its elisions between words: leftmost leaves
@@ -88,7 +89,7 @@ export function resolveReference(reference: string, quotation: string | null, so
   const text = decodeUtf8(bytes);
   if (text === undefined) return { result: 'fails', reason: 'not-text', detail: `${parsed.path} is not UTF-8 text, so it has no lines` };
   const lines = text.split('\n');
-  if (lines[lines.length - 1] === '') lines.pop();
+  if (lines.at(-1) === '') lines.pop();
   if (parsed.end > lines.length) {
     return { result: 'fails', reason: 'range-absent', detail: `${parsed.path} has ${lines.length} lines, and the reference names line ${parsed.end}` };
   }

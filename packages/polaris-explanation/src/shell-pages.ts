@@ -7,6 +7,7 @@ import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
 import type { RunRecord } from './run-record.js';
 import { disclosureRoute } from './disclosure.js';
+import { entry, own } from './keyed.js';
 
 /** Where the page sits under `site/`. */
 export const SOURCE_PAGE = 'source.html';
@@ -23,7 +24,7 @@ export function renderSourcePage(record: RunRecord): string {
   const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${escapeHtml(commit)}</code>`;
   const counts = isUnknown(record.excluded) ? undefined : exclusionCounts(record.excluded);
   const rows = EXCLUSION_CLASSES.map((name) => {
-    const cell = counts === undefined ? unknownText(record.excluded as Unknown) : String(counts[name]);
+    const cell = counts === undefined ? unknownText(record.excluded as Unknown) : String(entry(counts, name));
     return `<tr><th scope="row">${name}</th><td data-pex-class="${name}">${cell}</td></tr>`;
   });
   return [
@@ -63,7 +64,7 @@ export function renderManifest(record: RunRecord, pages: Readonly<Record<string,
     source: { clone: record.subject.clone, commit: record.subject.commit },
     recipe: record.recipe,
     disclosure: record.disclosure,
-    pages: Object.keys(pages).sort().map((path) => ({ path, sha256: pages[path] })),
+    pages: Object.keys(pages).sort().map((path) => ({ path, sha256: own(pages, path) })),
     evidenceReferences: candidate?.evidenceReferences ?? [],
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;

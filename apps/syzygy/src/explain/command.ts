@@ -527,8 +527,10 @@ async function assessStandIn(
     returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
   } else {
     const bytes = await readBounded(file, ASSESSMENT_LIMIT);
-    if (bytes === undefined) {
+    if (bytes === 'over') {
       returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} holds more than ${ASSESSMENT_LIMIT} bytes` };
+    } else if (bytes === 'not-a-file') {
+      returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
     } else {
       const screened = screenGeneratedFiles(policy, STAND_IN_COACH, [{ path: ASSESSMENT_FILE, bytes }]);
       if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
