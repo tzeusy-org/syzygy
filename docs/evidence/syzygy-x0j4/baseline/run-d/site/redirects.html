@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redirects — Requests, explained</title>
+<link rel="stylesheet" href="assets/site.css">
+<style>.fig .l{marker-end:url(#ah)}.fig .lp{marker-end:url(#ah-p)}.fig .le{marker-end:url(#ah-e)}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-p" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-e" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<nav class="side" aria-label="Pages">
+  <p class="brand"><span>requests</span> / explained</p>
+  <p class="pin">psf/requests @ 76dfda3</p>
+  <ol>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="lifecycle.html">Request lifecycle</a></li>
+    <li><a href="transport.html">Transport: pools, TLS, proxies, timeouts</a></li>
+    <li><a href="redirects.html" aria-current="page">Redirects</a></li>
+    <li><a href="failures.html">Failures and exceptions</a></li>
+    <li><a href="response.html">Reading the response</a></li>
+    <li><a href="state.html">Auth, cookies, hooks</a></li>
+    <li><a href="sources.html">Source index</a></li>
+  </ol>
+  <p class="note">Citation chips such as <code class="src">sessions.py:752</code> name a file and line in the pinned commit.</p>
+</nav>
+
+<main id="main">
+  <p class="kicker">Mechanism 3</p>
+  <h1>Redirects are a loop inside the session.</h1>
+  <p class="lede">Each hop is a fresh <code>send()</code> of a modified copy of the previous request. Between hops the session may change the method, drop the body, strip credentials and re-select the proxy.</p>
+
+  <h2 id="what">What counts as a redirect</h2>
+  <p>A response is followed only if it has a <code>Location</code> header <em>and</em> its status is 301, 302, 303, 307 or 308 <code class="src">models.py:95-101</code> <code class="src">models.py:876-881</code>. A 3xx without <code>Location</code>, or a 300 or 304, is returned as an ordinary response.</p>
+
+  <h2 id="loop">The loop</h2>
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 12, scrollable">
+    <svg class="fig" viewBox="0 0 880 664" role="img" aria-labelledby="f12t f12d">
+      <title id="f12t">Flowchart of resolve_redirects</title>
+      <desc id="f12d">Starting from a response: if it is not a redirect, return it. Otherwise copy the request, record history and drain the body. If history already holds max_redirects responses, raise TooManyRedirects. Otherwise close the response, resolve the Location URL, rebuild the method and possibly drop the body, rebuild cookies, proxies and auth, rewind a streamed body or raise UnrewindableBodyError, then send again with allow_redirects False and repeat.</desc>
+      <rect class="b" x="140" y="14" width="380" height="36"/><text class="c" x="330" y="37">response in hand</text>
+      <path class="l" d="M330 50V62"/>
+      <polygon class="bw" points="140,100 330,64 520,100 330,136"/><text class="c" x="330" y="96">Location header and status</text><text class="c" x="330" y="113">301, 302, 303, 307 or 308?</text>
+      <path class="l" d="M520 100H598"/><text class="s c" x="558" y="92">no</text>
+      <rect class="bg" x="600" y="80" width="260" height="40"/><text class="c tg" x="730" y="105">finished: return this response</text>
+
+      <path class="l" d="M330 136V158"/><text class="s" x="338" y="152">yes</text>
+      <rect class="b" x="140" y="160" width="380" height="50"/><text class="c" x="330" y="181">copy the request · add response to history</text><text class="c" x="330" y="199">read the body so the socket can be released</text>
+      <path class="l" d="M330 210V222"/>
+      <polygon class="bw" points="140,258 330,224 520,258 330,292"/><text class="c" x="330" y="254">history already holds</text><text class="c" x="330" y="271">max_redirects (30) responses?</text>
+      <path class="le" d="M520 258H598"/><text class="s c" x="558" y="250">yes</text>
+      <rect class="be" x="600" y="238" width="260" height="40"/><text class="ms c te" x="730" y="263">TooManyRedirects</text>
+
+      <path class="l" d="M330 292V314"/><text class="s" x="338" y="308">no</text>
+      <rect class="b" x="140" y="316" width="380" height="50"/><text class="c" x="330" y="337">close the response · resolve Location:</text><text class="c" x="330" y="355">//host form, relative path, carry the #fragment</text>
+      <path class="l" d="M330 366V388"/>
+      <rect class="b" x="140" y="390" width="380" height="50"/><text class="c" x="330" y="411">rebuild_method · unless 307 or 308: drop body,</text><text class="c" x="330" y="429">Content-Length, Content-Type, Transfer-Encoding</text>
+      <path class="l" d="M330 440V462"/>
+      <rect class="b" x="140" y="464" width="380" height="50"/><text class="c" x="330" y="485">drop Cookie header and rebuild it from the jars</text><text class="c" x="330" y="503">rebuild_proxies · rebuild_auth</text>
+      <path class="l" d="M330 514V536"/>
+      <rect class="b" x="140" y="538" width="380" height="40"/><text class="c" x="330" y="563">if a streamed body is still attached: rewind it</text>
+      <path class="le" d="M520 558H598"/><text class="s c" x="558" y="550">fails</text>
+      <rect class="be" x="600" y="538" width="260" height="40"/><text class="ms c te" x="730" y="563">UnrewindableBodyError</text>
+      <path class="l" d="M330 578V602"/>
+      <rect class="bp" x="140" y="604" width="380" height="46"/><text class="ms c h" x="330" y="624">self.send(request, allow_redirects=False)</text><text class="s c" x="330" y="641">one hop; its Set-Cookie headers go into the session jar</text>
+      <path class="lp" d="M140 627H60V100H138"/><text class="s tp" x="66" y="92">next response</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 12</b><code>SessionRedirectMixin.resolve_redirects</code>. Sources: loop <code class="src">sessions.py:204-307</code>; limit <code class="src">sessions.py:216-219</code>; URL resolution <code class="src">sessions.py:224-245</code>; body purge <code class="src">sessions.py:250-258</code>; cookies <code class="src">sessions.py:260-269</code>; rewind <code class="src">sessions.py:278-284</code> and <code class="src">utils.py:1139-1155</code>; re-send <code class="src">sessions.py:292-303</code>.</figcaption>
+  </figure>
+
+  <h3>Details of each hop</h3>
+  <ul>
+    <li><strong>The limit counts responses already seen.</strong> The check is <code>len(resp.history) &gt;= max_redirects</code>, so with the default 30, thirty redirects are followed and the thirty-first redirect response raises <code>TooManyRedirects</code> <code class="src">sessions.py:216-219</code>. The exception carries that response.</li>
+    <li><strong>Scheme-relative locations</strong> (<code>//host/path</code>) inherit the scheme of the response URL <code class="src">sessions.py:224-227</code>.</li>
+    <li><strong>Relative locations</strong> are joined to the response URL <code class="src">sessions.py:240-243</code>.</li>
+    <li><strong>Fragments persist.</strong> If the new location has no fragment, the previous one is re-attached <code class="src">sessions.py:229-235</code>.</li>
+    <li><strong>Non-ASCII locations</strong> are re-read as UTF-8 rather than Latin-1 <code class="src">sessions.py:142-151</code>.</li>
+    <li><strong>Proxies are re-evaluated</strong> for the new URL, so a redirect into a <code>no_proxy</code> host goes direct <code class="src">sessions.py:334-368</code>.</li>
+  </ul>
+
+  <h2 id="method">Method and body rewriting</h2>
+  <p><code>rebuild_method</code> follows browser behaviour rather than the letter of the standard for 301 and 302 <code class="src">sessions.py:370-392</code>. Independently, any status other than 307 or 308 drops the body and its three describing headers <code class="src">sessions.py:250-258</code>.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 13, scrollable">
+    <svg class="fig" viewBox="0 0 880 286" role="img" aria-labelledby="f13t f13d">
+      <title id="f13t">Method and body after a redirect, by status and original method</title>
+      <desc id="f13d">A grid. 301: GET and HEAD unchanged, POST becomes GET, other methods keep their verb but lose the body. 302 and 303: HEAD unchanged, every other method becomes GET without a body. 307 and 308: method and body are kept for every method.</desc>
+      <text class="s" x="20" y="36">status ↓  original →</text>
+      <text class="ms c h" x="245" y="36">GET</text><text class="ms c h" x="420" y="36">HEAD</text><text class="ms c h" x="595" y="36">POST</text><text class="ms c h" x="770" y="36">PUT · PATCH · DELETE</text>
+
+      <text class="ms h" x="20" y="78">301</text>
+      <rect class="bg" x="160" y="54" width="170" height="40"/><text class="c" x="245" y="79">GET</text>
+      <rect class="bg" x="335" y="54" width="170" height="40"/><text class="c" x="420" y="79">HEAD</text>
+      <rect class="bw" x="510" y="54" width="170" height="40"/><text class="c" x="595" y="79">→ GET, body dropped</text>
+      <rect class="bw" x="685" y="54" width="175" height="40"/><text class="c" x="772" y="79">same verb, body dropped</text>
+
+      <text class="ms h" x="20" y="122">302</text>
+      <rect class="bg" x="160" y="98" width="170" height="40"/><text class="c" x="245" y="123">GET</text>
+      <rect class="bg" x="335" y="98" width="170" height="40"/><text class="c" x="420" y="123">HEAD</text>
+      <rect class="bw" x="510" y="98" width="170" height="40"/><text class="c" x="595" y="123">→ GET, body dropped</text>
+      <rect class="bw" x="685" y="98" width="175" height="40"/><text class="c" x="772" y="123">→ GET, body dropped</text>
+
+      <text class="ms h" x="20" y="166">303</text>
+      <rect class="bg" x="160" y="142" width="170" height="40"/><text class="c" x="245" y="167">GET</text>
+      <rect class="bg" x="335" y="142" width="170" height="40"/><text class="c" x="420" y="167">HEAD</text>
+      <rect class="bw" x="510" y="142" width="170" height="40"/><text class="c" x="595" y="167">→ GET, body dropped</text>
+      <rect class="bw" x="685" y="142" width="175" height="40"/><text class="c" x="772" y="167">→ GET, body dropped</text>
+
+      <text class="ms h" x="20" y="210">307</text>
+      <rect class="bg" x="160" y="186" width="700" height="40"/><text class="c" x="510" y="211">same verb, body and headers kept</text>
+      <text class="ms h" x="20" y="254">308</text>
+      <rect class="bg" x="160" y="230" width="700" height="40"/><text class="c" x="510" y="255">same verb, body and headers kept</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 13</b>Green cells leave the request as it was; amber cells change it. Sources: <code class="src">sessions.py:378-392</code> (method), <code class="src">sessions.py:250-258</code> (body).</figcaption>
+  </figure>
+
+  <div class="call">
+    <strong>The 301 row holds a surprise.</strong> A <code>PUT</code> redirected with 301 keeps its verb, since only <code>POST</code> is rewritten <code class="src">sessions.py:389-390</code>, yet its body is removed because 301 is not 307 or 308 <code class="src">sessions.py:250-258</code>. Servers that need the body preserved must answer 307 or 308.
+  </div>
+
+  <h2 id="auth">Credentials across hosts</h2>
+  <p>If the redirected request still carries an <code>Authorization</code> header, <code>should_strip_auth</code> decides whether it survives <code class="src">sessions.py:154-184</code>.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 14, scrollable">
+    <svg class="fig" viewBox="0 0 880 250" role="img" aria-labelledby="f14t f14d">
+      <title id="f14t">Decision flow for stripping the Authorization header on redirect</title>
+      <desc id="f14d">If the host name changed, remove the header. Otherwise if the hop is http to https on default ports, keep it. Otherwise if the scheme is unchanged and both ports are the default, keep it. Otherwise remove it when the scheme or port changed and keep it when neither changed.</desc>
+      <text class="s" x="15" y="24">asked only when the redirected request has an Authorization header</text>
+      <polygon class="bw" points="15,90 110,50 205,90 110,130"/><text class="c" x="110" y="86">host name</text><text class="c" x="110" y="103">changed?</text>
+      <polygon class="bw" points="235,90 330,50 425,90 330,130"/><text class="c" x="330" y="86">http → https on</text><text class="c" x="330" y="103">default ports?</text>
+      <polygon class="bw" points="455,90 550,50 645,90 550,130"/><text class="c" x="550" y="86">same scheme, both</text><text class="c" x="550" y="103">ports default?</text>
+      <polygon class="bw" points="675,90 770,50 865,90 770,130"/><text class="c" x="770" y="86">scheme or port</text><text class="c" x="770" y="103">changed?</text>
+      <path class="l" d="M205 90H233M425 90H453M645 90H673"/>
+      <text class="s c" x="219" y="82">no</text><text class="s c" x="439" y="82">no</text><text class="s c" x="659" y="82">no</text>
+      <path class="le" d="M110 130V166"/><path class="l" d="M330 130V166M550 130V166M770 130V166"/>
+      <text class="s" x="118" y="152">yes</text><text class="s" x="338" y="152">yes</text><text class="s" x="558" y="152">yes</text>
+      <rect class="be" x="25" y="168" width="170" height="36"/><text class="c te" x="110" y="191">remove header</text>
+      <rect class="bg" x="245" y="168" width="170" height="36"/><text class="c tg" x="330" y="191">keep header</text>
+      <rect class="bg" x="465" y="168" width="170" height="36"/><text class="c tg" x="550" y="191">keep header</text>
+      <rect class="b" x="685" y="168" width="170" height="36"/><text class="c" x="770" y="191">yes: remove · no: keep</text>
+      <text class="s" x="15" y="234">afterwards, when trust_env is true: look up .netrc for the new host and apply any entry found</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 14</b>Sources: <code class="src">sessions.py:154-184</code>, <code class="src">sessions.py:324-332</code>. The http → https exception is kept for backward compatibility, per the source comment <code class="src">sessions.py:160-163</code>.</figcaption>
+  </figure>
+
+  <p>The <code>Proxy-Authorization</code> header is always removed and then re-added only for non-HTTPS targets when the selected proxy URL embeds credentials <code class="src">sessions.py:355-366</code>.</p>
+
+  <h2 id="history">What the caller gets back</h2>
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 15, scrollable">
+    <svg class="fig" viewBox="0 0 880 250" role="img" aria-labelledby="f15t f15d">
+      <title id="f15t">Returned response with and without redirect following</title>
+      <desc id="f15d">With allow_redirects True, a chain r0 302, r1 301, r2 200 returns r2 whose history is r0 and r1. With allow_redirects False, r0 is returned with empty history and r0.next holds the prepared request for the next hop, which is not sent.</desc>
+      <text class="ms h" x="20" y="22">allow_redirects=True</text>
+      <rect class="bw" x="20" y="34" width="150" height="46"/><text class="ms c" x="95" y="54">r0 · 302</text><text class="s c" x="95" y="71">GET /a</text>
+      <rect class="bw" x="225" y="34" width="150" height="46"/><text class="ms c" x="300" y="54">r1 · 301</text><text class="s c" x="300" y="71">GET /b</text>
+      <rect class="bg" x="430" y="34" width="150" height="46"/><text class="ms c" x="505" y="54">r2 · 200</text><text class="s c" x="505" y="71">GET /c</text>
+      <path class="l" d="M170 57H223M375 57H428"/><path class="lp" d="M580 57H638"/>
+      <rect class="bp" x="640" y="26" width="220" height="62"/><text class="ms h" x="652" y="46">returns r2</text><text class="ms" x="652" y="63">r2.history == [r0, r1]</text><text class="ms" x="652" y="80">r2.url ends in /c</text>
+
+      <text class="ms h" x="20" y="142">allow_redirects=False</text>
+      <rect class="bw" x="20" y="154" width="150" height="46"/><text class="ms c" x="95" y="174">r0 · 302</text><text class="s c" x="95" y="191">GET /a</text>
+      <path class="l d" d="M170 177H223"/>
+      <rect class="bx" x="225" y="154" width="355" height="46"/><text class="ms" x="237" y="174">r0.next</text><text class="s" x="237" y="191">PreparedRequest for /b, built but not sent</text>
+      <rect class="bp" x="640" y="146" width="220" height="62"/><text class="ms h" x="652" y="166">returns r0</text><text class="ms" x="652" y="183">r0.history == []</text><text class="ms" x="652" y="200">r0.is_redirect is True</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 15</b>Sources: history reshuffle <code class="src">sessions.py:809-815</code>; <code>next</code> <code class="src">sessions.py:817-824</code> and <code class="src">models.py:891-894</code>.</figcaption>
+  </figure>
+
+  <ul>
+    <li><code>head()</code> is the one verb helper that defaults to <code>allow_redirects=False</code> <code class="src">sessions.py:692</code> <code class="src">api.py:113</code>.</li>
+    <li>Cookies set by intermediate hops are stored in the session jar as each hop completes <code class="src">sessions.py:303</code>.</li>
+    <li><code>is_permanent_redirect</code> is true for 301 and 308 with a <code>Location</code> header <code class="src">models.py:883-889</code>.</li>
+  </ul>
+
+  <div class="pager"><a href="transport.html">← Transport</a><a href="failures.html">Next: Failures →</a></div>
+</main>
+</body>
+</html>

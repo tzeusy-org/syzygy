@@ -1,0 +1,71 @@
+{
+ "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+ "trackedFiles": 130,
+ "withheldByPolicy": [
+  "HISTORY.md",
+  "docs/user/advanced.rst",
+  "src/requests/adapters.py",
+  "src/requests/auth.py",
+  "src/requests/sessions.py",
+  "tests/certs/expired/ca/ca-private.key",
+  "tests/certs/expired/server/server.key",
+  "tests/certs/expired/server/server.pem",
+  "tests/certs/mtls/client/client.key",
+  "tests/certs/mtls/client/client.pem",
+  "tests/certs/valid/server/server.key",
+  "tests/certs/valid/server/server.pem",
+  "tests/test_requests.py",
+  "tests/test_utils.py"
+ ],
+ "sites": {
+  "run-a": {
+   "pages": 7,
+   "figureElements": 16,
+   "svgElements": 22,
+   "citations": 372,
+   "citationsResolvingAtCommit": 349,
+   "citationsIntoWithheldFiles": 213,
+   "citationsWithNoFileFound": 23,
+   "citationTextsNotRead": 0,
+   "distinctFilesCited": 14,
+   "fileLineInsideSvgTextNotCounted": 22
+  },
+  "run-b": {
+   "pages": 6,
+   "figureElements": 20,
+   "svgElements": 26,
+   "citations": 297,
+   "citationsResolvingAtCommit": 297,
+   "citationsIntoWithheldFiles": 191,
+   "citationsWithNoFileFound": 0,
+   "citationTextsNotRead": 0,
+   "distinctFilesCited": 18,
+   "fileLineInsideSvgTextNotCounted": 0
+  },
+  "run-c": {
+   "pages": 6,
+   "figureElements": 22,
+   "svgElements": 28,
+   "citations": 308,
+   "citationsResolvingAtCommit": 308,
+   "citationsIntoWithheldFiles": 188,
+   "citationsWithNoFileFound": 0,
+   "citationTextsNotRead": 0,
+   "distinctFilesCited": 17,
+   "fileLineInsideSvgTextNotCounted": 0
+  },
+  "run-d": {
+   "pages": 8,
+   "figureElements": 22,
+   "svgElements": 29,
+   "citations": 378,
+   "citationsResolvingAtCommit": 344,
+   "citationsIntoWithheldFiles": 223,
+   "citationsWithNoFileFound": 34,
+   "citationTextsNotRead": 0,
+   "distinctFilesCited": 11,
+   "fileLineInsideSvgTextNotCounted": 0
+  }
+ },
+ "citationPattern": "<(?:cite|code class=\"(?:cite|src)\")([^>]*)>([^<]*)</(?:cite|code)>"
+}
