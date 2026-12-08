@@ -11,18 +11,73 @@
 //
 // What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and `site/` (the
 // published site). It writes nothing anywhere else.
-import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { publish, type AuthoredFile, type ConstructList, type Disclosure, type Publication } from '@syzygy/polaris-explanation';
 
 /** Where a stand-in's recorded author result is read from, under the `--stand-in` directory. */
 export const STAND_IN_AUTHOR_OUT = path.join('author', 'out');
 
+/** The most an author's result may hold, read before any of it is: past either, the result is not read and is no candidate. */
+export const OUT_LIMITS = { files: 1_000, bytes: 32 * 1024 * 1024 } as const;
+
+/** What an author's result holds by its entries' sizes, without reading any: the entries and bytes seen, and whether either passed
+ * its limit (the walk stops there). A directory that does not exist holds nothing. */
+export async function measureOut(root: string): Promise<{ readonly entries: number; readonly bytes: number; readonly over: boolean }> {
+  let entries = 0;
+  let bytes = 0;
+  const walk = async (directory: string): Promise<boolean> => {
+    let names: string[];
+    try {
+      names = await readdir(directory);
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT' && directory === root) return false;
+      throw cause;
+    }
+    for (const name of names) {
+      const stats = await lstat(path.join(directory, name));
+      entries += 1;
+      if (stats.isFile()) bytes += stats.size;
+      if (entries > OUT_LIMITS.files || bytes > OUT_LIMITS.bytes) return true;
+      if (stats.isDirectory() && await walk(path.join(directory, name))) return true;
+    }
+    return false;
+  };
+  const over = await walk(root);
+  return { entries, bytes, over };
+}
+
+/** Why a result past `OUT_LIMITS` is not read. */
+export const OUT_LIMIT_REASON = `its out/ holds more than ${OUT_LIMITS.files} entries or ${OUT_LIMITS.bytes} bytes`;
+
+/** A file's bytes, read only up to `most`: undefined when it holds more (it may have grown since it was measured). */
+export async function readBounded(file: string, most: number): Promise<Uint8Array | undefined> {
+  const handle = await open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(most + 1);
+    let filled = 0;
+    while (filled < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
+      if (bytesRead === 0) break;
+      filled += bytesRead;
+    }
+    return filled > most ? undefined : new Uint8Array(buffer.subarray(0, filled));
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Every regular file under `directory`, by its path relative to it with `/` between segments, or why they cannot be read.
  * A link or any other entry that is not a regular file or a directory is not read: it is answered as a fault, since an author's
  * result is files. */
 export async function readAuthorOut(directory: string): Promise<readonly AuthoredFile[] | { readonly fault: string }> {
   const files: AuthoredFile[] = [];
+  let left = OUT_LIMITS.bytes;
+  try {
+    if ((await measureOut(directory)).over) return { fault: `the author result ${directory} is not read: ${OUT_LIMIT_REASON}` };
+  } catch (cause) {
+    return { fault: `the stand-in author result ${directory} cannot be read (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
+  }
   const walk = async (relative: string): Promise<string | undefined> => {
     let names: string[];
     try {
@@ -37,7 +92,10 @@ export async function readAuthorOut(directory: string): Promise<readonly Authore
         const fault = await walk(entry);
         if (fault !== undefined) return fault;
       } else if (stats.isFile()) {
-        files.push({ path: entry, bytes: await readFile(path.join(directory, entry)) });
+        const bytes = await readBounded(path.join(directory, entry), left);
+        if (bytes === undefined) return `the author result ${directory} is not read: ${OUT_LIMIT_REASON}`;
+        left -= bytes.length;
+        files.push({ path: entry, bytes });
       } else {
         return `the stand-in author result holds ${entry}, which is not a regular file`;
       }
