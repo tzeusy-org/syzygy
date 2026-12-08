@@ -41,7 +41,7 @@ import {
   type WorkingEntry,
 } from '@syzygy/polaris-explanation';
 import { readDeclarationFile } from './command.js';
-import { OUT_LIMITS, readBounded } from './publish-step.js';
+import { OUT_LIMITS, readBounded, type SeenFile } from './publish-step.js';
 
 const ATTEMPT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -100,8 +100,9 @@ export interface RunState {
   readonly recipe: readonly RecipeFile[] | undefined;
 }
 
-/** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other. */
-async function entriesUnder(root: string, digests = true): Promise<WorkingEntry[]> {
+/** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other.
+ * Given `seen`, it records each regular file's device and inode as the walk's `lstat` saw them, by the same path. */
+async function entriesUnder(root: string, digests = true, seen?: Map<string, SeenFile>): Promise<WorkingEntry[]> {
   const found: WorkingEntry[] = [];
   const walk = async (directory: string): Promise<void> => {
     for (const name of (await readdir(directory)).sort()) {
@@ -109,7 +110,10 @@ async function entriesUnder(root: string, digests = true): Promise<WorkingEntry[
       const relative = path.relative(root, full).split(path.sep).join('/');
       const stats = await lstat(full);
       if (stats.isDirectory()) await walk(full);
-      else if (stats.isFile()) found.push({ path: relative, kind: 'file', sha256: digests ? digest(await readFile(full)) : '' });
+      else if (stats.isFile()) {
+        seen?.set(relative, { dev: stats.dev, ino: stats.ino });
+        found.push({ path: relative, kind: 'file', sha256: digests ? digest(await readFile(full)) : '' });
+      }
       else found.push({ path: relative, kind: 'other', sha256: '' });
     }
   };
@@ -276,17 +280,19 @@ export function openPreparedRun(state: RunState): PreparedRun {
       const redactions: GeneratedRedaction[] = [];
       let left: number = OUT_LIMITS.bytes;
       try {
-        for (const entry of await entriesUnder(returned, false)) {
+        const seen = new Map<string, SeenFile>();
+        for (const entry of await entriesUnder(returned, false, seen)) {
           const name = screenText(entry.path);
           // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
           // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld
           // unread. A file swapped for a link or anything else after the walk saw it is not read either (`O_NOFOLLOW`, then
-          // `fstat`). An item not read is not screened, so its class is RFC5-17's fail-closed unclassifiable-excluded, and the
+          // `fstat`), nor one reached through a directory swapped for a link: the file opened must be the one the walk saw, by
+          // device and inode (x0j4.22). An item not read is not screened, so its class is RFC5-17's fail-closed unclassifiable-excluded, and the
           // record says why it was not read (x0j4.16).
           const unread: UnreadReason | undefined = entry.kind !== 'file'
             ? 'not-a-regular-file'
             : kept.length >= OUT_LIMITS.files ? 'past-the-file-limit' : undefined;
-          const read = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left) : undefined;
+          const read = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left, seen.get(entry.path)) : undefined;
           const bytes = read instanceof Uint8Array ? read : undefined;
           if (bytes === undefined) {
             redactions.push({

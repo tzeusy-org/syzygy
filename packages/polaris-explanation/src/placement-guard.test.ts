@@ -14,6 +14,7 @@
 //
 // Every module is read from the tree: each import, re-export, `import x = require()` and `import()` by the TypeScript parser,
 // each specifier resolved as Node resolves it under the `source` condition (workspace-reach.testkit.ts).
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -168,6 +169,20 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): {
         if (!literalKey(key)) refuse(node, `[${key.getText(file)}]`);
         else if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);
       }
+      // A keyed helper called with a reflective name written as a literal (x0j4.22): the helper refuses one at run time, and the
+      // guard refuses it in the text too, so no such read stands in the tree as if reviewed. The callee is resolved to its
+      // declaration, so an alias or a namespace import of keyed.ts is found and a local function of the same name is not.
+      if (ts.isCallExpression(node) && node.arguments.length >= 2) {
+        const callee = node.expression;
+        const named = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+        const symbol = checker.getSymbolAtLocation(named);
+        const target = symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol;
+        const declared = target?.declarations?.[0]?.getSourceFile().fileName;
+        const key = node.arguments[1]!;
+        if (declared === `${GUARD_ROOT}${KEYED_MODULE}` && KEYED_HELPERS.has(target!.getName()) && literalKey(key) && REFLECTIVE_MEMBERS.has(key.text)) {
+          reflective.push(`${module}: ${callee.getText(file)}(…, ${JSON.stringify(key.text)})`);
+        }
+      }
       // A cast to a callable type would let such a read be called after all.
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && callable(checker.getTypeFromTypeNode(node.type))) {
         reflective.push(`${module}: as ${node.type.getText(file)}`);
@@ -207,6 +222,10 @@ const REFLECTIVE_MEMBERS: ReadonlySet<string> = new Set([
   'constructor', 'prototype', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__',
 ]);
 
+/** The module every keyed read and write goes through, and its helpers that take a key. */
+const KEYED_MODULE = `${CORE}/keyed.ts`;
+const KEYED_HELPERS: ReadonlySet<string> = new Set(['own', 'entry', 'put']);
+
 const coreModules = (): string[] => productModules().filter((module) => module.startsWith(`${CORE}/`));
 
 /** The core's own modules, by path, with their text. */
@@ -232,7 +251,21 @@ const ALLOWED_GLOBALS = new Set([
   // keyed.ts (syzygy-x0j4.12): a write defines an own data property, never running a setter or replacing the prototype; and an
   // exhaustive table that lacks a key its type promises is a defect, thrown.
   'Object.defineProperty', 'Error',
+  // keyed.ts (syzygy-x0j4.22): a write lands only on a record whose prototype is the plain object's or none. Keyed.ts only, as
+  // MODULE_GLOBALS says.
+  'Object.getPrototypeOf',
 ]);
+
+/** Globals on the allowlist above that one module alone may use, with that module: a prototype read, or a property defined by
+ * key, anywhere else would let the core reach or change what other code inherits (syzygy-x0j4.22, the #1215 review's S1). */
+const MODULE_GLOBALS: ReadonlyMap<string, string> = new Map([
+  ['Object.defineProperty', KEYED_MODULE],
+  ['Object.getPrototypeOf', KEYED_MODULE],
+]);
+
+/** keyed.ts's SHA-256. KEYED_SITES binds the text of its two reads, not what the module does around them, so any change to the
+ * module fails the guard until a reviewed edit sets the new digest here (syzygy-x0j4.22). */
+const KEYED_MODULE_SHA256 = 'dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71';
 
 /** The reviewed sites that read by a key not written as a literal, by module and exact text, each with why it is safe: all
  * of them in keyed.ts, each reading a member only once `Object.hasOwn` has found it the value's own, so whatever the key holds at
@@ -266,6 +299,37 @@ describe('the core is pure and imports @syzygy/support alone', () => {
 
   it('reads no reflective member, and no member by a key not written as a literal outside its reviewed sites', () => {
     expect(globalUsesOf(coreSources()).reflective).toEqual([]);
+  });
+
+  it('uses a module-bound global only in its module (x0j4.22)', () => {
+    const misplaced = globalUsesOf(coreSources()).uses.filter((use) => {
+      const [module, name] = use.split(': ') as [string, string];
+      return MODULE_GLOBALS.has(name) && MODULE_GLOBALS.get(name) !== module;
+    });
+    expect(misplaced).toEqual([]);
+    expect(globalUsesOf(coreSources()).uses.filter((use) => MODULE_GLOBALS.has(use.slice(use.indexOf(': ') + 2))))
+      .toEqual([...MODULE_GLOBALS].map(([name, module]) => `${module}: ${name}`).sort());
+  });
+
+  it('pins keyed.ts by its digest, so a change to it is a reviewed edit of this file (x0j4.22)', () => {
+    expect(createHash('sha256').update(readModule(KEYED_MODULE)).digest('hex')).toBe(KEYED_MODULE_SHA256);
+  });
+
+  it('refuses a keyed helper called with a reflective name written as a literal, by alias or namespace too (x0j4.22)', () => {
+    const scan = globalUsesOf(new Map([
+      [KEYED_MODULE, 'export const own = (r: Record<string, unknown>, k: string) => (Object.hasOwn(r, k) ? r[k] : undefined);\n'
+        + 'export const entry = own;\nexport const put = (r: Record<string, unknown>, k: string, v: unknown) => { void r; void k; void v; };\n'],
+      [`${CORE}/user.ts`, "import { own, put as write } from './keyed.js';\nimport * as keyed from './keyed.js';\n"
+        + "export const a = () => own(String as unknown as Record<string, unknown>, 'prototype');\n"
+        + "export const b = (r: Record<string, unknown>) => write(r, '__proto__', 1);\n"
+        + "export const c = (r: Record<string, unknown>) => keyed.entry(r, 'constructor');\n"
+        + "export const d = (r: Record<string, unknown>, k: string) => [own(r, 'plain'), own(r, k), write(r, 'x', 1)];\n"
+        + "const local = (r: unknown, k: string) => [r, k];\nexport const e = () => local(0, 'constructor');\n"],
+    ]));
+    expect(scan.reflective).toEqual([
+      `${CORE}/keyed.ts: [k] (a key not written as a literal)`,
+      `${CORE}/user.ts: keyed.entry(…, "constructor")`, `${CORE}/user.ts: own(…, "prototype")`, `${CORE}/user.ts: write(…, "__proto__")`,
+    ]);
   });
 
   it('meets each reviewed keyed site exactly once, so the allowlist stays the reviewed minimum (x0j4.12)', () => {

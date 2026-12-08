@@ -9,6 +9,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join, posix, relative, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkLinks } from '@syzygy/polaris-explanation';
 import {
   page, readHtml, readText, runWithCandidate, withoutShell, walk, type CheckerElement, type PublishedRun,
 } from './publication-fixtures.testkit.js';
@@ -148,6 +149,58 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     const elements = main.children.filter((child): child is CheckerElement => typeof child !== 'string');
     expect(elements.filter((element) => element.tag === 'a').map((link) => elements[elements.indexOf(link) + 1]?.attributes['data-pex-shell'])).toEqual(['external', 'external', 'external']);
     expect(requests).toEqual([]);
+  });
+
+  // The #1215 review's S3 (syzygy-x0j4.22): before #1215 the link check looked a target up by plain index, so a link to a name
+  // every object inherits read as resolving where the site holds no such file, a pass with no evidence under it (VIS-2); and an
+  // element named like one threw in admission (`TypeError: parents2.has is not a function`), so publication stopped. The record
+  // of both, before and after, is docs/evidence/syzygy-x0j4-22/inherited-names-2026-12-09.json. Each is pinned by literal href or
+  // tag. An authored page cannot write such a link (admission admits only a page of the site, a fragment or an outside link), so
+  // the link check is pinned on the core's checker directly, over a page at the shell's level.
+  it('fails a link to a name every object inherits, which the site does not hold (the #1215 review S3)', () => {
+    const linking = page('Inherited', '<main><p><a href="../constructor">a</a> <a href="../__proto__">b</a> <a href="../hasOwnProperty">c</a> <a href="../toString">d</a></p></main>');
+    expect(checkLinks({ 'pages/a.html': linking }, []).map((link) => [link.href, link.result, link.detail])).toEqual([
+      ['../constructor', 'fails', 'the site holds no file constructor'],
+      ['../__proto__', 'fails', 'the site holds no file __proto__'],
+      ['../hasOwnProperty', 'fails', 'the site holds no file hasOwnProperty'],
+      ['../toString', 'fails', 'the site holds no file toString'],
+    ]);
+  });
+
+  it('refuses an authored page that links to such a name, so no check of it passes (the #1215 review S3)', async () => {
+    const inherited = await runWithCandidate({
+      'inherited.html': page('Inherited', '<main><p data-pex-framing="">One <a href="../constructor">a</a>, two <a href="../__proto__">b</a>, three <a href="../hasOwnProperty">c</a>.</p></main>'),
+    });
+    const candidate = (inherited.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect(candidate['refused']).toEqual([{
+      path: 'inherited.html',
+      classes: ['unlisted-construct'],
+      found: [
+        'unlisted-construct: the address "../constructor" in href on <a>',
+        'unlisted-construct: the address "../__proto__" in href on <a>',
+        'unlisted-construct: the address "../hasOwnProperty" in href on <a>',
+      ],
+      notice: 'pages/inherited.html',
+    }]);
+    const checks = (inherited.record['checks'] as Record<string, unknown>[])
+      .filter((check) => check['check'] === 'link' && String(check['subject']).startsWith('pages/inherited.html'));
+    expect(checks.map((check) => [check['subject'], check['result'], check['detail']])).toEqual([
+      ['pages/inherited.html: ../disclosure.html', 'passed', 'the link reaches disclosure.html'],
+      ['pages/inherited.html: ../index.html', 'passed', 'the link reaches index.html'],
+    ]);
+  });
+
+  it('refuses a page with an element named like an inherited member, and publishes the rest (the #1215 review S3)', async () => {
+    const named = await runWithCandidate({
+      'named.html': page('Named', '<main><p data-pex-framing="">A <constructor>b</constructor> c.</p></main>'),
+      'plain.html': page('Plain', '<main><p data-pex-framing="">Plain.</p></main>'),
+    });
+    expect(named.result.status).toBe(0);
+    const candidate = (named.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect(candidate['refused']).toEqual([
+      { path: 'named.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the HTML element <constructor>'], notice: 'pages/named.html' },
+    ]);
+    expect(withoutShell(readHtml(readText(join(named.site, 'pages', 'plain.html'))))).toEqual(readHtml(page('Plain', '<main><p data-pex-framing="">Plain.</p></main>')));
   });
 
   it('checks every link the crawler finds, the shell\'s included, and fails none the crawler resolves', () => {

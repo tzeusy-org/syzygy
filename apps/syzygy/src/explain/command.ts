@@ -565,7 +565,7 @@ async function assessStandIn(
   } else if (!stats.isFile()) {
     returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
   } else {
-    const bytes = await readBounded(file, ASSESSMENT_LIMIT);
+    const bytes = await readBounded(file, ASSESSMENT_LIMIT, stats);
     if (bytes === 'over') {
       returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} holds more than ${ASSESSMENT_LIMIT} bytes` };
     } else if (bytes === 'not-a-file') {

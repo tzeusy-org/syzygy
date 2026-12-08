@@ -51,11 +51,20 @@ export async function measureOut(root: string): Promise<{ readonly entries: numb
 /** Why a result past `OUT_LIMITS` is not read. */
 export const OUT_LIMIT_REASON = `its out/ holds more than ${OUT_LIMITS.files} entries or ${OUT_LIMITS.bytes} bytes`;
 
+/** Which file a walk's `lstat` saw: its device and inode. */
+export interface SeenFile {
+  readonly dev: number;
+  readonly ino: number;
+}
+
 /** A file's bytes, read only up to `most`, and only when the path names a regular file when it is opened: `over` when it holds
- * more (it may have grown since it was measured), `not-a-file` when it is a link or anything else. The open neither follows a
- * link (`O_NOFOLLOW`; a regular file seen by `lstat` may be swapped for a link before the open) nor waits on a FIFO
- * (`O_NONBLOCK`), and what was opened is checked by `fstat`. */
-export async function readBounded(file: string, most: number): Promise<Uint8Array | 'over' | 'not-a-file'> {
+ * more (it may have grown since it was measured), `not-a-file` when it is a link or anything else, or not the file `seen`. The
+ * open neither follows a link in the last component (`O_NOFOLLOW`; a regular file seen by `lstat` may be swapped for a link
+ * before the open) nor waits on a FIFO (`O_NONBLOCK`), and what was opened is checked by `fstat`. `O_NOFOLLOW` does not reach a
+ * directory on the way: one a walk saw may be swapped for a link to another before the open, and the open follows it. So a
+ * caller that walked to the file passes what its `lstat` saw, and the file opened must be that one, by device and inode
+ * (syzygy-x0j4.22, the #1215 review's S2). */
+export async function readBounded(file: string, most: number, seen?: SeenFile): Promise<Uint8Array | 'over' | 'not-a-file'> {
   let handle;
   try {
     handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -65,7 +74,9 @@ export async function readBounded(file: string, most: number): Promise<Uint8Arra
     throw cause;
   }
   try {
-    if (!(await handle.stat()).isFile()) return 'not-a-file';
+    const opened = await handle.stat();
+    if (!opened.isFile()) return 'not-a-file';
+    if (seen !== undefined && (opened.dev !== seen.dev || opened.ino !== seen.ino)) return 'not-a-file';
     const buffer = Buffer.alloc(most + 1);
     let filled = 0;
     while (filled < buffer.length) {
@@ -104,7 +115,7 @@ export async function readAuthorOut(directory: string): Promise<readonly Authore
         const fault = await walk(entry);
         if (fault !== undefined) return fault;
       } else if (stats.isFile()) {
-        const bytes = await readBounded(path.join(directory, entry), left);
+        const bytes = await readBounded(path.join(directory, entry), left, stats);
         if (bytes === 'over') return `the author result ${directory} is not read: ${OUT_LIMIT_REASON}`;
         if (bytes === 'not-a-file') return `the stand-in author result holds ${entry}, which is not a regular file`;
         left -= bytes.length;
