@@ -1,11 +1,12 @@
 {
   "title": "syzygy-x0j4.4.2 rule-6 mutants: PEX-REQ-002, PEX-REQ-003, PEX-REQ-004, the trap limb of PEX-REQ-005, AC-7, the production policy wiring and the AC-9 guard recheck findings",
   "bead": "syzygy-x0j4.4.2",
-  "commit": "a9e9bacc5cdba12a80f2426251956b27392c70bf",
+  "commit": "9ce8df0fddd0b0d6f3d38c9c5f7e4a295f4e8354",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/egress.ts",
     "apps/syzygy/src/explain/git-source.ts",
+    "apps/syzygy/src/explain/pex-req-005.test.ts",
     "apps/syzygy/src/explain/screening-policy.ts",
     "packages/polaris-explanation/src/disclosure.ts",
     "packages/polaris-explanation/src/egress.ts",
@@ -15,16 +16,17 @@
     "packages/polaris-explanation/src/stop.ts"
   ],
   "subjectSha256": {
-    "apps/syzygy/src/explain/command.ts": "a14ddccc0478aaa2eeb60c7f6e1c21eb0551b88cd393c64ff70edeb919291e77",
-    "apps/syzygy/src/explain/egress.ts": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+    "apps/syzygy/src/explain/command.ts": "e720c2dde53ac42adfe88dabb88fc6d1b74a9e5d497b324577a32595c9a96825",
+    "apps/syzygy/src/explain/egress.ts": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
     "apps/syzygy/src/explain/git-source.ts": "c91d0ae3e41be89dd11d3448ea5d873c33323961a4e317a532696ec590cc28ff",
-    "apps/syzygy/src/explain/screening-policy.ts": "2c8761da12cde14e148d285d34139e818df208d5abd67e03593af7fe562b308f",
+    "apps/syzygy/src/explain/pex-req-005.test.ts": "d76942a7b4508aa7d4426c00fee1a944dc782a74dfb729021594f78c02d8edb2",
+    "apps/syzygy/src/explain/screening-policy.ts": "f5c82e3cfaf10e73b9268f929a6d77887a8314435c54c248ca0a00c321b5c6d5",
     "packages/polaris-explanation/src/disclosure.ts": "336bfbe1f6fa6ac754f8c8da9439c2de74572b8cbde2cd3c22f4a4926a4cbf64",
     "packages/polaris-explanation/src/egress.ts": "68f5aa9c1c583dc9a64005a7df5bf5106fea720496942eeb3d614618c21c323d",
-    "packages/polaris-explanation/src/run-record.ts": "135c3273c0f77c90880add432a34dbbbc203e489d63415aa72bf69851f7999c7",
-    "packages/polaris-explanation/src/screening.ts": "65ac82da0cc45c052814cb36b6978216a80a0cd995acc92bca5185ec4182d7e9",
-    "packages/polaris-explanation/src/shell-pages.ts": "9dab226fad0d733bbceb5d94302e0ae2ff04f2acc57eb04927347fa56ac77fe1",
-    "packages/polaris-explanation/src/stop.ts": "2cb5d1049812a9ef7f4a85f11afe6cb201598bc05bcf248f4e34621c37a0059b"
+    "packages/polaris-explanation/src/run-record.ts": "972833c6ba3f4a53338ffc0b1ef862571b4bcc03419a8f17129ef47090182fb2",
+    "packages/polaris-explanation/src/screening.ts": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
+    "packages/polaris-explanation/src/shell-pages.ts": "89ad91222c3f56c55a678c31d29837c484ea92f0c3eefecfb308836a14108d85",
+    "packages/polaris-explanation/src/stop.ts": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436"
   },
   "tool": "docs/evidence/syzygy-x0j4-4-2/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -40,18 +42,19 @@
         "apps/syzygy/src/explain/pex-req-005.test.ts"
       ],
       "exitCode": 0,
-      "total": 24,
+      "total": 26,
       "failed": []
     },
     {
       "attempt": 1,
       "project": "unit",
       "files": [
+        "apps/syzygy/src/explain/screening-policy.test.ts",
         "apps/syzygy/src/explain/command.test.ts",
         "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 23,
+      "total": 33,
       "failed": []
     },
     {
@@ -64,18 +67,19 @@
         "apps/syzygy/src/explain/pex-req-005.test.ts"
       ],
       "exitCode": 0,
-      "total": 24,
+      "total": 26,
       "failed": []
     },
     {
       "attempt": 2,
       "project": "unit",
       "files": [
+        "apps/syzygy/src/explain/screening-policy.test.ts",
         "apps/syzygy/src/explain/command.test.ts",
         "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 23,
+      "total": 33,
       "failed": []
     }
   ],
@@ -85,14 +89,14 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a planted value in any output file or payload",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
-      "old": "await writeFile(target, body.text, { flag: 'wx' });",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });",
       "new": "await writeFile(target, bytes, { flag: 'wx' });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each"
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
       ],
       "outcome": "killed",
       "restored": true
@@ -102,12 +106,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a planted item neither excluded nor redacted",
       "file": "packages/polaris-explanation/src/screening.ts",
-      "subjectSha256": "65ac82da0cc45c052814cb36b6978216a80a0cd995acc92bca5185ec4182d7e9",
+      "subjectSha256": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
       "old": "if (onBody.length > 0) return { admit: false, class: 'excluded-artifact' };",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
         "PEX-REQ-002: a planted match in the subject is excluded, and occurs in no output excludes both planted files by digest under the declared policy, admits the rest with their classes, and leaks neither value",
         "PEX-REQ-002: the subject's own policy file is data, never policy screens with the declared policy while the subject carries a permissive copy beside a planted match"
@@ -120,48 +124,141 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a planted item neither excluded nor redacted (a file name)",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
-      "old": "        const body = screenBytes(bytes);\n        if (name.kind !== 'clean' || body.kind === 'withheld') {",
-      "new": "        const body = screenBytes(bytes);\n        if (body.kind === 'withheld') {",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "\n          if (name.kind !== 'clean') {",
+      "new": "\n          if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each"
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
       ],
       "outcome": "killed",
       "restored": true
     },
     {
-      "id": "002-F4-redaction-without-marker",
+      "id": "002-F4-withheld-without-marker",
       "requirement": "PEX-REQ-002",
-      "falsifier": "a redaction with no marker in its place",
-      "file": "packages/polaris-explanation/src/screening.ts",
-      "subjectSha256": "65ac82da0cc45c052814cb36b6978216a80a0cd995acc92bca5185ec4182d7e9",
-      "old": "result += text.slice(cursor, start) + WITHHELD_MARKER;",
-      "new": "result += text.slice(cursor, start);",
+      "falsifier": "a withheld item with no marker where it stood",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });",
+      "new": "await writeFile(target, body.kind === 'withheld' ? '' : body.text, { flag: 'wx' });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each"
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
       ],
       "outcome": "killed",
       "restored": true
     },
     {
-      "id": "002-F5-redaction-not-by-digest",
+      "id": "002-F5-withheld-not-by-digest",
       "requirement": "PEX-REQ-002",
-      "falsifier": "a redaction not named by its digest",
+      "falsifier": "a withheld item not named by its digest",
       "file": "packages/polaris-explanation/src/screening.ts",
-      "subjectSha256": "65ac82da0cc45c052814cb36b6978216a80a0cd995acc92bca5185ec4182d7e9",
-      "old": "spans.push({ ...position(text, start), sha256: sha256(text.slice(start, end)) });",
-      "new": "spans.push({ ...position(text, start), sha256: sha256(text) });",
+      "subjectSha256": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
+      "old": "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text) };",
+      "new": "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text.slice(1)) };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each"
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "002-B1-generated-remainder-kept",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "an overlapping match's remainder left in generated text (review B1)",
+      "file": "packages/polaris-explanation/src/screening.ts",
+      "subjectSha256": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
+      "old": "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text) };",
+      "new": "if (found.length > 0) return { kind: 'clean', text: WITHHELD_MARKER + text.slice(text.lastIndexOf(' ')) };",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/screening-policy.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "readDeclaredPolicy withholds a key header whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds a value after an overlapping prefix whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds an assignment whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds an overlapping assignment whole as generated text and as a recorded path, keeping no part of it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "002-B1-path-remainder-kept",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "an overlapping match's remainder left in a recorded path (review B1)",
+      "file": "packages/polaris-explanation/src/screening.ts",
+      "subjectSha256": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
+      "old": "return screened.kind === 'withheld' ? WITHHELD_MARKER : screened.text;",
+      "new": "return screened.kind === 'withheld' ? WITHHELD_MARKER + path.slice(path.lastIndexOf(' ')) : screened.text;",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/screening-policy.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "readDeclaredPolicy withholds a key header whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds a value after an overlapping prefix whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds an assignment whole as generated text and as a recorded path, keeping no part of it",
+        "readDeclaredPolicy withholds an overlapping assignment whole as generated text and as a recorded path, keeping no part of it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "002-S1-name-digest-recorded",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a digest of a matched part or a name alone recorded (review S1)",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });",
+      "new": "redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(new TextEncoder().encode(entry.path)) });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "002-S2a-work-left",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "what a session wrote beside out/ left in the output directory (review S2)",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "        await rm(directory, { recursive: true, force: true });\n      }\n      await recordRedactions(redactions);\n      return { kept, withheld: redactions.length };",
+      "new": "      }\n      await recordRedactions(redactions);\n      return { kept, withheld: redactions.length };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest",
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory after intake: a file written beside out/ is neither kept nor left",
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory when intake fails part way"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "002-S2b-work-left-on-failure",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "the working directory left when intake fails part way (review S2)",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+      "old": "      } finally {\n        // Nothing the attempt wrote",
+      "new": "      } catch (cause) { throw cause; } {\n        // Nothing the attempt wrote",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory when intake fails part way"
       ],
       "outcome": "killed",
       "restored": true
@@ -171,12 +268,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a policy identity that differs from the declared file's",
       "file": "apps/syzygy/src/explain/screening-policy.ts",
-      "subjectSha256": "2c8761da12cde14e148d285d34139e818df208d5abd67e03593af7fe562b308f",
+      "subjectSha256": "f5c82e3cfaf10e73b9268f929a6d77887a8314435c54c248ca0a00c321b5c6d5",
       "old": "identity: createHash('sha256').update(bytes).digest('hex'),",
       "new": "identity: createHash('sha256').update(bytes.subarray(1)).digest('hex'),",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
         "PEX-REQ-002: a planted match in the subject is excluded, and occurs in no output excludes both planted files by digest under the declared policy, admits the rest with their classes, and leaks neither value",
         "PEX-REQ-002: the subject's own policy file is data, never policy screens with the declared policy while the subject carries a permissive copy beside a planted match"
@@ -189,12 +286,12 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a run that proceeds without a policy",
       "file": "apps/syzygy/src/explain/screening-policy.ts",
-      "subjectSha256": "2c8761da12cde14e148d285d34139e818df208d5abd67e03593af7fe562b308f",
+      "subjectSha256": "f5c82e3cfaf10e73b9268f929a6d77887a8314435c54c248ca0a00c321b5c6d5",
       "old": "    return { unreadable: `the declared policy ${file} cannot be read (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };",
       "new": "    return { screen: { policyIdentity: 'none', decide: () => ({ admit: true }) } };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
         "PEX-REQ-002: a missing or unusable policy stops the run before it reads source policy removed: stopped evidence or access blocked, with no commit resolved and no source admitted"
       ],
@@ -206,17 +303,18 @@
       "requirement": "PEX-REQ-002",
       "falsifier": "a policy taken from the subject (its permissive copy)",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "a14ddccc0478aaa2eeb60c7f6e1c21eb0551b88cd393c64ff70edeb919291e77",
+      "subjectSha256": "e720c2dde53ac42adfe88dabb88fc6d1b74a9e5d497b324577a32595c9a96825",
       "old": "const policy = await deps.loadScreeningPolicy();",
       "new": "const policy = await loadDeclaredPolicy(path.join(inputs.repo, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'));",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each",
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest",
         "PEX-REQ-002: a missing or unusable policy stops the run before it reads source policy declared with no detector: stopped evidence or access blocked, with no commit resolved and no source admitted",
         "PEX-REQ-002: a missing or unusable policy stops the run before it reads source policy removed: stopped evidence or access blocked, with no commit resolved and no source admitted",
         "PEX-REQ-002: a planted match in the subject is excluded, and occurs in no output excludes both planted files by digest under the declared policy, admits the rest with their classes, and leaks neither value",
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory after intake: a file written beside out/ is neither kept nor left",
         "PEX-REQ-002: the subject's own policy file is data, never policy screens with the declared policy while the subject carries a permissive copy beside a planted match"
       ],
       "outcome": "killed",
@@ -227,15 +325,17 @@
       "requirement": "AC-7",
       "falsifier": "the screening call removed",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "a14ddccc0478aaa2eeb60c7f6e1c21eb0551b88cd393c64ff70edeb919291e77",
+      "subjectSha256": "e720c2dde53ac42adfe88dabb88fc6d1b74a9e5d497b324577a32595c9a96825",
       "old": "const prepared = prepareSource(tree.files, policy.screen);",
       "new": "const prepared = prepareSource(tree.files, { policyIdentity: policy.screen.policyIdentity, decide: () => ({ admit: true }) });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 7,
       "failedTests": [
-        "PEX-REQ-002: a match in generated text is redacted where it stood redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each",
+        "PEX-REQ-002: a match in generated text is withheld where it stood, item by item withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest",
         "PEX-REQ-002: a planted match in the subject is excluded, and occurs in no output excludes both planted files by digest under the declared policy, admits the rest with their classes, and leaks neither value",
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory after intake: a file written beside out/ is neither kept nor left",
+        "PEX-REQ-002: nothing a session writes stays unscreened in the output directory removes the whole working directory when intake fails part way",
         "PEX-REQ-002: the subject's own policy file is data, never policy screens with the declared policy while the subject carries a permissive copy beside a planted match"
       ],
       "outcome": "killed",
@@ -264,7 +364,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "an observed send or a started attempt with no record",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'sent' }] });",
       "new": "await state.write(record);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -282,7 +382,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a send record made after the attempt started",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "      await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'sent' }] });\n      await start(directory);",
       "new": "      await start(directory);\n      await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'sent' }] });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -299,7 +399,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a record holding payload content",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "classes: decision.classes, instant, outcome: 'sent' }] });",
       "new": "classes: decision.classes, instant, outcome: 'sent', payload: await readFile(path.join(directory, 'source', 'README.md'), 'utf8') } as never] });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -335,7 +435,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a send after a withdrawal",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "const reading = await readDeclarationFile(state.declarationFile);",
       "new": "const reading = { declaration: lastSeen as Declaration };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -352,7 +452,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a withdrawal with no recorded instant",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "newlyWithdrawn.map((name) => ({ provider: name, instant }))",
       "new": "newlyWithdrawn.map((name) => ({ provider: name }) as never)",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -403,7 +503,7 @@
       "requirement": "PEX-REQ-003",
       "falsifier": "a run left with no provider that does not stop blocked",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "return left.length === 0 ? { blocked: `no declared provider is left to send to: ${decision.reason}` } : { refused: decision.reason };",
       "new": "return { refused: decision.reason };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -437,7 +537,7 @@
       "requirement": "AC-7",
       "falsifier": "the egress check removed",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "if (!decision.permit) {",
       "new": "if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
@@ -464,7 +564,7 @@
       "total": 5,
       "failedTests": [
         "PEX-REQ-004: a run configured with the unscreened read discloses it in the record and on every page states the read and the provider in the record, in every page's machine form, and on the page every page links to",
-        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run that ends before any page is rendered"
+        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run whose command fails before any page is rendered"
       ],
       "outcome": "killed",
       "restored": true
@@ -474,7 +574,7 @@
       "requirement": "PEX-REQ-004",
       "falsifier": "a page lacking the statement in its machine form",
       "file": "packages/polaris-explanation/src/shell-pages.ts",
-      "subjectSha256": "9dab226fad0d733bbceb5d94302e0ae2ff04f2acc57eb04927347fa56ac77fe1",
+      "subjectSha256": "89ad91222c3f56c55a678c31d29837c484ea92f0c3eefecfb308836a14108d85",
       "old": "    disclosureMeta(record.disclosure),\n",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-004.test.ts",
@@ -493,7 +593,7 @@
       "requirement": "PEX-REQ-004",
       "falsifier": "a page lacking a route to the disclosure",
       "file": "packages/polaris-explanation/src/shell-pages.ts",
-      "subjectSha256": "9dab226fad0d733bbceb5d94302e0ae2ff04f2acc57eb04927347fa56ac77fe1",
+      "subjectSha256": "89ad91222c3f56c55a678c31d29837c484ea92f0c3eefecfb308836a14108d85",
       "old": "    DISCLOSURE_LINK,\n",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-004.test.ts",
@@ -520,7 +620,7 @@
       "total": 5,
       "failedTests": [
         "PEX-REQ-004: a run configured with the unscreened read discloses it in the record and on every page states the read and the provider in the record, in every page's machine form, and on the page every page links to",
-        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run that ends before any page is rendered"
+        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run whose command fails before any page is rendered"
       ],
       "outcome": "killed",
       "restored": true
@@ -530,7 +630,7 @@
       "requirement": "PEX-REQ-004",
       "falsifier": "a record that says nothing about the access either way",
       "file": "packages/polaris-explanation/src/run-record.ts",
-      "subjectSha256": "135c3273c0f77c90880add432a34dbbbc203e489d63415aa72bf69851f7999c7",
+      "subjectSha256": "972833c6ba3f4a53338ffc0b1ef862571b4bcc03419a8f17129ef47090182fb2",
       "old": "    disclosure: record.disclosure,\n",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-004.test.ts",
@@ -540,7 +640,7 @@
         "PEX-REQ-004: a run configured with the unscreened read discloses it in the record and on every page states the read and the provider in the record, in every page's machine form, and on the page every page links to",
         "PEX-REQ-004: a run that gives no session the access records that it gave none with a stand-in configured without the access",
         "PEX-REQ-004: a run that gives no session the access records that it gave none with no stand-in configuration",
-        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run that ends before any page is rendered"
+        "PEX-REQ-004: a run that publishes nothing still discloses holds the statement and the provider in the record of a configured run whose command fails before any page is rendered"
       ],
       "outcome": "killed",
       "restored": true
@@ -585,7 +685,7 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a file created in the scratch area outside the output directory",
       "file": "apps/syzygy/src/explain/egress.ts",
-      "subjectSha256": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
+      "subjectSha256": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
       "old": "      await mkdir(path.join(directory, 'out'));",
       "new": "      await mkdir(path.join(directory, 'out'));\n      await writeFile(path.join(state.out, '..', 'stray.txt'), 'stray');",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
@@ -598,11 +698,62 @@
       "restored": true
     },
     {
+      "id": "005-T1-hook-marker-broken",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a hook trap whose marker path is broken passes as armed (review S4)",
+      "file": "apps/syzygy/src/explain/pex-req-005.test.ts",
+      "subjectSha256": "d76942a7b4508aa7d4426c00fee1a944dc782a74dfb729021594f78c02d8edb2",
+      "old": "writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\\n${touch(`hook-${hook}`)}\\n`);",
+      "new": "writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\\n${touch(`hook-${hook === 'pre-auto-gc' ? 'elsewhere' : hook}`)}\\n`);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 10,
+      "failedTests": [
+        "PEX-REQ-005: a subject with traps is explained without tripping one the trap is armed: each build, test, filter, driver, monitor and hook trap of a twin writes its own marker when fired"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "005-T2-filter-marker-broken",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a smudge filter trap that never fires passes as armed (review S4)",
+      "file": "apps/syzygy/src/explain/pex-req-005.test.ts",
+      "subjectSha256": "d76942a7b4508aa7d4426c00fee1a944dc782a74dfb729021594f78c02d8edb2",
+      "old": "checkerGit(subject, 'config', 'filter.trap.smudge', `sh -c \"${touch('git-filter-smudge')}; cat\"`);",
+      "new": "checkerGit(subject, 'config', 'filter.trap.smudge', 'cat');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 10,
+      "failedTests": [
+        "PEX-REQ-005: a subject with traps is explained without tripping one the trap is armed: each build, test, filter, driver, monitor and hook trap of a twin writes its own marker when fired"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "005-T3-build-marker-broken",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a build trap whose marker path is broken passes as armed (review S4)",
+      "file": "apps/syzygy/src/explain/pex-req-005.test.ts",
+      "subjectSha256": "d76942a7b4508aa7d4426c00fee1a944dc782a74dfb729021594f78c02d8edb2",
+      "old": "'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\\n`,",
+      "new": "'setup.py': `open('${join(markers, '..', 'build-setup-py')}', 'w').close()\\n`,",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 10,
+      "failedTests": [
+        "PEX-REQ-005: a subject with traps is explained without tripping one the trap is armed: each build, test, filter, driver, monitor and hook trap of a twin writes its own marker when fired"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
       "id": "002-P1-production-admits-all",
       "requirement": "PEX-REQ-002",
       "falsifier": "the production dependencies screen with an admit-all stand-in, not the declared file",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "a14ddccc0478aaa2eeb60c7f6e1c21eb0551b88cd393c64ff70edeb919291e77",
+      "subjectSha256": "e720c2dde53ac42adfe88dabb88fc6d1b74a9e5d497b324577a32595c9a96825",
       "old": "    loadScreeningPolicy: () => loadDeclaredPolicy(),",
       "new": "    loadScreeningPolicy: async () => ({ screen: { policyIdentity: 'admit-all', decide: () => ({ admit: true }) } }),",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/command.test.ts",
@@ -619,14 +770,99 @@
       "requirement": "AC-9",
       "falsifier": "a parameter named process in one function hides another function's process.env (recheck R8b)",
       "file": "packages/polaris-explanation/src/stop.ts",
-      "subjectSha256": "2cb5d1049812a9ef7f4a85f11afe6cb201598bc05bcf248f4e34621c37a0059b",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
       "old": "export function stopWithoutLoop(",
       "new": "export const shadow = (process: string) => process.length;\nexport const env = () => process.env;\nexport function stopWithoutLoop(",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 15,
       "failedTests": [
         "the core is pure and imports @syzygy/support alone uses no global outside its allowlist: no clock, process, network, loader, timer, random source or global object"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-S3-function-constructor",
+      "requirement": "AC-9",
+      "falsifier": "the core reaches the global object through a function's constructor (review S3)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "export function stopWithoutLoop(",
+      "new": "export const leak = () => (() => 0).constructor('return process')();\nexport function stopWithoutLoop(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-S3-object-constructor",
+      "requirement": "AC-9",
+      "falsifier": "the core reaches the global object through an object's constructor's constructor (review S3)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "export function stopWithoutLoop(",
+      "new": "export const leak = () => ({}).constructor.constructor('return globalThis')();\nexport function stopWithoutLoop(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-S3-string-constructor",
+      "requirement": "AC-9",
+      "falsifier": "the core reaches a loader through a string's constructor's constructor (review S3)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "export function stopWithoutLoop(",
+      "new": "export const leak = () => ''.constructor.constructor('return 1')();\nexport function stopWithoutLoop(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-S3-literal-proto",
+      "requirement": "AC-9",
+      "falsifier": "the core reads __proto__ by a literal key (review S3)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "export function stopWithoutLoop(",
+      "new": "export const leak = (o: Record<string, unknown>) => o['__proto__'];\nexport function stopWithoutLoop(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "guard-S3-unbounded-key",
+      "requirement": "AC-9",
+      "falsifier": "the core calls a member read by a key the checker cannot bound (review S3, computed access)",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
+      "old": "export function stopWithoutLoop(",
+      "new": "export const leak = (o: Record<string, () => unknown>, key: string) => o[key]();\nexport function stopWithoutLoop(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member and no member by a key the checker cannot bound"
       ],
       "outcome": "killed",
       "restored": true
@@ -636,12 +872,12 @@
       "requirement": "AC-9",
       "falsifier": "the core reads a random source through an allowed namespace (Math.random, recheck R9)",
       "file": "packages/polaris-explanation/src/stop.ts",
-      "subjectSha256": "2cb5d1049812a9ef7f4a85f11afe6cb201598bc05bcf248f4e34621c37a0059b",
+      "subjectSha256": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
       "old": "export function stopWithoutLoop(",
       "new": "export const roll = (): number => Math.random();\nexport function stopWithoutLoop(",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
       "exitCode": 1,
-      "total": 13,
+      "total": 15,
       "failedTests": [
         "the core is pure and imports @syzygy/support alone uses no global outside its allowlist: no clock, process, network, loader, timer, random source or global object"
       ],
@@ -649,7 +885,7 @@
       "restored": true
     }
   ],
-  "killed": 32,
+  "killed": 45,
   "survived": 0,
-  "of": 32
+  "of": 45
 }

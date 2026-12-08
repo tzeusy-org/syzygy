@@ -8,7 +8,7 @@
     "1.5"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444; design as amended by A-445)",
-  "commit": "a9e9bacc5cdba12a80f2426251956b27392c70bf",
+  "commit": "9ce8df0fddd0b0d6f3d38c9c5f7e4a295f4e8354",
   "subject": [
     "packages/polaris-explanation/src/classification.ts",
     "packages/polaris-explanation/src/screening.ts",
@@ -26,50 +26,52 @@
   ],
   "subjectSha256": {
     "packages/polaris-explanation/src/classification.ts": "09539eadd28dd6322851b466909a43a78b3a599910920416c512f0f800fbe7e9",
-    "packages/polaris-explanation/src/screening.ts": "65ac82da0cc45c052814cb36b6978216a80a0cd995acc92bca5185ec4182d7e9",
+    "packages/polaris-explanation/src/screening.ts": "0c7ff93341e304525897c799756a72b1d522afd6554155bf50603626ee1f7e89",
     "packages/polaris-explanation/src/egress.ts": "68f5aa9c1c583dc9a64005a7df5bf5106fea720496942eeb3d614618c21c323d",
     "packages/polaris-explanation/src/disclosure.ts": "336bfbe1f6fa6ac754f8c8da9439c2de74572b8cbde2cd3c22f4a4926a4cbf64",
     "packages/polaris-explanation/src/source-preparation.ts": "43005c9ee70e40c28af7e1dce6c3fca1f79e94c6cf02d06f9d3062667ac0e98a",
-    "packages/polaris-explanation/src/run-record.ts": "135c3273c0f77c90880add432a34dbbbc203e489d63415aa72bf69851f7999c7",
-    "packages/polaris-explanation/src/shell-pages.ts": "9dab226fad0d733bbceb5d94302e0ae2ff04f2acc57eb04927347fa56ac77fe1",
-    "packages/polaris-explanation/src/index.ts": "bb465f48b0b04a5a1e0b277d03ce6b057ccadea32c064ce97c2cd10108b1083e",
-    "apps/syzygy/src/explain/command.ts": "a14ddccc0478aaa2eeb60c7f6e1c21eb0551b88cd393c64ff70edeb919291e77",
-    "apps/syzygy/src/explain/egress.ts": "8e4c0e38f74201dd0c98574adadf242f8c4e8fe58e55179c6a442ec5c158da82",
-    "apps/syzygy/src/explain/screening-policy.ts": "2c8761da12cde14e148d285d34139e818df208d5abd67e03593af7fe562b308f",
+    "packages/polaris-explanation/src/run-record.ts": "972833c6ba3f4a53338ffc0b1ef862571b4bcc03419a8f17129ef47090182fb2",
+    "packages/polaris-explanation/src/shell-pages.ts": "89ad91222c3f56c55a678c31d29837c484ea92f0c3eefecfb308836a14108d85",
+    "packages/polaris-explanation/src/index.ts": "82670158272b9899c02891bab0bb93a1d995d3b52d7e1ca11efb260d9572e61a",
+    "apps/syzygy/src/explain/command.ts": "e720c2dde53ac42adfe88dabb88fc6d1b74a9e5d497b324577a32595c9a96825",
+    "apps/syzygy/src/explain/egress.ts": "c21ff84e68ef7f5658bae6e80e94db5c3d9174314a1d210dbd192781cbb8ba79",
+    "apps/syzygy/src/explain/screening-policy.ts": "f5c82e3cfaf10e73b9268f929a6d77887a8314435c54c248ca0a00c321b5c6d5",
     "apps/syzygy/package.json": "86fad7a7b1cbef4a9149400ba1611336b779136a2aa5de16402774e9fcd327ad",
     ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
   },
   "testFilesSha256": {
-    "apps/syzygy/src/explain/pex-req-002.test.ts": "6af21c844eb1079c129be10a959cb84e7e7698c1a1987f626b027ba3482a03c1",
-    "apps/syzygy/src/explain/pex-req-003.test.ts": "d07799cdb702fbe56177b8d2fbddb3801ffbf93615bdb32ccdfac8ec32d3b8ac",
-    "apps/syzygy/src/explain/pex-req-004.test.ts": "c91d9949c669b95c3f22721cfce5e2fb4aa6087eb806ca0afc043cea202d18d5",
-    "apps/syzygy/src/explain/pex-req-005.test.ts": "c573aaf1cd86d8130a11c0433c7d3cdab9ee01c38ab4ca1c1e8af88acf9ff233",
-    "apps/syzygy/src/explain/screening-policy.test.ts": "fa782bab531cd11a47ce4f69d9cbdee98bd9a0b2505136d27db3688205cef040",
+    "apps/syzygy/src/explain/pex-req-002.test.ts": "cd61b7e9d78262b561cf0fe8bed87cc5488a9823dc0d958e76d75c1d8a72ef1c",
+    "apps/syzygy/src/explain/pex-req-003.test.ts": "86991ba671d60053c3fde6d8b12939b0de2b0311fe698d1522ab9edd4ba83e7b",
+    "apps/syzygy/src/explain/pex-req-004.test.ts": "474baf46e50968e763b1c4123cec2f3f49b67dc801759e489796d2f60ec7ebcf",
+    "apps/syzygy/src/explain/pex-req-005.test.ts": "d76942a7b4508aa7d4426c00fee1a944dc782a74dfb729021594f78c02d8edb2",
+    "apps/syzygy/src/explain/screening-policy.test.ts": "e92db7a14c34d74f6b43340245eec22efea4524cbebaff82a8826657af02d242",
     "apps/syzygy/src/explain/sessions.testkit.ts": "01364cb4559da8d48309630f24a887e9b76da4015964b88a64c41b01b5c143b6",
-    "packages/polaris-explanation/src/screening.test.ts": "e9e8a32a1dc69db8c5a28b0b8c68427157ed298372af59c9e5621c67ac3aac06",
-    "packages/polaris-explanation/src/placement-guard.test.ts": "adb125b48d47f929cbc21fab0b7c11b2f640e266c818dd446d5882afe1dd1286",
+    "packages/polaris-explanation/src/screening.test.ts": "a8bbfa448ba97fff47dfab6c0c82419a9e349e451db144298739023327f0d52d",
+    "packages/polaris-explanation/src/placement-guard.test.ts": "4f12114fc24143de76fb33217c0f939cd9085291596a7ac782d75fda36052d52",
     "apps/syzygy/src/explain/command.test.ts": "95fea2a46a6b260f80762e07d2238eb9cebab9c93a66e961be3ff1d84b885285",
     "apps/syzygy/src/explain/command-run.test.ts": "f87bdfdbaa31d503a0598ce301a9b9e56b6316b3a13b63f6525bf0a24d85fa2f"
   },
   "mutationRecord": {
     "path": "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json",
-    "commit": "a9e9bacc5cdba12a80f2426251956b27392c70bf",
-    "killed": 32,
+    "commit": "9ce8df0fddd0b0d6f3d38c9c5f7e4a295f4e8354",
+    "killed": 45,
     "survived": 0,
-    "of": 32,
+    "of": 45,
     "unmutatedRunsGreen": true,
     "unmutatedRunsIdentical": true
   },
   "requirements": {
     "PEX-REQ-002": {
-      "scope": "whole requirement for source; generated text screened where the run keeps it (candidates/), the site publishing none yet",
+      "scope": "whole requirement for source; generated text screened item by item where the run keeps it (candidates/), each item withheld whole on any match (span redaction is not used), the site publishing none yet",
       "conformanceFile": "apps/syzygy/src/explain/pex-req-002.test.ts",
       "fixtureRuns": [
         "a subject holding two planted matches",
         "a stand-in author (title, prose, file name) and a stand-in coach holding planted matches",
         "a subject carrying a permissive policy file of its own beside planted matches",
         "the policy removed",
-        "a declared policy file with no detector"
+        "a declared policy file with no detector",
+        "a session that writes beside out/, and one whose intake then fails",
+        "the review's two overlapping-match probes, against the declared policy, on the text and the path route (screening-policy.test.ts)"
       ],
       "scenarios": [
         "A match in generated text is redacted where it stood",
@@ -92,13 +94,38 @@
           "outcome": "killed"
         },
         {
-          "falsifier": "a redaction with no marker in its place",
-          "mutant": "002-F4-redaction-without-marker",
+          "falsifier": "a withheld item with no marker where it stood",
+          "mutant": "002-F4-withheld-without-marker",
           "outcome": "killed"
         },
         {
-          "falsifier": "a redaction not named by its digest",
-          "mutant": "002-F5-redaction-not-by-digest",
+          "falsifier": "a withheld item not named by its digest",
+          "mutant": "002-F5-withheld-not-by-digest",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "an overlapping match's remainder left in generated text (review B1)",
+          "mutant": "002-B1-generated-remainder-kept",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "an overlapping match's remainder left in a recorded path (review B1)",
+          "mutant": "002-B1-path-remainder-kept",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "a digest of a matched part or a name alone recorded (review S1)",
+          "mutant": "002-S1-name-digest-recorded",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "what a session wrote beside out/ left in the output directory (review S2)",
+          "mutant": "002-S2a-work-left",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "the working directory left when intake fails part way (review S2)",
+          "mutant": "002-S2b-work-left-on-failure",
           "outcome": "killed"
         },
         {
@@ -123,7 +150,7 @@
         }
       ],
       "notExercised": [
-        "a redaction marker in a page of the site: this version publishes no candidate page (publication is task 1.6, syzygy-x0j4.4.3); the marker is observed in the kept candidate",
+        "a withheld marker in a page of the site: this version publishes no candidate page (publication is task 1.6, syzygy-x0j4.4.3); the marker is observed in the kept candidate",
         "figures and images made from screened content (no figure step exists yet)"
       ]
     },
@@ -252,6 +279,21 @@
           "falsifier": "a file created in the scratch area outside the output directory",
           "mutant": "005-J3-file-outside-output",
           "outcome": "killed"
+        },
+        {
+          "falsifier": "a hook trap whose marker path is broken passes as armed (review S4)",
+          "mutant": "005-T1-hook-marker-broken",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "a smudge filter trap that never fires passes as armed (review S4)",
+          "mutant": "005-T2-filter-marker-broken",
+          "outcome": "killed"
+        },
+        {
+          "falsifier": "a build trap whose marker path is broken passes as armed (review S4)",
+          "mutant": "005-T3-build-marker-broken",
+          "outcome": "killed"
         }
       ],
       "notExercised": [
@@ -268,7 +310,7 @@
     "AC-6": "offline; the mutation runner ran the unmutated selection twice with identical results",
     "AC-7": "AC7-S-screening-bypassed and AC7-E-egress-bypassed",
     "AC-8": "planted values are synthetic credential-shaped strings built from the stem PEXSYNTHETICnotasecret, marked so in sessions.testkit.ts; the sweep finds none in any output",
-    "AC-9": "placement guard passes (13 tests); the command names @syzygy/three-surface-poc-core only by its screening entry, from screening-policy.ts (A-445). The core's globals are resolved by the TypeScript checker scope by scope and checked member by member against an allowlist trimmed to what the core uses (recheck findings R8b and R9 of PR #1202, mutants guard-R8b-shadowed-process and guard-R9-core-random-source)",
+    "AC-9": "placement guard passes (15 tests); the command names @syzygy/three-surface-poc-core only by its screening entry, from screening-policy.ts (A-445). The core's globals are resolved by the TypeScript checker scope by scope and checked member by member against an allowlist trimmed to what the core uses (recheck findings R8b and R9 of PR #1202); reflective members and unbounded callable reads are refused (review S3, five guard-S3 mutants)",
     "AC-10": "npm run check, npm run check:all and the read census on the unit and integration tiers: see gates",
     "AC-11": "this record"
   },
@@ -276,30 +318,34 @@
     "Detection quality: the declared detectors are applied unchanged; whether they catch every secret shape is the policy's question, not this package's.",
     "The active-content rule of the policy (activeContent, renderRule) is not applied at source admission: it governs rendering, which the publication allow-list (PEX-REQ-010, task 1.6, syzygy-x0j4.4.3) owns. Source reaches a session only as files in its working directory, never rendered by the run. Recorded in A-447.",
     "ownerPlacements of publicSourceScope.contentClassification are not applied: they name a repository identity and commits, and a run carries no repository identity. Leaving them out places fewer paths, so fewer files are admitted (a path no rule places is withheld as unclassifiable-excluded). Recorded in A-447.",
-    "The placement guard checks names, not values: a computed member access on a local object (x['constr' + 'uctor']) is not detected, and property names on locals are not checked. Globals, meta-properties, imports and dynamic imports are.",
-    "Overlapping detector matches: a redaction places each detector's non-overlapping matches; any match left after redaction withholds the whole text (unit row), so an overlap withholds more, never less.",
-    "A crash between an attempt writing its out/ and the intake leaves that raw output in the work directory; intake removes it after screening.",
+    "The placement guard refuses reflective members (constructor, prototype, __proto__, the accessor table) by dot, literal key and object literal; a member read by a key the checker cannot bound whose result is callable, any or unknown; and a cast to a callable type (review S3). Not detected: a key cast to a bounded type (k as 'a') whose run-time value is a reflective name, where the member's declared type is itself callable. The core has no such cast today.",
+    "Overlapping detector matches cannot leave a remainder: no span is redacted, and any match of any detector at any offset withholds the whole item (review B1; both probes tested on the text and the path route).",
+    "A withheld item is recorded by the whole item's sha256 (S1). Where the item is little more than the secret (a file whose body is one short token) that digest is guessable by brute force. Kept on purpose: the policy's secretRedaction.withheldLines accepts the whole body's digest as residual, PEX-REQ-002 names a redaction by digest, and a salted digest could not be re-checked by a reader of the record. No digest of a matched part, or of a name alone, is recorded anywhere (tested).",
+    "Intake removes the attempt's whole working directory in a finally, on success and on a throw (tested); a process crash between a session's writes and the intake leaves it until the operator removes the output directory.",
+    "The record write syncs the file and its directory (writeWhole); durability across a crash is not tested.",
+    "The declaration is read before the withdrawal instant; with the stand-in clock the order is not observable in a test.",
+    "The trap twin fires each of its 24 traps once with the checker's own make, sh, npm run, python3 -I and git, on the checker's own fixture; it executes no observed code.",
     "The tool's own state outside the output directory (design.md, \"The sessions\"): no real session runs in this package."
   ],
   "decisions": [
     "No detector is recovered from polaris-v1-final. The command compiles all eight detectors of the declared policy file (four base, four of publicSourceScope.scopeDetectors) through compileDetectors of @syzygy/three-surface-poc-core/screening (A-445), and its denied paths through deniedPathReason of the same entry.",
     "U-8 settled: POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json is both the screening and the classification policy; its identity in every record is the SHA-256 of its bytes. The file is found beside the command, never in the subject.",
     "Classification uses publicSourceScope.contentClassification: governance-text, code-content and project-documentation by path; a path no rule or two rules place is unclassifiable-excluded. ownerPlacements are not applied: they name a repository identity and commits, and a run carries no repository identity, so applying none admits less.",
-    "Generated text is redacted span by span, with the marker \"[withheld: this content matched the secret-detection policy]\"; a whole-artifact detector, a key-block line or fragment (publicSourceScope.secretRedaction), an unplaceable match or any match left after redaction withholds the whole text. A file name that matches withholds the file.",
-    "The working directory holds source/ (the admitted set), screened built files with their class (a recipe is derived-composites) and an empty out/. A send names every class the directory holds, and the provider must be declared for each.",
+    "Generated text is screened item by item (a file's body, a file name) and withheld whole on any detector match, the marker \"[withheld: this content matched the secret-detection policy]\" kept where a body stood, a file whose name matches not kept; each is recorded by attempt, location, item and the whole item's digest. Span redaction is not used: the declared policy grants redacted-span only to a public repository's documentation bodies, screens agent-written text \"as before\" (secretRedaction.appliesTo) and lists redacted-span as never emitted (review B2, the lead's fix (a)).",
+    "The working directory holds source/ (the admitted set), screened built files (each sent as derived-composites, the run's own class, never a caller's) and an empty out/. Its path reaches only a start that send calls; intake reads out/ alone and then removes the whole directory. A send names every class the directory holds, and the provider must be declared for each.",
     "A withdrawn provider stays withdrawn for the run even if declared again; an unreadable declaration at a send withdraws every provider.",
     "The raw-read configuration is a field of the stand-in directory (configuration.json, {\"authorReadsUnscreenedClone\": true|false}); a malformed one refuses the start. No other input sets it.",
     "The site gains disclosure.html, naming the statement, every declared provider and the policy identity; every shell page carries the statement in a <meta name=\"polaris-explanation-disclosure\"> element and links to it; the manifest carries it too."
   ],
-  "adoption": "A-447 (.syzygy/governance/decisions/AGENT-ADOPTIONS.md): the declared policy file's base detectors, publicSourceScope (scope detectors, secretRedaction, contentClassification) and sourceAdmission denied paths are in force for polaris-explanation, settling U-8; detection is only added, SEC-5 not weakened, fail-closed kept; not reviewed beyond the package review.",
+  "adoption": "A-447 (.syzygy/governance/decisions/AGENT-ADOPTIONS.md): the declared policy file's base detectors and scope detectors, publicSourceScope.contentClassification, the sourceAdmission denied paths and whole-artifact withholding are in force for polaris-explanation, settling U-8; span redaction (secretRedaction, redacted-span) is not used; SEC-5 not weakened, fail-closed kept; wording corrected before merge after the PR #1204 review; not reviewed beyond the package review.",
   "recoveredFromPolarisV1Final": "nothing",
   "gates": {
-    "commit": "a9e9bacc5 (the mutation record's commit, after the rebase onto origin/main d87de56df; the evidence files added after it change no source)",
-    "npm run check": "exit 0; typecheck clean; unit tier 2,725 passed",
-    "npm run check:all": "exit 0; unit 2,725 passed; integration 970 passed; e2e 5 skipped, and 70 passed with 60 skipped; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
-    "read census, unit tier": "npm test under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs --require-canaries: files=133 paths=367 pairs=1332 misses=0",
-    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=63 paths=7487 pairs=8340 misses=0. The e2e tier's census was not run locally",
-    "mutants": "32 killed, 0 survived, of 32; unmutated selection green and identical twice",
+    "commit": "9ce8df0fd (the mutation record's commit, after the rebase onto origin/main 9f45cc3e3 and the review corrections; the evidence files added after it change no source)",
+    "npm run check": "exit 0; typecheck clean; unit tier 2,809 passed",
+    "npm run check:all": "exit 0; unit 2,809 passed; integration 985 passed; e2e 5 skipped, and 79 passed with 68 skipped; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
+    "read census, unit tier": "npm test under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs --require-canaries: files=134 paths=376 pairs=1363 misses=0",
+    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=65 paths=7507 pairs=8383 misses=0. The e2e tier's census was not run locally",
+    "mutants": "45 killed, 0 survived, of 45; unmutated selection green and identical twice",
     "check_governance": "22 OK, 17 WARN, 0 FAIL (warnings pre-existing)"
   }
 }
