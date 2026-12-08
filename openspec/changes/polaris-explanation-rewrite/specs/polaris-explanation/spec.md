@@ -1713,15 +1713,14 @@ Each is deliberately outside this capability (CC-SPEC-5).
 
 ## Questions, and whose each is
 
-Recorded under CC-SPEC-6. Q-1 is the one open question, and it is the
-owner's; no requirement settles it, and it does not arise for a builder
-of this version, which gives no session the unscreened clone
-(PEX-REQ-003). Q-2 and Q-3 are agents' readings and are settled in this
+Recorded under CC-SPEC-6. Q-1 is the owner's and the owner has answered
+it; no requirement settles it, and this version, which gives no session
+the unscreened clone (PEX-REQ-003), does not use the answer. Q-2 and Q-3 are agents' readings and are settled in this
 version. A reviewer or the owner may reclassify any of them.
 
 | # | Question | Whose | Why no requirement settles it |
 |---|---|---|---|
-| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class) | PEX-REQ-004 binds the disclosure wherever such a read occurs and grants no read. PEX-REQ-003 gives no other session access to the clone and says who decides. Every requirement is met by a run in which no session reads the unscreened clone, and this version specifies no other kind for a session started on a provider, whether the subject is public or not |
+| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | PEX-REQ-004 binds the disclosure wherever such a read occurs and grants no read. PEX-REQ-003 gives no other session access to the clone and says who decides. Every requirement is met by a run in which no session reads the unscreened clone, and this version specifies no other kind for a session started on a provider, whether the subject is public or not |
 | Q-2 | Where a kept explanation lives | Agents. Settled: in the operator's output directory, outside every repository | PEX-REQ-005 and NG-13 settle it. Nothing here writes into a repository the owner does not own |
 | Q-3 | Whether an explanation is a narrative artifact of the intent surface that contract RFC 0007 governs | Agents. Settled: it is not | NG-14 says so and names what would change it |
 | Q-4 | Any change to what leaves the machine, or to the D11 exception | The owner (classes 2 and 4) | NG-9. It is a standing owner class, not a question a builder waits on: every requirement is built against egress and the exception as they stand |
