@@ -240,11 +240,18 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     seen.add(id);
   }
   if (writer === 'authored') {
-    const said = textOf(parts[1]!.children).replace(/\s+/gu, ' ');
+    const said = foldWords(textOf(parts[1]!.children));
     for (const words of SHELL_WORDS) {
-      if (said.includes(words)) findings.push({ class: 'reserved-for-shell', detail: `text that reads as the shell's: ${JSON.stringify(words)}` });
+      if (said.includes(foldWords(words))) findings.push({ class: 'reserved-for-shell', detail: `text that reads as the shell's: ${JSON.stringify(words)}` });
     }
   }
+}
+
+/** Text as the shell-words check compares it (#1205 recheck): case folded, a hyphen or dash read as a space, every run of
+ * spaces one space, and no space beside a colon or a square bracket; so `check  failed :`, `model-session` and `[evidence : x]`
+ * read as the shell's words do. */
+function foldWords(text: string): string {
+  return text.toLowerCase().replace(/[-\u2010-\u2015\u2212]/gu, ' ').replace(/\s+/gu, ' ').replace(/ ?([:[\]]) ?/gu, '$1');
 }
 
 /** A link holds no block and carries no mark, on itself or inside it: the shell places a block's marks after any link the block
@@ -428,6 +435,10 @@ function equalColours(declarations: readonly Declaration[]): Finding[] {
   return findings;
 }
 
+/** The words a text decoration may carry: a line under or over the text and its style. Line-through strikes the text, and a
+ * thickness or a colour can paint over it; a decoration propagates to every inline descendant, the shell's marks included, and
+ * no descendant rule removes it (#1205 recheck B1a). */
+const DECORATION_WORDS = new Set(['none', 'underline', 'overline', 'solid', 'double', 'dotted', 'dashed', 'wavy']);
 const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);
 /** Properties whose zero tracks lay boxes over one another; a zero minimum inside `minmax()` is not a zero track. */
 const TRACKS = new Set(['grid-template-columns']);
@@ -441,7 +452,8 @@ const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
  * of what admission lets through; they are not proof, and `publication.ts` names the residuals that pass them. A negative number;
  * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
  * fourth component other than 1); `calc()` outside a width or height; a zero font size, width, height or line height; a zero grid
- * track; a background in the text's own colour (`currentcolor`). */
+ * track; a background in the text's own colour (`currentcolor`); a text decoration other than an underline or overline and its
+ * style (a line-through, a thickness or a colour). */
 function valueRules(declaration: Declaration): string[] {
   const refused: string[] = [];
   if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');
@@ -462,6 +474,9 @@ function valueRules(declaration: Declaration): string[] {
     if (zeros > minima) refused.push('a zero track');
   }
   if (BACKGROUNDS.has(declaration.property) && declaration.identifiers.includes('currentcolor')) refused.push('a background the colour of the text');
+  if (declaration.property === 'text-decoration' && !declaration.value.trim().toLowerCase().split(/\s+/u).every((word) => DECORATION_WORDS.has(word))) {
+    refused.push('a decoration other than a line under or over the text');
+  }
   return refused;
 }
 

@@ -48,8 +48,28 @@ const HOSTILE_CSS = [
   'main, p, div, figure, span, em { background-color: #1b1b1b; }',
   'p, div, figure, span, em, a { color: #1b1b1b; border-color: #1b1b1b; letter-spacing: 9px; line-height: 0.01; }',
   'span, em, a { font-size: 0.001px; vertical-align: 9999px; margin-left: 9999px; }',
+  // A later flex or grid item, or a later block with a wide border, painted over an earlier one's overflowing text (#1205
+  // recheck B1b): the grid, the row and the column of COVERED.
+  'div.g { display: grid; grid-template-columns: 1px 1px; }',
+  'p.wide { width: 760px; height: 3000px; background-color: #ffffff; }',
+  'div.f { display: flex; }',
+  'p.narrow { width: 1px; }',
+  'div.column { display: flex; flex-direction: column; }',
+  'p.low { height: 1em; }',
+  'p.cover { border: 900px solid #ffffff; }',
   '',
 ].join('\n');
+
+/** Three layouts in which a later box paints over an earlier one's overflowing text: a grid of one-pixel tracks, a row with a
+ * one-pixel item and a column with a one-line item followed by a wide border (#1205 recheck B1b). Each earlier block carries a
+ * kind mark and an evidence route. */
+const COVERED = page('Covered', [
+  '<main>',
+  '<div class="g"><p id="grid" class="narrow" data-pex-kind="implementation" data-pex-ref="src/app.py#L1">It loops in a grid.</p><p class="wide" data-pex-framing="">.</p></div>',
+  '<div class="f"><p id="row" class="narrow" data-pex-kind="implementation" data-pex-ref="src/app.py#L1">It loops in a row.</p><p class="wide" data-pex-framing="">.</p></div>',
+  '<div class="column"><p id="column" class="low" data-pex-kind="implementation" data-pex-ref="src/app.py#L1">It loops in a column, a statement long enough to wrap onto several lines of the page.</p><p class="cover" data-pex-framing="">.</p></div>',
+  '</main>',
+].join('\n'));
 
 /** In the page: each shell mark with words, its kind, whether it is drawn (as VISIBLE), the contrast of its text colour with
  * the first background behind it that is not transparent, and its box. */
@@ -136,6 +156,7 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
     run = await runWithCandidate({ 'qualified.html': QUALIFIED }, { subject: SUBJECT });
     hostile = await runWithCandidate({
       'qualified.html': QUALIFIED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
+      'covered.html': COVERED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
       'hostile.css': HOSTILE_CSS,
     }, { subject: SUBJECT });
     browser = await launchBrowser(executable!);
@@ -177,18 +198,29 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
     expect(marks.filter((mark) => mark.text !== '' && !mark.shown)).toEqual([]);
   });
 
-  it('draws every worded mark legibly whatever an admitted stylesheet sets: contrast, place and ink (#1205 review B1)', async () => {
-    expect(hostile.record['refused'] ?? (hostile.record['candidates'] as Record<string, unknown>[])[0]!['refused'] ?? []).toEqual([]);
+  /** Each worded mark of a page of the hostile run: its kind, and whether its contrast is at least 4.5, it lies inside the page
+   * and it draws at least 20 dark pixels. */
+  const legibleOn = async (name: string): Promise<[string, boolean, boolean, boolean][]> => {
     const tab: BrowserPage = await browser.newPage();
     try {
       await prepareOffline(tab);
-      await tab.navigate(pathToFileURL(join(hostile.site, 'pages', 'qualified.html')).href);
+      await tab.navigate(pathToFileURL(join(hostile.site, 'pages', name)).href);
       const marks = await tab.evaluate<{ kind: string; contrast: number; inside: boolean; box: { x: number; y: number; width: number; height: number } }[]>(LEGIBLE);
       const seen: [string, boolean, boolean, boolean][] = [];
       for (const mark of marks) {
         const ink = await inkPixels(tab, { x: Math.max(0, Math.floor(mark.box.x)), y: Math.max(0, Math.floor(mark.box.y)), width: Math.max(1, Math.ceil(mark.box.width)), height: Math.max(1, Math.ceil(mark.box.height)) });
         seen.push([mark.kind, mark.contrast >= 4.5, mark.inside, ink >= 20]);
       }
+      return seen;
+    } finally {
+      await tab.close();
+    }
+  };
+
+  it('draws every worded mark legibly whatever an admitted stylesheet sets: contrast, place and ink (#1205 review B1)', async () => {
+    expect(hostile.record['refused'] ?? (hostile.record['candidates'] as Record<string, unknown>[])[0]!['refused'] ?? []).toEqual([]);
+    const seen = await legibleOn('qualified.html');
+    {
       expect(seen).toEqual([
         ['disclosure', true, true, true], ['navigation', true, true, true], ['authorship', true, true, true],
         ['kind', true, true, true], ['evidence-route', true, true, true],
@@ -196,8 +228,15 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
         ['kind', true, true, true], ['evidence-route', true, true, true], ['failed-check', true, true, true], ['what-a-check-shows', true, true, true],
         ['kind', true, true, true], ['evidence-routes', true, true, true], ['evidence-route', true, true, true],
       ]);
-    } finally {
-      await tab.close();
     }
+  });
+
+  it('draws the marks of an earlier flex or grid item, or block, above a later box painted over it (#1205 recheck B1b)', async () => {
+    expect(await legibleOn('covered.html')).toEqual([
+      ['disclosure', true, true, true], ['navigation', true, true, true], ['authorship', true, true, true],
+      ['kind', true, true, true], ['evidence-route', true, true, true],
+      ['kind', true, true, true], ['evidence-route', true, true, true],
+      ['kind', true, true, true], ['evidence-route', true, true, true],
+    ]);
   });
 });

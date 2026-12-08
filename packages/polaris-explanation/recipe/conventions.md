@@ -25,6 +25,11 @@ that checks it (1.16).
   from outside the site.
 - The `id` prefix `pex-` and the attribute `data-pex-shell` are the
   shell's.
+- So are the shell's words: the openings of its marks (`Check failed:`,
+  `What a check shows:`, `[evidence:`, …) and its kind labels. A page whose
+  text holds one is refused, however it is cased, spaced or hyphenated.
+- A stylesheet may underline or overline text, in a style, and nothing
+  more: no line-through, and no thickness or colour on a decoration.
 
 ## Figures
 

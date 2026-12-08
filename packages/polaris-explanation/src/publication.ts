@@ -25,7 +25,11 @@
 //   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
 //   text outside its drawing; a neighbour's background painted over the white inner band of the focus ring where it meets the
 //   ring's outline colour; an authored block moved off the page (a large margin), which takes the shell's marks inside it along
-//   with the statement they are about. The shell's own marks are pinned against every other listed property (`SHELL_CSS`). The
+//   with the statement they are about; a later authored box painted over an earlier one's overflowing text (a flex or grid
+//   item, or a tall block with a background or a wide border), which covers that text but not the shell's marks inside it,
+//   since the marks paint above every authored box (#1205 recheck B1b); and a text colour near, not equal, to its background
+//   (`#fffffe` on `#ffffff`). The shell's own marks are pinned against every other listed property (`SHELL_CSS`), and an
+//   authored text decoration may only underline or overline (#1205 recheck B1a). The
 //   conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
 //   ring's pixels on the outline's own colour; no browser row checks the other residuals.
 //
@@ -150,12 +154,17 @@ const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
 export const SHELL_CSS = [
   'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
   'a { color: #0b4f9c; }',
-  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }',
+  // A focused link paints above the marks, which paint above any later box (#1205 recheck B1b), so no mark covers its ring.
+  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; position: relative; z-index: 2; }',
   `[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; `
     + 'line-height: 1.5 !important; letter-spacing: normal !important; text-transform: none !important; vertical-align: baseline !important; '
     + 'width: auto !important; min-width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; '
     + 'padding: 0 !important; border: none !important; }',
   `a[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] a { color: #0b4f9c !important; }`,
+  // A flex or grid item paints whole and in order, so a later item would paint over an earlier one's overflowing marks; a mark
+  // paints above them (#1205 recheck B1b). An authored position, z-index, opacity, transform or filter is refused, so nothing
+  // authored competes.
+  `[${SHELL_ATTRIBUTE}] { position: relative !important; z-index: 1 !important; }`,
   `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }`,
   '',
 ].join('\n');

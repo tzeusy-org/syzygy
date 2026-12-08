@@ -66,7 +66,7 @@
       "attributes": ["data-pex-shell", "data-pex-check", "data-pex", "data-pex-unknown", "data-pex-class", "data-pex-disclosure", "data-pex-provider"]
     },
     "css": {
-      "properties": { "outline": "*", "outline-offset": "*", "box-shadow": "*" },
+      "properties": { "outline": "*", "outline-offset": "*", "box-shadow": "*", "position": "*", "z-index": "*" },
       "pseudoClasses": ["focus-visible"]
     }
   }

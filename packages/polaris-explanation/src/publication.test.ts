@@ -284,11 +284,38 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
     expect(details(page('<main><p data-pex-framing="">A check failed once; it is Unknown why.</p></main>'))).toEqual([]);
   });
 
+  it('reads the shell\'s words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)', () => {
+    const reads = (text: string): string[] => details(page(`<main><p data-pex-framing="">${text}</p></main>`));
+    expect(reads('Check\nfailed: nothing.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(reads('check  failed : nothing.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(reads('This account was composed by a model-session.')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "This account was composed by a model session"']);
+    expect(reads('See [evidence : a.py, line 1].')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[evidence:"']);
+    expect(reads('[UNKNOWN] owner')).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[Unknown]"']);
+    expect(reads('The evidence: a.py, line 1.')).toEqual([]);
+  });
+
   it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
     expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
     expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
     expect(sheetDetails('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual([]);
     expect(sheetDetails('p { color: #1b1b1b; background-color: #ffffff; }')).toEqual([]);
+  });
+
+  it('admits a text decoration only as a line under or over the text, with its style (#1205 recheck B1a)', () => {
+    const decoration = 'unlisted-construct: a decoration other than a line under or over the text in text-decoration';
+    expect(sheetDetails('body { text-decoration: line-through #ffffff 60px; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: line-through; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline #1b1b1b; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline 9px; }')).toEqual([decoration]);
+    expect(sheetDetails('body { text-decoration: underline overline wavy; }')).toEqual([]);
+    expect(sheetDetails('a { text-decoration: none; }')).toEqual([]);
+  });
+
+  it('refuses an authored position or z-index, which the shell keeps to raise its marks (#1205 recheck B1b)', () => {
+    expect(sheetDetails('p { position: relative; z-index: 9; }')).toEqual([
+      'reserved-for-shell: the shell\'s property position',
+      'reserved-for-shell: the shell\'s property z-index',
+    ]);
   });
 
   it('refuses a skew of a right angle in either direction (E12)', () => {
@@ -314,7 +341,7 @@ describe('stylesheets are judged by the same list', () => {
     ['a local url()', 'p { background-color: url(x.png); }', ['unlisted-construct']],
     ['an expression()', 'p { width: expression(1); }', ['script']],
     ['an at-rule', '@media print { p { color: red; } }', ['unlisted-construct']],
-    ['an unlisted property', 'p { position: absolute; }', ['unlisted-construct']],
+    ['an unlisted property', 'p { float: left; }', ['unlisted-construct']],
     ['a value outside its list', 'p { display: none; }', ['unlisted-construct']],
     ['a pseudo-element', 'p::before { color: red; }', ['unlisted-construct']],
     ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
