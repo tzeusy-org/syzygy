@@ -1,4 +1,4 @@
-# Polaris explanation — design profile, version 1
+# Polaris explanation — design profile, version 2
 
 **Working guidance, never authority.** This page tells an author session
 what a good explanation looks like and tells a coach what each score
@@ -10,10 +10,14 @@ names this page by version in its reader notes, and a run's recipe carries
 that version in its identity (PEX-REQ-052). A change to an anchor is a new
 version.
 
-`[Inferred]` Version 1 is uncalibrated. It was written on 2026-12-08 from
-the owner's design bar and has been tried on no candidate (the
-specification's U-4). Milestone 2 in `tasks.md` tries it on candidates
-with known defects.
+`[Inferred]` Version 1 was written on 2026-12-08 from the owner's design
+bar and tried the same day on the M2-B calibration set (syzygy-x0j4.5.2,
+`docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`). Its
+anchors did not separate three planted defects from the adequate case:
+a missing figure, a figure contradicting its own text, and a journey
+step with no way on (the specification's U-4). Version 2, below, changes
+the anchors that failed; "What changed from version 1" at the end says
+how. It is tried on the same cases, unchanged, in that bead's part 3.
 
 ## Where it comes from
 
@@ -69,9 +73,13 @@ for, is scored on these same anchors as a declared purpose. An opening
 that asserts a purpose the source does not declare is never the better
 one.
 
-**Evidence a coach needs:** the opening page as rendered at one desktop
-and one narrow viewport, first screen included; the opening's evidence
-references; the fixed reader task that asks what the subject is for.
+**Evidence a coach needs:** the opening page's text and markup, read in
+reading order, with the first blocks in that order standing for the first
+screen; the opening's evidence references; the fixed reader task that
+asks what the subject is for. A layout capture of the opening, where one
+was handed over, shows the first screen itself: read it, and say in the
+`why` whether the first screen was read from a capture or from reading
+order.
 
 ### 2. Explanation and useful depth
 
@@ -100,7 +108,9 @@ skip what they do not need?
 | 4 | Each page opens with its point; headings read as an outline of the argument; a qualification sits with its statement; tables hold tabular facts and prose holds reasoning. Density fits a reader who is studying, neither thinned out nor crammed |
 
 **Evidence a coach needs:** the heading outline of every inspected page;
-two inspected pages read in full; the rendered pages at one viewport.
+two inspected pages read in full, text and markup. A layout capture, where
+one was handed over, adds what sits beside what; without one, density is
+judged from the text and its blocks, and the `why` says so.
 
 ### 4. Navigation and evidence access
 
@@ -113,6 +123,11 @@ without hunting?
 | 2 | Next and previous steps work and references resolve, but following one costs effort: the reference is far from the claim, the cited lines are not visible at the target, or returning loses the reader's place |
 | 4 | Every page shows where it sits and what follows. A reference sits at its claim, opens on the cited lines at the pinned commit, and the way back is one step. Internal, evidence and external links are told apart at a glance, the same way on every page |
 
+**Cap.** When a stop on the primary reading route, other than its last,
+offers no link on to the next stop, the score is at most 2, whatever else
+holds: a reader there has to go back to the navigation to go on. Name the
+stop in the `why`.
+
 **Evidence a coach needs:** one reference followed from each inspected
 page and back; the site's navigation on two pages; the link check's
 recorded results (PEX-REQ-021).
@@ -124,17 +139,24 @@ the drawing explain?
 
 | Score | Anchor |
 |---|---|
-| 0 | A required relationship has no figure, or the figures decorate: boxes with no meaning on their edges, or a drawing that contradicts its own text |
-| 2 | Figures exist for the main relationships and their edges carry references, but they are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
+| 0 | No required relationship is drawn; or a figure says something its own page's text or its cited lines contradict (an edge, a label or an item of its text equivalent); or the figures decorate: boxes with no meaning on their edges |
+| 2 | The main relationship is drawn and its edges carry references, but another required relationship is left to prose, or the figures are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
 | 4 | Each required relationship has one figure that shows it at a glance. Every edge and label means one thing everywhere, the caption says what to take away, the text equivalent tells the same story, and nothing is drawn that the admitted source does not support |
 
 **Evidence a coach needs:** a capture of at least one figure at a
 readable size; every figure's markup, caption and text equivalent; the
 required-relationship list. The score rests on the figures captured, and
 the assessment names them; the others are read for coverage and for
-their text only. With no capture at all, the dimension is *unobserved*,
-never scored from the markup alone. A figure is in the inspected scope
-by its markup and text equivalent, with or without a capture.
+their text only. A figure is in the inspected scope by its markup and
+text equivalent, with or without a capture.
+
+With no capture at all, two cases of the 0 anchor can still be seen, and
+only those: no required relationship is drawn, or a figure's markup or
+text equivalent says something its own page's text or its cited lines
+contradict. Then the score is 0, and the `why` names the relationship
+that is not drawn or quotes both sides of the contradiction. Any other
+score needs a capture; without one the dimension is *unobserved*, never
+scored above 0 from the markup alone.
 
 ### 6. Accessible use
 
@@ -161,3 +183,35 @@ measured values or a capture; otherwise say what was not observed.
 - It sets no visual style. An author may choose type, colour and layout
   freely inside the anchors, and consistency within one site is what
   dimensions 4 and 5 ask for.
+
+## What changed from version 1
+
+Each change answers a planted defect that version 1's anchors scored the
+same as the adequate case, in both runs, while the coach named it
+(the calibration record's `profileCriteria`).
+
+- **Visual explanation, without a capture.** Version 1 left the dimension
+  *unobserved* whenever no capture was handed over, so a site with no
+  figure (D1), a figure that contradicts its own text (D2) and a sound
+  figure (A1) all scored null. Version 2 scores the first two 0 from the
+  markup and text equivalent, and still needs a capture for any score
+  above 0.
+- **Visual explanation, the 0 anchor.** Version 1's 0 read "a required
+  relationship has no figure": every assessment of the adequate cases
+  listed at least one required relationship as missing, so with the rule
+  above that anchor would have scored them 0 as well. Version 2 puts a
+  site that draws none at 0, and one that draws the main relationship
+  but leaves another to prose at 2.
+- **Navigation, the cap.** Version 1's 2 anchor ("Next and previous steps
+  work") did not say what a missing way on costs, and a journey step with
+  no link on to the next (D5) sat beside a 3. Version 2 caps it at 2.
+- **Orientation and information structure, their evidence.** Version 1
+  asked for rendered pages; the coach instructions say a page is inspected
+  when its text and markup are read. One coach followed the profile and
+  left both *unobserved*, another followed the instructions and scored
+  them. Version 2 asks for text and markup, read in reading order, and
+  reads a capture where one is handed over.
+
+Nothing else changed: the other anchors, the evidence for explanation,
+navigation and accessible use, and how a coach uses this page are as in
+version 1.

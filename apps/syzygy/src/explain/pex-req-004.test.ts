@@ -49,7 +49,8 @@ function fixture(configuration: string | undefined, authored?: Readonly<Record<s
 /** The statement a page carries in its machine-readable form, and whether its route resolves, from the page's own place under
  * `site/`, to the disclosure page. */
 function pageDisclosure(html: string, page: string): { readonly meta: string | undefined; readonly routes: boolean } {
-  const route = /<nav data-pex-shell="disclosure" data-pex-disclosure="([^"]*)"><a href="([^"]*)">/u.exec(html);
+  // On the disclosure page the route's link is to the current page and says so (aria-current, syzygy-x0j4.24).
+  const route = /<nav data-pex-shell="disclosure" data-pex-disclosure="([^"]*)"><a href="([^"]*)"(?: aria-current="page")?>/u.exec(html);
   const resolved = route === null ? undefined : posix.normalize(posix.join(posix.dirname(page), route[2]!));
   return { meta: route?.[1], routes: resolved === 'disclosure.html' };
 }

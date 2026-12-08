@@ -1,0 +1,295 @@
+{
+  "title": "syzygy-x0j4.23 and syzygy-x0j4.24 rule-6 mutants: the coach's packet holds the shell pages, evidence entries link back to the citing statement, and the current page is marked",
+  "bead": "syzygy-x0j4.23, syzygy-x0j4.24",
+  "commit": "3abbd13a0462402d9cb5af516a57c87c946da092",
+  "subject": [
+    "apps/syzygy/src/explain/command.ts",
+    "packages/polaris-explanation/recipe/author.md",
+    "packages/polaris-explanation/recipe/constructs.json",
+    "packages/polaris-explanation/src/disclosure.ts",
+    "packages/polaris-explanation/src/publication.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/command.ts": "984c611f5976fc3baf9ef96f198e30c16ae53dab291dd6f7f6c794a765f6bdb2",
+    "packages/polaris-explanation/recipe/author.md": "7fdafdfa3873ecfbe48966002c49c5e4c3aa1afff91f998bc3a86c9c456655f5",
+    "packages/polaris-explanation/recipe/constructs.json": "e73f72ccea120e5845e468fde17284eaf454d86b6292ad2f6539ae177fdcf7a2",
+    "packages/polaris-explanation/src/disclosure.ts": "9ac2b49e3120023ca24dee997496a591c777babf21ed64c7f86b18aee4d89d4c",
+    "packages/polaris-explanation/src/publication.ts": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-23/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-013.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 8,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 22,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 131,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-013.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 8,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 22,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 131,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "P1-shell-pages-after-packet",
+      "requirement": "task 2.6",
+      "falsifier": "a coach packet built before the shell pages are written (links to them dangle in it)",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "984c611f5976fc3baf9ef96f198e30c16ae53dab291dd6f7f6c794a765f6bdb2",
+      "old": "    await writeShellPages(path.join(out, 'site'), current());\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "failedTests": [
+        "the coach is handed exactly its packet, each file screened as it is built builds the pages, the recipe files, the profile, the checks, the relationship lists and the captures, and nothing else",
+        "the coach is handed exactly its packet, each file screened as it is built holds every page a link of the site points to, so a link the capability passed resolves inside the packet (x0j4.23)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E1-cited-by-no-fragment",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a 'cited by' link to the top of the citing page",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "cited by <a href=\"${escapeHtml(ref.page)}#${citedAt}\">",
+      "new": "cited by <a href=\"${escapeHtml(ref.page)}\">",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E1b-cited-by-no-fragment-browser",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "the same, seen by keyboard in a browser",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "cited by <a href=\"${escapeHtml(ref.page)}#${citedAt}\">",
+      "new": "cited by <a href=\"${escapeHtml(ref.page)}\">",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser takes the reader back from each evidence entry to the statement that cites it, by Tab and Enter alone (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E2-figure-cited-at-wrong-anchor",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a figure's reference linked back to its text equivalent, not the figure",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "evidenceMark(inner, element, figureId)",
+      "new": "evidenceMark(inner, element, `pex-text-${n}`)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E3-anchor-at-statement-end",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "the statement's anchor placed at its end, not where it begins",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });",
+      "new": "place.open.start : inlinePlace(place, parentOf), text: anchor(citedAt) });",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "E4-anchor-not-inserted",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "a 'cited by' fragment that names no element of the page",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "    insertions.push({ at: place.namespace === 'svg' ? place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R1-route-in-page-order",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "evidence routes listed between the opening and the journey on the contents' route",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "  route.sort((left, right) => routePart(left) - routePart(right));\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication lists the route's stops in the contents, and finds each stop's target",
+        "the contents route in reading order (x0j4.24) lists the opening, then the journey on its own page, then the evidence routes, never evidence between them"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R2-evidence-before-figures",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "the evidence routes ranked before the figures",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "  if (stop.kind === 'evidence') return 3;\n",
+      "new": "  if (stop.kind === 'evidence') return 1.5;\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication lists the route's stops in the contents, and finds each stop's target"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "B1-no-way-back-to-contents",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "an evidence page with no link back to the contents",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ef8fde2554abf02fb759932b99212d88fc3c5ed71bcc2bfc59570f6f67c2f9d0",
+      "old": "    `<p><a href=\"${ENTRY_PAGE}\">Contents of this explanation</a></p>`,\n    '</main>',\n  ].join('\\n'), disclosure, authorship);\n}\n\n/** Every local stylesheet",
+      "new": "    '</main>',\n  ].join('\\n'), disclosure, authorship);\n}\n\n/** Every local stylesheet",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "publication links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-disclosure-not-current",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "the disclosure page's own route link not marked as the current page",
+      "file": "packages/polaris-explanation/src/disclosure.ts",
+      "subjectSha256": "9ac2b49e3120023ca24dee997496a591c777babf21ed64c7f86b18aee4d89d4c",
+      "old": "disclosureRoute(disclosure, '', true)",
+      "new": "disclosureRoute(disclosure, '', false)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "admission refuses by class marks the disclosure route as the current page on the disclosure page alone (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N2-aria-current-not-admitted",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an authored navigation marking its page refused as unlisted",
+      "file": "packages/polaris-explanation/recipe/constructs.json",
+      "subjectSha256": "e73f72ccea120e5845e468fde17284eaf454d86b6292ad2f6539ae177fdcf7a2",
+      "old": "\"a\": [\"href\", \"aria-current\"],",
+      "new": "\"a\": [\"href\"],",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "admission refuses by class admits an authored navigation that marks its own page as the current one (x0j4.24), and nothing else new on a link"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N3-author-not-asked",
+      "requirement": "task 1.16",
+      "falsifier": "the shipped author instructions not asking for the current page's mark",
+      "file": "packages/polaris-explanation/recipe/author.md",
+      "subjectSha256": "7fdafdfa3873ecfbe48966002c49c5e4c3aa1afff91f998bc3a86c9c456655f5",
+      "old": "mark the entry for that page itself with `aria-current=\"page\"`",
+      "new": "mark nothing",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 131,
+      "failedTests": [
+        "admission refuses by class asks the author, in the shipped recipe, to mark each navigation list's own page as the current one (x0j4.24)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 12,
+  "survived": 0,
+  "of": 12
+}
