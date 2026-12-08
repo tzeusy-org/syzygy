@@ -17,8 +17,16 @@ export {
   ASSESSMENT_FILE, ASSESSMENT_FORMAT, HANDOVER_FORMAT, MOST_REPAIRS, NOT_ASSESSED, NULL_REASONS, REPAIR_PARTS, repairHandOver, takeInAssessment,
   unobservedDimensions,
 } from './assessment.js';
+// The coach's packet and the escalation (syzygy-x0j4.5.2).
+export {
+  ANSWER_FILE, CAPTURES_DIRECTORY, CAPTURES_FILE, CHECKS_FILE, COACH_ATTEMPT, COACH_INSTRUCTIONS, COACH_RECIPE_FILES, CONVENTIONS,
+  ESCALATION_ATTEMPT, PROFILE_FILE, PROFILE_REFERENCE, PROFILE_REFERENCE_FORMAT, READER_TASKS, RELATIONSHIPS_FILE, SITE_DIRECTORY, VIEWPORTS,
+  captureTargets, capturesList, coachChecks, coachHandover, earlierRelationships, escalationHandover, escalationOwed, readProfileReference,
+  recordEscalation, viewName,
+} from './coach.js';
+export type { CaptureOutcome, CaptureTarget, EscalationRecord, ProfileReference, ViewportName } from './coach.js';
 export type {
-  AssessmentIntake, AssessmentRecord, DimensionValue, InspectedScope, InvalidAssessment, NullReason, RelationshipDisposition, Repair,
+  AssessmentOrigin, AssessmentIntake, AssessmentRecord, DimensionValue, InspectedScope, InvalidAssessment, NullReason, RelationshipDisposition, Repair,
   RepairHandOver, ReportedTrustFailure, ReturnedAssessment, ValidAssessment,
 } from './assessment.js';
 export type { StopDecision } from './stop.js';

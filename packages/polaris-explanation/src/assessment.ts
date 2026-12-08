@@ -26,7 +26,6 @@
 // Recording an invalid assessment's fields would copy a total, where one was given, into the run record.
 import { decodeUtf8, isRecord, sha256 } from '@syzygy/support';
 import type { RecordedCheck, RunRecord } from './run-record.js';
-import type { CandidateOrigin } from './run-record.js';
 import type { TrustFailure } from './publication.js';
 import type { RecipeSettings } from './session.js';
 import { TRUST_FAILURE_CLASSES, unknownBecause, type TrustFailureClass, type Unknown } from './vocabulary.js';
@@ -75,7 +74,8 @@ interface AssessmentHead {
   readonly candidate: string;
   /** The attempt that returned it, or the name a handed-in stand-in result is recorded under. */
   readonly attempt: string;
-  readonly origin: CandidateOrigin;
+  /** A stand-in's recorded result, or a coach session's. */
+  readonly origin: AssessmentOrigin;
   /** The digest of `assessment.json` as returned, or Unknown when none was read. */
   readonly sha256: string | Unknown;
 }
@@ -110,10 +110,13 @@ export type ReturnedAssessment =
   /** Not read: absent, not a regular file, or past the bound; with why. */
   | { readonly unread: string };
 
+/** Where an assessment came from: a stand-in's recorded coach result, or a coach session started on the agent tool. */
+export type AssessmentOrigin = 'stand-in' | 'session';
+
 export interface AssessmentIntake {
   readonly candidate: string;
   readonly attempt: string;
-  readonly origin: CandidateOrigin;
+  readonly origin: AssessmentOrigin;
   /** The rendered candidate's pages, by site path. */
   readonly pages: readonly string[];
   readonly settings: RecipeSettings | { readonly fault: string };
@@ -472,13 +475,17 @@ export interface RepairHandOver {
   readonly repairs: readonly Repair[];
   readonly coach: { readonly relationships: readonly RelationshipDisposition[]; readonly trustFailures: readonly ReportedTrustFailure[] };
   readonly checks: { readonly results: readonly Omit<RecordedCheck, 'candidate'>[]; readonly trustFailures: readonly TrustFailure[] };
+  /** The run's escalation for this candidate, handed beside the repairs (PEX-REQ-050): its question and the answer's text as kept,
+   * or why there is none; null when the run did not escalate for it. */
+  readonly escalation: { readonly question: string; readonly answer: string | Unknown } | null;
 }
 
 export const HANDOVER_FORMAT = 'polaris-explanation/repair-hand-over/1';
 
 /** The hand-over to the author for `candidate`, or undefined when there is nothing to hand: no valid assessment of it, or one
- * that names no repair. */
-export function repairHandOver(record: RunRecord, candidate: string): RepairHandOver | undefined {
+ * that names no repair. `answer` is the text of the escalation's kept answer, when the run escalated for it and the answer was
+ * kept; the record holds only its digest. */
+export function repairHandOver(record: RunRecord, candidate: string, answer?: string): RepairHandOver | undefined {
   const assessment = record.assessments.find((entry) => entry.candidate === candidate);
   const published = record.candidates.find((entry) => entry.identity === candidate);
   if (assessment === undefined || !assessment.valid || assessment.repairs.length === 0 || published === undefined) return undefined;
@@ -491,5 +498,13 @@ export function repairHandOver(record: RunRecord, candidate: string): RepairHand
       results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => check),
       trustFailures: published.trustFailures,
     },
+    escalation: escalationFor(record, candidate, answer),
   };
+}
+
+function escalationFor(record: RunRecord, candidate: string, answer: string | undefined): RepairHandOver['escalation'] {
+  const entry = record.escalations.find((escalation) => escalation.candidate === candidate);
+  if (entry === undefined) return null;
+  if ('unknown' in entry.answer) return { question: entry.question, answer: entry.answer };
+  return { question: entry.question, answer: answer ?? unknownBecause('the kept answer was not read for this hand-over') };
 }
