@@ -45,6 +45,16 @@ describe('the pairwise judgement is calibration-only: the command\'s loop cannot
     for (const module of loaded) expect(readFileSync(join(SOURCE_ROOT, module), 'utf8'), module).not.toContain('calibration-pairwise');
   });
 
+  it('every dynamic import in a module the dispatcher reaches names its module literally, so the walk above sees it', () => {
+    // A computed specifier (`import(parts.join('-'))`) would load a module the walk cannot follow and no name check can see.
+    for (const module of reachable('main.ts')) {
+      const text = readFileSync(join(SOURCE_ROOT, module), 'utf8');
+      const dynamic = [...text.matchAll(/\bimport\s*\(/gu)].length;
+      const literal = [...text.matchAll(/\bimport\s*\(\s*'[^']+'\s*\)/gu)].length;
+      expect(literal, module).toBe(dynamic);
+    }
+  });
+
   it('the command is given no session step in place of the author step', () => {
     expect('sessions' in productionDependencies()).toBe(false);
   });

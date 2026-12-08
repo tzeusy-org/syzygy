@@ -83,6 +83,20 @@ MUTANTS = [
     ("P7-field-beside-tasks-read", "pairwise judgement", "a judgement with a field beside format and tasks read", PAIR,
      "if (keys.length !== 2 || keys[0] !== 'format' || keys[1] !== 'tasks') defects.push(",
      "if (false) defects.push(", TPAIR),
+    # Review of #1219 (N1 to N3): a live repair accepted though no repair step exists; a dispatcher module loading a module by a
+    # computed specifier the walk cannot follow (reviewer-m1a's X1); --live author accepted beside a stand-in whose author reads
+    # the unscreened clone, and the refusal widened to every live author.
+    ("N1-live-repair-accepted", "--live", "--live repair accepted though explain has no repair step", COMMAND,
+     "  if (roles.includes('repair')) return { refused: '--live repair is refused: explain has no repair step yet, so it would start nothing' };\n",
+     "", TLIVE),
+    ("N2-computed-import", "pairwise calibration-only", "the dispatcher loading the pairwise entry by a computed specifier", MAIN,
+     "if (first === 'explain') await import('./explain/main.js');",
+     "if (first === 'explain') await import('./explain/main.js');\nelse if (first === 'calibrate') await import(['./explain/calibration', 'pairwise-main.js'].join('-'));",
+     TPAIR),
+    ("N3a-live-author-unscreened-accepted", "--live", "--live author accepted beside a stand-in whose author reads the unscreened clone",
+     COMMAND, "  if (standIn.authorReadsUnscreenedClone && inputs.live.includes('author')) {", "  if (false) {", TLIVE),
+    ("N3b-live-author-always-refused", "--live", "every --live author refused, whatever the stand-in says", COMMAND,
+     "  if (standIn.authorReadsUnscreenedClone && inputs.live.includes('author')) {", "  if (inputs.live.includes('author')) {", TLIVE),
 ]
 
 

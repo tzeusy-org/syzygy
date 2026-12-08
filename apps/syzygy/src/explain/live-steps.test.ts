@@ -5,7 +5,7 @@
 //
 // Observable: which launcher saw each attempt start, the run record's configuration, attempts and assessments, and the command's
 // refusals.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asText, wellFormed } from './assessment-fixtures.testkit.js';
@@ -69,6 +69,7 @@ describe('--live is refused unless it names distinct steps beside --stand-in', (
     ['an unknown step', ['--stand-in', 'SI', '--live', 'pairwise'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "pairwise"'],
     ['a step twice', ['--stand-in', 'SI', '--live', 'coach,coach'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "coach,coach"'],
     ['an empty name', ['--stand-in', 'SI', '--live', 'coach,'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "coach,"'],
+    ['the repair step, which explain does not have yet', ['--stand-in', 'SI', '--live', 'coach,repair'], '--live repair is refused: explain has no repair step yet, so it would start nothing'],
   ])('%s', async (_name, extra, refusal) => {
     const { scratch, subject } = scratchWithSubject();
     const out = join(scratch, 'out');
@@ -80,3 +81,31 @@ describe('--live is refused unless it names distinct steps beside --stand-in', (
     expect(existsSync(out)).toBe(false);
   });
 });
+
+describe('--live author is refused beside a stand-in whose author reads the unscreened clone', () => {
+  const start = async (flag: boolean, live: string) => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn, { recursive: true });
+    writeFileSync(join(standIn, 'configuration.json'), `${JSON.stringify({ authorReadsUnscreenedClone: flag })}\n`);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, '{"providers":[]}\n'), '--budget', '10',
+      '--stand-in', standIn, '--live', live];
+    return { out, result: await runExplain(args, dependencies(() => loadDeclaredPolicy())) };
+  };
+
+  it('refused when the stand-in says its author reads the unscreened clone, before any output exists', async () => {
+    const { out, result } = await start(true, 'author');
+    expect(result.status).toBe(2);
+    expect(result.stderr.split('\n')[0]).toBe('syzygy explain: refused to start: --live author is refused beside a stand-in whose configuration says its author reads the unscreened clone: the live author is not that author');
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('not refused for that reason when the stand-in\'s author reads only the admitted set, or when the author stands in', async () => {
+    for (const [flag, live] of [[false, 'author'], [true, 'coach']] as const) {
+      const { result } = await start(flag, live);
+      expect(result.stderr).not.toContain('--live author is refused');
+    }
+  });
+});
+

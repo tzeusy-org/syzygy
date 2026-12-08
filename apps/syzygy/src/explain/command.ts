@@ -137,7 +137,7 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --budget-measure <name>  that measure (default: output-tokens)
   --recipe <dir>           the recipe (default: the one shipped in packages/polaris-explanation)
   --stand-in <dir>         recorded session results used in place of real sessions
-  --live <roles>           with --stand-in: the steps (author, repair, coach, escalation; comma-separated) that start real
+  --live <roles>           with --stand-in: the steps (author, coach, escalation; comma-separated) that start real
                            sessions all the same
   --help                   print this usage and exit
 `;
@@ -168,6 +168,8 @@ function readLive(text: string | undefined, standIn: string | undefined): readon
   if (roles.length !== names.length || new Set(roles).size !== roles.length) {
     return { refused: `--live must name distinct steps among ${STEP_ROLES.join(', ')}, comma-separated; got ${JSON.stringify(text)}` };
   }
+  // explain has no repair step yet (milestone 3): a live repair would start nothing, so naming it is refused, not ignored.
+  if (roles.includes('repair')) return { refused: '--live repair is refused: explain has no repair step yet, so it would start nothing' };
   return roles;
 }
 
@@ -321,6 +323,12 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
   const standIn = await readStandInConfiguration(inputs.standIn);
   if ('refused' in standIn) {
     io.stderr(`syzygy explain: refused to start: ${standIn.refused}\n`);
+    return 2;
+  }
+  // The stand-in's flag describes its recorded author; a live author is another session, so the run could not say truly what
+  // the author read. The combination is refused rather than one of the two silently ignored.
+  if (standIn.authorReadsUnscreenedClone && inputs.live.includes('author')) {
+    io.stderr('syzygy explain: refused to start: --live author is refused beside a stand-in whose configuration says its author reads the unscreened clone: the live author is not that author\n');
     return 2;
   }
 

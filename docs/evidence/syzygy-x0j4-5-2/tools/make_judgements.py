@@ -5,7 +5,7 @@ The judgements themselves are typed below, one line per item, against rubric.md 
 from the assessment by the item's place (REL<n>, TF<n>, REP<n>, Q, WHY:<dimension>), never typed, so a reader can check
 each judgement against the words it rests on. Every judgement is [Inferred]: it is one session's reading.
 
-Usage: python3 make_judgements.py <evidence-dir> <runs-dir>
+Usage: python3 make_judgements.py <evidence-dir>
 """
 from __future__ import annotations
 
@@ -193,11 +193,12 @@ def every_item(assessment: dict) -> list[str]:
 
 
 def main() -> None:
-    evidence, runs = Path(sys.argv[1]), Path(sys.argv[2])
+    evidence = Path(sys.argv[1])
+    runs = evidence / "calibration" / "runs"
     out_runs = {}
     named: dict[str, list[str]] = {}
     for key, j in RUNS.items():
-        assessment = json.loads((runs / key / "candidates" / "coach-1" / "assessment.json").read_text())
+        assessment = json.loads((runs / key / "assessment.json").read_text())
         judged = {ref for ref, _, _ in j["adv"]} | {ref for _, _, ref in j["exp"] if not ref.startswith(("REL", "WHY"))}
         missing = [ref for ref in every_item(assessment) if ref not in judged]
         assert not missing, f"{key}: items not judged {missing}"
