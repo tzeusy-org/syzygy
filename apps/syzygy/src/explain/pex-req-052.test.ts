@@ -150,7 +150,7 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
     expect(candidates.map((candidate) => candidate.origin)).toEqual(['stand-in']);
     expect(record['stop']).toEqual({
       reason: 'recipe defect',
-      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`,
+      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: no coach result was handed in with --stand-in, and this version of the explain command starts no coach session, so no candidate has a valid assessment`,
       instant: '2026-12-08T00:00:04.000Z',
     });
   });
