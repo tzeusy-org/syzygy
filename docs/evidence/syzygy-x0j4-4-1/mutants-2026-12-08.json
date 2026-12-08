@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.4.1 rule-6 mutants: PEX-REQ-001, PEX-REQ-005 (output-directory limb), PEX-REQ-052 (minimal record), AC-5, the AC-9 placement guard and the PR #1202 review findings",
   "bead": "syzygy-x0j4.4.1",
-  "commit": "5b6ba964203316371202672c3c31f83572590c98",
+  "commit": "2b03ed3c1f9506b84b2e992d12bbf1a9af1394ce",
   "subject": [
     "apps/syzygy/src/daemon.ts",
     "apps/syzygy/src/explain/command.ts",

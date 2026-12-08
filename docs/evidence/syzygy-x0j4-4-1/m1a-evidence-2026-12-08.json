@@ -8,7 +8,7 @@
     "1.15"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "5b6ba964203316371202672c3c31f83572590c98",
+  "commit": "2b03ed3c1f9506b84b2e992d12bbf1a9af1394ce",
   "subject": [
     "packages/polaris-explanation/package.json",
     "packages/polaris-explanation/src/index.ts",
@@ -220,9 +220,11 @@
       "first check:all run": "at 7fca95156 failed one integration row: apps/three-surface-poc/src/git-observation.test.ts counted 10 workspaces; the new workspace's probes were reviewed (refused, not a POC input) and the counts raised to 11 and 56 in the next commit",
       "independent review": "done at 7fa95734a (verdict CORRECTIONS, no blocker); corrections at 5b6ba9642; the same reviewer rechecks the delta",
       "review corrections": {
-        "commit": "5b6ba964203316371202672c3c31f83572590c98",
+        "commit": "2b03ed3c1f9506b84b2e992d12bbf1a9af1394ce",
+        "rebased onto": "ac79d84488eeb3617ebeb608830b04ac64ef86a6",
         "npm run check": "pass: typecheck clean; unit tier 131 files, 2671 tests passed",
-        "npm run check:all": "pass (exit 0): unit 2671 passed; integration 60 files, 954 tests passed; e2e 70 passed, 60 skipped; system 50 passed, 1 skipped; status battery 89 ok, 0 failed. The tmpdir selftest's fixture runs fail by design and are not suite failures"
+        "npm run check:all": "pass (exit 0): unit 2671 passed; integration 60 files, 954 tests passed; e2e 70 passed, 60 skipped; system 50 passed, 1 skipped; status battery 89 ok, 0 failed. The tmpdir selftest's fixture runs fail by design and are not suite failures",
+        "read census": "unit tier (npm test under SYZYGY_READ_CENSUS, then check_read_census.mjs --require-canaries): misses=0 over 131 files, 1303 pairs; integration tier: misses=0 over 60 files, 8302 pairs. Without the placement guard's DECLARED_READERS row the same unit census gives misses=172, the merge-group run 47969523649 count. The e2e tier's census was not run locally"
       }
     },
     "AC-11": "this record"
@@ -246,7 +248,8 @@
     "git runs with an environment of PATH alone plus its own settings (LC_ALL=C, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null and the four fetch, lock and prompt switches): no HOME, no XDG_CONFIG_HOME and no inherited GIT_ variable. Why: the operator's own git configuration (aliases, includes, url rewrites, core settings) could change what is read or make a read fail, and nothing in a run needs it. The cost is that a clone trusted only through the operator's safe.directory is refused; that refusal stops the run blocked, which is fail-closed (review item 4).",
     "A git fault's reason is recorded and may be published on site/source.html, so it names neither the clone's path nor anything git printed; git's own message goes to the operator's stderr as 'syzygy explain: git said: ...' (review item 6).",
     "An output directory that passes the start's judgment but cannot be created refuses the start with exit 2 and the errno, like every other start refusal (review item 5).",
-    "The core's purity is checked against an allowlist of the free names it may use, with any meta-property refused, in place of a denylist (review item 1)."
+    "The core's purity is checked against an allowlist of the free names it may use, with any meta-property refused, in place of a denylist (review item 1).",
+    "The placement guard reads every product module of every workspace (it proves only the command imports the core), so ci-selection.ts declares it a reader of that population (DECLARED_READERS) rather than narrowing its scan: a narrower scan could not see a new importer of the core."
   ],
   "recoveredFromPolarisV1Final": "nothing",
   "reviewCorrections": {
