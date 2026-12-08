@@ -137,15 +137,21 @@ export function observeWorkItemChanges(
 
   // (a) Each window's start: the newest commit in the revision's own history
   // at or before its bound (ties by ascending hash), and the revision's instant.
-  const start = (bound: number, column: 'commit_hash' | 'date'): string =>
-    `(SELECT ${column} FROM dolt_log('${revision}') WHERE date <= '${sqlInstant(bound)}' ORDER BY date DESC, commit_hash ASC LIMIT 1)`;
+  // Each dolt_log scan reads the whole history, and the tracker client gives
+  // a statement ten seconds (syzygy-oj20.11: 391,128 commits, about 1.9 s a
+  // scan). So one ordered scan per window, joined to a one-row anchor that
+  // keeps the row when a window has no start; the revision's own instant is
+  // its log's first row.
+  const start = (window: string): string => {
+    const bound = sqlInstant(capturedMs - WINDOW_MILLISECONDS[window as 'day']);
+    return `LEFT JOIN (SELECT commit_hash, date FROM dolt_log('${revision}') WHERE date <= '${bound}' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS ${window}_start ON TRUE`;
+  };
   const boundsSql =
     `SELECT dolt_hashof('${revision}') AS revision, ` +
-    `(SELECT date FROM dolt_log('${revision}') WHERE commit_hash = '${revision}') AS revision_at, ` +
-    TIMED.map((window) => {
-      const bound = capturedMs - WINDOW_MILLISECONDS[window];
-      return `${start(bound, 'commit_hash')} AS ${window}_from, ${start(bound, 'date')} AS ${window}_at`;
-    }).join(', ');
+    `(SELECT date FROM dolt_log('${revision}') WHERE commit_hash = '${revision}' LIMIT 1) AS revision_at, ` +
+    TIMED.map((window) => `${window}_start.commit_hash AS ${window}_from, ${window}_start.date AS ${window}_at`).join(', ') +
+    ` FROM (SELECT 1 AS one) AS anchor ` +
+    TIMED.map(start).join(' ');
   let stdout: string;
   try {
     stdout = runQuery(boundsSql);
@@ -186,13 +192,16 @@ export function observeWorkItemChanges(
     // R-T6S1-CHANGES-1 F1: the date cut must agree with ancestry in both
     // directions. Also count merges between the start and observed revision.
     const bound = sqlInstant(capturedMs - WINDOW_MILLISECONDS[window]);
-    const revisionCommits = `dolt_log('${revision}')`;
-    const startCommits = `(SELECT commit_hash FROM dolt_log('${from.revision}'))`;
+    // The start is in the revision's history, so "in the revision's log and
+    // not in the start's" is the range start..revision: a short read, where
+    // the IN and NOT IN forms each walked the whole history.
+    const startCommits = `dolt_log('${from.revision}')`;
+    const since = `dolt_log('${from.revision}..${revision}')`;
     return [
       `SELECT '${window}' AS w, diff_type, from_id, to_id, from_status, to_status, NULL AS n FROM ${diff} WHERE ${inPrefix}`,
       `SELECT '${window}', 'outside-prefix', NULL, NULL, NULL, NULL, COUNT(*) FROM ${diff} WHERE NOT ${inPrefix}`,
-      `SELECT '${window}', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM ${revisionCommits}) AND commit_hash NOT IN ${startCommits}`,
-      `SELECT '${window}', 'inverted', NULL, NULL, NULL, NULL, COUNT(*) FROM ${revisionCommits} WHERE (date > '${bound}' AND commit_hash IN ${startCommits}) OR (date <= '${bound}' AND commit_hash NOT IN ${startCommits})`,
+      `SELECT '${window}', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM ${since})`,
+      `SELECT '${window}', 'inverted', NULL, NULL, NULL, NULL, (SELECT COUNT(*) FROM ${startCommits} WHERE date > '${bound}') + (SELECT COUNT(*) FROM ${since} WHERE date <= '${bound}')`,
     ];
   });
   const rowsByWindow = new Map<string, Record<string, unknown>[]>();
