@@ -300,7 +300,7 @@ function valueRules(declaration: Declaration): string[] {
     }
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
-  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => parseFloat(number) === 0)) refused.push('a zero size');
+  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
   return refused;
 }
 

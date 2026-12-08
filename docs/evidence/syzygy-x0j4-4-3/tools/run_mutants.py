@@ -141,7 +141,7 @@ MUTANTS = [
     ("013-V3-alpha-hex", "PEX-REQ-013", "admission: a hex colour with an alpha channel admitted", ADM,
      "hex.length === 5 || hex.length === 9", "hex.length === 99", TUNIT),
     ("013-V4-zero-size", "PEX-REQ-013", "admission: a zero font size, width or height admitted", ADM,
-     "  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => parseFloat(number) === 0)) refused.push('a zero size');\n", "", TUNIT),
+     "  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');\n", "", TUNIT),
     ("013-V5-negative-value", "PEX-REQ-013", "admission: a negative value admitted", ADM,
      "  if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');\n", "", TUNIT),
     ("013-V6-reversed-direction", "PEX-REQ-013", "admission: a reversed direction admitted", ADM,
