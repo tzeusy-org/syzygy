@@ -124,15 +124,25 @@ aggregate nobody can verify.
   visible with reason and route (RFC8-19/22/24). Every qualifying account
   view, human or machine, pins its Unknown-provenance work under RFC8-23.
   Ordinary boards may filter it and disclose the count hidden.
-- **G2 — Dispatched work carries its intent.** When work is commissioned
-  from an adopted spec delta, its Commission record under `.syzygy/work/`
-  carries the work identity and the pinned warranted intent revision,
-  including a route to the requirement (RFC1-29, RFC8-10). Work no record
-  explains follows prerequisite 3 and the orphan distinction in RFC8-23.
-  Depends on prerequisites 1, 2, 3 and 5. *If G2 is rejected,* G1 survives
-  with Unknown warrants where no admissible link exists.
+- **G2 — Work shows the intent it names.** Trajectory joins a work item
+  to a requirement from what normal dispatch already leaves behind: an
+  exact requirement identifier, or the tracker's own specification field,
+  in the work item's record, resolved against the specifications at the
+  observed revision. Each join renders as a citation the item makes,
+  [Observed], with a route to the requirement. It is never rendered as a
+  Commission or as a verdict. An item with no resolving citation keeps its
+  governing intent Unknown, with the reason, and the page states how many
+  items are covered. Reading a tracker field follows the existing secret
+  screening unchanged (SEC-5); the specification names the fields read.
+  The Commission record (RFC1-29, RFC8-10) stays the only record that
+  commission occurred. G3 exercises one; version 1 does not require one
+  of every dispatch. Work no record explains follows prerequisite 3 and
+  the orphan distinction in RFC8-23. Depends on prerequisite 3. *If G2 is
+  rejected,* G1 survives with Unknown warrants where no admissible link
+  exists.
 - **G3 — The V0 work-axis slice, end to end.** From one adopted spec delta,
-  one work item is dispatched and recorded (G2), a worker materializes it,
+  one work item is dispatched and recorded by its Commission record
+  (RFC1-29, RFC8-10; prerequisites 1, 2 and 5), a worker materializes it,
   and Trajectory shows the item, its warrant, its commits and the
   verification evidence that exists, with no verdict. This is v1.md's
   V0 mandatory work-axis propagation proof. G2 is its acceptance dependency.
@@ -188,29 +198,39 @@ aggregate nobody can verify.
 ## Riskiest assumption, tested first
 
 The thesis this surface serves fails if real fleet work cannot carry a
-recorded warrant without daily effort from the owner. A spike tests that
-assumption on the proving ground before version 1 is written:
+recorded warrant without daily effort from the owner. That assumption was
+measured on the proving ground before version 1 was written, and it does
+not hold today.
 
-1. One Commission record is written by hand into Butlers' `.syzygy/work/`
-   for one real, adopted Butlers requirement.
-2. One real work item is dispatched the normal way, by an agent session
-   that is given no instruction beyond its usual ones.
-3. The record of the spike says whether the warrant survived to the
-   merged change, what the owner had to do, and what the POC's Trajectory
-   showed of it.
+[Observed] Of 176 Butlers work items closed in the 14 days to 2026-12-07,
+29 cite a requirement identifier, 18 cite one that exists in Butlers'
+specifications, 78 have a merged commit naming them and 7 have both. None
+of Butlers' 2,241 requirement headings carries an identifier
+(`docs/evidence/syzygy-oj20-9/`). [Inferred] On the same day the POC's
+Trajectory answered 2 of 10 baseline questions against 7 for `bd`, `gh`
+and `git`, and showed governing intent as Unknown for every work item
+(`docs/evidence/syzygy-oj20-10/`).
 
-The spike's record shapes G2's schema; no schema is designed before it.
-G2 and G3 then test the same assumption at specification strength, before
-G4 and before any further presentation work. If dispatches made by agent
-sessions do not record their warrant in normal use, that finding goes to
-the owner as evidence against the approach, not as a defect to patch
-around.
+What follows from it:
+
+- G2 is narrowed to what dispatch already leaves behind. Version 1 shows
+  the citations that exist and counts the rest as Unknown. It asks no
+  agent session to write a new record.
+- The covered share is the measure. The 18 of 176 is the starting figure;
+  the baseline protocol is re-run at each goal's acceptance.
+- Requirement identities in Butlers are Butlers' to add. Whether and when
+  is decided there, apart from this specification.
+- G3 still proves the Commission route once, end to end, before G4 and
+  before any further presentation work.
+
+If the covered share does not rise in normal use, that finding goes to the
+owner as evidence against the approach, not as a defect to patch around.
 
 ## Projects observed, and where acceptance rests
 
 - **Butlers, the proving ground**, already observed by the Three-Surface
   POC and on the owner's owned-repository list. G1 to G4 are accepted on
-  Butlers. G2 and G3 write their dispatch records into Butlers' own
+  Butlers. G3 writes its Commission record into Butlers' own
   `.syzygy/work/` (VIS-5: Syzygy writes only within `openspec/**` and
   `.syzygy/**`).
 - **Syzygy's own repository**, as a second demonstration only. No goal's
