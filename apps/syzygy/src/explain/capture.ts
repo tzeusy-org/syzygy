@@ -88,6 +88,12 @@ export const BROWSER_OPTIONS = [
   '--proxy-bypass-list=<-loopback>',
 ] as const;
 
+/** The browser's whole argument list: the options above, `--no-sandbox` only when a checker asks for it, the profile and a blank
+ * first page. */
+export function browserArguments(profile: string, sandbox: boolean): string[] {
+  return [...BROWSER_OPTIONS, ...(sandbox ? [] : ['--no-sandbox']), `--user-data-dir=${profile}`, 'about:blank'];
+}
+
 interface Reply {
   readonly id?: number;
   readonly method?: string;
@@ -244,8 +250,7 @@ export function browserCapturer(executable: string | undefined, options: { reado
     let child: ChildProcess | undefined;
     try {
       try {
-        const sandbox = options.sandbox ? [] : ['--no-sandbox'];
-        child = spawn(executable, [...BROWSER_OPTIONS, ...sandbox, `--user-data-dir=${directories.profile}`, 'about:blank'], {
+        child = spawn(executable, browserArguments(directories.profile, options.sandbox), {
           stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
           detached: true,
           env: {

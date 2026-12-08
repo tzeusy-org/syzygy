@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BROWSER_OPTIONS, browserCapturer, findCaptureBrowser } from './capture.js';
+import { BROWSER_OPTIONS, browserArguments, browserCapturer, findCaptureBrowser } from './capture.js';
 import { tempDir } from '@syzygy/test-kit';
 
 const executable = findCaptureBrowser();
@@ -54,10 +54,16 @@ function firstPixel(bytes: Uint8Array): string {
 
 describe('the capturer keeps the browser sandboxed unless a checker says otherwise', () => {
   it('starts the browser with no option that turns off its sandbox, or that reaches a network', () => {
-    expect(BROWSER_OPTIONS).not.toContain('--no-sandbox');
-    expect(BROWSER_OPTIONS).toContain('--remote-debugging-pipe');
-    expect(BROWSER_OPTIONS).toContain('--host-resolver-rules=MAP * ~NOTFOUND');
-    expect(BROWSER_OPTIONS).toContain('--proxy-server=http://127.0.0.1:9');
+    const options = [
+      '--headless=new', '--remote-debugging-pipe', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--disable-default-apps', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-crash-reporter',
+      '--disable-breakpad', '--mute-audio', '--hide-scrollbars', '--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=http://127.0.0.1:9',
+      '--proxy-bypass-list=<-loopback>',
+    ];
+    expect(BROWSER_OPTIONS).toEqual(options);
+    expect(browserArguments('/out/work/cap/p', true)).toEqual([...options, '--user-data-dir=/out/work/cap/p', 'about:blank']);
+    // Only a checker turns the sandbox off, by asking.
+    expect(browserArguments('/out/work/cap/p', false)).toEqual([...options, '--no-sandbox', '--user-data-dir=/out/work/cap/p', 'about:blank']);
   });
 
   it('makes no capture, and says why, when there is no browser', async () => {
