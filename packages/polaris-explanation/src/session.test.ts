@@ -3,7 +3,21 @@
 // results are shaped like the installed tool's JSON result (fields observed on 2026-12-08, version 2.1.339).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chargeAttempt, processReport, readSettings, readToolResult, recordAttempt } from './session.js';
+import { chargeAttempt, processReport, readSettings, readToolResult, readToolStream, recordAttempt, type ToolStream } from './session.js';
+
+/** Why a result read alone gives no turn count, as the core says it. */
+const NO_RESULT_TURNS = "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn";
+
+/** A stream read from the given lines, as the command reads the tool's standard output. */
+function streamOf(...lines: readonly string[]): ToolStream {
+  const stream = readToolStream();
+  for (const line of lines) stream.line(line);
+  return stream;
+}
+
+/** One message of the model, as the stream prints it (one event per content block, each naming the message). */
+const said = (id: string | undefined, block: unknown = { type: 'text', text: 'working' }): string =>
+  JSON.stringify({ type: 'assistant', message: { ...(id === undefined ? {} : { id }), role: 'assistant', content: [block] }, parent_tool_use_id: null });
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -77,7 +91,8 @@ describe('the session tool\'s final result', () => {
       end: 'completed',
       models: ['claude-opus-5-5'],
       usage: { 'input-tokens': 31, 'output-tokens': 5120, 'cache-creation-input-tokens': 20480, 'cache-read-input-tokens': 90112 },
-      turns: 7,
+      // The result's num_turns (7) is not read: it counts something other than the turns the turn limit bounds.
+      turns: { unknown: NO_RESULT_TURNS },
       costUsd: { value: 0.4125, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
     });
   });
@@ -93,7 +108,7 @@ describe('the session tool\'s final result', () => {
         'cache-creation-input-tokens': { unknown: "the session tool's result reported no usage.cache_creation_input_tokens" },
         'cache-read-input-tokens': { unknown: "the session tool's result reported no usage.cache_read_input_tokens" },
       },
-      turns: { unknown: "the session tool's result reported no num_turns" },
+      turns: { unknown: NO_RESULT_TURNS },
       costUsd: { unknown: "the session tool's result reported no total_cost_usd" },
     });
   });
@@ -126,19 +141,62 @@ describe('the session tool\'s final result', () => {
   });
 
   it('does not read a result the command ended at the wall clock: that end, and nothing reported', () => {
-    expect(processReport({ stoppedByWallClock: true, wallClockSeconds: 30, result: JSON.stringify(SUCCESS) })).toEqual({
+    const why = 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result';
+    expect(processReport({ stopped: 'wall-clock-limit', limits: { wallClockSeconds: 30, maxTurns: 5 }, stream: streamOf(JSON.stringify(SUCCESS)) })).toEqual({
       end: 'wall-clock-limit',
-      models: { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-      usage: {
-        'input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-        'output-tokens': { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-        'cache-creation-input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-        'cache-read-input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-      },
-      turns: { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
-      costUsd: { unknown: 'the command ended the process at the wall-clock limit of 30 seconds, before it reported a result' },
+      models: { unknown: why },
+      usage: { 'input-tokens': { unknown: why }, 'output-tokens': { unknown: why }, 'cache-creation-input-tokens': { unknown: why }, 'cache-read-input-tokens': { unknown: why } },
+      // The stream was read up to the stop: its turns are the command's own count.
+      turns: 0,
+      costUsd: { unknown: why },
     });
-    expect(processReport({ stoppedByWallClock: false, wallClockSeconds: 30, result: JSON.stringify(SUCCESS) }).end).toBe('completed');
+    expect(processReport({ stopped: undefined, limits: { wallClockSeconds: 30, maxTurns: 5 }, stream: streamOf(JSON.stringify(SUCCESS)) }).end).toBe('completed');
+  });
+
+  it('does not read a result the command ended at the turn limit: that end, nothing reported, and the turns it counted', () => {
+    const why = 'the command ended the process when model turn 3 began, past the turn limit of 2, before it reported a result';
+    expect(processReport({ stopped: 'turn-limit', limits: { wallClockSeconds: 30, maxTurns: 2 }, stream: streamOf(said('m1'), said('m2'), said('m3'), JSON.stringify(SUCCESS)) })).toEqual({
+      end: 'turn-limit',
+      models: { unknown: why },
+      usage: { 'input-tokens': { unknown: why }, 'output-tokens': { unknown: why }, 'cache-creation-input-tokens': { unknown: why }, 'cache-read-input-tokens': { unknown: why } },
+      turns: 3,
+      costUsd: { unknown: why },
+    });
+  });
+
+  it('records the turns the command counted beside the result it read, and keeps the result\'s reason when no event was read', () => {
+    const limits = { wallClockSeconds: 30, maxTurns: 5 };
+    expect(processReport({ stopped: undefined, limits, stream: streamOf(said('m1'), said('m2'), JSON.stringify(SUCCESS)) })).toMatchObject({ end: 'completed', turns: 2 });
+    expect(processReport({ stopped: undefined, limits, stream: streamOf() }).turns).toEqual({ unknown: 'the session tool exited without printing a result' });
+    expect(processReport({ stopped: undefined, limits, stream: streamOf('Error: login expired') }).turns).toEqual({ unknown: 'what the session tool printed is not JSON' });
+  });
+});
+
+describe('the session tool\'s stream', () => {
+  it('counts one turn per message of the model, however many events print it, and a message with no id alone', () => {
+    const stream = readToolStream();
+    expect(stream.line(JSON.stringify({ type: 'system', subtype: 'init' }))).toBe(0);
+    expect(stream.line(said('m1', { type: 'thinking', thinking: '' }))).toBe(1);
+    expect(stream.line(said('m1', { type: 'text', text: 'reading' }))).toBe(1);
+    expect(stream.line(said('m1', { type: 'tool_use', id: 't1', name: 'Read', input: {} }))).toBe(1);
+    // Tool results, however many, are no turn of the model.
+    expect(stream.line(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1' }] } }))).toBe(1);
+    expect(stream.line(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2' }] } }))).toBe(1);
+    expect(stream.line(said('m2'))).toBe(2);
+    expect(stream.line(said(undefined))).toBe(3);
+    expect(stream.line(said(undefined))).toBe(4);
+    expect(stream.line(JSON.stringify({ type: 'assistant', message: 'not an object' }))).toBe(5);
+    expect(stream.turns).toBe(5);
+    expect(stream.events).toBe(10);
+  });
+
+  it('keeps the last result event as the result, and the last line printed when there is none; a line that is no event is not counted', () => {
+    const result = JSON.stringify(SUCCESS);
+    expect(streamOf(said('m1'), result, '').result).toBe(result);
+    expect(streamOf(said('m1'), 'not json', '  ').result).toBe('not json');
+    expect(streamOf().result).toBeUndefined();
+    const lines = streamOf('not json', '[]', '{"subtype":"no type"}', said('m1'));
+    expect([lines.events, lines.turns]).toEqual([1, 1]);
   });
 });
 
@@ -170,7 +228,7 @@ describe('the charge and the attempt\'s entry', () => {
       exit: { unknown: 'a stand-in attempt has no process' },
       models: ['claude-opus-5-5'],
       usage: { 'input-tokens': 31, 'output-tokens': 5120, 'cache-creation-input-tokens': 20480, 'cache-read-input-tokens': 90112 },
-      turns: 7,
+      turns: { unknown: NO_RESULT_TURNS },
       costUsd: { value: 0.4125, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
       charged: { measure: 'output-tokens', amount: 5120, basis: 'reported' },
       resultTaken: true,
@@ -178,7 +236,7 @@ describe('the charge and the attempt\'s entry', () => {
     for (const result of [{ ...SUCCESS, subtype: 'error_max_turns' }, { ...SUCCESS, api_error_status: 401 }]) {
       expect(recordAttempt({ ...base, report: readToolResult(JSON.stringify(result)) }).resultTaken).toBe(false);
     }
-    expect(recordAttempt({ ...base, report: processReport({ stoppedByWallClock: true, wallClockSeconds: 60, result: undefined }) })).toMatchObject({
+    expect(recordAttempt({ ...base, report: processReport({ stopped: 'wall-clock-limit', limits: base.limits, stream: streamOf() }) })).toMatchObject({
       end: 'wall-clock-limit',
       charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' },
       resultTaken: false,

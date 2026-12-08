@@ -63,8 +63,9 @@ export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead
 export type { Disclosure } from './disclosure.js';
 export {
   ATTEMPT_ENDS, HANDOVER_FILE, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings,
-  readToolResult, recordAttempt, unreportedAttempt,
+  readToolResult, readToolStream, recordAttempt, unreportedAttempt,
 } from './session.js';
 export type {
-  AttemptEnd, AttemptLaunch, AttemptRecord, Charge, ProcessExit, RecipeSettings, SessionLimits, StepRole, ToolReport, UsageMeasure,
+  AttemptEnd, AttemptLaunch, AttemptRecord, Charge, CommandStop, ProcessExit, RecipeSettings, SessionLimits, StepRole, ToolReport, ToolStream,
+  UsageMeasure,
 } from './session.js';

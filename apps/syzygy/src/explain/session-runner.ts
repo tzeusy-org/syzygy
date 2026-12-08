@@ -9,8 +9,10 @@
 //
 // Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
-// fixed switches, the options below, and the prompt on standard input. At the step's wall-clock limit the command signals the
-// process's group (SIGTERM, then SIGKILL after a grace). The step ends once the process is seen to exit, or a bound after the
+// fixed switches, the options below, and the prompt on standard input. The command reads the tool's standard output as it comes,
+// one event per line, and counts the model's turns. At the step's wall-clock limit, or when a model turn past the step's turn
+// limit begins, the command signals the process's group (SIGTERM, then SIGKILL after a grace). The tool stops itself at the turn
+// limit too, and was not seen to pass it (`docs/evidence/syzygy-x0j4-25/`); the command's own stop does not rest on that. The step ends once the process is seen to exit, or a bound after the
 // SIGKILL if it never is (its exit then Unknown); its pipes are read for a short bound after that and then destroyed, so a
 // process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
 // command: it is out of the group the command signals. Standard error is drained and dropped.
@@ -25,16 +27,19 @@ import {
   providersLeft,
   readSettings,
   readToolResult,
+  readToolStream,
   recordAttempt,
   unknownBecause,
   unreportedAttempt,
   type AttemptLaunch,
   type CandidateOrigin,
+  type CommandStop,
   type ProcessExit,
   type RecipeSettings,
   type SessionLimits,
   type StepRole,
   type ToolReport,
+  type ToolStream,
   type Unknown,
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
@@ -256,14 +261,17 @@ export interface AgentTool {
 /**
  * The Claude Code command-line tool, with the options confirmed against version 2.1.339 on 2026-12-08
  * (`docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json` records each one and what it was seen to do):
- * - `-p` with `--output-format json`: non-interactive, one structured result at the end, which carries the usage.
+ * - `-p` with `--output-format stream-json --verbose`: non-interactive, one JSON event per line as the session goes (the tool
+ *   refuses stream-json in `-p` mode without `--verbose`): each message of the model, from which the command counts its turns,
+ *   and last the structured result, which carries the usage.
  * - `--restricted`: no tool that runs a command or code and no web fetch, the file tools confined to the working directory,
  *   and the user, project and local settings files ignored.
  * - `--tools Read,Grep,Glob,Write`: exactly the file tools; no sub-session, no web search, no connector.
  * - `--safe-mode`: no CLAUDE.md, skill, plugin, hook, MCP server, custom command or agent; the tool's own login still works.
  * - `--strict-mcp-config` and `--setting-sources ""`: no MCP server and no settings source, said again.
  * - `--permission-mode acceptEdits` with `--permission-prompts none`: writes are accepted, and anything that would prompt is denied.
- * - `--max-turns <n>`: the turn limit, which the tool reports as `error_max_turns`.
+ * - `--max-turns <n>`: the turn limit. The tool makes no model request past n turns and reports `error_max_turns`; its result's
+ *   `num_turns` counts something else, so the command counts the turns itself (`docs/evidence/syzygy-x0j4-25/`).
  * - `--no-session-persistence`: no transcript is saved, so the tool keeps no state of the session.
  * - `--disable-slash-commands`: no skill or command.
  */
@@ -280,7 +288,8 @@ export const CLAUDE_CODE: AgentTool = {
     '--permission-mode', 'acceptEdits',
     '--permission-prompts', 'none',
     '--max-turns', String(maxTurns),
-    '--output-format', 'json',
+    '--output-format', 'stream-json',
+    '--verbose',
     '--no-session-persistence',
     '--disable-slash-commands',
   ],
@@ -298,8 +307,8 @@ export const CLAUDE_CODE: AgentTool = {
 /** The environment a real attempt is given: the names here and nothing else of the command's own. */
 export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
 
-/** The most of standard output read: a result past it is not the tool's result. */
-const STDOUT_LIMIT = 8 * 1024 * 1024;
+/** The longest line of standard output read: a line past it is not one of the tool's events, and the attempt's result is not read. */
+const LINE_LIMIT = 8 * 1024 * 1024;
 
 /** How long the pipes are still read once the process has exited (or was not seen to exit after SIGKILL): output a process that
  * left the group still holds open is not waited for past it. */
@@ -365,8 +374,8 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         report: ran.startFault !== undefined
           ? unreportedAttempt('tool-error', ran.startFault)
           : ran.overflow
-            ? unreportedAttempt('unreadable-result', `the session tool printed more than ${STDOUT_LIMIT} bytes`)
-            : processReport({ stoppedByWallClock: ran.stoppedByWallClock, wallClockSeconds: request.limits.wallClockSeconds, result: ran.stdout }),
+            ? unreportedAttempt('unreadable-result', `the session tool printed a line of more than ${LINE_LIMIT} bytes`)
+            : processReport({ stopped: ran.stopped, limits: request.limits, stream: ran.stream }),
       };
     },
   };
@@ -374,21 +383,25 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
 
 interface ProcessRun {
   readonly exit: ProcessExit;
-  readonly stdout: string | undefined;
+  readonly stream: ToolStream;
   readonly overflow: boolean;
-  readonly stoppedByWallClock: boolean;
+  readonly stopped: CommandStop;
   readonly startFault?: string;
 }
 
-/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit. The step is bounded
- * by the wall clock, the grace and two drain bounds, whatever else holds the process's pipes. */
+/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit or when a model turn
+ * past the turn limit begins. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
+ * process's pipes. */
 function runProcess(tool: AgentTool, options: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
   return new Promise((resolve) => {
     const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
-    const chunks: Buffer[] = [];
-    let size = 0;
+    const stream = readToolStream();
+    // The line being read: its pieces so far, unless it ran past the limit, when the rest of it is dropped.
+    let pending: Buffer[] = [];
+    let pendingSize = 0;
+    let dropping = false;
     let overflow = false;
-    let stoppedByWallClock = false;
+    let stopped: CommandStop;
     let startFault: string | undefined;
     let exit: ProcessExit | undefined;
     const timers: NodeJS.Timeout[] = [];
@@ -399,10 +412,31 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
         // The group has already gone.
       }
     };
+    const take = (piece: Buffer): void => {
+      if (dropping || piece.length === 0) return;
+      pendingSize += piece.length;
+      if (pendingSize > LINE_LIMIT) {
+        overflow = true;
+        dropping = true;
+        pending = [];
+      } else {
+        pending.push(piece);
+      }
+    };
+    const endLine = (): void => {
+      if (!dropping && pendingSize > 0 && stream.line(Buffer.concat(pending).toString('utf8')) > request.limits.maxTurns) stop('turn-limit');
+      pending = [];
+      pendingSize = 0;
+      dropping = false;
+    };
     child.stdout.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > STDOUT_LIMIT) overflow = true;
-      else chunks.push(chunk);
+      let start = 0;
+      for (let at = chunk.indexOf(0x0a); at !== -1; at = chunk.indexOf(0x0a, start)) {
+        take(chunk.subarray(start, at));
+        endLine();
+        start = at + 1;
+      }
+      take(chunk.subarray(start));
     });
     // Standard error is drained and dropped: it may hold anything the tool chose to print.
     child.stderr.resume();
@@ -416,11 +450,13 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
       // Whatever still holds a pipe open (a process that left the group) is not read further.
       child.stdout.destroy();
       child.stderr.destroy();
+      // A last line with no line feed after it is still a line.
+      endLine();
       resolve({
         exit: exit ?? unknownBecause(startFault ?? `the process was not seen to exit within ${PIPE_DRAIN_MILLISECONDS} ms of SIGKILL`),
-        stdout: chunks.length === 0 ? undefined : Buffer.concat(chunks).toString('utf8'),
+        stream,
         overflow,
-        stoppedByWallClock,
+        stopped,
         ...(startFault === undefined ? {} : { startFault }),
       });
     };
@@ -431,15 +467,19 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
       draining = true;
       timers.push(setTimeout(settle, PIPE_DRAIN_MILLISECONDS));
     };
-    timers.push(setTimeout(() => {
-      stoppedByWallClock = true;
+    // The first stop is the one recorded; a process that has exited is not signalled.
+    function stop(why: Exclude<CommandStop, undefined>): void {
+      if (stopped !== undefined || done) return;
+      stopped = why;
+      if (exit !== undefined) return;
       signalGroup('SIGTERM');
       timers.push(setTimeout(() => {
         signalGroup('SIGKILL');
         // A process not seen to exit even after SIGKILL does not hold the step: its exit is Unknown.
         timers.push(setTimeout(drain, PIPE_DRAIN_MILLISECONDS));
       }, tool.graceMilliseconds));
-    }, request.limits.wallClockSeconds * 1000));
+    }
+    timers.push(setTimeout(() => stop('wall-clock-limit'), request.limits.wallClockSeconds * 1000));
     child.on('error', (cause: NodeJS.ErrnoException) => {
       startFault = `the session tool ${tool.command} could not be started (${cause.code ?? 'unknown-error'})`;
       // A process that never started has no exit to wait for.
