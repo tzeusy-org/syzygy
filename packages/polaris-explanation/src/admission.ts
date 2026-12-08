@@ -180,6 +180,9 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
     }
     if (element.namespace === 'html' && element.name === 'meta' && name === 'charset' && attribute.value.trim().toLowerCase() !== 'utf-8') {
       findings.push({ class: 'unlisted-construct', detail: `a charset other than utf-8 on ${where}` });
+    } else if (name === 'aria-current' && attribute.value !== 'page') {
+      // The one value the recipe asks for: a navigation entry marks the page it stands on (#1220 review N2).
+      findings.push({ class: 'unlisted-construct', detail: `an aria-current other than "page" on ${where}` });
     } else if (element.namespace === 'html' && element.name === 'link' && name === 'rel' && attribute.value.trim().toLowerCase() !== 'stylesheet') {
       findings.push({ class: 'unlisted-construct', detail: `a link relation other than stylesheet: ${JSON.stringify(attribute.value)}` });
     } else if (element.namespace === 'svg' && name === 'xmlns' && attribute.value !== SVG_NAMESPACE) {

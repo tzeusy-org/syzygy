@@ -50,6 +50,12 @@ describe('admission refuses by class', () => {
   it('admits an authored navigation that marks its own page as the current one (x0j4.24), and nothing else new on a link', () => {
     expect(classes(page('<nav aria-label="Site pages"><ul><li><a href="a.html" aria-current="page">A</a></li><li><a href="b.html">B</a></li></ul></nav>'))).toEqual([]);
     expect(classes(page('<p aria-current="page">x</p>'))).toEqual(['unlisted-construct']);
+    // Only the value the recipe asks for (#1220 review N2): no other token, no case, no address.
+    for (const value of ['true', 'step', 'Page', 'page ', 'javascript:alert(1)']) {
+      expect(judgePage(encode(page(`<p><a href="a.html" aria-current="${value}">A</a></p>`)), list).findings, value).toEqual([
+        { class: 'unlisted-construct', detail: 'an aria-current other than "page" on <a>' },
+      ]);
+    }
   });
 
   it('asks the author, in the shipped recipe, to mark each navigation list\'s own page as the current one (x0j4.24)', () => {

@@ -5,7 +5,12 @@ its text-equivalent check at the drawing and is a stop of the route; every drawi
 refuses an HTML title in the body and a page that does not declare its encoding within its first 1024 bytes, counted in bytes.
 The shell places an opening, journey or equivalent anchor at the first phrasing of a table, row group or list; a page whose
 published form fails the list is refused in place and the site assembled without it. A file whose name reads as a page is a
-refused page when it is refused for its name. Mutants marked with the conformance tests run them through the command.
+refused page when it is refused for its name. From syzygy-x0j4.27 (#1220's review residuals): a row group's or a grouped
+description list's anchor lands inside it in a browser; an aria-current other than "page" is refused; the route stays in
+reading order once the site is assembled in rounds. From x0j4.17 item 3: the shipped coach instructions ask for the order
+judgment and the conventions put every drawing in a marked figure. Mutants marked with the conformance tests run them through
+the command; the browser mutants need SYZYGY_POC_BROWSER, and with no browser their row reports no test and counts as
+survived.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file that owns
 the predicate, records the outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as
@@ -35,13 +40,19 @@ ROOT = Path(__file__).resolve().parents[4]
 TPUB = ("unit", "packages/polaris-explanation/src/publication.test.ts")
 T012 = ("integration", "apps/syzygy/src/explain/pex-req-012.test.ts")
 T010 = ("e2e", "apps/syzygy/src/explain/pex-req-010.test.ts")
+TBROWSER = ("e2e", "apps/syzygy/src/explain/pex-req-013.test.ts")
+TCOACH = ("unit", "packages/polaris-explanation/src/coach.test.ts")
 
 PUBLICATION = "packages/polaris-explanation/src/publication.ts"
 ADMISSION = "packages/polaris-explanation/src/admission.ts"
+COACH = "packages/polaris-explanation/recipe/coach.md"
+CONVENTIONS = "packages/polaris-explanation/recipe/conventions.md"
 
 UNMARKED = "if (element.namespace === 'svg' && element.name === 'svg' && parentOf.get(element)?.namespace !== 'svg' && !inFigure.has(element)) {"
 BODY_TITLE = "    if (element.namespace === 'html' && element.name === 'title') findings.push({ class: 'unlisted-construct', detail: 'a <title> in <body>, which a browser never shows' });\n"
 LATE = "    if (marked.length === 0) {"
+ROW_GROUP = "  if (['thead', 'tbody', 'tfoot'].includes(element.name)) {\n    const row = first(['tr']);\n    return row === undefined ? element : phrasingStart(row);\n  }\n"
+DL_GROUPS = ".flatMap((child) => (isHtml(child, 'div') ? childElements(child) : [child]))"
 
 MUTANTS = [
     # x0j4.17 item 1: a drawing outside a marked figure
@@ -72,8 +83,12 @@ MUTANTS = [
      "insertions.push({ at: phrasingStart(element).open.end, text: anchor(id) });", "insertions.push({ at: element.open.end, text: anchor(id) });", TPUB),
     ("A2-equivalent-anchor-in-list", "PEX-REQ-010", "a text-equivalent anchor placed as a list's child", PUBLICATION,
      "insertions.push({ at: phrasingStart(equivalent).open.end, text: anchor(textId) });", "insertions.push({ at: equivalent.open.end, text: anchor(textId) });", TPUB),
-    ("A3-row-group-anchor", "PEX-REQ-010", "an anchor placed as a row group's child", PUBLICATION,
-     "  if (['thead', 'tbody', 'tfoot'].includes(element.name)) {\n    const row = first(['tr']);\n    return row === undefined ? element : phrasingStart(row);\n  }\n", "", TPUB),
+    ("A3-row-group-anchor", "PEX-REQ-010", "an anchor placed as a row group's child", PUBLICATION, ROW_GROUP, "", TPUB),
+    ("A3b-row-group-anchor-browser", "PEX-REQ-013", "the same, seen landing outside the table in a browser", PUBLICATION, ROW_GROUP, "", TBROWSER),
+    ("A4-dl-groups-unread", "PEX-REQ-013", "a description list's grouped terms not read, so its marks stand before the group", PUBLICATION, DL_GROUPS, ".flatMap((child) => [child])", TPUB),
+    ("A4b-dl-groups-unread-browser", "PEX-REQ-013", "the same, seen in a browser", PUBLICATION, DL_GROUPS, ".flatMap((child) => [child])", TBROWSER),
+    ("A5-route-unsorted-after-merge", "PEX-REQ-013", "the route left in page order once publication assembles in rounds", PUBLICATION,
+     "    route.sort((left, right) => routePart(left) - routePart(right));\n", "", TPUB),
     ("L1-late-gate-off", "PEX-REQ-010", "a page the shell's marks break published and only logged", PUBLICATION, LATE, "    if (true) {", TPUB),
     ("L1b-late-gate-off-command", "PEX-REQ-010", "the same, through the command", PUBLICATION, LATE, "    if (true) {", T010),
     ("L2-late-notice-unmarked", "PEX-REQ-010", "a page refused for its marked form, whose notice says it held what is not admitted", PUBLICATION,
@@ -82,6 +97,14 @@ MUTANTS = [
     ("N1-name-refusal-no-failure", "PEX-REQ-010", "a page refused for its name with no trust failure", PUBLICATION,
      "    } else if (READS_AS_PAGE.test(path)) {", "    } else if (false) {", TPUB),
     ("N2-name-case-sensitive", "PEX-REQ-010", "a page named in capitals not read as a page", PUBLICATION, "const READS_AS_PAGE = /\\.html?$/iu;", "const READS_AS_PAGE = /\\.html?$/u;", TPUB),
+    # #1220 review N2: aria-current
+    ("V1-aria-current-any-value", "PEX-REQ-010", "an aria-current of any value admitted", ADMISSION,
+     "    } else if (name === 'aria-current' && attribute.value !== 'page') {", "    } else if (false) {", TPUB),
+    # x0j4.17 item 3: the coach judges order, conditions and outcomes
+    ("Q1-coach-not-asked", "PEX-REQ-012", "the shipped coach instructions not asking for the order judgment", COACH,
+     "   The text-equivalent check reads labels only.", "   The check reads labels.", TCOACH),
+    ("Q2-authors-not-told", "PEX-REQ-012", "the shipped conventions not saying a drawing goes in a marked figure", CONVENTIONS,
+     "- Every drawing stands in a figure marked `data-pex-figure`.", "- A drawing may stand anywhere.", TCOACH),
     ("N3-htm-not-a-page", "PEX-REQ-010", "a page named .htm not read as a page", PUBLICATION, "const READS_AS_PAGE = /\\.html?$/iu;", "const READS_AS_PAGE = /\\.html$/iu;", TPUB),
 ]
 
