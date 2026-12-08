@@ -40,7 +40,9 @@ only what the run's publication and checks need, which is the markup in
 
 Split the site into a few pages by question (the baseline's split was
 overview, lifecycle, redirects, failures and timeouts, state, sources),
-and link them from a navigation list on every page.
+and link them from a navigation list on every page. In each page's list,
+mark the entry for that page itself with `aria-current="page"`, so a
+reader knows where they are.
 
 ## Evidence
 

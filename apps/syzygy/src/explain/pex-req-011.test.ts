@@ -113,6 +113,8 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     const marks = [...walk(block)].filter((element: CheckerElement) => element.attributes['data-pex-shell'] !== undefined);
     expect(marks.map((mark) => [mark.attributes['data-pex-shell'], textUnder(mark)])).toEqual([
       ['kind', '[what the implementation holds]'],
+      // Where the statement begins: the way back from its evidence entry (x0j4.24). Empty, so it adds no text.
+      ['anchor', ''],
       ['evidence-route', '[evidence: missing/nowhere.py, line 4]'],
       ['failed-check', 'Check failed: this reference does not resolve at the pinned commit (path-absent): missing/nowhere.py is not a path at the pinned commit.'],
       ['what-a-check-shows', 'What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.'],
@@ -123,8 +125,9 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     const tree = readHtml(readText(join(run.site, 'pages', 'guide.html')));
     const shell = [...walk(tree)].filter((element) => element.attributes['data-pex-shell'] !== undefined).map((element) => element.attributes['data-pex-shell']);
     expect(shell).toEqual([
-      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'evidence-route', 'anchor', 'kind', 'evidence-route', 'kind', 'evidence-route',
-      'failed-check', 'what-a-check-shows', 'kind', 'anchor', 'anchor', 'evidence-routes', 'evidence-route', 'kind', 'evidence-route', 'external',
+      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'anchor', 'evidence-route', 'anchor', 'kind', 'anchor', 'evidence-route',
+      'kind', 'anchor', 'evidence-route', 'failed-check', 'what-a-check-shows', 'kind', 'anchor', 'anchor', 'evidence-routes', 'evidence-route', 'kind',
+      'anchor', 'evidence-route', 'external',
     ]);
   });
 });

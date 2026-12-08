@@ -154,6 +154,48 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     expect([sides.top >= width, sides.right >= height, sides.bottom >= width, sides.left >= height]).toEqual([true, true, true, true]);
   });
 
+  it('takes the reader back from each evidence entry to the statement that cites it, by Tab and Enter alone (x0j4.24)', async () => {
+    const evidence = join(run.site, 'evidence.html');
+    const CITED_BY = 'li[id^="pex-ref-"] a';
+    const links = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(evidence).href);
+      return tab.evaluate<string[]>(`[...document.querySelectorAll(${JSON.stringify(CITED_BY)})].map((a) => a.closest('li').id + ' ' + a.getAttribute('href'))`);
+    });
+    expect(links).toEqual([
+      'pex-ref-1 pages/a-opening.html#pex-figure-1',
+      'pex-ref-2 pages/a-opening.html#pex-cite-1',
+      'pex-ref-3 pages/b-detail.html#pex-figure-1',
+    ]);
+    const landings: string[] = [];
+    for (const [index] of links.entries()) {
+      landings.push(await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(evidence).href);
+        for (let tabs = 0; tabs < 40; tabs += 1) {
+          if (await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(CITED_BY)})[${index}]`)) break;
+          await tab.press('Tab');
+        }
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        // Where the reader lands: the target exists, is in view, and opens the statement (or figure) carrying the reference.
+        return tab.evaluate<string>(`(() => {
+          const target = document.getElementById(location.hash.slice(1));
+          if (target === null) return 'no target';
+          const holder = target.parentElement;
+          const cited = holder.matches('[data-pex-ref]') ? holder : holder.querySelector('[data-pex-ref]');
+          const top = target.getBoundingClientRect().top;
+          const inView = top >= 0 && top < window.innerHeight;
+          return location.href.slice(location.href.indexOf('/site/') + 6) + ' ' + (cited === null ? 'no reference' : cited.getAttribute('data-pex-ref')) + ' ' + (inView ? 'in view' : 'out of view');
+        })()`);
+      }));
+    }
+    expect(landings).toEqual([
+      'pages/a-opening.html#pex-figure-1 src/main.py#L1 in view',
+      'pages/a-opening.html#pex-cite-1 README.md#L1 in view',
+      'pages/b-detail.html#pex-figure-1 src/main.py#L1 in view',
+    ]);
+  }, 60_000);
+
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
     const entry = join(run.site, 'index.html');
     const stops = await withPage(async (tab) => {
