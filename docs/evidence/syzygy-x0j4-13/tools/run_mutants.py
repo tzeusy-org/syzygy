@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rule-6 mutants for syzygy-x0j4.13: one mutant per change. A redaction entry names the detectors that matched (D); publication
+"""Rule-6 mutants for syzygy-x0j4.13: one mutant per change, the review's S1 and N1 included. A redaction entry names the detectors that matched (D); publication
 says a screening-withheld page was withheld, never refused, with its digest and detectors, lists it in the contents, records it
 as a trust failure of class redaction, and says so on a link into it (W); the command hands publication the attempt's redaction
 entries (C). All are observed through PEX-REQ-002's conformance file, which runs the built command over fixtures.
@@ -62,8 +62,12 @@ MUTANTS = [
      "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name',",
      "      void ({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name',", T002),
     ("W7-body-not-a-trust-failure", "PEX-REQ-002", "a withheld page recorded as no trust failure", PUB,
-     "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? pagePath(file.path),",
-     "      void ({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? pagePath(file.path),", T002),
+     "      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path,",
+     "      void ({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path,", T002),
+    ("N1-site-path-for-no-notice", "PEX-REQ-002", "a withheld file with no notice named by a site path where nothing is published (#1213 review N1)", PUB,
+     "subject: notice ?? file.path,", "subject: notice ?? pagePath(file.path),", T002),
+    ("S1-unanswered-body-unreported", "PEX-REQ-002", "a body withholding no published file answers recorded as no trust failure and not listed (#1213 review S1)", PUB,
+     "    if (matched.has(path)) continue;", "    continue;", T002),
     ("W8-link-ignores-notices", "PEX-REQ-002", "a link into a notice says only that the id is missing", PUB,
      "      const instead = target === undefined ? undefined : notices.get(target);",
      "      const instead = target === undefined ? undefined : undefined;", T002),

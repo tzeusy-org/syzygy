@@ -757,6 +757,7 @@ export function publish(input: PublicationInput): Publication {
     }
   }
   const isMarker = (bytes: Uint8Array): boolean => decodeUtf8(bytes) === WITHHELD_MARKER;
+  const matched = new Set<string>();
 
   const list = 'fault' in input.constructs ? undefined : input.constructs;
   const stylesheets = new Map<string, readonly Finding[]>();
@@ -767,7 +768,9 @@ export function publish(input: PublicationInput): Publication {
     if (screened !== undefined && isMarker(file.bytes)) {
       const notice = kind === 'html' ? pagePath(file.path) : null;
       withheld.push({ path: file.path, notice });
-      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? pagePath(file.path), detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; its digest ${screened.sha256}` });
+      matched.add(file.path);
+      // A file with no notice is published nowhere, so its subject is the authored path, not a site path (#1213 review N1).
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; its digest ${screened.sha256}` });
       if (notice !== null) {
         files[notice] = withheldNotice(file.path, screened, input.disclosure, authorship);
         notices.set(notice, `${notice} stands as a notice in place of the page, which secret screening withheld`);
@@ -788,6 +791,20 @@ export function publish(input: PublicationInput): Publication {
     } else {
       pages.push(file);
     }
+  }
+
+  // A body withholding of the attempt that no marker file answers is still a redaction in generated content: a file the run
+  // built for the working directory, one intake did not read past the result's limits, or one recorded withheld whose file
+  // publication received is not the marker (then judged as authored above). Each is a trust failure and a line of the contents
+  // (#1213 review S1).
+  const kept = new Set(authored.map((file) => file.path));
+  for (const [path, item] of withheldBodies) {
+    if (matched.has(path)) continue;
+    withheld.push({ path, notice: null });
+    const where = kept.has(path)
+      ? 'the run recorded it withheld by screening, but the file publication received is not the marker, so publication judged it as authored'
+      : 'it was withheld by screening and is not among the files publication received';
+    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; its digest ${item.sha256}` });
   }
 
   const published: string[] = [];

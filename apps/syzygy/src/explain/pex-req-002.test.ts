@@ -308,7 +308,7 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
       { class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(named)}` },
       { class: 'redaction', foundBy: 'check:screening', subject: 'pages/broken.html', detail: `the file was withheld by screening before publication: it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable; its digest ${sha256Hex(broken)}` },
       { class: 'redaction', foundBy: 'check:screening', subject: 'pages/journey.html', detail: `the file was withheld by screening before publication: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(journey)}` },
-      { class: 'redaction', foundBy: 'check:screening', subject: 'pages/style.css', detail: `the file was withheld by screening before publication: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(stylesheet)}` },
+      { class: 'redaction', foundBy: 'check:screening', subject: 'style.css', detail: `the file was withheld by screening before publication: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(stylesheet)}` },
     ]);
     expect(failures.filter((failure) => failure.class === 'refused-page').map((failure) => failure.subject)).toEqual(['pages/imitation.html']);
     expect(failures.filter((failure) => failure.class === 'link')).toEqual([{
@@ -336,6 +336,49 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
     ].join('\n'));
     expect(contents).toContain('<li><a href="pages/imitation.html">imitation.html</a>: <span data-pex-class="unparseable">unparseable</span></li>');
     expect(existsSync(join(out, 'site/pages/style.css'))).toBe(false);
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: a body withholding that no published file answers is still recorded and listed (#1213 review S1)', () => {
+  it('records a redaction trust failure at the recorded file and lists it among what was withheld', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const notes = `${PLANTED_ASSIGNMENT}\n`;
+    const index = page('A guide', '<h1 data-pex-framing="">A guide</h1>\n<p data-pex-framing="">What the subject does.</p>');
+    const starts: Start[] = [];
+    // A file the run builds for the working directory holds a planted value: it is withheld there, and never reaches out/.
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', [{ path: 'notes.md', bytes: new TextEncoder().encode(notes) }]);
+      await run.send('author-1', 'fixture-provider', standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': index }));
+      await run.intake('author-1');
+      return { authored: { attempt: 'author-1', origin: 'author-session' as const } };
+    };
+    const withRecipe = args(out).map((arg, at, all) => (all[at - 1] === '--recipe' ? writePublishingRecipe(scratch) : arg));
+    // A built file is sent as a derived composite, so the provider is declared for that class too.
+    writeFileSync(withRecipe[withRecipe.indexOf('--declaration') + 1]!, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n');
+    expect((await runExplain(withRecipe, declaredDependencies(sessions))).status).toBe(0);
+    expect(starts.map((start) => start.attempt)).toEqual(['author-1']);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['redactions']).toEqual([
+      { attempt: 'author-1', file: 'notes.md', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(notes), detectors: ['credential-assignment'] },
+    ]);
+    const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
+    const failures = candidate['trustFailures'] as { class: string; foundBy: string; subject: string; detail: string }[];
+    expect(failures.filter((failure) => failure.class === 'redaction')).toEqual([{
+      class: 'redaction',
+      foundBy: 'check:screening',
+      subject: 'notes.md',
+      detail: `it was withheld by screening and is not among the files publication received: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(notes)}`,
+    }]);
+    expect(readFileSync(join(out, 'site/index.html'), 'utf8')).toContain([
+      '<section data-pex-shell="withheld">',
+      '<h2>Withheld by secret screening</h2>',
+      '<ul>',
+      '<li><code>notes.md</code></li>',
+      '</ul>',
+      '</section>',
+    ].join('\n'));
     expect(sweep(out)).toEqual([]);
   });
 });
