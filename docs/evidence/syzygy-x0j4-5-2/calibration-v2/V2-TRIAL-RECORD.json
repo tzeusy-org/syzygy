@@ -247,7 +247,11 @@
     "V2-D5",
     "V2-D3"
   ],
-  "costReportedUsd": 1.994054,
+  "costReportedUsd": {
+    "value": 1.994054,
+    "label": "Inferred",
+    "how": "the sum of each attempt's reported costUsd.value, each Inferred: the session tool's total_cost_usd, which the tool works out from its token counts"
+  },
   "turnsAboveMaxTurns": [
     "A1",
     "D1",

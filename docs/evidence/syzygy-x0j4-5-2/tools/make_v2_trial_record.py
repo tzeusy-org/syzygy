@@ -5,13 +5,15 @@ calibration-v2/expected-v2.json, which was committed before any version 2 sessio
 Every score below is read from the assessments; which items hold is computed from the scores, and each item carries the
 dimension's `why` it rests on. Costs are the session tool's own Inferred figures.
 
-Usage: python3 make_v2_trial_record.py <evidence-dir> <runs-v2-dir>
+The run records were retained under calibration-v2/runs/ by retain_run_records.mjs (screened under the declared policy;
+calibration-v2/RETAINED-RECORDS.json), so the record is rebuilt from the evidence tree alone.
+
+Usage: python3 make_v2_trial_record.py <evidence-dir>
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -25,8 +27,9 @@ def sha(path: Path) -> str:
 
 
 def main() -> None:
-    evidence, runs = Path(sys.argv[1]), Path(sys.argv[2])
+    evidence = Path(sys.argv[1])
     out_dir = evidence / "calibration-v2"
+    runs = out_dir / "runs"
     expected_path = out_dir / "expected-v2.json"
     expected = json.loads(expected_path.read_text())
     repo = evidence.resolve().parents[2]
@@ -39,10 +42,7 @@ def main() -> None:
         record = json.loads((directory / "run-record.json").read_text())
         [attempt] = [a for a in record["attempts"] if a["role"] == "coach"]
         [assessment_entry] = record["assessments"]
-        kept = directory / "candidates" / "coach-1" / "assessment.json"
-        target = out_dir / "runs" / MODEL / f"{case}-v2"
-        target.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(kept, target / "assessment.json")
+        kept = directory / "assessment.json"
         body = json.loads(kept.read_text())
         dims[case] = body["dimensions"]
         runs_out[case] = {
@@ -91,7 +91,8 @@ def main() -> None:
         "results": results,
         "held": [r["id"] for r in results if r["holds"]],
         "notHeld": [r["id"] for r in results if not r["holds"]],
-        "costReportedUsd": round(sum(costs), 6),
+        "costReportedUsd": {"value": round(sum(costs), 6), "label": "Inferred",
+                            "how": "the sum of each attempt's reported costUsd.value, each Inferred: " + "; ".join(sorted({r["coach"]["costUsd"]["how"] for r in runs_out.values() if isinstance(r["coach"]["costUsd"], dict)}))},
         "turnsAboveMaxTurns": [c for c, r in runs_out.items() if isinstance(r["coach"]["turns"], int) and r["coach"]["turns"] > r["coach"]["maxTurns"]],
         "reading": json.loads((out_dir / "reading.json").read_text()),
     }
