@@ -52,7 +52,7 @@ MUTANTS = [
     ("U2-count-limit-off-by-one", "PEX-REQ-002", "the 1,001st file of a result read and kept", EGRESS,
      "kept.length >= OUT_LIMITS.files ? 'past-the-file-limit'", "kept.length > OUT_LIMITS.files ? 'past-the-file-limit'", T002),
     ("U3-byte-reason-wrong", "PEX-REQ-002", "a file past the byte limit recorded with the count reason", EGRESS,
-     "unread: unread ?? 'past-the-byte-limit',", "unread: unread ?? 'past-the-file-limit',", T002),
+     ": 'past-the-byte-limit'),", ": 'past-the-file-limit'),", T002),
     ("U4-unread-worded-as-unscreenable", "PEX-REQ-002", "an unread item said to be not UTF-8 or not screenable, not why it was unread", PUBLICATION,
      "  if (item.unread !== undefined) return `${unreadBecause(item.unread)}", "  if (false) return `${unreadBecause(item.unread)}", T002),
     ("U5-empty-digest-printed", "PEX-REQ-002", "an unread item's digest printed as an empty string rather than Unknown", PUBLICATION,

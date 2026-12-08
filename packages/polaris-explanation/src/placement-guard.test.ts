@@ -95,7 +95,13 @@ const GUARD_ROOT = '/pex-guard/';
  * itself (`Set` of `new Set()`). A shorthand property (`{ process }`) is resolved as the value it reads. Type positions are not
  * values: they erase, so they are not reported.
  */
-function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: string[]; readonly metaProperties: string[]; readonly reflective: string[] } {
+function globalUsesOf(sources: ReadonlyMap<string, string>): {
+  readonly uses: string[];
+  readonly metaProperties: string[];
+  readonly reflective: string[];
+  /** Each allowlisted site the scan met, with how many times. */
+  readonly keyed: ReadonlyMap<string, number>;
+} {
   const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, noEmit: true, types: [], strict: true };
   const host = ts.createCompilerHost(options, true);
   const files = new Map([...sources].map(([name, text]) => [`${GUARD_ROOT}${name}`, text]));
@@ -117,89 +123,50 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
   const uses = new Set<string>();
   const metaProperties: string[] = [];
   const reflective: string[] = [];
-  /** Whether a key expression's type is a number, or a union of literals none of which is a reflective name. */
-  const safeKey = (key: ts.Expression): boolean => {
-    const type = checker.getTypeAtLocation(key);
-    const parts = type.isUnion() ? type.types : [type];
-    return parts.every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0
-      || (part.isStringLiteral() && !REFLECTIVE_MEMBERS.has(part.value)));
-  };
-  /** Whether a key's type names a reflective member: a string literal among them, by itself or in a union. */
-  const reflectiveKey = (key: ts.Expression): boolean => {
-    const type = checker.getTypeAtLocation(key);
-    return (type.isUnion() ? type.types : [type]).some((part) => part.isStringLiteral() && REFLECTIVE_MEMBERS.has(part.value));
-  };
   // The global `Function` type has no call signature, yet a value of it can be called: it is callable too.
   const callable = (type: ts.Type): boolean => (type.isUnion() ? type.types : [type])
     .some((part) => part.getCallSignatures().length > 0 || part.getConstructSignatures().length > 0
       || part.getSymbol()?.getName() === 'Function');
-  /** Whether a receiver could hold a callable member: an open type (`any`, `unknown`, `never`), or a property whose type is
-   * callable or open. A key typed as a literal may not hold that literal at run time (a type predicate, an assertion function or a
-   * cast to `never` can type it so), so such a receiver is read only by a syntactic literal or a number. */
-  const openType = (type: ts.Type): boolean => (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !== 0;
-  const callableMember = (receiver: ts.Expression): boolean => {
-    const type = checker.getApparentType(checker.getTypeAtLocation(receiver));
-    return (type.isUnion() ? type.types : [type]).some((part) => openType(part) || callable(part)
-      || part.getProperties().some((member) => {
-        const memberType = checker.getTypeOfSymbolAtLocation(member, receiver);
-        return openType(memberType) || callable(memberType);
-      }));
-  };
-  const numberKey = (key: ts.Expression): boolean => {
-    const type = checker.getTypeAtLocation(key);
-    return (type.isUnion() ? type.types : [type]).every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0);
-  };
-  const callableOrOpen = (node: ts.Expression): boolean => {
-    const type = checker.getTypeAtLocation(node);
-    return (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || callable(type);
-  };
+  /** A key written as a literal: the only key the guard reads, since a type predicate, an assertion function or a cast can
+   * type any other key as a literal it does not hold at run time (four review rounds found such routes). */
+  const literalKey = (key: ts.Expression): key is ts.StringLiteralLike | ts.NumericLiteral => ts.isStringLiteralLike(key) || ts.isNumericLiteral(key);
+  const allowed = new Map<string, number>();
   for (const fileName of files.keys()) {
     const file = program.getSourceFile(fileName);
     if (file === undefined) throw new Error(`the guard's program lost ${fileName}`);
     const module = fileName.slice(GUARD_ROOT.length);
+    /** Refuses a read by a key not written as a literal, unless the site is on the reviewed allowlist (by module and text). */
+    const refuse = (node: ts.Node, shown: string): void => {
+      const site = `${module}: ${node.getText(file)}`;
+      if (KEYED_SITES.has(site)) allowed.set(site, (allowed.get(site) ?? 0) + 1);
+      else reflective.push(`${module}: ${shown} (a key not written as a literal)`);
+    };
     const visit = (node: ts.Node): void => {
       if (ts.isMetaProperty(node)) metaProperties.push(`${module}: ${node.getText(file)}`);
       // A reflective member reaches a constructor or a prototype, and through it the global object or a loader, whatever the
-      // expression it is read from: `(() => 0).constructor('return process')()`. So is a key the checker cannot bound.
+      // expression it is read from: `(() => 0).constructor('return process')()`. So may any key not written as a literal.
       if (ts.isPropertyAccessExpression(node) && REFLECTIVE_MEMBERS.has(node.name.text)) reflective.push(`${module}: .${node.name.text}`);
-      // An object literal's member names count as a binding element's do, since the literal may be an assignment's target:
-      // `({ 'constructor': F } = f)` and `({ [key]: F } = f)` read the member as `const { constructor: F } = f` does.
-      if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
-        const name = node.name;
-        if ((ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {
-          reflective.push(`${module}: { ${name.text} }`);
-        } else if (ts.isComputedPropertyName(name)
-          && (ts.isStringLiteralLike(name.expression) ? REFLECTIVE_MEMBERS.has(name.expression.text) : reflectiveKey(name.expression) || !safeKey(name.expression))) {
-          reflective.push(`${module}: { [${name.expression.getText(file)}] }`);
-        }
+      // A member named in an object literal or a binding pattern reads or writes that member when the literal is an assignment's
+      // target, or the pattern destructures: `({ constructor: F } = f)`, `const { 'constructor': F } = f`, `({ constructor }) => …`.
+      const name = ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) ? node.name
+        : ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) ? node.propertyName ?? (ts.isIdentifier(node.name) ? node.name : undefined)
+          : undefined;
+      if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) && REFLECTIVE_MEMBERS.has(name.text)) {
+        reflective.push(`${module}: { ${name.text} }`);
       }
+      // A computed name is read only when written as a literal, and never a reflective one: `{ [k]: F } = f`, in a pattern or an
+      // assignment target, reads whatever `k` holds at run time.
+      if (ts.isComputedPropertyName(node)) {
+        const key = node.expression;
+        if (!literalKey(key)) refuse(node, `{ [${key.getText(file)}] }`);
+        else if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: { [${JSON.stringify(key.text)}] }`);
+      }
+      // An element is read only by a key written as a literal, and never a reflective one, whatever the receiver: a number key
+      // can hold a string at run time as well as any other (`(f as unknown as Function[])[k]`).
       if (ts.isElementAccessExpression(node)) {
         const key = node.argumentExpression;
-        if (ts.isStringLiteralLike(key) || ts.isNumericLiteral(key)) {
-          if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);
-        } else if (reflectiveKey(key)) {
-          // A key typed as a reflective name (`'constructor' as const`, or a cast to it) reaches it whatever the read's type.
-          reflective.push(`${module}: [${key.getText(file)}]`);
-        } else if (!safeKey(key) && callableOrOpen(node)) {
-          // A key the checker cannot bound may be `constructor` at run time; the read is refused only where its result could be
-          // called: a callable, `any` or `unknown` type. A strict typecheck refuses a call of anything else.
-          reflective.push(`${module}: [${key.getText(file)}]`);
-        } else if (!numberKey(key) && callableMember(node.expression)) {
-          // A key typed as a literal by a narrowing the checker takes on trust (`v is 'x'`, `asserts v is 'x'`, `as never`)
-          // reads whatever it holds at run time: on a receiver with a callable member, only a syntactic literal is allowed.
-          reflective.push(`${module}: [${key.getText(file)}] of a receiver with a callable member`);
-        }
-      }
-      // Destructuring reads a member too, a parameter's included: `const { constructor: F } = f`, `({ constructor }) => …`,
-      // and `const { [key]: F } = f`.
-      if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
-        const property = node.propertyName ?? (ts.isIdentifier(node.name) ? node.name : undefined);
-        if (property !== undefined && (ts.isIdentifier(property) || ts.isStringLiteralLike(property)) && REFLECTIVE_MEMBERS.has(property.text)) {
-          reflective.push(`${module}: { ${property.text}: }`);
-        } else if (property !== undefined && ts.isComputedPropertyName(property)
-          && (ts.isStringLiteralLike(property.expression) ? REFLECTIVE_MEMBERS.has(property.expression.text) : reflectiveKey(property.expression) || !safeKey(property.expression))) {
-          reflective.push(`${module}: { [${property.expression.getText(file)}]: }`);
-        }
+        if (!literalKey(key)) refuse(node, `[${key.getText(file)}]`);
+        else if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);
       }
       // A cast to a callable type would let such a read be called after all.
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && callable(checker.getTypeFromTypeNode(node.type))) {
@@ -232,7 +199,7 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
     };
     visit(file);
   }
-  return { uses: [...uses].sort(), metaProperties, reflective: reflective.sort() };
+  return { uses: [...uses].sort(), metaProperties, reflective: reflective.sort(), keyed: allowed };
 }
 
 /** Member names that reach a constructor, a prototype or an accessor table rather than data. */
@@ -262,6 +229,17 @@ const ALLOWED_GLOBALS = new Set([
   // Evidence references, links and admission's value rules (syzygy-x0j4.4.4): a line number's conversion, an own-key test of a
   // literal table, and the magnitude of a skew angle.
   'Number', 'Object.hasOwn', 'Math.abs',
+  // keyed.ts (syzygy-x0j4.12): a write defines an own data property, never running a setter or replacing the prototype; and an
+  // exhaustive table that lacks a key its type promises is a defect, thrown.
+  'Object.defineProperty', 'Error',
+]);
+
+/** The reviewed sites that read by a key not written as a literal, by module and exact text, each with why it is safe: all
+ * of them in keyed.ts, each reading a member only once `Object.hasOwn` has found it the value's own, so whatever the key holds at
+ * run time, no inherited member (`constructor`, `__proto__`) is reached. Every other module goes through keyed.ts. */
+const KEYED_SITES: ReadonlyMap<string, string> = new Map([
+  [`${CORE}/keyed.ts: record[key]`, 'own(): reads the member only when Object.hasOwn(record, key)'],
+  [`${CORE}/keyed.ts: table[key]`, 'entry(): reads the member only when Object.hasOwn(table, key), and throws otherwise'],
 ]);
 
 describe('the core is pure and imports @syzygy/support alone', () => {
@@ -286,11 +264,24 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect([...ALLOWED_GLOBALS].filter((name) => !used.has(name))).toEqual([]);
   });
 
-  it('reads no reflective member and no member by a key the checker cannot bound', () => {
+  it('reads no reflective member, and no member by a key not written as a literal outside its reviewed sites', () => {
     expect(globalUsesOf(coreSources()).reflective).toEqual([]);
   });
 
-  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), and by a key a predicate, an assertion or never types (M1-E review S2)', () => {
+  it('meets each reviewed keyed site exactly once, so the allowlist stays the reviewed minimum (x0j4.12)', () => {
+    expect([...globalUsesOf(coreSources()).keyed].sort()).toEqual([...KEYED_SITES.keys()].sort().map((site) => [site, 1]));
+  });
+
+  it('allows a keyed site by its module and its exact text only: the same module reading by another key is refused (x0j4.12)', () => {
+    const scan = globalUsesOf(new Map([[`${CORE}/keyed.ts`,
+      'export const own = (record: Record<string, unknown>, key: string) => (Object.hasOwn(record, key) ? record[key] : undefined);\n'
+      + 'export const table = (table: Record<string, unknown>, key: string) => (Object.hasOwn(table, key) ? table[key] : undefined);\n'
+      + 'export const other = (record: Record<string, unknown>, other: string) => record[other];\n']]));
+    expect(scan.reflective).toEqual([`${CORE}/keyed.ts: [other] (a key not written as a literal)`]);
+    expect([...scan.keyed].sort()).toEqual([[`${CORE}/keyed.ts: record[key]`, 1], [`${CORE}/keyed.ts: table[key]`, 1]]);
+  });
+
+  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3), by the key of an assignment pattern and by a cast to a literal key (recheck), by a key a predicate, an assertion or never types (M1-E review S2), and by computed destructuring, an assignment pattern and a number key (x0j4.12): every key not written as a literal', () => {
     const scan = globalUsesOf(new Map([
       ['r.ts', "export const a = () => (() => 0).constructor('return process')();\n"
         + "export const b = () => ({}).constructor.constructor('return globalThis')();\n"
@@ -323,18 +314,34 @@ describe('the core is pure and imports @syzygy/support alone', () => {
         + "export const ab = () => { const k: string = 'constr' + 'uctor'; if (isX(k)) return ((() => 0) as unknown as { x: Function })[k]!('return process')(); return 0; };\n"
         + "export const ac = () => { const k: string = 'constr' + 'uctor'; assertX(k); return ((() => 0) as unknown as { x: Function })[k]!('return process')(); };\n"
         + "export const ad = () => { const k: 'x' = ('constr' + 'uctor') as never; return ((() => 0) as unknown as { x: Function })[k]('return process')(); };\n"
-        // Honest or not, a literal-typed key on a receiver with a callable member is refused (o[k]); a syntactic literal and a
-        // number are not (o['f'], list[i]).
-        + "export const ae = (o: { f: () => number; n: number }, k: 'n', i: number, list: Array<() => number>) => [o['f'], o[k], list[i]];\n"],
+        // Honest or not, any key not written as a literal is refused (o[k], list[i]); a literal is not (o['f'], o[0]).
+        + "export const ae = (o: { f: () => number; n: number }, k: 'n', i: number, list: Array<() => number>) => [o['f'], o[k], list[i], list[0]];\n"
+        // Round four (review of #1208): computed destructuring and an assignment pattern by a key a predicate typed, and a number
+        // key that holds a string at run time.
+        + "const wrap = (f: () => number) => f as unknown as { x: Function };\n"
+        + "export const af = () => { const k: string = 'constr' + 'uctor'; if (!isX(k)) return 0; const { [k]: F } = wrap(() => 0); return F('return process')(); };\n"
+        + "export const ag = () => { const k: string = 'constr' + 'uctor'; let F: Function = () => 0; if (isX(k)) ({ [k]: F } = wrap(() => 0)); return F('return process')(); };\n"
+        + "const isNumber = (v: unknown): v is number => v !== undefined;\n"
+        + "export const ah = (fn: () => number) => { const k: unknown = 'constr' + 'uctor'; return isNumber(k) ? (fn as unknown as Function[])[k]!('return process')() : 0; };\n"
+        // A computed name written as a literal is allowed, unless it is reflective.
+        + "export const ai = () => ({ ['plain']: 1, [0]: 2 });\n"
+        + "export const aj = () => ({ ['__proto__']: null });\n"],
     ]));
     expect(scan.reflective).toEqual([
       'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .prototype',
-      'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']",
-      "r.ts: [('constr' + 'uctor') as 'x'] of a receiver with a callable member", 'r.ts: [k]', 'r.ts: [k]',
-      'r.ts: [k] of a receiver with a callable member', 'r.ts: [k] of a receiver with a callable member',
-      'r.ts: [k] of a receiver with a callable member', 'r.ts: [k] of a receiver with a callable member', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: [key]', "r.ts: as 'constructor'", "r.ts: as 'x'",
-      'r.ts: as (s: string) => unknown', "r.ts: { ['constructor'] }", 'r.ts: { [key] }', 'r.ts: { [key]: }', 'r.ts: { __proto__ }',
-      'r.ts: { constructor }', 'r.ts: { constructor: }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
+      'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor'] (a key not written as a literal)",
+      "r.ts: [('constr' + 'uctor') as 'x'] (a key not written as a literal)", 'r.ts: [i] (a key not written as a literal)',
+      'r.ts: [i] (a key not written as a literal)', 'r.ts: [k] (a key not written as a literal)',
+      'r.ts: [k] (a key not written as a literal)', 'r.ts: [k] (a key not written as a literal)',
+      'r.ts: [k] (a key not written as a literal)', 'r.ts: [k] (a key not written as a literal)',
+      'r.ts: [k] (a key not written as a literal)', 'r.ts: [k] (a key not written as a literal)',
+      'r.ts: [k] (a key not written as a literal)', 'r.ts: [key] (a key not written as a literal)',
+      'r.ts: [key] (a key not written as a literal)', 'r.ts: [key] (a key not written as a literal)',
+      'r.ts: [key] (a key not written as a literal)', "r.ts: as 'constructor'", "r.ts: as 'x'", 'r.ts: as (s: string) => unknown',
+      'r.ts: { ["__proto__"] }', 'r.ts: { ["constructor"] }', 'r.ts: { [k] } (a key not written as a literal)',
+      'r.ts: { [k] } (a key not written as a literal)', 'r.ts: { [key] } (a key not written as a literal)',
+      'r.ts: { [key] } (a key not written as a literal)', 'r.ts: { __proto__ }', 'r.ts: { constructor }', 'r.ts: { constructor }',
+      'r.ts: { constructor }', 'r.ts: { constructor }',
     ]);
   });
 
@@ -354,7 +361,8 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect(scan).toEqual({
       uses: ['a.ts: JSON[]', 'a.ts: Math', 'a.ts: Math.max', 'a.ts: Math.random', 'a.ts: Set', 'a.ts: global', 'a.ts: process', 'a.ts: process.env'],
       metaProperties: ['a.ts: import.meta'],
-      reflective: ["a.ts: ['pro' + 'cess']"],
+      reflective: ["a.ts: ['pro' + 'cess'] (a key not written as a literal)"],
+      keyed: new Map(),
     });
   });
 

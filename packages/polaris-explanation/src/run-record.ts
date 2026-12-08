@@ -7,8 +7,10 @@
 // This is the record of a run with no loop. A run of this version starts at most one author attempt, recorded in `attempts`
 // with how it was launched, how it ended and the usage as reported (tasks 1.17 and 1.18). A run whose author attempt hands back
 // a result, or that is handed a stand-in author's result, publishes it and records the candidate and its check results
-// (syzygy-x0j4.4.3, tasks 1.6 to 1.9). Assessments, rounds and the usage totals arrive with the steps that make them
-// (milestones 1 and 3 of `tasks.md`).
+// (syzygy-x0j4.4.3, tasks 1.6 to 1.9). A coach's assessment of that candidate, handed in with `--stand-in`, is taken in valid or
+// invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Rounds and the usage totals arrive with the steps that make them
+// (milestone 3 of `tasks.md`).
+import type { AssessmentRecord, DimensionValue } from './assessment.js';
 import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
@@ -64,6 +66,9 @@ export interface CandidateRecord {
   readonly evidenceReferences: readonly EvidenceReference[];
   readonly route: readonly RouteStop[];
   readonly trustFailures: readonly TrustFailure[];
+  /** Its six dimensions: from its one valid assessment, else each unobserved with why (PEX-REQ-041); Unknown when the recipe's
+   * settings name no dimensions. Never another candidate's scores. */
+  readonly dimensions: readonly DimensionValue[] | Unknown;
 }
 
 /** One check's result about one candidate (PEX-REQ-012, 013). */
@@ -99,7 +104,8 @@ export interface RunRecord {
   readonly attempts: readonly AttemptRecord[];
   readonly candidates: readonly CandidateRecord[];
   readonly checks: readonly RecordedCheck[];
-  readonly assessments: readonly never[];
+  /** Every assessment taken in, valid or invalid, each of one candidate (PEX-REQ-040, 041). */
+  readonly assessments: readonly AssessmentRecord[];
   readonly keptCandidate: null;
   readonly stop?: RunStop;
   /** Path under the output directory to SHA-256, for the manifest and every file under `site/`. Present once stopped. */

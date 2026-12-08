@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request lifecycle — Requests, explained</title>
+<link rel="stylesheet" href="assets/site.css">
+<style>.fig .l{marker-end:url(#ah)}.fig .lp{marker-end:url(#ah-p)}.fig .le{marker-end:url(#ah-e)}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-p" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-e" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<nav class="side" aria-label="Pages">
+  <p class="brand"><span>requests</span> / explained</p>
+  <p class="pin">psf/requests @ 76dfda3</p>
+  <ol>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="lifecycle.html" aria-current="page">Request lifecycle</a></li>
+    <li><a href="transport.html">Transport: pools, TLS, proxies, timeouts</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures and exceptions</a></li>
+    <li><a href="response.html">Reading the response</a></li>
+    <li><a href="state.html">Auth, cookies, hooks</a></li>
+    <li><a href="sources.html">Source index</a></li>
+  </ol>
+  <p class="note">Citation chips such as <code class="src">sessions.py:752</code> name a file and line in the pinned commit.</p>
+</nav>
+
+<main id="main">
+  <p class="kicker">Mechanism 1</p>
+  <h1>One call, from keyword arguments to Response.</h1>
+  <p class="lede">A request passes through three objects: a mutable <code>Request</code>, a frozen <code>PreparedRequest</code>, and a <code>Response</code>. The <code>Session</code> moves it between them.</p>
+
+  <h2 id="sequence">The whole exchange</h2>
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 3, scrollable">
+    <svg class="fig" viewBox="0 0 880 532" role="img" aria-labelledby="f3t f3d">
+      <title id="f3t">Sequence diagram of requests.get</title>
+      <desc id="f3d">The caller calls api.get, which opens a Session and calls request. The Session prepares the request, merges environment settings, picks an adapter and calls adapter.send. The adapter calls urllib3 and wraps the result in a Response. The Session then runs hooks, stores cookies, follows redirects and reads the body before returning.</desc>
+      <g>
+        <rect class="b" x="5" y="12" width="110" height="30"/><text class="ms c" x="60" y="32">caller</text>
+        <rect class="b" x="125" y="12" width="110" height="30"/><text class="ms c" x="180" y="32">api.request</text>
+        <rect class="bp" x="275" y="12" width="110" height="30"/><text class="ms c h" x="330" y="32">Session</text>
+        <rect class="b" x="440" y="12" width="120" height="30"/><text class="ms c" x="500" y="32">PreparedRequest</text>
+        <rect class="b" x="605" y="12" width="110" height="30"/><text class="ms c" x="660" y="32">HTTPAdapter</text>
+        <rect class="bx" x="760" y="12" width="100" height="30"/><text class="ms c" x="810" y="32">urllib3</text>
+      </g>
+      <path class="life" d="M60 42V520M180 42V520M330 42V520M500 42V520M660 42V520M810 42V520"/>
+
+      <text class="ms" x="68" y="70">get(url, **kw)</text><path class="lp" d="M60 76H178"/>
+      <text class="ms" x="188" y="102">with Session(): request()</text><path class="lp" d="M180 108H328"/>
+      <text class="ms" x="338" y="134">prepare_request(Request)</text><path class="lp" d="M330 140H498"/>
+      <text class="ms" x="338" y="162">PreparedRequest</text><path class="l d" d="M500 168H332"/>
+
+      <rect class="b" x="338" y="180" width="226" height="24"/><text class="ms" x="346" y="196">merge_environment_settings()</text>
+      <rect class="b" x="338" y="210" width="226" height="24"/><text class="ms" x="346" y="226">send(): get_adapter(url)</text>
+
+      <text class="ms" x="338" y="256">adapter.send(prep, timeout, verify, …)</text><path class="lp" d="M330 262H658"/>
+      <text class="ms" x="668" y="288">conn.urlopen(…)</text><path class="lp" d="M660 294H808"/>
+      <text class="ms" x="668" y="320">HTTPResponse</text><path class="l d" d="M810 326H662"/>
+      <text class="ms" x="338" y="352">build_response() → Response</text><path class="l d" d="M660 358H332"/>
+
+      <rect class="b" x="338" y="372" width="226" height="24"/><text class="ms" x="346" y="388">dispatch_hook("response")</text>
+      <rect class="b" x="338" y="402" width="226" height="24"/><text class="ms" x="346" y="418">Set-Cookie → session jar</text>
+      <rect class="b" x="338" y="432" width="226" height="24"/><text class="ms" x="346" y="448">resolve_redirects() loop</text>
+      <rect class="b" x="338" y="462" width="226" height="24"/><text class="ms" x="346" y="478">if not stream: read r.content</text>
+
+      <text class="ms" x="68" y="504">Response (the one-shot Session closes on exit)</text><path class="l d" d="M330 510H62"/>
+    </svg>
+    </div>
+    <figcaption><b>FIG 3</b>Sequence for a module-level call. With your own <code>Session</code> the first two arrows collapse into <code>session.get()</code>. Sources: <code class="src">api.py:70-71</code>, <code class="src">sessions.py:623-651</code>, <code class="src">sessions.py:752-829</code>, <code class="src">adapters.py:634-748</code>.</figcaption>
+  </figure>
+
+  <h3>The same story in numbered steps</h3>
+  <ol>
+    <li><code>api.request</code> opens a <code>Session</code> in a <code>with</code> block so its sockets are closed when the call returns <code class="src">api.py:67-71</code>.</li>
+    <li><code>Session.request</code> builds a <code>Request</code>, upper-casing the method <code class="src">sessions.py:623-634</code>.</li>
+    <li><code>prepare_request</code> merges session-level and call-level settings and produces a <code>PreparedRequest</code> <code class="src">sessions.py:511-555</code>.</li>
+    <li><code>merge_environment_settings</code> folds in proxy and CA-bundle environment variables <code class="src">sessions.py:831-868</code>.</li>
+    <li><code>Session.send</code> picks an adapter by URL prefix and times the call <code class="src">sessions.py:778-788</code>.</li>
+    <li>The adapter obtains a pooled connection, calls urllib3 and wraps the result <code class="src">adapters.py:661-708</code> <code class="src">adapters.py:748</code>.</li>
+    <li>Back in <code>send</code>: response hooks run, cookies are stored, redirects are followed <code class="src">sessions.py:791-815</code>.</li>
+    <li>Unless <code>stream=True</code>, the body is read fully before returning <code class="src">sessions.py:826-827</code>.</li>
+  </ol>
+
+  <h2 id="prepare">Preparing: seven steps in a fixed order</h2>
+  <p><code>PreparedRequest.prepare</code> runs seven methods in sequence. Order matters: auth runs after the body exists so a signing scheme can see it, and hooks are registered after auth because an authenticator may add its own hook <code class="src">models.py:440-451</code>.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 4, scrollable">
+    <svg class="fig" viewBox="0 0 880 200" role="img" aria-labelledby="f4t f4d">
+      <title id="f4t">The prepare pipeline</title>
+      <desc id="f4d">Seven steps in order: prepare_method, prepare_url, prepare_headers, prepare_cookies, prepare_body, prepare_auth, prepare_hooks. prepare_url can raise MissingSchema or InvalidURL, prepare_headers can raise InvalidHeader, prepare_body can raise InvalidJSONError.</desc>
+      <g>
+        <rect class="bp" x="6" y="18" width="108" height="42"/><text class="ms c" x="60" y="43">prepare_method</text>
+        <rect class="bp" x="130" y="18" width="108" height="42"/><text class="ms c" x="184" y="43">prepare_url</text>
+        <rect class="bp" x="254" y="18" width="108" height="42"/><text class="ms c" x="308" y="43">prepare_headers</text>
+        <rect class="bp" x="378" y="18" width="108" height="42"/><text class="ms c" x="432" y="43">prepare_cookies</text>
+        <rect class="bp" x="502" y="18" width="108" height="42"/><text class="ms c" x="556" y="43">prepare_body</text>
+        <rect class="bp" x="626" y="18" width="108" height="42"/><text class="ms c" x="680" y="43">prepare_auth</text>
+        <rect class="bp" x="750" y="18" width="108" height="42"/><text class="ms c" x="804" y="43">prepare_hooks</text>
+      </g>
+      <path class="lp" d="M114 39H129M238 39H253M362 39H377M486 39H501M610 39H625M734 39H749"/>
+      <g>
+        <text class="s c" x="60" y="80">upper-case</text><text class="s c" x="60" y="95">the verb</text>
+        <text class="s c" x="184" y="80">IDNA host, append</text><text class="s c" x="184" y="95">params, re-quote</text>
+        <text class="s c" x="308" y="80">validate each</text><text class="s c" x="308" y="95">name and value</text>
+        <text class="s c" x="432" y="80">jar → one</text><text class="s c" x="432" y="95">Cookie header</text>
+        <text class="s c" x="556" y="80">encode body, set</text><text class="s c" x="556" y="95">length and type</text>
+        <text class="s c" x="680" y="80">call auth(self);</text><text class="s c" x="680" y="95">URL creds fallback</text>
+        <text class="s c" x="804" y="80">register hooks,</text><text class="s c" x="804" y="95">after auth</text>
+      </g>
+      <text class="s" x="6" y="128">can raise</text>
+      <rect class="be" x="130" y="138" width="108" height="22"/><text class="ms c te" x="184" y="153">MissingSchema</text>
+      <rect class="be" x="130" y="166" width="108" height="22"/><text class="ms c te" x="184" y="181">InvalidURL</text>
+      <rect class="be" x="254" y="138" width="108" height="22"/><text class="ms c te" x="308" y="153">InvalidHeader</text>
+      <rect class="be" x="502" y="138" width="108" height="22"/><text class="ms c te" x="556" y="153">InvalidJSONError</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 4</b>Preparation order and the errors each step can raise, all before any network activity. Sources: order <code class="src">models.py:440-451</code>; URL errors <code class="src">models.py:510-534</code>; header check <code class="src">utils.py:1087-1119</code>; JSON error <code class="src">models.py:593-596</code>.</figcaption>
+  </figure>
+
+  <h3>URL preparation under different inputs</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Input</th><th>Result</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td><code>example.com/x</code> (no scheme)</td><td><code>MissingSchema</code>, with a hint to add <code>https://</code></td><td><code class="src">models.py:515-519</code></td></tr>
+      <tr><td><code>http:///path</code> (no host)</td><td><code>InvalidURL</code></td><td><code class="src">models.py:521-522</code></td></tr>
+      <tr><td>Host with non-ASCII characters</td><td>IDNA-encoded; failure becomes <code>InvalidURL</code></td><td><code class="src">models.py:528-532</code></td></tr>
+      <tr><td>ASCII host starting with <code>*</code> or <code>.</code></td><td><code>InvalidURL</code></td><td><code class="src">models.py:533-534</code></td></tr>
+      <tr><td>Scheme not starting with <code>http</code>, such as <code>mailto:</code></td><td>URL stored untouched; later no adapter matches, so <code>InvalidSchema</code></td><td><code class="src">models.py:505-507</code> <code class="src">sessions.py:881</code></td></tr>
+      <tr><td>Empty path</td><td>Path becomes <code>/</code></td><td><code class="src">models.py:545-546</code></td></tr>
+      <tr><td><code>params</code> given and URL already has a query</td><td>Joined with <code>&amp;</code> after the existing query</td><td><code class="src">models.py:556-560</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="merge">Merging: call-level beats session-level</h2>
+  <p>Most settings exist in two places: on the <code>Session</code> and as arguments to one call. <code>merge_setting</code> resolves them. For dictionaries it merges key by key, and a call-level value of <code>None</code> deletes the key <code class="src">sessions.py:76-105</code>.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 5, scrollable">
+    <svg class="fig" viewBox="0 0 880 236" role="img" aria-labelledby="f5t f5d">
+      <title id="f5t">merge_setting decision flow</title>
+      <desc id="f5d">If the session value is None, use the request value. Otherwise if the request value is None, use the session value. Otherwise if they are not both mappings, use the request value. Otherwise start from the session items, apply request items on top and delete keys whose value is None.</desc>
+      <path class="l" d="M10 70H53"/>
+      <polygon class="bw" points="55,70 150,30 245,70 150,110"/><text class="c" x="150" y="66">session value</text><text class="c" x="150" y="83">is None?</text>
+      <polygon class="bw" points="305,70 400,30 495,70 400,110"/><text class="c" x="400" y="66">request value</text><text class="c" x="400" y="83">is None?</text>
+      <polygon class="bw" points="555,70 650,30 745,70 650,110"/><text class="c" x="650" y="66">both are</text><text class="c" x="650" y="83">mappings?</text>
+      <path class="l" d="M245 70H303"/><text class="s c" x="274" y="62">no</text>
+      <path class="l" d="M495 70H553"/><text class="s c" x="524" y="62">no</text>
+      <path class="l" d="M745 70H768"/><text class="s c" x="756" y="62">no</text>
+      <rect class="bg" x="770" y="50" width="104" height="40"/><text class="c" x="822" y="75">request value</text>
+
+      <path class="l" d="M150 110V150"/><text class="s" x="158" y="134">yes</text>
+      <rect class="bg" x="65" y="152" width="170" height="40"/><text class="c" x="150" y="177">request value</text>
+      <path class="l" d="M400 110V150"/><text class="s" x="408" y="134">yes</text>
+      <rect class="bg" x="315" y="152" width="170" height="40"/><text class="c" x="400" y="177">session value</text>
+      <path class="l" d="M650 110V150"/><text class="s" x="658" y="134">yes</text>
+      <rect class="bg" x="505" y="152" width="290" height="62"/><text class="c" x="650" y="173">session items first,</text><text class="c" x="650" y="190">request items on top;</text><text class="c" x="650" y="207">keys set to None are removed</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 5</b><code>merge_setting</code>. Source: <code class="src">sessions.py:84-105</code>.</figcaption>
+  </figure>
+
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Setting</th><th>Precedence, highest first</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>headers</td><td>call headers over <code>session.headers</code>, merged case-insensitively</td><td><code class="src">sessions.py:547-549</code></td></tr>
+      <tr><td>params</td><td>call params over <code>session.params</code></td><td><code class="src">sessions.py:550</code></td></tr>
+      <tr><td>auth</td><td>call <code>auth</code>, then <code>session.auth</code>; <code>.netrc</code> only when both are unset and <code>trust_env</code> is true</td><td><code class="src">sessions.py:536-538</code> <code class="src">sessions.py:551</code></td></tr>
+      <tr><td>cookies</td><td>session jar copied into a fresh jar, call cookies added on top</td><td><code class="src">sessions.py:524-533</code></td></tr>
+      <tr><td>hooks</td><td>merged; an empty <code>response</code> list on one side yields the other side unchanged</td><td><code class="src">sessions.py:108-124</code></td></tr>
+      <tr><td>proxies</td><td>call proxies, then environment proxies (filled in with <code>setdefault</code>), then <code>session.proxies</code></td><td><code class="src">sessions.py:845-851</code> <code class="src">sessions.py:863</code></td></tr>
+      <tr><td>verify</td><td>call <code>verify</code>, then <code>REQUESTS_CA_BUNDLE</code>, then <code>CURL_CA_BUNDLE</code>, then <code>session.verify</code></td><td><code class="src">sessions.py:855-860</code> <code class="src">sessions.py:865</code></td></tr>
+      <tr><td>stream, cert</td><td>call value, then session value</td><td><code class="src">sessions.py:864-866</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="call">
+    <strong>Two consequences that follow from the code.</strong>
+    When a call leaves <code>verify</code> unset and a CA-bundle variable is present, the variable's path is substituted before the merge, so it outranks <code>session.verify</code> <code class="src">sessions.py:855-865</code>.
+    And a caller who builds a <code>PreparedRequest</code> and calls <code>session.send()</code> directly skips <code>merge_environment_settings</code>; <code>send</code> only fills in <code>stream</code>, <code>verify</code>, <code>cert</code> and proxies <code class="src">sessions.py:759-763</code>.
+  </div>
+
+  <h2 id="body">Encoding the body</h2>
+  <p><code>prepare_body</code> accepts <code>data</code>, <code>files</code> and <code>json</code> together and resolves them in a fixed priority. The figure reads top to bottom: the first question answered "yes" decides the body.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 6, scrollable">
+    <svg class="fig" viewBox="0 0 880 420" role="img" aria-labelledby="f6t f6d">
+      <title id="f6t">How prepare_body chooses a body</title>
+      <desc id="f6d">First, if data is a file object, generator or other non-list iterable, it is streamed as-is with Content-Length or chunked transfer encoding. Otherwise if files are given, a multipart body is built. Otherwise if data is non-empty, it is sent unchanged or form-encoded. Otherwise if json is given, it is serialised. Otherwise the body is empty.</desc>
+      <rect class="bw" x="20" y="16" width="270" height="52"/><text x="34" y="38">data is a file object, generator</text><text x="34" y="56">or other non-list iterable?</text>
+      <rect class="bw" x="20" y="100" width="270" height="52"/><text x="34" y="131">files given?</text>
+      <rect class="bw" x="20" y="184" width="270" height="52"/><text x="34" y="215">data non-empty?</text>
+      <rect class="bw" x="20" y="268" width="270" height="52"/><text x="34" y="299">json is not None?</text>
+      <rect class="bx" x="20" y="352" width="270" height="52"/><text x="34" y="383">nothing to send</text>
+      <path class="l" d="M155 68V98M155 152V182M155 236V266M155 320V350"/>
+      <text class="s" x="163" y="88">no</text><text class="s" x="163" y="172">no</text><text class="s" x="163" y="256">no</text><text class="s" x="163" y="340">no</text>
+
+      <path class="lp" d="M290 42H338M290 126H338M290 210H338M290 294H338"/>
+      <text class="s tp" x="302" y="34">yes</text><text class="s tp" x="302" y="118">yes</text><text class="s tp" x="302" y="202">yes</text><text class="s tp" x="302" y="286">yes</text>
+      <path class="l d" d="M290 378H338"/>
+
+      <rect class="bp" x="340" y="16" width="520" height="52"/><text x="354" y="38">Streamed as-is: Content-Length if size is known, else chunked transfer</text><text class="te" x="354" y="56">Combined with files → NotImplementedError</text>
+      <rect class="bp" x="340" y="100" width="520" height="52"/><text x="354" y="122">multipart/form-data built from the data fields plus the files,</text><text x="354" y="140">using urllib3's multipart encoder</text>
+      <rect class="bp" x="340" y="184" width="520" height="52"/><text x="354" y="206">str or bytes: sent unchanged, no Content-Type added</text><text x="354" y="224">dict or list of pairs: urlencoded, application/x-www-form-urlencoded</text>
+      <rect class="bp" x="340" y="268" width="520" height="52"/><text x="354" y="290">json.dumps(allow_nan=False) encoded as UTF-8, application/json</text><text class="te" x="354" y="308">NaN or infinity → InvalidJSONError</text>
+      <rect class="b" x="340" y="352" width="520" height="52"/><text x="354" y="374">body is None</text><text x="354" y="392">Content-Length: 0 is added unless the method is GET or HEAD</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 6</b>Body selection, drawn as outcome priority. In the source the JSON branch is evaluated first but is overwritten when <code>files</code> are present. Sources: <code class="src">models.py:588-599</code> (JSON), <code class="src">models.py:602-630</code> (stream), <code class="src">models.py:636-644</code> (multipart and form), <code class="src">models.py:654-668</code> (length), <code class="src">models.py:183-251</code> (multipart encoder).</figcaption>
+  </figure>
+
+  <ul>
+    <li>An explicit <code>Content-Type</code> header from the caller is never replaced <code class="src">models.py:649-650</code>.</li>
+    <li><code>json</code> is ignored when <code>data</code> is non-empty, because the JSON branch requires <code>not data</code> <code class="src">models.py:588</code>.</li>
+    <li>For a streamed body with a <code>tell()</code> method, the starting position is recorded so the body can be rewound on a redirect <code class="src">models.py:611-620</code>.</li>
+    <li>A file opened in text mode still gets a byte-size <code>Content-Length</code>, with a <code>FileModeWarning</code> <code class="src">utils.py:184-199</code>.</li>
+  </ul>
+
+  <div class="pager"><a href="index.html">← Overview</a><a href="transport.html">Next: Transport →</a></div>
+</main>
+</body>
+</html>

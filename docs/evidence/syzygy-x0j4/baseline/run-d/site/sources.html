@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source index — Requests, explained</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="side" aria-label="Pages">
+  <p class="brand"><span>requests</span> / explained</p>
+  <p class="pin">psf/requests @ 76dfda3</p>
+  <ol>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="lifecycle.html">Request lifecycle</a></li>
+    <li><a href="transport.html">Transport: pools, TLS, proxies, timeouts</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures and exceptions</a></li>
+    <li><a href="response.html">Reading the response</a></li>
+    <li><a href="state.html">Auth, cookies, hooks</a></li>
+    <li><a href="sources.html" aria-current="page">Source index</a></li>
+  </ol>
+  <p class="note">Citation chips such as <code class="src">sessions.py:752</code> name a file and line in the pinned commit.</p>
+</nav>
+
+<main id="main">
+  <p class="kicker">Reference</p>
+  <h1>Where each mechanism lives in the source.</h1>
+  <p class="lede">Every line number on this site refers to one snapshot of the repository. Use this page to jump from a behaviour to the code that implements it.</p>
+
+  <h2 id="pin">The snapshot</h2>
+  <div class="tablewrap">
+  <table>
+    <tbody>
+      <tr><th scope="row">Repository</th><td><code>https://github.com/psf/requests</code></td></tr>
+      <tr><th scope="row">Commit</th><td><code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code></td></tr>
+      <tr><th scope="row">Package version</th><td>2.34.2 <code class="src">__version__.py:8</code></td></tr>
+      <tr><th scope="row">Method</th><td>Static reading only. No code, tests or build from the repository were run, so nothing here was confirmed by execution.</td></tr>
+      <tr><th scope="row">Path convention</th><td>Chips beginning <code>src/requests/</code> are package modules. Other chips, such as <code class="srcx">pyproject.toml:17</code>, are relative to the repository root.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="call">
+    <strong>Limits of this reading.</strong> Statements about what urllib3 does after <code>urlopen</code> is called (pool reuse, when each timeout fires, which low-level error a refused connection produces) rest on the adapter's code, docstrings and the project's documentation, not on urllib3's source, which is outside this repository.
+  </div>
+
+  <h2 id="sessions">sessions.py</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Mechanism</th><th>Lines</th><th>Explained on</th></tr></thead>
+    <tbody>
+      <tr><td><code>merge_setting</code></td><td><code class="src">sessions.py:76-105</code></td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+      <tr><td><code>merge_hooks</code></td><td><code class="src">sessions.py:108-124</code></td><td><a href="state.html#hooks">Hooks</a></td></tr>
+      <tr><td><code>get_redirect_target</code></td><td><code class="src">sessions.py:134-152</code></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+      <tr><td><code>should_strip_auth</code></td><td><code class="src">sessions.py:154-184</code></td><td><a href="redirects.html#auth">Redirects</a></td></tr>
+      <tr><td><code>resolve_redirects</code></td><td><code class="src">sessions.py:186-307</code></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+      <tr><td><code>rebuild_auth</code></td><td><code class="src">sessions.py:309-332</code></td><td><a href="redirects.html#auth">Redirects</a></td></tr>
+      <tr><td><code>rebuild_proxies</code></td><td><code class="src">sessions.py:334-368</code></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+      <tr><td><code>rebuild_method</code></td><td><code class="src">sessions.py:370-392</code></td><td><a href="redirects.html#method">Redirects</a></td></tr>
+      <tr><td><code>Session.__init__</code> defaults</td><td><code class="src">sessions.py:442-503</code></td><td><a href="index.html#defaults">Overview</a></td></tr>
+      <tr><td><code>Session.prepare_request</code></td><td><code class="src">sessions.py:511-555</code></td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+      <tr><td><code>Session.request</code></td><td><code class="src">sessions.py:557-653</code></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+      <tr><td>Verb helpers, <code>head</code> default</td><td><code class="src">sessions.py:655-750</code></td><td><a href="redirects.html#history">Redirects</a></td></tr>
+      <tr><td><code>Session.send</code></td><td><code class="src">sessions.py:752-829</code></td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+      <tr><td><code>merge_environment_settings</code></td><td><code class="src">sessions.py:831-868</code></td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+      <tr><td><code>get_adapter</code>, <code>mount</code>, <code>close</code></td><td><code class="src">sessions.py:870-897</code></td><td><a href="transport.html#mount">Transport</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="models">models.py</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Mechanism</th><th>Lines</th><th>Explained on</th></tr></thead>
+    <tbody>
+      <tr><td><code>REDIRECT_STATI</code>, redirect limit, chunk sizes</td><td><code class="src">models.py:95-105</code></td><td><a href="redirects.html#what">Redirects</a></td></tr>
+      <tr><td><code>_encode_params</code>, <code>_encode_files</code></td><td><code class="src">models.py:150-251</code></td><td><a href="lifecycle.html#body">Lifecycle</a></td></tr>
+      <tr><td><code>register_hook</code></td><td><code class="src">models.py:257-270</code></td><td><a href="state.html#hooks">Hooks</a></td></tr>
+      <tr><td><code>Request</code></td><td><code class="src">models.py:284-375</code></td><td><a href="lifecycle.html">Lifecycle</a></td></tr>
+      <tr><td><code>PreparedRequest.prepare</code></td><td><code class="src">models.py:424-451</code></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+      <tr><td><code>prepare_url</code></td><td><code class="src">models.py:483-563</code></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+      <tr><td><code>prepare_headers</code></td><td><code class="src">models.py:565-574</code></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+      <tr><td><code>prepare_body</code>, <code>prepare_content_length</code></td><td><code class="src">models.py:576-668</code></td><td><a href="lifecycle.html#body">Lifecycle</a></td></tr>
+      <tr><td><code>prepare_auth</code></td><td><code class="src">models.py:670-697</code></td><td><a href="state.html#auth">Auth</a></td></tr>
+      <tr><td><code>prepare_cookies</code></td><td><code class="src">models.py:699-720</code></td><td><a href="state.html#cookies">Cookies</a></td></tr>
+      <tr><td><code>Response</code> attributes</td><td><code class="src">models.py:765-810</code></td><td><a href="response.html#build">Response</a></td></tr>
+      <tr><td><code>ok</code>, <code>is_redirect</code>, <code>next</code></td><td><code class="src">models.py:861-894</code></td><td><a href="response.html#status">Response</a></td></tr>
+      <tr><td><code>iter_content</code></td><td><code class="src">models.py:914-977</code></td><td><a href="response.html#body">Response</a></td></tr>
+      <tr><td><code>iter_lines</code></td><td><code class="src">models.py:994-1032</code></td><td><a href="response.html#body">Response</a></td></tr>
+      <tr><td><code>content</code>, <code>text</code>, <code>json</code></td><td><code class="src">models.py:1034-1124</code></td><td><a href="response.html#text">Response</a></td></tr>
+      <tr><td><code>raise_for_status</code>, <code>close</code></td><td><code class="src">models.py:1144-1184</code></td><td><a href="failures.html#when">Failures</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="adapters">adapters.py</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Mechanism</th><th>Lines</th><th>Explained on</th></tr></thead>
+    <tbody>
+      <tr><td>Pool and retry defaults</td><td><code class="src">adapters.py:79-82</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>_urllib3_request_context</code> (pool key, TLS kwargs)</td><td><code class="src">adapters.py:85-119</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>BaseAdapter</code></td><td><code class="src">adapters.py:122-155</code></td><td><a href="transport.html#mount">Transport</a></td></tr>
+      <tr><td><code>HTTPAdapter.__init__</code>, <code>init_poolmanager</code></td><td><code class="src">adapters.py:201-267</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>proxy_manager_for</code></td><td><code class="src">adapters.py:269-305</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>cert_verify</code></td><td><code class="src">adapters.py:307-363</code></td><td><a href="transport.html#tls">Transport</a></td></tr>
+      <tr><td><code>build_response</code></td><td><code class="src">adapters.py:365-401</code></td><td><a href="response.html#build">Response</a></td></tr>
+      <tr><td><code>get_connection_with_tls_context</code></td><td><code class="src">adapters.py:455-510</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>request_url</code>, <code>proxy_headers</code></td><td><code class="src">adapters.py:565-632</code></td><td><a href="transport.html#proxies">Transport</a></td></tr>
+      <tr><td><code>send</code>: timeout conversion</td><td><code class="src">adapters.py:681-693</code></td><td><a href="transport.html#timeouts">Transport</a></td></tr>
+      <tr><td><code>send</code>: <code>urlopen</code> call</td><td><code class="src">adapters.py:696-708</code></td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td><code>send</code>: exception translation</td><td><code class="src">adapters.py:710-746</code></td><td><a href="failures.html#map">Failures</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="support">Supporting modules</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Mechanism</th><th>Lines</th><th>Explained on</th></tr></thead>
+    <tbody>
+      <tr><td>Module-level verb functions</td><td><code class="src">api.py:24-180</code></td><td><a href="index.html#layers">Overview</a></td></tr>
+      <tr><td>Exception classes</td><td><code class="src">exceptions.py:20-147</code></td><td><a href="failures.html#tree">Failures</a></td></tr>
+      <tr><td><code>HTTPBasicAuth</code>, <code>HTTPProxyAuth</code></td><td><code class="src">auth.py:85-121</code></td><td><a href="state.html#auth">Auth</a></td></tr>
+      <tr><td><code>HTTPDigestAuth</code></td><td><code class="src">auth.py:124-354</code></td><td><a href="state.html#auth">Auth</a></td></tr>
+      <tr><td><code>dispatch_hook</code></td><td><code class="src">hooks.py:32-48</code></td><td><a href="state.html#hooks">Hooks</a></td></tr>
+      <tr><td><code>extract_cookies_to_jar</code>, <code>get_cookie_header</code></td><td><code class="src">cookies.py:135-161</code></td><td><a href="state.html#cookies">Cookies</a></td></tr>
+      <tr><td><code>merge_cookies</code></td><td><code class="src">cookies.py:604-625</code></td><td><a href="state.html#cookies">Cookies</a></td></tr>
+      <tr><td><code>CaseInsensitiveDict</code></td><td><code class="src">structures.py:20-93</code></td><td><a href="response.html#build">Response</a></td></tr>
+      <tr><td><code>super_len</code></td><td><code class="src">utils.py:160-228</code></td><td><a href="lifecycle.html#body">Lifecycle</a></td></tr>
+      <tr><td><code>get_netrc_auth</code></td><td><code class="src">utils.py:231-280</code></td><td><a href="state.html#auth">Auth</a></td></tr>
+      <tr><td><code>get_encoding_from_headers</code></td><td><code class="src">utils.py:569-591</code></td><td><a href="response.html#text">Response</a></td></tr>
+      <tr><td><code>should_bypass_proxies</code>, <code>select_proxy</code>, <code>resolve_proxies</code></td><td><code class="src">utils.py:810-939</code></td><td><a href="transport.html#proxies">Transport</a></td></tr>
+      <tr><td><code>default_headers</code></td><td><code class="src">utils.py:951-962</code></td><td><a href="index.html#defaults">Overview</a></td></tr>
+      <tr><td><code>check_header_validity</code></td><td><code class="src">utils.py:1087-1119</code></td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+      <tr><td><code>rewind_body</code></td><td><code class="src">utils.py:1139-1155</code></td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+      <tr><td>Import-time dependency checks</td><td><code class="src">__init__.py:60-124</code></td><td><a href="index.html#defaults">Overview</a></td></tr>
+      <tr><td>Character-detector selection</td><td><code class="src">compat.py:36-51</code></td><td><a href="response.html#text">Response</a></td></tr>
+      <tr><td>Dependencies and extras</td><td><code class="srcx">pyproject.toml:17-56</code></td><td><a href="index.html">Overview</a></td></tr>
+      <tr><td>Timeout semantics (prose)</td><td><code class="srcx">docs/user/advanced.rst:1094-1130</code></td><td><a href="transport.html#timeouts">Transport</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="figures">Figures</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>#</th><th>Subject</th><th>Page</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Layered architecture</td><td><a href="index.html#layers">Overview</a></td></tr>
+      <tr><td>2</td><td>Module tiers</td><td><a href="index.html#modules">Overview</a></td></tr>
+      <tr><td>3</td><td>Sequence of one call</td><td><a href="lifecycle.html#sequence">Lifecycle</a></td></tr>
+      <tr><td>4</td><td>Prepare pipeline</td><td><a href="lifecycle.html#prepare">Lifecycle</a></td></tr>
+      <tr><td>5</td><td><code>merge_setting</code> flow</td><td><a href="lifecycle.html#merge">Lifecycle</a></td></tr>
+      <tr><td>6</td><td>Body selection</td><td><a href="lifecycle.html#body">Lifecycle</a></td></tr>
+      <tr><td>7</td><td>Adapter prefix matching</td><td><a href="transport.html#mount">Transport</a></td></tr>
+      <tr><td>8</td><td>Pool selection</td><td><a href="transport.html#pools">Transport</a></td></tr>
+      <tr><td>9</td><td>Timeout forms and phases</td><td><a href="transport.html#timeouts">Transport</a></td></tr>
+      <tr><td>10</td><td><code>verify</code> outcomes</td><td><a href="transport.html#tls">Transport</a></td></tr>
+      <tr><td>11</td><td>Proxy sources and key order</td><td><a href="transport.html#proxies">Transport</a></td></tr>
+      <tr><td>12</td><td>Redirect loop</td><td><a href="redirects.html#loop">Redirects</a></td></tr>
+      <tr><td>13</td><td>Method and body matrix</td><td><a href="redirects.html#method">Redirects</a></td></tr>
+      <tr><td>14</td><td>Authorization stripping</td><td><a href="redirects.html#auth">Redirects</a></td></tr>
+      <tr><td>15</td><td>History and <code>next</code></td><td><a href="redirects.html#history">Redirects</a></td></tr>
+      <tr><td>16</td><td>Failures by stage</td><td><a href="failures.html#when">Failures</a></td></tr>
+      <tr><td>17</td><td>Exception tree</td><td><a href="failures.html#tree">Failures</a></td></tr>
+      <tr><td>18</td><td>urllib3 → Requests translation</td><td><a href="failures.html#map">Failures</a></td></tr>
+      <tr><td>19</td><td>Body states</td><td><a href="response.html#body">Response</a></td></tr>
+      <tr><td>20</td><td>Encoding selection</td><td><a href="response.html#text">Response</a></td></tr>
+      <tr><td>21</td><td>Digest sequence</td><td><a href="state.html#auth">Auth</a></td></tr>
+      <tr><td>22</td><td>Cookie flow</td><td><a href="state.html#cookies">Cookies</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="pager"><a href="state.html">← Auth, cookies, hooks</a><a href="index.html">Back to Overview</a></div>
+</main>
+</body>
+</html>

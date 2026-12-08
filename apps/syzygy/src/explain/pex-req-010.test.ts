@@ -217,7 +217,7 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
       .toMatch(/^no candidate was published: the stand-in author result \/.+\/stand-in\/author\/out cannot be read \(ENOENT\)$/u);
     const published = await runWithCandidate({ 'clean.html': CLEAN });
     expect(String((published.record['stop'] as Record<string, unknown>)['detail']))
-      .toBe(`candidate ${String(candidateOf(published)['identity'])} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`);
+      .toBe(`candidate ${String(candidateOf(published)['identity'])} was published, but no coach assessed it: no coach result was handed in with --stand-in, and this version of the explain command starts no coach session, so no candidate has a valid assessment`);
   });
 });
 

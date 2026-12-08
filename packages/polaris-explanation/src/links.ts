@@ -3,6 +3,7 @@
 // stands, and the link is kept. A link with a scheme, or one that starts `//`, points outside the site: it is marked as external
 // and nothing here fetches it or reads it further.
 import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, type MarkupDocument } from './markup.js';
+import { own } from './keyed.js';
 
 export interface LinkResult {
   /** The site path of the page that holds the link. */
@@ -79,7 +80,7 @@ export function checkLinks(files: Readonly<Record<string, string>>, others: read
       const fail = (detail: string): void => { results.push({ page, href: written, result: 'fails', detail, at }); };
       if (target === undefined) {
         fail('the link climbs out of the site');
-      } else if (files[target] === undefined && !others.includes(target)) {
+      } else if (own(files, target) === undefined && !others.includes(target)) {
         fail(`the site holds no file ${target}`);
       } else if (fragment !== '' && !(ids.get(target)?.has(fragment) ?? false)) {
         fail(`${target} holds no element with the id ${fragment}`);

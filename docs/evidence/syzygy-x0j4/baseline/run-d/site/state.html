@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auth, cookies, hooks — Requests, explained</title>
+<link rel="stylesheet" href="assets/site.css">
+<style>.fig .l{marker-end:url(#ah)}.fig .lp{marker-end:url(#ah-p)}.fig .le{marker-end:url(#ah-e)}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-p" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahf-e" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<nav class="side" aria-label="Pages">
+  <p class="brand"><span>requests</span> / explained</p>
+  <p class="pin">psf/requests @ 76dfda3</p>
+  <ol>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="lifecycle.html">Request lifecycle</a></li>
+    <li><a href="transport.html">Transport: pools, TLS, proxies, timeouts</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures and exceptions</a></li>
+    <li><a href="response.html">Reading the response</a></li>
+    <li><a href="state.html" aria-current="page">Auth, cookies, hooks</a></li>
+    <li><a href="sources.html">Source index</a></li>
+  </ol>
+  <p class="note">Citation chips such as <code class="src">sessions.py:752</code> name a file and line in the pinned commit.</p>
+</nav>
+
+<main id="main">
+  <p class="kicker">Mechanism 5</p>
+  <h1>Three small extension points carry the stateful features.</h1>
+  <p class="lede">Authentication is a callable applied to the prepared request. Cookies are a jar consulted before sending and updated after. Hooks are callbacks run on each response. Digest auth is built from all three.</p>
+
+  <h2 id="auth">Authentication</h2>
+  <p>An auth object is any callable that takes a <code>PreparedRequest</code> and returns it, usually after adding a header <code class="src">auth.py:78-82</code>. <code>prepare_auth</code> calls it as the second-to-last preparation step <code class="src">models.py:670-697</code>.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>What you provide</th><th>What happens</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td><code>auth=("user", "pass")</code></td><td>Wrapped in <code>HTTPBasicAuth</code>; sets <code>Authorization: Basic …</code></td><td><code class="src">models.py:683-685</code> <code class="src">auth.py:111-113</code></td></tr>
+      <tr><td><code>auth=SomeAuth()</code></td><td>Called with the prepared request; whatever it returns replaces the request's state</td><td><code class="src">models.py:688-694</code></td></tr>
+      <tr><td>No <code>auth</code>, but <code>https://user:pass@host/</code></td><td>Credentials are taken from the URL and treated as Basic</td><td><code class="src">models.py:677-680</code></td></tr>
+      <tr><td>No auth on the call or the session, <code>trust_env</code> true</td><td><code>.netrc</code> is searched for the host</td><td><code class="src">sessions.py:536-538</code> <code class="src">utils.py:231-280</code></td></tr>
+      <tr><td><code>session.auth = …</code></td><td>Used when the call passes none</td><td><code class="src">sessions.py:551</code></td></tr>
+      <tr><td><code>HTTPProxyAuth(user, pass)</code></td><td>Sets <code>Proxy-Authorization</code> instead</td><td><code class="src">auth.py:116-121</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>The netrc file is <code>$NETRC</code> if set, otherwise <code>~/.netrc</code> then <code>~/_netrc</code>; parse and permission errors are ignored silently <code class="src">utils.py:239-243</code> <code class="src">utils.py:78</code> <code class="src">utils.py:272-276</code>.</li>
+    <li>After the auth callable runs, <code>Content-Length</code> is recomputed, since the callable may have changed the body <code class="src">models.py:696-697</code>.</li>
+    <li>On a cross-host redirect the <code>Authorization</code> header is removed; see <a href="redirects.html#auth">Redirects</a>.</li>
+  </ul>
+
+  <h3>Digest: a challenge answered by a hook</h3>
+  <p><code>HTTPDigestAuth</code> cannot build its header until the server has sent a challenge. So its <code>__call__</code> registers two response hooks and waits <code class="src">auth.py:321-343</code>. When a 401 arrives, <code>handle_401</code> answers it by sending a second request through the same adapter.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 21, scrollable">
+    <svg class="fig" viewBox="0 0 880 404" role="img" aria-labelledby="f21t f21d">
+      <title id="f21t">Digest authentication sequence</title>
+      <desc id="f21d">Session.send sends the request without an Authorization header. The server answers 401 with a Digest challenge. The response hook handle_401 parses the challenge, drains and closes the response, copies the request, adds an Authorization header and sends it through the same adapter. The server answers 200, which is returned with the 401 response in its history.</desc>
+      <rect class="bp" x="35" y="12" width="150" height="30"/><text class="ms c h" x="110" y="32">Session.send</text>
+      <rect class="b" x="255" y="12" width="190" height="30"/><text class="ms c" x="350" y="32">handle_401 (hook)</text>
+      <rect class="b" x="515" y="12" width="150" height="30"/><text class="ms c" x="590" y="32">HTTPAdapter</text>
+      <rect class="bx" x="745" y="12" width="110" height="30"/><text class="ms c" x="800" y="32">server</text>
+      <path class="life" d="M110 42V394M350 42V394M590 42V394M800 42V394"/>
+
+      <text class="ms" x="118" y="68">adapter.send(request)</text><path class="lp" d="M110 74H588"/>
+      <text class="ms" x="598" y="94">no Authorization</text><path class="lp" d="M590 100H798"/>
+      <text class="ms te" x="598" y="122">401 + Digest challenge</text><path class="l d" d="M800 128H592"/>
+      <text class="ms" x="118" y="150">Response 401</text><path class="l d" d="M590 156H112"/>
+      <text class="ms" x="118" y="180">dispatch_hook("response")</text><path class="lp" d="M110 186H348"/>
+      <rect class="b" x="358" y="196" width="224" height="52"/><text class="s" x="368" y="216">parse challenge · drain and close r</text><text class="s" x="368" y="234">copy request · add Authorization</text>
+      <text class="ms" x="358" y="268">r.connection.send(prep)</text><path class="lp" d="M350 274H588"/>
+      <text class="ms" x="598" y="294">Authorization: Digest …</text><path class="lp" d="M590 300H798"/>
+      <text class="ms tg" x="598" y="322">200</text><path class="l d" d="M800 328H592"/>
+      <text class="ms" x="358" y="350">Response 200</text><path class="l d" d="M590 356H352"/>
+      <text class="ms" x="118" y="378">200, history == [the 401]</text><path class="l d" d="M350 384H112"/>
+    </svg>
+    </div>
+    <figcaption><b>FIG 21</b>The retry bypasses <code>Session.send</code>, which is why the hook appends to <code>history</code> itself. Sources: registration <code class="src">auth.py:339-340</code>; challenge handling <code class="src">auth.py:291-316</code>; header construction <code class="src">auth.py:157-266</code>; hook dispatch <code class="src">sessions.py:791</code>.</figcaption>
+  </figure>
+
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Condition</th><th>Behaviour</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Response is not 4xx</td><td>Returned untouched; the attempt counter resets</td><td><code class="src">auth.py:282-284</code></td></tr>
+      <tr><td>4xx without a Digest challenge, or a second failure in a row</td><td>Returned as is: no further attempt, so a wrong password yields the 401</td><td><code class="src">auth.py:293-294</code> <code class="src">auth.py:318-319</code></td></tr>
+      <tr><td>Algorithm in the challenge</td><td>MD5 (default), MD5-SESS, SHA, SHA-256, SHA-512 are supported; any other gives no header</td><td><code class="src">auth.py:169-208</code></td></tr>
+      <tr><td><code>qop</code></td><td>Absent or <code>auth</code> only; <code>auth-int</code> gives no header</td><td><code class="src">auth.py:241-248</code></td></tr>
+      <tr><td>A nonce is already known</td><td>The header is sent up front on the next request, skipping the 401 round trip</td><td><code class="src">auth.py:324-330</code></td></tr>
+      <tr><td>Body is a file-like object</td><td>Its position is saved and restored before the retry</td><td><code class="src">auth.py:286-290</code> <code class="src">auth.py:331-332</code></td></tr>
+      <tr><td>One auth object shared by several threads</td><td>Nonce and counters live in thread-local storage</td><td><code class="src">auth.py:144-155</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2 id="cookies">Cookies</h2>
+  <p>The session owns a <code>RequestsCookieJar</code>, a standard-library <code>CookieJar</code> with a dictionary interface <code class="src">cookies.py:191</code> <code class="src">sessions.py:498</code>. It is read when a request is prepared and written when a response arrives.</p>
+
+  <figure>
+    <div class="figscroll" tabindex="0" role="group" aria-label="Figure 22, scrollable">
+    <svg class="fig" viewBox="0 0 880 270" role="img" aria-labelledby="f22t f22d">
+      <title id="f22t">Cookie flow for one request</title>
+      <desc id="f22d">The session jar and the cookies argument are merged into a fresh jar, which produces the Cookie header on the prepared request sent to the server. Set-Cookie headers from the server are extracted into the session jar, where they persist, and into response.cookies. Cookies passed as an argument are not written back to the session jar.</desc>
+      <text class="s tp" x="130" y="28">Set-Cookie → session jar: kept for later requests</text>
+      <path class="lp" d="M815 110V36H110V68"/>
+      <rect class="bp" x="20" y="70" width="180" height="44"/><text class="ms c h" x="110" y="97">session.cookies</text>
+      <rect class="b" x="20" y="150" width="180" height="44"/><text class="ms c" x="110" y="177">cookies= argument</text>
+      <text class="s" x="20" y="214">this call only; not written</text><text class="s" x="20" y="230">back to the session jar</text>
+      <path class="l" d="M200 92L268 124"/><path class="l" d="M200 172L268 140"/>
+      <rect class="b" x="270" y="110" width="160" height="44"/><text class="c" x="350" y="137">fresh merged jar</text>
+      <path class="l" d="M430 132H498"/>
+      <rect class="b" x="500" y="110" width="200" height="44"/><text class="c" x="600" y="129">Cookie header on the</text><text class="c" x="600" y="146">PreparedRequest</text>
+      <path class="l" d="M700 132H768"/>
+      <rect class="bx" x="770" y="110" width="90" height="44"/><text class="c" x="815" y="137">server</text>
+      <path class="l" d="M815 154V226H432"/>
+      <rect class="b" x="270" y="206" width="160" height="40"/><text class="ms c" x="350" y="231">response.cookies</text>
+      <text class="s" x="450" y="246">Set-Cookie → cookies of this response</text>
+    </svg>
+    </div>
+    <figcaption><b>FIG 22</b>Sources: merge into a fresh jar <code class="src">sessions.py:524-533</code>; header generation <code class="src">models.py:699-720</code>; session jar update <code class="src">sessions.py:793-799</code>; per-response jar <code class="src">adapters.py:395</code>; extraction <code class="src">cookies.py:135-150</code>.</figcaption>
+  </figure>
+
+  <ul>
+    <li>The <code>Cookie</code> header is generated once per prepared request; calling <code>prepare_cookies</code> again has no effect unless the header is removed first <code class="src">models.py:704-710</code>. The redirect loop does exactly that removal on each hop <code class="src">sessions.py:260-269</code>.</li>
+    <li>Extraction needs the underlying <code>http.client</code> response; a raw object without <code>_original_response</code> contributes no cookies <code class="src">cookies.py:144-145</code>.</li>
+    <li>Because <code>requests.get()</code> builds a new session each time, cookies never carry over between module-level calls <code class="src">api.py:70-71</code>.</li>
+  </ul>
+
+  <h2 id="hooks">Hooks</h2>
+  <p>There is one hook event, <code>response</code> <code class="src">hooks.py:22</code>. Hooks are called in order with the response and the send keyword arguments; a hook that returns a value replaces the response for the hooks after it and for the caller <code class="src">hooks.py:32-48</code>.</p>
+<pre><code>def log(r, *args, **kwargs):
+    print(r.status_code, r.url)
+
+session.hooks["response"].append(log)             # every request
+session.get(url, hooks={"response": log})         # this request</code></pre>
+  <ul>
+    <li>Hooks run after <code>adapter.send</code> returns and before redirects are followed, so they fire once per hop <code class="src">sessions.py:784-791</code> <code class="src">sessions.py:292-301</code>.</li>
+    <li>Registering an unknown event name raises <code>ValueError</code> <code class="src">models.py:262-263</code>.</li>
+    <li>Session hooks and call hooks are merged; if either side has an empty <code>response</code> list the other is used whole <code class="src">sessions.py:108-124</code>.</li>
+    <li>If a hook returns a response that has <code>history</code>, the session collects cookies from those earlier responses too <code class="src">sessions.py:793-797</code>.</li>
+  </ul>
+
+  <h2 id="session">What a Session remembers</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>State</th><th>Lifetime</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td><code>headers</code>, <code>params</code>, <code>auth</code>, <code>proxies</code>, <code>hooks</code>, <code>verify</code>, <code>cert</code>, <code>stream</code>, <code>trust_env</code>, <code>max_redirects</code></td><td>Until changed; merged into every request</td><td><code class="src">sessions.py:442-492</code></td></tr>
+      <tr><td><code>cookies</code></td><td>Grows as servers set cookies</td><td><code class="src">sessions.py:498</code></td></tr>
+      <tr><td><code>adapters</code> and their connection pools</td><td>Until <code>close()</code>, which clears every adapter's pools; leaving a <code>with</code> block calls it</td><td><code class="src">sessions.py:505-509</code> <code class="src">sessions.py:883-886</code> <code class="src">adapters.py:555-563</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A session can be pickled: the attributes in <code>__attrs__</code> are saved, and adapters rebuild their pool managers on load <code class="src">sessions.py:427-440</code> <code class="src">sessions.py:899-905</code> <code class="src">adapters.py:226-237</code>.</p>
+
+  <div class="pager"><a href="response.html">← Reading the response</a><a href="sources.html">Next: Source index →</a></div>
+</main>
+</body>
+</html>
