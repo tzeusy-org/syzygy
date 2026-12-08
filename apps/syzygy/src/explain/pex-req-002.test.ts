@@ -283,7 +283,7 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
     expect(notice).toContain([
       '<main data-pex-shell="withheld">',
       '<h1>This page was withheld by secret screening</h1>',
-      `<p>The page <code>journey.html</code> that the author wrote was withheld whole before publication, because it matched the secret-detection policy, by the detector credential-assignment. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${sha256Hex(journey)}</code>. Detector that matched: <code>credential-assignment</code>. The run record names the page, its digest and the detectors; the matched text is recorded nowhere.</p>`,
+      `<p>The page <code>journey.html</code> that the author wrote was withheld whole before publication, because it matched the secret-detection policy, by the detector credential-assignment. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${sha256Hex(journey)}</code>. Detector that matched: <code>credential-assignment</code>. The run record names the page, its digest and the detectors; the matched text is recorded nowhere. Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.</p>`,
       '<p><a href="../index.html">Contents of this explanation</a></p>',
       '</main>',
     ].join('\n'));

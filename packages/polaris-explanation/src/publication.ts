@@ -563,10 +563,14 @@ function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure
   const detectors = item.detectors.length === 0
     ? ''
     : ` Detector${item.detectors.length === 1 ? '' : 's'} that matched: ${item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ')}.`;
+  // Line positions are not recorded: the policy retains detectorId, not a position, for an item excluded whole (syzygy-x0j4.13).
+  const where = item.class === 'excluded-artifact'
+    ? ' Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.'
+    : '';
   return shellPage(`Withheld by screening: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="withheld">`,
     '<h1>This page was withheld by secret screening</h1>',
-    `<p>The page <code>${escapeHtml(name)}</code> that the author wrote was withheld whole before publication, because ${escapeHtml(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${escapeHtml(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.</p>`,
+    `<p>The page <code>${escapeHtml(name)}</code> that the author wrote was withheld whole before publication, because ${escapeHtml(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${escapeHtml(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
