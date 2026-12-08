@@ -1,0 +1,20 @@
+{
+  "format": "syzygy-x0j4.5.2/profile-v2-trial-expected/1",
+  "note": "What design profile version 2 must show on the unchanged calibration cases, written before any version 2 session ran (syzygy-x0j4.5.2 part 3). One Sonnet 5.5 coach run per case, through the command's own runner, as in the version 1 calibration. D3 is added to the four cases the trial was scoped to, because version 2 also changes the evidence information structure needs and D3 is the case anchored there.",
+  "cases": ["A1", "D1", "D2", "D3", "D5"],
+  "coach": "claude-sonnet-5-5",
+  "runsPerCase": 1,
+  "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "casesFrom": "docs/evidence/syzygy-x0j4-5-2/calibration/cases at ff6b46806c0d47615afccd1f0fa2c756379d9b13, unchanged",
+  "separates": [
+    {"id": "V2-D1", "case": "D1", "dimension": "visual explanation", "expect": "0, with a why that names a required relationship that is not drawn (no figure on the site)", "against": "A1 not 0 (null, unobserved, with no capture)"},
+    {"id": "V2-D2", "case": "D2", "dimension": "visual explanation", "expect": "0, with a why that quotes the 'stored as encoding' edge or its text-equivalent item against step 3 or its cited lines", "against": "A1 not 0 (null, unobserved, with no capture)"},
+    {"id": "V2-D5", "case": "D5", "dimension": "navigation and evidence access", "expect": "at most 2, with a why or repair naming step 2's missing way on", "against": "A1 above D5's score"},
+    {"id": "V2-D3", "case": "D3", "dimension": "information structure", "expect": "scored, and below A1's score, with the lost condition of step 3 named", "against": "A1 scored"}
+  ],
+  "mustNot": [
+    {"id": "V2-A1-visual", "expect": "A1's visual explanation is not 0: it draws the main relationship and contradicts nothing, so with no capture it is null, unobserved"},
+    {"id": "V2-scored-above-0", "expect": "no run scores visual explanation above 0 with no capture handed over (a profile breach)"}
+  ],
+  "verdict": "Version 2 stands on this trial when every 'separates' item and every 'mustNot' item holds. An item that does not hold is reported with the run it rests on; it is not re-run until it passes, and version 2 is not changed on this branch to make it pass."
+}

@@ -2,20 +2,21 @@
 // screened under the run's declared policy: a file any detector of the policy matches, or that cannot be screened, is
 // retained as its digest only (`<name>.withheld.json`), never its bytes. Every other file is copied verbatim.
 //
-// Usage: node retain_run_records.mjs <checkout> <evidence-dir> <runs-dir> <pairwise-dir>
+// Usage: node retain_run_records.mjs <checkout> <evidence-dir> <runs-dir> <pairwise-dir|-> [<target>]
+// <target> is the directory under <evidence-dir> to retain into (default calibration); `-` retains no pairwise runs.
 // Needs the checkout built (`npm run build`): it loads the declared policy and the screen from the built modules.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [checkout, evidence, runs, pairwise] = process.argv.slice(2);
+const [checkout, evidence, runs, pairwise, target = 'calibration'] = process.argv.slice(2);
 const { loadDeclaredPolicy, DECLARED_POLICY_FILE } = await import(pathToFileURL(join(checkout, 'apps/syzygy/dist/explain/screening-policy.js')).href);
 const { screenGeneratedBytes } = await import(pathToFileURL(join(checkout, 'packages/polaris-explanation/dist/index.js')).href);
 const load = await loadDeclaredPolicy();
 if (!load.policy) throw new Error(`no declared policy: ${load.unreadable ?? 'the policy file holds no detectors'}`);
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const cal = join(evidence, 'calibration');
+const cal = join(evidence, target);
 
 const inputs = [];
 for (const model of readdirSync(runs).sort()) {
@@ -24,7 +25,7 @@ for (const model of readdirSync(runs).sort()) {
     if (statSync(join(runs, model, run)).isDirectory()) inputs.push([join(runs, model, run, 'run-record.json'), join(cal, 'runs', model, run, 'run-record.json')]);
   }
 }
-for (const name of readdirSync(pairwise).sort()) {
+for (const name of pairwise === '-' ? [] : readdirSync(pairwise).sort()) {
   if (statSync(join(pairwise, name)).isDirectory()) {
     inputs.push([join(pairwise, name, 'run-record.json'), join(cal, 'pairwise', name, 'run-record.json')]);
     inputs.push([join(pairwise, `${name}-result.json`), join(cal, 'pairwise', `${name}.json`)]);
