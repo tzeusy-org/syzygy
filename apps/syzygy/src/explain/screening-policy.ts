@@ -12,10 +12,11 @@
 //     by `compileDetectors` of `@syzygy/three-surface-poc-core/screening`, the maintained set; no detector is recovered from the
 //     tag `polaris-v1-final`. A detector the compiler refuses refuses the whole policy;
 //   - the denied paths of `sourceAdmission`, by `deniedPathReason` of the same entry;
-//   - the whole-artifact rule of `publicSourceScope.secretRedaction` for generated text;
+//   - whole-artifact withholding: a source file, and each generated text item (a body or a file name a session hands back
+//     or the run builds to hand over), is withheld whole on any detector match. Span redaction (`redacted-span`) is not used:
+//     the policy grants it only to a public repository's project-documentation bodies and screens agent-written text "as
+//     before" (`publicSourceScope.secretRedaction.appliesTo`; `redactionClasses.neverEmitted`);
 //   - the classification rules of `publicSourceScope.contentClassification`.
-// The match positions a redaction needs are found from the same detector strings the compiler accepted; whatever a redaction
-// leaves is screened again by the compiled detectors, so a position found wrongly withholds more, never less.
 // A file that is missing, unreadable, not JSON, or lacking any field above is no policy: the run stops before reading source.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -58,27 +59,6 @@ function text(object: unknown, key: string, where: string): string {
   const value = field(object, key, where);
   if (typeof value !== 'string' || value.length === 0) throw new PolicyFault(`${where}.${key} is not a non-empty string`);
   return value;
-}
-
-/** Where each declared detector matches, from the same strings the compiler accepted. */
-function rangesOf(detector: PolicyDetector): (subject: string) => [number, number][] {
-  if (detector.kind === 'literal-fragment') {
-    return (subject) => {
-      const found: [number, number][] = [];
-      for (const value of detector.values) {
-        for (let at = subject.indexOf(value); at !== -1; at = subject.indexOf(value, at + 1)) found.push([at, at + value.length]);
-      }
-      return found;
-    };
-  }
-  const flags = detector.flags.includes('g') ? detector.flags : `${detector.flags}g`;
-  return (subject) => {
-    const found: [number, number][] = [];
-    for (const match of subject.matchAll(new RegExp(detector.pattern, flags))) {
-      if (match[0].length > 0) found.push([match.index, match.index + match[0].length]);
-    }
-    return found;
-  };
 }
 
 function classificationRules(scope: Json): ClassificationRules {
@@ -130,15 +110,7 @@ export function readDeclaredPolicy(bytes: Uint8Array): DeclaredPolicy | { readon
     } catch (cause) {
       throw new PolicyFault(`the policy detectors do not compile: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
-    const detectors: SecretDetector[] = compiled.map((detector, index) => ({ id: detector.id, matches: detector.matches, ranges: rangesOf(declared[index]!) }));
-    const redaction = objectAt(scope, 'secretRedaction', 'publicSourceScope');
-    const linePattern = text(redaction, 'wholeArtifactLinePattern', 'publicSourceScope.secretRedaction');
-    let line: RegExp;
-    try {
-      line = new RegExp(linePattern, 'u');
-    } catch {
-      throw new PolicyFault('publicSourceScope.secretRedaction.wholeArtifactLinePattern does not compile');
-    }
+    const detectors: SecretDetector[] = compiled.map((detector) => ({ id: detector.id, matches: detector.matches }));
     const admission = objectAt(document, 'sourceAdmission', 'policy');
     const denied = {
       basenames: strings(admission, 'deniedPathBasenames', 'sourceAdmission'),
@@ -148,11 +120,6 @@ export function readDeclaredPolicy(bytes: Uint8Array): DeclaredPolicy | { readon
     return {
       identity: createHash('sha256').update(bytes).digest('hex'),
       detectors,
-      wholeArtifact: {
-        detectorIds: strings(redaction, 'wholeArtifactDetectors', 'publicSourceScope.secretRedaction'),
-        line: (candidate) => line.test(candidate),
-        fragments: strings(redaction, 'wholeArtifactFragments', 'publicSourceScope.secretRedaction'),
-      },
       deniedPath: (path) => deniedPathReason(path, denied),
       classification: classificationRules(scope),
     };

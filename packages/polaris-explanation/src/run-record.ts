@@ -28,15 +28,15 @@ export interface RunConfiguration {
   readonly authorReadsUnscreenedClone: boolean;
 }
 
-/** A span or a whole file withheld from what a session handed back or the run built to hand over (PEX-REQ-002). */
+/** A generated item withheld whole: a file's body (kept as the withheld marker alone, where it stood) or its name (the file not
+ * kept), from what a session handed back or the run built to hand over (PEX-REQ-002). No span is redacted. */
 export interface GeneratedRedaction {
   readonly attempt: string;
-  /** The file's path under the attempt's directory, itself redacted where the policy matches it. */
+  /** Where the item stood: the file's path under the attempt's directory, or the withheld marker when the name is the item. */
   readonly file: string;
-  readonly class: 'redacted-span' | 'excluded-artifact' | 'unclassifiable-excluded';
-  /** For a span, where it stood; absent for a whole file. */
-  readonly line?: number;
-  readonly column?: number;
+  readonly item: 'body' | 'name';
+  readonly class: 'excluded-artifact' | 'unclassifiable-excluded';
+  /** The whole file's content digest, never a digest of a matched part or of a name alone. */
   readonly sha256: string;
 }
 

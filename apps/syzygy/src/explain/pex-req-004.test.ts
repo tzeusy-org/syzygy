@@ -1,6 +1,7 @@
 // PEX-REQ-004 — an author session's unscreened read is disclosed wherever it occurs. Three runs, as the requirement's case names
-// them: one configured with that access that publishes its site, one so configured that stops before any page is rendered, and
-// one configured without it. The configured runs use a stand-in author only: the access is a field of the stand-in's recorded
+// them: one configured with that access that publishes its site, one so configured that ends before any page is rendered, and
+// one configured without it. A recorded stop renders the stop's pages, so the run that ends before any page is a command that
+// fails part way (its record left incomplete), not a recorded stop. The configured runs use a stand-in author only: the access is a field of the stand-in's recorded
 // configuration, and no input of the command gives a session started on a provider the clone (task 1.4).
 //
 // Observable: the run record's configuration and statement; each page's route to the disclosure page and its machine-readable
@@ -53,7 +54,7 @@ describe('PEX-REQ-004: a run configured with the unscreened read discloses it in
 });
 
 describe('PEX-REQ-004: a run that publishes nothing still discloses', () => {
-  it('holds the statement and the provider in the record of a configured run that ends before any page is rendered', async () => {
+  it('holds the statement and the provider in the record of a configured run whose command fails before any page is rendered', async () => {
     const { out, args } = fixture('{"authorReadsUnscreenedClone": true}\n');
     const sessions = async () => {
       throw new Error('the stand-in session step fails before any page is rendered');

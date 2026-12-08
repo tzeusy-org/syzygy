@@ -13,7 +13,7 @@
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
-import { lstat, readFile, readdir, rename, writeFile, mkdir } from 'node:fs/promises';
+import { lstat, open, readFile, readdir, rename, mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -148,11 +148,25 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
 
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-/** Writes a file of the output directory whole: to a sibling name first, then renamed over, so a reader never sees half of it. */
+/** Writes a file of the output directory whole and durably: to a sibling name first, synced, then renamed over and the directory
+ * synced, so a reader never sees half of it and a crash keeps the last whole version. */
 async function writeWhole(file: string, text: string): Promise<void> {
   const partial = `${file}.partial`;
-  await writeFile(partial, text, { flag: 'w' });
+  const handle = await open(partial, 'w');
+  try {
+    await handle.writeFile(text);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
   await rename(partial, file);
+  // The rename is durable only once the directory holding it is: a send record must survive a crash that follows the start.
+  const directory = await open(path.dirname(file), 'r');
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
 }
 
 /** Every file under the recipe directory, or why the recipe cannot be read. */

@@ -1,6 +1,7 @@
 // The core's screening, classification, egress and disclosure decisions, row by row, over stand-in detectors and rules written
 // here (inputs only); every expected value is a literal. The conformance tests of PEX-REQ-002 to 004 drive the same decisions
 // through the command under the declared policy.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { classifyPath, type ClassificationRules } from './classification.js';
 import { decideSend, providersLeft, withdrawnBetween, type SendQuestion } from './egress.js';
@@ -23,27 +24,20 @@ const RULES: ClassificationRules = {
   licenseTreeSuffixes: ['.txt'],
 };
 
-/** A literal detector over one word, placing every occurrence. */
-const word = (id: string, value: string): SecretDetector => ({
-  id,
-  matches: (text) => text.includes(value),
-  ranges: (text) => {
-    const found: [number, number][] = [];
-    for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) found.push([at, at + value.length]);
-    return found;
-  },
-});
+/** A literal detector over one word. */
+const word = (id: string, value: string): SecretDetector => ({ id, matches: (text) => text.includes(value) });
 
 const policy = (detectors: readonly SecretDetector[], overrides: Partial<DeclaredPolicy> = {}): DeclaredPolicy => ({
   identity: 'unit-policy',
   detectors,
-  wholeArtifact: { detectorIds: ['key'], line: (line) => line.startsWith('-----BEGIN'), fragments: ['LS0tLS1'] },
   deniedPath: (path) => (path.endsWith('.env') ? 'denied-suffix' : undefined),
   classification: RULES,
   ...overrides,
 });
 
 const SECRETX = word('secretx', 'SECRETX');
+/** The checker's own digest of a whole text. */
+const sha256Of = (text: string): string => createHash('sha256').update(text).digest('hex');
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 describe('classifyPath places a path in exactly one class, or none', () => {
@@ -84,44 +78,45 @@ describe('the source screen withholds every file it cannot pass, and classes the
   it('withholds a body that is not strict UTF-8, under a policy with no detector, and when a detector throws', () => {
     expect(screen.decide('README.md', new Uint8Array([0xc3, 0x28]))).toEqual({ admit: false, class: 'unclassifiable-excluded' });
     expect(sourceScreen(policy([])).decide('README.md', bytes('plain\n'))).toEqual({ admit: false, class: 'unclassifiable-excluded' });
-    const throwing: SecretDetector = { id: 'broken', matches: () => { throw new Error('broken'); }, ranges: () => [] };
+    const throwing: SecretDetector = { id: 'broken', matches: () => { throw new Error('broken'); } };
     expect(sourceScreen(policy([throwing])).decide('README.md', bytes('plain\n'))).toEqual({ admit: false, class: 'unclassifiable-excluded' });
   });
 
-  it('redacts a recorded path where the policy matches it', () => {
-    expect(screen.redactPath?.('dir/SECRETX.md')).toBe('dir/[withheld: this content matched the secret-detection policy].md');
+  it('withholds a recorded path whole where the policy matches it, the overlapping case included', () => {
+    expect(screen.redactPath?.('dir/SECRETX.md')).toBe('[withheld: this content matched the secret-detection policy]');
+    const overlapping = sourceScreen(policy([word('token', 'token=AAAAAAAApass'), word('password', 'password = hunter2hunter2')]));
+    expect(overlapping.redactPath?.('token=AAAAAAAApassword = hunter2hunter2.md')).toBe('[withheld: this content matched the secret-detection policy]');
+    expect(screen.redactPath?.('dir/plain.md')).toBe('dir/plain.md');
   });
 });
 
-describe('screenGenerated redacts a placed match in place, and withholds what a span cannot hold', () => {
-  const screen = (text: string, detectors: readonly SecretDetector[] = [SECRETX], overrides: Partial<DeclaredPolicy> = {}) =>
-    screenGenerated(policy(detectors, overrides), text);
+describe('screenGenerated withholds a generated item whole on any match, and makes no span or partial digest', () => {
+  const screen = (text: string, detectors: readonly SecretDetector[] = [SECRETX]) => screenGenerated(policy(detectors), text);
 
   it('passes a clean text unchanged', () => {
     expect(screen('nothing here\n')).toEqual({ kind: 'clean', text: 'nothing here\n' });
   });
 
-  it('replaces each placed span with the marker and names it by line, column and digest', () => {
-    expect(screen('one\r\ntwo SECRETX three\rfour SECRETX\n')).toEqual({
-      kind: 'redacted',
-      text: 'one\r\ntwo [withheld: this content matched the secret-detection policy] three\rfour [withheld: this content matched the secret-detection policy]\n',
-      spans: [
-        { line: 2, column: 5, sha256: 'a3b58ff1c1b74d871af43da6c1163f782e4af57090948a209de8dcc80476d1eb' },
-        { line: 3, column: 6, sha256: 'a3b58ff1c1b74d871af43da6c1163f782e4af57090948a209de8dcc80476d1eb' },
-      ],
-    });
+  it.each([
+    ['one match', 'two SECRETX three\n', [SECRETX], 'excluded-artifact'],
+    ['two matches on two lines', 'one\r\ntwo SECRETX three\rfour SECRETX\n', [SECRETX], 'excluded-artifact'],
+    ['a detector throws', 'SECRETX', [{ ...SECRETX, matches: () => { throw new Error('broken'); } }], 'unclassifiable-excluded'],
+    ['the policy has no detector', 'plain', [], 'unclassifiable-excluded'],
+  ] as const)('withholds the whole text when %s, with the whole text\'s digest', (_case, text, detectors, withheldAs) => {
+    expect(screen(text, detectors as readonly SecretDetector[])).toEqual({ kind: 'withheld', class: withheldAs, sha256: sha256Of(text) });
   });
 
-  it.each([
-    ['a whole-artifact detector matches', 'x KEY y', [word('key', 'KEY')], 'excluded-artifact'],
-    ['a key-block line is present', '-----BEGIN THING\nSECRETX', [SECRETX], 'excluded-artifact'],
-    ['a whole-artifact fragment is present', 'LS0tLS1 SECRETX', [SECRETX], 'excluded-artifact'],
-    ['the detector cannot place its match', 'SECRETX', [{ ...SECRETX, ranges: () => [] }], 'excluded-artifact'],
-    ['a match is left after redaction', 'SECRETX SECRETX', [{ ...SECRETX, ranges: () => [[0, 7]] as [number, number][] }], 'excluded-artifact'],
-    ['a detector throws', 'SECRETX', [{ ...SECRETX, matches: () => { throw new Error('broken'); } }], 'unclassifiable-excluded'],
-    ['the policy has no detector', 'SECRETX', [], 'unclassifiable-excluded'],
-  ] as const)('withholds the whole text when %s', (_case, text, detectors, withheldAs) => {
-    expect(screen(text, detectors as readonly SecretDetector[])).toEqual({ kind: 'withheld', class: withheldAs, sha256: expect.stringMatching(/^[0-9a-f]{64}$/u) });
+  it('withholds overlapping matches whole: no remainder of either survives (review B1 probes)', () => {
+    // Two detectors whose matches overlap: one ends inside the other's start. A left-to-right, non-overlapping scan of the
+    // first leaves the second's value behind; a whole-item screen keeps neither.
+    const token = word('token', 'token=AAAAAAAApass');
+    const password = word('password', 'password = hunter2hunter2');
+    expect(screen('token=AAAAAAAApassword = hunter2hunter2', [token, password]).kind).toBe('withheld');
+    const secret = word('secret', 'secret: PEXSYNTHETICvalue999');
+    const tokenX = word('token-x', 'token=xxxxxxxxsecret');
+    const screened = screen('see token=xxxxxxxxsecret: PEXSYNTHETICvalue999 here', [tokenX, secret]);
+    expect(screened.kind).toBe('withheld');
+    expect(JSON.stringify(screened)).not.toContain('PEXSYNTHETICvalue999');
   });
 });
 

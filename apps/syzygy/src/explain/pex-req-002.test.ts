@@ -1,14 +1,15 @@
 // PEX-REQ-002 — secret screening covers everything sent, kept or rendered, and fails closed. Five fixture runs under the policy
 // declared in `.syzygy/governance/`: a subject holding planted matches; a stand-in author whose page title, prose and one file
 // name hold them; a stand-in coach whose output holds one; a subject carrying a permissive policy file of its own beside a
-// planted match; and the policy removed. Beside them, a declared policy file with no detector, which is no policy.
+// planted match; and the policy removed. Beside them, a declared policy file with no detector, which is no policy, and two
+// sessions that write outside `out/` (one whose intake then fails): nothing they wrote stays unscreened.
 //
 // Observable: the output files, the payloads at the boundary (each stand-in start's directory), the run record's policy
 // identity, exclusion and redaction entries, the withheld markers in what the run kept, and the stop reason. The planted values,
 // the sweep and the policy digest are the checker's (`sessions.testkit.ts`). The site of this version publishes no candidate
 // (publication is task 1.6), so a redaction's marker is observed in the kept candidate under `candidates/`, the one place the
 // run keeps generated text; the site's own pages are swept with every other output file.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
@@ -68,8 +69,8 @@ describe('PEX-REQ-002: a planted match in the subject is excluded, and occurs in
   });
 });
 
-describe('PEX-REQ-002: a match in generated text is redacted where it stood', () => {
-  it("redacts the author's title and prose and the coach's output in place, withholds a file named by the value, and records each", async () => {
+describe('PEX-REQ-002: a match in generated text is withheld where it stood, item by item', () => {
+  it("withholds the author's page and the coach's output whole, the marker where each stood, withholds a file named by the value, and records each by location and whole digest", async () => {
     const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
     const out = join(scratch, 'out');
     const starts: Start[] = [];
@@ -91,17 +92,63 @@ describe('PEX-REQ-002: a match in generated text is redacted where it stood', ()
     const result = await runExplain(args(out), declaredDependencies(sessions));
     expect(result.status).toBe(0);
     expect(starts.map((start) => start.attempt)).toEqual(['author-1', 'coach-1']);
-    expect(readFileSync(join(out, 'candidates/author-1/index.html'), 'utf8')).toBe(
-      `<!DOCTYPE html>\n<html><head><title>Setup: ${MARKER}</title></head>\n<body><p>The service lives at ${MARKER}example.invalid/ today.</p></body></html>\n`,
-    );
-    expect(readFileSync(join(out, 'candidates/coach-1/assessment.json'), 'utf8')).toBe(`{"summary": "the guide says ${MARKER} here"}\n`);
+    // Span redaction is not used (the declared policy screens agent-written text whole): each item that matched is the marker.
+    expect(readFileSync(join(out, 'candidates/author-1/index.html'), 'utf8')).toBe(MARKER);
+    expect(readFileSync(join(out, 'candidates/coach-1/assessment.json'), 'utf8')).toBe(MARKER);
     expect(filesUnder(join(out, 'candidates'))).toEqual(['author-1/index.html', 'coach-1/assessment.json']);
     expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
-      { attempt: 'author-1', file: 'index.html', class: 'redacted-span', line: 2, column: 27, sha256: sha256Hex('password = PEXSYNTHETICnotasecret0001') },
-      { attempt: 'author-1', file: 'index.html', class: 'redacted-span', line: 3, column: 31, sha256: sha256Hex('https://pexuser:PEXSYNTHETICnotasecret0002@') },
-      { attempt: 'author-1', file: MARKER, class: 'excluded-artifact', sha256: sha256Hex(namedPage) },
-      { attempt: 'coach-1', file: 'assessment.json', class: 'redacted-span', line: 1, column: 29, sha256: sha256Hex('password = PEXSYNTHETICnotasecret0001') },
+      { attempt: 'author-1', file: 'index.html', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(page) },
+      { attempt: 'author-1', file: MARKER, item: 'name', class: 'excluded-artifact', sha256: sha256Hex(namedPage) },
+      { attempt: 'coach-1', file: 'assessment.json', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(assessment) },
     ]);
+    // No digest of a matched part, or of a name alone, is recorded anywhere (review S1).
+    const recordText = readFileSync(join(out, 'run-record.json'), 'utf8');
+    for (const part of [PLANTED_ASSIGNMENT, PLANTED_URL, 'https://pexuser:PEXSYNTHETICnotasecret0002@', `${PLANTED_ASSIGNMENT.replace(/ /gu, '')}.html`]) {
+      expect(recordText).not.toContain(sha256Hex(part));
+    }
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: nothing a session writes stays unscreened in the output directory', () => {
+  it('removes the whole working directory after intake: a file written beside out/ is neither kept nor left', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      await run.send('author-1', 'fixture-provider', async (directory) => {
+        await standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': '<p>clean</p>\n' })(directory);
+        writeFileSync(join(directory, 'scratch-notes.txt'), `${PLANTED_ASSIGNMENT}\n`);
+        writeFileSync(join(directory, 'source', 'README.md'), `${PLANTED_URL}\n`);
+      });
+      expect(await run.intake('author-1')).toEqual({ kept: ['index.html'], withheld: 0 });
+      expect(existsSync(join(out, 'work', 'author-1'))).toBe(false);
+      return undefined;
+    };
+    expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
+    expect(filesUnder(join(out, 'candidates'))).toEqual(['author-1/index.html']);
+    expect(sweep(out)).toEqual([]);
+  });
+
+  it('removes the whole working directory when intake fails part way', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      await run.send('author-1', 'fixture-provider', async (directory) => {
+        await standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': '<p>clean</p>\n' })(directory);
+        writeFileSync(join(directory, 'scratch-notes.txt'), `${PLANTED_ASSIGNMENT}\n`);
+        // The kept copy's place is taken already, so intake's exclusive write fails.
+        mkdirSync(join(out, 'candidates', 'author-1'), { recursive: true });
+        writeFileSync(join(out, 'candidates', 'author-1', 'index.html'), 'taken\n');
+      });
+      await expect(run.intake('author-1')).rejects.toThrow(/EEXIST/u);
+      expect(existsSync(join(out, 'work', 'author-1'))).toBe(false);
+      return undefined;
+    };
+    expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
     expect(sweep(out)).toEqual([]);
   });
 });

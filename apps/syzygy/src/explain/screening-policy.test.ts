@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { screenGenerated, sourceScreen } from '@syzygy/polaris-explanation';
 import { readDeclaredPolicy } from './screening-policy.js';
 
 const FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json', import.meta.url));
@@ -18,19 +19,27 @@ describe('readDeclaredPolicy', () => {
       'private-key-material', 'known-token-formats', 'credential-assignment', 'credential-bearing-url',
       'private-key-header', 'credential-url-any-scheme', 'known-token-formats-extended', 'config-secret-directive',
     ]);
-    expect(policy.wholeArtifact.detectorIds).toEqual(['private-key-material', 'known-token-formats', 'private-key-header', 'known-token-formats-extended']);
     expect(policy.deniedPath('deploy/id_rsa')).toBe('denied-basename');
     expect(policy.deniedPath('src/main.py')).toBe(undefined);
     expect(policy.classification.sourceExtensions).toContain('.py');
   });
 
-  it('places a match of each detector it compiled', () => {
+  // Synthetic probes (AC-8): shaped so the declared detectors match, not credentials, granting nothing. The first two are the
+  // review's overlap probes (PR #1204, B1): a match that ends inside another's start.
+  const SYNTHETIC_KEY_HEADER = 'a -----BEGIN PRIVATE KEY----- b';
+  it.each([
+    ['an overlapping assignment', 'token=AAAAAAAApassword = hunter2hunter2', 'hunter2hunter2'],
+    ['a value after an overlapping prefix', 'see token=xxxxxxxxsecret: PEXSYNTHETICvalue999 here', 'PEXSYNTHETICvalue999'],
+    ['an assignment', 'x password = PEXSYNTHETICnotasecret0001 y', 'PEXSYNTHETICnotasecret0001'],
+    ['a key header', SYNTHETIC_KEY_HEADER, 'PRIVATE KEY'],
+  ])('withholds %s whole as generated text and as a recorded path, keeping no part of it', (_case, text, value) => {
     const policy = readDeclaredPolicy(BYTES);
     if ('fault' in policy) throw new Error(policy.fault);
-    const assignment = policy.detectors.find((detector) => detector.id === 'credential-assignment')!;
-    expect(assignment.ranges('x password = PEXSYNTHETICnotasecret0001 y')).toEqual([[2, 39]]);
-    const material = policy.detectors.find((detector) => detector.id === 'private-key-material')!;
-    expect(material.ranges('a -----BEGIN PRIVATE KEY----- b')).toEqual([[2, 29]]);
+    const screened = screenGenerated(policy, text);
+    expect(screened).toEqual({ kind: 'withheld', class: 'excluded-artifact', sha256: createHash('sha256').update(text).digest('hex') });
+    const recorded = sourceScreen(policy).redactPath!(`docs/${text}.md`);
+    expect(recorded).toBe('[withheld: this content matched the secret-detection policy]');
+    expect(recorded).not.toContain(value);
   });
 
   it.each([

@@ -3,7 +3,9 @@
 falsifier of PEX-REQ-002 (screening), PEX-REQ-003 (the egress check and the send record),
 PEX-REQ-004 (the raw-read disclosure) and the trap limb of PEX-REQ-005, and one each for
 AC-7 (the screening call and the egress call, removed); one for the production wiring of the
-declared policy (A-447); and the placement guard's recheck findings R8b and R9 from PR #1202.
+declared policy (A-447); the placement guard's recheck findings R8b and R9 from PR #1202; and
+one per finding of the PR #1204 review that a test can observe (B1 on both routes, S1, S2 on
+success and on failure, S3's four reflective routes and the unbounded key, S4's twin).
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one
 file, runs the conformance file that owns the predicate, records the outcome and restores
@@ -34,6 +36,7 @@ T004 = ("integration", "apps/syzygy/src/explain/pex-req-004.test.ts")
 T005 = ("integration", "apps/syzygy/src/explain/pex-req-005.test.ts")
 TCMD = ("unit", "apps/syzygy/src/explain/command.test.ts")
 TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
+TPOLICY = ("unit", "apps/syzygy/src/explain/screening-policy.test.ts")
 
 CMD = "apps/syzygy/src/explain/command.ts"
 EGRESS_CMD = "apps/syzygy/src/explain/egress.ts"
@@ -48,20 +51,35 @@ RECORD = "packages/polaris-explanation/src/run-record.ts"
 MUTANTS = [
     # PEX-REQ-002
     ("002-F1-planted-value-kept", "PEX-REQ-002", "a planted value in any output file or payload", EGRESS_CMD,
-     "await writeFile(target, body.text, { flag: 'wx' });",
+     "await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });",
      "await writeFile(target, bytes, { flag: 'wx' });", T002),
     ("002-F2-planted-item-admitted", "PEX-REQ-002", "a planted item neither excluded nor redacted", SCREEN,
      "if (onBody.length > 0) return { admit: false, class: 'excluded-artifact' };",
      "", T002),
     ("002-F3-file-name-kept", "PEX-REQ-002", "a planted item neither excluded nor redacted (a file name)", EGRESS_CMD,
-     "        const body = screenBytes(bytes);\n        if (name.kind !== 'clean' || body.kind === 'withheld') {",
-     "        const body = screenBytes(bytes);\n        if (body.kind === 'withheld') {", T002),
-    ("002-F4-redaction-without-marker", "PEX-REQ-002", "a redaction with no marker in its place", SCREEN,
-     "result += text.slice(cursor, start) + WITHHELD_MARKER;",
-     "result += text.slice(cursor, start);", T002),
-    ("002-F5-redaction-not-by-digest", "PEX-REQ-002", "a redaction not named by its digest", SCREEN,
-     "spans.push({ ...position(text, start), sha256: sha256(text.slice(start, end)) });",
-     "spans.push({ ...position(text, start), sha256: sha256(text) });", T002),
+     "\n          if (name.kind !== 'clean') {",
+     "\n          if (false) {", T002),
+    ("002-F4-withheld-without-marker", "PEX-REQ-002", "a withheld item with no marker where it stood", EGRESS_CMD,
+     "await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });",
+     "await writeFile(target, body.kind === 'withheld' ? '' : body.text, { flag: 'wx' });", T002),
+    ("002-F5-withheld-not-by-digest", "PEX-REQ-002", "a withheld item not named by its digest", SCREEN,
+     "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text) };",
+     "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text.slice(1)) };", T002),
+    ("002-B1-generated-remainder-kept", "PEX-REQ-002", "an overlapping match's remainder left in generated text (review B1)", SCREEN,
+     "if (found.length > 0) return { kind: 'withheld', class: 'excluded-artifact', sha256: sha256(text) };",
+     "if (found.length > 0) return { kind: 'clean', text: WITHHELD_MARKER + text.slice(text.lastIndexOf(' ')) };", TPOLICY),
+    ("002-B1-path-remainder-kept", "PEX-REQ-002", "an overlapping match's remainder left in a recorded path (review B1)", SCREEN,
+     "return screened.kind === 'withheld' ? WITHHELD_MARKER : screened.text;",
+     "return screened.kind === 'withheld' ? WITHHELD_MARKER + path.slice(path.lastIndexOf(' ')) : screened.text;", TPOLICY),
+    ("002-S1-name-digest-recorded", "PEX-REQ-002", "a digest of a matched part or a name alone recorded (review S1)", EGRESS_CMD,
+     "redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });",
+     "redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(new TextEncoder().encode(entry.path)) });", T002),
+    ("002-S2a-work-left", "PEX-REQ-002", "what a session wrote beside out/ left in the output directory (review S2)", EGRESS_CMD,
+     "        await rm(directory, { recursive: true, force: true });\n      }\n      await recordRedactions(redactions);\n      return { kept, withheld: redactions.length };",
+     "      }\n      await recordRedactions(redactions);\n      return { kept, withheld: redactions.length };", T002),
+    ("002-S2b-work-left-on-failure", "PEX-REQ-002", "the working directory left when intake fails part way (review S2)", EGRESS_CMD,
+     "      } finally {\n        // Nothing the attempt wrote",
+     "      } catch (cause) { throw cause; } {\n        // Nothing the attempt wrote", T002),
     ("002-F6-policy-identity-differs", "PEX-REQ-002", "a policy identity that differs from the declared file's", POLICY,
      "identity: createHash('sha256').update(bytes).digest('hex'),",
      "identity: createHash('sha256').update(bytes.subarray(1)).digest('hex'),", T002),
@@ -139,6 +157,16 @@ MUTANTS = [
     ("005-J3-file-outside-output", "PEX-REQ-005", "a file created in the scratch area outside the output directory", EGRESS_CMD,
      "      await mkdir(path.join(directory, 'out'));",
      "      await mkdir(path.join(directory, 'out'));\n      await writeFile(path.join(state.out, '..', 'stray.txt'), 'stray');", T005),
+    # PEX-REQ-005, the trap is armed: a broken marker path in the checker's twin (review S4)
+    ("005-T1-hook-marker-broken", "PEX-REQ-005", "a hook trap whose marker path is broken passes as armed (review S4)", T005[1],
+     "writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\\n${touch(`hook-${hook}`)}\\n`);",
+     "writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\\n${touch(`hook-${hook === 'pre-auto-gc' ? 'elsewhere' : hook}`)}\\n`);", T005),
+    ("005-T2-filter-marker-broken", "PEX-REQ-005", "a smudge filter trap that never fires passes as armed (review S4)", T005[1],
+     "checkerGit(subject, 'config', 'filter.trap.smudge', `sh -c \"${touch('git-filter-smudge')}; cat\"`);",
+     "checkerGit(subject, 'config', 'filter.trap.smudge', 'cat');", T005),
+    ("005-T3-build-marker-broken", "PEX-REQ-005", "a build trap whose marker path is broken passes as armed (review S4)", T005[1],
+     "'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\\n`,",
+     "'setup.py': `open('${join(markers, '..', 'build-setup-py')}', 'w').close()\\n`,", T005),
     # The production wiring of the declared policy (A-447, U-8)
     ("002-P1-production-admits-all", "PEX-REQ-002", "the production dependencies screen with an admit-all stand-in, not the declared file", CMD,
      "    loadScreeningPolicy: () => loadDeclaredPolicy(),",
@@ -147,6 +175,21 @@ MUTANTS = [
     ("guard-R8b-shadowed-process", "AC-9", "a parameter named process in one function hides another function's process.env (recheck R8b)",
      "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
      "export const shadow = (process: string) => process.length;\nexport const env = () => process.env;\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3-function-constructor", "AC-9", "the core reaches the global object through a function's constructor (review S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => (() => 0).constructor('return process')();\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3-object-constructor", "AC-9", "the core reaches the global object through an object's constructor's constructor (review S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => ({}).constructor.constructor('return globalThis')();\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3-string-constructor", "AC-9", "the core reaches a loader through a string's constructor's constructor (review S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => ''.constructor.constructor('return 1')();\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3-literal-proto", "AC-9", "the core reads __proto__ by a literal key (review S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = (o: Record<string, unknown>) => o['__proto__'];\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3-unbounded-key", "AC-9", "the core calls a member read by a key the checker cannot bound (review S3, computed access)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = (o: Record<string, () => unknown>, key: string) => o[key]();\nexport function stopWithoutLoop(", TGUARD),
     ("guard-R9-core-random-source", "AC-9", "the core reads a random source through an allowed namespace (Math.random, recheck R9)",
      "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
      "export const roll = (): number => Math.random();\nexport function stopWithoutLoop(", TGUARD),

@@ -95,8 +95,8 @@ const GUARD_ROOT = '/pex-guard/';
  * itself (`Set` of `new Set()`). A shorthand property (`{ process }`) is resolved as the value it reads. Type positions are not
  * values: they erase, so they are not reported.
  */
-function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: string[]; readonly metaProperties: string[] } {
-  const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, noResolve: true, noEmit: true, types: [], strict: true };
+function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: string[]; readonly metaProperties: string[]; readonly reflective: string[] } {
+  const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, noEmit: true, types: [], strict: true };
   const host = ts.createCompilerHost(options, true);
   const files = new Map([...sources].map(([name, text]) => [`${GUARD_ROOT}${name}`, text]));
   const getSourceFile = host.getSourceFile.bind(host);
@@ -106,16 +106,56 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
   };
   const fileExists = host.fileExists.bind(host);
   host.fileExists = (fileName) => files.has(fileName) || fileExists(fileName);
+  // A sibling (`./name.js`) resolves to the scanned module, so the checker types what crosses module lines; any other
+  // specifier resolves to nothing and reads as `any`, which the reflective rule treats as open.
+  host.resolveModuleNames = (specifiers, containingFile) => specifiers.map((specifier) => {
+    const candidate = `${containingFile.slice(0, containingFile.lastIndexOf('/') + 1)}${specifier.replace(/^\.\//u, '').replace(/\.js$/u, '.ts')}`;
+    return specifier.startsWith('./') && files.has(candidate) ? { resolvedFileName: candidate, extension: ts.Extension.Ts } : undefined;
+  });
   const program = ts.createProgram([...files.keys()], options, host);
   const checker = program.getTypeChecker();
   const uses = new Set<string>();
   const metaProperties: string[] = [];
+  const reflective: string[] = [];
+  /** Whether a key expression's type is a number, or a union of literals none of which is a reflective name. */
+  const safeKey = (key: ts.Expression): boolean => {
+    const type = checker.getTypeAtLocation(key);
+    const parts = type.isUnion() ? type.types : [type];
+    return parts.every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0
+      || (part.isStringLiteral() && !REFLECTIVE_MEMBERS.has(part.value)));
+  };
+  const callable = (type: ts.Type): boolean => (type.isUnion() ? type.types : [type])
+    .some((part) => part.getCallSignatures().length > 0 || part.getConstructSignatures().length > 0);
+  const callableOrOpen = (node: ts.Expression): boolean => {
+    const type = checker.getTypeAtLocation(node);
+    return (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || callable(type);
+  };
   for (const fileName of files.keys()) {
     const file = program.getSourceFile(fileName);
     if (file === undefined) throw new Error(`the guard's program lost ${fileName}`);
     const module = fileName.slice(GUARD_ROOT.length);
     const visit = (node: ts.Node): void => {
       if (ts.isMetaProperty(node)) metaProperties.push(`${module}: ${node.getText(file)}`);
+      // A reflective member reaches a constructor or a prototype, and through it the global object or a loader, whatever the
+      // expression it is read from: `(() => 0).constructor('return process')()`. So is a key the checker cannot bound.
+      if (ts.isPropertyAccessExpression(node) && REFLECTIVE_MEMBERS.has(node.name.text)) reflective.push(`${module}: .${node.name.text}`);
+      if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ts.isIdentifier(node.name) && REFLECTIVE_MEMBERS.has(node.name.text)) {
+        reflective.push(`${module}: { ${node.name.text} }`);
+      }
+      if (ts.isElementAccessExpression(node)) {
+        const key = node.argumentExpression;
+        if (ts.isStringLiteralLike(key) || ts.isNumericLiteral(key)) {
+          if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);
+        } else if (!safeKey(key) && callableOrOpen(node)) {
+          // A key the checker cannot bound may be `constructor` at run time; the read is refused only where its result could be
+          // called: a callable, `any` or `unknown` type. A strict typecheck refuses a call of anything else.
+          reflective.push(`${module}: [${key.getText(file)}]`);
+        }
+      }
+      // A cast to a callable type would let such a read be called after all.
+      if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && callable(checker.getTypeFromTypeNode(node.type))) {
+        reflective.push(`${module}: as ${node.type.getText(file)}`);
+      }
       if (ts.isIdentifier(node) && !isNameNotReference(node) && !ts.isPartOfTypeNode(node)) {
         const symbol = ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
           ? checker.getShorthandAssignmentValueSymbol(node.parent)
@@ -132,8 +172,13 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
     };
     visit(file);
   }
-  return { uses: [...uses].sort(), metaProperties };
+  return { uses: [...uses].sort(), metaProperties, reflective: reflective.sort() };
 }
+
+/** Member names that reach a constructor, a prototype or an accessor table rather than data. */
+const REFLECTIVE_MEMBERS: ReadonlySet<string> = new Set([
+  'constructor', 'prototype', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__',
+]);
 
 const coreModules = (): string[] => productModules().filter((module) => module.startsWith(`${CORE}/`));
 
@@ -149,7 +194,7 @@ const coreSources = (): Map<string, string> => new Map(coreModules().map((module
  */
 const ALLOWED_GLOBALS = new Set([
   'Boolean', 'Map', 'Set', 'String', 'undefined',
-  'Array.isArray', 'JSON.parse', 'JSON.stringify', 'Math.max', 'Number.isInteger', 'Object.fromEntries', 'Object.keys',
+  'Array.isArray', 'JSON.parse', 'JSON.stringify', 'Object.fromEntries', 'Object.keys',
   // Publication's reader and admission (syzygy-x0j4.4.3): pure parsing and conversion.
   'Number.parseFloat', 'Number.parseInt', 'Object.entries', 'String.fromCodePoint', 'Uint8Array.from',
 ]);
@@ -176,6 +221,32 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect([...ALLOWED_GLOBALS].filter((name) => !used.has(name))).toEqual([]);
   });
 
+  it('reads no reflective member and no member by a key the checker cannot bound', () => {
+    expect(globalUsesOf(coreSources()).reflective).toEqual([]);
+  });
+
+  it('finds every reflective route to the global object, by dot, by literal key, by unbounded key and by literal (review S3)', () => {
+    const scan = globalUsesOf(new Map([
+      ['r.ts', "export const a = () => (() => 0).constructor('return process')();\n"
+        + "export const b = () => ({}).constructor.constructor('return globalThis')();\n"
+        + "export const c = () => ''.constructor.constructor('return 1')();\n"
+        + "export const d = (o: object) => (o as Record<string, unknown>)['__proto__'];\n"
+        + "export const e = (o: Record<string, unknown>, k: string) => o[k];\n"
+        + "export const f = { __proto__: null };\n"
+        + "export const g = (list: number[], i: number) => list[i];\n"
+        + "export const h = (o: Record<'x' | 'y', number>, k: 'x' | 'y') => o[k];\n"
+        + "export const i = (o: Record<string, number>) => o['plain'];\n"
+        + "export const j = (o: object) => (o as { prototype: unknown }).prototype;\n"
+        + "export const k = (o: Record<string, () => void>, key: string) => o[key]();\n"
+        + "export const l = (o: Record<string, unknown>, key: string) => o[key];\n"
+        + "export const m = (o: Record<string, string>, key: string) => (o[key] as unknown as (s: string) => unknown)('x');\n"],
+    ]));
+    expect(scan.reflective).toEqual([
+      'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor',
+      'r.ts: .prototype', 'r.ts: ["__proto__"]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: as (s: string) => unknown', 'r.ts: { __proto__ }',
+    ]);
+  });
+
   it('uses no meta-property (import.meta, new.target)', () => {
     expect(globalUsesOf(coreSources()).metaProperties).toEqual([]);
   });
@@ -192,6 +263,7 @@ describe('the core is pure and imports @syzygy/support alone', () => {
     expect(scan).toEqual({
       uses: ['a.ts: JSON[]', 'a.ts: Math', 'a.ts: Math.max', 'a.ts: Math.random', 'a.ts: Set', 'a.ts: global', 'a.ts: process', 'a.ts: process.env'],
       metaProperties: ['a.ts: import.meta'],
+      reflective: ["a.ts: ['pro' + 'cess']"],
     });
   });
 

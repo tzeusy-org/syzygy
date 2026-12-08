@@ -40,7 +40,7 @@ function fixture(declaration: string) {
   return { scratch, out, declarationFile, args };
 }
 
-const recipeFile = [{ path: 'recipe/author.md', bytes: new TextEncoder().encode(AUTHOR_MD), class: 'derived-composites' as const }];
+const recipeFile = [{ path: 'recipe/author.md', bytes: new TextEncoder().encode(AUTHOR_MD) }];
 
 /** A start the checker sees: it records the destination, the directory and the run record as it stood at that moment. */
 function capture(starts: (Start & { readonly record: Record<string, unknown> })[], out: string, attempt: string, provider: string) {
@@ -109,7 +109,9 @@ describe('PEX-REQ-003: content that did not pass the check is never sent', () =>
     const salt = join(scratch, 'salt.txt');
     writeFileSync(salt, `${UNCLASSIFIABLE_MARKER}\n`);
     const sessions = async (run: PreparedRun) => {
-      const salted = await run.workingDirectory('author-1', recipeFile);
+      await run.workingDirectory('author-1', recipeFile);
+      // The checker knows the layout: the working directory's path is never handed out but to a start.
+      const salted = join(out, 'work', 'author-1');
       mkdirSync(join(salted, 'source/notes'));
       copyFileSync(salt, join(salted, 'source/notes/ideas.txt'));
       expect(await run.send('author-1', 'fixture-provider', capture(starts, out, 'author-1', 'fixture-provider'))).toEqual({

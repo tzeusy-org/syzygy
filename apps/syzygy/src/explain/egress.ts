@@ -7,9 +7,13 @@
 // calls `start`. A refused send is recorded too, with its reason and never its content, and starts nothing. A run left with no
 // provider is blocked.
 //
-// What an attempt hands back is read by `intake` only from its `out/`, screened as generated text (file names included), and
-// kept under `candidates/<attempt>/`: a match is redacted in place with the withheld marker, and each redaction is recorded by
-// location and digest. The raw files the attempt wrote are then removed, so no unscreened text stays in the output directory. The session runner that starts real or stand-in processes through `send` is task 1.17.
+// What an attempt hands back is read by `intake` only from its `out/` and screened item by item (each file's body and its
+// name), and kept under `candidates/<attempt>/`. Any detector match withholds the whole item: a body is kept as the withheld
+// marker alone, where it stood, and a file whose name matches is not kept; each is recorded by location and the whole item's
+// digest, never a digest of a matched part (PEX-REQ-002; the policy's `secretRedaction.appliesTo` screens agent-written text
+// whole). After intake the attempt's whole working directory is removed, even when intake fails, so nothing a session wrote,
+// in `out/` or beside it, stays unscreened in the output directory. The session runner that starts real or stand-in processes
+// through `send` is task 1.17; `send` is the only place that hands a start the working directory's path.
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -35,12 +39,16 @@ import { readDeclarationFile } from './command.js';
 const ATTEMPT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-/** A file the run makes for an attempt: its path under the working directory, its bytes, and the class of what it holds. */
+/** A file the run makes for an attempt: its path under the working directory and its bytes. Its class is not the caller's to
+ * say: a file the run builds is the run's own composition and is sent as `BUILT_CLASS`. */
 export interface FileToBuild {
   readonly path: string;
   readonly bytes: Uint8Array;
-  readonly class: ContentClass;
 }
+
+/** The class every built file is sent as: derived composites, the class of content the run composes, so a provider receives
+ * the recipe and the hand-over only when it is declared for that class. */
+export const BUILT_CLASS: ContentClass = 'derived-composites';
 
 export type SendOutcome = { readonly sent: true } | { readonly refused: string } | { readonly blocked: string };
 
@@ -53,7 +61,8 @@ export interface IntakeOutcome {
 /** A prepared run, as the session step sees it: the working directories, the one choke point, and the intake. */
 export interface PreparedRun {
   readonly output: string;
-  workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<string>;
+  /** Builds the attempt's working directory. Its path is handed only to the start `send` calls, never returned here. */
+  workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<void>;
   send(attempt: string, provider: string, start: (directory: string) => Promise<void>): Promise<SendOutcome>;
   intake(attempt: string): Promise<IntakeOutcome>;
 }
@@ -142,28 +151,28 @@ export function openPreparedRun(state: RunState): PreparedRun {
           throw new Error(`a built file must lie under the working directory, outside source/ and out/; got ${JSON.stringify(file.path)}`);
         }
         const name = screenText(file.path);
-        const body = screenBytes(file.bytes);
-        if (name.kind !== 'clean' || body.kind === 'withheld') {
-          redactions.push({ attempt, file: recordedName(file.path), class: body.kind === 'withheld' ? body.class : 'excluded-artifact', sha256: digest(file.bytes) });
+        if (name.kind !== 'clean') {
+          redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
           continue;
         }
-        for (const span of body.kind === 'redacted' ? body.spans : []) redactions.push({ attempt, file: file.path, class: 'redacted-span', line: span.line, column: span.column, sha256: span.sha256 });
-        const bytes = new TextEncoder().encode(body.text);
+        const body = screenBytes(file.bytes);
+        if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+        const bytes = new TextEncoder().encode(body.kind === 'withheld' ? WITHHELD_MARKER : body.text);
         const target = path.join(directory, ...file.path.split('/'));
         await mkdir(path.dirname(target), { recursive: true });
         await writeFile(target, bytes, { flag: 'wx' });
-        made.push({ path: file.path, sha256: digest(bytes), class: file.class });
+        made.push({ path: file.path, sha256: digest(bytes), class: BUILT_CLASS });
       }
       await mkdir(path.join(directory, 'out'));
       built.set(attempt, made);
       await recordRedactions(redactions);
-      return directory;
     },
 
     async send(attempt, provider, start) {
       const directory = directoryOf(attempt);
-      const instant = state.now();
       const reading = await readDeclarationFile(state.declarationFile);
+      // The instant is read after the declaration, so a withdrawal is never dated before the reading that saw it.
+      const instant = state.now();
       const declaration: Declaration | Unknown = 'fault' in reading ? { unknown: reading.fault } : reading.declaration;
       const newlyWithdrawn = withdrawnBetween(lastSeen, declaration).filter((name) => !withdrawn.includes(name));
       for (const name of newlyWithdrawn) withdrawn.push(name);
@@ -192,33 +201,37 @@ export function openPreparedRun(state: RunState): PreparedRun {
     },
 
     async intake(attempt) {
-      const returned = path.join(directoryOf(attempt), 'out');
+      const directory = directoryOf(attempt);
+      const returned = path.join(directory, 'out');
       const keptRoot = path.join(state.out, 'candidates', attempt);
       const kept: string[] = [];
       const redactions: GeneratedRedaction[] = [];
-      for (const entry of await entriesUnder(returned)) {
-        const name = screenText(entry.path);
-        const bytes = entry.kind === 'file' ? await readFile(path.join(returned, ...entry.path.split('/'))) : undefined;
-        if (bytes === undefined) {
-          redactions.push({ attempt, file: recordedName(entry.path), class: 'unclassifiable-excluded', sha256: entry.sha256 });
-          continue;
+      try {
+        for (const entry of await entriesUnder(returned)) {
+          const name = screenText(entry.path);
+          const bytes = entry.kind === 'file' ? await readFile(path.join(returned, ...entry.path.split('/'))) : undefined;
+          if (bytes === undefined) {
+            redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256 });
+            continue;
+          }
+          if (name.kind !== 'clean') {
+            redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(bytes) });
+            continue;
+          }
+          const body = screenBytes(bytes);
+          if (body.kind === 'withheld') redactions.push({ attempt, file: entry.path, item: 'body', class: body.class, sha256: body.sha256 });
+          const target = path.join(keptRoot, ...entry.path.split('/'));
+          await mkdir(path.dirname(target), { recursive: true });
+          await writeFile(target, body.kind === 'withheld' ? WITHHELD_MARKER : body.text, { flag: 'wx' });
+          kept.push(entry.path);
         }
-        const body = screenBytes(bytes);
-        if (name.kind !== 'clean' || body.kind === 'withheld') {
-          redactions.push({ attempt, file: recordedName(entry.path), class: body.kind === 'withheld' ? body.class : 'excluded-artifact', sha256: digest(bytes) });
-          continue;
-        }
-        for (const span of body.kind === 'redacted' ? body.spans : []) redactions.push({ attempt, file: entry.path, class: 'redacted-span', line: span.line, column: span.column, sha256: span.sha256 });
-        const target = path.join(keptRoot, ...entry.path.split('/'));
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, body.text, { flag: 'wx' });
-        kept.push(entry.path);
+      } finally {
+        // Nothing the attempt wrote is kept but its screened copy: the whole working directory leaves the output directory here,
+        // whatever happened above.
+        await rm(directory, { recursive: true, force: true });
       }
-      // What the attempt wrote is not kept: only its screened copy is. The raw files leave the output directory here.
-      await rm(returned, { recursive: true, force: true });
-      await mkdir(returned);
       await recordRedactions(redactions);
-      return { kept, withheld: redactions.filter((item) => item.class !== 'redacted-span').length };
+      return { kept, withheld: redactions.length };
     },
   };
 }

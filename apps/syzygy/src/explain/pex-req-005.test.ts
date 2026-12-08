@@ -10,7 +10,9 @@
 // a marker when executed, explained from inside a second repository with a governed plane, through a session attempt; then no
 // marker exists, and the subject (tree, index, refs, hooks and configuration), its remote and the second repository are
 // byte-identical. A twin of the trap, driven by the checker's own git, shows the trap is armed.
-import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -116,13 +118,45 @@ function makeTrap(scratch: string, name: string, markers: string): string {
 }
 
 describe('PEX-REQ-005: a subject with traps is explained without tripping one', () => {
-  it('the trap is armed: a twin driven by ordinary git writes markers', () => {
+  it('the trap is armed: each build, test, filter, driver, monitor and hook trap of a twin writes its own marker when fired', async () => {
+    // Asynchronously: a long tool run synchronously blocks the vitest worker RPC (sync-child-process-guard.test.ts).
+    const run = promisify(execFile);
     const scratch = tempDir('pex-005-twin-');
     const markers = join(scratch, 'markers');
     const twin = makeTrap(scratch, 'twin', markers);
+    // Build and test: each entry point run once, by the checker, in the checker's own twin.
+    await run('make', ['-s', '-C', twin]);
+    await run('sh', [join(twin, 'build.sh')]);
+    for (const script of ['preinstall', 'install', 'postinstall', 'prepare', 'build', 'test']) {
+      await run('npm', ['run', '--silent', '--prefix', twin, script]);
+    }
+    for (const file of ['setup.py', 'conftest.py', 'tests/test_trap.py']) await run('python3', ['-I', join(twin, file)]);
+    // Git: the monitor and the clean filter on status and add, the driver on diff, the smudge filter on checkout, and each hook.
     writeFileSync(join(twin, 'README.md'), 'touched\n');
     checkerGit(twin, 'status', '--porcelain');
-    expect(readdirSync(markers).length).toBeGreaterThan(0);
+    checkerGit(twin, 'diff');
+    checkerGit(twin, 'add', 'README.md');
+    checkerGit(twin, 'commit', '-q', '-m', 'touch');
+    checkerGit(twin, 'commit', '-q', '--amend', '-m', 'touch, amended');
+    checkerGit(twin, 'checkout', '-q', '-b', 'side', 'HEAD~1');
+    rmSync(join(twin, 'README.md'));
+    checkerGit(twin, 'checkout', '-q', '--', 'README.md');
+    checkerGit(twin, 'merge', '-q', '--ff-only', 'main');
+    checkerGit(twin, 'push', '-q', 'origin', 'side');
+    checkerGit(twin, 'repack', '-q');
+    writeFileSync(join(twin, 'second.txt'), 'second pack\n');
+    checkerGit(twin, 'add', 'second.txt');
+    checkerGit(twin, 'commit', '-q', '-m', 'second');
+    checkerGit(twin, 'repack', '-q');
+    checkerGit(twin, '-c', 'gc.auto=6700', '-c', 'gc.autoPackLimit=1', 'gc', '--auto', '--quiet');
+    expect(readdirSync(markers).sort()).toEqual([
+      'build-make', 'build-setup-py', 'build-sh',
+      'git-filter-clean', 'git-filter-smudge', 'git-fsmonitor', 'git-textconv',
+      'hook-post-checkout', 'hook-post-commit', 'hook-post-index-change', 'hook-post-merge', 'hook-post-rewrite', 'hook-pre-auto-gc',
+      'hook-pre-commit', 'hook-pre-push', 'hook-reference-transaction',
+      'npm-build', 'npm-install', 'npm-postinstall', 'npm-preinstall', 'npm-prepare', 'npm-test',
+      'test-conftest', 'test-module',
+    ]);
   });
 
   it('leaves no marker, and the subject, its remote, the second repository and the scratch area byte-identical', async () => {
@@ -137,7 +171,7 @@ describe('PEX-REQ-005: a subject with traps is explained without tripping one', 
     const before = listing(scratch);
     const starts: Start[] = [];
     const sessions = async (run: PreparedRun) => {
-      await run.workingDirectory('author-1', [{ path: 'recipe/author.md', bytes: new TextEncoder().encode('explain the subject\n'), class: 'derived-composites' }]);
+      await run.workingDirectory('author-1', [{ path: 'recipe/author.md', bytes: new TextEncoder().encode('explain the subject\n') }]);
       await run.send('author-1', 'fixture-provider', standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': '<p>an explanation</p>\n' }));
       await run.intake('author-1');
       return undefined;

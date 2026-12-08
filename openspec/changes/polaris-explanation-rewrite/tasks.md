@@ -95,7 +95,9 @@ an author session second.
   (its own and its public-source scope's) through that entry (A-445);
   that one file is both the screening and the classification policy
   (U-8, A-447). Generated text is screened where the run keeps it
-  (`candidates/`); the site screens it again when publication (1.6)
+  (`candidates/`), each item (a file's body, a file name) withheld
+  whole on any match with the marker where it stood; span redaction
+  is not used. The site screens it again when publication (1.6)
   renders it.
 - [x] 1.3 The egress check and the send record (PEX-REQ-003). Done by
   syzygy-x0j4.4.2 as the choke point a session step calls; the runner
