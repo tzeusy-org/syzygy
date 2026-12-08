@@ -288,6 +288,17 @@ describe('the real launcher: a session starts only on a version of the tool its 
     expect(stop['detail']).toBe(detail(tool));
   });
 
+  it('gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended', async () => {
+    const { scratch } = scratchWithSubject();
+    const directory = join(scratch, 'work', 'author-1');
+    mkdirSync(directory, { recursive: true });
+    const launched = await realLauncher(stubTool(scratch, 'success')).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    expect(launched.exit).toEqual({ code: 0, signal: null });
+    expect((JSON.parse(readFileSync(join(directory, 'out/seen.json'), 'utf8')) as Record<string, unknown>)['tmpdir']).toBe(`${directory}.tmp`);
+    // The stub wrote its bookkeeping there; the launcher removed the directory before it answered, not the command after.
+    expect(existsSync(`${directory}.tmp`)).toBe(false);
+  });
+
   it('starts nothing on an unproven version even when the start is asked for without the preflight', async () => {
     const { scratch } = scratchWithSubject();
     const directory = join(scratch, 'work', 'author-1');
