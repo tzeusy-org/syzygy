@@ -80,7 +80,7 @@ Load the minimum for one correct decision; never "read everything."
 | A contract question | `contracts/candidates/TASK-ROUTER.md` (generated) |
 | "May I implement X?" | outside the four owner classes, yes: adopt it and add a row to `decisions/AGENT-ADOPTIONS.md`. Plans: `docs/CAPABILITY-1-IMPLEMENTATION-PLAN.md`, `docs/PWB-IMPLEMENTATION-PLAN.md` |
 | The Capability 1 specification | `openspec/changes/project-registration-and-honest-shape-visibility/` — adopted; amend via CC-REV-2, adopted by an agent row |
-| The Polaris rewrite | `openspec/changes/polaris-explanation-rewrite/` — `polaris-explanation` 0.2.0, adopted (A-444), at most 24 requirements and 40 scenarios; amend via CC-REV-2, adopted by an agent row; the owner's direction is `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`. Write new requirements; never revive an archived one by reference |
+| The Polaris rewrite | `openspec/changes/polaris-explanation-rewrite/` — `polaris-explanation` 0.2.3, adopted (A-444; 0.2.3, session-tool confinement, A-459), at most 24 requirements and 40 scenarios; amend via CC-REV-2, adopted by an agent row; the owner's direction is `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`. Write new requirements; never revive an archived one by reference |
 | The Three-Surface POC specification | `openspec/changes/three-surface-poc-experience/` — adopted; amend via CC-REV-2, adopted by an agent row |
 | Authoring a new spec | `contracts/candidates/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; an agent adoption row binds it, with a version tag (VIS-4, CC-SPEC-10) |
 | Which acts were performed before D10 | `contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md`, `decisions/ACCEPTANCE-ACT-RECORD.md` — history; no new phrase ceremony |

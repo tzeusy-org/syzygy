@@ -15,12 +15,13 @@
 // process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
 // command: it is out of the group the command signals. Standard error is drained and dropped.
 import { spawn } from 'node:child_process';
-import { copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import {
   HANDOVER_FILE,
   SETTINGS_FILE,
   authorHandover,
+  isUnknown,
   processReport,
   providersLeft,
   readSettings,
@@ -67,6 +68,9 @@ export interface SessionLauncher {
   /** Whether a step of `role` has a recorded result to stand in for it; absent for a launcher that starts real sessions, which
    * runs every step. A stand-in without a recorded coach result starts no coach attempt. */
   readonly recorded?: (role: StepRole) => Promise<boolean>;
+  /** Why no attempt may start on this launcher now, asked before each attempt's working directory is built or its send is
+   * recorded; absent, or answering undefined, when one may. */
+  readonly preflight?: () => Promise<string | undefined>;
   launch(request: LaunchRequest): Promise<Launched>;
 }
 
@@ -106,6 +110,10 @@ export async function runAttempt(
   const left = providersLeft(record.declaration, record.withdrawals.map((entry) => entry.provider));
   const provider = launcher.provider ?? left[0];
   if (provider === undefined) return { blocked: `no declared provider is left to send ${input.noun} to` };
+  // A launcher that may not start an attempt now (a session tool at a version its confinement was not proven at): nothing is
+  // built or sent, and the run cannot go on.
+  const refused = await launcher.preflight?.();
+  if (refused !== undefined) return { blocked: refused };
   await run.workingDirectory(input.attempt, input.files);
   const limits = input.settings.sessions[input.role];
   let launched: Launched | undefined;
@@ -251,7 +259,15 @@ export interface AgentTool {
   readonly graceMilliseconds: number;
   /** Fixed switches set in the process's environment, beside the names taken from the command's (`SESSION_ENVIRONMENT`). */
   readonly switches: Readonly<Record<string, string>>;
+  /** The options that make the tool print its version, as its first line, beginning `<major>.<minor>.<patch>`. */
+  readonly versionOptions: readonly string[];
+  /** The versions whose options were proven to confine a session, each with where its proof is recorded. An attempt starts only
+   * on one of them (syzygy-x0j4.19). */
+  readonly proven: Readonly<Record<string, string>>;
 }
+
+/** How a version is re-proven, which the refusal of an unproven one names. */
+export const REPROVE = 'python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py';
 
 /**
  * The Claude Code command-line tool, with the options confirmed against version 2.1.339 on 2026-12-08
@@ -292,13 +308,24 @@ export const CLAUDE_CODE: AgentTool = {
   // working directory, all its own bookkeeping, none holding the session's content.
   toolState: 'no transcript (--no-session-persistence); the tool writes its own bookkeeping under HOME: a process record'
     + ' ($HOME/.claude/sessions/<pid>.json), a version lock ($HOME/.local/state/claude/locks/), a plugin-store cache file'
-    + ' ($HOME/.claude/plugins/store/), and a probe file under its temporary directory; it reads $HOME/.claude/settings.json and its login',
+    + ' ($HOME/.claude/plugins/store/); its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
+    + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying'
+    + ' (docs/evidence/syzygy-x0j4-19/CONFINEMENT-RECORD.json), and its login',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+  versionOptions: ['--version'],
+  // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
+  // starting sessions after each update until the new version is re-proven and listed here.
+  proven: {
+    '2.1.339': 'docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json, docs/evidence/syzygy-x0j4-19/CONFINEMENT-RECORD.json',
+  },
 };
 
-/** The environment a real attempt is given: the names here and nothing else of the command's own. */
+/** The suffix of an attempt's own temporary directory, beside its working directory: `work/<attempt>.tmp`. */
+const TEMPORARY_SUFFIX = '.tmp';
+
+/** The environment a real attempt is given: the names here and nothing else of the command's own, and its own TMPDIR. */
 export const SESSION_ENVIRONMENT = ['HOME', 'PATH'] as const;
 
 /** The most of standard output read: a result past it is not the tool's result. */
@@ -323,30 +350,53 @@ async function toolVersion(tool: AgentTool, environment: Record<string, string>)
     let printed = '';
     let child;
     try {
-      child = spawn(tool.command, ['--version'], { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 });
+      child = spawn(tool.command, tool.versionOptions, { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 });
     } catch {
-      resolve(unknownBecause(`${tool.command} --version could not be started`));
+      resolve(unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} could not be started`));
       return;
     }
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => { if (printed.length < 1024) printed += chunk; });
-    child.on('error', () => resolve(unknownBecause(`${tool.command} --version could not be started`)));
+    child.on('error', () => resolve(unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} could not be started`)));
     child.on('close', (code) => {
       const line = printed.trim().split('\n')[0] ?? '';
-      resolve(code === 0 && /^\d+\.\d+\.\d+\b/u.test(line) ? line : unknownBecause(`${tool.command} --version printed no version`));
+      resolve(code === 0 && /^\d+\.\d+\.\d+\b/u.test(line) ? line : unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} printed no version`));
     });
   });
 }
 
-/** The real launcher: one child process of `tool` per attempt. */
+/** Why an attempt may not start on `tool` at the version it printed: Unknown, or one not proven to confine a session. */
+export function unprovenVersion(tool: AgentTool, version: string | Unknown): string | undefined {
+  const proven = Object.keys(tool.proven).sort();
+  const remedy = `no session was started. The command starts no session after each update of the tool until the new version is`
+    + ` re-proven (${REPROVE}) and added to the proven versions by an adoption row; proven: ${proven.length === 0 ? 'none' : proven.join(', ')}`;
+  if (isUnknown(version)) return `the session tool ${tool.command}'s version is not known (${version.unknown}), so its confinement is not proven: ${remedy}`;
+  const number = /^\d+\.\d+\.\d+/u.exec(version)?.[0];
+  if (number !== undefined && Object.hasOwn(tool.proven, number)) return undefined;
+  return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
+}
+
+/** The real launcher: one child process of `tool` per attempt, each started only on a version of the tool proven to confine it. */
 export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
+  // The version the last preflight checked: the attempt records the version its start was allowed on.
+  let checked: string | Unknown | undefined;
   return {
     provider: tool.provider,
     origin: 'author-session',
+    async preflight() {
+      checked = await toolVersion(tool, sessionEnvironment(tool));
+      return unprovenVersion(tool, checked);
+    },
     async launch(request) {
       const environment = sessionEnvironment(tool);
-      const version = await toolVersion(tool, environment);
+      const version = checked ?? await toolVersion(tool, environment);
+      checked = undefined;
       const options = tool.options(request.limits.maxTurns, request.limits.model);
+      // Said again at the start itself, so a caller that skips the preflight still starts nothing on an unproven version.
+      const unproven = unprovenVersion(tool, version);
+      // The tool's own temporary files go in a directory of the attempt's, beside its working directory and under the output
+      // directory, and are removed once the process has ended: they are its bookkeeping, never the session's result.
+      const temporary = `${request.directory}${TEMPORARY_SUFFIX}`;
       const launch: AttemptLaunch = {
         mode: 'real',
         tool: tool.command,
@@ -354,12 +404,22 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         options,
         environment: [
           ...SESSION_ENVIRONMENT.filter((name) => process.env[name] !== undefined),
+          `TMPDIR=<the attempt's working directory>${TEMPORARY_SUFFIX}`,
           ...Object.keys(tool.switches).sort().map((name) => `${name}=${tool.switches[name]}`),
         ],
         toolState: tool.toolState,
       };
       const started = request.now();
-      const ran = await runProcess(tool, options, request, environment);
+      if (unproven !== undefined) {
+        return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', unproven) };
+      }
+      await mkdir(temporary);
+      let ran: ProcessRun;
+      try {
+        ran = await runProcess(tool, options, request, { ...environment, TMPDIR: temporary });
+      } finally {
+        await rm(temporary, { recursive: true, force: true });
+      }
       return {
         launch,
         started,

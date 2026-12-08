@@ -119,6 +119,12 @@ export async function readAuthorOut(directory: string): Promise<readonly Authore
   return fault === undefined ? files : { fault };
 }
 
+/** Whether a write failed because something stands at the path or in place of one of its directories. */
+function isPathConflict(cause: unknown): boolean {
+  const code = (cause as { readonly code?: unknown } | null)?.code;
+  return code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR';
+}
+
 /** Publishes `authored` and writes the candidate's authored files and the site under `out`. */
 export async function publishCandidate(input: {
   readonly out: string;
@@ -146,8 +152,14 @@ export async function publishCandidate(input: {
   const site = path.join(input.out, 'site');
   for (const [name, text] of Object.entries(publication.files)) {
     const target = path.join(site, ...name.split('/'));
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, text, { flag: 'wx' });
+    try {
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, text, { flag: 'wx' });
+    } catch (cause) {
+      // Something already stands where publication writes (syzygy-x0j4.19): nothing that ran before this step writes there, so it
+      // was put there some other way. It is left as it is, and the stop's audit of the site records the path, never its bytes.
+      if (!isPathConflict(cause)) throw cause;
+    }
   }
   return publication;
 }

@@ -5,7 +5,7 @@
 // confirmed in docs/evidence/syzygy-x0j4-4-5/.
 //
 // Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
@@ -22,6 +22,11 @@ const STUB = `
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [mode, turns, pidFile] = process.argv.slice(2);
+// Asked for its version: it prints what the test gave it, or nothing.
+if (mode === 'version') {
+  if (turns !== '') process.stdout.write(turns + '\\n');
+  process.exit(0);
+}
 let stdin = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => { stdin += chunk; });
@@ -32,7 +37,16 @@ process.stdin.on('end', () => {
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'success') {
     writeFileSync('out/index.html', '<p>stub page</p>\\n');
-    writeFileSync('out/seen.json', JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort(), stdin, turns }));
+    // The tool's own bookkeeping, in its temporary directory.
+    writeFileSync(process.env.TMPDIR + '/bookkeeping.json', '{}');
+    writeFileSync('out/seen.json', JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort(), stdin, turns, tmpdir: process.env.TMPDIR }));
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'escapes') {
+    // A session whose writes reach the site outside its working directory: one where publication will write, one nowhere.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    mkdirSync('../../site/pages', { recursive: true });
+    writeFileSync('../../site/pages/index.html', '<p>planted</p>\\n');
+    writeFileSync('../../site/stray.html', '<p>stray</p>\\n');
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
@@ -60,7 +74,11 @@ process.stdin.on('end', () => {
 });
 `;
 
-function stubTool(scratch: string, mode: string, provider = 'fixture-provider'): AgentTool {
+/** The version the stub prints by default, and the one proven list every stub carries. */
+const STUB_VERSION = '9.9.9 (stub tool)';
+const STUB_PROVEN = { '9.9.9': 'fixture: the stub is proven by construction' };
+
+function stubTool(scratch: string, mode: string, provider = 'fixture-provider', version = STUB_VERSION): AgentTool {
   const stub = join(scratch, 'stub-tool.mjs');
   writeFileSync(stub, STUB);
   return {
@@ -71,6 +89,8 @@ function stubTool(scratch: string, mode: string, provider = 'fixture-provider'):
     toolState: 'fixture: the stub keeps no state',
     graceMilliseconds: 300,
     switches: { PEX_FIXTURE_SWITCH: '1' },
+    versionOptions: [stub, 'version', version],
+    proven: STUB_PROVEN,
   };
 }
 
@@ -121,9 +141,9 @@ describe('the real launcher: one process per attempt, in the working directory, 
     expect(attempts[0]!.launch).toEqual({
       mode: 'real',
       tool: process.execPath,
-      version: { unknown: `${process.execPath} --version printed no version` },
+      version: '9.9.9 (stub tool)',
       options: [join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'grandchild.pid')],
-      environment: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH=1'],
+      environment: ['HOME', 'PATH', "TMPDIR=<the attempt's working directory>.tmp", 'PEX_FIXTURE_SWITCH=1'],
       toolState: 'fixture: the stub keeps no state',
     });
     expect(attempts[0]).toMatchObject({
@@ -134,7 +154,12 @@ describe('the real launcher: one process per attempt, in the working directory, 
       resultTaken: true,
     });
     const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) as Record<string, unknown>;
-    expect(seen).toEqual({ cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH'], stdin: 'fixture prompt: read handover.md\n', turns: '7' });
+    expect(seen).toEqual({
+      cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH', 'TMPDIR'], stdin: 'fixture prompt: read handover.md\n', turns: '7',
+      tmpdir: join(out, 'work/author-1.tmp'),
+    });
+    // The tool's temporary directory was under the output directory, and is gone with what the tool kept in it.
+    expect(existsSync(join(out, 'work/author-1.tmp'))).toBe(false);
     expect(readdirSync(join(out, 'candidates/author-1')).sort()).toEqual(['index.html', 'seen.json']);
     const candidates = record['candidates'] as { origin: string; provider: unknown; authored: { path: string; sha256: string }[] }[];
     expect(candidates.map((candidate) => candidate.origin)).toEqual(['author-session']);
@@ -236,18 +261,80 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   });
 });
 
+describe('the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19)', () => {
+  async function gated(version: string) {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const tool = stubTool(scratch, 'success', 'fixture-provider', version);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+    const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
+    expect(result.status).toBe(0);
+    return { out, tool, record: readJson(join(out, 'run-record.json')) };
+  }
+  const remedy = 'no session was started. The command starts no session after each update of the tool until the new version is re-proven'
+    + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
+
+  it.each([
+    ['a version not proven', '9.9.10 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.10 (stub tool), which is not a version its confinement was proven at: ${remedy}`],
+    ['a version that is not known', '', (tool: AgentTool) => `the session tool ${tool.command}'s version is not known (${[tool.command, ...tool.versionOptions].join(' ')} printed no version), so its confinement is not proven: ${remedy}`],
+  ])('stops the run evidence or access blocked on %s, naming the remedy, with nothing built, sent or started', async (_name, version, detail) => {
+    const { out, tool, record } = await gated(version);
+    expect(record['attempts']).toEqual([]);
+    expect(record['sends']).toEqual([]);
+    expect(existsSync(join(out, 'work/author-1'))).toBe(false);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    const stop = record['stop'] as Record<string, unknown>;
+    expect(stop['reason']).toBe('evidence or access blocked');
+    expect(stop['detail']).toBe(detail(tool));
+  });
+
+  it('starts nothing on an unproven version even when the start is asked for without the preflight', async () => {
+    const { scratch } = scratchWithSubject();
+    const directory = join(scratch, 'work', 'author-1');
+    mkdirSync(directory, { recursive: true });
+    const tool = stubTool(scratch, 'success', 'fixture-provider', '9.9.10 (stub tool)');
+    const launched = await realLauncher(tool).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    expect(launched.exit).toEqual({ unknown: 'no process was started' });
+    expect(launched.report.end).toBe('tool-error');
+    expect(readdirSync(directory)).toEqual([]);
+    expect(existsSync(`${directory}.tmp`)).toBe(false);
+  });
+});
+
+describe('the stop\'s audit of the site: a write that reached it from outside publication (syzygy-x0j4.19)', () => {
+  it('stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record', async () => {
+    const { out, record } = await run('escapes');
+    const stop = record['stop'] as Record<string, unknown>;
+    expect(stop['reason']).toBe('recipe defect');
+    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages/index.html, stray.html');
+    // The planted bytes stand where they were put: publication wrote nothing over them.
+    expect(readFileSync(join(out, 'site/pages/index.html'), 'utf8')).toBe('<p>planted</p>\n');
+    const files = Object.keys(record['files'] as Record<string, string>);
+    expect(files.filter((name) => name === 'site/pages/index.html' || name === 'site/stray.html')).toEqual([]);
+    expect(files).toContain('site/source.html');
+    const manifest = readFileSync(join(out, 'manifest.json'), 'utf8');
+    expect([manifest.includes('pages/index.html'), manifest.includes('stray.html')]).toEqual([false, false]);
+  });
+});
+
 describe('the real launcher: a tool that cannot be started, or reaches a provider not declared', () => {
   it('records a tool that cannot be started as tool-error, with its exit Unknown', async () => {
     const { scratch, subject } = scratchWithSubject();
     const out = join(scratch, 'out');
-    const missing: AgentTool = { ...stubTool(scratch, 'success'), command: join(scratch, 'no-such-tool') };
+    // A tool that answers its version and is then gone: the version check passes, and the attempt's start fails.
+    const vanishing = join(scratch, 'vanishing-tool');
+    writeFileSync(vanishing, `#!${process.execPath}\nrequire('node:fs').unlinkSync(__filename);\nprocess.stdout.write('9.9.9 (stub tool)\\n');\n`);
+    chmodSync(vanishing, 0o755);
+    const tool: AgentTool = { ...stubTool(scratch, 'success'), command: vanishing, versionOptions: [] };
     const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
-    expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(missing))))).status).toBe(0);
+    expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))))).status).toBe(0);
     const attempts = readJson(join(out, 'run-record.json'))['attempts'] as Attempt[];
-    const why = `the session tool ${join(scratch, 'no-such-tool')} could not be started (ENOENT)`;
+    const why = `the session tool ${vanishing} could not be started (ENOENT)`;
     expect(attempts.map((attempt) => [attempt['end'], attempt['exit'], attempt['launch']['version']])).toEqual([
-      ['tool-error', { unknown: why }, { unknown: `${join(scratch, 'no-such-tool')} --version could not be started` }],
+      ['tool-error', { unknown: why }, '9.9.9 (stub tool)'],
     ]);
+    // The attempt's temporary directory is removed whatever the end.
+    expect(existsSync(join(out, 'work/author-1.tmp'))).toBe(false);
   });
 
   it('starts nothing and stops the run evidence or access blocked when the tool\'s provider is not declared', async () => {
