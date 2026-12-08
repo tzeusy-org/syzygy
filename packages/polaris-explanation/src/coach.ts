@@ -21,6 +21,7 @@ import type { AssessmentRecord, RelationshipDisposition } from './assessment.js'
 import { ASSESSMENT_FILE, MOST_REPAIRS } from './assessment.js';
 import type { RouteStop } from './publication.js';
 import type { RunRecord } from './run-record.js';
+import { entry } from './keyed.js';
 import { unknownBecause, type Unknown } from './vocabulary.js';
 
 export const COACH_INSTRUCTIONS = 'coach.md';
@@ -150,7 +151,7 @@ export function capturesList(outcomes: readonly CaptureOutcome[] | Unknown): str
   if ('unknown' in outcomes) return json(outcomes);
   return json(outcomes.map((outcome) => ({
     view: viewName(outcome.target),
-    viewport: { name: outcome.target.viewport, ...VIEWPORTS[outcome.target.viewport] },
+    viewport: { name: outcome.target.viewport, ...entry(VIEWPORTS, outcome.target.viewport) },
     ...('file' in outcome ? { file: outcome.file } : { unknown: outcome.unknown }),
   })));
 }

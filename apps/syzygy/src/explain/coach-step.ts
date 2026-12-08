@@ -83,7 +83,8 @@ async function readProfile(recipe: readonly RecipeFile[], profiles: string | und
   if ('fault' in reference) return unknownBecause(reference.fault);
   if (profiles === undefined) return unknownBecause('the command was given no directory to read the design profile from');
   const bytes = await readBounded(path.join(profiles, reference.file), PROFILE_LIMIT).catch(() => undefined);
-  if (bytes === undefined) return unknownBecause(`the design profile ${reference.file} cannot be read within ${PROFILE_LIMIT} bytes`);
+  if (bytes === undefined || bytes === 'not-a-file') return unknownBecause(`the design profile ${reference.file} cannot be read as a regular file`);
+  if (bytes === 'over') return unknownBecause(`the design profile ${reference.file} holds more than ${PROFILE_LIMIT} bytes`);
   if (digest(bytes) !== reference.sha256) {
     return unknownBecause(`the design profile ${reference.file} does not match the digest the recipe names for version ${reference.version}`);
   }
@@ -132,7 +133,8 @@ async function keptFile(input: CoachInput, attempt: string, kept: readonly strin
   }
   if (!kept.includes(name)) return { unread: `the attempt returned no out/${name}` };
   const bytes = await readBounded(path.join(input.out, 'candidates', attempt, name), limit);
-  return bytes === undefined ? { unread: `its out/${name} holds more than ${limit} bytes` } : { bytes };
+  if (bytes === 'over') return { unread: `its out/${name} holds more than ${limit} bytes` };
+  return bytes === 'not-a-file' ? { unread: `its out/${name} is not a regular file` } : { bytes };
 }
 
 /** The coach attempt, its assessment taken in, and the escalation when one is owed. */
