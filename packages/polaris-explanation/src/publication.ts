@@ -136,6 +136,14 @@ export interface RouteStop {
   readonly label: string;
 }
 
+/** Where a stop stands in the route's reading order: the opening, the journey, the figures, the evidence. */
+function routePart(stop: RouteStop): number {
+  if (stop.kind === 'opening') return 0;
+  if (stop.kind === 'journey') return 1;
+  if (stop.kind === 'evidence') return 3;
+  return 2;
+}
+
 export interface Publication {
   readonly candidate: string;
   /** Every file of the site this module writes, by path under `site/`. */
@@ -655,6 +663,8 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
     '<h1>Evidence routes</h1>',
     `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
+    // The way back to the contents, in one step (syzygy-x0j4.24).
+    `<p><a href="${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
 }
@@ -844,6 +854,10 @@ export function publish(input: PublicationInput): Publication {
     entries.push(...outcome.entries);
     trustFailures.push(...outcome.trustFailures);
   }
+  // The route in reading order (syzygy-x0j4.24): every opening, then every journey, then the figures with their text
+  // equivalents, then the evidence routes, each part in page order, so no evidence entry stands between the opening and the
+  // journey. The sort is stable.
+  route.sort((left, right) => routePart(left) - routePart(right));
   for (const check of checks) {
     if (check.check === 'text-equivalent' && check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
   }

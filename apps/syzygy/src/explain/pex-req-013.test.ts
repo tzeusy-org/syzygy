@@ -62,10 +62,11 @@ describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () =>
       ['offline', 'pages/b-detail.html', 'passed'],
       ['keyboard', 'pages/a-opening.html#pex-opening-1', 'passed'],
       ['keyboard', 'pages/a-opening.html#pex-journey-1', 'passed'],
+      // In reading order (x0j4.24): openings, journeys, figures, then the evidence routes.
       ['keyboard', 'pages/a-opening.html#pex-text-1', 'passed'],
+      ['keyboard', 'pages/b-detail.html#pex-text-1', 'passed'],
       ['keyboard', 'evidence.html#pex-ref-1', 'passed'],
       ['keyboard', 'evidence.html#pex-ref-2', 'passed'],
-      ['keyboard', 'pages/b-detail.html#pex-text-1', 'passed'],
       ['keyboard', 'evidence.html#pex-ref-3', 'passed'],
     ]);
     expect((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures']).toEqual([]);
@@ -206,9 +207,9 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       'pages/a-opening.html#pex-opening-1',
       'pages/a-opening.html#pex-journey-1',
       'pages/a-opening.html#pex-text-1',
+      'pages/b-detail.html#pex-text-1',
       'evidence.html#pex-ref-1',
       'evidence.html#pex-ref-2',
-      'pages/b-detail.html#pex-text-1',
       'evidence.html#pex-ref-3',
     ]);
 

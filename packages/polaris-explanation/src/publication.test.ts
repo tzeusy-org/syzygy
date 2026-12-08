@@ -463,7 +463,10 @@ describe('publication', () => {
       ['evidence.html: disclosure.html', 'passed', 'the link reaches disclosure.html'],
       ['evidence.html: pages/a.html#pex-figure-1', 'passed', 'the link reaches the element pex-figure-1 of pages/a.html'],
       ['evidence.html: pages/a.html#pex-cite-1', 'passed', 'the link reaches the element pex-cite-1 of pages/a.html'],
+      ['evidence.html: index.html', 'passed', 'the link reaches index.html'],
     ]);
+    // The evidence page's one way back to the contents.
+    expect(evidence).toContain('<p><a href="index.html">Contents of this explanation</a></p>\n</main>');
   });
 
   it('refuses the script page with a notice in its place, and names the file it does not publish at all', () => {
@@ -505,8 +508,8 @@ describe('publication', () => {
     expect(result.route.map((stop) => [stop.kind, stop.href])).toEqual([
       ['opening', 'pages/a.html#pex-opening-1'],
       ['text-equivalent', 'pages/a.html#pex-text-1'],
-      ['evidence', 'evidence.html#pex-ref-1'],
       ['figure', 'pages/a.html#pex-figure-2'],
+      ['evidence', 'evidence.html#pex-ref-1'],
     ]);
     expect(result.checks.filter((check) => check.check === 'keyboard').map((check) => check.result)).toEqual(['passed', 'passed', 'passed', 'passed']);
     expect(result.evidenceReferences).toEqual([
@@ -534,6 +537,27 @@ describe('publication', () => {
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'd', recipeIdentity: 'r', constructs: list, authored: one }).candidate).not.toBe(base);
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
+  });
+});
+
+describe('the contents route in reading order (x0j4.24)', () => {
+  it('lists the opening, then the journey on its own page, then the evidence routes, never evidence between them', () => {
+    const opening = page('<main><section data-pex-opening=""><p data-pex-ref="src/a.py#L1">One.</p><p data-pex-ref="src/a.py#L2">Two.</p></section></main>');
+    const journey = page('<main><section data-pex-journey=""><p data-pex-ref="src/a.py#L3">Three.</p></section></main>');
+    const site = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
+      { path: 'index.html', bytes: encode(opening) }, { path: 'journey.html', bytes: encode(journey) },
+    ] });
+    expect(site.route.map((stop) => [stop.kind, stop.href])).toEqual([
+      ['opening', 'pages/index.html#pex-opening-1'],
+      ['journey', 'pages/journey.html#pex-journey-1'],
+      ['evidence', 'evidence.html#pex-ref-1'],
+      ['evidence', 'evidence.html#pex-ref-2'],
+      ['evidence', 'evidence.html#pex-ref-3'],
+    ]);
+    expect(site.files['index.html']).toContain([
+      '<li><a href="pages/index.html#pex-opening-1">Opening (index.html)</a></li>',
+      '<li><a href="pages/journey.html#pex-journey-1">Journey (journey.html)</a></li>',
+    ].join('\n'));
   });
 });
 

@@ -2,7 +2,8 @@
 """Rule-6 mutants for syzygy-x0j4.23 and syzygy-x0j4.24 (polaris-explanation 0.2.0: the coach's packet, tasks 2.6 and 2.7;
 PEX-REQ-013's keyboard route; PEX-REQ-021's links): one mutant per predicate of the fixes. The coach's packet holds the shell
 pages every page links. Each evidence entry's "cited by" link targets where its citing statement begins: the figure's anchor,
-or a shell anchor at the statement's start. The disclosure route marks the disclosure page as current. The recipe admits and
+or a shell anchor at the statement's start. The contents' route lists openings, journeys, figures, then evidence routes, and the
+evidence page links back to the contents. The disclosure route marks the disclosure page as current. The recipe admits and
 asks for an authored aria-current. The cited-by fragment is also run against the browser row, which needs SYZYGY_POC_BROWSER;
 with no browser that row reports no test and counts as survived.
 
@@ -56,6 +57,13 @@ MUTANTS = [
      "place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });", "place.open.start : inlinePlace(place, parentOf), text: anchor(citedAt) });", TPUB),
     ("E4-anchor-not-inserted", "PEX-REQ-021", "a 'cited by' fragment that names no element of the page", PUBLICATION,
      "    insertions.push({ at: place.namespace === 'svg' ? place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });\n", "", TPUB),
+    ("R1-route-in-page-order", "PEX-REQ-013", "evidence routes listed between the opening and the journey on the contents' route", PUBLICATION,
+     "  route.sort((left, right) => routePart(left) - routePart(right));\n", "", TPUB),
+    ("R2-evidence-before-figures", "PEX-REQ-013", "the evidence routes ranked before the figures", PUBLICATION,
+     "  if (stop.kind === 'evidence') return 3;\n", "  if (stop.kind === 'evidence') return 1.5;\n", TPUB),
+    ("B1-no-way-back-to-contents", "PEX-REQ-021", "an evidence page with no link back to the contents", PUBLICATION,
+     "    `<p><a href=\"${ENTRY_PAGE}\">Contents of this explanation</a></p>`,\n    '</main>',\n  ].join('\\n'), disclosure, authorship);\n}\n\n/** Every local stylesheet",
+     "    '</main>',\n  ].join('\\n'), disclosure, authorship);\n}\n\n/** Every local stylesheet", TPUB),
     # x0j4.24: the current page is marked
     ("N1-disclosure-not-current", "PEX-REQ-013", "the disclosure page's own route link not marked as the current page", DISCLOSURE,
      "disclosureRoute(disclosure, '', true)", "disclosureRoute(disclosure, '', false)", TPUB),
