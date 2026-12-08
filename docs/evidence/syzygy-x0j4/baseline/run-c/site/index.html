@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requests, explained — Overview</title>
+<meta name="description" content="A source-cited, visual walkthrough of how the Python Requests HTTP library works internally.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-a" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-t" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ah-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-m" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<header class="mast"><div class="mast-in">
+<a class="brand" href="index.html"><b>req</b>Requests, explained</a>
+<nav aria-label="Pages"><ol>
+<li><a href="index.html" aria-current="page">Overview</a></li>
+<li><a href="lifecycle.html">Request lifecycle</a></li>
+<li><a href="redirects.html">Redirects</a></li>
+<li><a href="failures.html">Failures &amp; timeouts</a></li>
+<li><a href="transport.html">Transport</a></li>
+<li><a href="state.html">State &amp; responses</a></li>
+</ol></nav>
+</div></header>
+
+<main id="main">
+<div class="hero">
+<p class="kicker">psf/requests @ 76dfda3 · version 2.34.2</p>
+<h1>What happens when you call <code>requests.get()</code></h1>
+<p class="lede">Requests is a Python HTTP client library. Its job is to turn one friendly function call into a correct HTTP exchange, hiding connection pooling, encoding, cookies, redirects and TLS behind a small API. This site explains how it does that, with every claim tied to a file and line in the source.</p>
+<ul class="toc">
+<li><a href="#what">What it is</a></li>
+<li><a href="#model">Mental model</a></li>
+<li><a href="#modules">Module map</a></li>
+<li><a href="#defaults">Defaults that surprise</a></li>
+<li><a href="#pages">Where to read next</a></li>
+<li><a href="#cites">How citations work</a></li>
+</ul>
+</div>
+
+<h2 id="what"><span class="num">01</span>What it is</h2>
+<p>The package describes itself as “an HTTP library, written in Python, for human beings” <code class="cite">src/requests/__init__.py:10</code>. It does not speak HTTP on the wire itself. It builds a request, hands it to <strong>urllib3</strong> for the socket work, and wraps what comes back in a <code>Response</code> object <code class="cite">src/requests/adapters.py:695-708</code>.</p>
+
+<dl class="facts">
+<div><dt>Version at this commit</dt><dd>2.34.2</dd></div>
+<div><dt>Python</dt><dd>&gt;= 3.10</dd></div>
+<div><dt>Licence</dt><dd>Apache-2.0</dd></div>
+<div><dt>Runtime dependencies</dt><dd>urllib3, certifi, idna, charset_normalizer</dd></div>
+<div><dt>Source size</dt><dd>20 files in src/requests/</dd></div>
+</dl>
+<p>Version: <code class="cite">src/requests/__version__.py:8</code>. Python floor, licence and dependency ranges: <code class="cite">pyproject.toml:9-23</code>. SOCKS proxy support is an optional extra (<code>PySocks</code>) <code class="cite">pyproject.toml:55</code>.</p>
+
+<h2 id="model"><span class="num">02</span>The mental model: five layers</h2>
+<p>A call travels down through five layers and a <code>Response</code> travels back up. Each layer owns one concern, and that is the most useful thing to hold in your head while reading the code.</p>
+
+<figure>
+<div class="fig-scroll">
+<svg viewBox="0 0 790 470" role="img" aria-labelledby="f1t f1d">
+<title id="f1t">The five layers a request passes through</title>
+<desc id="f1d">Your code calls the api module, which creates a Session, which builds a PreparedRequest, which is sent by an HTTPAdapter through urllib3 to the network. The Response travels back up the same stack.</desc>
+<rect class="n-p" x="20" y="12" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="32">Your code</text>
+<text class="m" x="36" y="49">requests.get("https://…", timeout=5)</text>
+
+<rect class="n" x="20" y="78" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="98">api.py — convenience functions</text>
+<text class="m" x="36" y="115">request() → with Session() as s: s.request()</text>
+
+<rect class="n-a" x="20" y="144" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="164">sessions.py — orchestration</text>
+<text class="m" x="36" y="181">Session.request() → prepare → send()</text>
+
+<rect class="n" x="20" y="210" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="230">models.py — the data model</text>
+<text class="m" x="36" y="247">Request → PreparedRequest … Response</text>
+
+<rect class="n-t" x="20" y="276" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="296">adapters.py — transport</text>
+<text class="m" x="36" y="313">HTTPAdapter.send() → conn.urlopen()</text>
+
+<rect class="n-x" x="20" y="342" width="440" height="48" rx="4"/>
+<text class="b" x="36" y="362">urllib3 — external dependency</text>
+<text class="m" x="36" y="379">PoolManager, connection pools, sockets, TLS</text>
+
+<rect class="n-k" x="20" y="408" width="440" height="48" rx="4"/>
+<text class="b tk" x="36" y="437">The network</text>
+
+<g class="e" marker-end="url(#ah)">
+<path d="M240 60V77"/><path d="M240 126V143"/><path d="M240 192V209"/><path d="M240 258V275"/><path d="M240 324V341"/><path d="M240 390V407"/>
+</g>
+
+<text class="s" x="478" y="98">A fresh Session per call, closed</text>
+<text class="s" x="478" y="113">on return. No state is reused.</text>
+<text class="s" x="478" y="164">Merges settings, keeps cookies,</text>
+<text class="s" x="478" y="179">follows redirects, runs hooks.</text>
+<text class="s" x="478" y="230">PreparedRequest holds the exact</text>
+<text class="s" x="478" y="245">method, URL, headers and body.</text>
+<text class="s" x="478" y="296">Picks a pool, applies TLS and proxy</text>
+<text class="s" x="478" y="311">settings, translates exceptions.</text>
+<text class="s" x="478" y="362">Requests never opens a socket</text>
+<text class="s" x="478" y="377">itself.</text>
+
+<path class="e-t" d="M460 432H752V36H462" marker-end="url(#ah-t)"/>
+<text class="tt b" transform="rotate(-90 772 236)" x="772" y="236" text-anchor="middle">Response travels back up</text>
+</svg>
+</div>
+<figcaption><b>FIG 1</b>The layer stack. Sources: one-shot session <code class="cite">src/requests/api.py:70-71</code>; orchestration <code class="cite">src/requests/sessions.py:557-653</code>; preparation <code class="cite">src/requests/models.py:424-451</code>; transport <code class="cite">src/requests/adapters.py:634-748</code>.</figcaption>
+</figure>
+
+<p>In code, the whole stack is visible in four lines of the two top layers:</p>
+<pre><code># api.py — every helper (get, post, …) funnels into this
+with sessions.Session() as session:
+    return session.request(method=method, url=url, **kwargs)
+
+# sessions.py — Session.request, heavily abridged
+req  = Request(method=method.upper(), url=url, …)
+prep = self.prepare_request(req)
+resp = self.send(prep, **send_kwargs)</code></pre>
+<p><code class="cite">src/requests/api.py:70-71</code> <code class="cite">src/requests/sessions.py:623-651</code></p>
+
+<h2 id="modules"><span class="num">03</span>Module map</h2>
+<p>The package is flat: every module sits directly in <code>src/requests/</code>. Imports flow one way, from the public surface down to helpers and then out to third-party libraries.</p>
+
+<figure>
+<div class="fig-scroll">
+<svg viewBox="0 0 790 430" role="img" aria-labelledby="f2t f2d">
+<title id="f2t">Module dependency map</title>
+<desc id="f2d">__init__ imports api, which imports sessions. Sessions imports models and adapters. Both rely on a shared band of helper modules: auth, cookies, hooks, utils, structures, exceptions and status_codes. Those depend on the external libraries urllib3, certifi, idna and charset_normalizer or chardet.</desc>
+<rect class="n" x="290" y="14" width="200" height="40" rx="4"/>
+<text class="m b" x="390" y="32" text-anchor="middle">__init__.py</text>
+<text class="s" x="390" y="47" text-anchor="middle">re-exports the public API</text>
+
+<rect class="n" x="290" y="84" width="200" height="40" rx="4"/>
+<text class="m b" x="390" y="102" text-anchor="middle">api.py</text>
+<text class="s" x="390" y="117" text-anchor="middle">get, post, put, … request</text>
+
+<rect class="n-a" x="290" y="154" width="200" height="40" rx="4"/>
+<text class="m b" x="390" y="172" text-anchor="middle">sessions.py</text>
+<text class="s" x="390" y="187" text-anchor="middle">Session, redirect logic</text>
+
+<rect class="n" x="120" y="224" width="220" height="40" rx="4"/>
+<text class="m b" x="230" y="242" text-anchor="middle">models.py</text>
+<text class="s" x="230" y="257" text-anchor="middle">Request, PreparedRequest, Response</text>
+
+<rect class="n-t" x="440" y="224" width="220" height="40" rx="4"/>
+<text class="m b" x="550" y="242" text-anchor="middle">adapters.py</text>
+<text class="s" x="550" y="257" text-anchor="middle">BaseAdapter, HTTPAdapter</text>
+
+<rect class="n-p" x="20" y="300" width="740" height="52" rx="4"/>
+<g class="n">
+<rect x="36" y="312" width="96" height="28" rx="3"/><rect x="138" y="312" width="96" height="28" rx="3"/><rect x="240" y="312" width="96" height="28" rx="3"/><rect x="342" y="312" width="96" height="28" rx="3"/><rect x="444" y="312" width="96" height="28" rx="3"/><rect x="546" y="312" width="96" height="28" rx="3"/><rect x="648" y="312" width="96" height="28" rx="3"/>
+</g>
+<g class="m" text-anchor="middle">
+<text x="84" y="330">auth</text><text x="186" y="330">cookies</text><text x="288" y="330">hooks</text><text x="390" y="330">utils</text><text x="492" y="330">structures</text><text x="594" y="330">exceptions</text><text x="696" y="330">status_codes</text>
+</g>
+
+<g class="n-x">
+<rect x="36" y="384" width="220" height="32" rx="3"/><rect x="270" y="384" width="100" height="32" rx="3"/><rect x="384" y="384" width="120" height="32" rx="3"/><rect x="560" y="384" width="180" height="32" rx="3"/>
+</g>
+<g class="m" text-anchor="middle">
+<text x="146" y="404">charset_normalizer | chardet</text><text x="320" y="404">idna</text><text x="444" y="404">certifi</text><text x="650" y="404">urllib3</text>
+</g>
+
+<g class="e" marker-end="url(#ah)">
+<path d="M390 54V83"/><path d="M390 124V153"/>
+<path d="M350 194L240 223"/><path d="M430 194L540 223"/>
+<path d="M230 264V299"/><path d="M550 264V299"/>
+</g>
+<g class="e-m" marker-end="url(#ah-m)">
+<path d="M146 352V383"/><path d="M320 352V383"/><path d="M444 352V383"/><path d="M650 352V383"/>
+<path d="M660 244H776V400H742"/>
+</g>
+<text class="s" x="770" y="236" text-anchor="end">conn.urlopen()</text>
+</svg>
+</div>
+<figcaption><b>FIG 2</b>Who imports whom. Solid arrows are imports inside the package, dashed arrows leave it. Sources: <code class="cite">src/requests/__init__.py:158-186</code> <code class="cite">src/requests/api.py:15-16</code> <code class="cite">src/requests/sessions.py:19-59</code> <code class="cite">src/requests/models.py:27-83</code> <code class="cite">src/requests/adapters.py:17-60</code>; certifi via <code class="cite">src/requests/certs.py:15</code>; idna via <code class="cite">src/requests/models.py:475</code>; character detection via <code class="cite">src/requests/compat.py:36-45</code>.</figcaption>
+</figure>
+
+<div class="tbl-scroll">
+<table>
+<caption>What each module is for</caption>
+<thead><tr><th>Module</th><th>Responsibility</th><th>Key names</th></tr></thead>
+<tbody>
+<tr><th><code>api.py</code></th><td>Stateless one-call helpers</td><td><code>request</code>, <code>get</code>, <code>post</code>, <code>head</code>…</td></tr>
+<tr><th><code>sessions.py</code></th><td>Settings merge, cookie persistence, redirect following, adapter lookup</td><td><code>Session</code>, <code>SessionRedirectMixin</code>, <code>merge_setting</code></td></tr>
+<tr><th><code>models.py</code></th><td>The three objects users touch, plus URL, body and header encoding</td><td><code>Request</code>, <code>PreparedRequest</code>, <code>Response</code></td></tr>
+<tr><th><code>adapters.py</code></th><td>Bridge to urllib3: pools, TLS, proxies, exception translation</td><td><code>HTTPAdapter</code>, <code>BaseAdapter</code></td></tr>
+<tr><th><code>auth.py</code></th><td>Callables that mutate a prepared request</td><td><code>HTTPBasicAuth</code>, <code>HTTPDigestAuth</code></td></tr>
+<tr><th><code>cookies.py</code></th><td>A dict-like <code>CookieJar</code> and shims for the standard library’s cookie code</td><td><code>RequestsCookieJar</code>, <code>extract_cookies_to_jar</code></td></tr>
+<tr><th><code>exceptions.py</code></th><td>The exception tree</td><td><code>RequestException</code> and subclasses</td></tr>
+<tr><th><code>hooks.py</code></th><td>The single <code>response</code> hook event</td><td><code>dispatch_hook</code></td></tr>
+<tr><th><code>utils.py</code></th><td>Proxy resolution, netrc, header parsing, encoding guesses</td><td><code>select_proxy</code>, <code>get_netrc_auth</code>, <code>super_len</code></td></tr>
+<tr><th><code>structures.py</code></th><td>Case-insensitive header dictionary</td><td><code>CaseInsensitiveDict</code></td></tr>
+<tr><th><code>compat.py</code>, <code>certs.py</code></th><td>Dependency shims: JSON library, char detection, CA bundle path</td><td><code>chardet</code>, <code>where()</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="defaults"><span class="num">04</span>Defaults that surprise newcomers</h2>
+<p>Most production incidents involving this library trace back to one of these defaults. Each is covered in depth on a later page.</p>
+<div class="tbl-scroll">
+<table>
+<thead><tr><th>Default</th><th>What the code does</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>No timeout</th><td><code>timeout=None</code> becomes a urllib3 timeout with no connect or read limit, so a silent server blocks forever.</td><td><code class="cite">src/requests/adapters.py:692-693</code> <code class="cite">docs/user/advanced.rst:1089-1092</code></td></tr>
+<tr><th>No retries</th><td>An adapter is built with <code>Retry(0, read=False)</code> unless you pass <code>max_retries</code>.</td><td><code class="cite">src/requests/adapters.py:81</code> <code class="cite">src/requests/adapters.py:208-211</code></td></tr>
+<tr><th>4xx and 5xx do not raise</th><td>An error status is a normal <code>Response</code>. Only <code>raise_for_status()</code> turns it into <code>HTTPError</code>.</td><td><code class="cite">src/requests/models.py:1144-1171</code></td></tr>
+<tr><th>Redirects are followed</th><td>Up to 30 hops, for every method except <code>HEAD</code>.</td><td><code class="cite">src/requests/models.py:103</code> <code class="cite">src/requests/sessions.py:692</code></td></tr>
+<tr><th>The body is downloaded eagerly</th><td>Unless <code>stream=True</code>, <code>send()</code> reads the whole body before returning.</td><td><code class="cite">src/requests/sessions.py:826-827</code></td></tr>
+<tr><th>TLS is verified</th><td><code>Session.verify</code> starts as <code>True</code> and uses the certifi CA bundle.</td><td><code class="cite">src/requests/sessions.py:478</code> <code class="cite">src/requests/utils.py:82</code></td></tr>
+<tr><th>The environment is trusted</th><td><code>trust_env=True</code> lets proxy variables, CA-bundle variables and <code>~/.netrc</code> influence requests.</td><td><code class="cite">src/requests/sessions.py:492</code> <code class="cite">src/requests/sessions.py:845-860</code></td></tr>
+<tr><th>Top-level helpers share nothing</th><td><code>requests.get()</code> builds and closes a new <code>Session</code> each call, so no cookies or connections carry over.</td><td><code class="cite">src/requests/api.py:67-71</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="pages"><span class="num">05</span>Where to read next</h2>
+<ul class="cards">
+<li><a href="lifecycle.html"><span class="k">PAGE 2</span><span class="t">Request lifecycle</span><span class="q">The call sequence, the seven preparation steps, how per-call, session and environment settings merge.</span></a></li>
+<li><a href="redirects.html"><span class="k">PAGE 3</span><span class="t">Redirects</span><span class="q">The redirect loop, when POST becomes GET, when credentials are dropped, how history is assembled.</span></a></li>
+<li><a href="failures.html"><span class="k">PAGE 4</span><span class="t">Failures &amp; timeouts</span><span class="q">The exception tree, how urllib3 errors are translated, what the two timeouts cover, retries.</span></a></li>
+<li><a href="transport.html"><span class="k">PAGE 5</span><span class="t">Transport</span><span class="q">Adapter mounting, connection pools, certificate verification, proxy selection.</span></a></li>
+<li><a href="state.html"><span class="k">PAGE 6</span><span class="t">State &amp; responses</span><span class="q">Cookies, Basic and Digest auth, hooks, the response body state machine and text decoding.</span></a></li>
+</ul>
+
+<h2 id="cites"><span class="num">06</span>How citations work</h2>
+<p>Every teal marker such as <code class="cite">src/requests/sessions.py:752-829</code> is a path relative to the repository root, followed by a line or line range. All line numbers refer to one exact snapshot:</p>
+<dl class="facts">
+<div><dt>Repository</dt><dd>github.com/psf/requests</dd></div>
+<div><dt>Commit</dt><dd>76dfda3dbbe33933fa68700320ad889a3b97aa6a</dd></div>
+</dl>
+<p>The site was written by reading the source only. Nothing from the repository was executed, so behaviour is described as the code states it, not as measured at run time. Where a statement is an inference from several lines, or where the code and its own docstrings disagree, the text says so.</p>
+
+<nav class="pager" aria-label="Pager">
+<span></span>
+<a href="lifecycle.html"><span>Next</span>Request lifecycle →</a>
+</nav>
+</main>
+<footer>Explains <code>psf/requests</code> at commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>. Static pages, no network requests.</footer>
+</body>
+</html>
