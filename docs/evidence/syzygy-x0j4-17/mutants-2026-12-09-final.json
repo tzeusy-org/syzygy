@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.17 and syzygy-x0j4.18 rule-6 mutants: every drawing has its text-equivalent check, a title in the body and an undeclared encoding are refused, the shell's marks never make a page admission refuses, and a page refused for its name is a refused page",
   "bead": "syzygy-x0j4.17, syzygy-x0j4.18",
-  "commit": "b97862d40152b0a6cbd91e1df1686095220ca37e",
+  "commit": "f5aa6c33bccf48ad505802b2dc36363fe5071685",
   "subject": [
     "packages/polaris-explanation/recipe/coach.md",
     "packages/polaris-explanation/recipe/conventions.md",
@@ -9,8 +9,8 @@
     "packages/polaris-explanation/src/publication.ts"
   ],
   "subjectSha256": {
-    "packages/polaris-explanation/recipe/coach.md": "e9cbe4757d755c9232b47c14774a3b6e1b8b8ab0e6dcc01a15795ba14442bd5d",
-    "packages/polaris-explanation/recipe/conventions.md": "194cacb3891aed6474de7415e6c545e214ecd370e69eb8ee916348df1965b31d",
+    "packages/polaris-explanation/recipe/coach.md": "8200bf91e426ecf92541d0a7852dac04f21e45085f0d34a88c1a764bf8ed6a1a",
+    "packages/polaris-explanation/recipe/conventions.md": "b64bd1b4365024919eac9fade58dc06033c71853702fa61052bb8e81b32a7a64",
     "packages/polaris-explanation/src/admission.ts": "8b24df52822ad2675799245d2829d01b2c2b677a985309c538e95f7e3d48ee8f",
     "packages/polaris-explanation/src/publication.ts": "18d0939393c185233676b6d1341b4e1813b0cee1e327072537f6b223c97821fd"
   },
@@ -509,7 +509,7 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "the shipped coach instructions not asking for the order judgment",
       "file": "packages/polaris-explanation/recipe/coach.md",
-      "subjectSha256": "e9cbe4757d755c9232b47c14774a3b6e1b8b8ab0e6dcc01a15795ba14442bd5d",
+      "subjectSha256": "8200bf91e426ecf92541d0a7852dac04f21e45085f0d34a88c1a764bf8ed6a1a",
       "old": "   The text-equivalent check reads labels only.",
       "new": "   The check reads labels.",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
@@ -526,7 +526,7 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "the shipped conventions not saying a drawing goes in a marked figure",
       "file": "packages/polaris-explanation/recipe/conventions.md",
-      "subjectSha256": "194cacb3891aed6474de7415e6c545e214ecd370e69eb8ee916348df1965b31d",
+      "subjectSha256": "b64bd1b4365024919eac9fade58dc06033c71853702fa61052bb8e81b32a7a64",
       "old": "- Every drawing stands in a figure marked `data-pex-figure`.",
       "new": "- A drawing may stand anywhere.",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",

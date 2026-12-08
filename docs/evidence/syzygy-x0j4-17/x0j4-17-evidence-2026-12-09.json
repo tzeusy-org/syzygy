@@ -7,7 +7,7 @@
   ],
   "found": "the read-only audit of polaris-explanation 0.2.0 at main 604be860f (2026-12-08; x0j4.17, x0j4.18), and the READY review of PR #1220 at 54495fe93 (2026-12-08; x0j4.27, non-blocking N1 to N3)",
   "specification": "openspec/changes/polaris-explanation-rewrite/ (polaris-explanation 0.2.0 amended to 0.2.2 by adoption row A-458, numbers set at merge): PEX-REQ-010, PEX-REQ-012 (amended), PEX-REQ-013, PEX-REQ-042; the glossary's trust failure (c)",
-  "commit": "b97862d40152b0a6cbd91e1df1686095220ca37e",
+  "commit": "f5aa6c33bccf48ad505802b2dc36363fe5071685",
   "subject": [
     "packages/polaris-explanation/src/publication.ts",
     "packages/polaris-explanation/src/admission.ts",
@@ -34,7 +34,7 @@
   "mutationRecord": {
     "path": "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-final.json",
     "earlierRecord": "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09.json (20 of 20 killed at b50e00f74, before the merge of main and x0j4.27)",
-    "commit": "b97862d40152b0a6cbd91e1df1686095220ca37e",
+    "commit": "f5aa6c33bccf48ad505802b2dc36363fe5071685",
     "killed": 27,
     "survived": 0,
     "of": 27,
@@ -205,6 +205,24 @@
   ],
   "recoveredFromPolarisV1Final": "nothing",
   "gates": {
-    "status": "pending: written before the re-gate at this commit; rewritten with the results"
+    "commit": "f5aa6c33bccf48ad505802b2dc36363fe5071685",
+    "mergedMain": "f66cbbb1b344de892a106826d787747ed1451d94",
+    "mutants": "27 of 27 killed; unmutated runs green and identical",
+    "checkAll": {
+      "exit": 0,
+      "unitTests": 2944,
+      "integrationTests": 1132,
+      "e2eTests": "5 passed, then 168 passed and 1 skipped of 169",
+      "systemTests": "50 passed and 1 skipped of 51",
+      "battery": "89 ok, 0 failed, 89 commands",
+      "browserRowsRan": true,
+      "note": "the test:integration step's check_unit_tmpdir --selftest runs fixture files that fail on purpose; their failures in the log are the selftest's"
+    },
+    "readCensus": {
+      "unit": "files=140 misses=0 (--require-canaries)",
+      "integration": "files=77 misses=0",
+      "e2e": "files=14 misses=0"
+    },
+    "governance": "check_governance 0 FAIL; check_polaris_explanation_spec no finding; dependencies --check matches"
   }
 }
