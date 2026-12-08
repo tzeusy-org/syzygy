@@ -171,8 +171,10 @@ describe('the cases the M1-C review found no fixture for', () => {
   });
 
   it('refuses a tag name run on by a vertical tab or a no-break space, which HTML does not end a name at (X12)', () => {
-    expect(classes(page('<p><em\u000bx>y</em></p>'))).toEqual(['unparseable']);
-    expect(classes(page('<p><em\u00a0x>y</em></p>'))).toEqual(['unparseable']);
+    // By the run-on rule itself: read as a space, the same bytes would be refused anyway, for an unquoted attribute.
+    const runOn = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+    expect(runOn(page('<p><em\u000bx>y</em></p>'))).toEqual(['unparseable: a tag name that runs on past <em> as a browser reads it']);
+    expect(runOn(page('<p><em\u00a0x>y</em></p>'))).toEqual(['unparseable: a tag name that runs on past <em> as a browser reads it']);
   });
 
   it('refuses a zero maximum width (X13)', () => {
