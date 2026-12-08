@@ -300,44 +300,62 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
     expect(off).toEqual([]);
   });
 
+  type ParsedSheet = { longhands: string[]; rules: ({ selector: string; declarations: [string, string][] } | { other: string })[] };
+
+  /** Hands a stylesheet's bytes to the browser's own parser in a <style> element of a blank page and reads back the rules it
+   * built. A style rule that holds rules of its own (CSS nesting) is read back as other, with its selector, since its nested
+   * rules' declarations are not in its own style (#1203 review N4). */
+  const browserParse = (text: string): Promise<ParsedSheet> => withTab(async (tab) => {
+    const listed = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
+    await tab.navigate('about:blank');
+    return tab.evaluate<ParsedSheet>(`(() => {
+      const probe = document.createElement('div').style;
+      const longhands = ${JSON.stringify(listed)}.flatMap((property) => { probe.cssText = ''; probe.setProperty(property, 'initial'); return [...probe]; });
+      const style = document.createElement('style');
+      style.textContent = ${JSON.stringify(text)};
+      document.head.appendChild(style);
+      const rules = [...style.sheet.cssRules].map((rule) => !(rule instanceof CSSStyleRule)
+        ? { other: rule.cssText }
+        : rule.cssRules.length > 0
+          ? { other: 'a rule holding nested rules: ' + rule.selectorText }
+          : { selector: rule.selectorText, declarations: [...rule.style].map((property) => [property, rule.style.getPropertyValue(property)]) });
+      return { longhands, rules };
+    })()`);
+  });
+
+  /** What of `parsed` is off the recipe's list, each entry prefixed with the stylesheet's name. */
+  const offList = (name: string, parsed: ParsedSheet): string[] => {
+    const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
+    const off: string[] = [];
+    if (parsed.rules.length === 0) off.push(`${name}: no rule the browser read`);
+    for (const rule of parsed.rules) {
+      if ('other' in rule) {
+        off.push(`${name}: ${rule.other}`);
+        continue;
+      }
+      for (const pseudoClass of rule.selector.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
+      if (rule.selector.includes('::')) off.push(`${name}: a pseudo-element`);
+      for (const [property, value] of rule.declarations) {
+        if (!parsed.longhands.includes(property)) off.push(`${name}: ${property}`);
+        for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
+      }
+    }
+    return off;
+  };
+
   it('finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe\'s list', async () => {
     // Chrome refuses a file page the rules of a linked file stylesheet, so each published stylesheet's bytes are handed to the
     // browser's own parser in a <style> element of a blank page, and the rules it builds are read back.
-    const listed = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
-    const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
     const sheets = filesUnder(run.site).filter((file) => file.endsWith('.css'));
     expect(sheets).toEqual(['pages/coverage.css', 'shell.css']);
     const off: string[] = [];
-    for (const name of sheets) {
-      const parsed = await withTab(async (tab) => {
-        await tab.navigate('about:blank');
-        return tab.evaluate<{ longhands: string[]; rules: ({ selector: string; declarations: [string, string][] } | { other: string })[] }>(`(() => {
-          const probe = document.createElement('div').style;
-          const longhands = ${JSON.stringify(listed)}.flatMap((property) => { probe.cssText = ''; probe.setProperty(property, 'initial'); return [...probe]; });
-          const style = document.createElement('style');
-          style.textContent = ${JSON.stringify(readText(join(run.site, name)))};
-          document.head.appendChild(style);
-          const rules = [...style.sheet.cssRules].map((rule) => rule instanceof CSSStyleRule
-            ? { selector: rule.selectorText, declarations: [...rule.style].map((property) => [property, rule.style.getPropertyValue(property)]) }
-            : { other: rule.cssText });
-          return { longhands, rules };
-        })()`);
-      });
-      if (parsed.rules.length === 0) off.push(`${name}: no rule the browser read`);
-      for (const rule of parsed.rules) {
-        if ('other' in rule) {
-          off.push(`${name}: ${rule.other}`);
-          continue;
-        }
-        for (const pseudoClass of rule.selector.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
-        if (rule.selector.includes('::')) off.push(`${name}: a pseudo-element`);
-        for (const [property, value] of rule.declarations) {
-          if (!parsed.longhands.includes(property)) off.push(`${name}: ${property}`);
-          for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
-        }
-      }
-    }
+    for (const name of sheets) off.push(...offList(name, await browserParse(readText(join(run.site, name)))));
     expect(off).toEqual([]);
+  });
+
+  it('flags, in the browser\'s parse, a rule holding nested rules, whose nested declarations its own style does not show', async () => {
+    expect(offList('nested.css', await browserParse('p { color: #333333; em { position: absolute; } }'))).toEqual(['nested.css: a rule holding nested rules: p']);
+    expect(offList('flat.css', await browserParse('p { color: #333333; }'))).toEqual([]);
   });
 
   it('opens each adversarial and remote-loading fixture, as authored, and sees it load from outside: the refusals were live', async () => {
