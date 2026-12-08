@@ -1,0 +1,89 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the opening rendered at a desktop and a narrow viewport, first screen included, and no capture was made (no headless browser). From markup only: pages/index.html#opening quotes the package's purpose from src/requests/__init__.py line 10 ('an HTTP library ... for human beings'), states the audience as a marked inference, lists four parts and ends with one next link to journey.html#step-1. But in document order the shell's disclosure nav, the authorship paragraph with a 64-character recipe hash and the site nav all come before the h1, so whether the purpose is on the first screen could not be judged."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from the body's bytes (step 1) to a str (step 4). Each step says what happens and cites the lines, and branches and limits are stated where a reader meets them: an empty body returns early, an unknown encoding name falls back to Python's default, there is utf-8 when no detection library is installed, and the guess is kept local while Response.encoding stays None. An Unknown with its reason sits in step 2. I answered tasks 1, 2, 3 (the no-encoding branch), 4 (followed pex-ref-23 to models.py 1068-1075) and 5 (step 2 Unknown; notes.html#unknowns) from the site alone. It leans to 3, not 4, for three reasons. Step 2 does not hand anything to step 3: the header lookup is never connected to Response.encoding. The caller's own override of r.encoding, which the quickstart the opening cites describes, is not given as a branch. And step 3 states the guess without its condition."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the rendered pages at one viewport, and no capture was handed to me. From markup: the heading outlines read as an argument. On journey.html the h1 is 'From bytes to text, in four steps', followed by h2 Steps 1 to 4. notes.html has the h1 'Branches and limits' and the h2s Streaming, JSON and 'Not known'. Most conditions sit inside their statements as data-pex-condition. The exception is journey.html#step-3: its heading 'The encoding is guessed' and its first statement carry no condition."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "Every authored page has the same 'Site pages' nav, a link to the contents and next links from step to step (journey.html#step-1 to #step-4, then notes.html#branches and back). Each evidence route sits at the end of its own statement and is labelled '[evidence: path, lines]', so it reads differently from page links. I followed pages/journey.html step 3 to evidence.html#pex-ref-25: the entry shows the path, the pinned commit 76dfda3 and the cited lines. All link checks in checks.json passed. It falls short of 4 in three ways. The way back is the entry's 'cited by journey.html' link, which goes to the top of the page, not to the claim, so the reader loses their place. The site nav does not mark the current page. And the figure's six evidence routes are grouped in one paragraph below the figure instead of sitting at the shapes they support."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was made (no headless browser), so no figure was seen as laid out. I read pages/journey.html#figure-decode only for coverage. Its SVG, caption and text equivalent describe one branch: 'encoding set?' goes to yes (straight to the decode) or no (apparent_encoding guess), then 'decode, errors replaced' and Response.text. All 7 labels are in the text equivalent, and the lines carry no arrowheads."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs desktop and narrow captures, and none were made. From the recorded keyboard checks and the markup: every route stop is a reachable contents link (all passed). shell.css gives a:focus-visible a 3px outline. Pages declare lang='en', and the headings go h1 then h2 with nothing skipped. The figure's svg has role='img' and an aria-label, and its text equivalent stands in for it. No meaning in the figure rests on colour alone. Contrast and reflow at a narrow width were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text decides whose encoding decodes the bytes: the response's own encoding when set, or a guess from the bytes when it is None",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the decode's fallback: when the chosen encoding name is not one Python knows, the bytes are decoded again with Python's default encoding",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "streaming with iter_content(decode_unicode=True) branches on Response.encoding: with None the chunks come back as undecoded bytes, otherwise they are decoded incrementally",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#step-3",
+      "detail": "The first statement of step 3, 'Response.text asks apparent_encoding for a guess and decodes with it.', is marked implementation and carries no data-pex-condition. The cited lines (models.py 1074-1075) make the guess only 'if self.encoding is None'. The limiting condition appears only in the previous section's next link ('what happens when no encoding is named'), outside this block, so a reader who arrives at #step-3 reads the guess as unconditional."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#step-3",
+      "criterion": "Conventions, Qualifications: a condition that limits a statement is written inside its block as data-pex-condition. Profile dimension 3 anchor 4: a qualification sits with its statement.",
+      "evidence": "The heading reads 'Step 3. The encoding is guessed', and the first paragraph reads 'Response.text asks apparent_encoding for a guess and decodes with it.' Neither carries the condition that Response.encoding is None (models.py line 1074).",
+      "consequence": "A reader who lands on step 3 from the contents or a link concludes that Response.text always guesses. They cannot tell that a header charset or their own r.encoding skips the guess, which is the one branch the figure exists to show.",
+      "change": "The step's heading and first statement name the condition, for example that this happens only when Response.encoding is None. The condition is marked inside that statement's block.",
+      "check": "On journey.html#step-3, the heading or first paragraph says the guess happens only when Response.encoding is None, and that paragraph holds a data-pex-condition element."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile dimension 2 anchor 4: each step says what happens, why, and what it hands to the next. Branches are stated where a reader meets them.",
+      "evidence": "Step 2 explains get_encoding_from_headers and then says it is Unknown where Response.encoding is first set from the headers. It never says what step 3 receives. The opening cites quickstart lines 99-102, and the following lines (104-114) describe the caller setting r.encoding before reading r.text. The journey does not mention that override.",
+      "consequence": "The reader the opening names ('wants to know which encoding decoded it') learns how the headers are read but not how a value reaches Response.encoding. They also do not learn the one lever they control, setting r.encoding themselves, so they cannot act on a wrong guess.",
+      "change": "Step 2 ends by saying what step 3 receives: Response.encoding is either a value (from the headers, which is Unknown here, or set by the caller) or None. It includes the quickstart's declared caller override as a declares statement with its reference.",
+      "check": "journey.html#step-2 holds a declares block citing docs/user/quickstart.rst around lines 104-114 about setting r.encoding. Its last statement says what Response.encoding holds going into step 3."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 5 anchor 4: the text equivalent tells the same story as the text, and the figure shows the relationship at a glance.",
+      "evidence": "The text equivalent's item 'yes: the named encoding is used as it is.' and the drawing's straight 'yes' edge to 'decode, errors replaced' leave out the fallback that step 4 states: 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding' (models.py 1080-1087). The figure's gap statement names the empty body and streaming but not this fallback. The SVG lines also have no arrowheads, so the direction rests on the layout alone.",
+      "consequence": "A reader who takes in the figure and its text equivalent believes a header-named encoding is always the one used. The figure and step 4 disagree, and the reader has to re-read to reconcile them.",
+      "change": "The figure either draws the fallback from 'decode' to a default-encoding decode when the name is unknown, or its gap statement names that fallback. The text equivalent's yes item no longer says the encoding is used 'as it is' without that limit. The edges show their direction.",
+      "check": "In journey.html#figure-decode, either an SVG text label for the unknown-name fallback appears and is named in the text equivalent, or the data-pex-gap paragraph mentions it. The edges carry direction markers."
+    }
+  ],
+  "question": null
+}

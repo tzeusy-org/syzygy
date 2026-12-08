@@ -16,7 +16,7 @@ import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
-import type { AttemptRecord } from './session.js';
+import type { AttemptRecord, StepRole } from './session.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
 import { isUnknown, unknownBecause, type StopReason, type Unknown, type UnreadReason } from './vocabulary.js';
 
@@ -31,6 +31,8 @@ export interface RunConfiguration {
   readonly standIn: string | null;
   /** Whether an author session is given the unscreened clone: only a stand-in author can be so configured (PEX-REQ-004). */
   readonly authorReadsUnscreenedClone: boolean;
+  /** With a stand-in, the steps that start real sessions all the same (`--live`); absent when none does. */
+  readonly live?: readonly StepRole[];
 }
 
 /** A generated item withheld whole: a file's body (kept as the withheld marker alone, where it stood) or its name (the file not

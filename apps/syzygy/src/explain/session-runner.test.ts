@@ -84,7 +84,7 @@ function stubTool(scratch: string, mode: string, provider = 'fixture-provider'):
   return {
     command: process.execPath,
     provider,
-    options: (maxTurns) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid')],
+    options: (maxTurns, model) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])],
     prompt: 'fixture prompt: read handover.md\n',
     toolState: 'fixture: the stub keeps no state',
     graceMilliseconds: 300,
@@ -92,12 +92,12 @@ function stubTool(scratch: string, mode: string, provider = 'fixture-provider'):
   };
 }
 
-async function run(mode: string, wallClockSeconds = 30, provider?: string) {
+async function run(mode: string, wallClockSeconds = 30, provider?: string, model?: string) {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
   const tool = stubTool(scratch, mode, provider);
   const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
-    '--recipe', writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7 }, 900)];
+    '--recipe', writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7, ...(model === undefined ? {} : { model }) }, 900)];
   const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
   expect(result.status).toBe(0);
   return { scratch, out, record: readJson(join(out, 'run-record.json')) };
@@ -183,6 +183,17 @@ describe('the real launcher: one process per attempt, in the working directory, 
       '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', '80', '--output-format', 'stream-json', '--verbose',
       '--no-session-persistence', '--disable-slash-commands',
     ]);
+    // A model named in the settings is asked for with --model, last; with none named, the option is absent (above).
+    expect(CLAUDE_CODE.options(15, 'claude-sonnet-5-5')).toEqual([...CLAUDE_CODE.options(15), '--model', 'claude-sonnet-5-5']);
+  });
+
+  it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {
+    const { out, record } = await run('success', 30, undefined, 'claude-sonnet-5-5');
+    const attempts = record['attempts'] as Attempt[];
+    expect(attempts[0]!.launch['options']).toEqual([join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'grandchild.pid'), '--model', 'claude-sonnet-5-5']);
+    expect(attempts[0]!['limits']).toEqual({ wallClockSeconds: 30, maxTurns: 7, model: 'claude-sonnet-5-5' });
+    // What the tool reported it used, as reported: the request never stands in for it.
+    expect(attempts[0]!['models']).toEqual(['fixture-model']);
   });
 });
 

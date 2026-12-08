@@ -246,8 +246,8 @@ export interface AgentTool {
   readonly command: string;
   /** The one provider the tool's sessions reach. */
   readonly provider: string;
-  /** The options of one non-interactive attempt with the given turn limit. */
-  readonly options: (maxTurns: number) => readonly string[];
+  /** The options of one non-interactive attempt with the given turn limit, and the model asked for when the settings name one. */
+  readonly options: (maxTurns: number, model?: string) => readonly string[];
   /** What the process is told on standard input. */
   readonly prompt: string;
   /** Where the tool keeps a session's own transcript and state, or why that is not known. */
@@ -274,11 +274,13 @@ export interface AgentTool {
  *   `num_turns` counts something else, so the command counts the turns itself (`docs/evidence/syzygy-x0j4-25/`).
  * - `--no-session-persistence`: no transcript is saved, so the tool keeps no state of the session.
  * - `--disable-slash-commands`: no skill or command.
+ * - `--model <name>`, only when the recipe's settings name a model for the step: the model the session is asked to use. The
+ *   models the tool reports using are recorded beside it.
  */
 export const CLAUDE_CODE: AgentTool = {
   command: 'claude',
   provider: 'anthropic',
-  options: (maxTurns) => [
+  options: (maxTurns, model) => [
     '-p',
     '--restricted',
     '--tools', 'Read,Grep,Glob,Write',
@@ -292,6 +294,7 @@ export const CLAUDE_CODE: AgentTool = {
     '--verbose',
     '--no-session-persistence',
     '--disable-slash-commands',
+    ...(model === undefined ? [] : ['--model', model]),
   ],
   prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
   // Observed in the real-mode proof (docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json): the files it wrote outside the
@@ -352,7 +355,7 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
     async launch(request) {
       const environment = sessionEnvironment(tool);
       const version = await toolVersion(tool, environment);
-      const options = tool.options(request.limits.maxTurns);
+      const options = tool.options(request.limits.maxTurns, request.limits.model);
       const launch: AttemptLaunch = {
         mode: 'real',
         tool: tool.command,

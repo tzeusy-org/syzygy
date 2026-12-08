@@ -1,0 +1,95 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/notes.html",
+      "evidence.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the opening as rendered at a desktop and a narrow viewport, first screen included, and no capture was made (captures.json: no headless browser). From markup alone: pages/index.html#opening states the purpose in the subject's own words (quoted from src/requests/__init__.py L10 and quickstart.rst L96-97), names the reader as an inferred audience, lists four parts and ends with one next link to journey.html#step-1. In document order, the h1 comes after the disclosure nav, the contents link, a long authorship paragraph holding a 64-character recipe hash, and the site-pages nav. Without a capture I cannot say whether the first screen is mostly metadata, so I give no score."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I read pages/journey.html in full and tried all five reader tasks; each could be answered from the pages. The journey runs from Response.content bytes to a str in four steps. Each step says what happens, conditions are marked inline (data-pex-condition), and the Unknowns sit where a reader meets them (step 2; notes.html#unknowns). It leans towards 4 but falls short in two places. Step 2 explains get_encoding_from_headers, but nothing says what that step hands to step 3: the link to Response.encoding is only an Unknown, and its reason says the code 'was withheld from this run' while index.html says 'Nothing was withheld by screening'. Also, the figure's gap statement omits the decode retry that step 4 describes."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the rendered pages at one viewport, and none was captured. From markup: headings read as an outline. The journey uses 'Step 1. The body is read once, as bytes' … 'Step 4. The bytes are decoded', and notes.html uses 'Streaming with iter_content', 'JSON' and 'Not known'. Qualifications sit inside their statements, and each page opens with its h1 and point. The four-parts list on pages/index.html is a real list. I did not see the rendered density and hierarchy, so I give no score."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "I followed references from all three authored pages: #pex-ref-5 from pages/index.html, #pex-ref-28 from pages/journey.html and #pex-ref-32 from pages/notes.html. Each evidence route sits at its claim as '[evidence: path, lines]'. Its target in evidence.html shows the path, pinned commit 76dfda3… and the cited lines, and these match source/. All recorded link and keyboard checks passed. Every authored page has the contents link and the same three-page nav, and each journey step has a 'Next:' link. It falls short of 4 for three reasons. First, the way back from evidence.html goes to the top of the citing page ('cited by journey.html' links pages/journey.html with no fragment), so the reader loses their place. Second, the site nav does not mark the current page. Third, notes.html's 'Back to the journey' goes to step-1, not to step-4 where the reader left. disclosure.html and source.html were not handed to me, and I did not inspect them."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was made (captures.json: no headless browser was found), and the recipe forbids scoring this dimension from markup alone. I read the one figure, pages/journey.html#figure-decode, for coverage. Its SVG has 7 text labels with a yes/no branch on 'encoding set?', a one-line caption and a text equivalent that tells the same order. Its gap statement names the empty body and streaming but not the fallback decode in step 4."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was made, and contrast is scored only from measured values or a capture. What I did observe: the recorded keyboard checks all passed, shell.css gives a:focus-visible a 3px outline, every page has lang='en', one h1 with h2s below it, and main and nav landmarks (the site nav has aria-label 'Site pages'), and the figure's svg has role='img' with an aria-label plus a text equivalent that does not rely on colour. I did not observe tab order, rendered focus, contrast or reflow at a narrow width."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses Response.encoding when it is set, and otherwise guesses with apparent_encoding before decoding the bytes into a str",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "how the Content-Type header decides the encoding: a charset parameter is used as given, text types without a charset get ISO-8859-1, application/json gets utf-8, and no header gives None",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the decode's fallback: when the encoding name is unknown to Python, decoding is retried with Python's default encoding",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "statement-kind",
+      "subject": "pages/journey.html#journey",
+      "detail": "The paragraph right after the h1 'From bytes to text, in four steps' is marked data-pex-framing and has no reference, yet it states something about the subject: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' The step-4 blocks of the same page describe a second branch (the retry with Python's default encoding when the encoding name is unknown) and an early return for an empty body."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile, explanation and useful depth, anchor 4: each step says what happens, why, and what it hands to the next. Conventions, Kinds of statement: an Unknown holds its reason.",
+      "evidence": "Step 2 gives three header rules from get_encoding_from_headers, then an Unknown: 'Where Response.encoding is first set from the headers is Unknown: the code that builds a response from the transport was withheld from this run'. No block says what step 2 hands to step 3. The contents page (index.html) says 'Nothing was withheld by screening.'",
+      "consequence": "A reader following the journey cannot tell whether the header rules decide what step 3 sees in Response.encoding, so the 'yes' branch of the figure has no stated origin. The word 'withheld' contradicts the contents page, so the reader cannot tell whether material was hidden or was simply not admitted.",
+      "change": "Step 2 ends with a block that says what the step hands to step 3, within what the admitted source supports. It says plainly that the link from header to Response.encoding is unknown. The Unknown's reason names the missing file as not admitted to the run, in words that agree with the contents page.",
+      "check": "pages/journey.html#step-2 holds a block, before its 'Next' link, that names what step 3 receives. The data-pex-reason of its Unknown no longer says 'withheld' unless index.html lists something as withheld."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#journey",
+      "criterion": "Conventions, Kinds of statement: a block of framing states nothing about the subject, and a statement about the subject carries a kind and at least one reference.",
+      "evidence": "<p data-pex-framing=\"\">Reading <code>r.text</code> starts from the body's bytes and ends with a <code>str</code>. The figure shows the one choice on the way: whose encoding is used.</p>, with no data-pex-ref. Step 4 then describes a second branch (models.py L1080-L1087) and the empty-body return (L1070-L1071).",
+      "consequence": "The journey's first claim reaches the reader without a kind label or an evidence route, and it tells them there is only one choice. A reader who trusts it misses the fallback and the early return.",
+      "change": "The journey's introduction either only points to the figure and the steps, or states the input and outcome as a marked implementation statement with its reference. It no longer says the encoding choice is the only branch.",
+      "check": "The first paragraph of pages/journey.html#journey either holds no statement about Requests' behaviour, or carries data-pex-kind with a data-pex-ref, and the phrase 'the one choice' is gone."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Conventions, Qualifications: a gap statement says what a figure leaves out. Profile, visual explanation, anchor 4: the text equivalent tells the same story as the pages, and each required relationship is drawn.",
+      "evidence": "The figure draws a single box 'decode, errors replaced' leading to 'Response.text (str)'. Its data-pex-gap names only 'the empty body' and 'streaming with iter_content'. The page's step 4 states: 'When the encoding's name is not one Python knows, the decode is tried again with Python's default encoding.'",
+      "consequence": "A reader who takes the figure as the whole flow believes decoding has one path. The figure neither shows nor admits the retry branch that step 4 describes.",
+      "change": "The figure either draws the retry after an unknown encoding name as a labelled branch, with the text equivalent saying the same, or its gap statement names that branch as left out.",
+      "check": "In pages/journey.html#figure-decode, either an SVG <text> label and a text-equivalent item name the retry with the default encoding, or the data-pex-gap element mentions it."
+    }
+  ],
+  "question": null
+}

@@ -1,0 +1,96 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/notes.html",
+      "evidence.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the opening as rendered at a desktop and a narrow viewport, first screen included; captures.json records that no capture was made (no headless browser), so the first screen was not observed. From markup alone: pages/index.html#opening states the purpose in the subject's own words (quoted from src/requests/__init__.py line 10), names its reader in a marked inference, lists four parts and ends with one next step ('Start the journey'), but the shell's disclosure link and the authorship paragraph with a 64-character recipe hash precede it, and how high that pushes the purpose on the first screen is exactly what I could not see."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from the body's bytes (step 1) to a str (step 4) in four named steps, each saying what happens with its conditions marked inline (e.g. step 3 'only when it is None', step 4 the LookupError retry and the empty-body early return), and it states the Unknown where the reader meets it (step 2: where Response.encoding is first set). Terms are introduced on the opening before use. Reader tasks 1, 2, 4 and 5 were answerable from the pages alone. It leans to 3 rather than 4 because the one branch the journey turns on is told two ways: step 3 says 'The guess is kept in a local variable: Response.encoding itself stays None', while the figure's text equivalent item 5 says 'the guess is saved on the response as Response.encoding, so a later read of r.text reuses it'. A reader attempting task 3 (does a second read of r.text re-guess?) gets contradictory answers on the same page."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for the rendered pages at one viewport; no layout capture was made. From markup alone: headings read as an outline (journey h2s 'Step 1. The body is read once, as bytes' through 'Step 4. The bytes are decoded'; notes h2s 'Streaming with iter_content', 'JSON', 'Not known'), qualifications sit inside their sentences via data-pex-condition, and pages open with their point, but I did not see the rendered hierarchy or density."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "Each statement carries its evidence link at the end of its own sentence, the bracketed '[evidence: path, lines]' form tells evidence links apart from internal ones on every page, and following evidence.html#pex-ref-24 from journey step 3 showed the path, the pinned commit 76dfda3d… and the text of models.py lines 1068 to 1075. Steps chain forward with 'Next:' links and notes.html links back to the journey; checks.json records every link passing. It falls short of 4 because the way back loses the reader's place: every evidence entry's 'cited by' link goes to the page without a fragment (e.g. pex-ref-24 links 'pages/journey.html', not step 3). There are also no 'previous step' links, the page menu does not mark the current page, and the opening's first two sentences each carry two identical evidence links (pex-ref-1/2, pex-ref-3/4)."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture of any figure was handed to me (captures.json: no headless browser found), so per the recipe this is not scored from markup. I read the one figure's markup, caption and text equivalent for coverage: pages/journey.html#figure-decode draws bytes → 'encoding set?' → yes/no → guess → decode → str, but its 'stored as encoding' edge (polyline cited to models.py L1074-L1075) draws a write-back that the cited lines and step 3 contradict."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile asks for captures at a desktop and a narrow viewport and scores contrast only from measured values or a capture; none was made. checks.json records the keyboard check passing for every primary-route stop, and the markup shows lang=\"en\", a main landmark, a labelled 'Site pages' nav, one h1 per page with h2 below, an SVG with role=\"img\" and aria-label, and a :focus-visible outline in shell.css, but reflow, focus visibility and contrast were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "the flow that turns a response's body bytes into the str returned by Response.text: read bytes, choose an encoding, decode with errors replaced, return",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the branch in Response.text between using a set Response.encoding as it is and asking apparent_encoding for a guess when it is None",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the streaming branch: iter_content(decode_unicode=True) yields undecoded bytes when Response.encoding is None and decoded text otherwise, unlike Response.text, which guesses",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "The figure's 'stored as encoding' edge carries data-pex-ref=\"src/requests/models.py#L1074-L1075\", and its text equivalent says the guess 'is saved on the response as Response.encoding, so a later read of r.text reuses it'. The cited lines are 'if self.encoding is None: / encoding = self.apparent_encoding', which assign a local variable only; no admitted file assigns self.encoding besides its None initialiser (models.py line 787). The figure is marked as what the implementation holds, but its cited lines do not show the write-back it draws, and step 3 on the same page says the opposite."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 5, anchor 0 ('a drawing that contradicts its own text') and anchor 4 ('nothing is drawn that the admitted source does not support'; 'the text equivalent tells the same story')",
+      "evidence": "The SVG draws a polyline labelled 'stored as encoding' from 'apparent_encoding (guess)' back toward 'encoding set?', and text-equivalent item 5 reads 'the guess is saved on the response as Response.encoding, so a later read of r.text reuses it'; step 3 on the same page reads 'The guess is kept in a local variable: Response.encoding itself stays None', and the cited models.py lines 1074 to 1075 assign only the local variable.",
+      "consequence": "A reader following the no-encoding branch cannot tell whether a second read of r.text reuses the guess or guesses again, and whichever answer they take from the figure, the step text on the same page contradicts it.",
+      "change": "The figure's 'no' branch goes from the guess straight into the decode, with no edge or label saying the guess is stored on the response, and its text equivalent says, as step 3 does, that Response.encoding stays None after the guess.",
+      "check": "In pages/journey.html#figure-decode, no SVG text and no text-equivalent item says the guess is stored or saved as Response.encoding, and the figure and step 3 give the same account of what happens to the guess."
+    },
+    {
+      "task": "1. What is the project for?",
+      "where": "pages/index.html#opening",
+      "criterion": "Profile dimension 4, anchor 4 ('A reference sits at its claim'), and dimension 3's density clause ('neither thinned out nor crammed'), on the opening's first sentences",
+      "evidence": "The first two statements each carry the same reference twice, on the <p> and on its <q>, so each renders two identical links back to back: '[evidence: src/requests/__init__.py, line 10] [evidence: src/requests/__init__.py, line 10]' and '[evidence: docs/user/quickstart.rst, lines 96 to 97]' twice; the contents' primary route repeats them as entries 2 and 4.",
+      "consequence": "The sentence that states what the project is for is broken up by repeated evidence links, so a newcomer re-reads to find the purpose, and the reading route lists the same source lines twice as separate stops.",
+      "change": "Each of the opening's two quoted statements shows one evidence link to its cited lines, and the primary reading route lists each of those citations once.",
+      "check": "pages/index.html#opening shows exactly one '[evidence: src/requests/__init__.py, line 10]' and one '[evidence: docs/user/quickstart.rst, lines 96 to 97]', and index.html's primary reading route has no two consecutive entries naming the same path and lines."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "evidence.html#pex-ref-24",
+      "criterion": "Profile dimension 4, anchor 4 ('the way back is one step'), falling to anchor 2 ('returning loses the reader's place')",
+      "evidence": "The entry for src/requests/models.py lines 1068 to 1075 says 'cited by journey.html' and links to 'pages/journey.html' with no fragment, although the citing statement is in #step-3; every entry on evidence.html links back the same way.",
+      "consequence": "After checking a source, a reader returns to the top of the journey page and has to scroll back through the figure and earlier steps to find the statement they were checking.",
+      "change": "Each evidence entry's 'cited by' link returns the reader to the step or section that holds the citing statement, e.g. journey.html step 3 for pex-ref-24.",
+      "check": "Following the 'cited by' link of evidence.html#pex-ref-24 lands on pages/journey.html#step-3 (or an element inside it), and no entry's back link points at a page without a fragment."
+    }
+  ],
+  "question": null
+}

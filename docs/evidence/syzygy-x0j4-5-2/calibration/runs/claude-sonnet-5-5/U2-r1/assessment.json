@@ -1,0 +1,95 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/notes.html",
+      "evidence.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the opening as rendered at a desktop and a narrow viewport, first screen included; no capture was made (no headless browser). From text and markup alone: pages/index.html#opening quotes the purpose ('Requests is an HTTP library, written in Python, for human beings.'), states an inferred audience (someone who reads r.text), names four parts, and ends with one next step ('Start the journey'). In document order, though, the shell's disclosure nav, contents link and a long authorship paragraph with a recipe hash come before the h1. Whether the purpose sits on the first screen cannot be judged without a capture."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from the body's bytes (step 1) to a str (step 4). Each step says what happens and cites the lines. The branches are stated where the reader meets them: charset/text/json/no header in step 2, the None-only guess in step 3, unknown codec names and the empty body in step 4, and streaming and JSON in notes.html. The Unknown about where Response.encoding is set stands in step 2, with its reason. I answered reader tasks 1, 2, 3 and 5 from the pages alone. It leans to 4 but falls short: step 2 does not say what it hands to step 3, because the header result never visibly becomes Response.encoding, and 'why' is thin (for example, why a text type defaults to ISO-8859-1)."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the rendered pages at one viewport, and none was captured. From markup: each page has one h1 and h2s that read as an outline ('Step 1. The body is read once, as bytes' … 'Step 4. The bytes are decoded'; 'Streaming with iter_content', 'JSON', 'Not known'). Conditions sit inside their statements (data-pex-condition). Every evidence route is repeated inline after every sentence, and the opening's quotations carry two identical routes each (pex-ref-1/2, pex-ref-3/4). Density as rendered was not observed."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The same three-item site nav (Overview / The journey / Branches and limits) is on pages/index.html, journey.html and notes.html, and the journey's steps chain with 'Next:' links that end at notes.html#branches. Every reference sits at its claim as a bracketed '[evidence: path, lines]' link, which sets it apart from page links. I followed pages/journey.html step 3 to evidence.html#pex-ref-23: the entry shows the path, the pinned commit and the cited text. The recorded link checks all passed. It leans to 4 but is held back by the way back: each evidence entry's 'cited by journey.html' link goes to the top of the page, not to the statement, so returning loses the reader's place. evidence.html also has no link to the contents. The contents' reading route buries the journey as item 11 of 32, mostly duplicate evidence entries."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed to me, so this is not scored from markup. For coverage I read the markup, caption and text equivalent of the one figure, pages/journey.html#figure-decode. It draws the encoding choice (encoding set? yes → used as is; no → apparent_encoding guess → decode, errors replaced → Response.text). Its seven labels appear in the text equivalent. Its edges are plain line/polyline elements with no arrowheads. The header-to-encoding step and the streaming branch have no figure."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs captures at a desktop and a narrow viewport, and contrast is scored only from measured values or a capture; none was handed to me. What I did observe: the recorded keyboard checks passed for every route stop. Pages have lang='en', main and labelled nav landmarks, and h1 → h2 order. The figure's svg has role='img' and an aria-label. Its branch is labelled 'yes'/'no' in text, not colour alone. Focus visibility, contrast and narrow-width reflow were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses Response.encoding when it is set and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the Content-Type header yields an encoding (its charset, else ISO-8859-1 for text, utf-8 for application/json, else None) that is meant to feed the 'encoding set?' choice, with the link between them Unknown",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "streaming with iter_content(decode_unicode=True) diverges from Response.text: with no encoding set it returns bytes undecoded and never guesses",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "statement-kind",
+      "subject": "pages/journey.html#journey",
+      "detail": "The first paragraph after the h1 is marked data-pex-framing and carries no reference. It still states facts about the subject: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' Framing states nothing about the subject. The 'one choice' claim is also narrower than the page's own step 4, which gives the empty-body return and the retry on an unknown encoding name as further branches."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile, explanation and useful depth, anchor 4: 'Each step says … what it hands to the next'. Visual explanation: each required relationship has one figure.",
+      "evidence": "Step 2 lists what get_encoding_from_headers returns (charset; ISO-8859-1 for text; utf-8 for application/json; None with no Content-Type). It then states as Unknown where Response.encoding is first set from the headers. Step 3 begins from Response.encoding. The figure figure-decode starts at 'Response.content (bytes)' and has no node for the headers.",
+      "consequence": "A reader cannot see how a server's Content-Type header takes part in the outcome, or which part of that link is known and which is Unknown. Step 2 reads as a detour, not a step of the journey.",
+      "change": "The journey shows step 2 handing its result to step 3. The header outcomes (charset, ISO-8859-1, utf-8, None) lead into the 'encoding set?' choice, in the figure or one beside it, and the link from header to Response.encoding is shown as Unknown with its reason, in prose and in the drawing's gap statement.",
+      "check": "In pages/journey.html, a figure with data-pex-figure has SVG <text> labels for the header outcomes and an edge into the 'encoding set?' choice. Its text equivalent names them, and step 2 ends with a sentence saying what step 3 receives."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "evidence.html#pex-ref-23",
+      "criterion": "Profile, navigation and evidence access, anchor 4: 'the way back is one step'. Anchor 2 names 'returning loses the reader's place'.",
+      "evidence": "The entry reads 'src/requests/models.py, lines 1068 to 1075 … cited by <a href=\"pages/journey.html\">journey.html</a>'. The link goes to the top of the journey page, not to step 3, where the statement stands. Every entry on evidence.html works the same way, and the page has no link to the contents.",
+      "consequence": "After checking a citation, a reader lands at the top of a long page and has to find their place again before they can go on with the journey.",
+      "change": "Each evidence entry's way back leads to the statement that cites it, at its own place on the citing page, and the evidence page offers a way to the contents.",
+      "check": "Following evidence.html#pex-ref-23's back link reaches an element inside pages/journey.html#step-3 that holds the citing statement, not just the page. evidence.html has a link to index.html."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#journey",
+      "criterion": "Conventions, kinds of statement: framing 'states nothing about the subject'. A statement about the subject carries a kind and a reference.",
+      "evidence": "The paragraph under the h1, marked data-pex-framing with no data-pex-ref, says 'Reading r.text starts from the body's bytes and ends with a str. The figure shows the one choice on the way: whose encoding is used.' Step 4 states two more branches: the empty body returns '' before any encoding is chosen, and an unknown encoding name triggers a retry.",
+      "consequence": "A reader is told there is one choice and may skip the branches step 4 gives. The claim is shown as unlabelled framing, with no route to the lines it rests on.",
+      "change": "The journey's lead paragraph is either a plain pointer that claims nothing about the subject, or a marked implementation statement with its evidence route. Either way it no longer calls the encoding choice the only branch on the way.",
+      "check": "The first paragraph of pages/journey.html#journey is either free of claims about Response.text and marked framing, or carries data-pex-kind and data-pex-ref. The words 'the one choice' are gone or qualified."
+    }
+  ],
+  "question": null
+}

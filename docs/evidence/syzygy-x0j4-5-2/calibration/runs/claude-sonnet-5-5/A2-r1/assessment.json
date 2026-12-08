@@ -1,0 +1,100 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/notes.html",
+      "evidence.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the opening as rendered at a desktop and a narrow viewport, first screen included, and no capture was made (no headless browser). From markup alone: pages/index.html#opening states the purpose in the subject's own words (quoted __init__.py line 10), narrows the site's scope to how r.text is decoded, names its audience as a marked inference, lists four main parts and offers one next step ('Start the journey'). But in document order the shell's disclosure link, contents link and a long authorship paragraph with a 64-character recipe hash, then the site nav, all come before the h1. Whether the purpose is on the first screen could not be observed."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Read pages/journey.html in full and tried tasks 1, 2, 3 and 5. The journey runs from an input (the body's bytes, step 1) to an outcome (a str, step 4) in four named steps. Each step says what happens, with conditions inline (e.g. step 3 'only when it is None'), and step 4 explains why a wrong guess shows up as wrong characters, not an error. Branches (streaming, JSON) and an Unknown are on pages/notes.html, and the step-2 Unknown about where Response.encoding is set sits where the reader meets it. I checked it against source/: no admitted file assigns Response.encoding from get_encoding_from_headers. Leans to 4 but falls short: the hand-off from step 2 (a function's return value) to step 3 (Response.encoding) is not stated as a hand-off, so a reader has to work out how the two steps connect. Branches get one or two sentences each on a separate page. The required relationship of the body's read-once lifecycle is told only in prose."
+    },
+    "information structure": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The profile needs the rendered pages at one viewport, and no capture was made. From markup: the heading outlines are clean (pages/index.html: h1 then 'The parts this site follows'; pages/journey.html: h1 then 'Step 1.' to 'Step 4.' as h2s that read as an outline; pages/notes.html: h1 then 'Streaming with iter_content', 'JSON', 'Not known'). Conditions sit inside their statements as data-pex-condition. On the journey page the figure, its seven evidence routes and its gap statement all come before step 1, and that density was not observed as rendered."
+    },
+    "navigation and evidence access": {
+      "score": 2,
+      "why": "Followed pages/journey.html step 2's reference to evidence.html#pex-ref-21 (it shows utils.py lines 583-584 at the pinned commit 76dfda3…) and the opening's reference to evidence.html#pex-ref-3. References sit at their claims and the cited lines are visible at the target. The way back costs effort: each evidence entry's 'cited by' link goes to the top of the citing page (href=\"pages/journey.html\"), not to the statement, so following it loses the reader's place. The figure's seven evidence routes are lumped in one line after its gap statement, two of them identical ('utils.py, lines 586 to 591'), so you can't tell which route belongs to which shape. The site nav on all three pages does not mark the current page. notes.html's 'Back to the journey' goes to step-1, not to step 4 where the reader left. Every page's first link, '../disclosure.html', and the contents page's 'source.html' point to files that are not in the published site handed to me (see trust failures). Next links between steps work, and the link check results are all recorded as passed."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was made (no headless browser was found), so no figure was observed as laid out, and this dimension is never scored from markup alone. For coverage I read pages/journey.html#figure-decode's SVG, caption and text equivalent. It draws the order in which the encoding is sourced. In the markup the edges have no arrowheads. A vertical line (x=535, y 60→100) joins the 'that charset' box to the 'ISO-8859-1 or utf-8' box, although the text equivalent says both lead separately to decode."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at a desktop or narrow viewport was handed to me, and contrast is scored only from a capture or measured values. Observed: the keyboard check recorded every route stop as passed. shell.css gives a:focus-visible a 3px outline. Pages have lang=\"en\", header/nav/main landmarks with aria-label on the nav, and h1→h2 order without skips. The figure's svg has role=\"img\" and an aria-label, plus a text equivalent. Reflow and contrast were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "the order in which r.text's encoding is chosen: a header charset first, then a text/JSON content-type default, then a guess from the bytes, every path ending in one decode",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the body's read-once lifecycle: first access to content reads and stores the bytes, later accesses reuse them, and a body already consumed by streaming raises RuntimeError",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "how the three ways of reading the body differ when no encoding is set: r.text guesses, iter_content(decode_unicode=True) yields undecoded bytes, json() picks a UTF codec with guess_json_utf",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "link",
+      "subject": "pages/index.html: ../disclosure.html",
+      "detail": "Every published page's first link, 'About this run: providers and disclosure' (../disclosure.html from pages/, disclosure.html from index.html and evidence.html), and index.html's 'The source this explanation reads' (source.html) point to files that are not among the published site's files handed to me (evidence.html, index.html, pages/index.html, pages/journey.html, pages/notes.html, plus two stylesheets). checks.json records these links as passed, so either the files exist but were not handed to me or the check is wrong."
+    },
+    {
+      "class": "statement-kind",
+      "subject": "pages/journey.html#journey",
+      "detail": "The paragraph right after the h1 is marked data-pex-framing=\"\" but states something about the subject with no reference: 'Reading r.text starts from the body's bytes and ends with a str. The figure shows where the encoding comes from: the header first, a guess last.' Framing is meant to state nothing about the subject."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile, visual explanation, anchor 4: every edge means one thing everywhere and the text equivalent tells the same story (anchor 2 names unlabelled edges as the defect)",
+      "evidence": "The SVG has no arrowheads on any edge. <line x1=\"535\" y1=\"60\" x2=\"535\" y2=\"100\"> joins the 'that charset' box straight to the 'ISO-8859-1 or utf-8' box, and a polyline from (535,140) runs to 'decode into r.text'. The text equivalent says instead that each outcome leads separately to decode: 'every path ends by decoding the body with the encoding found'.",
+      "consequence": "A reader following the drawing can read the header's charset as flowing into the ISO-8859-1/utf-8 default, or can't tell which way any edge runs. So they can't trace one input to its outcome from the figure.",
+      "change": "Each outcome box ('that charset', 'ISO-8859-1 or utf-8', 'guess from the bytes') has its own directed edge into 'decode into r.text'. No edge joins two outcome boxes, and every edge shows its direction.",
+      "check": "In the SVG markup of figure-decode, no line or polyline connects 'that charset' to 'ISO-8859-1 or utf-8'. Every edge has a direction marker or arrowhead shape. In a layout capture each outcome box has a separate path to the decode box."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile, explanation and useful depth, anchor 4: each step says what happens, why, and what it hands to the next",
+      "evidence": "Step 2 ends with get_encoding_from_headers returning a charset, a default, or None, and an Unknown about where Response.encoding is first set. Step 3 opens with 'Response.text takes Response.encoding as it is'. No sentence says what step 2 hands to step 3, or that the hand-off is exactly the part that is Unknown.",
+      "consequence": "A reader can't tell whether the header's answer from step 2 is what step 3 reads. They have to re-read step 2's Unknown to work out that the chain between the two steps is unshown, not just unexplained.",
+      "change": "Step 2 closes by naming what step 3 receives (Response.encoding) and by saying, at that point, that this run cannot show the header's answer being stored there. The figure's gap statement and the step agree on that one missing link.",
+      "check": "pages/journey.html#step-2 has a statement that names Response.encoding as what step 3 reads and ties the Unknown to that hand-off. Step 3 does not introduce Response.encoding as if it were new."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#journey",
+      "criterion": "Conventions, kinds of statement: a framing block 'states nothing about the subject'. A statement about the implementation is marked as implementation with at least one reference",
+      "evidence": "<p data-pex-framing=\"\">Reading r.text starts from the body's bytes and ends with a str. The figure shows where the encoding comes from: the header first, a guess last.</p>",
+      "consequence": "The journey's first statement about how the subject behaves carries no kind label and no evidence route. A reader can't follow it to its lines, or tell that it is the author's reading.",
+      "change": "The journey's opening paragraph either only points the reader to the figure and the steps, or is a marked implementation statement with an evidence reference to the lines of Response.text that it summarises.",
+      "check": "The first paragraph under the journey's h1 either says nothing about the subject's behaviour, or carries data-pex-kind=\"implementation\" with a data-pex-ref that resolves on evidence.html."
+    }
+  ],
+  "question": null
+}
