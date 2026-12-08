@@ -5,15 +5,19 @@
     "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
     "build": "Google Chrome for Testing 159.0.8154.6"
   },
-  "commit": "a21ea629432140c1caddde547e7547146dcb8f27",
+  "commit": "b483f3daee9932ac2fa89c059ab28df4e99ae458",
   "subject": [
     "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/css.ts",
+    "packages/polaris-explanation/src/markup.ts",
     "packages/polaris-explanation/src/publication.ts",
     "packages/polaris-explanation/src/stop.ts"
   ],
   "subjectSha256": {
-    "packages/polaris-explanation/src/admission.ts": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
-    "packages/polaris-explanation/src/publication.ts": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+    "packages/polaris-explanation/src/admission.ts": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+    "packages/polaris-explanation/src/css.ts": "9d5b1d6b6694727da40a5f7f4f6398df6c108c13a92f8d95ebf6aff6525484a5",
+    "packages/polaris-explanation/src/markup.ts": "b4d9b2b78dc6f77b7e798a53f2220d94d317595a1c56392400bc1281cffe14a9",
+    "packages/polaris-explanation/src/publication.ts": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
     "packages/polaris-explanation/src/stop.ts": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436"
   },
   "tool": "docs/evidence/syzygy-x0j4-4-3/tools/run_mutants.py",
@@ -28,7 +32,7 @@
         "apps/syzygy/src/explain/pex-req-013.test.ts"
       ],
       "exitCode": 0,
-      "total": 16,
+      "total": 17,
       "failed": [],
       "skipped": []
     },
@@ -40,7 +44,7 @@
         "apps/syzygy/src/explain/pex-req-012.test.ts"
       ],
       "exitCode": 0,
-      "total": 12,
+      "total": 13,
       "failed": [],
       "skipped": []
     },
@@ -52,7 +56,7 @@
         "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 67,
+      "total": 91,
       "failed": [],
       "skipped": []
     },
@@ -64,7 +68,7 @@
         "apps/syzygy/src/explain/pex-req-013.test.ts"
       ],
       "exitCode": 0,
-      "total": 16,
+      "total": 17,
       "failed": [],
       "skipped": []
     },
@@ -76,7 +80,7 @@
         "apps/syzygy/src/explain/pex-req-012.test.ts"
       ],
       "exitCode": 0,
-      "total": 12,
+      "total": 13,
       "failed": [],
       "skipped": []
     },
@@ -88,7 +92,7 @@
         "packages/polaris-explanation/src/placement-guard.test.ts"
       ],
       "exitCode": 0,
-      "total": 67,
+      "total": 91,
       "failed": [],
       "skipped": []
     }
@@ -99,12 +103,12 @@
       "requirement": "PEX-REQ-010",
       "falsifier": "a script run: a page with an event handler published",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "    if (findings.length > 0 || judgment.document === undefined) {",
       "new": "    if (findings.some((finding) => finding.class !== 'event-handler') || judgment.document === undefined) {",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
         "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
@@ -122,19 +126,82 @@
       "requirement": "PEX-REQ-010",
       "falsifier": "an outside request: a stylesheet that loads from elsewhere admitted",
       "file": "packages/polaris-explanation/src/admission.ts",
-      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
       "old": "    findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });",
       "new": "    void cls;",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
         "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
         "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
         "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
-        "PEX-REQ-010: what a browser does with the published site finds, in every published stylesheet, only properties, pseudo-classes and functions on the recipe's list, and no at-rule or load",
+        "PEX-REQ-010: what a browser does with the published site finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe's list",
         "PEX-REQ-010: what a browser does with the published site runs no script and requests nothing outside the site's own files, on any published page"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F2b-load-hidden-by-a-string-comment",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an outside request: a load hidden behind a comment opened inside a string",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "9d5b1d6b6694727da40a5f7f4f6398df6c108c13a92f8d95ebf6aff6525484a5",
+      "old": "    } else if (c === '\"' || c === \"'\") {",
+      "new": "    } else if (c === '\\u0000') {",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 12,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: what a browser does with the published site finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe's list",
+        "PEX-REQ-010: what a browser does with the published site runs no script and requests nothing outside the site's own files, on any published page"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F2c-svg-presentation-value-unread",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an outside request: an SVG paint or marker address spelled with references or a CSS escape",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "    if (element.namespace === 'svg' && !SVG_TEXT_ATTRIBUTES.has(name)) {",
+      "new": "    if (element.namespace === 'svg' && SVG_TEXT_ATTRIBUTES.has('never')) {",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 12,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
+        "PEX-REQ-010: what a browser does with the published site runs no script and requests nothing outside the site's own files, on any published page"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "010-F3b-published-css-off-list",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a published construct that is not on the list: a property the shell's stylesheet writes, seen by the browser's parse",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
+      "old": "  'a { color: #0b4f9c; }',",
+      "new": "  'a { color: #0b4f9c; position: relative; }',",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 12,
+      "failedTests": [
+        "PEX-REQ-010: what a browser does with the published site finds, in every published stylesheet as the browser parses it, only rules, properties, pseudo-classes and functions on the recipe's list"
       ],
       "skippedTests": [],
       "outcome": "killed",
@@ -145,12 +212,12 @@
       "requirement": "PEX-REQ-010",
       "falsifier": "a published construct that is not on the list (written by the shell)",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "    '<h1>Contents of this explanation</h1>',",
       "new": "    '<h1><u>Contents</u> of this explanation</h1>',",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: what a browser does with the published site finds, in every published page, only elements and attributes on the recipe's list"
       ],
@@ -163,12 +230,12 @@
       "requirement": "PEX-REQ-010",
       "falsifier": "the harmless unlisted element published",
       "file": "packages/polaris-explanation/src/admission.ts",
-      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
       "old": "  else if (listed === undefined) findings.push(",
       "new": "  else if (listed === undefined && element.name !== 'u') findings.push(",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
         "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
@@ -185,12 +252,12 @@
       "requirement": "PEX-REQ-010",
       "falsifier": "a refused page published with the construct stripped and no notice",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "      files[notice] = refusalNotice(path, classes);",
       "new": "      files[notice] = '<!DOCTYPE html>\\n<html lang=\"en\">\\n<head>\\n<meta charset=\"utf-8\">\\n<title>Stripped</title>\\n</head>\\n<body>\\n<p>Stripped.</p>\\n</body>\\n</html>\\n';",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused in each refused page's place",
         "PEX-REQ-010: refusal is visible, in the site and the run record refuses every page, visibly, when the recipe holds no closed list, and says why in the record"
@@ -209,7 +276,7 @@
       "new": "",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
       "exitCode": 1,
-      "total": 11,
+      "total": 12,
       "failedTests": [
         "PEX-REQ-010: refusal is visible, in the site and the run record stops \"recipe defect\" with no candidate when the stand-in holds no author result, and says why"
       ],
@@ -222,7 +289,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "a change to authored text",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).toUpperCase(), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -245,7 +312,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "a change to order: two blocks swapped",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/(<li>(?:(?!<\\/li>).)*<\\/li>)(\\n?)(<li[^>]*>(?:(?!<\\/li>).)*<\\/li>)/su, '$3$2$1'), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -263,7 +330,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "a change to pairing: a reference detached from its block",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/ data-pex-ref=\"[^\"]*\"/u, ''), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -283,7 +350,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "an authored block missing",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/<li>(?:(?!<\\/li>).)*<\\/li>/su, ''), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -301,7 +368,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "a figure element missing",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/<line [^>]*><\\/line>/u, ''), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -320,7 +387,7 @@
       "requirement": "PEX-REQ-011",
       "falsifier": "shell content that is not identifiable as the shell's",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "text: `<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=",
       "new": "text: `<p><a href=",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
@@ -340,14 +407,34 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "a figure label absent from the equivalent, and no failed check",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
-      "old": "        const missing = labels.filter((label) => !said.includes(label));",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
+      "old": "        const missing = labels.filter((label) => !namesLabel(said, label));",
       "new": "        const missing = labels.filter(() => false);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content does not take a short label inside a longer word for the label",
         "PEX-REQ-012: every figure has a text equivalent that keeps its content marks each figure at the figure: a passed one carries no mark, a failed one a failed-check mark, an unlabelled one \"not run\"",
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "012-F1b-short-label-inside-a-word",
+      "requirement": "PEX-REQ-012",
+      "falsifier": "a figure label absent from the equivalent: a short label found only inside a longer word",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
+      "old": "        const missing = labels.filter((label) => !namesLabel(said, label));",
+      "new": "        const missing = labels.filter((label) => !said.includes(label));",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
+      "exitCode": 1,
+      "total": 6,
+      "failedTests": [
+        "PEX-REQ-012: every figure has a text equivalent that keeps its content does not take a short label inside a longer word for the label",
         "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
       ],
       "skippedTests": [],
@@ -359,12 +446,12 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "steps out of order",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/(<li>(?:(?!<\\/li>).)*<\\/li>)(\\n?)(<li[^>]*>(?:(?!<\\/li>).)*<\\/li>)/su, '$3$2$1'), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
         "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent states the three steps in the written order, the condition and both outcomes"
       ],
@@ -377,12 +464,12 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "a missing condition or outcome",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  return { text: applyInsertions(text, insertions), route, checks, references };",
       "new": "  return { text: applyInsertions(text, insertions).replace(/(<\\/ol>\\n?)<p>(?:(?!<\\/p>).)*<\\/p>/su, '$1'), route, checks, references };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
         "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent names every label the checker reads from the drawing",
         "PEX-REQ-012: every figure has a text equivalent that keeps its content the sequence figure's equivalent states the three steps in the written order, the condition and both outcomes"
@@ -396,12 +483,12 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "a figure without an equivalent and without a failed-check mark",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "      atEnd.push(`<p ${SHELL_ATTRIBUTE}=\"failed-check\" data-pex-check=\"text-equivalent\">Check failed: this figure has no text equivalent.</p>`);",
       "new": "      void atEnd;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
         "PEX-REQ-012: every figure has a text equivalent that keeps its content marks each figure at the figure: a passed one carries no mark, a failed one a failed-check mark, an unlabelled one \"not run\""
       ],
@@ -414,12 +501,12 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "a figure without an equivalent and no run-record entry",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "      checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: 'the figure has no text equivalent' });",
       "new": "      void checks;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
         "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
       ],
@@ -432,12 +519,12 @@
       "requirement": "PEX-REQ-012",
       "falsifier": "AC-5: an unlabelled drawing's check recorded as passed, not as not run",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "        checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });",
       "new": "        checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `label check not run: ${why}` });",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-012.test.ts",
       "exitCode": 1,
-      "total": 5,
+      "total": 6,
       "failedTests": [
         "PEX-REQ-012: every figure has a text equivalent that keeps its content records one text-equivalent result per figure of the site, and each failure as a trust failure"
       ],
@@ -450,7 +537,7 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a failed load offline",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "text: `<link rel=\"stylesheet\" href=\"../${SHELL_STYLESHEET}\" ${SHELL_ATTRIBUTE}=\"style\">` },",
       "new": "text: `<link rel=\"stylesheet\" href=\"../gone-${SHELL_STYLESHEET}\" ${SHELL_ATTRIBUTE}=\"style\">` },",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
@@ -471,7 +558,7 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a stop that cannot be reached: the text equivalent's target gone",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "      insertions.push({ at: equivalent.open.end, text: anchor(textId) });",
       "new": "      void textId;",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
@@ -492,7 +579,7 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a stop that cannot be reached by keyboard: missing from the navigation",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "${route.map((stop) =>",
       "new": "${route.slice(1).map((stop) =>",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
@@ -510,7 +597,7 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a focused element whose computed style equals its unfocused style",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; }',",
       "new": "  'a:focus-visible { outline: none; }',",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
@@ -528,7 +615,7 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a failed load on a published candidate with no trust failure recorded",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "    if (result.result === 'failed') trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:offline', subject: path, detail: result.detail });",
       "new": "    void result;",
       "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
@@ -547,14 +634,183 @@
       "requirement": "PEX-REQ-013",
       "falsifier": "a failed stop with no trust failure recorded (reachable only by a shell defect: the core unit test owns it)",
       "file": "packages/polaris-explanation/src/publication.ts",
-      "subjectSha256": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+      "subjectSha256": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
       "old": "    if (!found) trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: stop.href, detail: result.detail });",
       "new": "    void found;",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
       "exitCode": 1,
-      "total": 58,
+      "total": 82,
       "failedTests": [
         "the site-wide checks records a stop whose target the site lacks as a failed keyboard check and a trust failure"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V1-transparent-colour",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a transparent colour admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "  if (declaration.identifiers.includes('transparent')) refused.push('a transparent colour');\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a transparent colour"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V2-translucent-colour",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a colour function that is not opaque admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "      if (components.length > 3 && !OPAQUE.test(components[3]!))",
+      "new": "      if (components.length > 99)",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a colour function that is not opaque",
+        "stylesheets are judged by the same list refuses a colour with a slash alpha"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V3-alpha-hex",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a hex colour with an alpha channel admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "hex.length === 5 || hex.length === 9",
+      "new": "hex.length === 99",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a hex colour with an alpha pair",
+        "stylesheets are judged by the same list refuses a short hex colour with an alpha digit"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V4-zero-size",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a zero font size, width or height admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => parseFloat(number) === 0)) refused.push('a zero size');\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a zero font size",
+        "stylesheets are judged by the same list refuses a zero width"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V5-negative-value",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a negative value admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "  if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a negative margin"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V6-reversed-direction",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: a reversed direction admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "  if (declaration.identifiers.some((identifier) => identifier.endsWith('-reverse'))) refused.push('a reversed direction');\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses a reversed direction"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "013-V7-calc-anywhere",
+      "requirement": "PEX-REQ-013",
+      "falsifier": "admission: calc() admitted outside a width or height",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "    if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property))",
+      "new": "    if (call.name === 'calc' && CALC_ALLOWED.has('never'))",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "stylesheets are judged by the same list refuses calc() outside a width or height"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-R1-implied-end-tags",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "reader: a nesting a browser ends early (a block inside a paragraph) admitted, so a shell mark lands in another block",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+      "old": "  judgeImpliedEnds(parts[1]!, [], fault);\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "admission refuses by class refuses a block inside a paragraph",
+        "admission refuses by class refuses a description term outside a description list",
+        "admission refuses by class refuses a heading inside a heading",
+        "admission refuses by class refuses a list item inside a list item",
+        "admission refuses by class refuses a table inside a paragraph, deeper"
+      ],
+      "skippedTests": [],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "011-R2-tag-name-runs-on",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "reader: a tag name that runs on past the name read (<em_x=\"1\">) admitted",
+      "file": "packages/polaris-explanation/src/markup.ts",
+      "subjectSha256": "b4d9b2b78dc6f77b7e798a53f2220d94d317595a1c56392400bc1281cffe14a9",
+      "old": "  if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {",
+      "new": "  if (after === '\\u0000') {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 82,
+      "failedTests": [
+        "admission refuses by class refuses a tag name that runs on past what the reader read"
       ],
       "skippedTests": [],
       "outcome": "killed",
@@ -565,7 +821,7 @@
       "requirement": "AC-9",
       "falsifier": "a new core module imports a file-system module",
       "file": "packages/polaris-explanation/src/admission.ts",
-      "subjectSha256": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
+      "subjectSha256": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
       "old": "import { decodeUtf8 } from '@syzygy/support';",
       "new": "import { decodeUtf8 } from '@syzygy/support';\nimport 'node:fs';",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
@@ -579,7 +835,7 @@
       "restored": true
     }
   ],
-  "killed": 25,
+  "killed": 38,
   "survived": 0,
-  "of": 25
+  "of": 38
 }

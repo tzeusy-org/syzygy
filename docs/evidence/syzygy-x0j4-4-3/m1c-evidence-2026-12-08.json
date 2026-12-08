@@ -8,7 +8,7 @@
     "1.9"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "a21ea629432140c1caddde547e7547146dcb8f27",
+  "commit": "b483f3daee9932ac2fa89c059ab28df4e99ae458",
   "subject": [
     "packages/polaris-explanation/recipe/constructs.json",
     "packages/polaris-explanation/recipe/conventions.md",
@@ -29,11 +29,11 @@
   "subjectSha256": {
     "packages/polaris-explanation/recipe/constructs.json": "a07517990850d7e977b9825ddcba9edab6227884bda8b019b0aadf9194db0b00",
     "packages/polaris-explanation/recipe/conventions.md": "6c6ecc2b6ff4a735bb07746e207ff584dc7693b9f6f97987f65809f431212436",
-    "packages/polaris-explanation/src/markup.ts": "8bbaaabc6c55b0f82e4549cc0b191c3442db9380a7c471f3eaebe13b403dfb65",
-    "packages/polaris-explanation/src/css.ts": "fcdb1db6afeb0672fe9317e9a4485c385c6c38983ccd39fcdfa7eb579181ad72",
+    "packages/polaris-explanation/src/markup.ts": "b4d9b2b78dc6f77b7e798a53f2220d94d317595a1c56392400bc1281cffe14a9",
+    "packages/polaris-explanation/src/css.ts": "9d5b1d6b6694727da40a5f7f4f6398df6c108c13a92f8d95ebf6aff6525484a5",
     "packages/polaris-explanation/src/constructs.ts": "afdc20dc331665dd76e13ca6bf64fdbe0f6c6f5fd53f1db0a08942098a0e4acb",
-    "packages/polaris-explanation/src/admission.ts": "503a26ff8b3ce315f970c0f7664d05dc625825de39871917a7f9233963d3557c",
-    "packages/polaris-explanation/src/publication.ts": "dac49eb1a9cce43de9f2e80b4009cf058a2e622804bdeaa5a93a3446591f3658",
+    "packages/polaris-explanation/src/admission.ts": "7831f6abc36e32e9083f497fb0f99407916bdacaa1240a042c6243de9170070d",
+    "packages/polaris-explanation/src/publication.ts": "6bdbf11e25a12c206cea48437d9d8fcb20f31c520b4151652bf0745cb5fb0506",
     "packages/polaris-explanation/src/vocabulary.ts": "69ea1a6aaac04149efedadb3f3f4be881c2a2cbba43f09a47ab956fdba83af34",
     "packages/polaris-explanation/src/run-record.ts": "0f4cb95b0fd10a2391c175df89aec12e948bca6baf492ce227e0e9618091a76e",
     "packages/polaris-explanation/src/stop.ts": "9549c92cf9091d307922f7f20581424dbda6e11ed950e55f367880ca693ad436",
@@ -44,24 +44,31 @@
     "apps/three-surface-poc/src/cdp-browser.ts": "4fb74f1fba51db76c2d0098ea05c6f43a582e0be2d9961e634f16c490dd86ac0"
   },
   "testFilesSha256": {
-    "apps/syzygy/src/explain/pex-req-010.test.ts": "ec2525467afef5c29da8696a218672572c98c7f35b01d6ba941d7e80ad906970",
+    "apps/syzygy/src/explain/pex-req-010.test.ts": "b76a49d818e86415b3fa8a1517068d39e9a06446994209529be2c5c36df7abb6",
     "apps/syzygy/src/explain/pex-req-011.test.ts": "38ceb4d95ff58749dfc6a7a103b26d727eebaba7ad6c7b87808fbbeb9b099d9d",
-    "apps/syzygy/src/explain/pex-req-012.test.ts": "414e272d843af18d3e51a8c963164049af56bec569554aeb177806ac08940d23",
+    "apps/syzygy/src/explain/pex-req-012.test.ts": "167c98e804fb5295c364c464cdf2a7620d0672ec519a7b9b129505b757f21794",
     "apps/syzygy/src/explain/pex-req-013.test.ts": "e320721fe0ceef00cab407f11ca60a712f7c45aa9aeacc35619d4ead0ed5ad0e",
-    "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "17b1a6d9d23e2e463f8b85a343dc27a35d9a73b87544c38275d7a4feff1a4238",
+    "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "0e5e00a516bb32bc4dfee6fe515fc7cbbd68b2d83b64ae8888c4b55cbc742714",
     "apps/syzygy/src/explain/site-browser.testkit.ts": "24dbce4bd3b8d783b89fbb2e71718328ae3a823b22d1dc6bdce25bd121ae206c",
-    "packages/polaris-explanation/src/publication.test.ts": "bc6645edc4dd3790c080d1727dd7d1b49b5da6009c4c7b91261cdedbdc9ae48f"
+    "packages/polaris-explanation/src/publication.test.ts": "b17373a6942121813b77a484bdb5dc0fd3a2385844baa6be457c9fdfb39ba38c"
   },
   "browser": {
     "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
     "build": "Google Chrome for Testing 159.0.8154.6"
   },
   "mutationRecord": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json",
-  "earlierMutationRecord": {
-    "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
-    "commit": "ae205acd6",
-    "outcome": "24 killed, 1 survived: 013-F4-focus-invisible. Chrome's own :focus-visible rule moved outline-offset from 0px to 1px on an outline that is none, so the oracle saw a difference a reader cannot. Repaired in the checker (site-browser.testkit.ts, commit a21ea6294); the subject was not changed, and the record above is the run after the repair."
-  },
+  "earlierMutationRecords": [
+    {
+      "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
+      "commit": "ae205acd6",
+      "outcome": "24 killed, 1 survived: 013-F4-focus-invisible. Chrome's own :focus-visible rule moved outline-offset from 0px to 1px on an outline that is none, so the oracle saw a difference a reader cannot. Repaired in the checker (site-browser.testkit.ts, a21ea6294); the subject was not changed."
+    },
+    {
+      "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+      "commit": "a21ea6294",
+      "outcome": "25 killed of 25. The independent review at a87460ada then found two loads this battery had no fixture for (a comment opened inside a CSS string; an SVG presentation value spelled with references or a CSS escape) and an oracle that shared the reader's comment regex; the record above is the run after the corrections (review section)."
+    }
+  ],
   "requirements": {
     "PEX-REQ-010": {
       "scope": "whole requirement, on fixture candidates",
@@ -82,6 +89,24 @@
         {
           "falsifier": "an outside request: a stylesheet that loads from elsewhere admitted",
           "mutant": "010-F2-outside-request",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts"
+        },
+        {
+          "falsifier": "an outside request: a load hidden behind a comment opened inside a string",
+          "mutant": "010-F2b-load-hidden-by-a-string-comment",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts"
+        },
+        {
+          "falsifier": "an outside request: an SVG paint or marker address spelled with references or a CSS escape",
+          "mutant": "010-F2c-svg-presentation-value-unread",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts"
+        },
+        {
+          "falsifier": "a published construct that is not on the list: a property the shell's stylesheet writes, seen by the browser's parse",
+          "mutant": "010-F3b-published-css-off-list",
           "outcome": "killed",
           "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts"
         },
@@ -155,6 +180,18 @@
           "mutant": "011-F6-shell-not-identifiable",
           "outcome": "killed",
           "conformanceFile": "apps/syzygy/src/explain/pex-req-011.test.ts"
+        },
+        {
+          "falsifier": "reader: a nesting a browser ends early (a block inside a paragraph) admitted, so a shell mark lands in another block",
+          "mutant": "011-R1-implied-end-tags",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "reader: a tag name that runs on past the name read (<em_x=\"1\">) admitted",
+          "mutant": "011-R2-tag-name-runs-on",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
         }
       ]
     },
@@ -170,6 +207,12 @@
         {
           "falsifier": "a figure label absent from the equivalent, and no failed check",
           "mutant": "012-F1-label-absent-unchecked",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-012.test.ts"
+        },
+        {
+          "falsifier": "a figure label absent from the equivalent: a short label found only inside a longer word",
+          "mutant": "012-F1b-short-label-inside-a-word",
           "outcome": "killed",
           "conformanceFile": "apps/syzygy/src/explain/pex-req-012.test.ts"
         },
@@ -252,15 +295,112 @@
           "mutant": "013-F6-keyboard-failure-unrecorded",
           "outcome": "killed",
           "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a transparent colour admitted",
+          "mutant": "013-V1-transparent-colour",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a colour function that is not opaque admitted",
+          "mutant": "013-V2-translucent-colour",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a hex colour with an alpha channel admitted",
+          "mutant": "013-V3-alpha-hex",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a zero font size, width or height admitted",
+          "mutant": "013-V4-zero-size",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a negative value admitted",
+          "mutant": "013-V5-negative-value",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: a reversed direction admitted",
+          "mutant": "013-V6-reversed-direction",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "falsifier": "admission: calc() admitted outside a width or height",
+          "mutant": "013-V7-calc-anywhere",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
         }
       ]
     }
+  },
+  "review": {
+    "reviewedCommit": "a87460ada",
+    "verdict": "CORRECTIONS",
+    "correctedAt": "b483f3dae",
+    "items": [
+      {
+        "item": 1,
+        "severity": "blocking",
+        "finding": "css.ts stripped comments without reading strings, so p{font-family:\"/*\"} ... \"*/\" hid a url() load and an unlisted property; the pex-req-010 oracle used the same regex",
+        "repair": "one pass over comments, strings and addresses; a string that is not an address holds only letters, digits, spaces and \",._-\"; the oracle reads each published stylesheet through Chrome's CSS parser; fixture string-comment.html/.css; mutant 010-F2b"
+      },
+      {
+        "item": 2,
+        "severity": "blocking",
+        "finding": "SVG presentation values were tested for url( undecoded, so references (url&#40;...&#41;) and a CSS escape (u\\72l(...)) loaded from outside",
+        "repair": "decoded value judged by a plain grammar (numbers, keywords, hex colours, url(#id), a transform list); fixtures svg-encoded.html and svg-escaped.html; mutant 010-F2c; a browser row opens every outside-loading refused fixture as authored and sees its request"
+      },
+      {
+        "item": 3,
+        "severity": "should-fix",
+        "finding": "the static offline and keyboard checks claimed a soundness the list did not give (transparent colour, font-size 0, zero sizes, negative margins, reversed directions)",
+        "repair": "core value rules refuse each (mutants 013-V1..V7, unit-owned); the claim in publication.ts now names what the checks rest on and what they miss"
+      },
+      {
+        "item": 4,
+        "severity": "should-fix",
+        "finding": "the label check used substring inclusion, so a short label passed inside any word",
+        "repair": "whole-word, consecutive match; fixture signals.html in pex-req-012; mutant 012-F1b"
+      },
+      {
+        "item": 5,
+        "severity": "nit",
+        "finding": "implied end tags (<p>a<div>b</div></p>) made the reader's tree differ from the browser's",
+        "repair": "a block inside a paragraph, a heading inside a heading, and li/dt/dd outside their list are refused as unparseable; mutant 011-R1"
+      },
+      {
+        "item": 6,
+        "severity": "nit",
+        "finding": "<em_x=\"1\"> read as em with an attribute",
+        "repair": "a tag name that runs on past the read name is a fault; mutant 011-R2"
+      },
+      {
+        "item": 7,
+        "severity": "nit",
+        "finding": "the battery C3 respelling sets a precedent",
+        "repair": "kept as written, with its comment: an exemption in check_polaris_response_ceiling_reading.py would widen a gate other work relies on for one element name, while the respelling changes nothing it guards and says why at the site"
+      },
+      {
+        "item": 8,
+        "severity": "nit",
+        "finding": "the placement guard of #1202 will reject free type names of the core",
+        "repair": "deferred to the rebase onto #1202, as the review asks"
+      }
+    ]
   },
   "acceptance": {
     "AC-1": "one conformance file per requirement, pex-req-010..013.test.ts, each describe block carrying PEX-REQ-NNN",
     "AC-2": "expected classes, paths, notices, check rows, trust failures, route stops and extracted text are literals in the tests; the list the browser rows compare against is read by the test as the recipe file constructs.json, not imported from the core; fixtures (publication-fixtures.testkit.ts) supply inputs only",
     "AC-3": "the conformance files read the site and candidate files, the run record, the recipe file and, for 010 and 013, what a headless Chrome reports (scripts parsed, requests, failed loads, focus, computed style); no core function is called by a conformance file",
-    "AC-4": "one mutant per falsifier, 25 killed of 25 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
+    "AC-4": "one mutant per falsifier, 38 killed of 38 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
     "AC-5": "absence paths tested: a recipe with no constructs.json refuses every page with the reason in the record (010); an empty author result publishes an empty candidate whose contents say \"No stop\" (010); a stand-in with no author result stops recipe defect saying no candidate was published (010, mutant 010-AC5-unpublished-reason-dropped); a drawing with no label records the label check not-run, never passed (012, mutant 012-AC5-not-run-as-passed); a recipe with no list still runs the offline and keyboard checks (publication.test.ts)",
     "AC-6": "the unmutated selection ran twice with identical per-test results (unmutatedRunsIdentical True, green True); the browser rows run with the network emulated offline and the fixtures are local files",
     "AC-7": "not applicable: no egress check and no screening call are in this package (tasks 1.2, 1.3)",
@@ -278,6 +418,9 @@
     "A real candidate: every candidate is a fixture handed in by --stand-in <dir>/author/out; the session runner (1.17, 1.18) reads a real author result.",
     "The capability's own offline and keyboard checks are static (a linked stylesheet exists; a stop's target id exists). They are sound only because the closed list admits no construct that hides, re-orders focus, captures keys or loads anything; the browser rows are the oracle, and a recipe that widens the list must widen these checks too.",
     "Browsers other than Chrome for Testing 159; screen readers; zoom and reflow; colour contrast. Accessibility beyond the primary route is U-5.",
+    "Residuals of the static offline and keyboard checks the value rules do not reach: a text colour equal to its background, a calc() width that comes to zero, a one-pixel font. The browser sweep of PEX-REQ-013 is the oracle; no fixture exercises these.",
+    "The browser-parse oracle of PEX-REQ-010 hands each published stylesheet's bytes to Chrome's CSS parser in a <style> of a blank page, because Chrome withholds a linked file stylesheet's rules from a file page; a parse that differs between the two contexts is not checked.",
+    "SVG presentation values with a quoted font family (\"Georgia\") are refused by the plain grammar; the conventions do not yet say so (task 1.16).",
     "A checkout with no Chrome: the browser rows of 010 and 013 skip and print nothing for the build. The hosted e2e job fails closed without a browser (node-ci.yml, \"browser-geometry prerequisite\"), so this is a local-run limit only.",
     "Pages in sub-directories of the author result: the stand-in reader accepts them, but no fixture publishes one.",
     "Local static assets other than stylesheets (images, fonts): the list admits none, so the offline check reads stylesheets only.",
@@ -294,15 +437,5 @@
     "A run that publishes a stand-in candidate stops recipe defect, because no coach assesses it in this version.",
     "constructs.json and the publication part of conventions.md were written ahead of task 1.16, which extends them."
   ],
-  "recoveredFromPolarisV1Final": "nothing",
-  "laterEdits": [
-    {
-      "commit": "be9fdf4ea",
-      "files": {
-        "packages/polaris-explanation/src/markup.ts": "c4afbb95d733b57e62787cd30385672ddc52ec1fde3a173d3fe5dedf308f72b1",
-        "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "0e5e00a516bb32bc4dfee6fe515fc7cbbd68b2d83b64ae8888c4b55cbc742714"
-      },
-      "what": "Both void-element sets are split from one string, so the battery's C3 compression sweep does not read the quoted line-break element name as compression code. No behaviour changes; no mutant touches either file. The explain unit, integration and e2e rows were re-run green after it; the mutation record was not re-run."
-    }
-  ]
+  "recoveredFromPolarisV1Final": "nothing"
 }
