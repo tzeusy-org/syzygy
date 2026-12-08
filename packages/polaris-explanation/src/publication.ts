@@ -22,8 +22,9 @@
 //   (#1203 review S3): a text colour equal to a background set by another rule or on another element; a size tiny but not zero
 //   (`font-size: 0.001px`, `max-width: 0.0001px`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
 //   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
-//   text outside its drawing. The conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus; no browser
-//   row checks these residuals.
+//   text outside its drawing; a neighbour's background painted over the white inner band of the focus ring where it meets the
+//   ring's outline colour. The conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
+//   ring's pixels on the outline's own colour; no browser row checks the other residuals.
 //
 // Evidence, links and kinds (PEX-REQ-020 to 022, 033, 034; syzygy-x0j4.4.4):
 // - Every evidence reference is resolved against the source the run admitted at the pinned commit (`evidence.ts`), never a
@@ -133,11 +134,13 @@ export const ROUTE_LABEL = 'Primary reading route';
 
 const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
 
-/** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline` or `:focus-visible`. */
+/** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline`, `box-shadow` or `:focus-visible`.
+ * The focus ring is two-tone, a dark red outline outside a white band, so it shows on any one background an author may paint
+ * around a link: an author background of the outline's own colour hid a one-colour ring (#1203 review S1). */
 export const SHELL_CSS = [
   'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
   'a { color: #0b4f9c; }',
-  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; }',
+  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }',
   `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,
   '',
 ].join('\n');

@@ -246,6 +246,7 @@ describe('stylesheets are judged by the same list', () => {
     ['a value outside its list', 'p { display: none; }', ['unlisted-construct']],
     ['a pseudo-element', 'p::before { color: red; }', ['unlisted-construct']],
     ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
+    ['the shell\'s focus band', 'a { box-shadow: 0 0 0 2px #b3261e; }', ['reserved-for-shell']],
     ['!important', 'p { color: red !important; }', ['unlisted-construct']],
     ['an escape', 'p { color: \\72 ed; }', ['unparseable']],
     ['a load hidden behind a comment opened in a string', 'p{font-family:"/*"}p{background-color:url(https://example.invalid/x)}p{font-family:"*/"}', ['unparseable']],

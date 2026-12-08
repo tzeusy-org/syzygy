@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
-  findBrowserExecutable, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+  findBrowserExecutable, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
@@ -38,6 +38,14 @@ const FILES = {
 };
 
 const ROUTE = 'nav[aria-label="Primary reading route"] a';
+
+// A link on the shell's white and a link on an author background of the focus outline's own colour, #b3261e, which hid a
+// one-colour ring (#1203 review S1).
+const RING_FILES = {
+  'a-ring.html': page('On the ring\'s colour', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="b-plain.html">the plain page</a> after.</p>\n</main>', '<link rel="stylesheet" href="ring.css">\n'),
+  'b-plain.html': page('On white', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="a-ring.html">the ring page</a> after.</p>\n</main>'),
+  'ring.css': 'main { background-color: #b3261e; padding: 1rem; }\n',
+};
 const executable = findBrowserExecutable();
 
 describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () => {
@@ -76,8 +84,10 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
   let browser: Browser;
   let run: PublishedRun;
   let broken: PublishedRun;
+  let ring: PublishedRun;
   beforeAll(async () => {
     run = await runWithCandidate(FILES);
+    ring = await runWithCandidate(RING_FILES);
     broken = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
     browser = await launchBrowser(executable!);
     process.stdout.write(`PEX-REQ-013 browser build: ${browser.version} (${executable})\n`);
@@ -115,6 +125,19 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     const recorded = ((broken.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
       .map((failure) => [failure['class'], failure['subject']]);
     expect(recorded).toEqual([['offline-or-keyboard', 'pages/b-detail.html']]);
+  });
+
+  it('shows the focus ring in pixels, a band at least one pixel wide all round the link, on white and on the ring\'s own colour', async () => {
+    const seen: [string, boolean][] = [];
+    for (const name of ['b-plain.html', 'a-ring.html']) {
+      const ringPixels = await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(join(ring.site, 'pages', name)).href);
+        return focusRingPixels(tab, 'ring-target');
+      });
+      process.stdout.write(`PEX-REQ-013 focus ring on ${name}: ${ringPixels.differing} pixels changed, perimeter ${ringPixels.perimeter}, ${ringPixels.tabs} Tab presses\n`);
+      seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
+    }
+    expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
   });
 
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {

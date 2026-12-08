@@ -96,3 +96,32 @@ export const styleExpression = (target: { readonly selector: string; readonly in
     ];
   })()`;
 };
+
+/** What a reader sees change around the element with id `id` when it takes focus by keyboard, counted in pixels rather than read
+ * from computed styles: a computed outline can be drawn and still be invisible, on a background of its own colour (#1203 review
+ * S1). Screenshots the element's box and 8 pixels round it, presses Tab until the element is focused, screenshots again, and
+ * counts the pixels whose colour differs by more than 48 of 255 in some channel. Answers that count beside the element's
+ * perimeter, the pixels of a band one pixel wide all the way round it, and the Tab presses it took. */
+export async function focusRingPixels(page: BrowserPage, id: string): Promise<{ readonly differing: number; readonly perimeter: number; readonly tabs: number }> {
+  const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
+    const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  })()`);
+  const clip = { x: Math.floor(box.x) - 8, y: Math.floor(box.y) - 8, width: Math.ceil(box.width) + 16, height: Math.ceil(box.height) + 16 };
+  const before = Buffer.from(await page.screenshot(clip)).toString('base64');
+  let tabs = 0;
+  for (; tabs < 40; tabs += 1) {
+    if (await page.evaluate<boolean>(`document.activeElement === document.getElementById(${JSON.stringify(id)})`)) break;
+    await page.press('Tab');
+  }
+  const after = Buffer.from(await page.screenshot(clip)).toString('base64');
+  const differing = await page.evaluate<number>(`(async () => {
+    const load = (data) => new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = 'data:image/png;base64,' + data; });
+    const pixels = (image) => { const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext('2d'); context.drawImage(image, 0, 0); return context.getImageData(0, 0, image.width, image.height).data; };
+    const [p, q] = (await Promise.all([load(${JSON.stringify(before)}), load(${JSON.stringify(after)})])).map(pixels);
+    let count = 0;
+    for (let k = 0; k < p.length; k += 4) if (Math.max(Math.abs(p[k] - q[k]), Math.abs(p[k + 1] - q[k + 1]), Math.abs(p[k + 2] - q[k + 2])) > 48) count += 1;
+    return count;
+  })()`);
+  return { differing, perimeter: 2 * (Math.round(box.width) + Math.round(box.height)), tabs };
+}
