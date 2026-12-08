@@ -6,9 +6,11 @@
 //   recorded `coach/out/` and `escalation/out/` are the checker's, written before the run. Nothing reaches a provider.
 // - The checker's launcher wraps the stand-in launcher and keeps what each attempt's working directory held when it started:
 //   every file's digest, and the text of each file it is asked to keep.
-// - The captures are the checker's own bytes (`STAND_IN_PNG`), handed in by a stand-in capturer, so no browser runs here.
+// - The captures are the checker's own layout-capture text (`standInLayout`), handed in by a stand-in capturer, so no browser
+//   runs here.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { CaptureTarget } from '@syzygy/polaris-explanation';
 import type { Captured, Capturer } from './capture.js';
 import { dependencies, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
@@ -19,8 +21,11 @@ import type { PublishedRun } from './publication-fixtures.testkit.js';
 
 /** The checker's design profile, and its digest computed here, so the recipe names it. */
 export const FIXTURE_PROFILE = '# Fixture design profile, version 1\n\nA score of 4 is a site a newcomer follows without help.\n';
-/** The first eight bytes of every PNG, then a few more: the checker's stand-in capture, which is not text. */
-export const STAND_IN_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0xff, 0xfe]);
+/** The checker's stand-in layout capture of `target`: one heading's box and text. */
+export function standInLayout(target: CaptureTarget): string {
+  const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
+  return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [{ text: `stand-in layout of ${view} at ${target.viewport}`, depth: 1, box: [8, 8, 300, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' }] })}\n`;
+}
 /** A declaration whose one provider takes every class a coach packet holds. */
 export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
@@ -71,11 +76,11 @@ export function watchedLauncher(standIn: string, seen: SeenStart[], keep: readon
   };
 }
 
-/** A capturer that hands back the checker's stand-in PNG for every view, or `answer` when given; it records each request. */
+/** A capturer that hands back the checker's stand-in layout capture for every view, or `answer` when given; it records each request. */
 export function standInCapturer(requests: { site: string; views: string[]; scratch: string }[], answer?: (views: Parameters<Capturer>[0]) => readonly Captured[] | { readonly unknown: string }): Capturer {
   return async (request) => {
     requests.push({ site: request.site, views: request.targets.map((target) => `${target.page}${target.fragment === null ? '' : `#${target.fragment}`} ${target.viewport}`), scratch: request.scratch });
-    return answer?.(request) ?? request.targets.map((target) => ({ target, bytes: STAND_IN_PNG }));
+    return answer?.(request) ?? request.targets.map((target) => ({ target, text: standInLayout(target) }));
   };
 }
 
@@ -95,6 +100,8 @@ export async function runCoached(options: {
   readonly profile?: string;
   readonly capture?: Capturer | 'none';
   readonly keep?: readonly string[];
+  /** The stand-in author's result, when not `CANDIDATE`. */
+  readonly candidate?: Readonly<Record<string, string>>;
 }): Promise<CoachedRun> {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
@@ -107,7 +114,7 @@ export async function runCoached(options: {
     mkdirSync(dirname(join(standIn, file)), { recursive: true });
     writeFileSync(join(standIn, file), text);
   };
-  for (const [name, text] of Object.entries(CANDIDATE)) write(`author/out/${name}`, text);
+  for (const [name, text] of Object.entries(options.candidate ?? CANDIDATE)) write(`author/out/${name}`, text);
   if (options.coach !== undefined) {
     mkdirSync(join(standIn, 'coach'), { recursive: true });
     if (options.coach !== null) write('coach/out/assessment.json', options.coach);

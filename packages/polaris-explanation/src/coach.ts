@@ -11,7 +11,8 @@
 //   checks.json          the capability's own check results and trust failures for the candidate (`coachChecks`)
 //   relationships.json   the relationship lists of the run's earlier valid assessments, or Unknown until one exists
 //   captures.json        each view a capture was asked for, with its file or why it has none (`capturesList`)
-//   captures/<n>.png     the captures themselves, at most the recipe's capture count
+//   captures/<n>.json    the layout captures themselves, at most the recipe's capture count: each the text rendering of one
+//                        view (`LAYOUT_CAPTURE_FORMAT`), never an image (A-453; whether a pixel image may be sent is syzygy-p7je)
 // It returns `out/assessment.json` (`assessment.ts`). The escalation's directory holds `source/`, the site and a hand-over naming
 // the one question (`escalationHandover`); it returns `out/answer.md`, which is recorded with the assessment that asked it and
 // handed to the author beside the repairs (`repairHandOver`).
@@ -37,6 +38,9 @@ export const CHECKS_FILE = 'checks.json';
 export const RELATIONSHIPS_FILE = 'relationships.json';
 export const CAPTURES_FILE = 'captures.json';
 export const CAPTURES_DIRECTORY = 'captures';
+/** The format of one layout capture: a view's visible elements and text runs, each with its box in the viewport, its computed
+ * font size and colours, in document order. */
+export const LAYOUT_CAPTURE_FORMAT = 'polaris-explanation/layout-capture/1';
 export const ANSWER_FILE = 'answer.md';
 /** The attempt names of the run's one coach attempt and its one escalation. */
 export const COACH_ATTEMPT = 'coach-1';
@@ -96,20 +100,16 @@ const targetOf = (href: string, viewport: ViewportName): CaptureTarget => {
   return at < 0 ? { page: href, fragment: null, viewport } : { page: href.slice(0, at), fragment: href.slice(at + 1), viewport };
 };
 
-/** The views a coach's captures show, at most `count`, from the reading route: its first figure (a figure stop, or a figure's
- * text equivalent, which stands in its block), its opening at the desktop and at the narrow viewport, then its further figures,
- * then its journey. The profile scores visual explanation only on a captured figure and asks for a desktop and a narrow capture
- * for accessible use; a capture limits what the visual score rests on, never which stops are inspected (`design.md`, "Captures
- * and the inspected scope"). */
+/** The views a coach's captures show, at most `count`, from the reading route: its figure stops first, in route order, at the
+ * desktop viewport (a figure stop, or a figure's text equivalent, which stands in its block), then its opening at the desktop and
+ * at the narrow viewport. The profile scores visual explanation only on a captured figure and asks for a desktop and a narrow
+ * capture for accessible use; a capture limits what the visual score rests on, never which stops are inspected (`design.md`,
+ * "Captures and the inspected scope"; A-453). */
 export function captureTargets(route: readonly RouteStop[], count: number): CaptureTarget[] {
   const figures = route.filter((stop) => stop.kind === 'figure' || stop.kind === 'text-equivalent').map((stop) => stop.href);
   const opening = route.find((stop) => stop.kind === 'opening')?.href;
-  const journey = route.filter((stop) => stop.kind === 'journey').map((stop) => stop.href);
-  const order: CaptureTarget[] = [];
-  if (figures[0] !== undefined) order.push(targetOf(figures[0], 'desktop'));
+  const order: CaptureTarget[] = figures.map((href) => targetOf(href, 'desktop'));
   if (opening !== undefined) order.push(targetOf(opening, 'desktop'), targetOf(opening, 'narrow'));
-  for (const href of figures.slice(1)) order.push(targetOf(href, 'desktop'));
-  for (const href of journey) order.push(targetOf(href, 'desktop'));
   const seen = new Set<string>();
   const targets: CaptureTarget[] = [];
   for (const target of order) {
@@ -176,7 +176,7 @@ export function coachHandover(input: {
     : input.captures.length === 0
       ? [input.captureCount === 0
         ? '  No capture was asked for: the recipe allows none.'
-        : '  No capture was asked for: the reading route holds no figure, opening or journey stop.']
+        : '  No capture was asked for: the reading route holds no figure or opening stop.']
       : input.captures.map((outcome) => {
         const view = `\`${viewName(outcome.target)}\` at the ${outcome.target.viewport} viewport`;
         return 'file' in outcome ? `  - ${view}: \`${outcome.file}\`` : `  - ${view}: no capture (${outcome.unknown})`;
@@ -193,10 +193,12 @@ export function coachHandover(input: {
     ...listed(input.pages),
     `- \`${CHECKS_FILE}\` holds the capability's own check results and trust failures for this candidate.`,
     `- \`${RELATIONSHIPS_FILE}\` holds the required-relationship lists of the run's earlier valid assessments, or says there is none.`,
-    `- \`${CAPTURES_FILE}\` lists the captures, at most ${input.captureCount}; each one made is a PNG under \`${CAPTURES_DIRECTORY}/\`:`,
+    `- \`${CAPTURES_FILE}\` lists the layout captures, at most ${input.captureCount}; each one made is a text file under \`${CAPTURES_DIRECTORY}/\`:`,
     ...captures,
-    '  A capture is an image. A file here that holds only a line beginning `[withheld:` was withheld by the run\'s screening',
-    '  and was not handed to you: you inspected no capture of that view.',
+    '  A layout capture is not an image: it is the text rendering of one view as a browser laid it out, its visible elements',
+    '  and text with their boxes, font sizes and colours (`recipe/coach.md`, "Layout captures"). A file here that holds only a',
+    '  line beginning `[withheld:` was withheld by the run\'s screening and was not handed to you: you inspected no capture of',
+    '  that view.',
     '- `source/` holds the subject the site explains: the files of one commit that passed the run\'s screening.',
     '',
     `Write exactly one file, \`out/${ASSESSMENT_FILE}\`, in the shape \`recipe/coach.md\` gives. Its dimensions, by name:`,

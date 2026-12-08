@@ -27,24 +27,25 @@ const ROUTE: RouteStop[] = [
 
 const views = (route: readonly RouteStop[], count: number): string[] => captureTargets(route, count).map((target) => `${viewName(target)} ${target.viewport}`);
 
-describe('captureTargets: the first figure, the opening at both viewports, then further figures and the journey', () => {
-  it('orders the views and stops at the count', () => {
+describe('captureTargets: the route\'s figure stops first, then the opening at both viewports (A-453)', () => {
+  it('orders the views and stops at the count; a journey stop is not captured', () => {
     expect(views(ROUTE, 6)).toEqual([
       'pages/journey.html#pex-figure-1 desktop',
+      'pages/flow.html#pex-text-2 desktop',
       'pages/index.html#pex-opening-1 desktop',
       'pages/index.html#pex-opening-1 narrow',
-      'pages/flow.html#pex-text-2 desktop',
-      'pages/journey.html#pex-journey-1 desktop',
-      'pages/journey.html#pex-journey-2 desktop',
     ]);
-    expect(views(ROUTE, 3)).toEqual(['pages/journey.html#pex-figure-1 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow']);
+    expect(views(ROUTE, 3)).toEqual(['pages/journey.html#pex-figure-1 desktop', 'pages/flow.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop']);
+    expect(views(ROUTE, 1)).toEqual(['pages/journey.html#pex-figure-1 desktop']);
     expect(views(ROUTE, 0)).toEqual([]);
   });
 
-  it('names each view once, splits a page from its fragment, and asks for nothing on a route with no such stop', () => {
-    const repeated: RouteStop[] = [{ kind: 'journey', href: 'pages/a.html', label: 'a' }, { kind: 'journey', href: 'pages/a.html', label: 'a again' }];
+  it('names each view once, splits a page from its fragment, and asks for nothing on a route with no figure or opening', () => {
+    const repeated: RouteStop[] = [{ kind: 'figure', href: 'pages/a.html', label: 'a' }, { kind: 'figure', href: 'pages/a.html', label: 'a again' }];
     expect(captureTargets(repeated, 3)).toEqual([{ page: 'pages/a.html', fragment: null, viewport: 'desktop' }]);
-    expect(captureTargets([{ kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'Evidence' }], 3)).toEqual([]);
+    expect(captureTargets([
+      { kind: 'evidence', href: 'evidence.html#pex-ref-1', label: 'Evidence' }, { kind: 'journey', href: 'pages/a.html#s', label: 'Step' },
+    ], 3)).toEqual([]);
   });
 });
 
@@ -72,11 +73,11 @@ describe('readProfileReference: the recipe names the profile by version, one fil
 describe('capturesList', () => {
   it('lists each view with its viewport and its file or why it has none; or why none was made', () => {
     expect(capturesList([
-      { target: { page: 'pages/a.html', fragment: 'f', viewport: 'narrow' }, file: 'captures/1.png' },
+      { target: { page: 'pages/a.html', fragment: 'f', viewport: 'narrow' }, file: 'captures/1.json' },
       { target: { page: 'pages/b.html', fragment: null, viewport: 'desktop' }, unknown: 'the page did not open' },
     ])).toBe([
       '[', '  {', '    "view": "pages/a.html#f",', '    "viewport": {', '      "name": "narrow",', '      "width": 390,', '      "height": 844', '    },',
-      '    "file": "captures/1.png"', '  },', '  {', '    "view": "pages/b.html",', '    "viewport": {', '      "name": "desktop",', '      "width": 1280,',
+      '    "file": "captures/1.json"', '  },', '  {', '    "view": "pages/b.html",', '    "viewport": {', '      "name": "desktop",', '      "width": 1280,',
       '      "height": 800', '    },', '    "unknown": "the page did not open"', '  }', ']', '',
     ].join('\n'));
     expect(capturesList({ unknown: 'no browser' })).toBe('{\n  "unknown": "no browser"\n}\n');

@@ -114,8 +114,8 @@ async function makeCaptures(input: CoachInput, count: number): Promise<{ readonl
   const files: FileToBuild[] = [];
   const outcomes = captured.map((entry, at): CaptureOutcome => {
     if ('unknown' in entry) return { target: entry.target, unknown: entry.unknown };
-    const file = `${CAPTURES_DIRECTORY}/${at + 1}.png`;
-    files.push({ path: file, bytes: entry.bytes });
+    const file = `${CAPTURES_DIRECTORY}/${at + 1}.json`;
+    files.push({ path: file, bytes: text(entry.text) });
     return { target: entry.target, file };
   });
   return { outcomes, files };

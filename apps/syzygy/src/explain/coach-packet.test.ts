@@ -1,16 +1,17 @@
 // The coach's packet (tasks 2.6 and 2.7; `design.md`, "The sessions": what the coach is handed and what it returns). After the
-// candidate is published, one coach attempt is handed the rendered pages as text, at most the recipe's count of captures, the
+// candidate is published, one coach attempt is handed the rendered pages as text, at most the recipe's count of layout captures, the
 // capability's check results, the earlier relationship lists, the reader tasks and the design profile; every file of it is
 // screened as generated text as the working directory is built (PEX-REQ-002), so what is sent is what passed. The coach is a
-// stand-in session (`--stand-in`), and the captures the checker's stand-in bytes: nothing reaches a provider or a browser.
+// stand-in session (`--stand-in`), and the captures the checker's stand-in layout text: nothing reaches a provider or a browser.
 //
 // Observable: each attempt's working directory as the checker's launcher saw it at its start (file names, digests, the text of
 // the files it keeps), the capturer's requests, and the run record's sends, attempts, redactions, assessments and stop.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { asText, wellFormed } from './assessment-fixtures.testkit.js';
-import { FIXTURE_PROFILE, STAND_IN_PNG, runCoached, standInCapturer, writeCoachRecipe } from './coach-fixtures.testkit.js';
+import { CANDIDATE, asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
+import { page } from './publication-fixtures.testkit.js';
 import { sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 
@@ -32,10 +33,12 @@ function handover(profile: string, captures: readonly string[], most = 3): strin
     ...PAGES.map((name) => `  - \`${name}\``),
     "- `checks.json` holds the capability's own check results and trust failures for this candidate.",
     "- `relationships.json` holds the required-relationship lists of the run's earlier valid assessments, or says there is none.",
-    `- \`captures.json\` lists the captures, at most ${most}; each one made is a PNG under \`captures/\`:`,
+    `- \`captures.json\` lists the layout captures, at most ${most}; each one made is a text file under \`captures/\`:`,
     ...captures,
-    "  A capture is an image. A file here that holds only a line beginning `[withheld:` was withheld by the run's screening",
-    '  and was not handed to you: you inspected no capture of that view.',
+    '  A layout capture is not an image: it is the text rendering of one view as a browser laid it out, its visible elements',
+    '  and text with their boxes, font sizes and colours (`recipe/coach.md`, "Layout captures"). A file here that holds only a',
+    "  line beginning `[withheld:` was withheld by the run's screening and was not handed to you: you inspected no capture of",
+    '  that view.',
     "- `source/` holds the subject the site explains: the files of one commit that passed the run's screening.",
     '',
     'Write exactly one file, `out/assessment.json`, in the shape `recipe/coach.md` gives. Its dimensions, by name:',
@@ -49,11 +52,30 @@ function handover(profile: string, captures: readonly string[], most = 3): strin
 
 const PROFILE_LINE = '- `profile.md` is the design profile, version 1: what each score means, and what a score needs inspected.';
 const CAPTURE_LINES = [
-  '  - `pages/index.html#pex-opening-1` at the desktop viewport: `captures/1.png`',
-  '  - `pages/index.html#pex-opening-1` at the narrow viewport: `captures/2.png`',
-  '  - `pages/journey.html#pex-journey-1` at the desktop viewport: `captures/3.png`',
+  '  - `pages/index.html#pex-opening-1` at the desktop viewport: `captures/1.json`',
+  '  - `pages/index.html#pex-opening-1` at the narrow viewport: `captures/2.json`',
 ];
-const KEEP = ['handover.md', 'relationships.json', 'captures.json', 'captures/1.png', 'captures/2.png', 'captures/3.png', 'profile.md', 'checks.json'];
+const KEEP = ['handover.md', 'relationships.json', 'captures.json', 'captures/1.json', 'captures/2.json', 'captures/3.json', 'profile.md', 'checks.json'];
+
+/** The fixture candidate with two figures on its journey page, each with a labelled drawing and a text equivalent naming it. */
+const WITH_FIGURES: Readonly<Record<string, string>> = {
+  ...CANDIDATE,
+  'journey.html': page('One run', [
+    '<main>',
+    '<section id="run" data-pex-journey="">',
+    '<h1 data-pex-framing="">One run</h1>',
+    '<p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints one line.</p>',
+    '</section>',
+    ...['start', 'print'].map((label) => [
+      '<figure data-pex-figure="" data-pex-framing="">',
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40"><text x="4" y="20">${label}</text></svg>`,
+      `<figcaption>The ${label} step</figcaption>`,
+      `<div data-pex-text-equivalent=""><p>One box labelled ${label}.</p></div>`,
+      '</figure>',
+    ].join('\n')),
+    '</main>',
+  ].join('\n')),
+};
 
 const coachStart = (run: Awaited<ReturnType<typeof runCoached>>) => run.seen.find((start) => start.attempt === 'coach-1');
 
@@ -63,7 +85,7 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect(run.result.status).toBe(0);
     const start = coachStart(run)!;
     expect(Object.keys(start.files).sort()).toEqual([
-      'captures.json', 'captures/1.png', 'captures/2.png', 'captures/3.png', 'checks.json', 'handover.md', 'profile.md',
+      'captures.json', 'captures/1.json', 'captures/2.json', 'checks.json', 'handover.md', 'profile.md',
       'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'relationships.json',
       'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html', 'site/shell.css',
       'source/README.md', 'source/src/main.py',
@@ -120,31 +142,55 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
   });
 });
 
-describe('captures: at most the recipe\'s count, made from the published site, and withheld whole as images the text screen cannot read', () => {
-  it('asks for the opening at both viewports and the journey, and records each capture withheld, by its whole digest', async () => {
+describe('captures: at most the recipe\'s count of layout captures, made from the published site and screened as text', () => {
+  it('asks for the opening at both viewports when the route holds no figure, and hands each layout capture as it was made', async () => {
     const run = await runCoached({ coach: asText(wellFormed()), keep: KEEP });
     expect(run.captures).toEqual([{
       site: join(run.out, 'site'),
-      views: ['pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow', 'pages/journey.html#pex-journey-1 desktop'],
+      views: ['pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow'],
       scratch: join(run.out, 'work', 'cap'),
     }]);
     const start = coachStart(run)!;
-    expect([start.texts['captures/1.png'], start.texts['captures/2.png'], start.texts['captures/3.png']]).toEqual([MARKER, MARKER, MARKER]);
-    expect(JSON.parse(start.texts['captures.json']!)).toEqual([
-      { view: 'pages/index.html#pex-opening-1', viewport: { name: 'desktop', width: 1280, height: 800 }, file: 'captures/1.png' },
-      { view: 'pages/index.html#pex-opening-1', viewport: { name: 'narrow', width: 390, height: 844 }, file: 'captures/2.png' },
-      { view: 'pages/journey.html#pex-journey-1', viewport: { name: 'desktop', width: 1280, height: 800 }, file: 'captures/3.png' },
+    expect([start.texts['captures/1.json'], start.texts['captures/2.json']]).toEqual([
+      '{"format":"polaris-explanation/layout-capture/1","view":"pages/index.html#pex-opening-1","elements":[{"text":"stand-in layout of pages/index.html#pex-opening-1 at desktop","depth":1,"box":[8,8,300,20],"fontSize":"16px","color":"rgb(0, 0, 0)"}]}\n',
+      '{"format":"polaris-explanation/layout-capture/1","view":"pages/index.html#pex-opening-1","elements":[{"text":"stand-in layout of pages/index.html#pex-opening-1 at narrow","depth":1,"box":[8,8,300,20],"fontSize":"16px","color":"rgb(0, 0, 0)"}]}\n',
     ]);
-    const png = sha256Hex(Buffer.from(STAND_IN_PNG));
-    expect(run.record['redactions']).toEqual(['captures/1.png', 'captures/2.png', 'captures/3.png'].map((file) => (
-      { attempt: 'coach-1', file, item: 'body', class: 'unclassifiable-excluded', sha256: png, detectors: [] }
-    )));
+    expect(JSON.parse(start.texts['captures.json']!)).toEqual([
+      { view: 'pages/index.html#pex-opening-1', viewport: { name: 'desktop', width: 1280, height: 800 }, file: 'captures/1.json' },
+      { view: 'pages/index.html#pex-opening-1', viewport: { name: 'narrow', width: 390, height: 844 }, file: 'captures/2.json' },
+    ]);
+    // Text passes the screen: nothing is withheld on a run whose captures hold no secret.
+    expect(run.record['redactions']).toEqual([]);
+  });
+
+  it('spends the count on the route\'s figure stops first, then the opening', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, keep: KEEP });
+    expect(run.captures.map((request) => request.views)).toEqual([[
+      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop',
+    ]]);
+    const many = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, recipe: { captures: 5 } });
+    expect(many.captures.map((request) => request.views)).toEqual([[
+      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow',
+    ]]);
+  });
+
+  it('withholds a layout capture whose text matches the secret-detection policy whole, records it, and sends the marker', async () => {
+    const leaky = `{"elements":[{"text":"${PLANTED_ASSIGNMENT}"}]}\n`;
+    const capture = standInCapturer([], (request) => request.targets.map((target, at) => ({ target, text: at === 0 ? leaky : standInLayout(target) })));
+    const run = await runCoached({ coach: asText(wellFormed()), capture, keep: KEEP });
+    const start = coachStart(run)!;
+    expect(start.texts['captures/1.json']).toBe(MARKER);
+    expect(start.texts['captures/2.json']).toBe(standInLayout({ page: 'pages/index.html', fragment: 'pex-opening-1', viewport: 'narrow' }));
+    expect(run.record['redactions']).toEqual([
+      { attempt: 'coach-1', file: 'captures/1.json', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(leaky), detectors: ['credential-assignment'] },
+    ]);
+    expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
   });
 
   it('asks for no more views than the recipe allows', async () => {
     const run = await runCoached({ coach: asText(wellFormed()), recipe: { captures: 1 }, keep: KEEP });
     expect(run.captures.map((request) => request.views)).toEqual([['pages/index.html#pex-opening-1 desktop']]);
-    expect(Object.keys(coachStart(run)!.files).filter((name) => name.startsWith('captures/'))).toEqual(['captures/1.png']);
+    expect(Object.keys(coachStart(run)!.files).filter((name) => name.startsWith('captures/'))).toEqual(['captures/1.json']);
     expect(coachStart(run)!.texts['handover.md']).toBe(handover(PROFILE_LINE, [CAPTURE_LINES[0]!], 1));
   });
 
@@ -158,7 +204,7 @@ describe('captures: at most the recipe\'s count, made from the published site, a
   it.each([
     ['the command was given no way to make captures', 'none' as const, 'the command was given no way to make captures'],
     ['the capturer could make none', standInCapturer([], () => ({ unknown: 'the headless browser found no usable sandbox on this host' })), 'the headless browser found no usable sandbox on this host'],
-  ])('records the captures as Unknown with why when %s, and hands no image', async (_name, capture, why) => {
+  ])('records the captures as Unknown with why when %s, and hands none', async (_name, capture, why) => {
     const run = await runCoached({ coach: asText(wellFormed()), capture, keep: KEEP });
     const start = coachStart(run)!;
     expect(start.texts['captures.json']).toBe(`{\n  "unknown": "${why}"\n}\n`);
@@ -168,17 +214,16 @@ describe('captures: at most the recipe\'s count, made from the published site, a
   });
 
   it('names a view that could not be captured, with why, beside those that were', async () => {
-    const partial = standInCapturer([], (request) => request.targets.map((target, at) => (at === 1 ? { target, unknown: 'the view could not be captured: the page did not open' } : { target, bytes: STAND_IN_PNG })));
+    const partial = standInCapturer([], (request) => request.targets.map((target, at) => (at === 0 ? { target, unknown: 'the view could not be captured: the page did not open' } : { target, text: standInLayout(target) })));
     const run = await runCoached({ coach: asText(wellFormed()), capture: partial, keep: KEEP });
     const start = coachStart(run)!;
-    expect(Object.keys(start.files).filter((name) => name.startsWith('captures/'))).toEqual(['captures/1.png', 'captures/3.png']);
-    expect(JSON.parse(start.texts['captures.json']!)[1]).toEqual({
-      view: 'pages/index.html#pex-opening-1', viewport: { name: 'narrow', width: 390, height: 844 }, unknown: 'the view could not be captured: the page did not open',
+    expect(Object.keys(start.files).filter((name) => name.startsWith('captures/'))).toEqual(['captures/2.json']);
+    expect(JSON.parse(start.texts['captures.json']!)[0]).toEqual({
+      view: 'pages/index.html#pex-opening-1', viewport: { name: 'desktop', width: 1280, height: 800 }, unknown: 'the view could not be captured: the page did not open',
     });
     expect(start.texts['handover.md']).toBe(handover(PROFILE_LINE, [
-      CAPTURE_LINES[0]!,
-      '  - `pages/index.html#pex-opening-1` at the narrow viewport: no capture (the view could not be captured: the page did not open)',
-      CAPTURE_LINES[2]!,
+      '  - `pages/index.html#pex-opening-1` at the desktop viewport: no capture (the view could not be captured: the page did not open)',
+      CAPTURE_LINES[1]!,
     ]));
   });
 });

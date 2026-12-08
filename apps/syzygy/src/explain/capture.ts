@@ -1,7 +1,10 @@
-// The coach's captures (task 2.7; `design.md`, "The sessions" and "Captures and the inspected scope"): a viewport image of each
-// view the core names (`captureTargets`), made by a headless Chrome from the published site's own files.
+// The coach's captures (task 2.7; `design.md`, "The sessions" and "Captures and the inspected scope"): a layout capture of each
+// view the core names (`captureTargets`), made by a headless Chrome from the published site's own files. A layout capture is text
+// (`layout-capture.ts`): the view's visible elements and text with their boxes, font sizes and colours. No image is made, so
+// nothing the coach is handed escapes the run's generated-text screen; whether a pixel image of the screened site may be sent to
+// the provider is the owner's question (syzygy-p7je), and A-453 narrows design.md's "viewport captures" to this until it is ruled.
 //
-// The mechanism, chosen and recorded by syzygy-x0j4.5.2 (A-452):
+// The mechanism, chosen and recorded by syzygy-x0j4.5.2 (A-453):
 // - One Chrome process per coach packet, started with `--remote-debugging-pipe`: the DevTools protocol runs over two inherited
 //   pipes, so the browser opens no debugging port, and no WebSocket or other dependency is needed.
 // - The browser is given nothing of the command's environment but `PATH`; its profile, home, temporary and XDG directories are
@@ -10,22 +13,24 @@
 //   to keep every file there; that it keeps none elsewhere is not proven by this module].
 // - Offline: every host resolves nowhere and every proxy is a closed port, and each page has its network emulated offline. Each
 //   page is opened from a `file://` URL under the site directory and nothing else; script is disabled before it loads.
-// - Each view is one navigation at its viewport (`VIEWPORTS`), scrolled to its fragment by the browser, and one PNG of the
-//   viewport. A view that cannot be captured is Unknown with why; the browser that cannot be started makes every view Unknown.
+// - Each view is one navigation at its viewport (`VIEWPORTS`), scrolled to its fragment by the browser, and one DOM snapshot of
+//   the laid-out page (`DOMSnapshot.captureSnapshot`, which needs no page script), read into the view's layout capture. A view
+//   that cannot be captured is Unknown with why; the browser that cannot be started makes every view Unknown.
 // - The whole packet's captures are bounded in time; past the bound the process group is killed and the rest are Unknown.
 // - Chrome's own sandbox stays on. Where the host gives it none (a kernel that refuses unprivileged user namespaces, as this
 //   repository's development host does), Chrome refuses to start and every view is Unknown with that reason: the command never
 //   renders a candidate's pages in a browser without its sandbox. Only a checker's test turns it off, on a site the test wrote.
 //
-// A capture is an image. The run's generated-text screen admits text only, so as it stands every capture is withheld whole
-// where the coach's working directory is built, recorded by digest, and the coach is told so (fail closed, SEC-5). Admitting
-// images past that screen is the owner's question, not this module's.
+// The layout capture holds the page's own visible text, so it is screened as generated text where the coach's working directory
+// is built, as every file of the packet is (PEX-REQ-002); a capture the screen withholds is recorded by digest, and the coach is
+// told it was not handed over.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { VIEWPORTS, unknownBecause, type CaptureTarget, type Unknown } from '@syzygy/polaris-explanation';
+import { LAYOUT_STYLES, layoutCapture } from './layout-capture.js';
 
 /** What the command asks for: the views, the published site directory they are on, and a scratch directory inside the output
  * directory that the capturer may create and must leave removed. */
@@ -35,9 +40,9 @@ export interface CaptureRequest {
   readonly scratch: string;
 }
 
-/** One view's capture: the PNG's bytes, or why there is none. */
+/** One view's capture: its layout capture's text, or why there is none. */
 export type Captured =
-  | { readonly target: CaptureTarget; readonly bytes: Uint8Array }
+  | { readonly target: CaptureTarget; readonly text: string }
   | { readonly target: CaptureTarget; readonly unknown: string };
 
 /** Makes the captures of one packet; Unknown, with why, when none could be made. */
@@ -188,8 +193,8 @@ function underSite(site: string, page: string): string | undefined {
   return file.startsWith(`${path.resolve(site)}${path.sep}`) ? file : undefined;
 }
 
-/** One view: a fresh page, offline and with script disabled, at the view's viewport, opened at its fragment; one PNG. */
-async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Promise<Uint8Array> {
+/** One view: a fresh page, offline and with script disabled, at the view's viewport, opened at its fragment; its layout capture. */
+async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Promise<string> {
   const file = underSite(site, target.page);
   if (file === undefined) throw new Error(`${target.page} is not a path under the site`);
   const url = pathToFileURL(file);
@@ -211,10 +216,8 @@ async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Pro
     const navigated = await pipe.send('Page.navigate', { url: url.href }, sessionId);
     if (typeof navigated['errorText'] === 'string' && navigated['errorText'] !== '') throw new Error(`the page did not open: ${navigated['errorText']}`);
     await loaded;
-    const shot = await pipe.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }, sessionId);
-    const data = shot['data'];
-    if (typeof data !== 'string' || data === '') throw new Error('the browser returned no image');
-    return new Uint8Array(Buffer.from(data, 'base64'));
+    const snapshot = await pipe.send('DOMSnapshot.captureSnapshot', { computedStyles: [...LAYOUT_STYLES] }, sessionId);
+    return layoutCapture(target, snapshot);
   } finally {
     await pipe.send('Target.closeTarget', { targetId }).catch(() => undefined);
   }
@@ -292,7 +295,7 @@ export function browserCapturer(executable: string | undefined, options: { reado
           continue;
         }
         try {
-          captured.push({ target, bytes: await captureView(pipe, request.site, target) });
+          captured.push({ target, text: await captureView(pipe, request.site, target) });
         } catch (cause) {
           captured.push({ target, unknown: `the view could not be captured: ${reason(cause)}` });
         }

@@ -6,7 +6,8 @@ the property: the PEX-REQ-050 conformance file, the packet's integration file, t
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
 runs twice first, and both runs must agree test by test (AC-6). Each run gets its own TMPDIR under a directory this run made.
-The e2e mutants need a Chrome: set SYZYGY_POC_BROWSER (and XDG_RUNTIME_DIR where the host needs it) before running.
+The e2e mutants need a Chrome: set SYZYGY_POC_BROWSER (and XDG_RUNTIME_DIR where the host needs it) before running, and
+MUTANT_TMP_ROOT to a short directory when the system's temporary directory has a long path.
 
 Usage, from the repository root of a clean checkout at the commit to record:
   python3 docs/evidence/syzygy-x0j4-5-2/tools/run_mutants.py --out <record.json>
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import shutil
 import json
 import os
 import subprocess
@@ -31,6 +33,7 @@ T050 = ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")
 TPACKET = ("integration", "apps/syzygy/src/explain/coach-packet.test.ts")
 TCORE = ("unit", "packages/polaris-explanation/src/coach.test.ts")
 TCAPTURE = ("e2e", "apps/syzygy/src/explain/capture.test.ts")
+TLAYOUT = ("unit", "apps/syzygy/src/explain/layout-capture.test.ts")
 COACH = "packages/polaris-explanation/src/coach.ts"
 ASSESSMENT = "packages/polaris-explanation/src/assessment.ts"
 STOP = "packages/polaris-explanation/src/stop.ts"
@@ -38,6 +41,7 @@ STEP = "apps/syzygy/src/explain/coach-step.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
 EGRESS = "apps/syzygy/src/explain/egress.ts"
 CAPTURE = "apps/syzygy/src/explain/capture.ts"
+LAYOUT = "apps/syzygy/src/explain/layout-capture.ts"
 
 MUTANTS = [
     # PEX-REQ-050, the escalation: more than one; one the settings do not allow; its question not recorded; an answer the screen
@@ -65,17 +69,22 @@ MUTANTS = [
      "    ...question.split('\\n').map((line) => `> ${line}`),", "    '> (the question)',", T050),
     ("E9-answer-not-handed", "PEX-REQ-050", "the answer not handed to the author beside the repairs", ASSESSMENT,
      "    escalation: escalationFor(record, candidate, answer),", "    escalation: null,", TCORE),
-    # Tasks 2.6 and 2.7, the packet: a file handed unscreened; more captures than the recipe allows; the first figure or the
-    # narrow view not asked for; a profile handed that the recipe does not name; the relationship lists reported empty before
-    # one exists, or not handed; another candidate's checks; a reader-task file not handed; a stand-in with no coach coached;
+    # Tasks 2.6 and 2.7, the packet: a file handed unscreened; more captures than the recipe allows; the figures not asked for,
+    # or asked for after the opening (A-453); the narrow view not asked for; a layout capture made but not handed; a profile
+    # handed that the recipe does not name; the relationship lists reported empty before one exists, or not handed; another candidate's checks; a reader-task file not handed; a stand-in with no coach coached;
     # a capture failure hidden; the reason a candidate was not coached dropped.
     ("P1-packet-not-screened", "task 2.7", "a packet file handed to the coach unscreened (PEX-REQ-002)", EGRESS,
      "        const body = screenBytes(file.bytes);",
      "        const body = { kind: 'clean' as const, text: new TextDecoder().decode(file.bytes) };", TPACKET),
     ("P2-too-many-captures", "task 2.7", "more captures than the recipe allows", COACH,
      "    if (seen.has(key) || targets.length >= count) continue;", "    if (seen.has(key) || targets.length >= count + 1) continue;", TPACKET),
-    ("P3-first-figure-not-captured", "task 2.7", "no capture of a figure, though the route has one", COACH,
-     "  if (figures[0] !== undefined) order.push(targetOf(figures[0], 'desktop'));", "", TCORE),
+    ("P3-figures-not-captured", "task 2.7", "no capture of a figure, though the route has figures", COACH,
+     "  const order: CaptureTarget[] = figures.map((href) => targetOf(href, 'desktop'));", "  const order: CaptureTarget[] = [];", TCORE),
+    ("P13-opening-before-figures", "task 2.7", "the count spent on the opening before the route's figures (A-453)", COACH,
+     "  if (opening !== undefined) order.push(targetOf(opening, 'desktop'), targetOf(opening, 'narrow'));",
+     "  if (opening !== undefined) order.unshift(targetOf(opening, 'desktop'), targetOf(opening, 'narrow'));", TPACKET),
+    ("P14-layout-capture-not-handed", "task 2.7", "a layout capture made but not handed to the coach", STEP,
+     "    files.push({ path: file, bytes: text(entry.text) });\n", "", TPACKET),
     ("P4-narrow-view-not-captured", "task 2.7", "the opening not captured at the narrow viewport", COACH,
      "  if (opening !== undefined) order.push(targetOf(opening, 'desktop'), targetOf(opening, 'narrow'));",
      "  if (opening !== undefined) order.push(targetOf(opening, 'desktop'), targetOf(opening, 'desktop'));", TPACKET),
@@ -97,7 +106,9 @@ MUTANTS = [
     ("P12-unassessed-reason-dropped", "task 2.7", "the stop names no reason why no coach assessed the candidate", STOP,
      "${published.unassessed ?? 'no coach attempt was started'}", "no coach attempt was started", TPACKET),
     # The capture mechanism: the sandbox off by default; script left enabled; a network reachable; a page outside the site
-    # opened; the scratch directory left; the socket bound not checked; the viewport not applied.
+    # opened; the scratch directory left; the socket bound not checked; the viewport not applied; and the layout capture (A-453):
+    # a hidden element shown; boxes not in the viewport's frame; an element outside the viewport shown; the entry bound not
+    # kept; a drawing's fill dropped.
     ("K1-sandbox-off-by-default", "task 2.7", "the browser started without its sandbox when no checker asked", CAPTURE,
      "  return [...BROWSER_OPTIONS, ...(sandbox ? [] : ['--no-sandbox']), `--user-data-dir=${profile}`, 'about:blank'];",
      "  return [...BROWSER_OPTIONS, '--no-sandbox', `--user-data-dir=${profile}`, 'about:blank'];", TCAPTURE),
@@ -114,6 +125,16 @@ MUTANTS = [
     ("K7-viewport-ignored", "task 2.7", "a view captured at another viewport than it names", CAPTURE,
      "{ width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false }",
      "{ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }", TCAPTURE),
+    ("L1-hidden-shown", "task 2.7", "an element the page hides named in its layout capture", LAYOUT,
+     "visibility !== 'hidden' && opacity !== '0'", "opacity !== '0'", TLAYOUT),
+    ("L2-scroll-ignored", "task 2.7", "boxes given in the page's frame, not the viewport's", LAYOUT,
+     "[Math.round(x - scrollX), Math.round(y - scrollY),", "[Math.round(x), Math.round(y),", TLAYOUT),
+    ("L3-outside-viewport-shown", "task 2.7", "an element below the viewport named as visible", LAYOUT,
+     "&& box[0] < viewport.width && box[1] < viewport.height", "&& box[0] < viewport.width", TLAYOUT),
+    ("L4-entry-bound-unkept", "task 2.7", "a layout capture past its entry bound, with nothing said", LAYOUT,
+     "    if (entries.length >= LAYOUT_ENTRY_LIMIT) {", "    if (false) {", TLAYOUT),
+    ("L5-fill-dropped", "task 2.7", "a drawing's fill left out of its layout capture", LAYOUT,
+     "      ...(svg && fill !== undefined ? { fill } : {}),\n", "", TLAYOUT),
 ]
 
 def sha256(data: bytes) -> str:
@@ -124,11 +145,17 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
-RUN_ROOT = Path(tempfile.mkdtemp(prefix="x0j4-5-2-mutants-"))
+# Short: the e2e capture tests start Chrome under the run's TMPDIR, below about 83 bytes of the test runner's and the test's own
+# directories, and its socket's path may not pass 107 bytes. So the root is MUTANT_TMP_ROOT when given, else the system's
+# temporary directory, and each run's TMPDIR under it is a counter.
+RUN_ROOT = Path(tempfile.mkdtemp(prefix="m52-", dir=os.environ.get("MUTANT_TMP_ROOT") or None))
+RUNS = [0]
 
 
 def run_tests(project: str, files: list[str]) -> dict:
-    tmp = Path(tempfile.mkdtemp(dir=RUN_ROOT))
+    RUNS[0] += 1
+    tmp = RUN_ROOT / str(RUNS[0])
+    tmp.mkdir()
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "report.json"
         proc = subprocess.run(
@@ -225,4 +252,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        status = main()
+    finally:
+        shutil.rmtree(RUN_ROOT, ignore_errors=True)
+    sys.exit(status)

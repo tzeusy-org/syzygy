@@ -1,14 +1,15 @@
-// The capture mechanism (task 2.7, `capture.ts`): a headless Chrome over its DevTools pipe makes one PNG per view of the
-// published site, at the view's viewport and scrolled to its fragment, offline and with script disabled, from `file://` pages
-// under the site only; it leaves no scratch directory and no process behind. The command keeps Chrome's sandbox on; this
-// checker's host gives it none, so the tests that need an image turn it off, on a site the test wrote itself. Observable: the
-// PNG header (signature and size), the Unknown entries with why, the scratch directory and the browser's process group.
+// The capture mechanism (task 2.7, `capture.ts`, `layout-capture.ts`): a headless Chrome over its DevTools pipe makes one layout
+// capture per view of the published site (A-453): the text of the view's visible elements and text runs, with their boxes in the
+// viewport, computed font sizes and colours, at the view's viewport and scrolled to its fragment, offline and with script
+// disabled, from `file://` pages under the site only; it makes no image, and leaves no scratch directory and no process behind.
+// The command keeps Chrome's sandbox on; this checker's host gives it none, so the tests that need a capture turn it off, on a
+// site the test wrote itself. Observable: each layout capture's JSON, the Unknown entries with why, the scratch directory and the
+// browser's process group. Text boxes depend on the host's fonts, so only boxes the fixture's own styles fix are compared.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BROWSER_OPTIONS, browserArguments, browserCapturer, findCaptureBrowser } from './capture.js';
+import { BROWSER_OPTIONS, browserArguments, browserCapturer, findCaptureBrowser, type Captured } from './capture.js';
 import { tempDir } from '@syzygy/test-kit';
 
 const executable = findCaptureBrowser();
@@ -19,38 +20,21 @@ function site(): { readonly root: string; readonly site: string } {
   mkdirSync(join(directory, 'pages'), { recursive: true });
   writeFileSync(join(directory, 'pages', 'index.html'), [
     '<!DOCTYPE html><html><head><title>Capture fixture</title></head>',
-    '<body style="margin:0;background:#ffffff">',
-    '<div style="height:3000px;background:#ff0000"></div>',
-    '<div id="below" style="height:900px;background:#0000ff"></div>',
-    // A script the browser must not run: it would turn the page green.
-    '<script>document.body.style.background = "#00ff00"; document.querySelectorAll("div").forEach((d) => d.remove());</script>',
+    '<body style="margin:0;background:#ffffff;font-size:20px;color:#111111">',
+    '<div id="top" style="height:3000px;background:#ff0000"><p style="margin:0;font-size:24px;color:#003366">Top words</p></div>',
+    '<div id="below" style="height:900px;background:#0000ff">',
+    '<svg width="200" height="100"><rect width="200" height="100" fill="#eeeeee"></rect></svg>',
+    '<p style="visibility:hidden">Hidden words</p>',
+    '</div>',
+    // A script the browser must not run: it would add words and remove every block.
+    '<script>document.body.append("script ran"); document.querySelectorAll("div").forEach((d) => d.remove());</script>',
     '</body></html>',
   ].join('\n'));
   return { root, site: directory };
 }
 
-/** The PNG's width and height from its header, or undefined when the bytes are not a PNG. */
-function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: number } | undefined {
-  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (!signature.every((byte, at) => bytes[at] === byte)) return undefined;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { width: view.getUint32(16), height: view.getUint32(20) };
-}
-
-/** The colour of the image's top-left pixel, as `#rrggbb`. Whatever the row's filter, the first pixel of the first row is stored
- * as is (each filter adds zero there), so no other pixel needs decoding. */
-function firstPixel(bytes: Uint8Array): string {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const parts: Uint8Array[] = [];
-  for (let at = 8; at < bytes.length;) {
-    const length = view.getUint32(at);
-    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-    if (type === 'IDAT') parts.push(bytes.subarray(at + 8, at + 8 + length));
-    at += 12 + length;
-  }
-  const pixels = inflateSync(Buffer.concat(parts));
-  return `#${[pixels[1]!, pixels[2]!, pixels[3]!].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
+type Layout = { view: string; viewport: unknown; scroll: unknown; elements: Record<string, unknown>[] };
+const layoutOf = (entry: Captured): Layout | string => ('text' in entry ? JSON.parse(entry.text) as Layout : entry.unknown);
 
 describe('the capturer keeps the browser sandboxed unless a checker says otherwise', () => {
   it('starts the browser with no option that turns off its sandbox, or that reaches a network', () => {
@@ -77,7 +61,7 @@ describe('the capturer keeps the browser sandboxed unless a checker says otherwi
 });
 
 describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', () => {
-  it('makes one PNG per view at its viewport, scrolled to its fragment, with script disabled, and names each view it could not make', async () => {
+  it('makes one layout capture per view at its viewport, scrolled to its fragment, with script disabled, and names each view it could not make', async () => {
     const { root, site: directory } = site();
     mkdirSync(join(root, 'work'));
     const scratch = join(root, 'work', 'cap');
@@ -92,11 +76,27 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
       ],
     });
     if ('unknown' in captured) throw new Error(captured.unknown);
-    expect(captured.map((entry) => ('bytes' in entry ? { ...pngSize(entry.bytes), at: firstPixel(entry.bytes) } : entry.unknown))).toEqual([
-      // The top of the page, red: the script that would have removed it and turned the page green did not run.
-      { width: 1280, height: 800, at: '#ff0000' },
-      // The fragment's block, blue, at the top of the narrow viewport.
-      { width: 390, height: 844, at: '#0000ff' },
+    const [top, below, missing, outside] = captured.map(layoutOf) as [Layout, Layout, string, string];
+    // The top of the page at the desktop viewport: the red block and its words, as laid out; nothing below the fold.
+    expect([top.view, top.viewport, top.scroll]).toEqual(['pages/index.html', { name: 'desktop', width: 1280, height: 800 }, { x: 0, y: 0 }]);
+    expect(top.elements.map(({ box: _box, ...entry }) => entry)).toEqual([
+      { element: 'body', depth: 0, fontSize: '20px', color: 'rgb(17, 17, 17)', background: 'rgb(255, 255, 255)' },
+      { element: 'div', id: 'top', depth: 1, fontSize: '20px', color: 'rgb(17, 17, 17)', background: 'rgb(255, 0, 0)' },
+      { element: 'p', depth: 2, fontSize: '24px', color: 'rgb(0, 51, 102)' },
+      { text: 'Top words', depth: 3, fontSize: '24px', color: 'rgb(0, 51, 102)' },
+    ]);
+    expect(top.elements[1]!['box']).toEqual([0, 0, 1280, 3000]);
+    // The fragment's block at the top of the narrow viewport: the blue block and its drawing; the hidden words are not shown, and
+    // the script that would have added words and removed every block did not run.
+    expect([below.view, below.viewport, below.scroll]).toEqual(['pages/index.html#below', { name: 'narrow', width: 390, height: 844 }, { x: 0, y: 3000 }]);
+    expect(below.elements).toEqual([
+      { element: 'body', depth: 0, box: [0, -3000, 390, 3900], fontSize: '20px', color: 'rgb(17, 17, 17)', background: 'rgb(255, 255, 255)' },
+      { element: 'div', id: 'below', depth: 1, box: [0, 0, 390, 900], fontSize: '20px', color: 'rgb(17, 17, 17)', background: 'rgb(0, 0, 255)' },
+      { element: 'svg', depth: 2, box: [0, 0, 200, 100], fontSize: '20px', color: 'rgb(17, 17, 17)', fill: 'rgb(0, 0, 0)' },
+      { element: 'rect', depth: 3, box: [0, 0, 200, 100], fontSize: '20px', color: 'rgb(17, 17, 17)', fill: 'rgb(238, 238, 238)' },
+    ]);
+    expect(JSON.stringify(captured)).not.toContain('script ran');
+    expect([missing, outside]).toEqual([
       'the view could not be captured: the page did not open: net::ERR_FILE_NOT_FOUND',
       'the view could not be captured: ../outside.html is not a path under the site',
     ]);
@@ -124,7 +124,7 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
     if ('unknown' in captured) {
       expect(captured).toEqual({ unknown: 'the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one' });
     } else {
-      expect(captured.map((entry) => ('bytes' in entry ? pngSize(entry.bytes) : entry.unknown))).toEqual([{ width: 1280, height: 800 }]);
+      expect(captured.map((entry) => ('text' in entry ? (JSON.parse(entry.text) as Layout).viewport : entry.unknown))).toEqual([{ name: 'desktop', width: 1280, height: 800 }]);
     }
     expect(existsSync(join(root, 'work', 'capture'))).toBe(false);
   }, 120_000);

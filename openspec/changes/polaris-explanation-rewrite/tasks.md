@@ -207,10 +207,10 @@ destination but the declared provider (CC-SEC-2).
   (PEX-REQ-041).
 - [x] 2.3 Repairs: at most three, seven parts each, with relationship
   coverage and trust failures in full beside them (PEX-REQ-042).
-- [ ] 2.6 Recipe version 1, second half: the coach instructions, the
+- [x] 2.6 Recipe version 1, second half: the coach instructions, the
   five fixed reader tasks and the shape of `assessment.json`
   (`design.md`, "The recipe" and "The sessions").
-- [ ] 2.7 The coach's packet: pages as text, at most three captures, the
+- [x] 2.7 The coach's packet: pages as text, at most three captures, the
   check results and the earlier relationship lists; and the escalation
   session with its one question and one answer (PEX-REQ-050).
 - [ ] 2.4 A calibration set of candidates with known defects, and a
