@@ -9,7 +9,7 @@
 // published site against the list finds nothing off it.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
-import { readCss, type Declaration } from './css.js';
+import { readCss, readDeclaration, type Declaration } from './css.js';
 import { attributeOf, decodeReferences, elementsOf, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { REFUSAL_CLASSES, type RefusalClass } from './vocabulary.js';
 
@@ -44,6 +44,13 @@ const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
 ]);
 const SVG_PLAIN_VALUE = /^[A-Za-z0-9#%., +-]*$/u;
 const SVG_TRANSFORM = /^(?:(?:matrix|translate|scale|rotate|skewx|skewy)\([0-9eE., +-]*\)[ ,]*)+$/iu;
+/** The SVG attributes a browser reads as CSS properties, so the core's value rules judge their decoded values as they judge a
+ * stylesheet's (#1203 review S3). Geometry (x, y, d, points and the like) may be negative and is not among them. */
+const SVG_PRESENTATION: ReadonlySet<string> = new Set([
+  'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-family', 'font-weight', 'width', 'height',
+]);
+/** The SVG elements that draw text, which `fill="none"` on them or an ancestor makes invisible. */
+const SVG_TEXT_ELEMENTS: ReadonlySet<string> = new Set(['text', 'tspan']);
 
 /** An address as a browser reads it: references decoded, tabs and line breaks removed, controls and spaces trimmed. */
 function addressOf(raw: string): string | undefined {
@@ -133,6 +140,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
         continue;
       }
       read = value;
+      for (const detail of svgValueRules(element, name, value)) findings.push({ class: 'unlisted-construct', detail: `${detail} in ${said}` });
     }
     if (/url\(/iu.test(read) && !LOCAL_PAINT.test(read)) {
       const inner = /url\(\s*["']?([^"')]*)/iu.exec(read)?.[1] ?? '';
@@ -284,7 +292,46 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
   }
 }
 
-const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height']);
+/** What the value rules refuse in an SVG attribute's decoded value: those of a stylesheet for a presentation attribute; a
+ * transform that flattens what it draws; a viewBox of no width or height, which disables rendering; and no fill on an element
+ * that draws text or holds one. */
+function svgValueRules(element: ElementNode, name: string, value: string): string[] {
+  const refused: string[] = [];
+  if (SVG_PRESENTATION.has(name) && !LOCAL_PAINT.test(value)) {
+    const declaration = readDeclaration(name, value);
+    if ('fault' in declaration) refused.push(`a value this reader does not read (${declaration.fault})`);
+    else refused.push(...valueRules(declaration));
+  }
+  if (name === 'transform') refused.push(...transformRules(value));
+  if (name === 'viewbox') {
+    const numbers = value.split(/[\s,]+/u).filter((part) => part !== '').map(Number.parseFloat);
+    if (numbers.length === 4 && (numbers[2] === 0 || numbers[3] === 0)) refused.push('a viewBox of no width or height');
+  }
+  if (name === 'fill' && value.toLowerCase() === 'none'
+    && (SVG_TEXT_ELEMENTS.has(element.name) || [...elementsOf(element.children)].some((inner) => SVG_TEXT_ELEMENTS.has(inner.name)))) {
+    refused.push('no fill on text');
+  }
+  return refused;
+}
+
+/** A transform list's functions that flatten what they draw to a line or a point: a zero scale, a matrix with no area, a skew of
+ * a right angle. */
+function transformRules(value: string): string[] {
+  const refused: string[] = [];
+  for (const call of value.matchAll(/([A-Za-z]+)\(([^)]*)\)/gu)) {
+    const name = call[1]!.toLowerCase();
+    const numbers = call[2]!.split(/[\s,]+/u).filter((part) => part !== '').map(Number.parseFloat);
+    if (name === 'scale' && numbers.some((number) => number === 0)) refused.push('a zero scale');
+    if (name === 'matrix' && numbers.length === 6 && numbers[0]! * numbers[3]! - numbers[1]! * numbers[2]! === 0) refused.push('a matrix that flattens');
+    if ((name === 'skewx' || name === 'skewy') && numbers.length === 1 && Math.abs(numbers[0]!) % 180 === 90) refused.push('a skew of a right angle');
+  }
+  return refused;
+}
+
+const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);
+/** Properties whose zero tracks lay boxes over one another; a zero minimum inside `minmax()` is not a zero track. */
+const TRACKS = new Set(['grid-template-columns']);
+const BACKGROUNDS = new Set(['background-color']);
 const CALC_ALLOWED = new Set(['width', 'min-width', 'max-width', 'height']);
 const COLOUR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla']);
 const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
@@ -293,7 +340,8 @@ const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
  * reorder what is read. They narrow what an admitted stylesheet can do, so the static offline and keyboard checks hold for more
  * of what admission lets through; they are not proof, and `publication.ts` names the residuals that pass them. A negative number;
  * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
- * fourth component other than 1); `calc()` outside a width or height; a zero font size, width or height. */
+ * fourth component other than 1); `calc()` outside a width or height; a zero font size, width, height or line height; a zero grid
+ * track; a background in the text's own colour (`currentcolor`). */
 function valueRules(declaration: Declaration): string[] {
   const refused: string[] = [];
   if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');
@@ -308,6 +356,12 @@ function valueRules(declaration: Declaration): string[] {
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
   if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+  if (TRACKS.has(declaration.property)) {
+    const zeros = declaration.numbers.filter((number) => Number.parseFloat(number) === 0).length;
+    const minima = declaration.calls.filter((call) => call.name === 'minmax' && Number.parseFloat(call.arguments.split(',')[0]!.trim()) === 0).length;
+    if (zeros > minima) refused.push('a zero track');
+  }
+  if (BACKGROUNDS.has(declaration.property) && declaration.identifiers.includes('currentcolor')) refused.push('a background the colour of the text');
   return refused;
 }
 

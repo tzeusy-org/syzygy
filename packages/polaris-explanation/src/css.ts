@@ -125,6 +125,14 @@ export function readCss(source: string): CssUse | CssFault {
   return { declarations, pseudoClasses, pseudoElements, functions, atRules: [], addresses: [] };
 }
 
+/** One declaration's value read as this reader reads a stylesheet's: for an SVG presentation attribute, which a browser reads as
+ * CSS, so that the same value rules judge it. */
+export function readDeclaration(property: string, value: string): Declaration | CssFault {
+  const parts: ValueParts = { identifiers: [], numbers: [], hexColours: [], calls: [] };
+  const fault = readValue(value.trim(), parts);
+  return fault === undefined ? { property, ...parts, important: false } : { fault: `the value of ${property}: ${fault}` };
+}
+
 function readSelectors(text: string, pseudoClasses: string[], pseudoElements: string[]): string | undefined {
   const selector = text.trim();
   if (selector === '') return 'an empty selector';

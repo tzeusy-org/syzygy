@@ -16,9 +16,14 @@
 //   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
 //   narrows what a page can do: no load from elsewhere, no script, no tabindex, no hiding property (display:none, visibility,
 //   opacity, overflow, position), no author focus style, and the core's value rules (no transparent or translucent colour, no
-//   zero font size, width or height, no negative value, no reversed direction). They are not proof: a colour equal to its
-//   background, a calc() width that comes to zero or a one-pixel font still pass them. The conformance test's browser sweep
-//   (PEX-REQ-013) is the oracle.
+//   zero font size, width, height, line height or grid track, no negative value, no reversed direction, no background in the
+//   text's own colour; on an SVG presentation attribute, read decoded as a browser reads it, the same rules, and no transform
+//   that flattens, no viewBox of no width or height and no `fill="none"` on text). They are not proof. What still passes them
+//   (#1203 review S3): a text colour equal to a background set by another rule or on another element; a size tiny but not zero
+//   (`font-size: 0.001px`, `max-width: 0.0001px`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
+//   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
+//   text outside its drawing. The conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus; no browser
+//   row checks these residuals.
 //
 // Evidence, links and kinds (PEX-REQ-020 to 022, 033, 034; syzygy-x0j4.4.4):
 // - Every evidence reference is resolved against the source the run admitted at the pinned commit (`evidence.ts`), never a

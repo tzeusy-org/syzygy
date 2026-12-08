@@ -180,6 +180,53 @@ describe('the cases the M1-C review found no fixture for', () => {
   });
 });
 
+describe('the value rules judge an SVG attribute as the CSS a browser reads it as', () => {
+  // #1203 review S3: SVG presentation attributes bypassed the value rules, so a drawing's text could be hidden by its own
+  // attributes. They are judged decoded, by the same rules as a stylesheet's declarations, and a few drawing-only rules beside.
+  const svg = (inner: string, attributes = ''): string => page(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"${attributes}>${inner}</svg>`);
+  const details = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it.each([
+    ['a transparent fill', svg('<text x="1" y="15" fill="transparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
+    ['a transparent fill spelled with a reference', svg('<text x="1" y="15" fill="&#116;ransparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
+    ['a fill with an alpha digit', svg('<text x="1" y="15" fill="#0000">Hidden</text>'), 'unlisted-construct: a colour with an alpha channel in fill on <text>'],
+    ['a zero font size', svg('<text x="1" y="15" font-size="0">Hidden</text>'), 'unlisted-construct: a zero size in font-size on <text>'],
+    ['a zero scale', svg('<text x="1" y="15" transform="scale(0)">Hidden</text>'), 'unlisted-construct: a zero scale in transform on <text>'],
+    ['a matrix with no area', svg('<text x="1" y="15" transform="matrix(1 0 0 0 0 0)">Hidden</text>'), 'unlisted-construct: a matrix that flattens in transform on <text>'],
+    ['a skew of a right angle', svg('<text x="1" y="15" transform="skewX(90)">Hidden</text>'), 'unlisted-construct: a skew of a right angle in transform on <text>'],
+    ['no fill on text', svg('<text x="1" y="15" fill="none">Hidden</text>'), 'unlisted-construct: no fill on text in fill on <text>'],
+    ['no fill on a group that holds text', svg('<g fill="none"><text x="1" y="15">Hidden</text></g>'), 'unlisted-construct: no fill on text in fill on <g>'],
+    ['a zero drawing width', svg('<text x="1" y="15">Hidden</text>', ' width="0"'), 'unlisted-construct: a zero size in width on <svg>'],
+  ])('refuses %s', (_name, html, expected) => {
+    expect(details(html)).toEqual([expected]);
+  });
+
+  it('refuses a viewBox of no width, which disables rendering', () => {
+    expect(details(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 20"><text x="1" y="15">Hidden</text></svg>'))).toEqual(['unlisted-construct: a viewBox of no width or height in viewbox on <svg>']);
+  });
+
+  it('admits negative geometry, a turned or moved drawing, no fill on a shape, and text in its current colour', () => {
+    expect(details(svg('<rect x="-5" y="-5" width="10" height="10" fill="none" stroke="#333"></rect><text x="1" y="15" fill="currentColor" transform="translate(-5 0) rotate(-5) scale(2)">Shown</text>'))).toEqual([]);
+  });
+});
+
+describe('the value rules close the residuals a stylesheet rule can name', () => {
+  // #1203 review S3: the residuals the reviewer found that one value names alone. A colour equal to a background set elsewhere,
+  // a tiny but non-zero size and a one-pixel box whose content overflows stay residuals (publication.ts and the evidence record).
+  it.each([
+    ['a zero line height', 'p { line-height: 0; }', 'a zero size in line-height'],
+    ['zero grid tracks', 'main { display: grid; grid-template-columns: 0 0; }', 'a zero track in grid-template-columns'],
+    ['repeated zero grid tracks', 'main { display: grid; grid-template-columns: repeat(3, 0px); }', 'a zero track in grid-template-columns'],
+    ['a background in the text\'s own colour', 'p { background-color: currentcolor; }', 'a background the colour of the text in background-color'],
+  ])('refuses %s', (_name, css, expected) => {
+    expect(judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`)).toEqual([`unlisted-construct: ${expected}`]);
+  });
+
+  it('admits a zero minimum inside minmax(), which is not a zero track', () => {
+    expect(sheetClasses('main { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; }')).toEqual([]);
+  });
+});
+
 describe('stylesheets are judged by the same list', () => {
   it('admits an opaque colour function and a string of plain words', () => {
     expect(sheetClasses('p { color: rgba(0, 0, 0, 1); background-color: hsl(0, 0%, 90%); font-family: "Iowan Old Style", serif; }')).toEqual([]);
