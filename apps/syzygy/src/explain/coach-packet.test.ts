@@ -261,6 +261,8 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
   });
 });
 
+const VISUAL_WITHOUT_CAPTURE = '"visual explanation" is scored above 0, but its scope names no capture handed to the coach: a score above 0 rests on a layout capture, and without one the dimension is unobserved';
+
 describe('an assessment rests only on captures the coach was handed (#1217 review S1, VIS-2)', () => {
   /** The well-formed stand-in assessment, naming the opening's capture and scoring visual explanation on it. */
   const naming = (): string => {
@@ -271,15 +273,18 @@ describe('an assessment rests only on captures the coach was handed (#1217 revie
   };
   const reasonsOf = (run: Awaited<ReturnType<typeof runCoached>>): unknown => (run.record['assessments'] as { valid: boolean; reasons?: string[] }[]).map((entry) => entry.reasons ?? entry.valid);
 
+  // Its visual score then rests on no capture handed over, which is a defect of its own (syzygy-x0j4.29).
+  const UNHANDED = ['its scope\'s capture 1 is not a capture handed to the coach', VISUAL_WITHOUT_CAPTURE];
+
   it('records the assessment as invalid when the captures were Unknown and it names one', async () => {
     const run = await runCoached({ coach: naming(), capture: standInCapturer([], () => ({ unknown: 'the headless browser found no usable sandbox on this host' })) });
-    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach']]);
+    expect(reasonsOf(run)).toEqual([UNHANDED]);
   });
 
   it('records the assessment as invalid when it names a capture the screen withheld', async () => {
     const leaky = `{"elements":[{"text":"${PLANTED_ASSIGNMENT}"}]}\n`;
     const run = await runCoached({ coach: naming(), capture: standInCapturer([], (request) => request.targets.map((target) => ({ target, text: leaky }))) });
-    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach']]);
+    expect(reasonsOf(run)).toEqual([UNHANDED]);
   });
 
   it('records it as given when the capture it names was handed over', async () => {
