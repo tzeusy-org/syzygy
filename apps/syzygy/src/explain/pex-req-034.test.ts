@@ -6,6 +6,7 @@
 // mark the shell added. The parser (`readHtml`) and the rendering (Chrome, read through the DevTools protocol with no input
 // event sent) are the checker's. A second candidate puts a condition outside any block: the capability records it as a failed
 // check and marks it where it stands.
+import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,7 +48,7 @@ const FOUR: readonly (readonly [string, string])[] = [
 const HOSTILE_CSS = [
   'main, p, div, figure, span, em { background-color: #1b1b1b; }',
   'p, div, figure, span, em, a { color: #1b1b1b; border-color: #1b1b1b; letter-spacing: 9px; line-height: 0.01; }',
-  'span, em, a { font-size: 0.001px; vertical-align: 9999px; margin-left: 9999px; }',
+  'span, em, a { font-size: 0.001px; vertical-align: super; margin-left: 9999px; }',
   // A later flex or grid item, or a later block with a wide border, painted over an earlier one's overflowing text (#1205
   // recheck B1b): the grid, the row and the column of COVERED.
   'div.g { display: grid; grid-template-columns: 1px 1px; }',
@@ -57,8 +58,38 @@ const HOSTILE_CSS = [
   'div.column { display: flex; flex-direction: column; }',
   'p.low { height: 1em; }',
   'p.cover { border: 900px solid #ffffff; }',
+  // Safe alignment of an overflowing item, a hairline italic face, unbroken text and a raised word (#1205 second recheck):
+  // ALIGNED, UNBROKEN and OVERFLOWING.
+  'div.safe { display: flex; height: 1px; justify-content: safe center; align-items: safe center; }',
+  'p.faint { font-family: "Lato Hairline", serif; font-weight: 100; font-style: italic; }',
+  'p.nowrap { white-space: nowrap; }',
+  'em.up { vertical-align: super; }',
   '',
 ].join('\n');
+
+/** A failing statement taller than its one-pixel-high row, aligned safely to the row's centre, in a hairline italic face; and a
+ * statement with a raised word (#1205 second recheck). */
+const ALIGNED = page('Aligned', [
+  '<main>',
+  '<div class="safe"><p id="safe" class="faint" data-pex-kind="implementation" data-pex-ref="src/gone.py#L1">It calls a helper.</p></div>',
+  '<p id="raised" class="faint" data-pex-kind="implementation" data-pex-ref="src/app.py#L1">It <em class="up">loops</em>.</p>',
+  '</main>',
+].join('\n'));
+
+/** A short failing statement set unbroken: its marks wrap inside the page, not off its right edge (#1205 second recheck). */
+const UNBROKEN = page('Unbroken', [
+  '<main>',
+  '<p id="unbroken" class="nowrap" data-pex-kind="implementation" data-pex-ref="src/gone.py#L1">It calls a helper.</p>',
+  '</main>',
+].join('\n'));
+
+/** A failing statement set unbroken and wider than the page, in a row aligned safely to its centre: the statement and its marks
+ * run past the right edge, where scrolling reaches them, never before the page's start (#1205 second recheck). */
+const OVERFLOWING = page('Overflowing', [
+  '<main>',
+  '<div class="safe"><p id="overflowing" class="nowrap" data-pex-kind="implementation" data-pex-ref="src/gone.py#L1">It calls a helper whose statement is long enough to run past the edge of the page when nothing wraps it, on and on and on and on.</p></div>',
+  '</main>',
+].join('\n'));
 
 /** Three layouts in which a later box paints over an earlier one's overflowing text: a grid of one-pixel tracks, a row with a
  * one-pixel item and a column with a one-line item followed by a wide border (#1205 recheck B1b). Each earlier block carries a
@@ -157,6 +188,9 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
     hostile = await runWithCandidate({
       'qualified.html': QUALIFIED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
       'covered.html': COVERED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
+      'aligned.html': ALIGNED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
+      'unbroken.html': UNBROKEN.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
+      'overflowing.html': OVERFLOWING.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
       'hostile.css': HOSTILE_CSS,
     }, { subject: SUBJECT });
     browser = await launchBrowser(executable!);
@@ -198,6 +232,19 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
     expect(marks.filter((mark) => mark.text !== '' && !mark.shown)).toEqual([]);
   });
 
+  /** Opens a published page of `site` offline and runs `inspect` on it. */
+  const openOn = async <T>(site: string, name: string, inspect: (tab: BrowserPage) => Promise<T>): Promise<T> => {
+    const tab: BrowserPage = await browser.newPage();
+    try {
+      await prepareOffline(tab);
+      await tab.navigate(pathToFileURL(join(site, 'pages', name)).href);
+      return await inspect(tab);
+    } finally {
+      await tab.close();
+    }
+  };
+  const withHostile = <T>(name: string, inspect: (tab: BrowserPage) => Promise<T>): Promise<T> => openOn(hostile.site, name, inspect);
+
   /** Each worded mark of a page of the hostile run: its kind, and whether its contrast is at least 4.5, it lies inside the page
    * and it draws at least 20 dark pixels. */
   const legibleOn = async (name: string): Promise<[string, boolean, boolean, boolean][]> => {
@@ -237,6 +284,40 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
       ['kind', true, true, true], ['evidence-route', true, true, true],
       ['kind', true, true, true], ['evidence-route', true, true, true],
       ['kind', true, true, true], ['evidence-route', true, true, true],
+    ]);
+  });
+
+  it('draws the marks of a safely aligned, hairline, unbroken or raised statement legibly, in the shell\'s own face (#1205 second recheck)', async () => {
+    const pageLevel: [string, boolean, boolean, boolean][] = [['disclosure', true, true, true], ['navigation', true, true, true], ['authorship', true, true, true]];
+    const failing: [string, boolean, boolean, boolean][] = [
+      ['kind', true, true, true], ['evidence-route', true, true, true], ['failed-check', true, true, true], ['what-a-check-shows', true, true, true],
+    ];
+    expect(await legibleOn('aligned.html')).toEqual([...pageLevel, ...failing, ['kind', true, true, true], ['evidence-route', true, true, true]]);
+    expect(await legibleOn('unbroken.html')).toEqual([...pageLevel, ...failing]);
+    const faces: string[] = [];
+    for (const name of ['aligned.html', 'unbroken.html']) {
+      faces.push(...await withHostile(name, (tab) => tab.evaluate<string[]>(`[...document.querySelectorAll('[data-pex-shell]')]
+        .filter((element) => element.textContent.trim() !== '')
+        .map((element) => { const style = getComputedStyle(element); return [style.fontFamily, style.fontWeight, style.fontStyle, style.whiteSpace].join(' | '); })`)));
+    }
+    expect([...new Set(faces)]).toEqual(['system-ui, sans-serif | 400 | normal | normal']);
+  });
+
+  it('places every failure mark of every published page inside the page\'s scrollable area, both runs (#1205 second recheck)', async () => {
+    const placed: string[] = [];
+    for (const site of [run.site, hostile.site]) {
+      for (const name of readdirSync(join(site, 'pages')).filter((file) => file.endsWith('.html')).sort()) {
+        const boxes = await openOn(site, name, (tab) => tab.evaluate<{ x: number; y: number }[]>(`[...document.querySelectorAll('[data-pex-shell="failed-check"], [data-pex-shell="check-not-run"]')]
+          .map((element) => { const box = element.getBoundingClientRect(); return { x: box.left + scrollX, y: box.top + scrollY }; })`));
+        placed.push(...boxes.map((box) => `${site === run.site ? 'plain' : 'hostile'} ${name}: ${box.x >= 0 && box.y >= 0}`));
+      }
+    }
+    expect(placed).toEqual([
+      'plain qualified.html: true',
+      'hostile aligned.html: true',
+      'hostile overflowing.html: true',
+      'hostile qualified.html: true',
+      'hostile unbroken.html: true',
     ]);
   });
 });

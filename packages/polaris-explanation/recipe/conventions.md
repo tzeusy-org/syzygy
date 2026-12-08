@@ -30,6 +30,10 @@ that checks it (1.16).
   text holds one is refused, however it is cased, spaced or hyphenated.
 - A stylesheet may underline or overline text, in a style, and nothing
   more: no line-through, and no thickness or colour on a decoration.
+- A stylesheet aligns flex and grid content at the start (`start`,
+  `flex-start`, `normal`, `stretch`) or with `safe` (`safe center`), and
+  raises or drops text only by keyword (`super`, `sub`, `middle`, ...),
+  never by a length.
 
 ## Figures
 

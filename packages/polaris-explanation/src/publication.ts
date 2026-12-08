@@ -28,8 +28,11 @@
 //   with the statement they are about; a later authored box painted over an earlier one's overflowing text (a flex or grid
 //   item, or a tall block with a background or a wide border), which covers that text but not the shell's marks inside it,
 //   since the marks paint above every authored box (#1205 recheck B1b); and a text colour near, not equal, to its background
-//   (`#fffffe` on `#ffffff`). The shell's own marks are pinned against every other listed property (`SHELL_CSS`), and an
-//   authored text decoration may only underline or overline (#1205 recheck B1a). The
+//   (`#fffffe` on `#ffffff`); and an authored block wider than the page, which runs to the right with its marks, where
+//   scrolling reaches them. The shell's own marks are pinned against every other listed property (`SHELL_CSS`), their face,
+//   weight, style and wrapping included; an authored text decoration may only underline or overline (#1205 recheck B1a); and
+//   an authored alignment is at the start or `safe`, and a vertical-align a keyword, so no overflow and no mark lands before
+//   the page's start or far from its line (#1205 second recheck). The
 //   conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
 //   ring's pixels on the outline's own colour; no browser row checks the other residuals.
 //
@@ -159,7 +162,10 @@ export const SHELL_CSS = [
   `[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; `
     + 'line-height: 1.5 !important; letter-spacing: normal !important; text-transform: none !important; vertical-align: baseline !important; '
     + 'width: auto !important; min-width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; '
-    + 'padding: 0 !important; border: none !important; }',
+    + 'padding: 0 !important; border: none !important; font-family: system-ui, sans-serif !important; font-weight: 400 !important; '
+    + 'font-style: normal !important; white-space: normal !important; }',
+  // Code in a mark (the authorship statement's recipe identity) stays code.
+  `[${SHELL_ATTRIBUTE}] code { font-family: monospace !important; }`,
   `a[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] a { color: #0b4f9c !important; }`,
   // A flex or grid item paints whole and in order, so a later item would paint over an earlier one's overflowing marks; a mark
   // paints above them (#1205 recheck B1b). An authored position, z-index, opacity, transform or filter is refused, so nothing

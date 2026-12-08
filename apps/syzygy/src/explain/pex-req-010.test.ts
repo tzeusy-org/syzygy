@@ -108,7 +108,7 @@ const COVERAGE_CSS = [
   'main { margin: 0; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; }',
   'table { border: 1px solid hsl(0, 0%, 50%); border-top: 1px solid #999; border-right: 1px solid #999; border-bottom: 1px solid #999; border-left: 1px solid #999; border-color: hsla(0, 0%, 50%, 1); border-style: solid; border-width: 1px; border-radius: 2px; border-collapse: collapse; border-spacing: 0; caption-side: top; }',
   'figure { width: calc(100% - 2rem); min-width: 10rem; max-width: 40rem; height: auto; box-sizing: border-box; display: block; }',
-  'nav { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 1rem; }',
+  'nav { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: safe center; gap: 1rem; }',
   'dl { display: grid; grid-template-columns: repeat(2, minmax(5rem, 1fr)); }',
   'ul { list-style-type: disc; list-style-position: outside; }',
   'li:first-child, li:last-child, tr:nth-child(2n+1), section:target { color: #000; }',

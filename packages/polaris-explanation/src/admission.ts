@@ -438,6 +438,13 @@ function equalColours(declarations: readonly Declaration[]): Finding[] {
 /** The words a text decoration may carry: a line under or over the text and its style. Line-through strikes the text, and a
  * thickness or a colour can paint over it; a decoration propagates to every inline descendant, the shell's marks included, and
  * no descendant rule removes it (#1205 recheck B1a). */
+/** The alignment properties, and the words one may carry: alignment at the start, or `safe` alignment, which falls back to the
+ * start when the content overflows. Any other alignment (`end`, `center`, `flex-end`, `space-around`, ...) puts the overflow of
+ * a wide or tall item, and the marks in it, before the page's start, where scrolling cannot reach it (#1205 second recheck). */
+const ALIGNMENTS = new Set([
+  'justify-content', 'justify-items', 'justify-self', 'align-content', 'align-items', 'align-self', 'place-content', 'place-items', 'place-self',
+]);
+const ALIGNMENT_WORDS = new Set(['normal', 'start', 'flex-start', 'stretch']);
 const DECORATION_WORDS = new Set(['none', 'underline', 'overline', 'solid', 'double', 'dotted', 'dashed', 'wavy']);
 const SIZES = new Set(['font-size', 'width', 'height', 'max-width', 'max-height', 'line-height']);
 /** Properties whose zero tracks lay boxes over one another; a zero minimum inside `minmax()` is not a zero track. */
@@ -453,7 +460,8 @@ const OPAQUE = /^(?:1(?:\.0+)?|100(?:\.0+)?%)$/u;
  * a reversed direction; a colour that is not opaque (`transparent`, a hex colour with an alpha digit pair, a colour function's
  * fourth component other than 1); `calc()` outside a width or height; a zero font size, width, height or line height; a zero grid
  * track; a background in the text's own colour (`currentcolor`); a text decoration other than an underline or overline and its
- * style (a line-through, a thickness or a colour). */
+ * style (a line-through, a thickness or a colour); an alignment other than at the start, unless `safe`; a `vertical-align` by a
+ * length or percentage. */
 function valueRules(declaration: Declaration): string[] {
   const refused: string[] = [];
   if (declaration.numbers.some((number) => number.startsWith('-'))) refused.push('a negative value');
@@ -474,6 +482,11 @@ function valueRules(declaration: Declaration): string[] {
     if (zeros > minima) refused.push('a zero track');
   }
   if (BACKGROUNDS.has(declaration.property) && declaration.identifiers.includes('currentcolor')) refused.push('a background the colour of the text');
+  if (ALIGNMENTS.has(declaration.property)) {
+    const words = declaration.value.trim().toLowerCase().split(/\s+/u);
+    if (!words.includes('safe') && !words.every((word) => ALIGNMENT_WORDS.has(word))) refused.push('an alignment that can put overflow before the page\'s start');
+  }
+  if (declaration.property === 'vertical-align' && (declaration.numbers.length > 0 || declaration.calls.length > 0)) refused.push('a raise or drop by a length');
   if (declaration.property === 'text-decoration' && !declaration.value.trim().toLowerCase().split(/\s+/u).every((word) => DECORATION_WORDS.has(word))) {
     refused.push('a decoration other than a line under or over the text');
   }

@@ -311,6 +311,19 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
     expect(sheetDetails('a { text-decoration: none; }')).toEqual([]);
   });
 
+  it('admits alignment only at the start, or safe, and vertical-align only by keyword (#1205 second recheck)', () => {
+    const alignment = (property: string): string => `unlisted-construct: an alignment that can put overflow before the page's start in ${property}`;
+    expect(sheetDetails('div { display: flex; justify-content: flex-end; } p.c { white-space: nowrap; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: grid; justify-content: end; } p.c { width: 5000px; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: grid; justify-content: center; }')).toEqual([alignment('justify-content')]);
+    expect(sheetDetails('div { display: flex; height: 1px; align-items: center; } p.c { width: 1px; }')).toEqual([alignment('align-items')]);
+    expect(sheetDetails('div { justify-content: space-around; align-items: unsafe center; }')).toEqual([alignment('justify-content'), alignment('align-items')]);
+    expect(sheetDetails('p.c { display: inline; vertical-align: 9000px; }')).toEqual(['unlisted-construct: a raise or drop by a length in vertical-align']);
+    expect(sheetDetails('em { vertical-align: 50%; }')).toEqual(['unlisted-construct: a raise or drop by a length in vertical-align']);
+    expect(sheetDetails('div { display: flex; justify-content: safe center; align-items: stretch; } em { vertical-align: super; }')).toEqual([]);
+    expect(sheetDetails('div { display: grid; justify-content: start; align-items: normal; }')).toEqual([]);
+  });
+
   it('refuses an authored position or z-index, which the shell keeps to raise its marks (#1205 recheck B1b)', () => {
     expect(sheetDetails('p { position: relative; z-index: 9; }')).toEqual([
       'reserved-for-shell: the shell\'s property position',
