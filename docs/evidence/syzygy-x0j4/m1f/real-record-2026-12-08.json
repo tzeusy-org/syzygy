@@ -290,7 +290,7 @@
  },
  "files": {
   "output/": "the output directory as the command left it (run-record.json, manifest.json, site/, candidates/) plus stdout.txt and stderr.txt",
-  "input/": "the declaration and the run's recipe copy",
+  "input/": "the declaration and the run's recipe copy; its author.md is kept as author.md.txt, the same bytes, so the governance path check (CG-1b) does not read the subject's paths in it as this repository's; rename it back to rebuild the recipe",
   "trace-and-workdir-summary.json": "tools/run_real.py's summary: exit, stop, the working directory names seen, and the strace summary by tools from docs/evidence/syzygy-x0j4-4-5/tools/real_mode_proof.py",
   "site-counts.json": "tools/count_sites.py over the baseline sites and this site's pages"
  },

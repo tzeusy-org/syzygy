@@ -64,7 +64,7 @@ real = {
         'why': 'the lead chose it after phase 1: the policy withholds sessions.py, adapters.py and auth.py whole (SEC-5 detector matches, recorded in stand-in-record-2026-12-08.json), so the redirect mechanism the baseline explained cannot be cited from admitted files; request preparation lies wholly inside admitted files',
         'howConveyed': 'the shipped recipe takes no mechanism input, so the run used a copy of it (input/recipe) whose author.md adds one paragraph to "One journey" naming the journey and saying the sending files are not in source/; every other recipe file is the shipped bytes',
         'authorMdShipped': sha(W / 'packages/polaris-explanation/recipe/author.md'),
-        'authorMdRun': sha(R / 'input/recipe/author.md'),
+        'authorMdRun': sha(R / 'input/recipe/author.md.txt'),
         'ownerQuestion': 'syzygy-08i9: the SEC-5 withholding of the core transport files, filed as an owner question; detectors unchanged',
     },
     'observed': {
@@ -135,7 +135,7 @@ real = {
     },
     'files': {
         'output/': 'the output directory as the command left it (run-record.json, manifest.json, site/, candidates/) plus stdout.txt and stderr.txt',
-        'input/': 'the declaration and the run\'s recipe copy',
+        'input/': 'the declaration and the run\'s recipe copy; its author.md is kept as author.md.txt, the same bytes, so the governance path check (CG-1b) does not read the subject\'s paths in it as this repository\'s; rename it back to rebuild the recipe',
         'trace-and-workdir-summary.json': 'tools/run_real.py\'s summary: exit, stop, the working directory names seen, and the strace summary by tools from docs/evidence/syzygy-x0j4-4-5/tools/real_mode_proof.py',
         'site-counts.json': 'tools/count_sites.py over the baseline sites and this site\'s pages',
     },

@@ -123,7 +123,7 @@ evidence = {
         'head': raw.splitlines()[:4],
         'statementSupport': judged,
         'readerTasks': 'answered from the site for tasks 1, 3, 4 and 5; task 2 ("follow the site\'s journey") could not be done as asked, because the journey page was withheld (raw, Part 1)',
-        'campaign': 'not registered: the review-campaign partition (scripts/check_docs_review_campaign_partition.py) covers docs/reviews/ only, and the lead placed the raw under docs/evidence/syzygy-x0j4/; the plan\'s registration step has no population to join',
+        'campaign': 'not registered: the review-campaign partition (scripts/check_docs_review_campaign_partition.py) covers docs/reviews/ only, and the lead placed the raw under docs/evidence/syzygy-x0j4/; the plan\'s registration step has no population to join. Because the raw quotes the subject\'s paths, scripts/check_governance.py treats it as raw review by its own pattern (PEX_ASSESSMENT_RAW, beside the reconciliation\'s history raws), with a selftest case that a mutation of the pattern fails',
         'oneRound': 'one assessment, no confirmation round (D10); its findings are reported, not repaired: the site is the run\'s output',
     },
     'comparison': {
