@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
-"""Builds the M2-B calibration record (syzygy-x0j4.5.2, tasks 2.4 and 2.5) from the runs and the calibrating session's
-judgements.
+"""Builds the M2-B calibration record (syzygy-x0j4.5.2, tasks 2.4 and 2.5) from the retained runs and the calibrating
+session's judgements. It reads the evidence tree only, so a reader re-derives the record from what is committed.
 
-Inputs:
-  <runs>/<model>/<case>-<tag>/          each coach run's output directory (`syzygy explain --stand-in <case> --live coach`)
-  <pairwise>/<pair>-result.json, <pairwise>/<pair>/run-record.json
-                                        each pairwise run (`calibration-pairwise-main.js`)
-  calibration/judgements.json           the calibrating session's reading of each assessment against expected.json and
-                                        rubric.md, every judgement with the assessment text it rests on
+Inputs, under calibration/:
+  runs/<model>/<case>-<tag>/run-record.json   each coach run's record (`syzygy explain --stand-in <case> --live coach`)
+  runs/<model>/<case>-<tag>/assessment.json   the assessment the run kept, verbatim
+  pairwise/<pair>.json, pairwise/<pair>/run-record.json
+                                              each pairwise result and its run record (`calibration-pairwise-main.js`)
+  judgements.json                             the calibrating session's reading of each assessment against expected.json
+                                              and rubric.md, every judgement with the assessment text it rests on
+The run records and pairwise files were retained from the session's scratch directory by retain_run_records.mjs,
+screened under the declared policy (RETAINED-RECORDS.json).
 
-Writes, under calibration/:
-  runs/<model>/<case>-<tag>/assessment.json   each assessment as the run kept it, verbatim
-  pairwise/<pair>.json                        each pairwise result, verbatim
-  CALIBRATION-RECORD.json                     the record
+Writes calibration/CALIBRATION-RECORD.json.
 
 Every figure in the record is computed here from those files; none is typed in. No figure is summed across kinds, cases or
 dimensions into a score: costs are the only totals, and they are the session tool's own Inferred figures.
 
-Usage: python3 make_calibration_record.py <evidence-dir> <runs-dir> <pairwise-dir>
+Usage: python3 make_calibration_record.py <evidence-dir>
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -79,7 +78,7 @@ def run_facts(directory: Path) -> dict:
         "sha256": assessment["sha256"],
         **({"reasons": assessment["reasons"]} if not assessment["valid"] else {}),
     }
-    kept = directory / "candidates" / "coach-1" / "assessment.json"
+    kept = directory / "assessment.json"
     if assessment["valid"]:
         body = json.loads(kept.read_text())
         facts["assessment"].update({
@@ -96,8 +95,9 @@ def run_facts(directory: Path) -> dict:
 
 
 def main() -> None:
-    evidence, runs, pairwise = (Path(arg) for arg in sys.argv[1:4])
+    evidence = Path(sys.argv[1])
     cal = evidence / "calibration"
+    runs, pairwise = cal / "runs", cal / "pairwise"
     judgements = json.loads((cal / "judgements.json").read_text())
     calibration_set = json.loads((cal / "CALIBRATION-SET.json").read_text())
 
@@ -110,11 +110,7 @@ def main() -> None:
             # The case the run published must be the case of the calibration set (its stand-in author's files, published).
             facts["case"] = case
             facts["tag"] = run_dir.name.split("-", 1)[1]
-            target = cal / "runs" / model_dir.name / run_dir.name
-            target.mkdir(parents=True, exist_ok=True)
-            kept = run_dir / "candidates" / "coach-1" / "assessment.json"
-            if kept.exists():
-                shutil.copyfile(kept, target / "assessment.json")
+            if (run_dir / "assessment.json").exists():
                 facts["assessmentFile"] = f"calibration/runs/{key}/assessment.json"
             facts["judgement"] = judgements["runs"].get(key)
             records[key] = facts
@@ -168,10 +164,9 @@ def main() -> None:
 
     # Pairwise: for each pair and task, the site preferred in each order, by case.
     pairs = {}
-    for result_file in sorted(pairwise.glob("*-result.json")):
-        name = result_file.name.removesuffix("-result.json")
+    for result_file in sorted(pairwise.glob("*.json")):
+        name = result_file.name.removesuffix(".json")
         result = json.loads(result_file.read_text())
-        shutil.copyfile(result_file, _mkdir(cal / "pairwise") / f"{name}.json")
         record = json.loads((pairwise / name / "run-record.json").read_text())
         attempts = {a["attempt"]: a for a in record["attempts"]}
         orders = []
@@ -270,11 +265,6 @@ def main() -> None:
     }
     (cal / "CALIBRATION-RECORD.json").write_text(json.dumps(out, indent=2) + "\n")
     print("wrote", cal / "CALIBRATION-RECORD.json", "runs", len(records), "pairs", len(pairs))
-
-
-def _mkdir(path: Path) -> Path:
-    path.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 if __name__ == "__main__":
