@@ -230,6 +230,11 @@
   ],
   "workingDirectory": {
    "how": "tools/run_real.py listed the attempt's working directory every two seconds while the command ran (names only), since the command removes it when the step ends; this is the M1-F script's listing, not the command's checker",
+   "limits": [
+    "sampling every two seconds cannot show absence: a file created and removed between two listings is not seen",
+    "the trace recorded no write-mode open anywhere in the working directory, not even for the out/ pages the session demonstrably wrote, so the tool creates files by a call these strace options did not record: file creation is invisible to the trace"
+   ],
+   "followUp": "syzygy-x0j4.14: the command records and checks the working-directory listing itself",
    "listings": 316,
    "sourceFilesSeen": 50,
    "admitted": 50,
@@ -242,9 +247,11 @@
     "recipe/repair.md",
     "recipe/settings.json"
    ],
-   "other": [
-    "handover.md"
-   ],
+   "promptFile": "handover.md",
+   "promptFileIs": "the command's hand-over, the one file the tool's prompt tells it to read (session-runner.ts, HANDOVER_FILE)",
+   "outputDirectory": "out/",
+   "outputDirectoryIs": "the command's output directory for the attempt, the only place the session's result is read from",
+   "otherEntries": [],
    "outFiles": [
     "out/body.html",
     "out/conditions.html",
@@ -270,6 +277,10 @@
    "/proc/self/exe": 11,
    "/usr/bin/ps": 10
   },
+  "programsWithArguments": {
+   "record": "execs.json (tools/extract_execs.py over the strace files: every successful execve, program and argument list, no environment)",
+   "reading": "[Observed] nothing in the subject was run: the only programs started were the tool itself (claude --version, then the session), /bin/sh -c \"/usr/bin/ps -o command= -p <pid>\" and that ps (the tool checking its version-lock holders), and the tool's bundled search started as /proc/self/exe with argv[0] rg (its Grep and Glob over the working directory); none is a Python interpreter or a file under source/"
+  },
   "unscreenedCloneOpened": false,
   "instructionOrMemoryFilesOpened": [],
   "opensOutsideWorkingDirectory": "trace-and-workdir-summary.json lists each by path and mode: the tool's own login, settings, bookkeeping and locks under $HOME, TLS certificates and resolver files under /etc, three failed reads under /home/claude, and a probe under its temporary directory; the subject clone is not among them"
@@ -292,7 +303,8 @@
   "output/": "the output directory as the command left it (run-record.json, manifest.json, site/, candidates/) plus stdout.txt and stderr.txt",
   "input/": "the declaration and the run's recipe copy; its author.md is kept as author.md.txt, the same bytes, so the governance path check (CG-1b) does not read the subject's paths in it as this repository's; rename it back to rebuild the recipe",
   "trace-and-workdir-summary.json": "tools/run_real.py's summary: exit, stop, the working directory names seen, and the strace summary by tools from docs/evidence/syzygy-x0j4-4-5/tools/real_mode_proof.py",
-  "site-counts.json": "tools/count_sites.py over the baseline sites and this site's pages"
+  "site-counts.json": "tools/count_sites.py over the baseline sites and this site's pages",
+  "execs.json": "tools/extract_execs.py: every program the attempt started, with its arguments"
  },
  "standInNetwork": {
   "what": "the phase 1 stand-in run, repeated at this commit under strace (connect and execve only), to observe that the fixture candidate path reaches no provider",

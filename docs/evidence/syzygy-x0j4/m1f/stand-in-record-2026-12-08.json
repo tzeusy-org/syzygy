@@ -145,6 +145,11 @@
    "site/pages/index.html": "f3633e3e0432495f60b25d7242339665b0eb3a6fa74a74a630cd2d66b69c65f7",
    "site/shell.css": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf",
    "site/source.html": "d45d7190c41067669a4e2070fa63353eee348729b98e0c1e63fdbeacadfc1c4c"
+  },
+  "sendsContradiction": {
+   "noted": "2026-12-08, after the #1212 review (S2)",
+   "what": "observed.sends (copied from the run record) says the stand-in run sent attempt author-1 to anthropic with outcome \"sent\", but nothing was sent: a stand-in starts no session, and the same run repeated under strace at the phase 2 commit saw 0 connects (real-record-2026-12-08.json standInNetwork). The run record overstates; the entry above is kept as the command wrote it",
+   "followUp": "syzygy-x0j4.15"
   }
  },
  "surprises": [

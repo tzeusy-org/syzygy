@@ -101,16 +101,21 @@ evidence = {
         'one fixture candidate published for one mechanism of the reference subject, every check recorded, no provider reached': {
             'decision': 'holds',
             'evidence': ['stand-in-record-2026-12-08.json (phase 1: published, every check in the run record)', 'real-record-2026-12-08.json standInNetwork (the same run repeated at this commit under strace: 0 connects, only node and git started)'],
+            'contradiction': 'the stand-in run record\'s sends[0] says outcome "sent" to anthropic, though nothing was sent: no session starts for a stand-in, and the strace saw 0 connects. The record overstates; syzygy-x0j4.15 corrects what the command writes',
         },
         'one real author attempt (1.18): working directory holds no file outside the admitted set and the recipe': {
-            'decision': 'holds, by the M1-F script\'s listing rather than the command\'s checker',
-            'observed': {k: obs['workingDirectory'][k] for k in ('listings', 'sourceFilesSeen', 'admitted', 'sourceEqualsAdmitted', 'recipeFiles', 'other', 'outFiles')},
-            'limit': 'the item says "listed by the checker"; the command does not list the working directory into its record, so the listing is tools/run_real.py\'s, taken every two seconds while the step ran; a file created and removed between two listings would not be seen',
+            'decision': 'not met as worded; substitute evidence',
+            'why': 'the item asks for a listing by the checker; the command does not list the working directory into its record, so the only listing is tools/run_real.py\'s, and it cannot establish absence',
+            'limits': obs['workingDirectory']['limits'],
+            'substituteEvidence': {k: obs['workingDirectory'][k] for k in ('listings', 'sourceFilesSeen', 'admitted', 'sourceEqualsAdmitted', 'recipeFiles', 'promptFile', 'promptFileIs', 'outputDirectory', 'outputDirectoryIs', 'outFiles', 'otherEntries')},
+            'followUp': 'syzygy-x0j4.14: the command records and checks the listing itself',
+            'task118': 'task 1.18 stays ticked: its own text (one real author attempt on the reference subject for one mechanism) is met',
         },
         'one real author attempt (1.18): process reached no destination but the declared provider (CC-SEC-2)': {
             'decision': 'holds',
             'observed': obs['network'],
             'programs': obs['programs'],
+            'programsWithArguments': obs['programsWithArguments'],
             'unscreenedCloneOpened': obs['unscreenedCloneOpened'],
         },
     },
@@ -123,7 +128,7 @@ evidence = {
         'head': raw.splitlines()[:4],
         'statementSupport': judged,
         'readerTasks': 'answered from the site for tasks 1, 3, 4 and 5; task 2 ("follow the site\'s journey") could not be done as asked, because the journey page was withheld (raw, Part 1)',
-        'campaign': 'not registered: the review-campaign partition (scripts/check_docs_review_campaign_partition.py) covers docs/reviews/ only, and the lead placed the raw under docs/evidence/syzygy-x0j4/; the plan\'s registration step has no population to join. Because the raw quotes the subject\'s paths, scripts/check_governance.py treats it as raw review by its own pattern (PEX_ASSESSMENT_RAW, beside the reconciliation\'s history raws), with a selftest case that a mutation of the pattern fails',
+        'campaign': 'not registered: the review-campaign partition (scripts/check_docs_review_campaign_partition.py) covers docs/reviews/ only, and the lead placed the raw under docs/evidence/syzygy-x0j4/; the plan\'s registration step has no population to join. Because the raw quotes the subject\'s paths, it joins the raw-review class of scripts/check_governance.py by its own pattern (PEX_ASSESSMENT_RAW, beside the reconciliation\'s history raws), so every consumer of _is_raw_review treats it as raw review, CG-1b among them; a selftest case fails when the pattern is removed',
         'oneRound': 'one assessment, no confirmation round (D10); its findings are reported, not repaired: the site is the run\'s output',
     },
     'comparison': {
@@ -134,6 +139,11 @@ evidence = {
             'every real citation resolves and none falls in a withheld file; most baseline citations fall in files this run\'s policy withholds, which a run of the explain command could not cite',
         ],
         'baselineReportedCounts': 'baseline-record.json reports the baseline\'s own counts; the script\'s recount is the figure compared',
+        'footnote': [
+            'citations: on the baseline sites, <cite> elements naming file:line; on the real site, data-pex-ref attributes. Citations written inside SVG <text> elements are not counted: 22 matches of [A-Za-z0-9_./-]+[.]py:[0-9]+ inside <text> on run-a (24 <text> elements naming any file:line), none on run-b, re-derived 2026-12-08 by a Python re sweep of the retained baseline HTML',
+            'resolve at the pin: the path is tracked at the commit and the cited lines exist there; this is not the command\'s reference check, which also matches a claimed quotation and resolves only against the admitted set',
+            'pages: every HTML file of a baseline site, but only site/pages of the real site (the shell\'s own pages not counted)',
+        ],
         'notComparable': [
             'the mechanism: the baseline explained redirects, this run request preparation (the target decision above)',
             'cost: the baseline record holds no usage (Unknown); this run\'s usage is the tool\'s report',
