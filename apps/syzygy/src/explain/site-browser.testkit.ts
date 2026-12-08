@@ -72,14 +72,27 @@ export function nextNavigation(page: BrowserPage): Promise<void> {
   });
 }
 
-/** The properties a reader sees change when an element takes focus. */
+/** The properties a reader sees change when an element takes focus. A property counts only where it draws something: an outline
+ * whose style is none or whose width is zero draws nothing whatever its colour or offset, and so does a border likewise; Chrome's
+ * own focus rule changes `outline-offset` on an element whose outline is none, which a reader cannot see. */
 export const FOCUS_PROPERTIES = [
   'outline-style', 'outline-width', 'outline-color', 'outline-offset', 'box-shadow', 'background-color', 'color', 'text-decoration-line',
-  'border-top-color', 'border-top-width',
+  'border-top-style', 'border-top-color', 'border-top-width',
 ] as const;
 
-/** An expression evaluating to the computed focus properties of `selector`'s element number `index`, or of the active element. */
+/** An expression evaluating to what `selector`'s element number `index`, or the active element, visibly draws of FOCUS_PROPERTIES:
+ * the outline and border as one entry each, `none` when they draw nothing. */
 export const styleExpression = (target: { readonly selector: string; readonly index: number } | 'active'): string => {
   const element = target === 'active' ? 'document.activeElement' : `document.querySelectorAll(${JSON.stringify(target.selector)})[${target.index}]`;
-  return `(() => { const s = getComputedStyle(${element}); return ${JSON.stringify(FOCUS_PROPERTIES)}.map((p) => s.getPropertyValue(p)); })()`;
+  return `(() => {
+    const s = getComputedStyle(${element});
+    const v = (p) => s.getPropertyValue(p);
+    const drawn = (style, width, rest) => (style === 'none' || style === 'hidden' || parseFloat(width) === 0 ? 'none' : [style, width, ...rest].join(' '));
+    return [
+      'outline ' + drawn(v('outline-style'), v('outline-width'), [v('outline-color'), v('outline-offset')]),
+      'border-top ' + drawn(v('border-top-style'), v('border-top-width'), [v('border-top-color')]),
+      'box-shadow ' + v('box-shadow'), 'background-color ' + v('background-color'), 'color ' + v('color'),
+      'text-decoration-line ' + v('text-decoration-line'),
+    ];
+  })()`;
 };
