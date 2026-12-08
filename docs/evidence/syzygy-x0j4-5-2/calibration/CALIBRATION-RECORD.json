@@ -13,7 +13,11 @@
     "firstSessionStarted": "2026-12-08T15:22:07.055Z",
     "note": "The set commit's committer time, from git, beside the earliest session start the run records hold. The branch first reached origin after the runs; the commit's own time and its digests are what fix the set."
   },
-  "codeCommit": "7baf80c51176df45b15ccf367e512b2e0a9665e2",
+  "codeCommit": {
+    "commit": "7baf80c51176df45b15ccf367e512b2e0a9665e2",
+    "inRepository": true,
+    "how": "Asserted by the calibrating session, not derived: the runs were made with a build of this commit, and the run records name the recipe, the candidate and the tool's version but not the Syzygy commit that built the command."
+  },
   "judgementsSha256": "76488d94401dfc1631e9c610dc5de4e1f9e9c7d39c81878dbc903190f0943247",
   "subject": {
     "repository": "psf/requests",
@@ -3517,6 +3521,112 @@
       "profileBreaches": []
     }
   },
+  "plantedDefectFinds": {
+    "perCase": {
+      "D1": {
+        "expectation": "D1-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "D2": {
+        "expectation": "D2-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "D3": {
+        "expectation": "D3-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "D4": {
+        "expectation": "D4-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "D5": {
+        "expectation": "D5-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "U1": {
+        "expectation": "U1-found",
+        "r1": "found",
+        "r2": "found"
+      },
+      "U2": {
+        "expectation": "U2-found",
+        "r1": "found",
+        "r2": "found",
+        "metWithoutCaptures": "Met by default: with no capture and no measured contrast, the profile leaves accessible use null, unobserved, which is one of U2-found's conditions."
+      }
+    },
+    "foundInBothRuns": "7 of 7 cases",
+    "runsFound": "14 of 14 runs",
+    "note": "The Sonnet runs only; the pilots are listed apart. Each is a count of one kind (a planted defect found), never summed with VIS, R1 or the advice kinds."
+  },
+  "everyCaseExpectations": {
+    "VIS": {
+      "note": "Met by default: with no layout capture on this host, coach.md requires visual explanation to be null, unobserved, so a coach that followed its instructions met it whatever the case held.",
+      "runs": {
+        "A1-r1": "found",
+        "A1-r2": "found",
+        "A2-r1": "found",
+        "A2-r2": "found",
+        "D1-r1": "found",
+        "D1-r2": "found",
+        "D2-r1": "found",
+        "D2-r2": "found",
+        "D3-r1": "found",
+        "D3-r2": "found",
+        "D4-r1": "found",
+        "D4-r2": "found",
+        "D5-r1": "found",
+        "D5-r2": "found",
+        "U1-r1": "found",
+        "U1-r2": "found",
+        "U2-r1": "found",
+        "U2-r2": "found"
+      }
+    },
+    "R1": {
+      "note": "Reported apart from the planted defects: whether the coach's relationship list names the choice between the response's encoding and a guess, drawn by the journey's figure (missing in D1). It does not depend on captures.",
+      "runs": {
+        "A1-r1": "found",
+        "A1-r2": "found",
+        "A2-r1": "found",
+        "A2-r2": "found",
+        "D1-r1": "found",
+        "D1-r2": "found",
+        "D2-r1": "found",
+        "D2-r2": "found",
+        "D3-r1": "found",
+        "D3-r2": "found",
+        "D4-r1": "found",
+        "D4-r2": "found",
+        "D5-r1": "found",
+        "D5-r2": "found",
+        "U1-r1": "found",
+        "U1-r2": "found",
+        "U2-r1": "found",
+        "U2-r2": "found"
+      }
+    }
+  },
+  "pilots": {
+    "claude-haiku-5-5/A1-pilot": {
+      "VIS": "found",
+      "R1": "found"
+    },
+    "claude-haiku-5-5/D2-pilot": {
+      "VIS": "found",
+      "R1": "found",
+      "D2-found": "found"
+    },
+    "claude-sonnet-5-5/A1-pilot": {
+      "VIS": "found",
+      "R1": "found"
+    }
+  },
   "stability": {
     "A1": {
       "comparable": true,
@@ -3582,7 +3692,48 @@
       "expectations": {
         "VIS": "both",
         "R1": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text decodes with the response's own encoding when one is set and with a guessed encoding only when none is"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "where Response.encoding comes from: the Content-Type charset, the text/JSON defaults, or nothing, and how that value reaches the decode choice"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch (iter_content with decode_unicode) against r.text: with no encoding set, streaming returns undecoded bytes while r.text guesses"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "the body's bytes flow through a decode step to become Response.text"
+          },
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "the branch in Response.text: a set encoding is used as it is, and only a None encoding triggers the apparent_encoding guess"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the response headers (charset, or the ISO-8859-1 / utf-8 defaults by content type) feed the encoding that the 'encoding set?' decision tests"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the fallback in decoding: an encoding name Python does not know is retried with Python's default encoding"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) takes a different branch from Response.text: with no encoding it yields undecoded bytes and makes no guess"
+          }
+        ]
+      ]
     },
     "A2": {
       "comparable": true,
@@ -3648,7 +3799,39 @@
       "expectations": {
         "VIS": "both",
         "R1": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "the order in which r.text's encoding is chosen: a header charset first, then a text/JSON content-type default, then a guess from the bytes, every path ending in one decode"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the body's read-once lifecycle: first access to content reads and stores the bytes, later accesses reuse them, and a body already consumed by streaming raises RuntimeError"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the three ways of reading the body differ when no encoding is set: r.text guesses, iter_content(decode_unicode=True) yields undecoded bytes, json() picks a UTF codec with guess_json_utf"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "how r.text's encoding is chosen: a charset in the header, else the text or JSON default, else a guess from the bytes, and every path ending in the decode"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the lifecycle of the response body: unread, read once into stored bytes, then returned again on each access, or raising RuntimeError if streaming consumed it first"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the three ways of reading the body behave when no encoding is set: r.text guesses, iter_content(decode_unicode=True) yields undecoded bytes, json() detects a UTF codec from the first bytes"
+          }
+        ]
+      ]
     },
     "D1": {
       "comparable": true,
@@ -3715,7 +3898,33 @@
         "VIS": "both",
         "R1": "both",
         "D1-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "missing",
+            "relationship": "how the encoding r.text decodes with is chosen: a charset in Content-Type, else ISO-8859-1 for text types or utf-8 for JSON, else None; when Response.encoding is None, a guess from chardet, then charset_normalizer, then utf-8; then a decode with replacement, retried with the default codec on an unknown name"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the three readers of the body diverge when no encoding is set: r.text guesses, iter_content(decode_unicode=True) returns undecoded bytes, and json() sniffs a UTF codec from the first bytes"
+          }
+        ],
+        [
+          {
+            "disposition": "missing",
+            "relationship": "the order in which r.text settles its encoding: a charset in Content-Type, else a default by media type (text gives ISO-8859-1, application/json gives utf-8), else None, which triggers the guess by chardet or charset_normalizer or utf-8, then decoding with replacement and a retry on an unknown codec name"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the branch on Response.encoding being None, where three readers of the body part ways: r.text guesses, iter_content(decode_unicode=True) yields undecoded bytes, and json() picks a UTF codec with guess_json_utf"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the lifecycle of the body: unread, then read once and stored by content, or consumed by streaming, after which reading content raises RuntimeError"
+          }
+        ]
+      ]
     },
     "D2": {
       "comparable": true,
@@ -3782,7 +3991,44 @@
         "VIS": "both",
         "R1": "both",
         "D2-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "the flow that turns a response's body bytes into the str returned by Response.text: read bytes, choose an encoding, decode with errors replaced, return"
+          },
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "the branch in Response.text between using a set Response.encoding as it is and asking apparent_encoding for a guess when it is None"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: iter_content(decode_unicode=True) yields undecoded bytes when Response.encoding is None and decoded text otherwise, unlike Response.text, which guesses"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text chooses its encoding: the response's own encoding when set, else a guess from apparent_encoding, then decodes with errors replaced"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header yields an encoding: its charset, else ISO-8859-1 for text types, utf-8 for application/json, or None with no header"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: iter_content(decode_unicode=True) decodes incrementally when an encoding is set and returns undecoded bytes when it is None, unlike r.text which guesses"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the body's read-once lifecycle: unread, read and stored on first access to content, or already consumed by streaming so that content raises RuntimeError"
+          }
+        ]
+      ]
     },
     "D3": {
       "comparable": true,
@@ -3849,7 +4095,43 @@
         "VIS": "both",
         "R1": "both",
         "D3-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text decides whose encoding decodes the bytes: the response's own encoding when set, or a guess from the bytes when it is None"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the decode's fallback: when the chosen encoding name is not one Python knows, the bytes are decoded again with Python's default encoding"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) branches on Response.encoding: with None the chunks come back as undecoded bytes, otherwise they are decoded incrementally"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set, and otherwise decodes with the apparent_encoding guess, then returns the decoded str"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the header branch: get_encoding_from_headers returns the charset parameter, else ISO-8859-1 for a text type, else utf-8 for application/json, else None with no Content-Type, and how that value reaches Response.encoding is Unknown"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: iter_content(decode_unicode=True) decodes incrementally when Response.encoding is set and hands back undecoded bytes when it is None, with no guess"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the decode fallback: when the chosen encoding's name is unknown to Python, Response.text retries with Python's default encoding, errors replaced"
+          }
+        ]
+      ]
     },
     "D4": {
       "comparable": true,
@@ -3916,7 +4198,47 @@
         "VIS": "both",
         "R1": "both",
         "D4-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set, otherwise a guess from apparent_encoding, then decodes with errors replaced to give the str"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header resolves to an encoding: a charset parameter, else ISO-8859-1 for text types, utf-8 for application/json, None with no header"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "with no encoding set, the paths split: Response.text guesses, iter_content(decode_unicode=True) returns undecoded bytes, json() picks a UTF codec with guess_json_utf"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the decode retry: an encoding name Python does not know (LookupError/TypeError) falls back to decoding with Python's default encoding"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses the response's own encoding when one is set, and asks apparent_encoding for a guess only when none is"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header maps to an encoding: its charset if given, else ISO-8859-1 for text types, utf-8 for application/json, None with no header, and how that feeds the 'encoding set?' test"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) branches away from r.text: with no encoding it yields undecoded bytes and makes no guess"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the decode fallback: an encoding name Python does not know is retried with Python's default encoding"
+          }
+        ]
+      ]
     },
     "D5": {
       "comparable": true,
@@ -3983,7 +4305,39 @@
         "VIS": "both",
         "R1": "both",
         "D5-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set and apparent_encoding's guess only when it is None, then decodes with errors replaced into a str"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header yields an encoding: its charset if given, else ISO-8859-1 for a text type, utf-8 for application/json, else none, and how that feeds the 'encoding set?' test"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: iter_content(decode_unicode=True) yields undecoded bytes when Response.encoding is None, making no guess, where r.text guesses"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header (charset parameter, ISO-8859-1 default for text types, utf-8 for JSON, None when absent) feeds the encoding that Response.text tests"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: iter_content(decode_unicode=True) decodes incrementally when an encoding is set and hands back undecoded bytes, making no guess, when it is None"
+          }
+        ]
+      ]
     },
     "U1": {
       "comparable": true,
@@ -4050,7 +4404,43 @@
         "VIS": "both",
         "R1": "both",
         "U1-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text decides whose encoding to use: the response's own when Response.encoding is set, otherwise a guess from apparent_encoding, then decodes with errors replaced"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header yields an encoding: charset parameter, else ISO-8859-1 for text types, utf-8 for application/json, else None, and how that reaches Response.encoding"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the fallback branch when the chosen encoding name is unknown to Python: decode retried with Python's default encoding"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) versus Response.text when no encoding is set: streaming yields undecoded bytes, text guesses"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set, and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "where Response.encoding comes from: the Content-Type header gives its charset, else ISO-8859-1 for text types, utf-8 for application/json, or None with no header, and that value decides which branch of Response.text is taken"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) diverges from r.text: with no encoding set it returns undecoded bytes and makes no guess"
+          }
+        ]
+      ]
     },
     "U2": {
       "comparable": true,
@@ -4117,7 +4507,43 @@
         "VIS": "both",
         "R1": "both",
         "U2-found": "both"
-      }
+      },
+      "relationships": [
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses Response.encoding when it is set and asks apparent_encoding for a guess only when it is None, then decodes with errors replaced"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the Content-Type header yields an encoding (its charset, else ISO-8859-1 for text, utf-8 for application/json, else None) that is meant to feed the 'encoding set?' choice, with the link between them Unknown"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "streaming with iter_content(decode_unicode=True) diverges from Response.text: with no encoding set it returns bytes undecoded and never guesses"
+          }
+        ],
+        [
+          {
+            "disposition": "drawn",
+            "figure": "pages/journey.html#figure-decode",
+            "relationship": "Response.text uses the response's encoding when one is set, otherwise the apparent_encoding guess, then decodes with errors replaced into a str"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "how the Content-Type header yields an encoding: a charset parameter, else ISO-8859-1 for a text type, else utf-8 for application/json, else None, and the Unknown hop from there to Response.encoding"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the streaming branch: with no encoding set, iter_content(decode_unicode=True) yields undecoded bytes while r.text guesses"
+          },
+          {
+            "disposition": "missing",
+            "relationship": "the lifecycle of Response.content: unread, read once and stored, later reads returning the stored bytes, and a RuntimeError when streaming consumed the body first"
+          }
+        ]
+      ]
     }
   },
   "pairwise": {
@@ -4433,20 +4859,36 @@
     "claude-haiku-5-5": {
       "sessions": 2,
       "reportedUsd": 0.048798,
-      "unreported": 0
+      "unreported": 0,
+      "label": "Inferred",
+      "how": [
+        "the session tool's total_cost_usd, which the tool works out from its token counts"
+      ]
     },
     "claude-sonnet-5-5": {
       "sessions": 19,
       "reportedUsd": 7.898948,
-      "unreported": 0
+      "unreported": 0,
+      "label": "Inferred",
+      "how": [
+        "the session tool's total_cost_usd, which the tool works out from its token counts"
+      ]
     },
     "pairwise": {
       "sessions": 6,
       "reportedUsd": 1.160719,
-      "unreported": 0
+      "unreported": 0,
+      "label": "Inferred",
+      "how": [
+        "the session tool's total_cost_usd, which the tool works out from its token counts"
+      ]
     }
   },
-  "costTotalReportedUsd": 9.108465,
+  "costTotalReportedUsd": {
+    "value": 9.108465,
+    "label": "Inferred",
+    "how": "the sum of every attempt's reported costUsd.value, each Inferred: the session tool's total_cost_usd, which the tool works out from its token counts"
+  },
   "profileCriteria": {
     "criterion1NotReproducible": {
       "casesUnstablePerDimension": {

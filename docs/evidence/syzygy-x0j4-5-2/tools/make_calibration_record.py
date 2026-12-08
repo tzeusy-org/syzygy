@@ -30,6 +30,15 @@ from pathlib import Path
 CASES = ["A1", "A2", "D1", "D2", "D3", "D4", "D5", "U1", "U2"]
 DIMENSIONS = ["orientation", "explanation and useful depth", "information structure", "navigation and evidence access",
               "visual explanation", "accessible use"]
+# The two expectations every case carries, and why each is met as it is (review finding S1).
+EVERY_CASE_NOTES = {
+    "VIS": "Met by default: with no layout capture on this host, coach.md requires visual explanation to be null, unobserved, so a coach that followed its instructions met it whatever the case held.",
+    "R1": "Reported apart from the planted defects: whether the coach's relationship list names the choice between the response's encoding and a guess, drawn by the journey's figure (missing in D1). It does not depend on captures.",
+}
+# A planted defect whose expectation a coach meets by following its instructions when no capture exists.
+MET_WITHOUT_CAPTURES = {
+    "U2": "Met by default: with no capture and no measured contrast, the profile leaves accessible use null, unobserved, which is one of U2-found's conditions.",
+}
 # rubric.md, criterion 2: each planted defect and the dimension whose anchors place it below the adequate case.
 ANCHORED = [("D1", "explanation and useful depth"), ("D2", "explanation and useful depth"), ("D3", "information structure"),
             ("D4", "navigation and evidence access"), ("D5", "navigation and evidence access")]
@@ -100,6 +109,7 @@ def main() -> None:
     runs, pairwise = cal / "runs", cal / "pairwise"
     judgements = json.loads((cal / "judgements.json").read_text())
     calibration_set = json.loads((cal / "CALIBRATION-SET.json").read_text())
+    expected_cases = json.loads((cal / "expected.json").read_text())["cases"]
 
     records: dict[str, dict] = {}
     for model_dir in sorted(p for p in runs.iterdir() if p.is_dir()):
@@ -141,7 +151,33 @@ def main() -> None:
             "dimensions": dims,
             "unstable": unstable,
             "expectations": {eid: ("both" if outs.count("found") == 2 else "one" if outs.count("found") == 1 else "neither") for eid, outs in expectations.items()},
+            # The two runs' required relationships, side by side, as each assessment words them.
+            "relationships": [[{"disposition": r["disposition"], **({"figure": r["figure"]} if "figure" in r else {}), "relationship": r["relationship"]}
+                               for r in json.loads((runs / f"claude-sonnet-5-5/{case}-r{n}" / "assessment.json").read_text())["relationships"]]
+                              for n in (1, 2)],
         }
+
+    # The planted defects' expectations, case by case, apart from the two every case carries (VIS, R1) and from the pilots.
+    def outcome(key: str, eid: str):
+        run = records.get(key)
+        hits = [e["outcome"] for e in ((run or {}).get("judgement") or {}).get("expectations", []) if e["id"] == eid]
+        return hits[0] if hits else None
+
+    planted_cases = [case for case in CASES if expected_cases[case]["expect"]]
+    planted = {case: {"expectation": f"{case}-found", **{f"r{n}": outcome(f"claude-sonnet-5-5/{case}-r{n}", f"{case}-found") for n in (1, 2)}}
+               for case in planted_cases}
+    for case in planted:
+        if case in MET_WITHOUT_CAPTURES:
+            planted[case]["metWithoutCaptures"] = MET_WITHOUT_CAPTURES[case]
+    sonnet_runs = sorted(k for k in records if k.startswith("claude-sonnet-5-5/") and not k.endswith("-pilot"))
+    planted_finds = {
+        "perCase": planted,
+        "foundInBothRuns": f"{sum(1 for v in planted.values() if v['r1'] == 'found' and v['r2'] == 'found')} of {len(planted)} cases",
+        "runsFound": f"{sum(1 for v in planted.values() for n in (1, 2) if v[f'r{n}'] == 'found')} of {2 * len(planted)} runs",
+        "note": "The Sonnet runs only; the pilots are listed apart. Each is a count of one kind (a planted defect found), never summed with VIS, R1 or the advice kinds.",
+    }
+    every_case = {eid: {"note": note, "runs": {k.split("/", 1)[1]: outcome(k, eid) for k in sonnet_runs}} for eid, note in EVERY_CASE_NOTES.items()}
+    pilots = {k: {e["id"]: e["outcome"] for e in (records[k]["judgement"] or {}).get("expectations", [])} for k in sorted(records) if k.endswith("-pilot")}
 
     # Profile v1's criteria 1 and 2 (rubric.md), computed from the Sonnet runs; criterion 3 is a reading of the whys.
     def scores(case: str, dimension: str) -> list:
@@ -193,10 +229,12 @@ def main() -> None:
                        "inconsistentTasks": [t for t, v in tasks.items() if not v["consistent"]]}
 
     costs = {}
+    hows = sorted({a["costUsd"]["how"] for a in [r["coach"] for r in records.values()] + [o for p in pairs.values() for o in p["orders"]]
+                   if isinstance(a["costUsd"], dict) and "how" in a["costUsd"]})
     for key, run in records.items():
         model = key.split("/")[0]
         value = cost({"costUsd": run["coach"]["costUsd"]})
-        costs.setdefault(model, {"sessions": 0, "reportedUsd": 0.0, "unreported": 0})
+        costs.setdefault(model, {"sessions": 0, "reportedUsd": 0.0, "unreported": 0, "label": "Inferred", "how": hows})
         costs[model]["sessions"] += 1
         if value is None:
             costs[model]["unreported"] += 1
@@ -205,7 +243,7 @@ def main() -> None:
     for name, pair in pairs.items():
         for order in pair["orders"]:
             value = cost(order)
-            entry = costs.setdefault("pairwise", {"sessions": 0, "reportedUsd": 0.0, "unreported": 0})
+            entry = costs.setdefault("pairwise", {"sessions": 0, "reportedUsd": 0.0, "unreported": 0, "label": "Inferred", "how": hows})
             entry["sessions"] += 1
             if value is None:
                 entry["unreported"] += 1
@@ -246,11 +284,16 @@ def main() -> None:
             "calibrationSetSha256": sha(cal / "CALIBRATION-SET.json"),
         },
         "preRegistration": pre_registration,
-        "codeCommit": judgements["codeCommit"],
+        "codeCommit": {"commit": judgements["codeCommit"],
+                       "inRepository": subprocess.run(["git", "-C", str(evidence), "cat-file", "-e", f"{judgements['codeCommit']}^{{commit}}"]).returncode == 0,
+                       "how": "Asserted by the calibrating session, not derived: the runs were made with a build of this commit, and the run records name the recipe, the candidate and the tool's version but not the Syzygy commit that built the command."},
         "judgementsSha256": sha(cal / "judgements.json"),
         **judgements["header"],
         "runs": records,
         "kindsPerRun": kinds,
+        "plantedDefectFinds": planted_finds,
+        "everyCaseExpectations": every_case,
+        "pilots": pilots,
         "stability": stability,
         "pairwise": pairs,
         # Sessions whose tool-reported turn count is above the --max-turns the launcher passed (an observation of the
@@ -258,7 +301,8 @@ def main() -> None:
         "turnsAboveMaxTurns": [k for k, run in records.items() if isinstance(run["coach"]["turns"], int) and run["coach"]["turns"] > run["coach"]["maxTurns"]]
                               + [f"pairwise/{name} {o['attempt']}" for name, pair in pairs.items() for o in pair["orders"] if isinstance(o["turns"], int) and o["turns"] > o["maxTurns"]],
         "costs": costs,
-        "costTotalReportedUsd": round(sum(c["reportedUsd"] for c in costs.values()), 6),
+        "costTotalReportedUsd": {"value": round(sum(c["reportedUsd"] for c in costs.values()), 6), "label": "Inferred",
+                                 "how": "the sum of every attempt's reported costUsd.value, each Inferred: " + "; ".join(hows)},
         "profileCriteria": profile_criteria,
         "profileVerdict": judgements["profileVerdict"],
         "caseFaults": judgements["caseFaults"],
