@@ -12,8 +12,9 @@
 // marker alone, where it stood, and a file whose name matches is not kept; each is recorded by location and the whole item's
 // digest, never a digest of a matched part (PEX-REQ-002; the policy's `secretRedaction.appliesTo` screens agent-written text
 // whole). After intake the attempt's whole working directory is removed, even when intake fails, so nothing a session wrote,
-// in `out/` or beside it, stays unscreened in the output directory. The session runner that starts real or stand-in processes
-// through `send` is task 1.17; `send` is the only place that hands a start the working directory's path.
+// in `out/` or beside it, stays unscreened in the output directory; an attempt that ended without a result has its whole
+// directory removed unread (`discard`). The session runner (`session-runner.ts`, tasks 1.17 and 1.18) starts every stand-in or
+// real attempt through `send`, the only place that hands a start the working directory's path.
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -29,8 +30,10 @@ import {
   type ContentClass,
   type Declaration,
   type DeclaredPolicy,
+  type AttemptRecord,
   type GeneratedRedaction,
   type GeneratedScreening,
+  type RecipeFile,
   type RunRecord,
   type Unknown,
   type WorkingEntry,
@@ -66,6 +69,16 @@ export interface PreparedRun {
   workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<void>;
   send(attempt: string, provider: string, start: (directory: string) => Promise<void>): Promise<SendOutcome>;
   intake(attempt: string): Promise<IntakeOutcome>;
+  /** Removes what an attempt that ended without a result wrote under its `out/`, unread: its result is no candidate. */
+  discard(attempt: string): Promise<void>;
+  /** The recipe's files, as read for the identity the record names; absent when the recipe could not be read. */
+  readonly recipe: readonly RecipeFile[] | undefined;
+  /** The run's clock. */
+  now(): string;
+  /** The run record as it stands. */
+  record(): RunRecord;
+  /** Appends one session attempt's entry to the run record. */
+  recordAttempt(entry: AttemptRecord): Promise<void>;
 }
 
 export interface RunState {
@@ -78,6 +91,7 @@ export interface RunState {
   readonly admittedBytes: ReadonlyMap<string, Uint8Array>;
   /** The declared policy, for generated text; a stand-in source screen comes without one, and then every generated text is withheld. */
   readonly policy: DeclaredPolicy | undefined;
+  readonly recipe: readonly RecipeFile[] | undefined;
 }
 
 /** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other. */
@@ -160,6 +174,18 @@ export function openPreparedRun(state: RunState): PreparedRun {
 
   return {
     output: state.out,
+    recipe: state.recipe,
+    now: state.now,
+    record: state.current,
+
+    async recordAttempt(entry) {
+      const record = state.current();
+      await state.write({ ...record, attempts: [...record.attempts, entry] });
+    },
+
+    async discard(attempt) {
+      await rm(directoryOf(attempt), { recursive: true, force: true });
+    },
 
     async workingDirectory(attempt, files = []) {
       const directory = directoryOf(attempt);

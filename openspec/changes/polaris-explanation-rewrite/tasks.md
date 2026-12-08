@@ -154,21 +154,31 @@ an author session second.
   Done by syzygy-x0j4.4.1 for every input; the re-read before a send is
   the session runner's to call (1.17), since a run of this version
   sends nothing.
-- [ ] 1.16 Recipe version 1, first half (`design.md`, "The recipe"): the
+- [x] 1.16 Recipe version 1, first half (`design.md`, "The recipe"): the
   markup conventions in their one named place, the admitted constructs,
   the settings, and the author and repair instructions. Record which
   skill and version the retained baseline session ran under, and start
-  the author instructions from it.
-- [ ] 1.17 The session runner, stand-in mode: builds a working directory
+  the author instructions from it. Done: the conventions and constructs
+  by syzygy-x0j4.4.3; `author.md`, `repair.md`, `reader-tasks.md` and
+  `settings.json` by syzygy-x0j4.4.5, the baseline's skill recorded in
+  `docs/evidence/syzygy-x0j4-4-5/baseline-skill-2026-12-08.json`.
+- [x] 1.17 The session runner, stand-in mode: builds a working directory
   that holds only the admitted set, writes the send record before the
   start, reads the result from `out/` only (`design.md`, "The
-  sessions"; PEX-REQ-003).
+  sessions"; PEX-REQ-003). Done by syzygy-x0j4.4.5
+  (`apps/syzygy/src/explain/session-runner.ts`): the run publishes the
+  result as intake kept it, screened, never the files the session
+  wrote.
 - [ ] 1.18 The session runner, real mode: one child process per attempt
   of the agent tool, confined to the working directory, with no
   execution, web or connector tool; the wall-clock and turn limits; usage
   read from the tool's final result. Confirm each option against the
   installed tool and record what was confirmed. One real author attempt
-  on the reference subject for one mechanism ends milestone 1.
+  on the reference subject for one mechanism ends milestone 1. Runner
+  done by syzygy-x0j4.4.5, the options confirmed against the installed
+  tool and one real author attempt proved on a synthetic public-shaped
+  subject (`docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json`);
+  the attempt on the reference subject is still to run.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

@@ -100,7 +100,9 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
   }
   const kindOf = (element: ElementNode): StatementKind | undefined => {
     const value = attributeOf(element, 'data-pex-kind');
-    return (STATEMENT_KINDS as readonly string[]).includes(value ?? '') && !has(element, 'data-pex-framing') ? value as StatementKind : undefined;
+    // Found in the list rather than cast to it, so the kind is typed by the list itself (M1-E's guard refuses a cast to a key).
+    const kind = STATEMENT_KINDS.find((candidate) => candidate === value);
+    return kind !== undefined && !has(element, 'data-pex-framing') ? kind : undefined;
   };
 
   // Each element's nearest marked element, itself included, computed once.

@@ -1,0 +1,213 @@
+// The session runner's real launcher (task 1.18), run on a checker's stub tool in place of the installed agent tool: one child
+// process per attempt, started in the working directory with only the named environment, ended at the wall-clock limit with
+// its whole process group, and recorded only once it is seen to have exited. Integration tier: each test starts node. The
+// installed agent tool is never started here; its options are confirmed in docs/evidence/syzygy-x0j4-4-5/.
+//
+// Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, type AgentTool } from './session-runner.js';
+
+/** The withheld marker, as the checker knows it. */
+const WITHHELD = '[withheld: this content matched the secret-detection policy]';
+const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
+
+/** The checker's stub tool: what it does is named by its first argument. */
+const STUB = `
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [mode, turns, pidFile] = process.argv.slice(2);
+let stdin = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { stdin += chunk; });
+process.stdin.on('end', () => {
+  mkdirSync('out', { recursive: true });
+  if (mode === 'planted') {
+    writeFileSync('out/index.html', '<p>setup: ' + ${JSON.stringify(PLANTED_ASSIGNMENT)} + '</p>\\n');
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'success') {
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    writeFileSync('out/seen.json', JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort(), stdin, turns }));
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'max-turns') {
+    writeFileSync('out/index.html', '<p>half a page</p>\\n');
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
+  } else if (mode === 'silent') {
+    process.exitCode = 1;
+  } else {
+    writeFileSync('out/partial.html', '<p>partial</p>\\n');
+    if (mode === 'stall-past-term') process.on('SIGTERM', () => undefined);
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], { stdio: 'ignore' });
+    writeFileSync(pidFile, String(child.pid));
+    setInterval(() => undefined, 1000);
+  }
+});
+`;
+
+function stubTool(scratch: string, mode: string, provider = 'fixture-provider'): AgentTool {
+  const stub = join(scratch, 'stub-tool.mjs');
+  writeFileSync(stub, STUB);
+  return {
+    command: process.execPath,
+    provider,
+    options: (maxTurns) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid')],
+    prompt: 'fixture prompt: read handover.md\n',
+    toolState: 'fixture: the stub keeps no state',
+    graceMilliseconds: 300,
+    switches: { PEX_FIXTURE_SWITCH: '1' },
+  };
+}
+
+async function run(mode: string, wallClockSeconds = 30, provider?: string) {
+  const { scratch, subject } = scratchWithSubject();
+  const out = join(scratch, 'out');
+  const tool = stubTool(scratch, mode, provider);
+  const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
+    '--recipe', writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7 }, 900)];
+  const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
+  expect(result.status).toBe(0);
+  return { scratch, out, record: readJson(join(out, 'run-record.json')) };
+}
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function gone(pid: number): Promise<boolean> {
+  const deadline = Date.now() + 5_000;
+  while (alive(pid)) {
+    if (Date.now() > deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return true;
+}
+
+type Attempt = Record<string, unknown> & { readonly launch: Record<string, unknown> };
+
+describe('the real launcher: one process per attempt, in the working directory, with only the named environment', () => {
+  it('starts the tool in the working directory with the prompt on standard input and reads its result', async () => {
+    const { out, record } = await run('success');
+    const attempts = record['attempts'] as Attempt[];
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]!.launch).toEqual({
+      mode: 'real',
+      tool: process.execPath,
+      version: { unknown: `${process.execPath} --version printed no version` },
+      options: [join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'grandchild.pid')],
+      environment: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH=1'],
+      toolState: 'fixture: the stub keeps no state',
+    });
+    expect(attempts[0]).toMatchObject({
+      end: 'completed',
+      exit: { code: 0, signal: null },
+      usage: { 'input-tokens': 12, 'output-tokens': 640, 'cache-creation-input-tokens': 2048, 'cache-read-input-tokens': 4096 },
+      charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
+      resultTaken: true,
+    });
+    const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) as Record<string, unknown>;
+    expect(seen).toEqual({ cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH'], stdin: 'fixture prompt: read handover.md\n', turns: '7' });
+    expect(readdirSync(join(out, 'candidates/author-1')).sort()).toEqual(['index.html', 'seen.json']);
+    const candidates = record['candidates'] as { origin: string; provider: unknown; authored: { path: string; sha256: string }[] }[];
+    expect(candidates.map((candidate) => candidate.origin)).toEqual(['author-session']);
+    // PEX-REQ-033 (syzygy-x0j4.4.4): a session's result names the provider of its attempt's send record, on every page.
+    expect(candidates.map((candidate) => candidate.provider)).toEqual(['fixture-provider']);
+    expect(readFileSync(join(out, 'site/index.html'), 'utf8')).toContain('provider <code>fixture-provider</code>.');
+    expect(candidates[0]!.authored).toEqual([
+      { path: 'index.html', sha256: sha256Hex('<p>stub page</p>\n') },
+      { path: 'seen.json', sha256: sha256Hex(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) },
+    ]);
+  });
+
+  it("publishes the session's result as intake kept it: a page holding a planted value is published as the withheld marker", async () => {
+    const { out, record } = await run('planted');
+    const candidates = record['candidates'] as { origin: string; authored: { path: string; sha256: string }[] }[];
+    expect(candidates.map((candidate) => candidate.origin)).toEqual(['author-session']);
+    expect(candidates[0]!.authored).toEqual([{ path: 'index.html', sha256: sha256Hex(WITHHELD) }]);
+    for (const file of filesUnder(out)) expect(readFileSync(join(out, file), 'utf8'), file).not.toContain(PLANTED_ASSIGNMENT);
+  });
+
+  it('takes from the environment only the names it lists, and the installed tool\'s switch that keeps its traffic to the provider', () => {
+    expect(SESSION_ENVIRONMENT).toEqual(['HOME', 'PATH']);
+    expect(CLAUDE_CODE.switches).toEqual({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
+    expect(CLAUDE_CODE.options(80)).toEqual([
+      '-p', '--restricted', '--tools', 'Read,Grep,Glob,Write', '--safe-mode', '--strict-mcp-config', '--setting-sources', '',
+      '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', '80', '--output-format', 'json',
+      '--no-session-persistence', '--disable-slash-commands',
+    ]);
+  });
+});
+
+describe('the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate', () => {
+  it.each([
+    ['ends on the request to stop', 'stall', 'SIGTERM'],
+    ['ignores the request to stop and is killed', 'stall-past-term', 'SIGKILL'],
+  ])('an attempt that %s is recorded only after it exited, with its process group gone', async (_name, mode, signal) => {
+    const { scratch, out, record } = await run(mode, 1);
+    const attempts = record['attempts'] as Attempt[];
+    expect(attempts.map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], charged: attempt['charged'], resultTaken: attempt['resultTaken'] }))).toEqual([{
+      end: 'wall-clock-limit',
+      exit: { code: null, signal },
+      charged: { measure: 'output-tokens', amount: 900, basis: 'ceiling' },
+      resultTaken: false,
+    }]);
+    expect(attempts[0]!['usage']).toEqual({
+      'input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 1 seconds, before it reported a result' },
+      'output-tokens': { unknown: 'the command ended the process at the wall-clock limit of 1 seconds, before it reported a result' },
+      'cache-creation-input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 1 seconds, before it reported a result' },
+      'cache-read-input-tokens': { unknown: 'the command ended the process at the wall-clock limit of 1 seconds, before it reported a result' },
+    });
+    expect((record['sends'] as unknown[]).length).toBe(1);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(existsSync(join(out, 'work/author-1'))).toBe(false);
+    expect(await gone(Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8')))).toBe(true);
+    expect((record['stop'] as Record<string, unknown>)['detail']).toBe('no candidate was published: the author attempt ended wall-clock-limit, so its result is no candidate');
+  });
+
+  it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {
+    const { out, record } = await run('max-turns');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['turn-limit', false]]);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('ends an attempt whose tool printed nothing as tool-error, every figure Unknown', async () => {
+    const { record } = await run('silent');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['exit'], attempt['turns']])).toEqual([
+      ['tool-error', { code: 1, signal: null }, { unknown: 'the session tool exited without printing a result' }],
+    ]);
+  });
+});
+
+describe('the real launcher: a tool that cannot be started, or reaches a provider not declared', () => {
+  it('records a tool that cannot be started as tool-error, with its exit Unknown', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const missing: AgentTool = { ...stubTool(scratch, 'success'), command: join(scratch, 'no-such-tool') };
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+    expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(missing))))).status).toBe(0);
+    const attempts = readJson(join(out, 'run-record.json'))['attempts'] as Attempt[];
+    const why = `the session tool ${join(scratch, 'no-such-tool')} could not be started (ENOENT)`;
+    expect(attempts.map((attempt) => [attempt['end'], attempt['exit'], attempt['launch']['version']])).toEqual([
+      ['tool-error', { unknown: why }, { unknown: `${join(scratch, 'no-such-tool')} --version could not be started` }],
+    ]);
+  });
+
+  it('starts nothing and stops the run evidence or access blocked when the tool\'s provider is not declared', async () => {
+    const { scratch, out, record } = await run('success', 30, 'undeclared-provider');
+    expect(record['attempts']).toEqual([]);
+    expect(existsSync(join(scratch, 'grandchild.pid'))).toBe(false);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(record['stop']).toEqual({
+      reason: 'evidence or access blocked',
+      detail: 'the session tool reaches only undeclared-provider, and the send to it was refused: the provider undeclared-provider is not declared for the run',
+      instant: '2026-12-08T00:00:02.000Z',
+    });
+  });
+});

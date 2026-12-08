@@ -10,7 +10,7 @@ export type { Declaration, DeclarationReading, DeclaredProvider } from './declar
 export { recipeIdentity } from './recipe-identity.js';
 export type { RecipeFile } from './recipe-identity.js';
 export { RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
-export type { CandidateRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
+export type { CandidateOrigin, CandidateRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
 export { stopWithoutLoop } from './stop.js';
 export type { StopDecision } from './stop.js';
 export { SOURCE_PAGE, renderManifest, renderSourcePage } from './shell-pages.js';
@@ -44,3 +44,10 @@ export { SOURCE_DIRECTORY, decideSend, providersLeft, withdrawnBetween } from '.
 export type { BuiltFile, SendDecision, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
 export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';
+export {
+  ATTEMPT_ENDS, HANDOVER_FILE, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings,
+  readToolResult, recordAttempt, unreportedAttempt,
+} from './session.js';
+export type {
+  AttemptEnd, AttemptLaunch, AttemptRecord, Charge, ProcessExit, RecipeSettings, SessionLimits, StepRole, ToolReport, UsageMeasure,
+} from './session.js';
