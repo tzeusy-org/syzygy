@@ -49,6 +49,18 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     }
   });
 
+  it('stops ready within inspected scope, saying so, only when the scope holds every page of the reading route', async () => {
+    const value = wellFormed();
+    value['scope'] = { pages: ['evidence.html', 'pages/index.html', 'pages/journey.html'], captures: [] };
+    const run = await runAssessed(asText(value));
+    const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
+    expect(run.record['stop']).toEqual({
+      reason: 'ready within inspected scope',
+      detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${identity} meets each condition within the inspected scope (evidence.html, pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`,
+      instant: '2026-12-08T00:00:00.000Z',
+    });
+  });
+
   it('records an assessment that names no scope as invalid, its scope Unknown', async () => {
     const value = wellFormed();
     delete value['scope'];

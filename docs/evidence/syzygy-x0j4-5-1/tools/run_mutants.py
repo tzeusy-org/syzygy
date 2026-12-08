@@ -96,6 +96,8 @@ MUTANTS = [
     ("D2-assessment-not-screened", "PEX-REQ-040", "the assessment read without screening (PEX-REQ-002, AC-7)", COMMAND,
      "      const screened = screenGeneratedFiles(policy, STAND_IN_COACH, [{ path: ASSESSMENT_FILE, bytes }]);",
      "      const screened = { kept: [{ path: ASSESSMENT_FILE, bytes }], redactions: [] as ReturnType<typeof screenGeneratedFiles>['redactions'] };", T040),
+    ("D3-scope-not-held-to-route", "PEX-REQ-041", "a stop of ready claimed beyond the inspected scope: the reading route's pages not required in it", "packages/polaris-explanation/src/stop.ts",
+     "  if (outside.length > 0) unmet.push(", "  if (false) unmet.push(", T041),
 ]
 
 def sha256(data: bytes) -> str:
