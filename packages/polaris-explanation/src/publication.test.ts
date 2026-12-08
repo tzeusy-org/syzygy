@@ -8,6 +8,7 @@ import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
 import { decodeReferences, elementsOf, readMarkup } from './markup.js';
 import { checkSite, publish, SHELL_CSS, type AuthoredFile } from './publication.js';
+import { disclosureRoute, renderDisclosurePage } from './disclosure.js';
 
 /** A disclosure input, as the command passes it; the pages carry it (PEX-REQ-004 is tested through the command). */
 const DISCLOSURE = { unscreenedCloneRead: false, providers: ['p'], statement: 'No session of this run was given the unscreened clone.' } as const;
@@ -44,6 +45,23 @@ describe('the shipped list reads, and a list that does not read admits nothing',
 describe('admission refuses by class', () => {
   it('admits a clean page', () => {
     expect(classes(page('<main><p>A <em>plain</em> page &amp; a link to <a href="b.html#x">b</a>.</p></main>'))).toEqual([]);
+  });
+
+  it('admits an authored navigation that marks its own page as the current one (x0j4.24), and nothing else new on a link', () => {
+    expect(classes(page('<nav aria-label="Site pages"><ul><li><a href="a.html" aria-current="page">A</a></li><li><a href="b.html">B</a></li></ul></nav>'))).toEqual([]);
+    expect(classes(page('<p aria-current="page">x</p>'))).toEqual(['unlisted-construct']);
+  });
+
+  it('asks the author, in the shipped recipe, to mark each navigation list\'s own page as the current one (x0j4.24)', () => {
+    const author = readFileSync(new URL('../recipe/author.md', import.meta.url), 'utf8');
+    expect(author).toContain('mark the entry for that page itself with `aria-current="page"`');
+  });
+
+  it('marks the disclosure route as the current page on the disclosure page alone (x0j4.24)', () => {
+    expect(renderDisclosurePage(DISCLOSURE, { unknown: 'not read' }, 'p0')).toContain(
+      '<nav data-pex-shell="disclosure" data-pex-disclosure="No session of this run was given the unscreened clone."><a href="disclosure.html" aria-current="page">About this run: providers and disclosure</a></nav>');
+    expect(disclosureRoute(DISCLOSURE, '../')).toBe(
+      '<nav data-pex-shell="disclosure" data-pex-disclosure="No session of this run was given the unscreened clone."><a href="../disclosure.html">About this run: providers and disclosure</a></nav>');
   });
 
   it.each([
@@ -433,6 +451,24 @@ describe('publication', () => {
     expect(shellless + published.slice(from)).toBe(figurePage);
   });
 
+  it('links each evidence entry back to where its citing statement begins, never to the top of the page (x0j4.24)', () => {
+    const evidence = result.files['evidence.html']!;
+    const citedBy = [...evidence.matchAll(/<li id="(pex-ref-\d+)">[^\n]*?cited by <a href="([^"]*)">/gu)].map((match) => [match[1], match[2]]);
+    expect(citedBy).toEqual([['pex-ref-1', 'pages/a.html#pex-figure-1'], ['pex-ref-2', 'pages/a.html#pex-cite-1']]);
+    // A figure's reference goes back to the figure's anchor; a statement's to an anchor at the statement's start, which adds no text.
+    expect(result.files['pages/a.html']).toContain('<figure data-pex-figure=""><span data-pex-shell="anchor" id="pex-figure-1"></span>');
+    expect(result.files['pages/a.html']).toContain('<p data-pex-ref="src/b.py#L3"><span data-pex-shell="anchor" id="pex-cite-1"></span>A statement.');
+    // The link check passes the new links: each target exists in the site.
+    expect(result.checks.filter((check) => check.check === 'link' && check.subject.startsWith('evidence.html')).map((check) => [check.subject, check.result, check.detail])).toEqual([
+      ['evidence.html: disclosure.html', 'passed', 'the link reaches disclosure.html'],
+      ['evidence.html: pages/a.html#pex-figure-1', 'passed', 'the link reaches the element pex-figure-1 of pages/a.html'],
+      ['evidence.html: pages/a.html#pex-cite-1', 'passed', 'the link reaches the element pex-cite-1 of pages/a.html'],
+      ['evidence.html: index.html', 'passed', 'the link reaches index.html'],
+    ]);
+    // The evidence page's one way back to the contents.
+    expect(evidence).toContain('<p><a href="index.html">Contents of this explanation</a></p>\n</main>');
+  });
+
   it('refuses the script page with a notice in its place, and names the file it does not publish at all', () => {
     expect(result.refused.map((file) => [file.path, file.classes, file.notice])).toEqual([
       ['bad.html', ['script'], 'pages/bad.html'],
@@ -472,8 +508,8 @@ describe('publication', () => {
     expect(result.route.map((stop) => [stop.kind, stop.href])).toEqual([
       ['opening', 'pages/a.html#pex-opening-1'],
       ['text-equivalent', 'pages/a.html#pex-text-1'],
-      ['evidence', 'evidence.html#pex-ref-1'],
       ['figure', 'pages/a.html#pex-figure-2'],
+      ['evidence', 'evidence.html#pex-ref-1'],
     ]);
     expect(result.checks.filter((check) => check.check === 'keyboard').map((check) => check.result)).toEqual(['passed', 'passed', 'passed', 'passed']);
     expect(result.evidenceReferences).toEqual([
@@ -504,6 +540,27 @@ describe('publication', () => {
   });
 });
 
+describe('the contents route in reading order (x0j4.24)', () => {
+  it('lists the opening, then the journey on its own page, then the evidence routes, never evidence between them', () => {
+    const opening = page('<main><section data-pex-opening=""><p data-pex-ref="src/a.py#L1">One.</p><p data-pex-ref="src/a.py#L2">Two.</p></section></main>');
+    const journey = page('<main><section data-pex-journey=""><p data-pex-ref="src/a.py#L3">Three.</p></section></main>');
+    const site = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
+      { path: 'index.html', bytes: encode(opening) }, { path: 'journey.html', bytes: encode(journey) },
+    ] });
+    expect(site.route.map((stop) => [stop.kind, stop.href])).toEqual([
+      ['opening', 'pages/index.html#pex-opening-1'],
+      ['journey', 'pages/journey.html#pex-journey-1'],
+      ['evidence', 'evidence.html#pex-ref-1'],
+      ['evidence', 'evidence.html#pex-ref-2'],
+      ['evidence', 'evidence.html#pex-ref-3'],
+    ]);
+    expect(site.files['index.html']).toContain([
+      '<li><a href="pages/index.html#pex-opening-1">Opening (index.html)</a></li>',
+      '<li><a href="pages/journey.html#pex-journey-1">Journey (journey.html)</a></li>',
+    ].join('\n'));
+  });
+});
+
 describe('the site-wide checks', () => {
   const shell = (body: string): string => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<link rel="stylesheet" href="shell.css">\n</head>\n<body>\n${body}\n</body>\n</html>\n`;
 
@@ -526,6 +583,14 @@ describe('the site-wide checks', () => {
     const site = checkSite({ 'index.html': shell('<p>x</p>').replace('shell.css', 'gone.css') }, [], undefined);
     expect(site.checks).toEqual([
       { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads gone.css, which the site does not hold' },
+    ]);
+  });
+
+  it('says a stylesheet the screening withheld was withheld, and only that one, where a page loads it (x0j4.16)', () => {
+    const page = shell('<p>x</p>').replace('<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="kept.css">\n<link rel="stylesheet" href="screened.css">\n<link rel="stylesheet" href="gone.css">');
+    const site = checkSite({ 'index.html': page, 'kept.css': 'a { color: #000; }\n' }, [], undefined, new Set(['screened.css']));
+    expect(site.checks).toEqual([
+      { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads screened.css (withheld by secret screening before publication), gone.css, which the site does not hold' },
     ]);
   });
 });

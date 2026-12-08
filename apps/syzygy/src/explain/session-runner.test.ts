@@ -108,6 +108,14 @@ type Attempt = Record<string, unknown> & { readonly launch: Record<string, unkno
 describe('the real launcher: one process per attempt, in the working directory, with only the named environment', () => {
   it('starts the tool in the working directory with the prompt on standard input and reads its result', async () => {
     const { out, record } = await run('success');
+    // A real launch transmits: its send is recorded sent, with no reason (x0j4.15; a stand-in's is not-sent).
+    expect(record['sends']).toEqual([{
+      attempt: 'author-1',
+      provider: 'fixture-provider',
+      classes: ['code-content', 'project-documentation', 'derived-composites'],
+      instant: '2026-12-08T00:00:01.000Z',
+      outcome: 'sent',
+    }]);
     const attempts = record['attempts'] as Attempt[];
     expect(attempts).toHaveLength(1);
     expect(attempts[0]!.launch).toEqual({

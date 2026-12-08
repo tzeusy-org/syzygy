@@ -522,6 +522,8 @@ async function assess(
     if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
       return { unassessed: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
     }
+    // The coach's packet is built from site/: the shell pages go in first, so it holds every page a link points to (x0j4.23).
+    await writeShellPages(path.join(out, 'site'), current());
     return coachStep({ run, launcher, escalationLauncher, out, published, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
   if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
@@ -619,7 +621,7 @@ async function publishAuthored(
   const screened = screenGeneratedFiles(policy, attempt, read);
   if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
   const authored = screened.kept;
-  // The provider the authorship statement names (PEX-REQ-033). A stand-in is a result handed in, with no send record: no session
+  // The provider the authorship statement names (PEX-REQ-033). A stand-in is a result handed in, its send recorded not-sent: no session
   // was sent, so no provider is known to have composed it, and the statement says so rather than naming the provider a session
   // would have been sent to (#1205 review N4). An author session's result names the provider of its attempt's send record.
   const provider = origin === 'stand-in' ? unknownBecause(STAND_IN_PROVIDER) : providerOfAttempt(current().sends, attempt);
@@ -664,6 +666,18 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
     : `the run records sends of attempt ${attempt} to more than one provider (${providers.join(', ')})`);
 }
 
+/** The two shell pages the command writes beside publication's: the source page and the disclosure page, which every page
+ * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
+ * the site as it is published, every page a link points to included (syzygy-x0j4.23). */
+async function writeShellPages(site: string, record: RunRecord): Promise<void> {
+  await mkdir(site, { recursive: true });
+  await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(record));
+  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
+  const candidate = record.candidates[0];
+  const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
+  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship));
+}
+
 /** The stop: the site's source page and the manifest written, their digests and the stop recorded, the record's digest printed. */
 async function finish(
   out: string,
@@ -680,12 +694,7 @@ async function finish(
   const stop = assessed ? stopAfterAssessment(current(), (published as { readonly candidate: string }).candidate) : stopWithoutLoop(blocked, published);
   const closed = closeUnreached(current(), stop.reason);
   const site = path.join(out, 'site');
-  await mkdir(site, { recursive: true });
-  await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(closed));
-  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
-  const candidate = closed.candidates[0];
-  const authorship = candidate === undefined ? undefined : authorshipStatement(closed.recipe.identity, candidate.provider);
-  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(closed.disclosure, closed.declaration, closed.screeningPolicy.identity, authorship));
+  await writeShellPages(site, closed);
   const pages: Record<string, string> = {};
   const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
   for (const name of names) {

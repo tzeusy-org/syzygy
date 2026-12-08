@@ -7,7 +7,7 @@
 // Observable: each attempt's working directory as the checker's launcher saw it at its start (file names, digests, the text of
 // the files it keeps), the capturer's requests, and the run record's sends, attempts, redactions, assessments and stop.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, wellFormed } from './assessment-fixtures.testkit.js';
 import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
@@ -87,8 +87,8 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect(Object.keys(start.files).sort()).toEqual([
       'captures.json', 'captures/1.json', 'captures/2.json', 'checks.json', 'handover.md', 'profile.md',
       'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'relationships.json',
-      'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html', 'site/shell.css',
-      'source/README.md', 'source/src/main.py',
+      'site/disclosure.html', 'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html',
+      'site/shell.css', 'site/source.html', 'source/README.md', 'source/src/main.py',
     ]);
     expect(start.texts['handover.md']).toBe(handover(PROFILE_LINE, CAPTURE_LINES));
     // The recipe files as the recipe holds them, and the profile as the checker wrote it: the same bytes, by digest.
@@ -97,7 +97,8 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect(start.files['recipe/conventions.md']).toBe(sha256Hex('fixture conventions\n'));
     expect(start.texts['profile.md']).toBe(FIXTURE_PROFILE);
     // The rendered pages as published: each file of the coach's site/ is the site's own file, byte for byte.
-    for (const name of ['evidence.html', 'index.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html', 'shell.css']) {
+    // The shell pages the command writes (the disclosure and source pages) are in it too, as published (x0j4.23).
+    for (const name of ['disclosure.html', 'evidence.html', 'index.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html', 'shell.css', 'source.html']) {
       expect(start.files[`site/${name}`]).toBe(sha256Hex(readFileSync(join(run.site, name))));
     }
     // No assessment is recorded before this one, so the run lists no required relationship: Unknown, never an empty list.
@@ -111,11 +112,43 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect(Object.keys(checks)).toEqual(['candidate', 'results', 'trustFailures']);
   });
 
+  it('holds every page a link of the site points to, so a link the capability passed resolves inside the packet (x0j4.23)', async () => {
+    const SITE_PAGES = ['disclosure.html', 'evidence.html', 'index.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html', 'source.html'];
+    const run = await runCoached({ coach: asText(wellFormed()), keep: SITE_PAGES.map((name) => `site/${name}`) });
+    expect(run.result.status).toBe(0);
+    const start = coachStart(run)!;
+    // The checker's own read of every local link and stylesheet of each page the coach was handed, resolved against the page.
+    const targets = new Set<string>();
+    const unresolved: string[] = [];
+    for (const name of SITE_PAGES) {
+      const html = start.texts[`site/${name}`]!;
+      for (const match of html.matchAll(/<(?:a|link)\b[^>]*?\bhref="([^"]*)"/gu)) {
+        const href = match[1]!;
+        if (/^[a-z][a-z0-9+.-]*:/iu.test(href)) continue;
+        const [file, fragment] = href.split('#') as [string, string | undefined];
+        const target = file === '' ? name : posix.normalize(posix.join(posix.dirname(name), file));
+        targets.add(target);
+        const held = start.texts[`site/${target}`] ?? (start.files[`site/${target}`] === undefined ? undefined : '');
+        if (held === undefined || (fragment !== undefined && fragment !== '' && !held.includes(`id="${fragment}"`))) unresolved.push(`${name} -> ${href}`);
+      }
+    }
+    expect([...targets].sort()).toEqual([
+      'disclosure.html', 'evidence.html', 'index.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html', 'shell.css', 'source.html',
+    ]);
+    expect(unresolved).toEqual([]);
+    // And the capability's own link check passed each link it checked, so the coach and the checks agree on the same site.
+    const links = (run.record['checks'] as { check: string; result: string }[]).filter((check) => check.check === 'link');
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((check) => check.result !== 'passed')).toEqual([]);
+  });
+
   it('records one send before the coach attempt starts, with the classes of all it holds, and the attempt as it ended', async () => {
     const run = await runCoached({ coach: asText(wellFormed()) });
     expect((run.record['sends'] as unknown[]).slice(1)).toEqual([{
       attempt: 'coach-1', provider: 'fixture-provider', classes: ['code-content', 'project-documentation', 'derived-composites'],
-      instant: '2026-12-08T00:00:04.000Z', outcome: 'sent',
+      instant: '2026-12-08T00:00:04.000Z', outcome: 'not-sent',
+      // A stand-in coach transmits nothing, and its send record says so (x0j4.15).
+      reason: 'stand-in mode: a recorded result stood in for the session, so nothing was transmitted',
     }]);
     const attempts = run.record['attempts'] as { attempt: string; role: string; started: string; end: string; charged: unknown; resultTaken: boolean }[];
     expect(attempts.map(({ attempt, role, started, end, charged, resultTaken }) => ({ attempt, role, started, end, charged, resultTaken }))).toEqual([

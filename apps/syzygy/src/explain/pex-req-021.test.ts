@@ -157,7 +157,8 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     expect(recorded.length).toBe(crawled.length);
     expect(recorded.filter((check) => check['result'] === 'passed').length).toBe(crawled.filter((link) => link.verdict === 'resolves').length);
     expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(1);
-    // Ten, and each of the four pages publication writes links to the disclosure page (PEX-REQ-004).
-    expect(crawled.length).toBe(14);
+    // Ten, each of the four pages publication writes links to the disclosure page (PEX-REQ-004), and the evidence page links
+    // back to the contents (x0j4.24).
+    expect(crawled.length).toBe(15);
   });
 });

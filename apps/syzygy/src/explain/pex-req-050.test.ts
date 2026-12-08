@@ -103,8 +103,8 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
     const start = run.seen.find((seen) => seen.attempt === 'escalation-1')!;
     expect(start.role).toBe('escalation');
     expect(Object.keys(start.files).sort()).toEqual([
-      'handover.md', 'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html', 'site/shell.css',
-      'source/README.md', 'source/src/main.py',
+      'handover.md', 'site/disclosure.html', 'site/evidence.html', 'site/index.html', 'site/pages/index.html', 'site/pages/journey.html', 'site/pages/notes.html',
+      'site/shell.css', 'site/source.html', 'source/README.md', 'source/src/main.py',
     ]);
     expect(start.texts['handover.md']).toBe([
       '# Hand-over: escalation attempt escalation-1',
@@ -134,9 +134,10 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
       candidate, attempt: 'escalation-1', question: QUESTION, answer: { file: 'candidates/escalation-1/answer.md', sha256: sha256Hex(ANSWER) },
     }]);
     expect(readFileSync(join(run.out, 'candidates/escalation-1/answer.md'), 'utf8')).toBe(ANSWER);
-    // One send each, written before its attempt; the escalation is charged like any step, at its ceiling when unreported.
+    // One send each, written before its attempt, each not-sent since a stand-in transmits nothing (x0j4.15); the escalation is
+    // charged like any step, at its ceiling when unreported.
     expect((run.record['sends'] as { attempt: string; outcome: string }[]).map(({ attempt, outcome }) => [attempt, outcome]))
-      .toEqual([['author-1', 'sent'], ['coach-1', 'sent'], ['escalation-1', 'sent']]);
+      .toEqual([['author-1', 'not-sent'], ['coach-1', 'not-sent'], ['escalation-1', 'not-sent']]);
     expect((run.record['attempts'] as { attempt: string; role: string; end: string; charged: unknown }[]).map(({ attempt, role, end, charged }) => ({ attempt, role, end, charged }))).toEqual([
       { attempt: 'author-1', role: 'author', end: 'completed', charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' } },
       { attempt: 'coach-1', role: 'coach', end: 'completed', charged: { measure: 'output-tokens', amount: 100, basis: 'ceiling' } },

@@ -61,7 +61,7 @@ import { KIND_WORDS, readStatements, type StatementFinding } from './statements.
 import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { WITHHELD_MARKER } from './screening.js';
-import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown, type WithholdingClass } from './vocabulary.js';
+import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown, type UnreadReason, type WithholdingClass } from './vocabulary.js';
 import { at as charAt, entry, own, put } from './keyed.js';
 
 export interface AuthoredFile {
@@ -91,6 +91,8 @@ export interface WithheldItem {
   readonly sha256: string;
   /** The ids of the detectors that matched; empty when the item could not be screened. */
   readonly detectors: readonly string[];
+  /** Why the item was withheld without being read, when it was not read: then its digest is ''. */
+  readonly unread?: UnreadReason;
 }
 
 /** An authored file publication found withheld by screening, and where its notice stands (null for a file that is not a page). */
@@ -134,6 +136,14 @@ export interface RouteStop {
   readonly kind: 'opening' | 'journey' | 'text-equivalent' | 'figure' | 'evidence';
   readonly href: string;
   readonly label: string;
+}
+
+/** Where a stop stands in the route's reading order: the opening, the journey, the figures, the evidence. */
+function routePart(stop: RouteStop): number {
+  if (stop.kind === 'opening') return 0;
+  if (stop.kind === 'journey') return 1;
+  if (stop.kind === 'evidence') return 3;
+  return 2;
 }
 
 export interface Publication {
@@ -372,6 +382,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const entries: ResolvedEntry[] = [];
   const trustFailures: TrustFailure[] = [];
   let markCount = 0;
+  let citeCount = 0;
   /** A failed check's mark, with an anchor so the run record can name where it stands. */
   const failedMark = (check: CheckName, detail: string, element: 'span' | 'p' = 'span'): { mark: string; subject: string } => {
     markCount += 1;
@@ -382,7 +393,10 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     };
   };
   const anchor = (id: string): string => `<span ${SHELL_ATTRIBUTE}="anchor" id="${id}"></span>`;
-  const evidenceMark = (element: ElementNode, figure: ElementNode | undefined): { mark: string; stop: RouteStop } => {
+  /** An evidence reference's route mark, its entry and its checks. `citedAt` is the fragment where the citing statement begins
+   * in this page, which the entry's "cited by" link targets: the figure's anchor for a figure's reference, else an anchor the
+   * caller inserts at the statement's start. */
+  const evidenceMark = (element: ElementNode, figure: ElementNode | undefined, citedAt: string): { mark: string; stop: RouteStop } => {
     const reference = attributeOf(element, 'data-pex-ref')!;
     const id = `pex-ref-${context.nextReference()}`;
     const quotation = attributeOf(element, 'data-pex-quote') === undefined ? null : textOf(element);
@@ -392,7 +406,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       ? { id, page: site, reference, result: 'resolves' }
       : { id, page: site, reference, result: 'fails', reason: outcome.reason };
     references.push(recorded);
-    entries.push({ reference: recorded, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
+    entries.push({ reference: recorded, citedAt, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
     let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`;
@@ -490,7 +504,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     }
     // A reference on the drawing's parts or on the figure itself: its route sits in the figure, after the drawing.
     const figureReferences = [element, ...descendants].filter((inner) => hasAttribute(inner, 'data-pex-ref') && (inner === element || inner.namespace === 'svg'));
-    const marks = figureReferences.map((inner) => evidenceMark(inner, element));
+    const marks = figureReferences.map((inner) => evidenceMark(inner, element, figureId));
     if (marks.length > 0) atEnd.unshift(`<p ${SHELL_ATTRIBUTE}="evidence-routes">${marks.map((mark) => mark.mark).join('')}</p>`);
     route.push(...marks.map((mark) => mark.stop));
     insertions.push({ at: element.close.start, text: atEnd.join('') });
@@ -501,7 +515,11 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     let place: ElementNode = element;
     // A reference inside a drawing outside a figure: its route goes after the drawing.
     if (element.namespace === 'svg') while (place.name !== 'svg' || parentOf.get(place)?.namespace === 'svg') place = parentOf.get(place)!;
-    const mark = evidenceMark(element, undefined);
+    // The way back from the evidence page: an anchor where the citing statement begins, before a drawing it is in (x0j4.24).
+    citeCount += 1;
+    const citedAt = `pex-cite-${citeCount}`;
+    insertions.push({ at: place.namespace === 'svg' ? place.open.start : phrasingStart(element).open.end, text: anchor(citedAt) });
+    const mark = evidenceMark(element, undefined, citedAt);
     insertions.push({ at: place.namespace === 'svg' ? place.close!.end : inlinePlace(place, parentOf), text: mark.mark });
     // The route holds the evidence routes of its own stops: a figure's, an opening's and a journey's.
     let onRoute = inFigure.has(element);
@@ -552,8 +570,19 @@ function refusalNotice(name: string, classes: readonly RefusalClass[], disclosur
   ].join('\n'), disclosure, authorship);
 }
 
+/** Why an item withheld unread was not read, in words (x0j4.16). */
+function unreadBecause(reason: UnreadReason): string {
+  if (reason === 'not-a-regular-file') return 'it is not a regular file (a link, or another kind of entry)';
+  if (reason === 'past-the-file-limit') return "it lies past the result's limit on its count of files";
+  return "it would take the result past its limit on bytes";
+}
+
+/** A withheld item's digest in words: Unknown for an item not read, which has none recorded. */
+const digestOf = (item: WithheldItem): string => (item.unread === undefined ? `its digest ${item.sha256}` : 'its digest is Unknown, since no byte of it was read');
+
 /** What a withheld item's notice and trust failure say: why it was withheld, by class and detector ids, never the matched text. */
 function withheldBecause(item: WithheldItem): string {
+  if (item.unread !== undefined) return `${unreadBecause(item.unread)}, so it was neither read nor screened, and was withheld as unclassifiable`;
   if (item.class === 'unclassifiable-excluded') return 'it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable';
   return item.detectors.length === 0
     ? 'it matched the secret-detection policy (no detector is recorded for it)'
@@ -625,13 +654,15 @@ const SOURCE_PAGE_PATH = 'source.html';
 
 interface ResolvedEntry {
   readonly reference: EvidenceReference;
+  /** The fragment, in the citing page, of where the citing statement begins: the way back from the entry (syzygy-x0j4.24). */
+  readonly citedAt: string;
   /** The cited lines when the reference resolves, or why it fails. */
   readonly outcome: { readonly cited: string } | { readonly failure: string };
 }
 
 function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
-  const entry = ({ reference: ref, outcome }: ResolvedEntry): string => {
-    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
+  const entry = ({ reference: ref, citedAt, outcome }: ResolvedEntry): string => {
+    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
     const result = 'cited' in outcome
       ? `<p>The cited text exists at the pinned commit:</p>\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`
       : `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
@@ -645,6 +676,8 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
     '<h1>Evidence routes</h1>',
     `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
+    // The way back to the contents, in one step (syzygy-x0j4.24).
+    `<p><a href="${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
 }
@@ -754,7 +787,7 @@ export function publish(input: PublicationInput): Publication {
     if (item.item === 'body') {
       withheldBodies.set(item.file, item);
     } else {
-      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; its digest ${item.sha256}` });
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; ${digestOf(item)}` });
     }
   }
   const isMarker = (bytes: Uint8Array): boolean => decodeUtf8(bytes) === WITHHELD_MARKER;
@@ -771,7 +804,7 @@ export function publish(input: PublicationInput): Publication {
       withheld.push({ path: file.path, notice });
       matched.add(file.path);
       // A file with no notice is published nowhere, so its subject is the authored path, not a site path (#1213 review N1).
-      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; its digest ${screened.sha256}` });
+      trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: notice ?? file.path, detail: `the file was withheld by screening before publication: ${withheldBecause(screened)}; ${digestOf(screened)}` });
       if (notice !== null) {
         put(files, notice, withheldNotice(file.path, screened, input.disclosure, authorship));
         notices.set(notice, `${notice} stands as a notice in place of the page, which secret screening withheld`);
@@ -805,7 +838,7 @@ export function publish(input: PublicationInput): Publication {
     const where = kept.has(path)
       ? 'the run recorded it withheld by screening, but the file publication received is not the marker, so publication judged it as authored'
       : 'it was withheld by screening and is not among the files publication received';
-    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; its digest ${item.sha256}` });
+    trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; ${digestOf(item)}` });
   }
 
   const published: string[] = [];
@@ -834,6 +867,10 @@ export function publish(input: PublicationInput): Publication {
     entries.push(...outcome.entries);
     trustFailures.push(...outcome.trustFailures);
   }
+  // The route in reading order (syzygy-x0j4.24): every opening, then every journey, then the figures with their text
+  // equivalents, then the evidence routes, each part in page order, so no evidence entry stands between the opening and the
+  // journey. The sort is stable.
+  route.sort((left, right) => routePart(left) - routePart(right));
   for (const check of checks) {
     if (check.check === 'text-equivalent' && check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
   }
@@ -851,7 +888,8 @@ export function publish(input: PublicationInput): Publication {
     if (path.endsWith('.html')) put(files, path, besideFirstMark(own(files, path)!));
   }
 
-  const site = checkSite(files, route, list);
+  // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
+  const site = checkSite(files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
   checks.push(...site.checks);
   trustFailures.push(...site.trustFailures);
 
@@ -870,11 +908,13 @@ export function publish(input: PublicationInput): Publication {
 
 /** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);
  * every local resource a page loads is a file of the site (offline); every stop of the route exists where the contents' link
- * points (keyboard). Each failure of the last two is a trust failure of the candidate. */
+ * points (keyboard). Each failure of the last two is a trust failure of the candidate. `withheld` holds the site paths of the
+ * stylesheets the run's secret screening withheld: a page that loads one is told that is why the site lacks it (x0j4.16). */
 export function checkSite(
   files: Readonly<Record<string, string>>,
   route: readonly RouteStop[],
   list: ConstructList | undefined,
+  withheld: ReadonlySet<string> = new Set(),
 ): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
@@ -895,7 +935,7 @@ export function checkSite(
     const missing = linkedStylesheets(path, document).filter((sheet) => own(files, sheet) === undefined);
     const result: CheckResult = missing.length === 0
       ? { check: 'offline', subject: path, result: 'passed', detail: 'every resource the page loads is a file of the site' }
-      : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.join(', ')}, which the site does not hold` };
+      : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.map((sheet) => (withheld.has(sheet) ? `${sheet} (withheld by secret screening before publication)` : sheet)).join(', ')}, which the site does not hold` };
     checks.push(result);
     if (result.result === 'failed') trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:offline', subject: path, detail: result.detail });
   }
