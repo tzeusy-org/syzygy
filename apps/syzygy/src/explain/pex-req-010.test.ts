@@ -222,11 +222,12 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
 });
 
 // The 2026-12-08 audit (syzygy-x0j4.18): what publication used to publish, or refuse with no trust failure.
-const AUDIT_MARKERS = { title: 'PEX_FIXTURE_BODY_TITLE_7d1', charset: 'PEX_FIXTURE_NO_CHARSET_7d2', table: 'PEX_FIXTURE_EMPTY_TABLE_7d3' };
+const AUDIT_MARKERS = { title: 'PEX_FIXTURE_BODY_TITLE_7d1', charset: 'PEX_FIXTURE_NO_CHARSET_7d2', table: 'PEX_FIXTURE_EMPTY_TABLE_7d3', nested: 'PEX_FIXTURE_NESTED_FIGURE_7d4' };
 const AUDIT = {
   'body-title.html': page('Body title', `<main><p data-pex-framing="">Shown.</p><title>${AUDIT_MARKERS.title}</title></main>`),
   'no-charset.html': `<!DOCTYPE html>\n<html lang="en">\n<head>\n<title>No charset</title>\n</head>\n<body>\n<main><p data-pex-framing="">${AUDIT_MARKERS.charset} caf\u00e9</p></main>\n</body>\n</html>\n`,
   'empty-table.html': page('Empty table', `<main><p data-pex-framing="">${AUDIT_MARKERS.table}</p><table data-pex-opening=""></table></main>`),
+  'nested-figure.html': page('Nested figure', `<main><figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>${AUDIT_MARKERS.nested}</text></svg><figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Inner</text></svg><p data-pex-text-equivalent="">Inner.</p></figure></figure></main>`),
   'table-opening.html': page('Table opening', '<main><table data-pex-opening=""><tr data-pex-framing=""><td>The opening, in a table.</td></tr></table></main>'),
   'Upper.HTML': page('Upper', '<main><p data-pex-framing="">A page named in capitals.</p></main>'),
   'short.htm': page('Short', '<main><p data-pex-framing="">A page named .htm.</p></main>'),
@@ -239,23 +240,24 @@ describe('PEX-REQ-010: the audit\'s cases are refused, each a refused page (syzy
     run = await runWithCandidate(AUDIT);
   });
 
-  it('refuses a title in the body, a page with no declared encoding, and a page the shell\'s marks would break, each in its place', () => {
+  it('refuses a title in the body, a page with no declared encoding, a marked figure inside another, and a page the shell\'s marks would break, each in its place', () => {
     expect((candidateOf(run)['refused'] as Record<string, unknown>[]).map((file) => [file['path'], file['found'], file['notice']])).toEqual([
       ['Upper.HTML', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
       ['body-title.html', ['unlisted-construct: a <title> in <body>, which a browser never shows'], 'pages/body-title.html'],
       ['empty-table.html', ['unparseable: with the shell\'s marks placed: <table> holds text or an element a browser would move out of it'], 'pages/empty-table.html'],
+      ['nested-figure.html', ['unlisted-construct: a figure marked data-pex-figure inside another, where each would lend the other its text equivalent and labels'], 'pages/nested-figure.html'],
       ['no-charset.html', ['unparseable: the page does not declare its encoding: no <meta charset="utf-8"> in <head>'], 'pages/no-charset.html'],
       ['short.htm', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
       ['sub/deep.html', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
     ]);
-    for (const name of ['body-title.html', 'empty-table.html', 'no-charset.html']) expect(readText(join(run.site, 'pages', name)), name).toContain('<h1>This page was refused at publication</h1>');
+    for (const name of ['body-title.html', 'empty-table.html', 'nested-figure.html', 'no-charset.html']) expect(readText(join(run.site, 'pages', name)), name).toContain('<h1>This page was refused at publication</h1>');
     const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
     for (const marker of Object.values(AUDIT_MARKERS)) expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file), marker).toEqual([]);
   });
 
   it('records every refused page as a trust failure, a page refused for its name at its authored path', () => {
     expect((candidateOf(run)['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject'])).toEqual([
-      'Upper.HTML', 'short.htm', 'sub/deep.html', 'pages/body-title.html', 'pages/empty-table.html', 'pages/no-charset.html',
+      'Upper.HTML', 'short.htm', 'sub/deep.html', 'pages/body-title.html', 'pages/empty-table.html', 'pages/nested-figure.html', 'pages/no-charset.html',
     ]);
   });
 

@@ -638,6 +638,35 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ]);
   });
 
+  it('refuses a page holding a marked figure inside another, so the outer never borrows the inner\'s equivalent or labels (#1224 review S1)', () => {
+    const inner = '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg><p data-pex-text-equivalent="">Alpha.</p></figure>';
+    const nested = `<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Beta</text></svg>${inner}</figure>`;
+    expect(judgePage(encode(page(nested)), list).findings).toEqual([
+      { class: 'unlisted-construct', detail: 'a figure marked data-pex-figure inside another, where each would lend the other its text equivalent and labels' },
+    ]);
+    const published = one(nested);
+    expect(published.refused.map((file) => [file.path, file.classes])).toEqual([['a.html', ['unlisted-construct']]]);
+    expect(textEquivalent(published)).toEqual([]);
+    expect(published.route).toEqual([]);
+    // Deeper still, and with an unmarked figure between: each marked figure holding a marked one is named.
+    const deep = `<figure data-pex-figure=""><figure data-pex-framing="">${nested}</figure></figure>`;
+    expect(judgePage(encode(page(deep)), list).findings.map((finding) => finding.class)).toEqual(['unlisted-construct', 'unlisted-construct']);
+    // Siblings, and a marked figure inside an unmarked one, stay admitted.
+    expect(classes(page(`${inner}${inner}`))).toEqual([]);
+    expect(classes(page(`<figure data-pex-framing="">${inner}</figure>`))).toEqual([]);
+  });
+
+  it('reads an SVG nested in a figure\'s drawing as part of that one drawing, with its labels (#1224 review N5)', () => {
+    const drawing = '<svg xmlns="http://www.w3.org/2000/svg"><text>Outer</text><svg viewBox="0 0 10 10"><text>Inner</text></svg></svg>';
+    expect(judgePage(encode(page(drawing)), list).findings).toEqual([]);
+    expect(textEquivalent(one(`<figure data-pex-figure="">${drawing}<p data-pex-text-equivalent="">Outer holds Inner.</p></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'passed', 'the text equivalent names all 2 labels of the drawing'],
+    ]);
+    expect(textEquivalent(one(`<figure data-pex-figure="">${drawing}<p data-pex-text-equivalent="">Outer only.</p></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'failed', 'the text equivalent does not name "Inner"'],
+    ]);
+  });
+
   it('refuses an HTML title in the body, which a browser never shows, and admits one in the head (x0j4.18 item 1)', () => {
     expect(judgePage(encode(page('<p>x</p><title>The cache is never cleared.</title>')), list).findings).toEqual([
       { class: 'unlisted-construct', detail: 'a <title> in <body>, which a browser never shows' },

@@ -160,5 +160,6 @@ describe('the shipped recipe gives the coach what no check decides (syzygy-x0j4.
     expect(coach).toContain('The text-equivalent check reads labels only. For each figure you inspect, read its text equivalent against its drawing: if the equivalent does not state the figure\'s order, its conditions and its outcomes, report a trust failure of class `text-equivalent` whose `subject` is the figure');
     const conventions = readFileSync(new URL('../recipe/conventions.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
     expect(conventions).toContain('Every drawing stands in a figure marked `data-pex-figure`. A drawing anywhere else has no text equivalent: its check fails, marked beside it.');
+    expect(conventions).toContain('A figure holds no other figure marked `data-pex-figure`. A page that nests one is refused, since the outer figure would be read with the inner one\'s text equivalent and labels.');
   });
 });

@@ -65,6 +65,9 @@ A figure is one block:
 - Every drawing stands in a figure marked `data-pex-figure`. A drawing
   anywhere else has no text equivalent: its check fails, marked beside
   it.
+- A figure holds no other figure marked `data-pex-figure`. A page that
+  nests one is refused, since the outer figure would be read with the
+  inner one's text equivalent and labels.
 
 ## Evidence references
 

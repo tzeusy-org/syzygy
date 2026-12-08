@@ -10,7 +10,8 @@ description list's anchor lands inside it in a browser; an aria-current other th
 reading order once the site is assembled in rounds. From x0j4.17 item 3: the shipped coach instructions ask for the order
 judgment and the conventions put every drawing in a marked figure. Mutants marked with the conformance tests run them through
 the command; the browser mutants need SYZYGY_POC_BROWSER, and with no browser their row reports no test and counts as
-survived.
+survived. From #1224's review: a marked figure inside another is refused (S1), and an SVG nested in a figure's drawing is part of
+that drawing (N5).
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file that owns
 the predicate, records the outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as
@@ -105,6 +106,19 @@ MUTANTS = [
      "   The text-equivalent check reads labels only.", "   The check reads labels.", TCOACH),
     ("Q2-authors-not-told", "PEX-REQ-012", "the shipped conventions not saying a drawing goes in a marked figure", CONVENTIONS,
      "- Every drawing stands in a figure marked `data-pex-figure`.", "- A drawing may stand anywhere.", TCOACH),
+    # #1224 review S1 and N5: a marked figure inside another is refused; an SVG nested in a drawing is part of that drawing
+    ("X3-nested-svg-a-second-drawing", "PEX-REQ-012", "an SVG nested in a figure's drawing counted as a drawing of its own", PUBLICATION,
+     "inner.namespace === 'svg' && inner.name === 'svg' && parentOf.get(inner)?.namespace !== 'svg');",
+     "inner.namespace === 'svg' && inner.name === 'svg');", TPUB),
+    ("X4-nested-figure-admitted", "PEX-REQ-010", "a marked figure inside another admitted, so the outer borrows the inner's equivalent and labels", ADMISSION,
+     "    if (isMarkedFigure(element) && [...elementsOf(element.children)].some(isMarkedFigure)) {", "    if (false) {", TPUB),
+    ("X4b-nested-figure-admitted-command", "PEX-REQ-010", "the same, through the command", ADMISSION,
+     "    if (isMarkedFigure(element) && [...elementsOf(element.children)].some(isMarkedFigure)) {", "    if (false) {", T010),
+    ("X5-unmarked-outer-figure-refused", "PEX-REQ-010", "a marked figure inside an unmarked figure refused too", ADMISSION,
+     "const isMarkedFigure = (element: ElementNode): boolean => element.namespace === 'html' && element.name === 'figure' && attributeOf(element, 'data-pex-figure') !== undefined;",
+     "const isMarkedFigure = (element: ElementNode): boolean => element.namespace === 'html' && element.name === 'figure';", TPUB),
+    ("Q3-authors-not-told-nesting", "PEX-REQ-010", "the shipped conventions not saying a figure holds no marked figure", CONVENTIONS,
+     "- A figure holds no other figure marked `data-pex-figure`.", "- A figure may hold anything.", TCOACH),
     ("N3-htm-not-a-page", "PEX-REQ-010", "a page named .htm not read as a page", PUBLICATION, "const READS_AS_PAGE = /\\.html?$/iu;", "const READS_AS_PAGE = /\\.html$/iu;", TPUB),
 ]
 

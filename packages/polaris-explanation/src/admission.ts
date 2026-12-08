@@ -6,7 +6,7 @@
 // site's own files, any address-bearing attribute but a link's `href` and a stylesheet link's `href`, an SVG presentation value
 // outside a plain grammar, a stylesheet value that hides text or a focus ring or reorders a box (`valueRules`), a nesting a
 // browser would end early by an implied end tag, an HTML title in the body, which a browser never shows, a page that does not
-// declare its encoding within the bytes a browser looks in (syzygy-x0j4.18), and what only the shell writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
+// declare its encoding within the bytes a browser looks in (syzygy-x0j4.18), a marked figure inside another (#1224 review S1), and what only the shell writes. The shell's own files are judged by the same list with its shell-only part admitted, so a checker that reads the
 // published site against the list finds nothing off it.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
@@ -194,6 +194,8 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
   }
 }
 
+/** A figure the shell reads as one (`publication.ts`): an HTML `figure` carrying `data-pex-figure`. */
+const isMarkedFigure = (element: ElementNode): boolean => element.namespace === 'html' && element.name === 'figure' && attributeOf(element, 'data-pex-figure') !== undefined;
 const isBlank = (node: Node): boolean => node.kind === 'comment' || (node.kind === 'text' && /^[\t\n\f\r ]*$/u.test(node.text));
 const elementChildren = (nodes: readonly Node[]): ElementNode[] => nodes.filter((node): node is ElementNode => node.kind === 'element');
 
@@ -230,6 +232,11 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     // A browser reads an HTML title in the body as text and never shows it, so a statement there would be claimed and unseen, and
     // the shell's marks inside it would be read as literal text (syzygy-x0j4.18).
     if (element.namespace === 'html' && element.name === 'title') findings.push({ class: 'unlisted-construct', detail: 'a <title> in <body>, which a browser never shows' });
+    // A marked figure is one block (conventions.md, "Figures"). One inside another would lend the outer figure its text
+    // equivalent, its labels and its evidence routes, so the outer would pass on the inner's words (#1224 review S1).
+    if (isMarkedFigure(element) && [...elementsOf(element.children)].some(isMarkedFigure)) {
+      findings.push({ class: 'unlisted-construct', detail: 'a figure marked data-pex-figure inside another, where each would lend the other its text equivalent and labels' });
+    }
     const allowed = element.namespace === 'html' ? own(TABLE_CHILDREN, element.name) : undefined;
     if (allowed !== undefined && !element.children.every((node) => isBlank(node) || (node.kind === 'element' && allowed.has(node.name)))) {
       fault(`<${element.name}> holds text or an element a browser would move out of it`);
