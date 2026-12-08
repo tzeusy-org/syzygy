@@ -11,6 +11,7 @@
 //
 // What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and `site/` (the
 // published site). It writes nothing anywhere else.
+import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown } from '@syzygy/polaris-explanation';
@@ -50,10 +51,21 @@ export async function measureOut(root: string): Promise<{ readonly entries: numb
 /** Why a result past `OUT_LIMITS` is not read. */
 export const OUT_LIMIT_REASON = `its out/ holds more than ${OUT_LIMITS.files} entries or ${OUT_LIMITS.bytes} bytes`;
 
-/** A file's bytes, read only up to `most`: undefined when it holds more (it may have grown since it was measured). */
-export async function readBounded(file: string, most: number): Promise<Uint8Array | undefined> {
-  const handle = await open(file, 'r');
+/** A file's bytes, read only up to `most`, and only when the path names a regular file when it is opened: `over` when it holds
+ * more (it may have grown since it was measured), `not-a-file` when it is a link or anything else. The open neither follows a
+ * link (`O_NOFOLLOW`; a regular file seen by `lstat` may be swapped for a link before the open) nor waits on a FIFO
+ * (`O_NONBLOCK`), and what was opened is checked by `fstat`. */
+export async function readBounded(file: string, most: number): Promise<Uint8Array | 'over' | 'not-a-file'> {
+  let handle;
   try {
+    handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (cause) {
+    // ELOOP: the path is a link; anything else that cannot be opened is no file to read either.
+    if ((cause as NodeJS.ErrnoException).code === 'ELOOP') return 'not-a-file';
+    throw cause;
+  }
+  try {
+    if (!(await handle.stat()).isFile()) return 'not-a-file';
     const buffer = Buffer.alloc(most + 1);
     let filled = 0;
     while (filled < buffer.length) {
@@ -61,7 +73,7 @@ export async function readBounded(file: string, most: number): Promise<Uint8Arra
       if (bytesRead === 0) break;
       filled += bytesRead;
     }
-    return filled > most ? undefined : new Uint8Array(buffer.subarray(0, filled));
+    return filled > most ? 'over' : new Uint8Array(buffer.subarray(0, filled));
   } finally {
     await handle.close();
   }
@@ -93,7 +105,8 @@ export async function readAuthorOut(directory: string): Promise<readonly Authore
         if (fault !== undefined) return fault;
       } else if (stats.isFile()) {
         const bytes = await readBounded(path.join(directory, entry), left);
-        if (bytes === undefined) return `the author result ${directory} is not read: ${OUT_LIMIT_REASON}`;
+        if (bytes === 'over') return `the author result ${directory} is not read: ${OUT_LIMIT_REASON}`;
+        if (bytes === 'not-a-file') return `the stand-in author result holds ${entry}, which is not a regular file`;
         left -= bytes.length;
         files.push({ path: entry, bytes });
       } else {

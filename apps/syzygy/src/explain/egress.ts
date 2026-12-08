@@ -271,9 +271,11 @@ export function openPreparedRun(state: RunState): PreparedRun {
           const name = screenText(entry.path);
           // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
           // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld.
-          const bytes = entry.kind === 'file' && kept.length < OUT_LIMITS.files
+          // A file swapped for a link or anything else after the walk saw it is not read either (`O_NOFOLLOW`, then `fstat`).
+          const read = entry.kind === 'file' && kept.length < OUT_LIMITS.files
             ? await readBounded(path.join(returned, ...entry.path.split('/')), left)
             : undefined;
+          const bytes = read instanceof Uint8Array ? read : undefined;
           if (bytes === undefined) {
             redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256 });
             continue;

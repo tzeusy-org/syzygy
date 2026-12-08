@@ -56,6 +56,7 @@ import { KIND_WORDS, readStatements, type StatementFinding } from './statements.
 import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { isUnknown, type ReferenceFailure, type RefusalClass, type TrustFailureClass, type Unknown } from './vocabulary.js';
+import { at as charAt, entry, own, put } from './keyed.js';
 
 export interface AuthoredFile {
   /** Relative to the author's `out/`, with `/` between segments. */
@@ -184,7 +185,7 @@ function namesLabel(said: string, label: string): boolean {
   if (wanted.length === 0) return said.includes(label);
   const words = said.match(WORD) ?? [];
   for (let at = 0; at + wanted.length <= words.length; at += 1) {
-    if (wanted.every((word, k) => words[at + k] === word)) return true;
+    if (wanted.every((word, k) => charAt(words, at + k) === word)) return true;
   }
   return false;
 }
@@ -241,8 +242,8 @@ function tableEnd(table: ElementNode): ElementNode | undefined {
   const caption = childElements(table).find((child) => isHtml(child, 'caption'));
   if (caption !== undefined) return caption;
   const rows = [...elementsOf(table.children)].filter((inner) => isHtml(inner, 'tr'));
-  const cells = rows.length === 0 ? [] : childElements(rows[rows.length - 1]!).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th'));
-  return cells[cells.length - 1];
+  const cells = rows.length === 0 ? [] : childElements(rows.at(-1)!).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th'));
+  return cells.at(-1);
 }
 
 /** The element inside `element` that holds phrasing at its end: a list's last item, a table's caption or last cell, a row's last
@@ -381,14 +382,14 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const statements = readStatements(body, parentOf);
   for (const { element, kind } of statements.kinds) {
     const start = phrasingStart(element);
-    insertions.push({ at: start.open.end, text: `<span ${SHELL_ATTRIBUTE}="kind">[${escapeHtml(KIND_WORDS[kind])}] </span>` });
+    insertions.push({ at: start.open.end, text: `<span ${SHELL_ATTRIBUTE}="kind">[${escapeHtml(entry(KIND_WORDS, kind))}] </span>` });
   }
   for (const finding of statements.findings) {
     const failed = failedMark(finding.check, finding.detail);
     const at = finding.after ? (finding.element.close ?? finding.element.open).end : inlinePlace(finding.element, parentOf);
     insertions.push({ at, text: failed.mark });
     checks.push({ check: finding.check, subject: failed.subject, result: 'failed', detail: finding.detail });
-    trustFailures.push({ class: MARKED_CHECKS[finding.check], foundBy: `check:${finding.check}`, subject: failed.subject, detail: finding.detail });
+    trustFailures.push({ class: entry(MARKED_CHECKS, finding.check), foundBy: `check:${finding.check}`, subject: failed.subject, detail: finding.detail });
   }
   for (const check of ['statement-kind', 'qualification'] as const) {
     if (statements.findings.some((finding) => finding.check === check)) continue;
@@ -399,11 +400,11 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   }
   for (const side of statements.disagreements) {
     const other = inLink(side.element, parentOf)
-      ? `the statement of ${escapeHtml(KIND_WORDS[side.otherKind])} marked <code>${escapeHtml(side.otherId)}</code>`
-      : `<a href="#${escapeHtml(side.otherId)}">the statement of ${escapeHtml(KIND_WORDS[side.otherKind])}</a>`;
+      ? `the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))} marked <code>${escapeHtml(side.otherId)}</code>`
+      : `<a href="#${escapeHtml(side.otherId)}">the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))}</a>`;
     insertions.push({
       at: inlinePlace(side.element, parentOf),
-      text: `<span ${SHELL_ATTRIBUTE}="disagreement"> Marked disagreement: this statement of ${escapeHtml(KIND_WORDS[side.kind])} disagrees with ${other}.</span>`,
+      text: `<span ${SHELL_ATTRIBUTE}="disagreement"> Marked disagreement: this statement of ${escapeHtml(entry(KIND_WORDS, side.kind))} disagrees with ${other}.</span>`,
     });
   }
 
@@ -413,8 +414,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     if (element.namespace !== 'html') continue;
     for (const kind of ['opening', 'journey'] as const) {
       if (hasAttribute(element, `data-pex-${kind}`) && element.close !== null) {
-        counters[kind] += 1;
-        const id = `pex-${kind}-${counters[kind]}`;
+        put(counters, kind, entry(counters, kind) + 1);
+        const id = `pex-${kind}-${entry(counters, kind)}`;
         insertions.push({ at: element.open.end, text: anchor(id) });
         route.push({ kind, href: `${site}#${id}`, label: `${kind === 'opening' ? 'Opening' : 'Journey'} (${name})` });
       }
@@ -634,7 +635,7 @@ function markLinks(files: Record<string, string>): { readonly checks: CheckResul
     list.push({ at: link.at, text });
     byPage.set(link.page, list);
   }
-  for (const [page, insertions] of byPage) files[page] = applyInsertions(files[page]!, insertions);
+  for (const [page, insertions] of byPage) put(files, page, applyInsertions(own(files, page)!, insertions));
   return { checks, trustFailures };
 }
 
@@ -669,7 +670,7 @@ export function publish(input: PublicationInput): Publication {
     const notice = page ? pagePath(path) : null;
     refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
     if (notice !== null) {
-      files[notice] = refusalNotice(path, classes, input.disclosure, authorship);
+      put(files, notice, refusalNotice(path, classes, input.disclosure, authorship));
       trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
     }
   };
@@ -687,7 +688,7 @@ export function publish(input: PublicationInput): Publication {
       const findings = judgeStylesheet(file.bytes, list);
       stylesheets.set(file.path, findings);
       if (findings.length > 0) refuse(file.path, findings, false);
-      else files[pagePath(file.path)] = decodeUtf8(file.bytes)!;
+      else put(files, pagePath(file.path), decodeUtf8(file.bytes)!);
     } else {
       pages.push(file);
     }
@@ -711,7 +712,7 @@ export function publish(input: PublicationInput): Publication {
       authorship,
       disclosure: input.disclosure,
     });
-    files[pagePath(file.path)] = outcome.text;
+    put(files, pagePath(file.path), outcome.text);
     published.push(file.path);
     route.push(...outcome.route);
     checks.push(...outcome.checks);
@@ -724,15 +725,15 @@ export function publish(input: PublicationInput): Publication {
   }
 
   refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  files[ENTRY_PAGE] = entryPage(route, published, refused, input.disclosure, authorship);
-  files[EVIDENCE_PAGE] = evidencePage(input.commit, entries, input.disclosure, authorship);
-  files[SHELL_STYLESHEET] = SHELL_CSS;
+  put(files, ENTRY_PAGE, entryPage(route, published, refused, input.disclosure, authorship));
+  put(files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
+  put(files, SHELL_STYLESHEET, SHELL_CSS);
 
   const links = markLinks(files);
   checks.push(...links.checks);
   trustFailures.push(...links.trustFailures);
   for (const path of Object.keys(files)) {
-    if (path.endsWith('.html')) files[path] = besideFirstMark(files[path]!);
+    if (path.endsWith('.html')) put(files, path, besideFirstMark(own(files, path)!));
   }
 
   const site = checkSite(files, route, list);
@@ -775,7 +776,7 @@ export function checkSite(
     }
   }
   for (const [path, document] of read) {
-    const missing = linkedStylesheets(path, document).filter((sheet) => files[sheet] === undefined);
+    const missing = linkedStylesheets(path, document).filter((sheet) => own(files, sheet) === undefined);
     const result: CheckResult = missing.length === 0
       ? { check: 'offline', subject: path, result: 'passed', detail: 'every resource the page loads is a file of the site' }
       : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.join(', ')}, which the site does not hold` };

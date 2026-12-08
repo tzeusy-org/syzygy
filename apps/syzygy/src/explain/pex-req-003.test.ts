@@ -18,6 +18,7 @@ import {
   PLANTED_ASSIGNMENT, declaredDependencies, directoryFiles, policyFileBytes, writeSessionRecipe, writeStandIn, type PreparedRun, type Start,
 } from './sessions.testkit.js';
 import { authorStep, standInLauncher, type SessionLauncher } from './session-runner.js';
+import { readBounded } from './publish-step.js';
 
 /** Synthetic markers, never secrets: one in a file no rule classifies, one in a file the detectors exclude. */
 const UNCLASSIFIABLE_MARKER = 'PEX_SYNTHETIC_UNCLASSIFIABLE_c41e';
@@ -276,5 +277,24 @@ describe('PEX-REQ-003: the author step gives its attempt only the admitted set, 
     };
     expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
     expect(starts).toEqual([]);
+  });
+});
+
+// Review N3 of #1208 (syzygy-x0j4.12): a file the walk saw as regular may be swapped for a link, by a process that left the
+// attempt's group, before it is opened. The read opens without following a link and reads only what fstat finds regular, so
+// content outside out/ is never read in. The swap itself is a race no test holds still; the open is pinned on each kind it meets.
+describe('PEX-REQ-003: the result reader opens only a regular file, never through a link (review N3)', () => {
+  it('reads a regular file, and nothing through a link to one, a directory, or a file past the bound', async () => {
+    const scratch = tempDir('pex-n3-');
+    const outside = join(scratch, 'outside.txt');
+    writeFileSync(outside, 'outside content\n');
+    writeFileSync(join(scratch, 'page.html'), '<p>x</p>\n');
+    symlinkSync(outside, join(scratch, 'link.html'));
+    mkdirSync(join(scratch, 'folder'));
+    expect(new TextDecoder().decode(await readBounded(join(scratch, 'page.html'), 100) as Uint8Array)).toBe('<p>x</p>\n');
+    expect(await readBounded(join(scratch, 'link.html'), 100)).toBe('not-a-file');
+    expect(await readBounded(join(scratch, 'folder'), 100)).toBe('not-a-file');
+    expect(await readBounded(join(scratch, 'page.html'), 8)).toBe('over');
+    expect(await readBounded(join(scratch, 'page.html'), 9)).toBeInstanceOf(Uint8Array);
   });
 });
