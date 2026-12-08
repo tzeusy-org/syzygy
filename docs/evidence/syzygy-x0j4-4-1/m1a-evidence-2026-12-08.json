@@ -8,7 +8,7 @@
     "1.15"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "afc72672b10bfbc452172705438708acb82eadf5",
+  "commit": "5b6ba964203316371202672c3c31f83572590c98",
   "subject": [
     "packages/polaris-explanation/package.json",
     "packages/polaris-explanation/src/index.ts",
@@ -43,18 +43,19 @@
     "apps/syzygy/src/argv.ts": "0c507aba4d15cd57ca9636a02d5c7ca97572a89a5f1ed392f0c4c6f370cef7c8",
     "apps/syzygy/src/path-intent.ts": "9c7aa7b5d7926bb91cc486b7fce7b2308fc06934d4a009aef46676b9a7dd1e69",
     "apps/syzygy/src/explain/main.ts": "63cc77fb2aa6e6bbf2bdb6ec2edbb2453a9b99c0bb95213882daa6c999709328",
-    "apps/syzygy/src/explain/command.ts": "fef0c1d0910293e0203fbc9437e61f55545903e61068a93c98d4064da2f4096a",
-    "apps/syzygy/src/explain/git-source.ts": "1846a7b9fe0a97aef61747c3992f9b07871310f23b346dc72a2a7780bd1503a7",
+    "apps/syzygy/src/explain/command.ts": "5cbc46749f7581afd03a9b511a0c6978b00d61732bdab5a001dd5158a2d1c7bb",
+    "apps/syzygy/src/explain/git-source.ts": "c91d0ae3e41be89dd11d3448ea5d873c33323961a4e317a532696ec590cc28ff",
     "apps/syzygy/src/explain/output-directory.ts": "1c4a3f44a4c96727ab24eb02a54c45dac8cd868fd521d26f82a6544f89adc898"
   },
   "testFilesSha256": {
     "apps/syzygy/src/explain/pex-req-001.test.ts": "fb73c6cf79e52865a66581e62407dfaa694c8404d26a70b91e3ecae78d14c0a1",
-    "apps/syzygy/src/explain/pex-req-005.test.ts": "d7465fd224e19a34bc82bae74cb28b0927ea97f0d8ceecb3c7e4e24aaeba3c4e",
+    "apps/syzygy/src/explain/pex-req-005.test.ts": "207680376bbd8babd6fe8e0ca511d2e98e94a832a84e814cb117036cd6c7e11b",
     "apps/syzygy/src/explain/pex-req-052.test.ts": "314d66a0592f41aa7570b6b2edb283dce20edc5787279e1eb21156dd4a9b2c75",
-    "apps/syzygy/src/explain/command.test.ts": "7fdb118578d35c7991e1068ac44f0e0b45327c69c21e53a5a9e46ed756f20c69",
+    "apps/syzygy/src/explain/command.test.ts": "83bb3d0370a73e2906063c64da54b203fa9a9a4de542370ef2d81b15de686421",
     "apps/syzygy/src/explain/fixtures.testkit.ts": "0fea17ee2b6154105fb5eb408ae0a37ec626132e55b61e384b328bb5dd56761e",
     "packages/polaris-explanation/src/core.test.ts": "d0e13b5c52aaad1a82b8fee913b3e0de720cc9e097af0a5ff5234bdc378377fa",
-    "packages/polaris-explanation/src/placement-guard.test.ts": "2ed50302a9d803ee4abdb388ed9ddb748457fc81d7cef695a3091b0c44758a67"
+    "packages/polaris-explanation/src/placement-guard.test.ts": "994a4b1146ea6a96a7f84391f6541abccc5ce660cdac048ce6e4b3f087cbbbd1",
+    "apps/syzygy/src/explain/command-run.test.ts": "07e9bf71ee81250e295a504ee74d1ae15d4a06968d2233dfab9c038eabf32f47"
   },
   "mutationRecord": "docs/evidence/syzygy-x0j4-4-1/mutants-2026-12-08.json",
   "requirements": {
@@ -211,30 +212,53 @@
     "AC-6": "the unmutated selection ran twice with identical per-test results (mutationRecord: unmutatedRunsIdentical); no test reaches a network or a provider",
     "AC-7": "not applicable to this package: no egress check and no screening call exist yet (tasks 1.2, 1.3)",
     "AC-8": "the one planted value is the synthetic marker PEX_SYNTHETIC_MARKER_7f3a, marked synthetic where it is defined; no fixture holds a secret-shaped string",
-    "AC-9": "packages/polaris-explanation/src/placement-guard.test.ts passes; six guard mutants killed",
+    "AC-9": "packages/polaris-explanation/src/placement-guard.test.ts passes (11 tests); eight guard mutants killed, R6 (global) and R7 (import.meta) among them",
     "AC-10": {
       "commit": "afc72672b10bfbc452172705438708acb82eadf5",
       "npm run check": "pass: typecheck clean; unit tier 131 files, 2668 tests passed",
       "npm run check:all": "pass (exit 0): unit 2668 passed; test:tiers ok; integration 59 files, 948 tests passed; e2e 70 passed, 60 skipped; system 50 passed, 1 skipped; status battery 89 ok, 0 failed. The tmpdir selftest's fixture runs fail by design and are not suite failures",
       "first check:all run": "at 7fca95156 failed one integration row: apps/three-surface-poc/src/git-observation.test.ts counted 10 workspaces; the new workspace's probes were reviewed (refused, not a POC input) and the counts raised to 11 and 56 in the next commit",
-      "independent review": "not yet; required before merge (complexity:medium)"
+      "independent review": "done at 7fa95734a (verdict CORRECTIONS, no blocker); corrections at 5b6ba9642; the same reviewer rechecks the delta",
+      "review corrections": {
+        "commit": "5b6ba964203316371202672c3c31f83572590c98",
+        "npm run check": "pass: typecheck clean; unit tier 131 files, 2671 tests passed",
+        "npm run check:all": "pass (exit 0): unit 2671 passed; integration 60 files, 954 tests passed; e2e 70 passed, 60 skipped; system 50 passed, 1 skipped; status battery 89 ok, 0 failed. The tmpdir selftest's fixture runs fail by design and are not suite failures"
+      }
     },
     "AC-11": "this record"
   },
   "notChecked": [
     "The built binary: `node apps/syzygy/dist/main.js explain ...` was run by hand once on a scratch output directory (a blocked run, exit 0, digest printed last) and once refused inside this checkout (exit 2); no test runs the built dispatcher. The guard pins the dispatcher structurally.",
     "A real subject: no run read psf/requests or any repository but the fixtures; the reference run is milestone 1's end (task 1.18).",
-    "A partial clone or a clone with replace refs: the command disables lazy fetch, transports and replace objects, but no fixture has a promisor remote or a replace ref.",
+    "A partial clone or a clone with replace refs: the command passes `--no-replace-objects`, `-c core.fsmonitor=false` and `-c protocol.allow=never` on every git call and sets GIT_NO_LAZY_FETCH, GIT_NO_REPLACE_OBJECTS, GIT_OPTIONAL_LOCKS=0 and GIT_TERMINAL_PROMPT=0, but no fixture has a promisor remote, a replace ref or an fsmonitor hook, so no mutant of those flags is killed here; task 1.5's trap fixture (syzygy-x0j4.4.2) covers hooks, filters, textconv and fsmonitor.",
+    "The environment allowlist is pinned for an inherited GIT_DIR and an unparseable ~/.gitconfig and XDG git config (mutant cmd-E1); the system configuration (GIT_CONFIG_NOSYSTEM) and the dropping of HOME on its own are not separately falsified: GIT_CONFIG_GLOBAL=/dev/null already hides both global files, and the system file is not writable by a test.",
+    "A clone owned by another user: with the operator's global configuration unread, its safe.directory is not consulted, so git refuses such a clone and the run stops blocked; no fixture exercises it.",
     "Paths that are not UTF-8 and submodule entries reach prepareSource only in core.test.ts rows, never through git in a fixture.",
     "An independent review by a fresh session: required before merge (complexity:medium), not done by this worker."
   ],
   "decisions": [
-    "The working tree and index of the clone are never read or inspected, so an uncommitted change cannot enter a run and no index refresh, filter or fsmonitor runs; a revision that does not resolve to exactly one commit stops the run evidence or access blocked. The bead's \"dirty pin\" is read as such a revision.",
+    "The working tree and index of the clone are never read or inspected, so an uncommitted change cannot enter a run and no index refresh, filter or fsmonitor runs; a revision that does not resolve to exactly one commit stops the run evidence or access blocked. The bead's acceptance line \"a dirty or unresolvable pin refuses\" is implemented per PEX-REQ-001: a dirty working tree is never read, so it cannot refuse or change a run, and an unresolvable revision stops the run 'evidence or access blocked' with exit 0 and the commit Unknown, rather than refusing the start.",
     "A start is refused (exit 2, nothing created) for an argument fault, an output directory inside a repository or not empty, an output directory whose parent does not exist, and a declaration inside the output directory. Everything after the start is a run with a record.",
     "A run of this version stops recipe defect when nothing blocked it, because it publishes no candidate (design.md, the stop-reason table, row 3).",
     "The site of every run holds one shell page, site/source.html, stating the pin and the exclusion counts; a manifest lists it with its digest.",
     "Submodule entries and paths that are not UTF-8 are withheld as unclassifiable-excluded by the core, before any policy sees them.",
-    "argv.ts and path-intent.ts are helpers of the binary that both entries use; the guard treats them as neither the daemon's nor the command's."
+    "argv.ts and path-intent.ts are helpers of the binary that both entries use; the guard treats them as neither the daemon's nor the command's.",
+    "git runs with an environment of PATH alone plus its own settings (LC_ALL=C, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=/dev/null and the four fetch, lock and prompt switches): no HOME, no XDG_CONFIG_HOME and no inherited GIT_ variable. Why: the operator's own git configuration (aliases, includes, url rewrites, core settings) could change what is read or make a read fail, and nothing in a run needs it. The cost is that a clone trusted only through the operator's safe.directory is refused; that refusal stops the run blocked, which is fail-closed (review item 4).",
+    "A git fault's reason is recorded and may be published on site/source.html, so it names neither the clone's path nor anything git printed; git's own message goes to the operator's stderr as 'syzygy explain: git said: ...' (review item 6).",
+    "An output directory that passes the start's judgment but cannot be created refuses the start with exit 2 and the errno, like every other start refusal (review item 5).",
+    "The core's purity is checked against an allowlist of the free names it may use, with any meta-property refused, in place of a denylist (review item 1)."
   ],
-  "recoveredFromPolarisV1Final": "nothing"
+  "recoveredFromPolarisV1Final": "nothing",
+  "reviewCorrections": {
+    "review": "independent review of PR #1202 at 7fa95734a, verdict CORRECTIONS, relayed by the sprint lead",
+    "pinnedByMutants": [
+      "005-R1-bare-repository-starts",
+      "005-G5-uncreatable-output-throws",
+      "cmd-R2-production-admits-all",
+      "cmd-P1-clone-path-published",
+      "cmd-E1-operator-git-config-read",
+      "guard-R6-core-reaches-global",
+      "guard-R7-core-reads-import-meta"
+    ]
+  }
 }
