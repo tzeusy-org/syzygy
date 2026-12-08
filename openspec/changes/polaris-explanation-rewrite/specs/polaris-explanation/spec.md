@@ -1,10 +1,17 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.1, adopted by agent adoption A-456**
+> **Version 0.2.2, adopted by agent adoption A-458**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.1`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.1 changes one reader note and one
-> open question, and no requirement or scenario: the design profile is
+> with the tag `polaris-explanation-v0.2.2`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.2 amends one requirement and one
+> reader note, and no scenario: PEX-REQ-012's check reads labels only, a
+> drawing outside a block marked as a figure is a figure without an
+> equivalent, and whether an equivalent states the figure's order,
+> conditions and outcomes is the coach's judgment, a trust failure the
+> coach reports (PEX-REQ-012 and the "Trust failure" note, (c);
+> `SEMANTIC-DELTA-0.2.2.md`). 0.2.1, adopted by A-456 with the tag
+> `polaris-explanation-v0.2.1`, changed one reader note and one open
+> question, and no requirement or scenario: the design profile is
 > version 2, after the calibration of syzygy-x0j4.5.2 found that version
 > 1's anchors did not separate three planted defects (the "Design
 > profile" note and U-4). 0.2.0, adopted by A-444 with the tag
