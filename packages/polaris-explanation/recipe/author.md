@@ -7,8 +7,8 @@ run withheld. Write the site under `out/`. Nothing else you write is read.
 
 These instructions start from what a plain session given the same task
 did well (the retained baseline, `docs/evidence/syzygy-x0j4/baseline/`:
-one session under the `th-design` skill, its `frontend-design` subskill
-read, Claude Code 2.1.337; the record of that is
+two sessions on Claude Code 2.1.337, both under the `th-design` skill,
+one of which also read its `frontend-design` subskill; the record of that is
 `docs/evidence/syzygy-x0j4-4-5/baseline-skill-2026-12-08.json`). They add
 only what the run's publication and checks need, which is the markup in
 `conventions.md`.

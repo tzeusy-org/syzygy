@@ -231,7 +231,11 @@ export const CLAUDE_CODE: AgentTool = {
     '--disable-slash-commands',
   ],
   prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
-  toolState: 'none: the session runs with --no-session-persistence, so the tool saves no transcript of it',
+  // Observed in the real-mode proof (docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json): the files it wrote outside the
+  // working directory, all its own bookkeeping, none holding the session's content.
+  toolState: 'no transcript (--no-session-persistence); the tool writes its own bookkeeping under HOME: a process record'
+    + ' ($HOME/.claude/sessions/<pid>.json), a version lock ($HOME/.local/state/claude/locks/), a plugin-store cache file'
+    + ' ($HOME/.claude/plugins/store/), and a probe file under its temporary directory; it reads $HOME/.claude/settings.json and its login',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
