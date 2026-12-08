@@ -45,6 +45,9 @@ const RING_FILES = {
   'a-ring.html': page('On the ring\'s colour', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="b-plain.html">the plain page</a> after.</p>\n</main>', '<link rel="stylesheet" href="ring.css">\n'),
   'b-plain.html': page('On white', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="a-ring.html">the ring page</a> after.</p>\n</main>'),
   'ring.css': 'main { background-color: #b3261e; padding: 1rem; }\n',
+  // A link the shell's external mark follows at once: the mark is raised above later boxes, and the focused link above the
+  // mark, so the mark does not cover the ring's right side (#1205 recheck B1b).
+  'c-marked.html': page('A mark beside the link', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="https://example.invalid/page">an outside page</a> after.</p>\n</main>'),
 };
 const executable = findBrowserExecutable();
 
@@ -138,6 +141,17 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
     }
     expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
+  });
+
+  it('shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)', async () => {
+    const ringPixels = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(ring.site, 'pages', 'c-marked.html')).href);
+      return focusRingPixels(tab, 'ring-target');
+    });
+    process.stdout.write(`PEX-REQ-013 focus ring beside a mark: ${JSON.stringify(ringPixels.sides)}, ${ringPixels.tabs} Tab presses\n`);
+    const { sides, width, height } = ringPixels;
+    // Each side changes along at least its own length: one band of the ring, at least a pixel deep, the whole way along.
+    expect([sides.top >= width, sides.right >= height, sides.bottom >= width, sides.left >= height]).toEqual([true, true, true, true]);
   });
 
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
