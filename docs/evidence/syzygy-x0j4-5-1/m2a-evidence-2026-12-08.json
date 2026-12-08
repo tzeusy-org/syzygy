@@ -1,0 +1,196 @@
+{
+ "title": "PEX M2-A: assessment intake, scorecard validity and the repair hand-over",
+ "bead": "syzygy-x0j4.5.1",
+ "tasks": [
+  "2.1",
+  "2.2",
+  "2.3"
+ ],
+ "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444; design as amended by A-445)",
+ "commit": "532c379ed6326b7c6a288496bf8760309b77c004",
+ "subject": [
+  "packages/polaris-explanation/src/assessment.ts",
+  "packages/polaris-explanation/src/run-record.ts",
+  "packages/polaris-explanation/src/stop.ts",
+  "packages/polaris-explanation/src/index.ts",
+  "apps/syzygy/src/explain/command.ts"
+ ],
+ "subjectSha256": {
+  "packages/polaris-explanation/src/assessment.ts": "49af7aaf25aab7c012414981395629674fcb9413612660f113d1b928e8e72e7e",
+  "packages/polaris-explanation/src/run-record.ts": "cc872e14ff2e2a3038687e6b7fa74fc2a5b9be9da08e7b0c21f6f6ce83e14cb7",
+  "packages/polaris-explanation/src/stop.ts": "25aa010b0d25a5916e175b883bf972dc56010e881b9ef6e716efb9390155bc38",
+  "packages/polaris-explanation/src/index.ts": "cd917b63f9dd7cc0c626753136f6929155e7dab5648ef20274a397b9cb5d5ce4",
+  "apps/syzygy/src/explain/command.ts": "d1916a97f9e17f4d8f4363145472e344f4083ad6edaf74a4221c57dcab92caf2"
+ },
+ "testFilesSha256": {
+  "apps/syzygy/src/explain/pex-req-040.test.ts": "b72a691aa1b9718d58ecba781ff7259f50cae7162a49c94b066695817cd392dd",
+  "apps/syzygy/src/explain/pex-req-041.test.ts": "206e9f9709dd1a36037aa436e920a16d95bbd9e87a7d639b9ccd6b1a2f99c504",
+  "apps/syzygy/src/explain/pex-req-042.test.ts": "111725d1089a7ce588b0028f6dc0952e25e5ca95a39e6b429906a86e26228f5e",
+  "apps/syzygy/src/explain/assessment-fixtures.testkit.ts": "25c5cbde4fed4628264906dc9799074ff1708757f1b7250330dd4a2669d8cd6f"
+ },
+ "mutationRecord": {
+  "path": "docs/evidence/syzygy-x0j4-5-1/mutants-2026-12-08.json",
+  "commit": "7b217c1a729fe8a62888e5e76213161848c80ae4",
+  "killed": 24,
+  "survived": 0,
+  "of": 24,
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true
+ },
+ "falsifiersByRequirement": {
+  "PEX-REQ-040": [
+   {
+    "falsifier": "a malformed assessment accepted: a seventh dimension",
+    "mutant": "A1-seventh-dimension-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a malformed assessment accepted: a score of 5",
+    "mutant": "A2-score-five-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a malformed assessment accepted: a null with no reason, completed as unobserved",
+    "mutant": "A3-reasonless-null-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a total anywhere: an assessment holding a total accepted",
+    "mutant": "A4-total-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a corrected assessment: a score of 5 clamped to 4 and accepted",
+    "mutant": "A5-score-corrected",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a completed assessment: an invalid one keeps the scores it gave",
+    "mutant": "A6-invalid-completed",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "not-applicable accepted for a dimension an earlier valid assessment scored",
+    "mutant": "A7-na-after-score-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "not-applicable accepted for visual explanation while the run lists a required relationship",
+    "mutant": "A8-na-with-relationships-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "the stand-in coach's result never taken in",
+    "mutant": "D1-coach-not-taken-in",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "the assessment read without screening (PEX-REQ-002, AC-7)",
+    "mutant": "D2-assessment-not-screened",
+    "outcome": "killed"
+   }
+  ],
+  "PEX-REQ-041": [
+   {
+    "falsifier": "an assessment with no candidate identity",
+    "mutant": "B1-no-candidate-identity",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "an assessment with no scope accepted",
+    "mutant": "B2-no-scope-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "scores carried to a changed candidate",
+    "mutant": "B3-scores-carried",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a score reported for a page the candidate does not have",
+    "mutant": "B4-page-outside-candidate",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a score resting on a capture outside the scope",
+    "mutant": "B5-capture-outside-scope",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a relationship drawn by a figure outside the scope",
+    "mutant": "B6-figure-outside-scope",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a repair for a part outside the scope",
+    "mutant": "B7-repair-outside-scope",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a stop of ready claimed beyond the inspected scope: the reading route's pages not required in it",
+    "mutant": "D3-scope-not-held-to-route",
+    "outcome": "killed"
+   }
+  ],
+  "PEX-REQ-042": [
+   {
+    "falsifier": "more than three repairs handed over",
+    "mutant": "C1-four-repairs-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a repair accepted with a part missing (its check)",
+    "mutant": "C2-part-missing-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a relationship dropped from the record to three",
+    "mutant": "C3-relationships-dropped",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a trust failure dropped from the record to three",
+    "mutant": "C4-trust-failures-dropped",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "repairs handed over from an invalid assessment",
+    "mutant": "C5-invalid-handed-over",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "the capability adds its own trust failures to the coach's list",
+    "mutant": "C6-capability-adds-to-coach",
+    "outcome": "killed"
+   }
+  ]
+ },
+ "assessmentShape": "polaris-explanation/assessment/1, defined in the header of packages/polaris-explanation/src/assessment.ts: format, scope {pages, captures}, dimensions (one per recipe dimension: {score 0..4} or {score null, reason unobserved|not-applicable}, optional why), relationships (drawn with a figure, or missing), trustFailures {class, subject, detail}, repairs (seven parts), question (null or text). Task 2.6 writes coach.md against it.",
+ "decisions": [
+  "The coach does not name the candidate in assessment.json: the capability records the identity of the one candidate it handed the coach, so an assessment cannot be reported as another's (PEX-REQ-041).",
+  "An invalid assessment is recorded by the digest of what was returned, every defect found as a reason, and its scope only when that part was well formed; none of its scores, lists or repairs is copied into the record, since a copy of a total would put a cross-dimension figure in the record (PEX-REQ-040).",
+  "The run's required relationships, for the not-applicable rule, are those listed by earlier valid assessments of the run and by the assessment being judged.",
+  "At most three repairs, or fewer where the settings' repairsPerRound is lower; the settings cannot raise the requirement's three.",
+  "A coach result handed in with --stand-in (coach/out/assessment.json) is read only as a regular file of at most 1 MiB, and screened as generated text before it is judged; a withheld one is an invalid assessment and its redaction is recorded. A stand-in with no coach/ directory runs no coach step, as before.",
+  "With an assessment, a run's stop is decided at once, since this version has no repair step: recipe defect for an invalid assessment or a check not run; ready within inspected scope when the scope holds every page of the primary reading route, every listed relationship is drawn, and no trust failure is known from a check or the coach; plateau otherwise, naming what is not met. The full ordered keep rule and the loop are task 3.",
+  "The repair hand-over is built from the run record (repairHandOver): the repairs, the coach's lists unchanged, and apart from them the capability's check results and trust failures for the candidate. No step sends it yet; the repair step of task 3 places it in the author's working directory."
+ ],
+ "notChecked": [
+  "The repair round of PEX-REQ-041's case and the predecessor of PEX-REQ-040's sixth case need two candidates in one run, which only the loop (task 3) makes: both are tested by the core's intake over a record holding two candidates, the same function the command calls, not through the command.",
+  "PEX-REQ-040's scenario says the relationship of a deleted figure is 'listed as missing': the invalid assessment is recorded without its lists, so the record does not list it; PEX-REQ-032's per-candidate relationship dispositions (Unknown, not assessed for this candidate, which counts as not drawn) are not built here.",
+  "What is handed to the author is observed as the hand-over the core builds from the run's record, not in an author's working directory: no repair step sends it yet.",
+  "The ready decision is tested for one run that stops ready and runs that stop plateau or recipe defect; a check recorded as not run, which also stops recipe defect, is not driven by a test here.",
+  "No coach session is started: the coach's packet and the session that is sent it are task 2.7 (M2-B). The real launcher's runs are unchanged.",
+  "A duplicate key inside assessment.json is not detected: JSON.parse keeps the last."
+ ],
+ "recoveredFromPolarisV1Final": "nothing",
+ "gates": {
+  "commit": "532c379ed6326b7c6a288496bf8760309b77c004 (the mutation record's commit is 7b217c1a7, the same tree but for the mutation record; both on main e917fb9c6 after #1213 merged)",
+  "environment": "SYZYGY_POC_BROWSER=Chrome for Testing (ms-playwright chromium-1255) and XDG_RUNTIME_DIR set, so the browser rows ran",
+  "npm run check:all": "exit 0; unit 2,895 passed; integration 1,063 passed; e2e 5 passed, then 158 passed with 1 skipped of 159; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands",
+  "read census": "0 misses on each tier: unit 137 files, integration 74, e2e 13; the pex-req-013 and pex-req-034 browser rows ran",
+  "check_governance.py": "22 OK, 17 WARN, 0 FAIL of 39 checks; --selftest 236 fixtures, 0 failing",
+  "check_docs_review_campaign_partition.py --check": "PASS",
+  "check_polaris_response_ceiling_reading.py --check": "OK"
+ }
+}
