@@ -58,8 +58,13 @@ A figure is one block:
 - The text equivalent is the element marked `data-pex-text-equivalent`
   inside the figure. It names every label the drawing shows and states
   the figure's order, conditions and outcomes. Publication checks that
-  every label occurs in it; a missing equivalent or label is a failed
-  check, marked at the figure.
+  every label of every drawing in the figure occurs in it; a missing
+  equivalent or label is a failed check, marked at the figure. The coach
+  reads whether it states the order, the conditions and the outcomes,
+  and reports a trust failure where it does not.
+- Every drawing stands in a figure marked `data-pex-figure`. A drawing
+  anywhere else has no text equivalent: its check fails, marked beside
+  it.
 
 ## Evidence references
 
