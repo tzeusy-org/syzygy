@@ -6,7 +6,7 @@
   "2.7"
  ],
  "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444); design.md, \"The recipe\" and \"The sessions\"",
- "commit": "d0d6c19a6c6323b2c28a858115c7e2ca2b766287",
+ "commit": "bb1374538a62d21e6c81fa1b1ff3682b5f9285fe",
  "subject": [
   "packages/polaris-explanation/recipe/coach.md",
   "packages/polaris-explanation/recipe/profile.json",
@@ -28,31 +28,31 @@
   "packages/polaris-explanation/recipe/profile.json": "9ccf6112f129df9a42d7ae7156fbdbec74aeb46c16a012a5ed1835db2ebc2302",
   "packages/polaris-explanation/recipe/reader-tasks.md": "c6113e40301fbfa62facc17639bccce0cbb07d72d2b5ac698af309de3871e56a",
   "docs/polaris-explanation/DESIGN-PROFILE.md": "472019872f9fe4ebcd37fe915f0ceacb50ff713f4d51d7621afb0217fce1483e",
-  "packages/polaris-explanation/src/coach.ts": "8d5dbe52604f4ed94671de7e9590072ffd974e287fb9f4d84cd7b259e5ce2981",
-  "packages/polaris-explanation/src/assessment.ts": "245e098be8e4c996769c235c507529632e267b8c25135d150c2d88a88cc9f1a0",
+  "packages/polaris-explanation/src/coach.ts": "22c40388f0c8ccae1ccd4ca3c9c8c6392cef49f7189847a54867f460f8d84c5f",
+  "packages/polaris-explanation/src/assessment.ts": "86143e892254826bd4c4f89feb436d418d842170b2de688d669a4829a83a007a",
   "packages/polaris-explanation/src/run-record.ts": "5e73b20a42dd3ce1755062676d44d6169e77b18f41286c4f384189e40ed020b4",
   "packages/polaris-explanation/src/stop.ts": "366e7e7a324d307a4021f30ebd763e90b237d3ef236be2373fb0564b2b45b5d3",
   "packages/polaris-explanation/src/index.ts": "13d53106b948304f2d325f938e29692476cc5c8e3d6428d419513b713b12f99e",
-  "apps/syzygy/src/explain/coach-step.ts": "e64b0964ec97c610d6f427ba923d178821491e6ca35b40b14203c145c6a568e5",
-  "apps/syzygy/src/explain/capture.ts": "d4b5bb9634ef74c420c13c4fac234cece5d5117a461ccf2755d00e7bd6b02977",
+  "apps/syzygy/src/explain/coach-step.ts": "2800bbc4f5237d28c570d628de6abf425fc3806908fa70233fc122d595806a15",
+  "apps/syzygy/src/explain/capture.ts": "6495b6208a6cf3f5cfdde72089659b84e397a0ad2ee488c54fdf7226bd683fa1",
   "apps/syzygy/src/explain/layout-capture.ts": "dba55a424b1364da0b1df7641a8bbd510679dc9fe5d2efd27775812b20d45053",
   "apps/syzygy/src/explain/session-runner.ts": "27914029a54a48a42336941776552744cc8c2f2200465aeb73f0d3ba49b4367d",
-  "apps/syzygy/src/explain/command.ts": "22eb2fc6175923b7ee10ce4af9791710b38f864c409fb60c0e801d28e4502744"
+  "apps/syzygy/src/explain/command.ts": "4c95d3b0f3ef80713de947135db5d882d853bdf4d0e38e20025abb1c974f9c9b"
  },
  "testFilesSha256": {
-  "apps/syzygy/src/explain/coach-packet.test.ts": "ff1b0ca33b57dac71d8525364bdd1e2a806bdd08e0dc3bcaa27762c0b41b140c",
+  "apps/syzygy/src/explain/coach-packet.test.ts": "cb09783c046b267094d92fc244e5389c47449bb1c4455138c1e13bbe01f6217a",
   "apps/syzygy/src/explain/pex-req-050.test.ts": "b24e5e17e79bd3a1bd2e60f03bf83cba51ce9226a9472256438209f1b44d1113",
-  "apps/syzygy/src/explain/capture.test.ts": "3999e54b0c0120b425872d3cb4882d63ba37c471bc2c291b3d22cd68a9d534c0",
+  "apps/syzygy/src/explain/capture.test.ts": "e2c401fd2aeab651f9d09a3d02df9d330fbb3c663ff74a5477f3003556b5ff9a",
   "apps/syzygy/src/explain/layout-capture.test.ts": "a5b92ee59cae2798dbc4f60cf14bbd4aa27d5676135cf73bcf92a82aa1f90132",
   "apps/syzygy/src/explain/coach-fixtures.testkit.ts": "a37a7fd15c652df8f853fe12581e4b27aa376a18d7ea6b73342da753aabaca20",
   "packages/polaris-explanation/src/coach.test.ts": "b8193b5be8255edfa97a9fb0832ccbb5be8ad61ec107ceb2d9327294bff2472a"
  },
  "mutationRecord": {
   "path": "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json",
-  "commit": "9aaacc71cd55bc3d725ba6e85c68828ebdc5d13d",
-  "killed": 35,
+  "commit": "85eddb5c1862515358bebab5fb2d1db887c1e23a",
+  "killed": 38,
   "survived": 0,
-  "of": 35,
+  "of": 38,
   "unmutatedRunsGreen": true,
   "unmutatedRunsIdentical": true
  },
@@ -206,6 +206,11 @@
     "outcome": "killed"
    },
    {
+    "falsifier": "a page linked from the site to elsewhere opened for a capture (#1217 N2)",
+    "mutant": "K8-linked-page-opened",
+    "outcome": "killed"
+   },
+   {
     "falsifier": "an element the page hides named in its layout capture",
     "mutant": "L1-hidden-shown",
     "outcome": "killed"
@@ -242,6 +247,18 @@
     "mutant": "P9-reader-tasks-not-handed",
     "outcome": "killed"
    }
+  ],
+  "PEX-REQ-041": [
+   {
+    "falsifier": "a score resting on a capture the coach was not handed (#1217 S1, VIS-2)",
+    "mutant": "R1-unhanded-capture-accepted",
+    "outcome": "killed"
+   },
+   {
+    "falsifier": "a capture the screen withheld counted as handed (#1217 S1)",
+    "mutant": "R2-withheld-capture-handed",
+    "outcome": "killed"
+   }
   ]
  },
  "packet": {
@@ -257,7 +274,8 @@
  },
  "captureMechanism": [
   "One headless Chrome per coach packet, driven over --remote-debugging-pipe (no debugging port, no dependency), from apps/syzygy/src/explain/capture.ts; the POC's driver is not imported across apps.",
-  "Offline: --host-resolver-rules=MAP * ~NOTFOUND, a proxy at a closed port, and each page's network emulated offline. Only file:// pages under the published site are opened; script is disabled before each page loads.",
+  "Offline: --host-resolver-rules=MAP * ~NOTFOUND, a proxy at a closed port, and each page's network emulated offline. Only file:// pages under the published site are opened, each a regular file and not a link, whose real path lies under the site's real path (#1217 review N2); script is disabled before each page loads.",
+  "The packet's captures are bounded at 60 seconds from the browser's start, within a view as well as between views: the view in progress at the bound and every later one is Unknown with why; closing the browser then takes at most 10 seconds more before its process group is killed (#1217 review N1).",
   "Views, at most settings.captures: the route's figure stops (desktop, 1280x800), then its opening at desktop and narrow (390x844) viewports; a journey stop is not captured. Each is one navigation, scrolled by the browser to its fragment, and one DOM snapshot (DOMSnapshot.captureSnapshot, which needs no page script) read into a layout capture.",
   "A layout capture (polaris-explanation/layout-capture/1, apps/syzygy/src/explain/layout-capture.ts) is JSON text: the view, its viewport, the scroll offset, and each visible element and text run in document order with its depth under the body, its box in the viewport, its computed font size and colour, its background when not transparent, an SVG element's fill and stroke, and an element's id. An entry hidden by visibility or opacity 0, of zero size or wholly outside the viewport is left out; past 2,000 entries the capture says how many it left out.",
   "The browser gets PATH only from the command's environment; its profile, HOME, TMPDIR and XDG directories are under <out>/work/cap/, which is removed after the captures. [Inferred] Chrome keeps no file outside them; this is not proven here.",
@@ -275,11 +293,13 @@
   "A stand-in starts a coach attempt only when it holds coach/ (SessionLauncher.recorded); with no launcher, a coach result handed in with --stand-in is still taken in directly (A-451).",
   "An escalation is owed only for a valid assessment that names a question, while the settings' escalations bound allows one and the run has made none; a run escalates at most once whatever the settings say (PEX-REQ-050).",
   "The answer is kept under candidates/escalation-1/answer.md and recorded in the run record's escalations (candidate, attempt, question, answer file and digest, or Unknown); repairHandOver carries the question and the answer's text beside the repairs.",
-  "A published candidate that no coach assessed stops recipe defect with why no coach attempt was started."
+  "A published candidate that no coach assessed stops recipe defect with why no coach attempt was started.",
+  "An assessment rests only on captures the coach was handed: takeInAssessment takes the views of the captures made and not withheld by the screen, and an assessment whose scope.captures names any other is invalid ('its scope's capture N is not a capture handed to the coach'). A coach result handed in with --stand-in, with no coach attempt, was handed none (#1217 review S1, VIS-2)."
  ],
  "notChecked": [
   "No real coach or escalation session was run: every session here is a stand-in, and nothing reached a provider. Real coach runs are part 2 (task 2.4).",
   "No layout capture has reached a coach session: on this host the sandbox is refused, so a real run here makes none and says why; the stand-in packet tests hand the checker's own layout text. Whether a layout capture is enough for a coach to score visual explanation is task 2.4's calibration to find, not shown here.",
+  "The capture bound within a view (#1217 review N1) is not driven by a test: no fixture page holds a view past the bound, so it has no mutant.",
   "The layout capture reads no pixel: an image's colours, a gradient or a drawn path's shape are not in it, and an element clipped by an ancestor's overflow is still listed by its own box.",
   "Whether Chrome writes any file outside the scratch directory it is given is not proven; the capture test checks the scratch is removed and the browser's group is gone.",
   "The coach intake budget (about 8,000 text tokens) is not enforced; a large site is handed whole.",
@@ -288,10 +308,10 @@
  ],
  "recoveredFromPolarisV1Final": "nothing",
  "gates": {
-  "commit": "d0d6c19a6c6323b2c28a858115c7e2ca2b766287 (the mutation record ran at 9aaacc71c; d0d6c19a6 changes only capture.test.ts, whose process check now asks pgrep asynchronously as the suite's sync-call guard requires, with the same assertion; stacked on syzygy-x0j4.5.1 at 566851ad9, which contains main e917fb9c6)",
+  "commit": "a36b53c0e33765541b7d82de611920068aa2dff9 (the mutation record ran at 85eddb5c1, which differs only by that record; bb1374538a62d21e6c81fa1b1ff3682b5f9285fe merges main 62f1a67d6 after #1214 landed and holds the same tree as a36b53c0e)",
   "environment": "SYZYGY_POC_BROWSER=Chrome for Testing (ms-playwright chromium-1255) and XDG_RUNTIME_DIR set, so the browser rows ran; the capture tests run Chrome with its sandbox off on their own site, since this host gives it none",
-  "npm run check:all": "exit 0; unit 2,916 passed; integration 1,097 passed; e2e 5 passed, then 163 passed with 1 skipped of 164; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands",
-  "read census": "0 misses on each tier: unit 139 files, integration 75, e2e 14; the capture, pex-req-013 and pex-req-034 browser rows ran",
+  "npm run check:all": "exit 0; unit 2,923 passed; integration 1,101 passed; e2e 5 passed, then 163 passed with 1 skipped of 164; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands",
+  "read census": "0 misses on each tier: unit 140 files, integration 75, e2e 14; the capture, pex-req-013 and pex-req-034 browser rows ran",
   "check_governance.py": "22 OK, 17 WARN, 0 FAIL of 39 checks; --selftest 236 fixtures, 0 failing",
   "check_docs_review_campaign_partition.py --check": "PASS",
   "check_polaris_response_ceiling_reading.py --check": "OK"
