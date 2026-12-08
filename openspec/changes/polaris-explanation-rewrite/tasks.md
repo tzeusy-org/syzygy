@@ -104,13 +104,18 @@ an author session second.
 - [ ] 1.5 The trap fixture: build, test and hook markers; subject
   unchanged; the six refused starts; nothing written outside the output
   directory (PEX-REQ-005).
-- [ ] 1.6 Publication: the inert allow-list, written and tested for this
-  capability, with visible refusal (PEX-REQ-010).
-- [ ] 1.7 Publication preserves authored content; the shell is
-  identifiable (PEX-REQ-011).
-- [ ] 1.8 Figure text equivalents and their check (PEX-REQ-012).
-- [ ] 1.9 Offline and keyboard checks of the primary reading route
-  (PEX-REQ-013).
+- [x] 1.6 Publication: the inert allow-list, written and tested for this
+  capability, with visible refusal (PEX-REQ-010). Done on fixture
+  candidates by syzygy-x0j4.4.3; the list is
+  `packages/polaris-explanation/recipe/constructs.json`, which 1.16 extends.
+- [x] 1.7 Publication preserves authored content; the shell is
+  identifiable (PEX-REQ-011). Done by syzygy-x0j4.4.3; the failure marks
+  at a failing reference are 1.12's.
+- [x] 1.8 Figure text equivalents and their check (PEX-REQ-012). Done by
+  syzygy-x0j4.4.3.
+- [x] 1.9 Offline and keyboard checks of the primary reading route
+  (PEX-REQ-013). Done by syzygy-x0j4.4.3 for the stops a candidate marks;
+  the disclosure's stop is 1.4's.
 - [ ] 1.10 Reference resolution and quotation matching (PEX-REQ-020).
 - [ ] 1.11 Internal link and fragment check; external links marked
   (PEX-REQ-021).
