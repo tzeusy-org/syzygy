@@ -5,7 +5,7 @@
 import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
 import type { RunRecord } from './run-record.js';
-import { DISCLOSURE_LINK, disclosureMeta } from './disclosure.js';
+import { disclosureRoute } from './disclosure.js';
 
 /** Where the page sits under `site/`. */
 export const SOURCE_PAGE = 'source.html';
@@ -29,11 +29,10 @@ export function renderSourcePage(record: RunRecord): string {
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    disclosureMeta(record.disclosure),
     '<title>The source this explanation reads</title>',
     '</head>',
     '<body>',
-    DISCLOSURE_LINK,
+    disclosureRoute(record.disclosure),
     '<main>',
     '<h1>The source this explanation reads</h1>',
     `<p>Pinned commit: <span data-pex="pinned-commit">${commitCell}</span></p>`,

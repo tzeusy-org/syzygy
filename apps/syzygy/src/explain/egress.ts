@@ -30,6 +30,7 @@ import {
   type Declaration,
   type DeclaredPolicy,
   type GeneratedRedaction,
+  type GeneratedScreening,
   type RunRecord,
   type Unknown,
   type WorkingEntry,
@@ -99,6 +100,40 @@ async function entriesUnder(root: string): Promise<WorkingEntry[]> {
 const safeRelative = (relative: string): boolean =>
   relative.length > 0 && !relative.includes('\\') && relative.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 
+/** The generated-text screen of a run: under the declared policy, or, with none, every item withheld whole (fail closed). */
+export function generatedScreen(policy: DeclaredPolicy | undefined): {
+  readonly text: (text: string) => GeneratedScreening;
+  readonly bytes: (bytes: Uint8Array) => GeneratedScreening;
+} {
+  return {
+    text: (text) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(new TextEncoder().encode(text)) } : screenGenerated(policy, text)),
+    bytes: (bytes) => (policy === undefined ? { kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(bytes) } : screenGeneratedBytes(policy, bytes)),
+  };
+}
+
+/** Screens a set of generated files item by item, as intake does: a file whose name matches is not kept, a body that matches is
+ * kept as the withheld marker alone, and each is recorded by location and the whole file's digest. */
+export function screenGeneratedFiles(
+  policy: DeclaredPolicy | undefined,
+  attempt: string,
+  files: readonly { readonly path: string; readonly bytes: Uint8Array }[],
+): { readonly kept: { readonly path: string; readonly bytes: Uint8Array }[]; readonly redactions: GeneratedRedaction[] } {
+  const screen = generatedScreen(policy);
+  const kept: { path: string; bytes: Uint8Array }[] = [];
+  const redactions: GeneratedRedaction[] = [];
+  for (const file of files) {
+    const name = screen.text(file.path);
+    if (name.kind !== 'clean') {
+      redactions.push({ attempt, file: WITHHELD_MARKER, item: 'name', class: name.class, sha256: digest(file.bytes) });
+      continue;
+    }
+    const body = screen.bytes(file.bytes);
+    if (body.kind === 'withheld') redactions.push({ attempt, file: file.path, item: 'body', class: body.class, sha256: body.sha256 });
+    kept.push({ path: file.path, bytes: body.kind === 'withheld' ? new TextEncoder().encode(WITHHELD_MARKER) : file.bytes });
+  }
+  return { kept, redactions };
+}
+
 /** Opens the session step's view of a prepared run. */
 export function openPreparedRun(state: RunState): PreparedRun {
   const built = new Map<string, BuiltFile[]>();
@@ -112,10 +147,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
   };
 
   /** A generated name or text screened; with no declared policy, withheld whole (fail closed). */
-  const screenText = (text: string) =>
-    state.policy === undefined ? ({ kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(new TextEncoder().encode(text)) } as const) : screenGenerated(state.policy, text);
-  const screenBytes = (bytes: Uint8Array) =>
-    state.policy === undefined ? ({ kind: 'withheld', class: 'unclassifiable-excluded', sha256: digest(bytes) } as const) : screenGeneratedBytes(state.policy, bytes);
+  const { text: screenText, bytes: screenBytes } = generatedScreen(state.policy);
   const recordedName = (name: string): string => {
     const screened = screenText(name);
     return screened.kind === 'withheld' ? WITHHELD_MARKER : screened.text;

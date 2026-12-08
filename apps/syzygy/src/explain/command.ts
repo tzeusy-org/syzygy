@@ -13,7 +13,7 @@
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
-import { lstat, open, readFile, readdir, rename, mkdir } from 'node:fs/promises';
+import { lstat, open, readFile, readdir, rename, mkdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +46,7 @@ import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
-import { openPreparedRun, type PreparedRun } from './egress.js';
+import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 
 export interface ExplainIo {
@@ -300,10 +300,16 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
         admittedBytes: prepared.admittedBytes ?? new Map(),
         policy: prepared.policy,
       });
-      blocked = (await deps.sessions(run))?.blocked;
+      try {
+        blocked = (await deps.sessions(run))?.blocked;
+      } finally {
+        // Whatever the session step did or threw, no attempt's working directory outlives it: intake and discard remove each one
+        // as it ends, and this removes any a step left between its send and its intake.
+        await rm(path.join(out, 'work'), { recursive: true, force: true });
+      }
     }
     const published = blocked === undefined && inputs.standIn !== null
-      ? await publishStandIn(out, inputs.standIn, prepared.recipe, write, () => record)
+      ? await publishStandIn(out, inputs.standIn, prepared.recipe, prepared.policy, write, () => record)
       : undefined;
     return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
   } catch (cause) {
@@ -393,21 +399,33 @@ async function prepare(
 
 type StandInOutcome = { readonly candidate: string } | { readonly unpublished: string };
 
-/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, publishes it under the
- * recipe's closed list (the recipe bytes the record's identity names), and records the candidate and its check results. */
+/** What the run's redaction entries name as the attempt for a recorded author result handed in by `--stand-in`, which no
+ * attempt of the run made. */
+export const STAND_IN_ATTEMPT = 'stand-in';
+
+/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, screens each file as
+ * generated text (its name and its body, PEX-REQ-002; withheld whole on a match, and recorded), and publishes what the screen
+ * kept under the recipe's closed list (the recipe bytes the record's identity names); then records the candidate and its check
+ * results. Nothing unscreened reaches `candidates/` or `site/`. */
 async function publishStandIn(
   out: string,
   standIn: string,
   recipe: readonly RecipeFile[] | undefined,
+  policy: DeclaredPolicy | undefined,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<StandInOutcome> {
-  const authored = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
-  if ('fault' in authored) return { unpublished: authored.fault };
+  const read = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
+  if ('fault' in read) return { unpublished: read.fault };
+  const screened = screenGeneratedFiles(policy, STAND_IN_ATTEMPT, read);
+  if (screened.redactions.length > 0) await write({ ...current(), redactions: [...current().redactions, ...screened.redactions] });
+  const authored = screened.kept;
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
-  const publication = await publishCandidate({ out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored });
+  const publication = await publishCandidate({
+    out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure,
+  });
   await write({
     ...current(),
     candidates: [...current().candidates, {

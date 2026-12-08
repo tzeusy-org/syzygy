@@ -121,6 +121,9 @@ describe('PEX-REQ-003: content that did not pass the check is never sent', () =>
       expect(await run.send('author-2', 'narrow-provider', capture(starts, out, 'author-2', 'narrow-provider'))).toEqual({
         refused: 'the provider narrow-provider is not declared for project-documentation, derived-composites',
       });
+      // While the step runs, the only marker under the output directory is the one the checker salted in; the run built none.
+      expect(markerHolders(out)).toEqual(['work/author-1/source/notes/ideas.txt']);
+      expect(existsSync(join(out, 'work/author-2/source/notes'))).toBe(false);
       return undefined;
     };
     expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
@@ -134,9 +137,8 @@ describe('PEX-REQ-003: content that did not pass the check is never sent', () =>
       'notes/ideas.txt unclassifiable-excluded',
       'src/config.py excluded-artifact',
     ]);
-    // The only marker under the output directory is the one the checker salted in; the run built none.
-    expect(markerHolders(out)).toEqual(['work/author-1/source/notes/ideas.txt']);
-    expect(existsSync(join(out, 'work/author-2/source/notes'))).toBe(false);
+    // After the step, work/ is gone, the salt with it.
+    expect(markerHolders(out)).toEqual([]);
   });
 });
 

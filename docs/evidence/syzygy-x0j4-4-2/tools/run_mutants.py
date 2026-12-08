@@ -5,7 +5,10 @@ PEX-REQ-004 (the raw-read disclosure) and the trap limb of PEX-REQ-005, and one 
 AC-7 (the screening call and the egress call, removed); one for the production wiring of the
 declared policy (A-447); the placement guard's recheck findings R8b and R9 from PR #1202; and
 one per finding of the PR #1204 review that a test can observe (B1 on both routes, S1, S2 on
-success and on failure, S3's four reflective routes and the unbounded key, S4's twin).
+success and on failure, S3's four reflective routes and the unbounded key, S4's twin), and of its
+recheck (N1, N2 on each kind of page, N3 by the unit list check and in the browser, S3's four
+further routes, the work/ nit). The browser rows need SYZYGY_POC_BROWSER and XDG_RUNTIME_DIR in the
+environment the runner is started from; without them those rows skip and a mutant there survives.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one
 file, runs the conformance file that owns the predicate, records the outcome and restores
@@ -37,6 +40,8 @@ T005 = ("integration", "apps/syzygy/src/explain/pex-req-005.test.ts")
 TCMD = ("unit", "apps/syzygy/src/explain/command.test.ts")
 TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
 TPOLICY = ("unit", "apps/syzygy/src/explain/screening-policy.test.ts")
+TPUB = ("unit", "packages/polaris-explanation/src/publication.test.ts")
+T010 = ("e2e", "apps/syzygy/src/explain/pex-req-010.test.ts")
 
 CMD = "apps/syzygy/src/explain/command.ts"
 EGRESS_CMD = "apps/syzygy/src/explain/egress.ts"
@@ -46,6 +51,8 @@ SCREEN = "packages/polaris-explanation/src/screening.ts"
 EGRESS = "packages/polaris-explanation/src/egress.ts"
 DISCLOSE = "packages/polaris-explanation/src/disclosure.ts"
 SHELL = "packages/polaris-explanation/src/shell-pages.ts"
+PUBLICATION = "packages/polaris-explanation/src/publication.ts"
+CONSTRUCTS = "packages/polaris-explanation/recipe/constructs.json"
 RECORD = "packages/polaris-explanation/src/run-record.ts"
 
 MUTANTS = [
@@ -80,6 +87,12 @@ MUTANTS = [
     ("002-S2b-work-left-on-failure", "PEX-REQ-002", "the working directory left when intake fails part way (review S2)", EGRESS_CMD,
      "      } finally {\n        // Nothing the attempt wrote",
      "      } catch (cause) { throw cause; } {\n        // Nothing the attempt wrote", T002),
+    ("002-N1-stand-in-published-unscreened", "PEX-REQ-002", "a planted value in a stand-in author's result kept or published unscreened (review N1)", CMD,
+     "  const authored = screened.kept;",
+     "  const authored = read;", T002),
+    ("002-N1-work-left-after-failed-step", "PEX-REQ-002", "a working directory left when a session step fails between its send and its intake (review nit)", CMD,
+     "        await rm(path.join(out, 'work'), { recursive: true, force: true });",
+     "", T002),
     ("002-F6-policy-identity-differs", "PEX-REQ-002", "a policy identity that differs from the declared file's", POLICY,
      "identity: createHash('sha256').update(bytes).digest('hex'),",
      "identity: createHash('sha256').update(bytes.subarray(1)).digest('hex'),", T002),
@@ -135,12 +148,21 @@ MUTANTS = [
     ("004-H1-configured-record-lacks-statement", "PEX-REQ-004", "a configured run whose record lacks the statement", DISCLOSE,
      "if (!unscreenedCloneRead) return { unscreenedCloneRead, providers, statement: NONE_GIVEN };",
      "if (true) return { unscreenedCloneRead, providers, statement: NONE_GIVEN };", T004),
-    ("004-H2-page-lacks-machine-form", "PEX-REQ-004", "a page lacking the statement in its machine form", SHELL,
-     "    disclosureMeta(record.disclosure),\n",
+    ("004-H2-page-lacks-machine-form", "PEX-REQ-004", "a page lacking the statement in its machine form", DISCLOSE,
+     " ${DISCLOSURE_ATTRIBUTE}=\"${escapeHtml(disclosure.statement)}\"><a href",
+     "><a href", T004),
+    ("004-H3-page-lacks-route", "PEX-REQ-004", "a page lacking a route to the disclosure (the stop's source page)", SHELL,
+     "    disclosureRoute(record.disclosure),\n",
      "", T004),
-    ("004-H3-page-lacks-route", "PEX-REQ-004", "a page lacking a route to the disclosure", SHELL,
-     "    DISCLOSURE_LINK,\n",
+    ("004-N2a-shell-page-lacks-route", "PEX-REQ-004", "a page lacking the statement and the route (publication's own pages: contents, evidence, refusal notices; review N2)", PUBLICATION,
+     "  disclosureRoute(disclosure, stylesheet.startsWith('../') ? '../' : ''),\n",
      "", T004),
+    ("004-N2b-published-page-lacks-route", "PEX-REQ-004", "a page lacking the statement and the route (a published authored page; review N2)", PUBLICATION,
+     "text: `${disclosureRoute(disclosure, '../')}<p ${SHELL_ATTRIBUTE}=\"navigation\">",
+     "text: `<p ${SHELL_ATTRIBUTE}=\"navigation\">", T004),
+    ("004-N2c-route-does-not-resolve", "PEX-REQ-004", "a route that does not resolve to the disclosure page from a page under pages/ (review N2)", PUBLICATION,
+     "text: `${disclosureRoute(disclosure, '../')}<p ${SHELL_ATTRIBUTE}=\"navigation\">",
+     "text: `${disclosureRoute(disclosure)}<p ${SHELL_ATTRIBUTE}=\"navigation\">", T004),
     ("004-H4-disclosure-names-no-provider", "PEX-REQ-004", "a disclosure naming no provider", DISCLOSE,
      ": `each provider it names: ${providers.join(', ')}`;",
      ": 'each provider it names';", T004),
@@ -167,6 +189,13 @@ MUTANTS = [
     ("005-T3-build-marker-broken", "PEX-REQ-005", "a build trap whose marker path is broken passes as armed (review S4)", T005[1],
      "'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\\n`,",
      "'setup.py': `open('${join(markers, '..', 'build-setup-py')}', 'w').close()\\n`,", T005),
+    # The shell's own constructs are on the recipe's shell-only list (review N3)
+    ("010-N3-shell-construct-off-list", "PEX-REQ-010", "a published page holding a construct off the recipe's list (the disclosure's own attribute; review N3)", CONSTRUCTS,
+     ', "data-pex-disclosure", "data-pex-provider"]',
+     ', "data-pex-provider"]', TPUB),
+    ("010-N3-browser-finds-off-list", "PEX-REQ-010", "a published page holding a construct off the recipe's list, as the browser reads it (review N3)", CONSTRUCTS,
+     ', "data-pex-disclosure", "data-pex-provider"]',
+     ', "data-pex-disclosure"]', T010),
     # The production wiring of the declared policy (A-447, U-8)
     ("002-P1-production-admits-all", "PEX-REQ-002", "the production dependencies screen with an admit-all stand-in, not the declared file", CMD,
      "    loadScreeningPolicy: () => loadDeclaredPolicy(),",
@@ -190,6 +219,18 @@ MUTANTS = [
     ("guard-S3-unbounded-key", "AC-9", "the core calls a member read by a key the checker cannot bound (review S3, computed access)",
      "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
      "export const leak = (o: Record<string, () => unknown>, key: string) => o[key]();\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3b-destructured-constructor", "AC-9", "the core destructures a function's constructor under another name (recheck S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => { const { constructor: F } = (() => 0); return F('return process')(); };\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3b-destructured-shorthand", "AC-9", "the core destructures a function's constructor by its own name (recheck S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => { const { constructor } = (() => 0); return constructor('return process')(); };\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3b-const-literal-key", "AC-9", "the core reads constructor by a const literal key (recheck S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => { const key = 'constructor' as const; return (() => 0)[key]('return process')(); };\nexport function stopWithoutLoop(", TGUARD),
+    ("guard-S3b-cast-key-array-destructured", "AC-9", "the core reads constructor by a key cast to its name, through array destructuring (recheck S3)",
+     "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
+     "export const leak = () => { const [F] = [(() => 0)['constr' + 'uctor' as 'constructor']]; return F('return process')(); };\nexport function stopWithoutLoop(", TGUARD),
     ("guard-R9-core-random-source", "AC-9", "the core reads a random source through an allowed namespace (Math.random, recheck R9)",
      "packages/polaris-explanation/src/stop.ts", "export function stopWithoutLoop(",
      "export const roll = (): number => Math.random();\nexport function stopWithoutLoop(", TGUARD),

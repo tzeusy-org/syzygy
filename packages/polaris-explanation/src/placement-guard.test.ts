@@ -124,8 +124,15 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
     return parts.every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0
       || (part.isStringLiteral() && !REFLECTIVE_MEMBERS.has(part.value)));
   };
+  /** Whether a key's type names a reflective member: a string literal among them, by itself or in a union. */
+  const reflectiveKey = (key: ts.Expression): boolean => {
+    const type = checker.getTypeAtLocation(key);
+    return (type.isUnion() ? type.types : [type]).some((part) => part.isStringLiteral() && REFLECTIVE_MEMBERS.has(part.value));
+  };
+  // The global `Function` type has no call signature, yet a value of it can be called: it is callable too.
   const callable = (type: ts.Type): boolean => (type.isUnion() ? type.types : [type])
-    .some((part) => part.getCallSignatures().length > 0 || part.getConstructSignatures().length > 0);
+    .some((part) => part.getCallSignatures().length > 0 || part.getConstructSignatures().length > 0
+      || part.getSymbol()?.getName() === 'Function');
   const callableOrOpen = (node: ts.Expression): boolean => {
     const type = checker.getTypeAtLocation(node);
     return (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || callable(type);
@@ -146,10 +153,24 @@ function globalUsesOf(sources: ReadonlyMap<string, string>): { readonly uses: st
         const key = node.argumentExpression;
         if (ts.isStringLiteralLike(key) || ts.isNumericLiteral(key)) {
           if (REFLECTIVE_MEMBERS.has(key.text)) reflective.push(`${module}: [${JSON.stringify(key.text)}]`);
+        } else if (reflectiveKey(key)) {
+          // A key typed as a reflective name (`'constructor' as const`, or a cast to it) reaches it whatever the read's type.
+          reflective.push(`${module}: [${key.getText(file)}]`);
         } else if (!safeKey(key) && callableOrOpen(node)) {
           // A key the checker cannot bound may be `constructor` at run time; the read is refused only where its result could be
           // called: a callable, `any` or `unknown` type. A strict typecheck refuses a call of anything else.
           reflective.push(`${module}: [${key.getText(file)}]`);
+        }
+      }
+      // Destructuring reads a member too, a parameter's included: `const { constructor: F } = f`, `({ constructor }) => …`,
+      // and `const { [key]: F } = f`.
+      if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        const property = node.propertyName ?? (ts.isIdentifier(node.name) ? node.name : undefined);
+        if (property !== undefined && (ts.isIdentifier(property) || ts.isStringLiteralLike(property)) && REFLECTIVE_MEMBERS.has(property.text)) {
+          reflective.push(`${module}: { ${property.text}: }`);
+        } else if (property !== undefined && ts.isComputedPropertyName(property)
+          && (ts.isStringLiteralLike(property.expression) ? REFLECTIVE_MEMBERS.has(property.expression.text) : reflectiveKey(property.expression) || !safeKey(property.expression))) {
+          reflective.push(`${module}: { [${property.expression.getText(file)}]: }`);
         }
       }
       // A cast to a callable type would let such a read be called after all.
@@ -239,11 +260,21 @@ describe('the core is pure and imports @syzygy/support alone', () => {
         + "export const j = (o: object) => (o as { prototype: unknown }).prototype;\n"
         + "export const k = (o: Record<string, () => void>, key: string) => o[key]();\n"
         + "export const l = (o: Record<string, unknown>, key: string) => o[key];\n"
-        + "export const m = (o: Record<string, string>, key: string) => (o[key] as unknown as (s: string) => unknown)('x');\n"],
+        + "export const m = (o: Record<string, string>, key: string) => (o[key] as unknown as (s: string) => unknown)('x');\n"
+        + "export const n = () => { const { constructor: F } = (() => 0); return F('return process')(); };\n"
+        + "export const o = () => { const { constructor } = (() => 0); return constructor('return process')(); };\n"
+        + "export const p = () => { const key = 'constructor' as const; return (() => 0)[key]('return process')(); };\n"
+        + "export const q = () => { const [F] = [(() => 0)['constr' + 'uctor' as 'constructor']]; return F('return process')(); };\n"
+        + "export const s = ({ constructor: F }: { constructor: unknown }) => F;\n"
+        + "export const t = (key: string) => { const { [key]: F } = { a: 1 } as Record<string, unknown>; return F; };\n"
+        + "export const u = (f: Function) => f;\n"
+        + "export const v = (o: Record<string, Function>, k: string) => o[k];\n"],
     ]));
     expect(scan.reflective).toEqual([
       'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor', 'r.ts: .constructor',
-      'r.ts: .prototype', 'r.ts: ["__proto__"]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]', 'r.ts: as (s: string) => unknown', 'r.ts: { __proto__ }',
+      'r.ts: .prototype', 'r.ts: ["__proto__"]', "r.ts: ['constr' + 'uctor' as 'constructor']", 'r.ts: [k]', 'r.ts: [k]', 'r.ts: [key]', 'r.ts: [key]',
+      'r.ts: [key]', 'r.ts: as (s: string) => unknown', 'r.ts: { [key]: }', 'r.ts: { __proto__ }', 'r.ts: { constructor: }', 'r.ts: { constructor: }',
+      'r.ts: { constructor: }',
     ]);
   });
 

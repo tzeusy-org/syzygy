@@ -97,8 +97,9 @@ an author session second.
   (U-8, A-447). Generated text is screened where the run keeps it
   (`candidates/`), each item (a file's body, a file name) withheld
   whole on any match with the marker where it stood; span redaction
-  is not used. The site screens it again when publication (1.6)
-  renders it.
+  is not used. A stand-in author's result handed in by `--stand-in` is
+  screened the same way before publication (1.6) keeps or renders any
+  of it, so the publish step reads screened files only.
 - [x] 1.3 The egress check and the send record (PEX-REQ-003). Done by
   syzygy-x0j4.4.2 as the choke point a session step calls; the runner
   that calls it is 1.17.

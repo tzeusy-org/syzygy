@@ -274,7 +274,8 @@ describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with
   }, 120_000);
 
   it('runs no script and requests nothing outside the site\'s own files, on any published page', () => {
-    expect([...opened.keys()].length).toBe(16);
+    // Every page of the site, disclosure.html (PEX-REQ-003, 004) among them.
+    expect([...opened.keys()].length).toBe(17);
     for (const [name, page] of opened) {
       expect(page.scripts, name).toBe(0);
       expect(page.outside, name).toEqual([]);

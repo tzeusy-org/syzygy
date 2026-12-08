@@ -8,6 +8,7 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFil
 import { dirname, join, relative } from 'node:path';
 import { tempDir } from '@syzygy/test-kit';
 import { explain, type ExplainDependencies } from './command.js';
+import { loadDeclaredPolicy } from './screening-policy.js';
 
 /** Synthetic: a marker for the sweep, never a secret. */
 export const PLANTED_MARKER = 'PEX_SYNTHETIC_MARKER_7f3a';
@@ -81,9 +82,15 @@ export function writeRecipe(scratch: string): string {
 type PolicyLoad = Awaited<ReturnType<ExplainDependencies['loadScreeningPolicy']>>;
 type Decide = (path: string, bytes: Uint8Array) => unknown;
 
-/** A stand-in screening policy for the seam (the detector is task 1.2's): it withholds the paths it names and admits the rest. */
+/** A stand-in source screen for the seam: it withholds the paths it names and admits the rest. Generated text (what a session
+ * or a stand-in author hands back, and what publication renders) is screened under the declared policy all the same, as in
+ * production; a load with no policy for generated text withholds every generated item whole (fail closed). */
 export function standInPolicy(identity: string, decide: Decide): () => Promise<PolicyLoad> {
-  return async () => ({ screen: { policyIdentity: identity, decide: decide as never } });
+  return async () => {
+    const declared = await loadDeclaredPolicy();
+    if ('unreadable' in declared) throw new Error(declared.unreadable);
+    return { screen: { policyIdentity: identity, decide: decide as never }, ...(declared.policy === undefined ? {} : { policy: declared.policy }) };
+  };
 }
 
 export const withholdPlanted: Decide = (path) => (path === 'secrets/planted.env' ? { admit: false, class: 'excluded-artifact' } : { admit: true });

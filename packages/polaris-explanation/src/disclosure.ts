@@ -3,15 +3,15 @@
 // clone (`design.md`, "The command"), so a run records that it gave none. A run is configured with such a read only by a
 // stand-in author (task 1.4), and then the record states that the session read the raw clone unscreened and that a secret in it
 // may have reached each provider the run names; the same statement is on the site's disclosure page, which every page links to,
-// and in every page's machine-readable form. This module binds the disclosure. It grants no read.
+// and in every page's machine-readable form (the route's `data-pex-disclosure` attribute). This module binds the disclosure. It grants no read.
 import type { Declaration } from './declaration.js';
 import { isUnknown, type Unknown } from './vocabulary.js';
 
 /** Where the disclosure page sits under `site/`. */
 export const DISCLOSURE_PAGE = 'disclosure.html';
 
-/** The `<meta>` name under which each page carries the statement in its machine-readable form. */
-export const DISCLOSURE_META = 'polaris-explanation-disclosure';
+/** The shell-only attribute under which each page carries the statement in its machine-readable form, on the route's element. */
+export const DISCLOSURE_ATTRIBUTE = 'data-pex-disclosure';
 
 export interface Disclosure {
   /** Whether the run's recorded configuration gave an author session the unscreened clone. */
@@ -43,13 +43,13 @@ export function discloseRawRead(unscreenedCloneRead: boolean, declaration: Decla
 const escapeHtml = (text: string): string =>
   text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
 
-/** The `<meta>` element that carries the statement in a page's machine-readable form. */
-export function disclosureMeta(disclosure: Disclosure): string {
-  return `<meta name="${DISCLOSURE_META}" content="${escapeHtml(disclosure.statement)}">`;
+/** The route every page carries to the disclosure page, which carries the statement in its machine-readable form too: one shell
+ * mark (`data-pex-shell`, so a reader removing the shell gets an authored page back) whose `data-pex-disclosure` attribute is the
+ * statement and whose link resolves to the disclosure page. `toSite` is the path from the page to the site's top (`../` from
+ * `pages/`). Both attributes are on the recipe's shell-only list, so no authored page can forge either. */
+export function disclosureRoute(disclosure: Disclosure, toSite = ''): string {
+  return `<nav data-pex-shell="disclosure" ${DISCLOSURE_ATTRIBUTE}="${escapeHtml(disclosure.statement)}"><a href="${toSite}${DISCLOSURE_PAGE}">About this run: providers and disclosure</a></nav>`;
 }
-
-/** The route every page carries to the disclosure page. */
-export const DISCLOSURE_LINK = `<nav data-pex="disclosure-route"><a href="${DISCLOSURE_PAGE}">About this run: providers and disclosure</a></nav>`;
 
 /** The disclosure page: the statement, and every provider the run declared (PEX-REQ-003 asks the site to name each). */
 export function renderDisclosurePage(disclosure: Disclosure, declaration: Declaration | Unknown, policyIdentity: string | Unknown): string {
@@ -68,11 +68,10 @@ export function renderDisclosurePage(disclosure: Disclosure, declaration: Declar
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    disclosureMeta(disclosure),
     '<title>About this run: providers and disclosure</title>',
     '</head>',
     '<body>',
-    DISCLOSURE_LINK,
+    disclosureRoute(disclosure),
     '<main>',
     '<h1>About this run: providers and disclosure</h1>',
     `<p data-pex="disclosure">${escapeHtml(disclosure.statement)}</p>`,

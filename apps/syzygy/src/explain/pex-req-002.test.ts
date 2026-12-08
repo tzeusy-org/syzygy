@@ -6,9 +6,10 @@
 //
 // Observable: the output files, the payloads at the boundary (each stand-in start's directory), the run record's policy
 // identity, exclusion and redaction entries, the withheld markers in what the run kept, and the stop reason. The planted values,
-// the sweep and the policy digest are the checker's (`sessions.testkit.ts`). The site of this version publishes no candidate
-// (publication is task 1.6), so a redaction's marker is observed in the kept candidate under `candidates/`, the one place the
-// run keeps generated text; the site's own pages are swept with every other output file.
+// the sweep and the policy digest are the checker's (`sessions.testkit.ts`). Generated text reaches the output directory two ways
+// in this version: a session's result, kept by intake under `candidates/<attempt>/`, and a stand-in author's result handed in by
+// `--stand-in`, which the run publishes (its authored copy under `candidates/<identity>/authored/` and its pages under `site/`);
+// both are screened before anything is written, and every output file is swept.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +18,7 @@ import { tempDir } from '@syzygy/test-kit';
 import {
   PLANTED_ASSIGNMENT, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, type PreparedRun, type Start,
 } from './sessions.testkit.js';
+import { page, writePublishingRecipe, writeStandIn } from './publication-fixtures.testkit.js';
 
 const MARKER = '[withheld: this content matched the secret-detection policy]';
 const DECLARATION = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation"]}]}\n';
@@ -149,6 +151,51 @@ describe('PEX-REQ-002: nothing a session writes stays unscreened in the output d
       return undefined;
     };
     expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: a stand-in author result is screened before it is kept or published', () => {
+  it('withholds a page holding planted values (one in overlap form) whole, drops a file named by one, and publishes the rest', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const overlap = `token=AAAAAAAApassword = ${SYNTHETIC_STEM}0003`;
+    const planted = page(`Setup: ${PLANTED_ASSIGNMENT}`, `<h1>Setup</h1>\n<p>The service lives at ${PLANTED_URL} today; ${overlap}.</p>`);
+    const clean = page('A guide', '<h1>A guide</h1>\n<p>What the subject does.</p>');
+    const named = page('Named', '<p>a page whose file name holds the planted value</p>');
+    const standIn = writeStandIn(scratch, { 'index.html': planted, 'guide.html': clean, [`${PLANTED_ASSIGNMENT.replace(/ /gu, '')}.html`]: named });
+    const withRecipe = args(out).map((arg, index, all) => (all[index - 1] === '--recipe' ? writePublishingRecipe(scratch) : arg));
+    const result = await runExplain([...withRecipe, '--stand-in', standIn], declaredDependencies());
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['redactions']).toEqual([
+      { attempt: 'stand-in', file: 'index.html', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(planted) },
+      { attempt: 'stand-in', file: MARKER, item: 'name', class: 'excluded-artifact', sha256: sha256Hex(named) },
+    ]);
+    const candidates = record['candidates'] as { identity: string; authored: { path: string; sha256: string }[] }[];
+    expect(candidates[0]!.authored).toEqual([
+      { path: 'guide.html', sha256: sha256Hex(clean) },
+      { path: 'index.html', sha256: sha256Hex(MARKER) },
+    ]);
+    expect(readFileSync(join(out, 'candidates', candidates[0]!.identity, 'authored', 'index.html'), 'utf8')).toBe(MARKER);
+    expect(readFileSync(join(out, 'site/pages/guide.html'), 'utf8')).toContain('<p>What the subject does.</p>');
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: a session step that fails between its send and its intake leaves no working directory', () => {
+  it('removes work/ at the end of the step, so what the attempt wrote is not left unscreened', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const starts: Start[] = [];
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      await run.send('author-1', 'fixture-provider', standInStart(starts, 'author-1', 'fixture-provider', { 'index.html': `<p>${PLANTED_ASSIGNMENT}</p>\n` }));
+      throw new Error('the stand-in session step fails before its intake');
+    };
+    expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(1);
+    expect(starts.map((start) => start.attempt)).toEqual(['author-1']);
+    expect(existsSync(join(out, 'work'))).toBe(false);
     expect(sweep(out)).toEqual([]);
   });
 });

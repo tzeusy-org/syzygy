@@ -32,5 +32,5 @@ export { WITHHELD_MARKER, screenGenerated, screenGeneratedBytes, sourceScreen } 
 export type { DeclaredPolicy, GeneratedScreening, SecretDetector } from './screening.js';
 export { SOURCE_DIRECTORY, decideSend, providersLeft, withdrawnBetween } from './egress.js';
 export type { BuiltFile, SendDecision, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
-export { DISCLOSURE_LINK, DISCLOSURE_META, DISCLOSURE_PAGE, disclosureMeta, discloseRawRead, renderDisclosurePage } from './disclosure.js';
+export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';
