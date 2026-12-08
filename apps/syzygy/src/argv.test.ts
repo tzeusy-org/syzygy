@@ -18,7 +18,7 @@ import { isArgvFault, readArgv, type ArgvSpec } from './argv.js';
 const DAEMON: ArgvSpec = { valued: ['--root', '--state-dir', '--port'], stopAt: ['--help', '-h'], dashValue: 'take', repeat: 'last', positionals: false };
 /** `syzygy explain` (polaris-explanation 0.2.0, `design.md`, "The command"): every value refused when it starts with `-`, a repeat refused. */
 const EXPLAIN: ArgvSpec = {
-  valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in'],
+  valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in', '--live'],
   stopAt: ['--help', '-h'], dashValue: 'refuse', repeat: 'refuse', positionals: false,
 };
 const DOSSIER_ONE: ArgvSpec = { valued: [], dashValue: 'refuse', repeat: 'refuse', positionals: true };

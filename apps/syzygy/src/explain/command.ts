@@ -15,7 +15,8 @@
 // assessment that names a question is answered by the run's one escalation attempt (syzygy-x0j4.5.2, `coach-step.ts`). A stand-in
 // starts a coach attempt only when it records one (`<stand-in>/coach/`). With no launcher, a coach's recorded result handed in
 // with `--stand-in` (`<stand-in>/coach/out/assessment.json`) is screened and taken in directly (syzygy-x0j4.5.1,
-// `assessment.ts`). A missing or unreadable policy stops the run before it reads any source (PEX-REQ-002).
+// `assessment.ts`). `--live <roles>` beside `--stand-in` starts real sessions for the steps it names and stands in for the rest,
+// so a recorded candidate can be assessed by a real coach (the M2-B calibration, tasks 2.4 and 2.5). A missing or unreadable policy stops the run before it reads any source (PEX-REQ-002).
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
@@ -57,6 +58,8 @@ import {
   type RecipeFile,
   type RunRecord,
   type SourceScreen,
+  STEP_ROLES,
+  type StepRole,
 } from '@syzygy/polaris-explanation';
 import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
@@ -99,7 +102,8 @@ export interface ExplainDependencies {
   /** The session step, run after preparation, in place of the author step a launcher gives (tests of the egress seam). */
   readonly sessions?: SessionStep;
   /** How the author step launches its attempt: a stand-in when `--stand-in` is given, else the real agent tool (`session-runner.ts`).
-   * The coach and escalation attempts launch on the same launcher. */
+   * The coach and escalation attempts launch on the same launcher. A step `--live` names launches on the launcher given no
+   * stand-in. */
   readonly launcher?: (standIn: string | null) => SessionLauncher;
   /** The directory the recipe's `profile.json` names the design profile in; without it the coach is handed no profile, and told
    * why. */
@@ -123,7 +127,7 @@ export function productionDependencies(): ExplainDependencies {
 const USAGE = `syzygy explain — explain one repository at one pinned commit (polaris-explanation 0.2.0)
 
 Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> --out <dir>
-         --declaration <file> --budget <number> [--budget-measure <name>] [--recipe <dir>] [--stand-in <dir>]
+         --declaration <file> --budget <number> [--budget-measure <name>] [--recipe <dir>] [--stand-in <dir> [--live <roles>]]
 
   --repo <path>            a local clone; nothing is fetched or cloned
   --commit <revision>      resolved in that clone to exactly one commit, the pin
@@ -133,6 +137,8 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --budget-measure <name>  that measure (default: output-tokens)
   --recipe <dir>           the recipe (default: the one shipped in packages/polaris-explanation)
   --stand-in <dir>         recorded session results used in place of real sessions
+  --live <roles>           with --stand-in: the steps (author, repair, coach, escalation; comma-separated) that start real
+                           sessions all the same
   --help                   print this usage and exit
 `;
 
@@ -147,13 +153,29 @@ interface Inputs {
   readonly budget: { readonly limit: number; readonly measure: string };
   readonly recipe: string;
   readonly standIn: string | null;
+  /** The steps that start real sessions even with a stand-in; empty without `--live`. */
+  readonly live: readonly StepRole[];
+}
+
+const isStepRole = (value: string): value is StepRole => STEP_ROLES.some((role) => role === value);
+
+/** Reads `--live`'s value: distinct step roles, comma-separated, and only beside `--stand-in`. */
+function readLive(text: string | undefined, standIn: string | undefined): readonly StepRole[] | { readonly refused: string } {
+  if (text === undefined) return [];
+  if (standIn === undefined) return { refused: '--live is given without --stand-in: with no stand-in every step is live already' };
+  const names = text.split(',');
+  const roles = names.filter(isStepRole);
+  if (roles.length !== names.length || new Set(roles).size !== roles.length) {
+    return { refused: `--live must name distinct steps among ${STEP_ROLES.join(', ')}, comma-separated; got ${JSON.stringify(text)}` };
+  }
+  return roles;
 }
 
 type Parsed = { readonly inputs: Inputs } | { readonly help: true } | { readonly refused: string };
 
 function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
   const read = readArgv(args, {
-    valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in'],
+    valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in', '--live'],
     stopAt: ['--help', '-h'],
     dashValue: 'refuse',
     repeat: 'refuse',
@@ -173,6 +195,8 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
   const measure = read.values.get('--budget-measure') ?? 'output-tokens';
   if (!MEASURE.test(measure)) return { refused: `--budget-measure must be a lowercase measure name; got ${JSON.stringify(measure)}` };
   const standIn = read.values.get('--stand-in');
+  const live = readLive(read.values.get('--live'), standIn);
+  if ('refused' in live) return { refused: live.refused };
   return {
     inputs: {
       repo: path.resolve(value('--repo')),
@@ -182,6 +206,7 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
       budget: { limit, measure },
       recipe: path.resolve(read.values.get('--recipe') ?? defaultRecipe),
       standIn: standIn === undefined ? null : path.resolve(standIn),
+      live,
     },
   };
 }
@@ -319,6 +344,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       recipe: inputs.recipe,
       standIn: inputs.standIn,
       authorReadsUnscreenedClone: standIn.authorReadsUnscreenedClone,
+      ...(inputs.live.length === 0 ? {} : { live: inputs.live }),
     },
   });
   const write = async (next: RunRecord): Promise<void> => {
@@ -331,8 +357,10 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     const prepared = await prepare(inputs, deps, write, () => record, io);
     let blocked = prepared.blocked;
     let answered: Awaited<ReturnType<SessionStep>>;
-    const launcher = deps.launcher?.(inputs.standIn);
-    const step = deps.sessions ?? (launcher === undefined ? undefined : authorStep(launcher));
+    // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
+    const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
+    const authorLauncher = launcherFor('author');
+    const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher));
     let run: PreparedRun | undefined;
     let published: Published | undefined;
     if (blocked === undefined && step !== undefined) {
@@ -362,7 +390,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
           published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
         }
         if (published !== undefined && 'candidate' in published) {
-          const assessed = await assess(published, launcher, run, inputs.standIn, prepared, deps, out, write, () => record);
+          const assessed = await assess(published, launcherFor('coach'), launcherFor('escalation'), run, inputs.standIn, prepared, deps, out, write, () => record);
           if ('blocked' in assessed) blocked = assessed.blocked;
           else if ('unassessed' in assessed) published = { ...published, unassessed: assessed.unassessed };
         }
@@ -473,6 +501,7 @@ type Published =
 async function assess(
   published: { readonly candidate: string; readonly pages: readonly string[] },
   launcher: SessionLauncher | undefined,
+  escalationLauncher: SessionLauncher | undefined,
   run: PreparedRun | undefined,
   standIn: string | null,
   prepared: Prepared,
@@ -485,7 +514,7 @@ async function assess(
     if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
       return { unassessed: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
     }
-    return coachStep({ run, launcher, out, published, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
+    return coachStep({ run, launcher, escalationLauncher, out, published, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
   if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
   return { unassessed: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };

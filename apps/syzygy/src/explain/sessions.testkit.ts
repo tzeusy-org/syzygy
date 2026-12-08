@@ -78,7 +78,7 @@ export type { PreparedRun };
 /** A recipe whose settings the author step can read: the author instructions, the given author limits and an author ceiling. */
 export function writeSessionRecipe(
   scratch: string,
-  author: { readonly wallClockSeconds: number; readonly maxTurns: number } = { wallClockSeconds: 60, maxTurns: 5 },
+  author: { readonly wallClockSeconds: number; readonly maxTurns: number; readonly model?: string } = { wallClockSeconds: 60, maxTurns: 5 },
   authorCeiling = 1000,
 ): string {
   const directory = join(scratch, 'session-recipe');
