@@ -34,6 +34,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -91,6 +92,30 @@ def judge(proof: dict, probes: dict) -> list[dict]:
 
 
 MANAGED_SETTINGS = '/etc/claude-code'
+# The traces of the two probes, under the scratch directory's proof/ (real_mode_proof.py's own layout).
+TRACE_FILES = {'tools': Path('probe-tools/trace.txt'), 'confinement': Path('probe-confinement/trace.txt')}
+
+
+def unescape(text: str) -> str:
+    """A string as strace printed it, its escapes read; one it escaped some other way is kept as printed."""
+    try:
+        return json.loads(f'"{text}"')
+    except json.JSONDecodeError:
+        return text
+
+
+def exec_arguments(trace: Path) -> list[dict]:
+    """Every program the probe started, with the arguments it was started with, as strace printed them (strings cut at 400
+    bytes), in order; the user's home directory written as $HOME. Review S3: a program a hook starts shows here, by its arguments."""
+    home = os.environ.get('HOME', '')
+    found = []
+    for line in trace.read_text(errors='replace').splitlines():
+        match = re.search(r'execve\("([^"]+)", \[(.*?)\](?:\.\.\.)?, ', line)
+        if match is None:
+            continue
+        arguments = [unescape(argument) for argument in re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(2))]
+        found.append({'program': match.group(1), 'argv': [argument.replace(home, '$HOME') if home else argument for argument in arguments]})
+    return found
 
 
 def safe_mode_help(environment: dict | None) -> str:
@@ -111,6 +136,8 @@ def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], enviro
     listed = sorted(plugin['name'] for plugin in tools['init'].get('plugins', []) if plugin.get('path') == 'builtin')
     help_text = safe_mode_help(environment)
     return {
+        # The plain answer (review N4 and S3 of #1223): yes, by the tool's own account of --safe-mode.
+        'canContributeHooksUnderSafeMode': 'yes',
         'listed': listed,
         'safeModeHelp': help_text,
         'managedSettingsDirectoryPresent': os.path.exists(MANAGED_SETTINGS),
@@ -134,8 +161,9 @@ def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], enviro
         },
         'notSeen': {
             'label': 'Unknown',
-            'claim': 'whether a built-in hook ran in process: such a hook need not start a program, and the trace keeps no arguments, '
-                     'so the one /bin/sh and the one /usr/bin/ps each probe started are not attributed to anything',
+            'claim': 'whether a built-in hook ran in process: such a hook need not start a program. A hook that starts one shows in '
+                     'traces.<probe>.programsStartedWith, every program each probe started with its arguments; a record written '
+                     'before that list existed keeps no arguments, so its programs are not attributed to anything',
         },
         'consequence': "a built-in plugin ships with the tool, so what it may do changes with the tool's version and is covered only "
                        "by a proof at that version: the command starts no session on a version not proven (unprovenVersion in "
@@ -207,8 +235,18 @@ def main() -> int:
             'confinement': {k: v for k, v in proof['probes']['confinement'].items() if k != 'trace'},
             'confinementProbe': probes,
         },
-        'traces': {name: {k: part['trace'][k] for k in ('connects', 'programsStarted', 'instructionOrMemoryFilesOpened')}
+        'traces': {name: {**{k: part['trace'][k] for k in ('connects', 'programsStarted', 'instructionOrMemoryFilesOpened')},
+                          'programsStartedWith': exec_arguments(args.scratch / 'proof' / TRACE_FILES[name])}
                    for name, part in proof['probes'].items()},
+        # What neither the proof nor the command's checks cover (review N4 and N5 of #1223).
+        'notCovered': [
+            {'label': 'Inferred',
+             'claim': 'the version gate reads the version before the start and the tool is started by name, so an update that lands '
+                      'between the check and the start runs a version that was not checked: the attempt records the version checked'},
+            {'label': 'Inferred',
+             'claim': "the site's audit reads the site at the stop, so a process that escaped its session and outlived it could change "
+                      "a page's bytes after the audit: the manifest's digests are the audited bytes, and a reader can compare them"},
+        ],
         'builtinPlugins': builtin_plugins(proof['probes']['tools'], proof['probes']['confinement'],
                                           [part['trace']['programsStarted'] for part in proof['probes'].values()], environment),
     }

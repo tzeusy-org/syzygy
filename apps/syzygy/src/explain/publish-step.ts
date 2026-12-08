@@ -12,8 +12,9 @@
 // What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and `site/` (the
 // published site). It writes nothing anywhere else.
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, writeFile } from 'node:fs/promises';
+import { lstat, open, readdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
+import { realDirectoryUnder } from './site-audit.js';
 import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown, type WithheldItem } from '@syzygy/polaris-explanation';
 
 /** Where a stand-in's recorded author result is read from, under the `--stand-in` directory. */
@@ -143,17 +144,24 @@ export async function publishCandidate(input: {
     commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, disclosure: input.disclosure,
     source: input.source, provider: input.provider, ...(input.withheld === undefined ? {} : { withheld: input.withheld }),
   });
+  // Every write goes through real directories under the output directory, made one level at a time and checked, and creates its
+  // file (`wx`, which follows no link standing at the path): a link planted below the output directory is never written through
+  // (syzygy-x0j4.19, review S1).
   const kept = path.join(input.out, 'candidates', publication.candidate, 'authored');
   for (const file of input.authored) {
     const target = path.join(kept, ...file.path.split('/'));
-    await mkdir(path.dirname(target), { recursive: true });
+    if (!(await realDirectoryUnder(input.out, path.dirname(target), true))) {
+      throw new Error(`${path.dirname(target)} is not a real directory under the output directory: the candidate's authored files are not written through it`);
+    }
     await writeFile(target, file.bytes, { flag: 'wx' });
   }
   const site = path.join(input.out, 'site');
   for (const [name, text] of Object.entries(publication.files)) {
     const target = path.join(site, ...name.split('/'));
+    // A parent that is not a real directory was put there some other way: nothing is written through it, and the stop's audit
+    // names it and the page that is then missing.
+    if (!(await realDirectoryUnder(input.out, path.dirname(target), true))) continue;
     try {
-      await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, text, { flag: 'wx' });
     } catch (cause) {
       // Something already stands where publication writes (syzygy-x0j4.19): nothing that ran before this step writes there, so it

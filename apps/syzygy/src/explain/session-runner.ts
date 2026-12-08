@@ -371,7 +371,9 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
   const remedy = `no session was started. The command starts no session after each update of the tool until the new version is`
     + ` re-proven (${REPROVE}) and added to the proven versions by an adoption row; proven: ${proven.length === 0 ? 'none' : proven.join(', ')}`;
   if (isUnknown(version)) return `the session tool ${tool.command}'s version is not known (${version.unknown}), so its confinement is not proven: ${remedy}`;
-  const number = /^\d+\.\d+\.\d+/u.exec(version)?.[0];
+  // The version is the whole first word, so a pre-release or build of a proven version (`2.1.339-beta.1`, `2.1.339+patched`) is
+  // not that version (review N1).
+  const number = /^(\d+\.\d+\.\d+)(?: |$)/u.exec(version)?.[1];
   if (number !== undefined && Object.hasOwn(tool.proven, number)) return undefined;
   return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
 }
@@ -413,7 +415,14 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       if (unproven !== undefined) {
         return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', unproven) };
       }
-      await mkdir(temporary);
+      // Something already standing there was put there some other way (the command removes each attempt's): no process is started,
+      // and nothing standing there is used or removed (review N2).
+      try {
+        await mkdir(temporary);
+      } catch (cause) {
+        const why = `its temporary directory ${temporary} could not be made (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'}): no process was started`;
+        return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
+      }
       let ran: ProcessRun;
       try {
         ran = await runProcess(tool, options, request, { ...environment, TMPDIR: temporary });

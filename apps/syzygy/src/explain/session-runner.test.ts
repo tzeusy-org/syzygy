@@ -20,7 +20,7 @@ const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content"
 // Each process the stub starts names its pid file (under the test's scratch) on its command line, so a stray is findable.
 const STUB = `
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 const [mode, turns, pidFile] = process.argv.slice(2);
 // Asked for its version: it prints what the test gave it, or nothing.
 if (mode === 'version') {
@@ -47,6 +47,19 @@ process.stdin.on('end', () => {
     mkdirSync('../../site/pages', { recursive: true });
     writeFileSync('../../site/pages/index.html', '<p>planted</p>\\n');
     writeFileSync('../../site/stray.html', '<p>stray</p>\\n');
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'escapes-link' || mode === 'escapes-site-link') {
+    // A session that puts a link below the output directory, to a directory outside it, where publication would write: in place of
+    // the site's pages/ directory, or of the site itself.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const outside = pidFile.slice(0, -'grandchild.pid'.length) + 'outside';
+    mkdirSync(outside, { recursive: true });
+    if (mode === 'escapes-link') {
+      mkdirSync('../../site', { recursive: true });
+      symlinkSync(outside, '../../site/pages');
+    } else {
+      symlinkSync(outside, '../../site');
+    }
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
@@ -276,6 +289,8 @@ describe('the real launcher: a session starts only on a version of the tool its 
 
   it.each([
     ['a version not proven', '9.9.10 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.10 (stub tool), which is not a version its confinement was proven at: ${remedy}`],
+    ['a pre-release of a proven version', '9.9.9-beta.1 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9-beta.1 (stub tool), which is not a version its confinement was proven at: ${remedy}`],
+    ['a build of a proven version', '9.9.9+patched', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9+patched, which is not a version its confinement was proven at: ${remedy}`],
     ['a version that is not known', '', (tool: AgentTool) => `the session tool ${tool.command}'s version is not known (${[tool.command, ...tool.versionOptions].join(' ')} printed no version), so its confinement is not proven: ${remedy}`],
   ])('stops the run evidence or access blocked on %s, naming the remedy, with nothing built, sent or started', async (_name, version, detail) => {
     const { out, tool, record } = await gated(version);
@@ -296,6 +311,28 @@ describe('the real launcher: a session starts only on a version of the tool its 
     expect(launched.exit).toEqual({ code: 0, signal: null });
     expect((JSON.parse(readFileSync(join(directory, 'out/seen.json'), 'utf8')) as Record<string, unknown>)['tmpdir']).toBe(`${directory}.tmp`);
     // The stub wrote its bookkeeping there; the launcher removed the directory before it answered, not the command after.
+    expect(existsSync(`${directory}.tmp`)).toBe(false);
+  });
+
+  it('ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)', async () => {
+    const { scratch } = scratchWithSubject();
+    const directory = join(scratch, 'work', 'author-1');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(`${directory}.tmp`, 'planted');
+    const launched = await realLauncher(stubTool(scratch, 'success')).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    expect(launched.exit).toEqual({ unknown: 'no process was started' });
+    expect(launched.report.end).toBe('tool-error');
+    expect(readdirSync(directory)).toEqual([]);
+    expect(readFileSync(`${directory}.tmp`, 'utf8')).toBe('planted');
+  });
+
+  it('removes the attempt\'s TMPDIR when the start itself fails (review N3)', async () => {
+    const { scratch } = scratchWithSubject();
+    const directory = join(scratch, 'work', 'author-1');
+    mkdirSync(directory, { recursive: true });
+    // An argument the process cannot be started with: the start throws, after the directory was made.
+    const tool = { ...stubTool(scratch, 'success'), options: () => ['bad\u0000argument'] };
+    await expect(realLauncher(tool).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' })).rejects.toThrow();
     expect(existsSync(`${directory}.tmp`)).toBe(false);
   });
 
@@ -325,6 +362,27 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
     expect(files).toContain('site/source.html');
     const manifest = readFileSync(join(out, 'manifest.json'), 'utf8');
     expect([manifest.includes('pages/index.html'), manifest.includes('stray.html')]).toEqual([false, false]);
+  });
+
+  it('writes nothing through a link put in place of a directory of the site, and names the link (review S1)', async () => {
+    const { scratch, out, record } = await run('escapes-link');
+    const stop = record['stop'] as Record<string, unknown>;
+    expect(stop['reason']).toBe('recipe defect');
+    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages, pages/index.html');
+    // Publication wrote nothing outside the output directory.
+    expect(readdirSync(join(scratch, 'outside'))).toEqual([]);
+    expect(Object.keys(record['files'] as Record<string, string>).filter((name) => name.startsWith('site/pages'))).toEqual([]);
+    expect(Object.keys(record['files'] as Record<string, string>)).toContain('site/source.html');
+    expect(existsSync(join(out, 'site/source.html'))).toBe(true);
+  });
+
+  it('writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)', async () => {
+    const { scratch, record } = await run('escapes-site-link');
+    const stop = record['stop'] as Record<string, unknown>;
+    expect(stop['reason']).toBe('recipe defect');
+    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: ., evidence.html, index.html, pages/index.html, shell.css');
+    expect(readdirSync(join(scratch, 'outside'))).toEqual([]);
+    expect(Object.keys(record['files'] as Record<string, string>).filter((name) => name.startsWith('site/'))).toEqual([]);
   });
 });
 

@@ -22,7 +22,7 @@
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
 import { lstat, open, readFile, readdir, rename, mkdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   CONSTRUCTS_FILE,
@@ -67,7 +67,7 @@ import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
-import { auditSite, auditedStop } from './site-audit.js';
+import { auditSite, auditedStop, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
@@ -679,7 +679,8 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
  * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
  * the site as it is published, every page a link points to included (syzygy-x0j4.23). */
 async function writeShellPages(site: string, record: RunRecord): Promise<Record<string, string>> {
-  await mkdir(site, { recursive: true });
+  // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
+  if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};
   // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
   const candidate = record.candidates[0];
   const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
@@ -689,10 +690,32 @@ async function writeShellPages(site: string, record: RunRecord): Promise<Record<
   };
   const written: Record<string, string> = {};
   for (const [name, text] of Object.entries(pages)) {
-    await writeWhole(path.join(site, name), text);
-    written[name] = digest(Buffer.from(text, 'utf8'));
+    if (await writeSitePage(path.join(site, name), text)) written[name] = digest(Buffer.from(text, 'utf8'));
   }
   return written;
+}
+
+/** Writes one page of the site whole: into a new file of its own (`wx`, so no link or file standing there is written through),
+ * renamed over the page's path, which replaces a file or link standing there. False when it cannot: something that is not a file
+ * stands at the path, and the stop's audit names it. */
+async function writeSitePage(file: string, text: string): Promise<boolean> {
+  const partial = `${file}.${randomBytes(8).toString('hex')}.partial`;
+  try {
+    const handle = await open(partial, 'wx');
+    try {
+      await handle.writeFile(text);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(partial, file);
+    return true;
+  } catch (cause) {
+    await rm(partial, { force: true });
+    const code = (cause as NodeJS.ErrnoException).code;
+    if (code === 'EISDIR' || code === 'ENOTDIR' || code === 'EEXIST' || code === 'ENOTEMPTY') return false;
+    throw cause;
+  }
 }
 
 /** The shell pages, which the stop writes again whole after the audit. */
