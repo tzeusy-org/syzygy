@@ -281,6 +281,14 @@ export function decodeReferences(text: string): string | undefined {
   return out;
 }
 
+/** An address as a browser reads it: references decoded, tabs and line breaks removed, controls and spaces trimmed; undefined
+ * when it holds a reference this reader does not decode. Admission and the link check read an address the same way. */
+export function readAddress(raw: string): string | undefined {
+  const decoded = decodeReferences(raw);
+  if (decoded === undefined) return undefined;
+  return decoded.replace(/[\t\n\r]/gu, '').replace(/^[\u0000- ]+|[\u0000- ]+$/gu, '');
+}
+
 /** Every element of `nodes`, depth first, in document order. */
 export function* elementsOf(nodes: readonly Node[]): Generator<ElementNode> {
   for (const node of nodes) {

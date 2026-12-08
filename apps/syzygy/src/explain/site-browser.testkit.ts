@@ -125,3 +125,18 @@ export async function focusRingPixels(page: BrowserPage, id: string): Promise<{ 
   })()`);
   return { differing, perimeter: 2 * (Math.round(box.width) + Math.round(box.height)), tabs };
 }
+
+/** How many pixels of `clip` on `page` are ink: a luminance under 128 of 255, so dark text on the shell's white reads as ink and
+ * white or near-white does not (#1205 review B1). */
+export async function inkPixels(page: BrowserPage, clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<number> {
+  const shot = Buffer.from(await page.screenshot(clip)).toString('base64');
+  return page.evaluate<number>(`(async () => {
+    const image = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = 'data:image/png;base64,${shot}'; });
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+    const data = context.getImageData(0, 0, image.width, image.height).data;
+    let count = 0;
+    for (let k = 0; k < data.length; k += 4) if (0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2] < 128) count += 1;
+    return count;
+  })()`);
+}

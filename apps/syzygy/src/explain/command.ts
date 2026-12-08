@@ -31,7 +31,6 @@ import {
   stopRunRecord,
   stopWithoutLoop,
   unknownBecause,
-  isUnknown,
   type AdmittedSource,
   type DeclarationReading,
   type RecipeFile,
@@ -43,6 +42,9 @@ import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
+
+/** Why a stand-in's authorship statement names no provider: it was handed in, and no session was sent. */
+const STAND_IN_PROVIDER = 'the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it';
 
 export interface ExplainIo {
   readonly stdout: (text: string) => void;
@@ -329,13 +331,10 @@ async function publishStandIn(
   const authored = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
   if ('fault' in authored) return { unpublished: authored.fault };
   if (source === undefined) return { unpublished: 'the admitted source was not read, so no evidence reference can be resolved' };
-  // The provider the authorship statement names. A stand-in is a recorded result with no send record of its own, so it names the
-  // provider an author session would be sent to: the declaration's first. The session runner (tasks 1.17 and 1.18) names the
-  // provider of the session's own send record instead.
-  const declaration = current().declaration;
-  const provider = isUnknown(declaration)
-    ? unknownBecause(`the declaration was not read: ${declaration.unknown}`)
-    : declaration.providers[0]?.name ?? unknownBecause('the declaration names no provider');
+  // The provider the authorship statement names. A stand-in is a result handed in, with no send record: no session was sent, so
+  // no provider is known to have composed it, and the statement says so rather than naming the provider a session would have
+  // been sent to (#1205 review N4). The session runner (tasks 1.17 and 1.18) names the provider of the session's send record.
+  const provider = unknownBecause(STAND_IN_PROVIDER);
   const commit = current().subject.commit as string;
   const identity = current().recipe.identity;
   const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);

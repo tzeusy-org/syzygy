@@ -2,7 +2,7 @@
 // fragment to an element of that file with that id; one that does not is a failed check, recorded and marked where the link
 // stands, and the link is kept. A link with a scheme, or one that starts `//`, points outside the site: it is marked as external
 // and nothing here fetches it or reads it further.
-import { attributeOf, elementsOf, readMarkup, type MarkupDocument } from './markup.js';
+import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, type MarkupDocument } from './markup.js';
 
 export interface LinkResult {
   /** The site path of the page that holds the link. */
@@ -38,7 +38,7 @@ function idsOf(documents: ReadonlyMap<string, MarkupDocument>): Map<string, Set<
     const found = new Set<string>();
     for (const element of elementsOf(document.children)) {
       const id = attributeOf(element, 'id');
-      if (id !== undefined) found.add(id);
+      if (id !== undefined) found.add(decodeReferences(id) ?? id);
     }
     ids.set(path, found);
   }
@@ -59,18 +59,24 @@ export function checkLinks(files: Readonly<Record<string, string>>, others: read
   for (const [page, document] of [...documents].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))) {
     for (const element of elementsOf(document.children)) {
       if (element.namespace !== 'html' || element.name !== 'a' || element.close === null) continue;
-      const href = attributeOf(element, 'href');
-      if (href === undefined) continue;
+      const written = attributeOf(element, 'href');
+      if (written === undefined) continue;
       const at = element.close.end;
+      // The address a browser follows: decoded and trimmed, as admission reads it (#1205 review S1).
+      const href = readAddress(written);
+      if (href === undefined) {
+        results.push({ page, href: written, result: 'fails', detail: 'the link holds a character reference this checker does not decode', at });
+        continue;
+      }
       if (EXTERNAL.test(href)) {
-        results.push({ page, href, result: 'external', detail: 'a link outside the site: marked as external, and neither fetched nor resolved', at });
+        results.push({ page, href: written, result: 'external', detail: 'a link outside the site: marked as external, and neither fetched nor resolved', at });
         continue;
       }
       const hash = href.indexOf('#');
       const pathPart = hash < 0 ? href : href.slice(0, hash);
       const fragment = hash < 0 ? '' : href.slice(hash + 1);
       const target = pathPart === '' ? page : resolveSitePath(page, pathPart);
-      const fail = (detail: string): void => { results.push({ page, href, result: 'fails', detail, at }); };
+      const fail = (detail: string): void => { results.push({ page, href: written, result: 'fails', detail, at }); };
       if (target === undefined) {
         fail('the link climbs out of the site');
       } else if (files[target] === undefined && !others.includes(target)) {
@@ -78,7 +84,7 @@ export function checkLinks(files: Readonly<Record<string, string>>, others: read
       } else if (fragment !== '' && !(ids.get(target)?.has(fragment) ?? false)) {
         fail(`${target} holds no element with the id ${fragment}`);
       } else {
-        results.push({ page, href, result: 'resolves', detail: fragment === '' ? `the link reaches ${target}` : `the link reaches the element ${fragment} of ${target}`, at });
+        results.push({ page, href: written, result: 'resolves', detail: fragment === '' ? `the link reaches ${target}` : `the link reaches the element ${fragment} of ${target}`, at });
       }
     }
   }

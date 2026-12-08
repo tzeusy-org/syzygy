@@ -6,8 +6,8 @@
 // the framing mark, in the page's structure and in the words the shell writes at each kind block's start; the block with
 // neither, the unreferenced inference and the one-sided disagreement are each recorded as a failed check and marked in place;
 // both sides of the complete pair show the disagreement; every page holds the authorship statement with the recipe identity
-// and the provider the checker supplied (its declaration names `fixture-provider`); no kind label in the site reads
-// *observed*. The denominator is the fixture's blocks and the site's pages.
+// and, for a stand-in, the provider as Unknown with its reason, never the provider the declaration names (`fixture-provider`)
+// (#1205 review N4); no kind label in the site reads *observed*. The denominator is the fixture's blocks and the site's pages.
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -117,7 +117,7 @@ describe('PEX-REQ-033: kinds of statement stay distinguishable, and missing evid
     expect(shellMarks(blocks[10]!, 'disagreement')).toEqual([]);
   });
 
-  it('states on every page of the site that a model session composed it, with the recipe identity and the provider', () => {
+  it('states on every page of the site that a model session composed it, with the recipe identity, and a stand-in\'s provider as Unknown with the reason', () => {
     const identity = (run.record['recipe'] as { identity: string }).identity;
     expect(identity).toMatch(/^[0-9a-f]{64}$/u);
     const pages = htmlFiles(run.site);
@@ -125,19 +125,17 @@ describe('PEX-REQ-033: kinds of statement stay distinguishable, and missing evid
     for (const file of pages) {
       const statements = [...walk(readHtml(readText(join(run.site, file))))].filter((element) => element.attributes['data-pex-shell'] === 'authorship');
       expect(statements.map((statement) => textUnder(statement)), file).toEqual([
-        `This account was composed by a model session: recipe ${identity}, provider fixture-provider. Each statement in it is the author's reading of the source, whatever kind it is marked.`,
+        `This account was composed by a model session: recipe ${identity}, provider Unknown: the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it. Each statement in it is the author's reading of the source, whatever kind it is marked.`,
       ]);
     }
   });
 
-  it('states the provider as Unknown, with the reason, when the declaration names none', async () => {
+  it('records a stand-in\'s provider as Unknown with the reason, whether the declaration names a provider or none', async () => {
     const none = await runWithCandidate({ 'kinds.html': KINDS }, { subject: SUBJECT, declaration: '{"providers":[]}\n' });
-    const identity = (none.record['recipe'] as { identity: string }).identity;
-    expect((none.record['candidates'] as Record<string, unknown>[])[0]!['provider']).toEqual({ unknown: 'the declaration names no provider' });
-    for (const file of htmlFiles(none.site)) {
-      const statement = [...walk(readHtml(readText(join(none.site, file))))].find((element) => element.attributes['data-pex-shell'] === 'authorship')!;
-      expect(textUnder(statement), file).toBe(`This account was composed by a model session: recipe ${identity}, provider Unknown: the declaration names no provider. Each statement in it is the author's reading of the source, whatever kind it is marked.`);
-    }
+    expect([run, none].map((each) => (each.record['candidates'] as Record<string, unknown>[])[0]!['provider'])).toEqual([
+      { unknown: 'the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it' },
+      { unknown: 'the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it' },
+    ]);
   });
 
   it('labels no kind observed, anywhere in the site', () => {

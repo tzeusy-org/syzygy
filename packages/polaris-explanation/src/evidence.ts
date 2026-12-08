@@ -6,7 +6,8 @@
 // admitted set, its bytes are UTF-8 text, and lines start to end exist in it. A quotation, when one is claimed, must equal the
 // text of those lines once each run of whitespace in both is reduced to one space and the ends trimmed; an elision is written
 // `[…]`, and each part around it matches in order, the first at the start and the last at the end unless an elision stands
-// there. A resolving reference shows only that the cited text exists at the pinned commit, never that a statement is right.
+// there. A part meets an elision between words, never inside one, and an elision with nothing quoted around it matches nothing:
+// a cut word or an empty quotation would be a difference the specification does not allow (#1205 review S2). A resolving reference shows only that the cited text exists at the pinned commit, never that a statement is right.
 import { decodeUtf8 } from '@syzygy/support';
 import type { ReferenceFailure } from './vocabulary.js';
 
@@ -43,23 +44,33 @@ export function parseReference(reference: string): ParsedReference | undefined {
 
 const squeeze = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
+const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
+
+/** Whether a quoted part may meet an elision at offset `at` of `source`: not between two word characters, so no word is cut. */
+const between = (source: string, at: number): boolean =>
+  at <= 0 || at >= source.length || !(WORD_CHARACTER.test(source[at - 1]!) && WORD_CHARACTER.test(source[at]!));
+
 /** Whether `quotation` matches `cited` by the rule above. */
 export function quotationMatches(quotation: string, cited: string): boolean {
   const source = squeeze(cited);
   const parts = quotation.split(ELISION).map(squeeze);
   if (parts.length === 1) return parts[0] === source;
+  if (parts.every((part) => part === '')) return false;
   const first = parts[0]!;
   const last = parts[parts.length - 1]!;
-  if (!source.startsWith(first)) return false;
+  if (!source.startsWith(first) || !between(source, first.length)) return false;
   let at = first.length;
-  // The middle parts, each at its leftmost place after the one before: leftmost leaves the most room for those that follow.
+  // The middle parts, each at its leftmost place after the one before that meets its elisions between words: leftmost leaves
+  // the most room for those that follow.
   for (const part of parts.slice(1, -1)) {
     if (part === '') continue;
-    const found = source.indexOf(part, at);
+    let found = source.indexOf(part, at);
+    while (found >= 0 && !(between(source, found) && between(source, found + part.length))) found = source.indexOf(part, found + 1);
     if (found < 0) return false;
     at = found + part.length;
   }
-  return source.endsWith(last) && source.length - last.length >= at;
+  const lastAt = source.length - last.length;
+  return source.endsWith(last) && lastAt >= at && between(source, lastAt);
 }
 
 /** Resolves one reference, with the quotation it claims or null. */

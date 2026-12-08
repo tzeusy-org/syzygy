@@ -88,8 +88,10 @@ both is one space and the ends are trimmed. Nothing else may differ: not
 a word, a letter's case or a punctuation mark. An omission is written
 `[…]` (the one character U+2026 between brackets), and the parts around
 it must occur in the lines in order, the first at their start and the
-last at their end. A quotation that differs fails as
-`quotation-mismatch`.
+last at their end. An omission stands between words, never inside one:
+`not […] safe` does not quote `nothing but safe`. A quotation that is
+only an omission quotes nothing and fails. A quotation that differs
+fails as `quotation-mismatch`.
 
 ## Kinds of statement
 

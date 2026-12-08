@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
 import { decodeReferences, elementsOf, readMarkup } from './markup.js';
-import { checkSite, publish, type AuthoredFile } from './publication.js';
+import { checkSite, publish, SHELL_CSS, type AuthoredFile } from './publication.js';
 
 const shipped = readFileSync(new URL('../recipe/constructs.json', import.meta.url));
 const list = readConstructList(shipped) as ConstructList;
@@ -226,6 +226,73 @@ describe('the value rules close the residuals a stylesheet rule can name', () =>
 
   it('admits a zero minimum inside minmax(), which is not a zero track', () => {
     expect(sheetClasses('main { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; }')).toEqual([]);
+  });
+});
+
+describe('the #1205 review: what an authored page or stylesheet may not do to the shell', () => {
+  const details = (html: string): string[] => judgePage(encode(html), list).findings.map((finding) => `${finding.class}: ${finding.detail}`);
+  const sheetDetails = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
+
+  it('refuses a selector naming a shell mark or a shell id, in any case (B1)', () => {
+    expect(sheetDetails('main p [data-pex-shell="failed-check"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-shell]']);
+    expect(sheetDetails('[DATA-PEX-CHECK] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-check]']);
+    expect(sheetDetails('#pex-check-1 { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s id #pex-check-1']);
+    expect(sheetDetails('[id="PEX-check-1"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [id]']);
+    expect(sheetDetails('span { color: #ffffff; } #mine { color: #333333; }')).toEqual([]);
+  });
+
+  it('admits the shell\'s own stylesheet, whose pins on its marks are the only !important a stylesheet may carry (B1)', () => {
+    expect(judgeStylesheet(encode(SHELL_CSS), list, 'shell')).toEqual([]);
+    expect(SHELL_CSS).toContain('[data-pex-shell], [data-pex-shell] * { color: #1b1b1b !important; background-color: #ffffff !important;');
+    expect(sheetDetails('span { color: #1b1b1b !important; }')).toEqual(['unlisted-construct: !important on color']);
+  });
+
+  it('refuses a block, or a mark, inside a link, and a mark on a link (B2)', () => {
+    expect(details(page('<main><a href="b.html"><p data-pex-kind="declares">x</p></a></main>'))).toEqual([
+      'unlisted-construct: <p> inside a link, where the shell could not mark it',
+      'unlisted-construct: the mark data-pex-kind on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><p data-pex-framing=""><a href="b.html"><span data-pex-ref="a.py#L1">x</span></a></p></main>'))).toEqual([
+      'unlisted-construct: the mark data-pex-ref on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><a href="b.html" data-pex-kind="declares">x</a></main>'))).toEqual([
+      'unlisted-construct: the mark data-pex-kind on or inside a link, where the shell could not place its marks',
+    ]);
+    expect(details(page('<main><p data-pex-framing="">See <a href="b.html"><em>b</em></a>.</p></main>'))).toEqual([]);
+  });
+
+  it('refuses a character reference in an id or a mark the shell reads as written (B3)', () => {
+    expect(details(page('<main><p data-pex-framing="" id="pex&#45;check-1">x</p></main>'))).toEqual(['unparseable: a character reference in id on <p>, which the shell reads as written']);
+    expect(details(page('<main><p data-pex-kind="decl&#97;res" data-pex-ref="a.py#L1">x</p></main>'))).toEqual(['unparseable: a character reference in data-pex-kind on <p>, which the shell reads as written']);
+  });
+
+  it('refuses one id on two elements (N3)', () => {
+    expect(details(page('<main><p data-pex-framing="" id="a">x</p><p data-pex-framing="" id="a">y</p></main>'))).toEqual(['unparseable: the id "a" on more than one element']);
+  });
+
+  it('refuses a mark on an element that holds no text (N2)', () => {
+    expect(details(page('<main><hr data-pex-kind="declares"><p data-pex-framing="">after</p></main>'))).toEqual(['unlisted-construct: the mark data-pex-kind on <hr>, an element that holds no text']);
+  });
+
+  it('refuses authored text that reads as the shell\'s, across an element boundary too (N1)', () => {
+    expect(details(page('<main><p data-pex-framing="">Check failed: nothing.</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "Check failed:"']);
+    expect(details(page('<main><p data-pex-framing="">This account was <em>composed by a model session</em>: mine.</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "This account was composed by a model session"']);
+    expect(details(page('<main><p data-pex-framing="">[the author&#39;s inference] x</p></main>'))).toEqual(['reserved-for-shell: text that reads as the shell\'s: "[the author\'s inference]"']);
+    expect(details(page('<main><p data-pex-framing="">A check failed once; it is Unknown why.</p></main>'))).toEqual([]);
+  });
+
+  it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
+    expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
+    expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
+    expect(sheetDetails('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual([]);
+    expect(sheetDetails('p { color: #1b1b1b; background-color: #ffffff; }')).toEqual([]);
+  });
+
+  it('refuses a skew of a right angle in either direction (E12)', () => {
+    expect(details(page('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text x="1" y="15" transform="skewX(-90)">a</text><text x="1" y="15" transform="skewY(270)">b</text></svg>'))).toEqual([
+      'unlisted-construct: a skew of a right angle in transform on <text>',
+      'unlisted-construct: a skew of a right angle in transform on <text>',
+    ]);
   });
 });
 

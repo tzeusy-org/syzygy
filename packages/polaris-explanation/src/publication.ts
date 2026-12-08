@@ -19,11 +19,14 @@
 //   zero font size, width, height, line height or grid track, no negative value, no reversed direction, no background in the
 //   text's own colour; on an SVG presentation attribute, read decoded as a browser reads it, the same rules, and no transform
 //   that flattens, no viewBox of no width or height and no `fill="none"` on text). They are not proof. What still passes them
-//   (#1203 review S3): a text colour equal to a background set by another rule or on another element; a size tiny but not zero
+//   (#1203 review S3; a rule whose text colour equals its own background is refused since #1205 review S3): a text colour equal
+//   to a background set by another rule or on another element; a size tiny but not zero
 //   (`font-size: 0.001px`, `max-width: 0.0001px`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
 //   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
 //   text outside its drawing; a neighbour's background painted over the white inner band of the focus ring where it meets the
-//   ring's outline colour. The conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
+//   ring's outline colour; an authored block moved off the page (a large margin), which takes the shell's marks inside it along
+//   with the statement they are about. The shell's own marks are pinned against every other listed property (`SHELL_CSS`). The
+//   conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
 //   ring's pixels on the outline's own colour; no browser row checks the other residuals.
 //
 // Evidence, links and kinds (PEX-REQ-020 to 022, 033, 034; syzygy-x0j4.4.4):
@@ -136,12 +139,21 @@ const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
 
 /** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline`, `box-shadow` or `:focus-visible`.
  * The focus ring is two-tone, a dark red outline outside a white band, so it shows on any one background an author may paint
- * around a link: an author background of the outline's own colour hid a one-colour ring (#1203 review S1). */
+ * around a link: an author background of the outline's own colour hid a one-colour ring (#1203 review S1).
+ *
+ * The shell's marks are drawn as the shell says, whatever an authored stylesheet says (#1205 review B1): every property on the
+ * authored list that could hide or move a mark's words is pinned with `!important` on each mark and everything inside it, and an
+ * authored `!important` is refused, so no authored rule outranks these. A selector naming a mark or a shell id is refused too. */
 export const SHELL_CSS = [
   'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
   'a { color: #0b4f9c; }',
   'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }',
-  `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,
+  `[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; `
+    + 'line-height: 1.5 !important; letter-spacing: normal !important; text-transform: none !important; vertical-align: baseline !important; '
+    + 'width: auto !important; min-width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; '
+    + 'padding: 0 !important; border: none !important; }',
+  `a[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] a { color: #0b4f9c !important; }`,
+  `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }`,
   '',
 ].join('\n');
 

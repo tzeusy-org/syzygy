@@ -128,6 +128,28 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     expect(requests).toEqual([]);
   });
 
+  it('marks an outside link as external however its address is spelled, as a browser reads it, and nothing requests it', async () => {
+    // #1205 review S1: a reference or a leading space in the address is decoded and trimmed by the browser, which follows the
+    // link out; the check reads the address the same way.
+    const spelled = await runWithCandidate({
+      'spelled.html': page('Spelled', [
+        '<main>',
+        `<p data-pex-framing="">One <a href="${outside.replace('http:', 'http&#58;')}/1">a</a>, two <a href=" ${outside}/2">b</a>,`,
+        `three <a href="&#104;${outside.slice(1)}/3">c</a>.</p>`,
+        '</main>',
+      ].join('\n')),
+    });
+    const checks = (spelled.record['checks'] as Record<string, unknown>[])
+      .filter((check) => check['check'] === 'link' && String(check['subject']).startsWith('pages/spelled.html'))
+      .map((check) => check['result']);
+    // The shell's link back to the contents, then the three outside links.
+    expect(checks).toEqual(['passed', 'not-run', 'not-run', 'not-run']);
+    const main = [...walk(readHtml(readText(join(spelled.site, 'pages', 'spelled.html'))))].find((element) => element.tag === 'p' && element.attributes['data-pex-framing'] !== undefined)!;
+    const elements = main.children.filter((child): child is CheckerElement => typeof child !== 'string');
+    expect(elements.filter((element) => element.tag === 'a').map((link) => elements[elements.indexOf(link) + 1]?.attributes['data-pex-shell'])).toEqual(['external', 'external', 'external']);
+    expect(requests).toEqual([]);
+  });
+
   it('checks every link the crawler finds, the shell\'s included, and fails none the crawler resolves', () => {
     const crawled = crawl(run.site).filter((link) => !link.page.startsWith('source.html'));
     const recorded = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link');

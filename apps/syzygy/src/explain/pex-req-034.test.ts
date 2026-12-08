@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, textUnder, walk, type CheckerElement, type PublishedRun } from './publication-fixtures.testkit.js';
-import { findBrowserExecutable, launchBrowser, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
+import { findBrowserExecutable, inkPixels, launchBrowser, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
 
 const SUBJECT = {
   first: { 'src/app.py': 'while True:\n    attempt_once()\n' },
@@ -40,6 +40,32 @@ const FOUR: readonly (readonly [string, string])[] = [
   ['failing', '[data-pex-shell="failed-check"]'],
   ['figure', '[data-pex-gap]'],
 ];
+
+/** An admitted stylesheet that paints every authored block and inline element dark, its text the same dark, and its inline
+ * elements tiny, spaced out and raised out of the line: each rule is on the recipe's list and passes the value rules (#1205
+ * review B1). The shell's marks must stay legible inside it. */
+const HOSTILE_CSS = [
+  'main, p, div, figure, span, em { background-color: #1b1b1b; }',
+  'p, div, figure, span, em, a { color: #1b1b1b; border-color: #1b1b1b; letter-spacing: 9px; line-height: 0.01; }',
+  'span, em, a { font-size: 0.001px; vertical-align: 9999px; margin-left: 9999px; }',
+  '',
+].join('\n');
+
+/** In the page: each shell mark with words, its kind, whether it is drawn (as VISIBLE), the contrast of its text colour with
+ * the first background behind it that is not transparent, and its box. */
+const LEGIBLE = `[...document.querySelectorAll('[data-pex-shell]')].filter((element) => element.textContent.trim() !== '').map((element) => {
+  const parse = (colour) => (colour.match(/[0-9.]+/g) || []).map(Number);
+  const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  let background = [255, 255, 255];
+  for (let at = element; at !== null; at = at.parentElement) {
+    const value = parse(getComputedStyle(at).backgroundColor);
+    if (value.length === 3 || (value.length === 4 && value[3] > 0)) { background = value.slice(0, 3); break; }
+  }
+  const [light, dark] = [luminance(parse(getComputedStyle(element).color)), luminance(background)].sort((a, b) => b - a);
+  const box = element.getBoundingClientRect();
+  return { kind: element.getAttribute('data-pex-shell'), contrast: (light + 0.05) / (dark + 0.05), box: { x: box.x, y: box.y, width: box.width, height: box.height }, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 };
+})`;
 
 /** Shell marks that are about the page, not a block: they stand at the page's head or top. */
 const PAGE_LEVEL = new Set(['style', 'navigation', 'authorship']);
@@ -105,8 +131,13 @@ describe('PEX-REQ-034: a qualification sits with the statement it qualifies (in 
 describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits with the statement it qualifies (rendered, no interaction)', () => {
   let browser: Browser;
   let run: PublishedRun;
+  let hostile: PublishedRun;
   beforeAll(async () => {
     run = await runWithCandidate({ 'qualified.html': QUALIFIED }, { subject: SUBJECT });
+    hostile = await runWithCandidate({
+      'qualified.html': QUALIFIED.replace('</head>', '<link rel="stylesheet" href="hostile.css">\n</head>'),
+      'hostile.css': HOSTILE_CSS,
+    }, { subject: SUBJECT });
     browser = await launchBrowser(executable!);
   }, 60_000);
   afterAll(async () => {
@@ -144,5 +175,29 @@ describe.skipIf(executable === undefined)('PEX-REQ-034: a qualification sits wit
       ['kind', 'figure'], ['evidence-routes', 'figure'], ['evidence-route', 'figure'],
     ]);
     expect(marks.filter((mark) => mark.text !== '' && !mark.shown)).toEqual([]);
+  });
+
+  it('draws every worded mark legibly whatever an admitted stylesheet sets: contrast, place and ink (#1205 review B1)', async () => {
+    expect(hostile.record['refused'] ?? (hostile.record['candidates'] as Record<string, unknown>[])[0]!['refused'] ?? []).toEqual([]);
+    const tab: BrowserPage = await browser.newPage();
+    try {
+      await prepareOffline(tab);
+      await tab.navigate(pathToFileURL(join(hostile.site, 'pages', 'qualified.html')).href);
+      const marks = await tab.evaluate<{ kind: string; contrast: number; inside: boolean; box: { x: number; y: number; width: number; height: number } }[]>(LEGIBLE);
+      const seen: [string, boolean, boolean, boolean][] = [];
+      for (const mark of marks) {
+        const ink = await inkPixels(tab, { x: Math.max(0, Math.floor(mark.box.x)), y: Math.max(0, Math.floor(mark.box.y)), width: Math.max(1, Math.ceil(mark.box.width)), height: Math.max(1, Math.ceil(mark.box.height)) });
+        seen.push([mark.kind, mark.contrast >= 4.5, mark.inside, ink >= 20]);
+      }
+      expect(seen).toEqual([
+        ['navigation', true, true, true], ['authorship', true, true, true],
+        ['kind', true, true, true], ['evidence-route', true, true, true],
+        ['kind', true, true, true],
+        ['kind', true, true, true], ['evidence-route', true, true, true], ['failed-check', true, true, true], ['what-a-check-shows', true, true, true],
+        ['kind', true, true, true], ['evidence-routes', true, true, true], ['evidence-route', true, true, true],
+      ]);
+    } finally {
+      await tab.close();
+    }
   });
 });

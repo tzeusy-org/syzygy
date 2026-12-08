@@ -122,6 +122,22 @@ describe('PEX-REQ-022: a failed reference is shown as failed, and a resolving on
     expect(marked).toEqual(['evidence.html', 'pages/refs.html']);
   });
 
+  it('states the same sentence beside a page\'s first mark when that mark is a check not run (#1205 review N6, E7)', async () => {
+    const unrun = await runWithCandidate({
+      'dot.html': page('Dot', [
+        '<main>',
+        '<figure data-pex-figure="" data-pex-framing="">',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="10" fill="#333"></circle></svg>',
+        '<figcaption>A dot</figcaption>',
+        '<div data-pex-text-equivalent=""><p>A dark dot.</p></div>',
+        '</figure>',
+        '</main>',
+      ].join('\n')),
+    }, { subject: SUBJECT });
+    const first = firstMark(readHtml(readText(join(unrun.site, 'pages', 'dot.html'))))!;
+    expect([first.mark.attributes['data-pex-shell'], first.next?.attributes['data-pex-shell'], textUnder(first.next!)]).toEqual(['check-not-run', 'what-a-check-shows', SENTENCE]);
+  });
+
   it('says on a site whose references all resolve that the cited text exists at the pinned commit, and carries no check mark', () => {
     const evidence = readHtml(readText(join(passing.site, 'evidence.html')));
     const entries = [...walk(evidence)].filter((element) => element.tag === 'li' && element.attributes['id']?.startsWith('pex-ref-'));
