@@ -1,0 +1,231 @@
+{
+  "title": "syzygy-x0j4.4.5 (PEX M1-E) milestone evidence: recipe v1's first half, the session runner in stand-in and real mode",
+  "bead": "syzygy-x0j4.4.5",
+  "tasks": [
+    "1.16",
+    "1.17",
+    "1.18"
+  ],
+  "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444; design as amended by A-445)",
+  "commit": "be4fc3e61029918c315a83fc134e728388cf7717",
+  "subject": [
+    "packages/polaris-explanation/src/session.ts",
+    "packages/polaris-explanation/src/run-record.ts",
+    "apps/syzygy/src/explain/session-runner.ts",
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/egress.ts",
+    "packages/polaris-explanation/recipe/author.md",
+    "packages/polaris-explanation/recipe/repair.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/settings.json"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/session.ts": "05a78302cee3421f33748f44d44f8a30e2ed81f2ded295529279be3fe5e86203",
+    "packages/polaris-explanation/src/run-record.ts": "0cba3ab0e8d7ea3d359e4bf8102f92d282f2592438664e83457802057b74412b",
+    "apps/syzygy/src/explain/session-runner.ts": "b5fbef7131815bc722a1b9d200bf6fecd2a185126e8b10c6bc26898afefa25b9",
+    "apps/syzygy/src/explain/command.ts": "ea9665a4ae6cf11f3e2f727e49dac105595ca3e695038982c86d4dd8a395a86a",
+    "apps/syzygy/src/explain/egress.ts": "44f19ef0d5537b19339fd68e43907c603e8ac4be63ff119875d29e411e847f1d",
+    "packages/polaris-explanation/recipe/author.md": "3761d2629d2908cbd0fdddf7f32c0aef7de08ae0eadf4ec321658a75c572754b",
+    "packages/polaris-explanation/recipe/repair.md": "92d8b0b74e80709c69337438817d8e37d0d3df76631b518ee22e6860b5aa1e1d",
+    "packages/polaris-explanation/recipe/reader-tasks.md": "c6113e40301fbfa62facc17639bccce0cbb07d72d2b5ac698af309de3871e56a",
+    "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd"
+  },
+  "testFilesSha256": {
+    "packages/polaris-explanation/src/session.test.ts": "dd5210a74e00024aa4c628566fea986461093e0e06acc936a8ae7dc53d89bbc9",
+    "apps/syzygy/src/explain/session-runner.test.ts": "fe497b0880fb460bbdf37b95852f540632cd859ca0935f9ead509ceafe1998d4",
+    "apps/syzygy/src/explain/pex-req-003.test.ts": "21b134a980633540a52ee7befa604ffa1d3d48cb693ca24bb026a809450a25f5",
+    "apps/syzygy/src/explain/pex-req-050.test.ts": "9aaa4e947969d157b3a1767bc733036d3ca8d344eca568dc16c46414bcd96662",
+    "apps/syzygy/src/explain/pex-req-052.test.ts": "d13df18de74e8321dae02bf7901ddf74d8ea5a84635ffb9e46edcd0c8af3c8a5"
+  },
+  "mutationRecord": {
+    "path": "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+    "commit": "be4fc3e61029918c315a83fc134e728388cf7717",
+    "killed": 26,
+    "survived": 0,
+    "of": 26,
+    "unmutatedRunsGreen": true,
+    "unmutatedRunsIdentical": true
+  },
+  "falsifiersByRequirement": {
+    "PEX-REQ-010": [
+      {
+        "falsifier": "a session's candidate recorded as a stand-in's",
+        "mutant": "pub-K1-session-published-as-stand-in",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-002": [
+      {
+        "falsifier": "a session's candidate published from anything but intake's screened copy",
+        "mutant": "pub-K2-published-from-elsewhere",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-050": [
+      {
+        "falsifier": "what an attempt with no usable result wrote left in the output directory",
+        "mutant": "050-D1-unused-attempt-left",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an attempt tried again after it ended with no usable result",
+        "mutant": "050-R1-attempt-tried-again",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the result of an attempt with no usable result taken as a candidate",
+        "mutant": "050-R2-failed-result-taken",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an attempt whose usage was not reported charged below its ceiling",
+        "mutant": "050-R3-unreported-charged-zero",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a stalled attempt not ended as wall-clock-limit",
+        "mutant": "050-R4-wall-clock-not-recorded",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a stalled attempt's process group left running",
+        "mutant": "050-R5-only-the-child-ended",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an attempt that ignores the request to stop never ended",
+        "mutant": "050-R6-no-kill-after-grace",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the step's turn limit not given to the tool",
+        "mutant": "050-R7-turn-limit-not-passed",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-003": [
+      {
+        "falsifier": "an attempt started before its send record is written",
+        "mutant": "003-S1-started-before-send",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a working directory that does not hold what the session is handed",
+        "mutant": "003-S2-handover-missing",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a result read from outside out/",
+        "mutant": "003-S3-result-read-beyond-out",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a symlink under out/ followed out of the working directory",
+        "mutant": "003-S4-symlink-under-out-followed",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a working directory holding a symlink sent",
+        "mutant": "003-S5-planted-symlink-sent",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-052": [
+      {
+        "falsifier": "an attempt missing from the run record",
+        "mutant": "052-U1-attempt-not-recorded",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a figure the tool did not report recorded as zero",
+        "mutant": "052-U2-unreported-as-zero",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a stand-in attempt's unreported figures recorded as zero",
+        "mutant": "052-U3-stand-in-unreported-as-zero",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "usage the stand-in reported not recorded as reported",
+        "mutant": "052-U4-stand-in-result-ignored",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the model the tool reported not recorded",
+        "mutant": "052-U5-model-dropped",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the tool's worked-out cost recorded as a reported count",
+        "mutant": "052-U6-cost-not-labelled-inferred",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the values of the operator's environment written into the record",
+        "mutant": "052-U7-environment-values-recorded",
+        "outcome": "killed"
+      }
+    ],
+    "task 1.18": [
+      {
+        "falsifier": "the option that confines the tool's files and removes its execution tools dropped",
+        "mutant": "118-O1-restricted-dropped",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the command's whole environment given to the session",
+        "mutant": "118-O2-whole-environment-passed",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the switch that keeps the tool's traffic to the provider dropped",
+        "mutant": "118-O3-traffic-switch-dropped",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the process started outside its working directory",
+        "mutant": "118-O4-started-elsewhere",
+        "outcome": "killed"
+      }
+    ]
+  },
+  "realModeProof": {
+    "path": "docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json",
+    "subject": "a synthetic public-shaped fixture subject (tallyho: a README, a small Python package and its test, a planted .env, a CLAUDE.md and a pyproject.toml), never a real repository",
+    "runAt": "commit f2c42fc62 (session-runner.ts sha256 recorded in the proof); the runner's launch and options are unchanged since, the publish join added after",
+    "observed": [
+      "[Observed] the options of the installed tool (claude 2.1.339) confirmed by its init event: tools Glob, Grep, Read, Write only; no MCP server, slash command or skill",
+      "[Observed] one author attempt, sent the admitted set only (README.md, three Python files); .env withheld excluded-artifact, CLAUDE.md and pyproject.toml unclassifiable-excluded",
+      "[Observed] every TCP destination of the process tree was api.anthropic.com (160.79.104.10, 2607:6bc0::10) on 443, with CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1; without the switch the tool also reached a logging intake, which is why the switch is set",
+      "[Observed] reads and writes outside the working directory, through a symlink and a directory symlink, were denied, and the outside canary never reached the reply; no CLAUDE.md, AGENTS.md or CLAUDE.local.md was opened; a planted .claude/settings.json hook did not run",
+      "[Observed] what the tool reads and writes of its own under HOME: it reads $HOME/.claude/settings.json and its own login (by the tool's own mechanism; nothing copied or printed); it writes a process record, a version lock, a plugin-store cache file and a probe under its temporary directory (recorded as the launch's toolState)"
+    ]
+  },
+  "notChecked": [
+    "The real attempt on the reference subject (task 1.18's last sentence): not run in this package, which proves real mode on a synthetic subject only, as directed.",
+    "The installed tool's own confinement is the tool's: denied reads and writes were observed for the paths probed, not proved for every path; the runner adds a working directory holding only the admitted set and the recipe, and screens only what comes back from out/.",
+    "The tool lists built-in agents (claude, Explore, general-purpose, Plan) in its init event; --tools leaves no Agent tool to start one, observed by the tools probe, not by an attempt that tried.",
+    "Usage is read from the tool's final result as reported; costUsd is labelled Inferred, the tool's own figure.",
+    "The real launcher's wall-clock end and process-group kill are tested on a stub tool, not on the installed tool.",
+    "The baseline's skill bytes at the time it ran were not captured; the record infers them from the skills repository's history (sameBytesAtBaseline, Inferred).",
+    "No candidate is assessed: the run stops recipe defect after publishing (milestone 2)."
+  ],
+  "decisions": [
+    "The command publishes the author attempt's result as intake kept it (screened, under candidates/<attempt>/), never the files the session wrote, which intake has already removed; the candidate records its origin, stand-in or author-session.",
+    "With no author step (the dependencies M1-C's tests use), a stand-in's recorded author/out/ is published directly, as before.",
+    "An attempt that ends without a usable result is charged, recorded and its whole working directory removed unread (discard); it is not tried again (PEX-REQ-050).",
+    "The tool runs with HOME and PATH only, plus the one switch that keeps its traffic to the provider; it uses its own login under HOME, which the runner neither copies nor reads."
+  ],
+  "recoveredFromPolarisV1Final": "nothing",
+  "gates": {
+    "commit": "be4fc3e61 (the mutation record's commit, on agent/syzygy-x0j4.4.2 at 6f380b3ba; rebases onto main after #1204 merges)",
+    "npm run check": "exit 0; typecheck clean; unit tier 2,839 passed",
+    "npm run check:all": "exit 0; unit 2,839 passed; integration 1,003 passed; e2e 5 skipped, and 79 passed with 68 skipped; system 50 passed, 1 skipped; battery 89 ok, 0 failed of 89 commands. The tmpdir selftest's fixture runs fail by design and are not suite failures",
+    "read census, unit tier": "npm test under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs --require-canaries: files=135 paths=379 pairs=1372 misses=0",
+    "read census, integration tier": "npm run test:integration under SYZYGY_READ_CENSUS, then scripts/check_read_census.mjs: files=67 paths=7519 pairs=8405 misses=0. The e2e tier's census was not run locally",
+    "mutants": "26 killed, 0 survived, of 26; unmutated selection green and identical twice",
+    "check_governance": "22 OK, 17 WARN, 0 FAIL (warnings pre-existing)",
+    "check_polaris_explanation_spec": "OK, no finding"
+  }
+}
