@@ -99,22 +99,22 @@ describe('what changed, between two named revisions (syzygy-t3jk.21)', () => {
     const { calls } = run({});
     expect(calls).toHaveLength(2);
     expect(calls[0]).toBe(
-      `SELECT dolt_hashof('${REVISION}') AS revision, (SELECT date FROM dolt_log('${REVISION}') WHERE commit_hash = '${REVISION}') AS revision_at, ` +
-      `(SELECT commit_hash FROM dolt_log('${REVISION}') WHERE date <= '2026-08-30 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS day_from, ` +
-      `(SELECT date FROM dolt_log('${REVISION}') WHERE date <= '2026-08-30 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS day_at, ` +
-      `(SELECT commit_hash FROM dolt_log('${REVISION}') WHERE date <= '2026-08-24 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS week_from, ` +
-      `(SELECT date FROM dolt_log('${REVISION}') WHERE date <= '2026-08-24 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS week_at`,
+      `SELECT dolt_hashof('${REVISION}') AS revision, (SELECT date FROM dolt_log('${REVISION}') WHERE commit_hash = '${REVISION}' LIMIT 1) AS revision_at, ` +
+      `day_start.commit_hash AS day_from, day_start.date AS day_at, week_start.commit_hash AS week_from, week_start.date AS week_at ` +
+      `FROM (SELECT 1 AS one) AS anchor ` +
+      `LEFT JOIN (SELECT commit_hash, date FROM dolt_log('${REVISION}') WHERE date <= '2026-08-30 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS day_start ON TRUE ` +
+      `LEFT JOIN (SELECT commit_hash, date FROM dolt_log('${REVISION}') WHERE date <= '2026-08-24 12:00:00.000' ORDER BY date DESC, commit_hash ASC LIMIT 1) AS week_start ON TRUE`,
     );
     const inPrefix = "(COALESCE(from_id, '') LIKE 'bu-%' OR COALESCE(to_id, '') LIKE 'bu-%')";
     expect(calls[1]).toBe([
       `SELECT 'day' AS w, diff_type, from_id, to_id, from_status, to_status, NULL AS n FROM dolt_diff('${DAY_FROM}', '${REVISION}', 'issues') WHERE ${inPrefix}`,
       `SELECT 'day', 'outside-prefix', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_diff('${DAY_FROM}', '${REVISION}', 'issues') WHERE NOT ${inPrefix}`,
-      `SELECT 'day', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM dolt_log('${REVISION}')) AND commit_hash NOT IN (SELECT commit_hash FROM dolt_log('${DAY_FROM}'))`,
-      `SELECT 'day', 'inverted', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_log('${REVISION}') WHERE (date > '2026-08-30 12:00:00.000' AND commit_hash IN (SELECT commit_hash FROM dolt_log('${DAY_FROM}'))) OR (date <= '2026-08-30 12:00:00.000' AND commit_hash NOT IN (SELECT commit_hash FROM dolt_log('${DAY_FROM}')))`,
+      `SELECT 'day', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM dolt_log('${DAY_FROM}..${REVISION}'))`,
+      `SELECT 'day', 'inverted', NULL, NULL, NULL, NULL, (SELECT COUNT(*) FROM dolt_log('${DAY_FROM}') WHERE date > '2026-08-30 12:00:00.000') + (SELECT COUNT(*) FROM dolt_log('${DAY_FROM}..${REVISION}') WHERE date <= '2026-08-30 12:00:00.000')`,
       `SELECT 'week' AS w, diff_type, from_id, to_id, from_status, to_status, NULL AS n FROM dolt_diff('${WEEK_FROM}', '${REVISION}', 'issues') WHERE ${inPrefix}`,
       `SELECT 'week', 'outside-prefix', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_diff('${WEEK_FROM}', '${REVISION}', 'issues') WHERE NOT ${inPrefix}`,
-      `SELECT 'week', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM dolt_log('${REVISION}')) AND commit_hash NOT IN (SELECT commit_hash FROM dolt_log('${WEEK_FROM}'))`,
-      `SELECT 'week', 'inverted', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_log('${REVISION}') WHERE (date > '2026-08-24 12:00:00.000' AND commit_hash IN (SELECT commit_hash FROM dolt_log('${WEEK_FROM}'))) OR (date <= '2026-08-24 12:00:00.000' AND commit_hash NOT IN (SELECT commit_hash FROM dolt_log('${WEEK_FROM}')))`,
+      `SELECT 'week', 'merges', NULL, NULL, NULL, NULL, COUNT(*) FROM dolt_commit_ancestors WHERE parent_index > 0 AND commit_hash IN (SELECT commit_hash FROM dolt_log('${WEEK_FROM}..${REVISION}'))`,
+      `SELECT 'week', 'inverted', NULL, NULL, NULL, NULL, (SELECT COUNT(*) FROM dolt_log('${WEEK_FROM}') WHERE date > '2026-08-24 12:00:00.000') + (SELECT COUNT(*) FROM dolt_log('${WEEK_FROM}..${REVISION}') WHERE date <= '2026-08-24 12:00:00.000')`,
     ].join(' UNION ALL '));
     // SEC-5: no free-text or person column is named by either statement.
     for (const sql of calls) expect(sql).not.toMatch(/\b(title|description|notes|message|committer|email|author|created_by|metadata)\b/i);
