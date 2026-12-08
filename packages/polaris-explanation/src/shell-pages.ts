@@ -47,15 +47,17 @@ export function renderSourcePage(record: RunRecord): string {
 }
 
 /** The run's manifest (`design.md`, "Where an explanation is kept"): source and recipe identity, and each page with its digest.
- * A run with no loop has no candidate and no evidence reference. */
+ * A run with no loop and no stand-in has no candidate and no evidence reference. */
 export function renderManifest(record: RunRecord, pages: Readonly<Record<string, string>>): string {
+  // The published candidate, when a stand-in author's result was published (syzygy-x0j4.4.3); its evidence references.
+  const candidate = record.candidates[0];
   const manifest = {
     format: 'polaris-explanation/manifest/1',
-    candidate: null,
+    candidate: candidate?.identity ?? null,
     source: { clone: record.subject.clone, commit: record.subject.commit },
     recipe: record.recipe,
     pages: Object.keys(pages).sort().map((path) => ({ path, sha256: pages[path] })),
-    evidenceReferences: [],
+    evidenceReferences: candidate?.evidenceReferences ?? [],
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }

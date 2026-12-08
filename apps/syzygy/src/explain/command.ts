@@ -2,23 +2,27 @@
 // inputs, runs once and exits. It asks no question and takes no consent. The pure core (@syzygy/polaris-explanation) decides;
 // this module reads the clone's objects, the declaration and the recipe, writes the output directory and reads the clock.
 //
-// This version is milestone 1's first package (syzygy-x0j4.4.1: tasks 1.0, 1.1, 1.14, 1.15). A run prepares the source and
-// stops: it pins the commit, screens each file through the policy seam, records the admitted set and the exclusions, writes the
-// site's source page and the manifest, and closes the run record. The steps that send, author, publish and check arrive with the
-// packages that follow. Until the screening policy is wired in (task 1.2, syzygy-x0j4.4.2) the production policy loader reports
-// the policy unreadable, so a run stops before it reads any source (PEX-REQ-002), and nothing of the subject is admitted.
+// This version is milestone 1's first package (syzygy-x0j4.4.1: tasks 1.0, 1.1, 1.14, 1.15) with the publish step
+// (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). A run pins the commit, screens each file through the policy seam,
+// records the admitted set and the exclusions; given `--stand-in`, it then publishes the recorded author result and records the
+// candidate and its checks; it writes the site's source page and the manifest, and closes the run record. The steps that send,
+// author and assess arrive with the packages that follow. Until the screening policy is wired in (task 1.2, syzygy-x0j4.4.2) the
+// production policy loader reports the policy unreadable, so a run stops before it reads any source (PEX-REQ-002), nothing of
+// the subject is admitted and nothing is published.
 //
 // Exit status: 0 when a run stops with any of the five stop reasons (it prints the reason, and the run record's digest as its
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
-import { readFile, readdir, rename, writeFile, mkdir } from 'node:fs/promises';
+import { lstat, readFile, readdir, rename, writeFile, mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
+  CONSTRUCTS_FILE,
   SOURCE_PAGE,
   closeUnreached,
   openRunRecord,
   prepareSource,
+  readConstructList,
   readDeclaration,
   recipeIdentity,
   renderManifest,
@@ -36,6 +40,7 @@ import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
 
 export interface ExplainIo {
   readonly stdout: (text: string) => void;
@@ -224,22 +229,32 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
 
   try {
     await write(record);
-    const blocked = await prepare(inputs, deps, write, () => record, io);
-    return await finish(out, recordFile, blocked, deps, () => record, write, io);
+    const prepared = await prepare(inputs, deps, write, () => record, io);
+    const published = prepared.blocked === undefined && inputs.standIn !== null
+      ? await publishStandIn(out, inputs.standIn, prepared.recipe, write, () => record)
+      : undefined;
+    return await finish(out, recordFile, prepared.blocked, published, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return 1;
   }
 }
 
-/** Preparation, step by step, each recorded as it completes. Answers why the run is blocked, or nothing when it is not. */
+interface Prepared {
+  /** Why the run is blocked, when it is. */
+  readonly blocked?: string;
+  /** The recipe's files as read for its identity, so the run uses the bytes its record names; absent when unreadable. */
+  readonly recipe?: readonly RecipeFile[];
+}
+
+/** Preparation, step by step, each recorded as it completes. */
 async function prepare(
   inputs: Inputs,
   deps: ExplainDependencies,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
   io: ExplainIo,
-): Promise<string | undefined> {
+): Promise<Prepared> {
   // git's own message can name the clone's path, so it reaches the operator's terminal and never the record or the site.
   const tellOperator = (fault: { readonly detail?: string }): void => {
     if (fault.detail !== undefined && fault.detail !== '') io.stderr(`syzygy explain: git said: ${fault.detail}\n`);
@@ -248,18 +263,19 @@ async function prepare(
   const declaration = await readDeclarationFile(inputs.declaration);
   if ('fault' in declaration) {
     await write({ ...current(), declaration: unknownBecause(declaration.fault) });
-    return declaration.fault;
+    return { blocked: declaration.fault };
   }
   await write({ ...current(), declaration: declaration.declaration });
 
   const recipe = await readRecipe(inputs.recipe);
   await write({ ...current(), recipe: { identity: 'unreadable' in recipe ? unknownBecause(recipe.unreadable) : recipeIdentity(recipe) } });
+  const recipeRead: Prepared = 'unreadable' in recipe ? {} : { recipe };
 
   // The policy, before any source is read (PEX-REQ-002).
   const policy = await deps.loadScreeningPolicy();
   if ('unreadable' in policy) {
     await write({ ...current(), screeningPolicy: { identity: unknownBecause(policy.unreadable) } });
-    return `the screening policy cannot be read: ${policy.unreadable}`;
+    return { blocked: `the screening policy cannot be read: ${policy.unreadable}`, ...recipeRead };
   }
   await write({ ...current(), screeningPolicy: { identity: policy.screen.policyIdentity } });
 
@@ -268,7 +284,7 @@ async function prepare(
   if ('fault' in pin) {
     tellOperator(pin);
     await write({ ...current(), subject: { ...current().subject, commit: unknownBecause(pin.fault) } });
-    return pin.fault;
+    return { blocked: pin.fault, ...recipeRead };
   }
   await write({ ...current(), subject: { ...current().subject, commit: pin.commit } });
 
@@ -282,11 +298,44 @@ async function prepare(
     tellOperator(tree);
     const unread = unknownBecause(tree.fault);
     await write({ ...current(), admitted: unread, excluded: unread });
-    return tree.fault;
+    return { blocked: tree.fault, ...recipeRead };
   }
   const prepared = prepareSource(tree.files, policy.screen);
   await write({ ...current(), admitted: prepared.admitted, excluded: prepared.excluded });
-  return undefined;
+  return recipeRead;
+}
+
+type StandInOutcome = { readonly candidate: string } | { readonly unpublished: string };
+
+/** The publish step for a stand-in author's result (syzygy-x0j4.4.3): reads `<stand-in>/author/out/`, publishes it under the
+ * recipe's closed list (the recipe bytes the record's identity names), and records the candidate and its check results. */
+async function publishStandIn(
+  out: string,
+  standIn: string,
+  recipe: readonly RecipeFile[] | undefined,
+  write: (next: RunRecord) => Promise<void>,
+  current: () => RunRecord,
+): Promise<StandInOutcome> {
+  const authored = await readAuthorOut(path.join(standIn, STAND_IN_AUTHOR_OUT));
+  if ('fault' in authored) return { unpublished: authored.fault };
+  const commit = current().subject.commit as string;
+  const identity = current().recipe.identity;
+  const constructs = readConstructList(recipe?.find((file) => file.path === CONSTRUCTS_FILE)?.bytes);
+  const publication = await publishCandidate({ out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored });
+  await write({
+    ...current(),
+    candidates: [...current().candidates, {
+      identity: publication.candidate,
+      origin: 'stand-in',
+      authored: publication.authored,
+      refused: publication.refused,
+      evidenceReferences: publication.evidenceReferences,
+      route: publication.route,
+      trustFailures: publication.trustFailures,
+    }],
+    checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
+  });
+  return { candidate: publication.candidate };
 }
 
 /** The stop: the site's source page and the manifest written, their digests and the stop recorded, the record's digest printed. */
@@ -294,18 +343,22 @@ async function finish(
   out: string,
   recordFile: string,
   blocked: string | undefined,
+  published: StandInOutcome | undefined,
   deps: ExplainDependencies,
   current: () => RunRecord,
   write: (next: RunRecord) => Promise<void>,
   io: ExplainIo,
 ): Promise<number> {
-  const stop = stopWithoutLoop(blocked);
+  const stop = stopWithoutLoop(blocked, published);
   const closed = closeUnreached(current(), stop.reason);
   const site = path.join(out, 'site');
-  await mkdir(site);
+  await mkdir(site, { recursive: true });
   await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(closed));
   const pages: Record<string, string> = {};
-  for (const name of (await readdir(site)).sort()) pages[name] = digest(await readFile(path.join(site, name)));
+  const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
+  for (const name of names) {
+    if ((await lstat(path.join(site, name))).isFile()) pages[name] = digest(await readFile(path.join(site, name)));
+  }
   await writeWhole(path.join(out, 'manifest.json'), renderManifest(closed, pages));
   const files: Record<string, string> = { 'manifest.json': digest(await readFile(path.join(out, 'manifest.json'))) };
   for (const name of Object.keys(pages)) files[`site/${name}`] = pages[name]!;

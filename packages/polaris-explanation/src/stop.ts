@@ -9,8 +9,17 @@ export interface StopDecision {
   readonly detail: string;
 }
 
-export function stopWithoutLoop(blocked: string | undefined): StopDecision {
+/** `published` names the candidate a stand-in author's result published (syzygy-x0j4.4.3), when one did: it has no coach's
+ * assessment, so the run still stops *recipe defect*, and says why. `unpublished` says why a stand-in published none. */
+export function stopWithoutLoop(blocked: string | undefined, published?: { readonly candidate?: string; readonly unpublished?: string }): StopDecision {
   if (blocked !== undefined) return { reason: 'evidence or access blocked', detail: blocked };
+  if (published?.candidate !== undefined) {
+    return {
+      reason: 'recipe defect',
+      detail: `candidate ${published.candidate} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`,
+    };
+  }
+  if (published?.unpublished !== undefined) return { reason: 'recipe defect', detail: `no candidate was published: ${published.unpublished}` };
   return {
     reason: 'recipe defect',
     detail: 'no candidate was published: this version of the explain command prepares the source and has no author step yet',

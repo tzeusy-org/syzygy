@@ -1,0 +1,516 @@
+// Publication (PEX-REQ-010, PEX-REQ-011) and the checks that read what it published (PEX-REQ-012, PEX-REQ-013): from one
+// candidate's authored files, the site.
+//
+// - Each authored file is admitted whole or refused whole (`admission.ts`). A refused page is not published: a notice stands at
+//   its path, naming the classes refused, and the run record names the page, the classes and what was found. A page that links a
+//   refused stylesheet is refused with the stylesheet's classes. Nothing authored is stripped or rewritten.
+// - An admitted page is published byte for byte as authored, with the shell's marks inserted between authored bytes. Every mark
+//   is an element carrying `data-pex-shell`, which no authored file may carry, so a reader can remove the shell and get the
+//   authored page back. The marks: the shell's stylesheet link, a link back to the contents, an anchor at each figure, at each
+//   figure's text equivalent and at each opening and journey section, a link to each evidence reference's route, and the result
+//   of a failed or unrun check at the figure it is about.
+// - The shell's pages: `index.html` (the contents, whose navigation lists the primary reading route), `evidence.html` (one entry
+//   per evidence reference) and `shell.css`. They hold only constructs on the recipe's list, and publication checks that they do.
+// - The checks: each figure's text equivalent names every label the figure's drawing shows (PEX-REQ-012); every local resource a
+//   published page loads exists in the site, and every stop the navigation lists exists where it points (PEX-REQ-013). The
+//   capability cannot run a browser; these checks are static, and they hold the browser's behaviour only because the closed list
+//   admits no construct that loads from elsewhere, hides an element, takes it out of the tab order or restyles focus.
+import { decodeUtf8, sha256 } from '@syzygy/support';
+import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
+import type { ConstructList } from './constructs.js';
+import { attributeOf, elementsOf, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
+import type { RefusalClass, TrustFailureClass } from './vocabulary.js';
+
+export interface AuthoredFile {
+  /** Relative to the author's `out/`, with `/` between segments. */
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface RefusedFile {
+  /** The authored path. */
+  readonly path: string;
+  readonly classes: readonly RefusalClass[];
+  /** What was found, one line each; never the refused content itself. */
+  readonly found: readonly string[];
+  /** Where the notice stands in the site, or null for a file that is not a page. */
+  readonly notice: string | null;
+}
+
+export type CheckName = 'shell-constructs' | 'text-equivalent' | 'offline' | 'keyboard';
+
+export interface CheckResult {
+  readonly check: CheckName;
+  /** A site path, with a fragment where the subject is a figure or a stop. */
+  readonly subject: string;
+  readonly result: 'passed' | 'failed' | 'not-run';
+  readonly detail: string;
+}
+
+export interface TrustFailure {
+  readonly class: TrustFailureClass;
+  /** Who found it: one of the capability's checks, as `check:<name>`. */
+  readonly foundBy: string;
+  readonly subject: string;
+  readonly detail: string;
+}
+
+export interface EvidenceReference {
+  /** The route's fragment in `evidence.html`. */
+  readonly id: string;
+  /** The site path of the page that cites it. */
+  readonly page: string;
+  /** As written in the page's `data-pex-ref`. */
+  readonly reference: string;
+}
+
+export interface RouteStop {
+  readonly kind: 'opening' | 'journey' | 'text-equivalent' | 'figure' | 'evidence';
+  readonly href: string;
+  readonly label: string;
+}
+
+export interface Publication {
+  readonly candidate: string;
+  /** Every file of the site this module writes, by path under `site/`. */
+  readonly files: Readonly<Record<string, string>>;
+  readonly authored: readonly { readonly path: string; readonly sha256: string }[];
+  readonly refused: readonly RefusedFile[];
+  readonly evidenceReferences: readonly EvidenceReference[];
+  readonly route: readonly RouteStop[];
+  readonly checks: readonly CheckResult[];
+  readonly trustFailures: readonly TrustFailure[];
+}
+
+export interface PublicationInput {
+  readonly commit: string;
+  /** The recipe's identity, or undefined when the run could not establish it. */
+  readonly recipeIdentity: string | undefined;
+  readonly authored: readonly AuthoredFile[];
+  /** The recipe's closed list, or why the recipe states none (then every file is refused). */
+  readonly constructs: ConstructList | { readonly fault: string };
+}
+
+/** Where authored files are published, under `site/`. The shell's files sit at the top. */
+export const PAGES_DIRECTORY = 'pages';
+export const ENTRY_PAGE = 'index.html';
+export const EVIDENCE_PAGE = 'evidence.html';
+export const SHELL_STYLESHEET = 'shell.css';
+export const SHELL_ATTRIBUTE = 'data-pex-shell';
+export const ROUTE_LABEL = 'Primary reading route';
+
+const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
+
+/** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline` or `:focus-visible`. */
+export const SHELL_CSS = [
+  'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
+  'a { color: #0b4f9c; }',
+  'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; }',
+  `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e; padding-left: 0.5rem; }`,
+  '',
+].join('\n');
+
+const escapeHtml = (text: string): string =>
+  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+
+/** A candidate's identity: one digest over the pinned commit, the recipe and every authored byte, so two candidates that differ
+ * in any of them differ in identity (the specification's reader notes, "Candidate"). */
+export function candidateIdentity(commit: string, recipeIdentity: string | undefined, authored: readonly AuthoredFile[]): string {
+  const lines = [...authored]
+    .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
+    .map((file) => `${sha256(file.bytes)}  ${file.path}\n`);
+  return sha256(`polaris-explanation/candidate/1\n${commit}\n${recipeIdentity ?? 'unknown'}\n${lines.join('')}`);
+}
+
+/** A reference as the conventions write it, `<path>#L<start>` or `<path>#L<start>-L<end>`, said in words. */
+export function describeReference(reference: string): string {
+  const match = /^([^#\s]+)#L([0-9]+)(?:-L?([0-9]+))?$/u.exec(reference);
+  if (match === null) return `the reference as written, ${reference}, which is not in the conventions' form`;
+  return match[3] === undefined || match[3] === match[2] ? `${match[1]}, line ${match[2]}` : `${match[1]}, lines ${match[2]} to ${match[3]}`;
+}
+
+interface Insertion {
+  readonly at: number;
+  readonly text: string;
+}
+
+const pagePath = (name: string): string => `${PAGES_DIRECTORY}/${name}`;
+const isHtml = (element: ElementNode, name: string): boolean => element.namespace === 'html' && element.name === name;
+const hasAttribute = (element: ElementNode, name: string): boolean => attributeOf(element, name) !== undefined;
+
+/** The page's `<head>` and `<body>`, which admission has already required. */
+function headAndBody(document: MarkupDocument): { readonly head: ElementNode; readonly body: ElementNode } {
+  const html = document.children.find((node): node is ElementNode => node.kind === 'element')!;
+  const [head, body] = html.children.filter((node): node is ElementNode => node.kind === 'element');
+  return { head: head!, body: body! };
+}
+
+/** Parent links for a tree, so a mark can be placed with respect to an element's ancestors. */
+function parents(nodes: readonly Node[], parent: ElementNode | null, into: Map<ElementNode, ElementNode | null>): Map<ElementNode, ElementNode | null> {
+  for (const node of nodes) {
+    if (node.kind !== 'element') continue;
+    into.set(node, parent);
+    parents(node.children, node, into);
+  }
+  return into;
+}
+
+/** Where an inline mark about `element` goes: inside it, before its end tag; after a link that holds it, since a link may hold no
+ * link; in a table row's last cell; after a table; after a void element. */
+function inlinePlace(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): number {
+  let outerLink: ElementNode | undefined;
+  for (let at: ElementNode | null = element; at !== null; at = parentOf.get(at) ?? null) {
+    if (isHtml(at, 'a')) outerLink = at;
+  }
+  if (outerLink !== undefined) return outerLink.close!.end;
+  if (isHtml(element, 'tr')) {
+    const cells = element.children.filter((node): node is ElementNode => node.kind === 'element');
+    const last = cells[cells.length - 1];
+    if (last?.close !== null && last !== undefined) return last.close.start;
+  }
+  if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name) && element.namespace === 'html') {
+    let table: ElementNode = element;
+    while (!isHtml(table, 'table')) table = parentOf.get(table)!;
+    return table.close!.end;
+  }
+  return element.close === null ? element.open.end : element.close.start;
+}
+
+function applyInsertions(text: string, insertions: readonly Insertion[]): string {
+  const ordered = insertions.map((insertion, index) => ({ ...insertion, index })).sort((left, right) => left.at - right.at || left.index - right.index);
+  let out = '';
+  let from = 0;
+  for (const insertion of ordered) {
+    out += text.slice(from, insertion.at) + insertion.text;
+    from = insertion.at;
+  }
+  return out + text.slice(from);
+}
+
+interface PageOutcome {
+  readonly text: string;
+  readonly route: RouteStop[];
+  readonly checks: CheckResult[];
+  readonly references: EvidenceReference[];
+}
+
+/** One admitted page with the shell's marks inserted, its route stops, its figure checks and its evidence references. */
+function publishPage(name: string, text: string, document: MarkupDocument, nextReference: () => number): PageOutcome {
+  const site = pagePath(name);
+  const { head, body } = headAndBody(document);
+  const parentOf = parents(document.children, null, new Map());
+  const insertions: Insertion[] = [
+    { at: head.close!.start, text: `<link rel="stylesheet" href="../${SHELL_STYLESHEET}" ${SHELL_ATTRIBUTE}="style">` },
+    { at: body.open.end, text: `<p ${SHELL_ATTRIBUTE}="navigation"><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>` },
+  ];
+  const route: RouteStop[] = [];
+  const checks: CheckResult[] = [];
+  const references: EvidenceReference[] = [];
+  const anchor = (id: string): string => `<span ${SHELL_ATTRIBUTE}="anchor" id="${id}"></span>`;
+  const evidenceMark = (element: ElementNode, figure: ElementNode | undefined): { mark: string; stop: RouteStop } => {
+    const reference = attributeOf(element, 'data-pex-ref')!;
+    const id = `pex-ref-${nextReference()}`;
+    references.push({ id, page: site, reference });
+    const words = describeReference(reference);
+    const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
+    return {
+      mark: `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`,
+      stop: { kind: 'evidence', href: `${EVIDENCE_PAGE}#${id}`, label },
+    };
+  };
+
+  const counters = { opening: 0, journey: 0, figure: 0 };
+  const inFigure = new Set<ElementNode>();
+  for (const element of elementsOf(body.children)) {
+    if (element.namespace !== 'html') continue;
+    for (const kind of ['opening', 'journey'] as const) {
+      if (hasAttribute(element, `data-pex-${kind}`) && element.close !== null) {
+        counters[kind] += 1;
+        const id = `pex-${kind}-${counters[kind]}`;
+        insertions.push({ at: element.open.end, text: anchor(id) });
+        route.push({ kind, href: `${site}#${id}`, label: `${kind === 'opening' ? 'Opening' : 'Journey'} (${name})` });
+      }
+    }
+    if (!isHtml(element, 'figure') || !hasAttribute(element, 'data-pex-figure') || element.close === null) continue;
+    counters.figure += 1;
+    const n = counters.figure;
+    const figureId = `pex-figure-${n}`;
+    const caption = [...elementsOf(element.children)].find((inner) => isHtml(inner, 'figcaption'));
+    const title = caption === undefined ? `Figure ${n} of ${name}` : `Figure ${n} of ${name}: ${textOf(caption)}`;
+    insertions.push({ at: element.open.end, text: anchor(figureId) });
+    const descendants = [...elementsOf(element.children)];
+    for (const inner of descendants) inFigure.add(inner);
+    const equivalent = descendants.find((inner) => inner.namespace === 'html' && hasAttribute(inner, 'data-pex-text-equivalent') && inner.close !== null);
+    const drawing = descendants.find((inner) => inner.namespace === 'svg' && inner.name === 'svg');
+    const labels = drawing === undefined ? [] : [...elementsOf(drawing.children)].filter((inner) => inner.name === 'text').map((inner) => textOf(inner)).filter((label) => label !== '');
+    const subject = `${site}#${figureId}`;
+    const atEnd: string[] = [];
+    if (equivalent === undefined) {
+      route.push({ kind: 'figure', href: subject, label: `${title} (no text equivalent: check failed)` });
+      checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: 'the figure has no text equivalent' });
+      atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: this figure has no text equivalent.</p>`);
+    } else {
+      const textId = `pex-text-${n}`;
+      insertions.push({ at: equivalent.open.end, text: anchor(textId) });
+      route.push({ kind: 'text-equivalent', href: `${site}#${textId}`, label: `${title} (text equivalent)` });
+      if (labels.length === 0) {
+        const why = drawing === undefined ? 'the figure holds no SVG drawing' : 'the drawing has no label a parser reads as text';
+        checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });
+        atEnd.push(`<p ${SHELL_ATTRIBUTE}="check-not-run" data-pex-check="text-equivalent">Label check not run: ${why}.</p>`);
+      } else {
+        const said = textOf(equivalent);
+        const missing = labels.filter((label) => !said.includes(label));
+        if (missing.length > 0) {
+          const list = missing.map((label) => JSON.stringify(label)).join(', ');
+          checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: `the text equivalent does not name ${list}` });
+          atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: the text equivalent does not name ${escapeHtml(list)}, which the figure shows.</p>`);
+        } else {
+          checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `the text equivalent names all ${labels.length} labels of the drawing` });
+        }
+      }
+    }
+    // A reference on the drawing's parts or on the figure itself: its route sits in the figure, after the drawing.
+    const figureReferences = [element, ...descendants].filter((inner) => hasAttribute(inner, 'data-pex-ref') && (inner === element || inner.namespace === 'svg'));
+    const marks = figureReferences.map((inner) => evidenceMark(inner, element));
+    if (marks.length > 0) atEnd.unshift(`<p ${SHELL_ATTRIBUTE}="evidence-routes">${marks.map((mark) => mark.mark).join('')}</p>`);
+    route.push(...marks.map((mark) => mark.stop));
+    insertions.push({ at: element.close.start, text: atEnd.join('') });
+  }
+  for (const element of elementsOf(body.children)) {
+    if (!hasAttribute(element, 'data-pex-ref') || isHtml(element, 'figure') && hasAttribute(element, 'data-pex-figure')) continue;
+    if (inFigure.has(element) && element.namespace === 'svg') continue;
+    let place: ElementNode = element;
+    // A reference inside a drawing outside a figure: its route goes after the drawing.
+    if (element.namespace === 'svg') while (place.name !== 'svg' || parentOf.get(place)?.namespace === 'svg') place = parentOf.get(place)!;
+    const mark = evidenceMark(element, undefined);
+    insertions.push({ at: place.namespace === 'svg' ? place.close!.end : inlinePlace(place, parentOf), text: mark.mark });
+    // The route holds the evidence routes of its own stops: a figure's, an opening's and a journey's.
+    let onRoute = inFigure.has(element);
+    for (let at: ElementNode | null = element; at !== null && !onRoute; at = parentOf.get(at) ?? null) {
+      onRoute = at.namespace === 'html' && (hasAttribute(at, 'data-pex-opening') || hasAttribute(at, 'data-pex-journey'));
+    }
+    if (onRoute) route.push(mark.stop);
+  }
+  return { text: applyInsertions(text, insertions), route, checks, references };
+}
+
+const shellPage = (title: string, stylesheet: string, body: string): string => [
+  '<!DOCTYPE html>',
+  '<html lang="en">',
+  '<head>',
+  '<meta charset="utf-8">',
+  `<title>${escapeHtml(title)}</title>`,
+  `<link rel="stylesheet" href="${stylesheet}">`,
+  '</head>',
+  '<body>',
+  body,
+  '</body>',
+  '</html>',
+  '',
+].join('\n');
+
+function refusalNotice(name: string, classes: readonly RefusalClass[]): string {
+  const named = classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ');
+  return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
+    `<main ${SHELL_ATTRIBUTE}="refusal">`,
+    '<h1>This page was refused at publication</h1>',
+    `<p>The authored page <code>${escapeHtml(name)}</code> holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
+    `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
+    '</main>',
+  ].join('\n'));
+}
+
+function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[]): string {
+  const stops = route.length === 0
+    ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
+    : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
+  const published = pages.length === 0
+    ? '<p>No authored page was published.</p>'
+    : `<ul>\n${pages.map((name) => `<li><a href="${PAGES_DIRECTORY}/${escapeHtml(name)}">${escapeHtml(name)}</a></li>`).join('\n')}\n</ul>`;
+  const refusals = refused.length === 0
+    ? '<p>Nothing was refused.</p>'
+    : `<ul>\n${refused.map((file) => {
+      const what = file.notice === null ? `<code>${escapeHtml(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${escapeHtml(file.path)}</a>`;
+      return `<li>${what}: ${file.classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ')}</li>`;
+    }).join('\n')}\n</ul>`;
+  return shellPage('Contents of this explanation', SHELL_STYLESHEET, [
+    `<main ${SHELL_ATTRIBUTE}="contents">`,
+    '<h1>Contents of this explanation</h1>',
+    `<nav aria-label="${ROUTE_LABEL}" ${SHELL_ATTRIBUTE}="route">`,
+    `<h2>${ROUTE_LABEL}</h2>`,
+    stops,
+    '</nav>',
+    `<section ${SHELL_ATTRIBUTE}="pages">`,
+    '<h2>Published pages</h2>',
+    published,
+    '</section>',
+    `<section ${SHELL_ATTRIBUTE}="refused">`,
+    '<h2>Refused at publication</h2>',
+    refusals,
+    '</section>',
+    '<p><a href="source.html">The source this explanation reads</a></p>',
+    '</main>',
+  ].join('\n'));
+}
+
+function evidencePage(commit: string, references: readonly EvidenceReference[]): string {
+  const items = references.length === 0
+    ? '<p>No page cites an evidence reference.</p>'
+    : `<ol>\n${references.map((ref) => `<li id="${ref.id}"><code>${escapeHtml(describeReference(ref.reference))}</code>, cited by <a href="${escapeHtml(ref.page)}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a></li>`).join('\n')}\n</ol>`;
+  return shellPage('Evidence routes', SHELL_STYLESHEET, [
+    `<main ${SHELL_ATTRIBUTE}="evidence">`,
+    '<h1>Evidence routes</h1>',
+    `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code> and the lines a statement cites. This page says where a statement points; it does not say that the statement is right.</p>`,
+    items,
+    '</main>',
+  ].join('\n'));
+}
+
+/** Every local stylesheet a published HTML file links, resolved to a site path. */
+function linkedStylesheets(sitePath: string, document: MarkupDocument): string[] {
+  const directory = sitePath.includes('/') ? sitePath.slice(0, sitePath.lastIndexOf('/') + 1) : '';
+  const found: string[] = [];
+  for (const element of elementsOf(document.children)) {
+    if (!isHtml(element, 'link')) continue;
+    const href = attributeOf(element, 'href');
+    if (href === undefined) continue;
+    const segments = `${directory}${href}`.split('/');
+    const resolved: string[] = [];
+    for (const segment of segments) {
+      if (segment === '..') resolved.pop();
+      else if (segment !== '.' && segment !== '') resolved.push(segment);
+    }
+    found.push(resolved.join('/'));
+  }
+  return found;
+}
+
+/** Publishes one candidate. */
+export function publish(input: PublicationInput): Publication {
+  const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored);
+  const files: Record<string, string> = {};
+  const refused: RefusedFile[] = [];
+  const checks: CheckResult[] = [];
+  const trustFailures: TrustFailure[] = [];
+  const references: EvidenceReference[] = [];
+  const route: RouteStop[] = [];
+  const authored = [...input.authored].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  const refuse = (path: string, findings: readonly Finding[], page: boolean): void => {
+    const classes = classesOf(findings);
+    const notice = page ? pagePath(path) : null;
+    refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
+    if (notice !== null) {
+      files[notice] = refusalNotice(path, classes);
+      trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
+    }
+  };
+
+  const list = 'fault' in input.constructs ? undefined : input.constructs;
+  const stylesheets = new Map<string, readonly Finding[]>();
+  const pages: AuthoredFile[] = [];
+  for (const file of authored) {
+    const kind = AUTHORED_NAME.exec(file.path)?.[1];
+    if (kind === undefined) {
+      refuse(file.path, [{ class: 'unlisted-file', detail: 'a file publication does not admit: one flat name ending .html or .css' }], false);
+    } else if (list === undefined) {
+      refuse(file.path, [{ class: 'unlisted-construct', detail: `the recipe states no closed list: ${(input.constructs as { fault: string }).fault}` }], kind === 'html');
+    } else if (kind === 'css') {
+      const findings = judgeStylesheet(file.bytes, list);
+      stylesheets.set(file.path, findings);
+      if (findings.length > 0) refuse(file.path, findings, false);
+      else files[pagePath(file.path)] = decodeUtf8(file.bytes)!;
+    } else {
+      pages.push(file);
+    }
+  }
+
+  const published: string[] = [];
+  let referenceCount = 0;
+  for (const file of pages) {
+    if (list === undefined) break;
+    const judgment = judgePage(file.bytes, list);
+    const inherited = judgment.stylesheets.flatMap((sheet) => (stylesheets.get(sheet) ?? [])
+      .map((finding) => ({ class: finding.class, detail: `through its stylesheet ${sheet}: ${finding.detail}` })));
+    const findings = [...judgment.findings, ...inherited];
+    if (findings.length > 0 || judgment.document === undefined) {
+      refuse(file.path, findings, true);
+      continue;
+    }
+    const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, () => (referenceCount += 1));
+    files[pagePath(file.path)] = outcome.text;
+    published.push(file.path);
+    route.push(...outcome.route);
+    checks.push(...outcome.checks);
+    references.push(...outcome.references);
+  }
+  for (const check of checks) {
+    if (check.result === 'failed') trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
+  }
+
+  refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  files[ENTRY_PAGE] = entryPage(route, published, refused);
+  files[EVIDENCE_PAGE] = evidencePage(input.commit, references);
+  files[SHELL_STYLESHEET] = SHELL_CSS;
+
+  // The checks that read the published site as a whole.
+  const read = new Map<string, MarkupDocument>();
+  for (const [path, text] of Object.entries(files).sort(([left], [right]) => (left < right ? -1 : 1))) {
+    if (!path.endsWith('.html')) continue;
+    const bytes = encodeUtf8(text);
+    const judgment = list === undefined ? undefined : judgePage(bytes, list, 'shell');
+    if (judgment !== undefined) {
+      if (judgment.document !== undefined) read.set(path, judgment.document);
+      checks.push(judgment.findings.length === 0
+        ? { check: 'shell-constructs', subject: path, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
+        : { check: 'shell-constructs', subject: path, result: 'failed', detail: judgment.findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
+    }
+  }
+  if (list !== undefined) {
+    const shellSheet = judgeStylesheet(encodeUtf8(SHELL_CSS), list, 'shell');
+    checks.push(shellSheet.length === 0
+      ? { check: 'shell-constructs', subject: SHELL_STYLESHEET, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
+      : { check: 'shell-constructs', subject: SHELL_STYLESHEET, result: 'failed', detail: shellSheet.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
+  }
+  for (const [path, document] of read) {
+    const missing = linkedStylesheets(path, document).filter((sheet) => files[sheet] === undefined);
+    const result: CheckResult = missing.length === 0
+      ? { check: 'offline', subject: path, result: 'passed', detail: 'every resource the page loads is a file of the site' }
+      : { check: 'offline', subject: path, result: 'failed', detail: `the page loads ${missing.join(', ')}, which the site does not hold` };
+    checks.push(result);
+    if (result.result === 'failed') trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:offline', subject: path, detail: result.detail });
+  }
+  for (const stop of route) {
+    const [page, fragment] = stop.href.split('#') as [string, string];
+    const target = read.get(page);
+    const found = target !== undefined && [...elementsOf(target.children)].some((element) => attributeOf(element, 'id') === fragment);
+    const result: CheckResult = found
+      ? { check: 'keyboard', subject: stop.href, result: 'passed', detail: 'the stop is a link of the contents\' navigation, and its target exists' }
+      : { check: 'keyboard', subject: stop.href, result: 'failed', detail: 'the stop\'s target does not exist in the site' };
+    checks.push(result);
+    if (!found) trustFailures.push({ class: 'offline-or-keyboard', foundBy: 'check:keyboard', subject: stop.href, detail: result.detail });
+  }
+
+  return {
+    candidate,
+    files,
+    authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
+    refused,
+    evidenceReferences: references,
+    route,
+    checks,
+    trustFailures,
+  };
+}
+
+/** UTF-8 bytes of a string, by code point, so the core needs no encoder global. */
+function encodeUtf8(text: string): Uint8Array {
+  const out: number[] = [];
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if (code < 0x80) out.push(code);
+    else if (code < 0x800) out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    else if (code < 0x10000) out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    else out.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+  }
+  return Uint8Array.from(out);
+}

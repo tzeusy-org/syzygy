@@ -1,0 +1,313 @@
+// PEX-REQ-010 — Publication admits only inert static content and refuses the rest visibly. The site is static HTML, CSS and SVG;
+// publication admits only the constructs on the recipe's closed list and refuses any other, harmful or not. A page holding an
+// unlisted construct is not published: a notice stands in its place naming the class refused, and the run record names the page
+// and the class. Nothing refused is removed or rewritten silently.
+//
+// Observable: the site's files; the browser's behaviour on opening each page; the refusal notices; the run record; the recipe's
+// list. The browser capture and the parser are the checker's: every published page is opened in a headless Chrome with the
+// network emulated offline, counting the scripts it parses and the requests it sends (site-browser.testkit.ts), and the
+// published DOM and stylesheets are read against the recipe's `constructs.json`, which the test reads as a file. The
+// capability's admission report is not consulted. With no Chrome installed the browser rows skip and say so; they are not passed.
+//
+// The milestone's acceptance asks for one refused fixture per refusal class the run record names and one admitted fixture per
+// construct of the closed list: REFUSED holds the first, and the two COVERAGE pages and stylesheet hold every listed construct,
+// which the last browser row confirms against the list.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SHIPPED_CONSTRUCTS, page, readText, runWithCandidate, type PublishedRun } from './publication-fixtures.testkit.js';
+import { filesUnder } from './fixtures.testkit.js';
+import { findBrowserExecutable, launchBrowser, openCaptured, prepareOffline, type Browser } from './site-browser.testkit.js';
+
+/** Synthetic markers, one per refused fixture: none may occur in any published file. */
+const MARKERS = {
+  script: 'PEX_FIXTURE_SCRIPT_7c1',
+  handler: 'PEX_FIXTURE_HANDLER_7c2',
+  remote: 'example.invalid/pex-fixture-theme.css',
+  unlisted: 'PEX_FIXTURE_UNLISTED_7c3',
+  active: 'PEX_FIXTURE_ACTIVE_7c4',
+  reserved: 'PEX_FIXTURE_RESERVED_7c5',
+  unparseable: 'PEX_FIXTURE_UNPARSEABLE_7c6',
+  file: 'PEX_FIXTURE_FILE_7c7',
+};
+
+const CLEAN = page('A clean page', '<main><h1>Clean</h1><p>An admitted page that links <a href="coverage-html.html">another</a>.</p></main>');
+
+const REFUSED = {
+  'script.html': page('Script', `<main><p>Before the script.</p><script>document.title = '${MARKERS.script}';</script></main>`),
+  'handler.html': `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Handler</title>\n</head>\n<body onload="document.title = '${MARKERS.handler}'">\n<main><p>A body with a load handler.</p></main>\n</body>\n</html>\n`,
+  'remote-style.html': page('Remote style', '<main><p>A page whose stylesheet loads from elsewhere.</p></main>', '<link rel="stylesheet" href="remote.css">\n'),
+  'remote.css': `@import url("https://${MARKERS.remote}");\np { color: #111; }\n`,
+  'unlisted.html': page('Unlisted', `<main><p>A harmless <u>${MARKERS.unlisted}</u> element.</p></main>`),
+  'active.html': page('Active', `<main><object title="${MARKERS.active}"></object></main>`),
+  'reserved.html': page('Reserved', `<main><p data-pex-shell="anchor">${MARKERS.reserved}</p></main>`),
+  'unparseable.html': page('Unparseable', `<main><p class=loose>${MARKERS.unparseable}</p></main>`),
+  'notes.txt': `${MARKERS.file}\n`,
+};
+
+const COVERAGE_HTML = page('Every HTML construct', [
+  '<header id="top" class="band" title="Header" aria-label="Header"><nav aria-labelledby="top"><a href="#top">Top</a> <a href="clean.html">Clean</a> <a href="https://example.invalid/outside">Outside</a></nav></header>',
+  '<main aria-describedby="top">',
+  '<article><section data-pex-opening=""><h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6></section>',
+  '<section data-pex-journey=""><p lang="en">Text with <em>em</em>, <strong>strong</strong>, <b>b</b>, <i>i</i>, <small>small</small>, <sub>sub</sub>, <sup>sup</sup>, <mark>mark</mark>, <code>code</code>, <kbd>kbd</kbd>, <samp>samp</samp>, <var>var</var>, <abbr title="abbreviation">abbr</abbr>, <dfn>dfn</dfn>, <cite>cite</cite>, <q>q</q> and <span data-pex-ref="README.md#L1">span</span>.<br>After a break.</p></section>',
+  '<hr>',
+  '<pre>pre</pre><blockquote><p>quote</p></blockquote>',
+  '<ul><li>u</li></ul><ol start="3"><li>o</li></ol><dl><dt>term</dt><dd>definition</dd></dl>',
+  '<div><table><caption>Table</caption><thead><tr><th scope="col" colspan="1" rowspan="1">H</th></tr></thead><tbody><tr><td colspan="1" rowspan="1">D</td></tr></tbody><tfoot><tr><td>F</td></tr></tfoot></table></div>',
+  '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>Label</text></svg><figcaption>Caption</figcaption><div data-pex-text-equivalent=""><p>Label.</p></div></figure>',
+  '</article>',
+  '<aside><p>Aside.</p></aside>',
+  '</main>',
+  '<footer><p>Footer.</p></footer>',
+].join('\n'), '<link rel="stylesheet" href="coverage.css">\n');
+
+const COVERAGE_SVG = page('Every SVG construct', [
+  '<figure data-pex-figure="">',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100" role="img" aria-labelledby="t1" aria-label="Every shape" preserveAspectRatio="xMidYMid meet">',
+  '<title id="t1">Every shape</title><desc>Shapes</desc>',
+  '<defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L10 5 L0 10 z" fill="#333"></path></marker></defs>',
+  '<g class="shapes" transform="translate(1 1)" fill="none" stroke="#333" stroke-width="1" stroke-dasharray="2 1" stroke-linecap="round" stroke-linejoin="round">',
+  '<rect x="1" y="1" width="20" height="10" rx="1" ry="1"></rect>',
+  '<circle cx="40" cy="10" r="5"></circle>',
+  '<ellipse cx="60" cy="10" rx="6" ry="3"></ellipse>',
+  '<line x1="70" y1="10" x2="90" y2="10" marker-start="url(#arrow)" marker-mid="url(#arrow)" marker-end="url(#arrow)"></line>',
+  '<polyline points="0,20 10,30 20,20"></polyline>',
+  '<polygon points="30,20 40,30 50,20"></polygon>',
+  '</g>',
+  '<text x="1" y="60" dx="1" dy="1" text-anchor="start" dominant-baseline="middle" font-size="10" font-family="sans-serif" font-weight="bold" data-pex-ref="src/main.py#L1">Start<tspan x="40" y="60" dx="1" dy="1">Span</tspan></text>',
+  '</svg>',
+  '<figcaption>Every shape</figcaption>',
+  '<div data-pex-text-equivalent=""><p>StartSpan, a rectangle, a circle, an ellipse, an arrow, a polyline and a polygon.</p></div>',
+  '</figure>',
+].join('\n'), '<link rel="stylesheet" href="coverage.css">\n');
+
+const COVERAGE_CSS = [
+  '/* every listed property, pseudo-class and function */',
+  'body { color: rgb(20, 20, 20); background-color: rgba(255, 255, 255, 1); font-family: "Georgia", serif; font-size: 1rem; font-style: normal; font-weight: 400; line-height: 1.5; letter-spacing: 0; }',
+  'p { text-align: left; text-decoration: none; text-transform: none; white-space: normal; vertical-align: baseline; }',
+  'main { margin: 0; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; }',
+  'table { border: 1px solid hsl(0, 0%, 50%); border-top: 1px solid #999; border-right: 1px solid #999; border-bottom: 1px solid #999; border-left: 1px solid #999; border-color: hsla(0, 0%, 50%, 1); border-style: solid; border-width: 1px; border-radius: 2px; border-collapse: collapse; border-spacing: 0; caption-side: top; }',
+  'figure { width: calc(100% - 2rem); min-width: 10rem; max-width: 40rem; height: auto; box-sizing: border-box; display: block; }',
+  'nav { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 1rem; }',
+  'dl { display: grid; grid-template-columns: repeat(2, minmax(5rem, 1fr)); }',
+  'ul { list-style-type: disc; list-style-position: outside; }',
+  'li:first-child, li:last-child, tr:nth-child(2n+1), section:target { color: #000; }',
+  'svg { fill: #333; stroke: #333; stroke-width: 1; }',
+  '',
+].join('\n');
+
+const FILES = {
+  'clean.html': CLEAN,
+  'coverage-html.html': COVERAGE_HTML,
+  'coverage-svg.html': COVERAGE_SVG,
+  'coverage.css': COVERAGE_CSS,
+  ...REFUSED,
+};
+
+interface ListFile {
+  html: { globalAttributes: string[]; elements: Record<string, string[]> };
+  svg: { globalAttributes: string[]; elements: Record<string, string[]> };
+  css: { properties: Record<string, unknown>; pseudoClasses: string[]; functions: string[] };
+  shellOnly: { html: { attributes: string[] }; css: { properties: Record<string, unknown>; pseudoClasses: string[] } };
+}
+
+const candidateOf = (run: PublishedRun): Record<string, unknown> => (run.record['candidates'] as Record<string, unknown>[])[0]!;
+
+describe('PEX-REQ-010: refusal is visible, in the site and the run record', () => {
+  let run: PublishedRun;
+  beforeAll(async () => {
+    run = await runWithCandidate(FILES);
+  });
+
+  it('names each refused file and its class in the run record, one refused fixture per class', () => {
+    expect((candidateOf(run)['refused'] as Record<string, unknown>[]).map((file) => [file['path'], file['classes'], file['notice']])).toEqual([
+      ['active.html', ['active-content'], 'pages/active.html'],
+      ['handler.html', ['event-handler'], 'pages/handler.html'],
+      ['notes.txt', ['unlisted-file'], null],
+      ['remote-style.html', ['external-load'], 'pages/remote-style.html'],
+      ['remote.css', ['external-load'], null],
+      ['reserved.html', ['reserved-for-shell'], 'pages/reserved.html'],
+      ['script.html', ['script'], 'pages/script.html'],
+      ['unlisted.html', ['unlisted-construct'], 'pages/unlisted.html'],
+      ['unparseable.html', ['unparseable'], 'pages/unparseable.html'],
+    ]);
+  });
+
+  it('puts a notice naming the class refused in each refused page\'s place', () => {
+    const notices: Record<string, string> = {
+      'active.html': 'active-content', 'handler.html': 'event-handler', 'remote-style.html': 'external-load', 'reserved.html': 'reserved-for-shell',
+      'script.html': 'script', 'unlisted.html': 'unlisted-construct', 'unparseable.html': 'unparseable',
+    };
+    for (const [name, cls] of Object.entries(notices)) {
+      const notice = readText(join(run.site, 'pages', name));
+      expect(notice, name).toContain('<h1>This page was refused at publication</h1>');
+      expect(notice, name).toContain(`<span data-pex-class="${cls}">${cls}</span>`);
+    }
+    const contents = readText(join(run.site, 'index.html'));
+    expect(contents).toContain('<li><code>notes.txt</code>: <span data-pex-class="unlisted-file">unlisted-file</span></li>');
+    expect(contents).toContain('<li><code>remote.css</code>: <span data-pex-class="external-load">external-load</span></li>');
+  });
+
+  it('publishes no byte of any refused construct: no fixture marker occurs in any published file', () => {
+    const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
+    expect(published.map(([file]) => file)).toEqual([
+      'evidence.html', 'index.html',
+      'pages/active.html', 'pages/clean.html', 'pages/coverage-html.html', 'pages/coverage-svg.html', 'pages/coverage.css', 'pages/handler.html',
+      'pages/remote-style.html', 'pages/reserved.html', 'pages/script.html', 'pages/unlisted.html', 'pages/unparseable.html',
+      'shell.css', 'source.html',
+    ]);
+    for (const marker of Object.values(MARKERS)) expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file), marker).toEqual([]);
+  });
+
+  it('admits the clean page and every coverage fixture', () => {
+    const admitted = (candidateOf(run)['authored'] as { path: string }[]).map((file) => file.path)
+      .filter((path) => !(candidateOf(run)['refused'] as { path: string }[]).some((file) => file.path === path));
+    expect(admitted).toEqual(['clean.html', 'coverage-html.html', 'coverage-svg.html', 'coverage.css']);
+  });
+
+  it('refuses every page, visibly, when the recipe holds no closed list, and says why in the record', async () => {
+    const bare = await runWithCandidate({ 'clean.html': CLEAN }, { constructs: false });
+    expect(candidateOf(bare)['refused']).toEqual([
+      { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/clean.html' },
+    ]);
+    expect(readText(join(bare.site, 'pages', 'clean.html'))).toContain('<h1>This page was refused at publication</h1>');
+  });
+
+  it('publishes an empty author result as an empty candidate whose contents say so, and records no refusal', async () => {
+    const empty = await runWithCandidate({});
+    expect(candidateOf(empty)['authored']).toEqual([]);
+    expect(candidateOf(empty)['refused']).toEqual([]);
+    const contents = readText(join(empty.site, 'index.html'));
+    expect(contents).toContain('<p>No stop: the published pages mark no opening, journey or figure.</p>');
+    expect(contents).toContain('<p>No authored page was published.</p>');
+  });
+
+  it('stops "recipe defect" with no candidate when the stand-in holds no author result, and says why', async () => {
+    const missing = await runWithCandidate({}, { authorOut: false });
+    expect(missing.record['candidates']).toEqual([]);
+    expect(missing.record['checks']).toEqual([]);
+    expect((missing.record['stop'] as Record<string, unknown>)['reason']).toBe('recipe defect');
+    expect(String((missing.record['stop'] as Record<string, unknown>)['detail']))
+      .toMatch(/^no candidate was published: the stand-in author result \/.+\/stand-in\/author\/out cannot be read \(ENOENT\)$/u);
+    const published = await runWithCandidate({ 'clean.html': CLEAN });
+    expect(String((published.record['stop'] as Record<string, unknown>)['detail']))
+      .toBe(`candidate ${String(candidateOf(published)['identity'])} was published, but no coach assessed it: this version of the explain command has no assessment step yet, so no candidate has a valid assessment`);
+  });
+});
+
+const executable = findBrowserExecutable();
+
+describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with the published site', () => {
+  let browser: Browser;
+  let run: PublishedRun;
+  let list: ListFile;
+  beforeAll(async () => {
+    run = await runWithCandidate(FILES);
+    list = JSON.parse(readFileSync(join(run.recipe, 'constructs.json'), 'utf8')) as ListFile;
+    expect(readFileSync(join(run.recipe, 'constructs.json'))).toEqual(readFileSync(SHIPPED_CONSTRUCTS));
+    browser = await launchBrowser(executable!);
+    process.stdout.write(`PEX-REQ-010 browser build: ${browser.version} (${executable})\n`);
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  const htmlPages = (): string[] => filesUnder(run.site).filter((file) => file.endsWith('.html'));
+
+  interface DomElement { readonly ns: string; readonly name: string; readonly attributes: readonly string[] }
+
+  /** Opens every published page offline: the scripts each parsed, the requests outside the site, and each element of its DOM. */
+  async function openAll(): Promise<Map<string, { scripts: number; outside: string[]; elements: DomElement[] }>> {
+    const prefix = `${pathToFileURL(run.site).href}/`;
+    const seen = new Map<string, { scripts: number; outside: string[]; elements: DomElement[] }>();
+    for (const name of htmlPages()) {
+      const tab = await browser.newPage();
+      try {
+        await prepareOffline(tab);
+        const load = await openCaptured(tab, join(run.site, name));
+        const elements = await tab.evaluate<DomElement[]>(`[...document.querySelectorAll('*')].map((e) => ({
+          ns: e.namespaceURI === 'http://www.w3.org/2000/svg' ? 'svg' : 'html', name: e.localName, attributes: [...e.attributes].map((a) => a.name) }))`);
+        seen.set(name, { scripts: load.scripts, outside: load.requests.filter((url) => !url.startsWith(prefix)), elements });
+      } finally {
+        await tab.close();
+      }
+    }
+    return seen;
+  }
+
+  let opened: Awaited<ReturnType<typeof openAll>>;
+  beforeAll(async () => {
+    opened = await openAll();
+  }, 120_000);
+
+  it('runs no script and requests nothing outside the site\'s own files, on any published page', () => {
+    expect([...opened.keys()].length).toBe(13);
+    for (const [name, page] of opened) {
+      expect(page.scripts, name).toBe(0);
+      expect(page.outside, name).toEqual([]);
+    }
+  });
+
+  it('finds, in every published page, only elements and attributes on the recipe\'s list', () => {
+    const off: string[] = [];
+    for (const [name, page] of opened) {
+      for (const element of page.elements) {
+        const markup = element.ns === 'svg' ? list.svg : list.html;
+        const key = Object.keys(markup.elements).find((listed) => listed.toLowerCase() === element.name.toLowerCase());
+        if (key === undefined) {
+          off.push(`${name}: <${element.name}>`);
+          continue;
+        }
+        const allowed = [...markup.globalAttributes, ...markup.elements[key]!, ...(element.ns === 'html' ? list.shellOnly.html.attributes : [])].map((a) => a.toLowerCase());
+        for (const attribute of element.attributes) if (!allowed.includes(attribute.toLowerCase())) off.push(`${name}: ${attribute} on <${element.name}>`);
+      }
+    }
+    expect(off).toEqual([]);
+  });
+
+  it('finds, in every published stylesheet, only properties, pseudo-classes and functions on the recipe\'s list, and no at-rule or load', () => {
+    const properties = [...Object.keys(list.css.properties), ...Object.keys(list.shellOnly.css.properties)];
+    const pseudo = [...list.css.pseudoClasses, ...list.shellOnly.css.pseudoClasses];
+    const off: string[] = [];
+    for (const name of filesUnder(run.site).filter((file) => file.endsWith('.css'))) {
+      const css = readText(join(run.site, name)).replace(/\/\*[\s\S]*?\*\//gu, '');
+      if (/@|url\(/iu.test(css)) off.push(`${name}: an at-rule or a load`);
+      for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/gu)) {
+        for (const pseudoClass of rule[1]!.matchAll(/(?<!:):([a-z-]+)/gu)) if (!pseudo.includes(pseudoClass[1]!)) off.push(`${name}: :${pseudoClass[1]}`);
+        if (rule[1]!.includes('::')) off.push(`${name}: a pseudo-element`);
+        for (const declaration of rule[2]!.split(';').filter((part) => part.trim() !== '')) {
+          const [property, value] = declaration.split(/:(.*)/su) as [string, string];
+          if (!properties.includes(property.trim())) off.push(`${name}: ${property.trim()}`);
+          for (const fn of value.matchAll(/([a-z-]+)\(/gu)) if (!list.css.functions.includes(fn[1]!)) off.push(`${name}: ${fn[1]}()`);
+        }
+      }
+    }
+    expect(off).toEqual([]);
+  });
+
+  it('uses, across the admitted coverage fixtures, every construct the list admits from an author', () => {
+    const elements = [...opened.get('pages/coverage-html.html')!.elements, ...opened.get('pages/coverage-svg.html')!.elements];
+    const missing: string[] = [];
+    for (const ns of ['html', 'svg'] as const) {
+      const markup = list[ns];
+      const used = elements.filter((element) => element.ns === ns);
+      for (const [name, attributes] of Object.entries(markup.elements)) {
+        const instances = used.filter((element) => element.name.toLowerCase() === name.toLowerCase());
+        if (instances.length === 0) missing.push(`${ns} <${name}>`);
+        for (const attribute of attributes) {
+          if (!instances.some((element) => element.attributes.some((a) => a.toLowerCase() === attribute.toLowerCase()))) missing.push(`${ns} ${attribute} on <${name}>`);
+        }
+      }
+      for (const attribute of markup.globalAttributes) {
+        if (!used.some((element) => element.attributes.some((a) => a.toLowerCase() === attribute.toLowerCase()))) missing.push(`${ns} global ${attribute}`);
+      }
+    }
+    const css = readText(join(run.site, 'pages', 'coverage.css'));
+    for (const property of Object.keys(list.css.properties)) if (!new RegExp(`[{;\\s]${property}:`, 'u').test(css)) missing.push(`css ${property}`);
+    for (const pseudoClass of list.css.pseudoClasses) if (!css.includes(`:${pseudoClass}`)) missing.push(`css :${pseudoClass}`);
+    for (const fn of list.css.functions) if (!css.includes(`${fn}(`)) missing.push(`css ${fn}()`);
+    expect(missing).toEqual([]);
+    expect(readdirSync(join(run.site, 'pages')).includes('coverage.css')).toBe(true);
+  });
+});
