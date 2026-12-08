@@ -70,6 +70,11 @@ def main() -> int:
             "path": MUTANTS, "commit": mutants["commit"], "killed": mutants["killed"], "survived": mutants["survived"], "of": mutants["of"],
             "unmutatedRunsGreen": mutants["unmutatedRunsGreen"], "unmutatedRunsIdentical": mutants["unmutatedRunsIdentical"],
         },
+        "earlierMutationRun": {
+            "path": "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json",
+            "commit": json.loads((ROOT / "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json").read_text())["commit"],
+            "note": "34 of 35 killed: K4, which then removed only the `..` segment test, survived, because the second guard (the resolved path held under the site) still refused `../outside.html`. Each guard alone masks the other, so K4 now removes both; the record above is the run after that change.",
+        },
         "falsifiersByRequirement": falsifiers,
         "packet": {
             "handover.md": "what the coach is, what it may read, the six dimension names, the repair bound and the one file it returns",
