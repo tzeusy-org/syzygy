@@ -29,7 +29,7 @@ clauses in full against these rows.
 | AC-6 | The tests run offline, with stand-in sessions, twice with identical results; a test that cannot is quarantined and named, never retried to green | CC-TEST-4 |
 | AC-7 | The egress check and the screening call are each reached by a test that removes them and sees the conformance test fail | CC-SEC-2, CC-SEC-5 |
 | AC-8 | No record, fixture or log holds a real secret or an excluded body; a refused payload appears by digest. Planted secret-shaped strings in fixtures are synthetic, and are marked as such where they are defined | CC-SEC-6 |
-| AC-9 | The guard test of `design.md` ("Where it lives") passes: the core imports only `packages/support`, and nothing imports the core but the command | `[Inferred]` Craft is silent; the practice of `packages/support/src/support-purity.test.ts` |
+| AC-9 | The guard test of `design.md` ("Where it lives") passes: the core imports only `packages/support`, the command reaches the Three-Surface POC core by its `screening` entry alone, and nothing imports the core but the command | `[Inferred]` Craft is silent; the practice of `packages/support/src/support-purity.test.ts` |
 | AC-10 | `npm run check` passes while working and `npm run check:all` before the pull request; the change gets its independent review where its class requires one | CC-BAR-2, CC-BAR-4, CC-REV-1 |
 | AC-11 | The milestone's evidence record under `docs/evidence/` names the commit, the subject and the subject's digest, and says what was not checked | CC-TEST-2, CC-OBS-3 |
 
@@ -86,8 +86,10 @@ an author session second.
   the site's commit and exclusion counts (PEX-REQ-001).
 - [ ] 1.2 Screening over everything sent, kept or rendered, generated
   text and publication metadata included; missing policy stops the run
-  (PEX-REQ-002). Which first-generation detector is recovered from the
-  tag is decided here, by a change that names it; none is weakened.
+  (PEX-REQ-002). The core takes its detectors as an input; the command
+  supplies the maintained set through
+  `@syzygy/three-surface-poc-core/screening` (`design.md`, "Decided").
+  None is recovered from the tag and none is weakened.
 - [ ] 1.3 The egress check and the send record (PEX-REQ-003).
 - [ ] 1.4 The raw-read disclosure in the run record, the site and each
   page's machine form (PEX-REQ-004). The configured fixtures run with

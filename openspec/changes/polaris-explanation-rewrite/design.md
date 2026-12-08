@@ -46,7 +46,7 @@ capabilities do not import each other.*
 | Part | Path | Holds | May import |
 |---|---|---|---|
 | Pure core | `packages/polaris-explanation` (`@syzygy/polaris-explanation`), a new workspace package | Screening decisions, the publication allow-list, reference and link checks, assessment intake, the keep rule, the stop-reason table, the run record's shape. Inputs in, values out: no file, network, clock or process access | `packages/support` and its own siblings only |
-| Command | `apps/syzygy`, a new `explain` command beside the daemon entry | The composition root: reading the pinned commit's objects, writing the output directory, starting the author and coach sessions, the one egress check, the clock | The pure core, `packages/support`, node built-ins |
+| Command | `apps/syzygy`, a new `explain` command beside the daemon entry | The composition root: reading the pinned commit's objects, writing the output directory, starting the author and coach sessions, the one egress check, the clock, and supplying the secret detectors the core screens with | The pure core, `packages/support`, node built-ins, and the one entry `@syzygy/three-surface-poc-core/screening` |
 | Design profile | `docs/polaris-explanation/` | Working guidance the recipe names by version | — |
 | Output | The operator's output directory | The site, the manifest, the run record | — |
 
@@ -244,7 +244,7 @@ starts one: it decides, and the command runs.
 
 | Question | Answer |
 |---|---|
-| Which agent tool | The Claude Code command-line tool in its non-interactive mode, one process per attempt, with structured output. `[Inferred]` The exact options are confirmed against the installed tool by the task that builds the runner; another tool that meets the rows below may replace it by a recipe setting |
+| Which agent tool | The Claude Code command-line tool in its non-interactive mode, one process per attempt, with structured output. `[Observed]` On 2026-12-08, with version 2.1.339 and the options in `docs/evidence/syzygy-x0j4/session-confinement-spike-2026-12-08.json`, a session read and wrote only inside its working directory, had no execution or web tool, and reported usage. That record names three things still Unknown, which the task that builds the runner settles; another tool that meets the rows below may replace it by a recipe setting |
 | Working directory | `work/<attempt>/` under the output directory, built by the command before the process starts. It holds `source/` (a copy of the admitted set and nothing else of the subject), `recipe/`, and what this session is handed. The process starts there and is given no other directory |
 | How source reaches the author | Only as `source/`. No session is given the operator's clone, in any configuration this version defines, so no unscreened read occurs and Q-1 does not arise |
 | Tools the session has | Reading and searching files, and writing files, all confined to the working directory. No shell or other execution tool, no web fetch or search, no connector, no sub-session. So a session cannot run the subject (SEC-3) and reaches no destination but its provider (PEX-REQ-003) |
@@ -342,8 +342,13 @@ relationships that need one.
   this capability. A first-generation module may be recovered from the tag
   for that purpose by a task that names it.
 - **Screening and pinning.** The requirements are restated in the new
-  specification. Which existing detector code is recovered is an
-  implementation choice, and no recovered detector is weakened (SEC-5).
+  specification. The core screens with detectors it is handed and names
+  none itself. The command hands it the detector set the repository
+  already maintains, through the entry
+  `@syzygy/three-surface-poc-core/screening` and nothing else of that
+  package, so there is one detector set and no copy to fall behind. No
+  detector is recovered from the tag, and none is weakened (SEC-5). A run
+  with no detector set does not start (PEX-REQ-002).
 - **First subject.** One mechanism of one small public repository, shown
   with a static figure, prose, a text equivalent and evidence routes; then
   the connected whole-project account.
