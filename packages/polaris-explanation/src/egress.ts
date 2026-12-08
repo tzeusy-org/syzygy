@@ -97,13 +97,20 @@ export function providersLeft(declaration: Declaration | Unknown, withdrawn: rea
   return declaration.providers.map((provider) => provider.name).filter((name) => !withdrawn.includes(name));
 }
 
+/** What became of a send: transmitted to its provider; refused by the check; or passed by the check and started with a recorded
+ * stand-in result in place of a session, so nothing was transmitted (stand-in mode, x0j4.15). */
+export type SendOutcomeKind = 'sent' | 'refused' | 'not-sent';
+
+/** Why a stand-in mode send is recorded `not-sent`. */
+export const STAND_IN_NOT_SENT = 'stand-in mode: a recorded result stood in for the session, so nothing was transmitted';
+
 /** One send as the run record keeps it: never its content. */
 export interface SendRecord {
   readonly attempt: string;
   readonly provider: string;
   readonly classes: readonly ContentClass[];
   readonly instant: string;
-  readonly outcome: 'sent' | 'refused';
+  readonly outcome: SendOutcomeKind;
   readonly reason?: string;
 }
 

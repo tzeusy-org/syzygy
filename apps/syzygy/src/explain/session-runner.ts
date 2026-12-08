@@ -102,6 +102,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     const limits = settings.sessions.author;
     let launched: Launched | undefined;
     let unread: string | undefined;
+    // A stand-in launcher reaches no provider: its send is recorded not-sent (x0j4.15).
     const sent = await run.send(AUTHOR_ATTEMPT, provider, async (directory) => {
       launched = await launcher.launch({ attempt: AUTHOR_ATTEMPT, role: 'author', directory, limits, now: run.now });
       // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
@@ -112,7 +113,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
           unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
         }
       }
-    });
+    }, launcher.origin !== 'stand-in');
     if ('blocked' in sent) return answer({ blocked: sent.blocked });
     if ('refused' in sent) {
       return answer(launcher.provider === undefined

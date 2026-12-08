@@ -15,7 +15,7 @@ import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
 import type { AttemptRecord } from './session.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
-import { isUnknown, unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
+import { isUnknown, unknownBecause, type StopReason, type Unknown, type UnreadReason } from './vocabulary.js';
 
 export const RUN_RECORD_FORMAT = 'polaris-explanation/run-record/1';
 
@@ -43,6 +43,8 @@ export interface GeneratedRedaction {
   /** The ids of the declared policy's detectors that matched the item (the policy's `matchAction.retainedFields` keeps
    * `detectorId`); empty when the item was withheld because it could not be screened. Never the matched text or its place. */
   readonly detectors: readonly string[];
+  /** Present when the item was withheld without being read (x0j4.16): why. Its digest is then '' (no byte of it was read). */
+  readonly unread?: UnreadReason;
 }
 
 /** Where a published candidate's result came from (task 1.17): a stand-in's recorded result, or a session started on the

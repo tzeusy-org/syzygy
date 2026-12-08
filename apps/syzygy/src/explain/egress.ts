@@ -22,6 +22,7 @@ import {
   SOURCE_DIRECTORY,
   decideSend,
   providersLeft,
+  STAND_IN_NOT_SENT,
   screenGenerated,
   screenGeneratedBytes,
   withdrawnBetween,
@@ -36,6 +37,7 @@ import {
   type RecipeFile,
   type RunRecord,
   type Unknown,
+  type UnreadReason,
   type WorkingEntry,
 } from '@syzygy/polaris-explanation';
 import { readDeclarationFile } from './command.js';
@@ -68,7 +70,10 @@ export interface PreparedRun {
   readonly output: string;
   /** Builds the attempt's working directory. Its path is handed only to the start `send` calls, never returned here. */
   workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<void>;
-  send(attempt: string, provider: string, start: (directory: string) => Promise<void>): Promise<SendOutcome>;
+  /** The one choke point: checks the attempt's working directory against the declaration, records the send, then starts the
+   * attempt. `transmits` is false when a recorded stand-in result takes the session's place: the send is then recorded
+   * `not-sent`, since nothing reaches the provider. */
+  send(attempt: string, provider: string, start: (directory: string) => Promise<void>, transmits?: boolean): Promise<SendOutcome>;
   intake(attempt: string): Promise<IntakeOutcome>;
   /** Removes what an attempt that ended without a result wrote under its `out/`, unread: its result is no candidate. */
   discard(attempt: string): Promise<void>;
@@ -227,7 +232,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
       await recordRedactions(redactions);
     },
 
-    async send(attempt, provider, start) {
+    async send(attempt, provider, start, transmits = true) {
       const directory = directoryOf(attempt);
       const reading = await readDeclarationFile(state.declarationFile);
       // The instant is read after the declaration, so a withdrawal is never dated before the reading that saw it.
@@ -253,8 +258,12 @@ export function openPreparedRun(state: RunState): PreparedRun {
         const left = providersLeft(declaration, withdrawn);
         return left.length === 0 ? { blocked: `no declared provider is left to send to: ${decision.reason}` } : { refused: decision.reason };
       }
-      // The send record, written before the attempt starts: no attempt starts without it.
-      await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'sent' }] });
+      // The send record, written before the attempt starts: no attempt starts without it. A stand-in transmits nothing, and its
+      // record says so.
+      const sent = transmits
+        ? { attempt, provider, classes: decision.classes, instant, outcome: 'sent' as const }
+        : { attempt, provider, classes: decision.classes, instant, outcome: 'not-sent' as const, reason: STAND_IN_NOT_SENT };
+      await state.write({ ...record, sends: [...record.sends, sent] });
       await start(directory);
       return { sent: true };
     },
@@ -270,12 +279,17 @@ export function openPreparedRun(state: RunState): PreparedRun {
         for (const entry of await entriesUnder(returned, false)) {
           const name = screenText(entry.path);
           // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
-          // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld.
-          const bytes = entry.kind === 'file' && kept.length < OUT_LIMITS.files
-            ? await readBounded(path.join(returned, ...entry.path.split('/')), left)
-            : undefined;
+          // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld
+          // unread. An item not read is not screened, so its class is RFC5-17's fail-closed unclassifiable-excluded, and the
+          // record says why it was not read (x0j4.16).
+          const unread: UnreadReason | undefined = entry.kind !== 'file'
+            ? 'not-a-regular-file'
+            : kept.length >= OUT_LIMITS.files ? 'past-the-file-limit' : undefined;
+          const bytes = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left) : undefined;
           if (bytes === undefined) {
-            redactions.push({ attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: entry.sha256, detectors: [] });
+            redactions.push({
+              attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: unread ?? 'past-the-byte-limit',
+            });
             continue;
           }
           if (name.kind !== 'clean') {

@@ -21,6 +21,12 @@ export type ExclusionClass = (typeof EXCLUSION_CLASSES)[number];
 /** The two classes that withhold a whole file of the subject; `redacted-span` is for generated content (PEX-REQ-002). */
 export type WithholdingClass = Exclude<ExclusionClass, 'redacted-span'>;
 
+/** Why an item of a session's result was withheld without being read (x0j4.16). Each is `unclassifiable-excluded`, RFC5-17's
+ * fail-closed class for what cannot be classified: an item not read is not screened, so no class but that one is known. Not a
+ * new exclusion class: the closed three stand, and this says only why the item was not read. */
+export const UNREAD_REASONS = ['not-a-regular-file', 'past-the-file-limit', 'past-the-byte-limit'] as const;
+export type UnreadReason = (typeof UNREAD_REASONS)[number];
+
 /** The five stop reasons, in the order the first that applies is recorded (`design.md`, "A run's states"; PEX-REQ-051). */
 export const STOP_REASONS = [
   'evidence or access blocked',

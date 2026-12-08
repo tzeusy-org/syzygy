@@ -1,8 +1,8 @@
 // @syzygy/polaris-explanation: the pure core of polaris-explanation 0.2.0 (A-444). Inputs in, values out: no file, network,
 // clock or process access. It imports @syzygy/support alone, and only the explain command of apps/syzygy imports it
 // (`design.md`, "Where it lives"; placement-guard.test.ts pins both).
-export { CONTENT_CLASSES, EXCLUSION_CLASSES, STOP_REASONS, isUnknown, unknownBecause } from './vocabulary.js';
-export type { ContentClass, ExclusionClass, StopReason, Unknown, WithholdingClass } from './vocabulary.js';
+export { CONTENT_CLASSES, EXCLUSION_CLASSES, STOP_REASONS, UNREAD_REASONS, isUnknown, unknownBecause } from './vocabulary.js';
+export type { ContentClass, ExclusionClass, StopReason, Unknown, UnreadReason, WithholdingClass } from './vocabulary.js';
 export { exclusionCounts, prepareSource } from './source-preparation.js';
 export type { AdmittedFile, ExcludedFile, PreparedSource, SourceDecision, SourceFile, SourceScreen } from './source-preparation.js';
 export { readDeclaration } from './declaration.js';
@@ -40,8 +40,8 @@ export { classifyPath } from './classification.js';
 export type { ClassificationRules } from './classification.js';
 export { WITHHELD_MARKER, screenGenerated, screenGeneratedBytes, sourceScreen } from './screening.js';
 export type { DeclaredPolicy, GeneratedScreening, SecretDetector } from './screening.js';
-export { SOURCE_DIRECTORY, decideSend, providersLeft, withdrawnBetween } from './egress.js';
-export type { BuiltFile, SendDecision, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
+export { SOURCE_DIRECTORY, STAND_IN_NOT_SENT, decideSend, providersLeft, withdrawnBetween } from './egress.js';
+export type { BuiltFile, SendDecision, SendOutcomeKind, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
 export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';
 export {

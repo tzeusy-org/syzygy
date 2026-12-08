@@ -225,9 +225,17 @@ describe('PEX-REQ-003: the author step gives its attempt only the admitted set, 
       'source/README.md': sha256Hex('fixture subject\n'),
       'source/src/main.py': sha256Hex("print('fixture')\n"),
     });
-    // At the start the send record is written and the attempt is not yet recorded.
+    // At the start the send record is written and the attempt is not yet recorded. A stand-in transmits nothing, and the record
+    // says so: not-sent, with why (x0j4.15; it once read 'sent').
     expect(seen[0]!.record['sends']).toEqual([
-      { attempt: 'author-1', provider: 'fixture-provider', classes: ['code-content', 'project-documentation', 'derived-composites'], instant: '2026-12-08T00:00:01.000Z', outcome: 'sent' },
+      {
+        attempt: 'author-1',
+        provider: 'fixture-provider',
+        classes: ['code-content', 'project-documentation', 'derived-composites'],
+        instant: '2026-12-08T00:00:01.000Z',
+        outcome: 'not-sent',
+        reason: 'stand-in mode: a recorded result stood in for the session, so nothing was transmitted',
+      },
     ]);
     expect(seen[0]!.record['attempts']).toEqual([]);
     expect(markerHolders(out)).toEqual([]);
@@ -256,8 +264,10 @@ describe('PEX-REQ-003: the author step gives its attempt only the admitted set, 
     expect((await runExplain(args, declaredDependencies(authorStep(writer)))).status).toBe(0);
     expect(filesUnder(join(out, 'candidates/author-1'))).toEqual(['index.html']);
     expect(readFileSync(join(out, 'candidates/author-1/index.html'), 'utf8')).toBe('<p>handed back</p>\n');
-    const redactions = readJson(join(out, 'run-record.json'))['redactions'] as { file: string; class: string }[];
-    expect(redactions.map((item) => `${item.file} ${item.class}`)).toEqual(['link.html unclassifiable-excluded']);
+    // Withheld unread, so unclassifiable (RFC5-17's fail-closed class), with why it was not read and no digest (x0j4.16).
+    expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
+      { attempt: 'author-1', file: 'link.html', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'not-a-regular-file' },
+    ]);
     for (const file of filesUnder(out)) expect(readFileSync(join(out, file), 'utf8'), file).not.toContain('PEX_SYNTHETIC_OUTSIDE_7d1f');
   });
 
