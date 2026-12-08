@@ -8,7 +8,7 @@
     "1.13"
   ],
   "specification": "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md (polaris-explanation 0.2.0, A-444)",
-  "commit": "afa4f25b3758996c40c76756ae6c3a342216dd24",
+  "commit": "48c0d815b0ce01b2f017b534f715a5a57ac83fe3",
   "subject": [
     "packages/polaris-explanation/recipe/constructs.json",
     "packages/polaris-explanation/recipe/conventions.md",
@@ -27,19 +27,19 @@
     "packages/polaris-explanation/src/markup.ts"
   ],
   "subjectSha256": {
-    "packages/polaris-explanation/recipe/constructs.json": "a621269d0e04d04890b036cf1e2df749e23263c9a7bf9377791fcc242abbd8f7",
-    "packages/polaris-explanation/recipe/conventions.md": "2076585ab8712a14dfc153a9c44aaf6df6c8f16325e183eb906e50bce24e6d0a",
+    "packages/polaris-explanation/recipe/constructs.json": "c4bf18f2d5e55eff05d193dee1be3ac97cb063807912176138e19c3c425cea24",
+    "packages/polaris-explanation/recipe/conventions.md": "a0bd0aea0d5bed02569c330c910e09bd1752519350492a21c49c64ad7a45c737",
     "packages/polaris-explanation/src/evidence.ts": "61b0673d49c6cccaf3facab4f1105bcc7af07d2b243703d929da3990940014db",
     "packages/polaris-explanation/src/links.ts": "4ff3d6d0e53371991533dc10e3c4d01c388d87c0dc737cdef98b182ab00bb574",
     "packages/polaris-explanation/src/statements.ts": "7ca596e80b3278ed7a07753e299187f0cf37d655f9b90b65685da43a497a8146",
-    "packages/polaris-explanation/src/publication.ts": "845be9e88ac91c002674c01d9b51e41a960a7b7d83abc5f0defa5439b1cc095d",
+    "packages/polaris-explanation/src/publication.ts": "803dbafb24d978e870120ebda8b3c39150c0d954c12db159d0c3ca0dd93672a4",
     "packages/polaris-explanation/src/vocabulary.ts": "021db7a17c437fe8e06a44ca30c83f0d0ce5df1607abdc49a8831a761eb01a76",
     "packages/polaris-explanation/src/run-record.ts": "cd1dc2a39804d3a0a7d421e4910a696ffefb903753f0ad5f3ec5fa0540cb024b",
     "packages/polaris-explanation/src/shell-pages.ts": "309929f53af0b32347081fb4ff15aaed4eca7d0367fc63f772a16454a5a196a7",
     "packages/polaris-explanation/src/index.ts": "a091497ec326e90767566e9a3664732de5f5420c5c805257410d4e3dce9770d5",
     "apps/syzygy/src/explain/command.ts": "243e72150a529d0a02a403cef613851e57e122fc209b83071b9c86802e3d6481",
     "apps/syzygy/src/explain/publish-step.ts": "ea956021acadcb4206aac36b193cd5d538df24a9c3414d13916205333fd6cbbc",
-    "packages/polaris-explanation/src/admission.ts": "235d1ba5ec25f060259de929020509a1f8a8e3d6170128fc4c80693ab17ee4bd",
+    "packages/polaris-explanation/src/admission.ts": "1d98ec38f6131e64bf217e31c020bdfe73b1de9d112eb833ae54ce748fcad473",
     "packages/polaris-explanation/src/css.ts": "f266c9e8adb00b8783ef1883e8cb287e89f9796556630caf358288da88cfc479",
     "packages/polaris-explanation/src/markup.ts": "fb751a636312afaf9fec54a2527d81684c746746816853dbac17e9788abd75d9"
   },
@@ -48,23 +48,23 @@
     "apps/syzygy/src/explain/pex-req-021.test.ts": "deae055755aa975a16c8ec55d05b329c7cf947ec0417918c462bb611a23f269e",
     "apps/syzygy/src/explain/pex-req-022.test.ts": "4db7a2d86817a2f9110b0bc3018de186bc7ec8ac22e6a8772c82f749e86206ac",
     "apps/syzygy/src/explain/pex-req-033.test.ts": "2ddde76484dabe8309345f4518cbc9d33243ce83d3fd0788f6b3c8087564a9be",
-    "apps/syzygy/src/explain/pex-req-034.test.ts": "0d85f579c8601a96974f0b9414114f8cf2a8bb1235d85da2a33f6525a88b09a3",
+    "apps/syzygy/src/explain/pex-req-034.test.ts": "444458b46a15ad7a0fc6e063f72f267d1c2c968af6e9acd07149054b66109863",
     "apps/syzygy/src/explain/evidence-fixtures.testkit.ts": "33bb74144424242a341d80f0c25684b205ea03eb4c7a384fa8dc4f6f4e55a077",
     "apps/syzygy/src/explain/publication-fixtures.testkit.ts": "faa3a276437de728e7ac50e3a909806cab9790399aa32eec8cf2e8aab4ac31d0",
     "apps/syzygy/src/explain/fixtures.testkit.ts": "bf98e9e4b3dafe9b894119467518d648f03d5fdc4fb39a371358a57537a586eb",
     "packages/polaris-explanation/src/statements.test.ts": "abd2e3333763121bbc8f290deb7c84bff32d36321a59cffc696501f649f2927f",
     "packages/polaris-explanation/src/evidence.test.ts": "c3520c9f99e365f37beaf53ca682ffbaa3077fd1b6ffd291fb8489b13670113d",
-    "packages/polaris-explanation/src/publication.test.ts": "1b6b58838d32ef2bd399295bfb586d7f40cf46388fdb48c45ac571bd9db62768",
+    "packages/polaris-explanation/src/publication.test.ts": "573bf4f81af4d78c591ff0251327183defd915925ce80bb92287fb502b2999d7",
     "apps/syzygy/src/explain/pex-req-010.test.ts": "4bb4f5018897837ceb3024813dac0269e861b04fa6c06d9da3fab92bf0977dfd",
     "apps/syzygy/src/explain/pex-req-012.test.ts": "a5fca92bb596850467d88f71aeded28ad154f1929a737c5da3b661545568150d",
-    "apps/syzygy/src/explain/pex-req-013.test.ts": "bafed919a1cd8127fac82b3b9a6e69bf22c6e48e78936f9a68860099b620f4bc",
-    "apps/syzygy/src/explain/site-browser.testkit.ts": "a18bb7c65e50db335187d002c41eb17dd6d192c8d8d0331d407ca0fb57478f1e"
+    "apps/syzygy/src/explain/pex-req-013.test.ts": "8b2d7e717230ce029d765977384fef8eddfc79b1543604f3ecefcee121189b3f",
+    "apps/syzygy/src/explain/site-browser.testkit.ts": "9ee63569d879e4df5a562964f9583d640d0949d682e0dd1934109e2b961051a2"
   },
   "browser": {
     "executable": "/home/orca/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
     "build": "Google Chrome for Testing 159.0.8154.6"
   },
-  "mutationRecord": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+  "mutationRecord": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
   "earlierMutationRecords": [
     {
       "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json",
@@ -80,6 +80,11 @@
       "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
       "commit": "cfee6b2d201dd4681abcfdc8800e602330604a69",
       "note": "the 84 mutants with the #1205 corrections, all killed, before main (M1-B) was merged in; every one is re-run in the current record, 020-F1f with its fragment following the renamed admittedBytes map"
+    },
+    {
+      "path": "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+      "commit": "afa4f25b3758996c40c76756ae6c3a342216dd24",
+      "note": "the 84 mutants at the merge with M1-B, all killed, the head the #1205 recheck read; every one is re-run in the current record, S1a, S1b and N1a with fragments following their changed lines"
     }
   ],
   "requirements": {
@@ -330,12 +335,12 @@
       "SYZYGY_READ_CENSUS=<dir> npm run test:integration; node scripts/check_read_census.mjs <dir>",
       "SYZYGY_READ_CENSUS=<dir> npm run test:e2e; node scripts/check_read_census.mjs <dir>"
     ],
-    "commit": "afa4f25b3758996c40c76756ae6c3a342216dd24",
+    "commit": "48c0d815b0ce01b2f017b534f715a5a57ac83fe3",
     "unit": "read-census files=136 paths=380 pairs=1378 full-run-paths=14 misses=0",
-    "integration": "read-census files=69 paths=7522 pairs=8427 full-run-paths=31 misses=0",
+    "integration": "read-census files=69 paths=7523 pairs=8428 full-run-paths=31 misses=0",
     "e2e": "read-census files=13 paths=222 pairs=226 full-run-paths=22 misses=0",
-    "tree": "0e9bf1b0c5edb610ff0e068ff43b51c70448d970",
-    "note": "run at afa4f25b3, the commit this record describes (main with M1-B merged in). npm run check:all exited 0 at the same commit (battery: 89 ok, 0 failed, 89 commands; the explain browser rows ran: pex-req-010 13 tests, 013 6, 034 6, on Chrome/159.0.8154.6)."
+    "tree": "569d83980ce2087aa57186dbfb5d3b2180367d62",
+    "note": "run at 48c0d815b, the commit this record describes. npm run check:all exited 0 at the same commit (battery: 89 ok, 0 failed, 89 commands; the explain browser rows ran: pex-req-010 13 tests, 013 7, 034 7, on Chrome/159.0.8154.6)."
   },
   "reviewResiduals": {
     "S1": {
@@ -774,11 +779,104 @@
       "notChecked": "named under notChecked: minmax(1px, 0) is refused, erring toward refusal"
     }
   },
+  "recheckCorrections": {
+    "B1a": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "an authored text-decoration carries only underline, overline, none and a line style: a line-through, a thickness or a colour is refused",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: admits a text decoration only as a line under or over the text, with its style (#1205 recheck B1a)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-B1a-decoration-unread",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1a-line-through-admitted",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1a-first-word-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "B1b": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "every mark is raised (position: relative; z-index: 1, pinned) above later boxes, a focused link above the marks; position and z-index are the shell's",
+      "fixtures": [
+        "apps/syzygy/src/explain/pex-req-034.test.ts: draws the marks of an earlier flex or grid item, or block, above a later box painted over it (#1205 recheck B1b)",
+        "packages/polaris-explanation/src/publication.test.ts: refuses an authored position or z-index, which the shell keeps to raise its marks (#1205 recheck B1b)",
+        "apps/syzygy/src/explain/pex-req-013.test.ts: shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-B1b-marks-not-raised",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts"
+        },
+        {
+          "mutant": "R-B1b-position-not-shell-only",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-B1b-focused-link-not-raised",
+          "outcome": "killed",
+          "conformanceFile": "apps/syzygy/src/explain/pex-req-013.test.ts"
+        }
+      ]
+    },
+    "N1": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "the shell-words check folds case, hyphens and dashes, runs of spaces and spaces beside a colon or bracket",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: reads the shell's words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-N1-case-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-N1-hyphen-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        },
+        {
+          "mutant": "R-N1-bracket-space-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "V6": {
+      "commit": "696b527d12ed7d99c3049deb2256747f9e5d41ad",
+      "what": "a shell phrase split across a line break is read whole",
+      "fixtures": [
+        "packages/polaris-explanation/src/publication.test.ts: reads the shell's words case folded, across a line break, a hyphen and spaces beside a colon or bracket (#1205 recheck N1, V6)"
+      ],
+      "mutants": [
+        {
+          "mutant": "R-V6-line-break-kept",
+          "outcome": "killed",
+          "conformanceFile": "packages/polaris-explanation/src/publication.test.ts"
+        }
+      ]
+    },
+    "near-equal colours": {
+      "notChecked": "named under notChecked: a text colour near, not equal, to its background passes"
+    }
+  },
   "acceptance": {
     "AC-1": "one conformance file per requirement, pex-req-020, 021, 022, 033 and 034.test.ts, each describe block carrying PEX-REQ-NNN",
     "AC-2": "expected results, reasons, check rows, trust failures, mark texts, kind labels and the authorship sentence are literals in the tests; the checker's resolution of PEX-REQ-020 comes from git show at the pin and its own whitespace rule; fixtures (evidence-fixtures.testkit.ts, publication-fixtures.testkit.ts) supply inputs only",
     "AC-3": "the conformance files read the published files, the run record, the fixture repository through git, the loopback server's request log (PEX-REQ-021) and what a headless Chrome draws (PEX-REQ-034); no core function is called by a conformance file. The quotation rule's elision cases are unit tests of the module (evidence.test.ts)",
-    "AC-4": "one mutant per falsifier, 84 killed of 84 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
+    "AC-4": "one mutant per falsifier, 94 killed of 94 (mutationRecord); a mutant whose run reports zero tests or skips counts as survived",
     "AC-5": "Unknown paths tested: a stand-in, which no session sent, gives the authorship statement a provider Unknown with its reason on every page, whatever the declaration names (033, mutant ac5-U2; #1205 review N4); an Unknown recipe identity is written Unknown with its reason (statements.test.ts, mutant ac5-U3); an Unknown block with no reason, or an empty one, is a failed check (statements.test.ts, mutant 033-U1). The composition root's other two absence branches (the declaration not read; the admitted source not read) cannot be reached by a run that publishes, since publication runs only when preparation was not blocked; they answer Unknown or unpublished, untested",
     "AC-6": "the unmutated selection ran twice with identical per-test results (unmutatedRunsIdentical True, green True); the only server is the checker's loopback one, and the browser rows run with the network emulated offline",
     "AC-7": "not applicable: no egress check and no screening call are in this package (tasks 1.2, 1.3)",
@@ -805,6 +903,8 @@
     "Residuals of the static offline and keyboard checks that the value rules do not reach, after #1203 review S3 (named in publication.ts's header): a text colour equal to a background set by another rule or on another element (it needs the cascade, which the core does not compute); a size tiny but not zero (font-size: 0.001px, max-width: 0.0001px: no unit-free floor separates a small size from a hidden one); a one-pixel box whose content overflows onto its neighbours (height: 1px); a calc() width that comes to zero; fill: none set on SVG text by a stylesheet rule (the selector's reach is not computed); an SVG transform or position that moves text outside its drawing. No browser row checks them.",
     "The focus ring's white inner band painted over in part by a neighbouring inline element's background where that background is the outline's colour (#1203 review S1): the pixel oracle of PEX-REQ-013 compares a link on white and on the outline's own colour, not a link between painted neighbours.",
     "S2 of the #1203 review is a wording change (the valueRules docstring; a dated later-edit note at notChecked[1] of docs/evidence/syzygy-x0j4-4-3/m1c-evidence-2026-12-08.json): it has no behaviour, so no fixture or mutant.",
+    "A text colour near, not equal, to its own background (#fffffe on #ffffff) passes: the equal-colour refusal compares spellings of one colour, and no contrast is computed at admission (#1205 recheck nit).",
+    "The #1205 recheck B1a stylesheets are refused at admission, so they cannot stand in PEX-REQ-034's admitted hostile stylesheet; their falsifier is the refusal fixture, and its mutants are killed by the unit test. An admitted underline or overline, in the author's text colour, still reaches a mark: it is drawn under or over the mark's words, never through them.",
     "The #1205 review N5: the focus-ring pixel oracle runs on the two ring fixtures of PEX-REQ-013 only, not on every link of every page.",
     "The #1205 review N7: a zero maximum inside minmax() (minmax(1px, 0)) is refused as a zero track; it errs toward refusal and is not narrowed.",
     "Authored text that paraphrases the shell (its words reworded, or split by a character the whitespace fold does not join) is not refused: the refusal matches the shell's fixed openings and labels literally (#1205 review N1).",
