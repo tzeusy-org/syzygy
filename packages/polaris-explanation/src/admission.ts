@@ -12,6 +12,7 @@ import type { ConstructList, CssList, MarkupList } from './constructs.js';
 import { readCss, readDeclaration, type Declaration } from './css.js';
 import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { REFUSAL_CLASSES, type RefusalClass } from './vocabulary.js';
+import { own } from './keyed.js';
 
 export interface Finding {
   readonly class: RefusalClass;
@@ -222,7 +223,7 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     fault('<head> holds something other than <meta>, <title> and <link>');
   }
   for (const element of elementsOf(parts[1]!.children)) {
-    const allowed = element.namespace === 'html' ? TABLE_CHILDREN[element.name] : undefined;
+    const allowed = element.namespace === 'html' ? own(TABLE_CHILDREN, element.name) : undefined;
     if (allowed !== undefined && !element.children.every((node) => isBlank(node) || (node.kind === 'element' && allowed.has(node.name)))) {
       fault(`<${element.name}> holds text or an element a browser would move out of it`);
     }
@@ -295,8 +296,8 @@ function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fa
     if (child.namespace === 'html') {
       if (CLOSES_P.has(child.name) && ancestors.concat(element.name).includes('p')) fault(`<${child.name}> inside a <p>, which a browser ends before it`);
       if (HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))) fault(`<${child.name}> inside a heading`);
-      const parents = REQUIRED_PARENT[child.name];
-      const grouped = GROUPED_IN_DL.has(child.name) && element.name === 'div' && ancestors[ancestors.length - 1] === 'dl';
+      const parents = own(REQUIRED_PARENT, child.name);
+      const grouped = GROUPED_IN_DL.has(child.name) && element.name === 'div' && ancestors.at(-1) === 'dl';
       if (parents !== undefined && !parents.has(element.name) && !grouped) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
     }
     judgeImpliedEnds(child, ancestors.concat(element.name), fault);
@@ -408,7 +409,7 @@ const NAMED_COLOURS: Readonly<Record<string, string>> = {
  * value lowercased with its spaces removed. */
 function colourKey(value: string): string {
   const v = value.toLowerCase().replace(/\s+/gu, '');
-  const named = Object.hasOwn(NAMED_COLOURS, v) ? NAMED_COLOURS[v]! : v;
+  const named = own(NAMED_COLOURS, v) ?? v;
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/u.exec(named);
   if (short !== null) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
   const rgb = /^rgba?\( ?([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})(?: (?:1|1\.0+|100%))? ?\)$/u.exec(value.toLowerCase().replace(/[\s,/]+/gu, ' '));

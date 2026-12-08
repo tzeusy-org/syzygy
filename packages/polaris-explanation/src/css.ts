@@ -2,6 +2,7 @@
 // and answers a fault for anything outside it: rules of a selector list and a block of declarations, comments, and values built
 // from identifiers, numbers, colours, strings and named functions. It answers the constructs a stylesheet uses, by kind, so that
 // publication compares each with the recipe's closed list; it judges nothing itself.
+import { at as charAt } from './keyed.js';
 
 export interface CssUse {
   /** Each declaration: its property, lowercased; the identifiers, numbers, hex colours and function calls of its value; and
@@ -58,15 +59,15 @@ export function readCss(source: string): CssUse | CssFault {
   let text = '';
   let i = 0;
   while (i < source.length) {
-    const c = source[i]!;
+    const c = charAt(source, i)!;
     URL_OPEN.lastIndex = i;
     const url = URL_OPEN.exec(source);
-    if (c === '/' && source[i + 1] === '*') {
+    if (c === '/' && charAt(source, i + 1) === '*') {
       const close = source.indexOf('*/', i + 2);
       if (close < 0) return { fault: 'a comment is not closed' };
       text += ' ';
       i = close + 2;
-    } else if (url !== null && source[i + url[0].length] !== '"' && source[i + url[0].length] !== "'") {
+    } else if (url !== null && charAt(source, i + url[0].length) !== '"' && charAt(source, i + url[0].length) !== "'") {
       const close = source.indexOf(')', i);
       addresses.push(source.slice(i + url[0].length, close < 0 ? source.length : close).trim());
       text += 'url()';
@@ -100,7 +101,7 @@ export function readCss(source: string): CssUse | CssFault {
   let rule = 0;
   let at = 0;
   for (;;) {
-    while (at < text.length && /\s/u.test(text[at]!)) at += 1;
+    while (at < text.length && /\s/u.test(charAt(text, at)!)) at += 1;
     if (at >= text.length) break;
     const open = text.indexOf('{', at);
     if (open < 0) return { fault: 'text after the last rule that is not a rule' };
@@ -157,7 +158,7 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
     return match[0];
   };
   while (i < selector.length) {
-    const c = selector[i]!;
+    const c = charAt(selector, i)!;
     if (/[\s>+~,*]/u.test(c)) {
       i += 1;
     } else if (c === '.' || c === '#') {
@@ -173,7 +174,7 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
       attributes.push(value === undefined ? { name: attribute[1]!.toLowerCase() } : { name: attribute[1]!.toLowerCase(), value });
       i = close + 1;
     } else if (c === ':') {
-      if (selector[i + 1] === ':') {
+      if (charAt(selector, i + 1) === ':') {
         i += 2;
         const name = ident();
         if (name === undefined) return `a selector this reader does not read: ${selector}`;
@@ -184,7 +185,7 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
       const name = ident();
       if (name === undefined) return `a selector this reader does not read: ${selector}`;
       pseudoClasses.push(name.toLowerCase());
-      if (selector[i] === '(') {
+      if (charAt(selector, i) === '(') {
         const close = selector.indexOf(')', i);
         if (close < 0 || !/^\((?:[0-9n+\s-]+|odd|even)\)$/u.test(selector.slice(i, close + 1))) {
           return `a pseudo-class argument this reader does not read: ${selector}`;
@@ -226,8 +227,8 @@ function readValue(value: string, parts: ValueParts): string | undefined {
       const start = i + match[0].length;
       let end = start;
       for (let open = 1; end < value.length; end += 1) {
-        if (value[end] === '(') open += 1;
-        else if (value[end] === ')' && --open === 0) break;
+        if (charAt(value, end) === '(') open += 1;
+        else if (charAt(value, end) === ')' && --open === 0) break;
       }
       parts.calls.push({ name: match[1]!.toLowerCase(), arguments: value.slice(start, end) });
       depth += 1;

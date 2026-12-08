@@ -10,6 +10,7 @@
 // carries no repository identity, so it places nothing). `code-structure` is tree metadata with no body, `derived-composites` is
 // computed from what a composite embeds, and the policy classifies nothing as `work-history` or `evidence-content`.
 import { unknownBecause, type ContentClass, type Unknown } from './vocabulary.js';
+import { at } from './keyed.js';
 
 /** The policy's path rules, as `publicSourceScope.contentClassification` of the declared policy file holds them. */
 export interface ClassificationRules {
@@ -55,7 +56,7 @@ const holdsExcludedWord = (name: string, rules: ClassificationRules): boolean =>
 function stripNumericPrefix(name: string, rules: ClassificationRules): string {
   const { digitCount, digits, separator } = rules.rootStemNumericPrefix;
   if (name.length <= digitCount + separator.length - 1) return name;
-  for (let index = 0; index < digitCount; index += 1) if (!digits.includes(name[index]!)) return name;
+  for (let index = 0; index < digitCount; index += 1) if (!digits.includes(at(name, index)!)) return name;
   return name.slice(digitCount, digitCount + separator.length) === separator ? name.slice(digitCount + separator.length) : name;
 }
 
@@ -67,7 +68,7 @@ function rootDocument(segments: readonly string[], rules: ClassificationRules): 
 
 function docsTree(segments: readonly string[], rules: ClassificationRules): boolean {
   if (segments.length < 2 || !rules.docTreeRoots.includes(fold(segments[0]!))) return false;
-  const name = fold(segments[segments.length - 1]!);
+  const name = fold(segments.at(-1)!);
   const extension = rules.docTreeExtensions.find((candidate) => name.endsWith(candidate) && name.length > candidate.length);
   if (extension === undefined) return false;
   if (segments.slice(1, -1).some((directory) => holdsExcludedWord(directory, rules))) return false;
@@ -87,7 +88,7 @@ function licensesTree(segments: readonly string[], rules: ClassificationRules): 
 export function classifyPath(path: string, rules: ClassificationRules): ContentClass | Unknown {
   if (!wellFormed(path)) return unknownBecause('the path is not a well-formed repository-relative path');
   const segments = path.split('/');
-  const last = segments[segments.length - 1]!;
+  const last = segments.at(-1)!;
   const classes: ContentClass[] = [];
   if (segments.length === 1 && rules.governanceTextPaths.includes(fold(last))) classes.push('governance-text');
   if (rules.sourceExtensions.some((extension) => last.endsWith(extension))) classes.push('code-content');

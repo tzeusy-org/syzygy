@@ -6,6 +6,7 @@
 // value this module returns holds them.
 import { sha256 } from '@syzygy/support';
 import { CONTENT_CLASSES, EXCLUSION_CLASSES, type ContentClass, type ExclusionClass, type WithholdingClass } from './vocabulary.js';
+import { entry, put } from './keyed.js';
 
 /** One entry of the pinned commit's tree, as the command read it from the clone's objects. */
 export interface SourceFile {
@@ -102,6 +103,6 @@ export function prepareSource(files: readonly SourceFile[], screen: SourceScreen
 /** The count of excluded items in each of the three classes, every class present, in the clause's order. */
 export function exclusionCounts(excluded: readonly { readonly class: ExclusionClass }[]): Readonly<Record<ExclusionClass, number>> {
   const counts: Record<ExclusionClass, number> = { 'excluded-artifact': 0, 'unclassifiable-excluded': 0, 'redacted-span': 0 };
-  for (const item of excluded) counts[item.class] += 1;
-  return Object.fromEntries(EXCLUSION_CLASSES.map((name) => [name, counts[name]])) as Record<ExclusionClass, number>;
+  for (const item of excluded) put(counts, item.class, entry(counts, item.class) + 1);
+  return Object.fromEntries(EXCLUSION_CLASSES.map((name) => [name, entry(counts, name)])) as Record<ExclusionClass, number>;
 }

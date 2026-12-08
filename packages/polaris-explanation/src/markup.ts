@@ -8,6 +8,7 @@
 //
 // Positions are offsets into the decoded text, so publication can insert the shell's marks between the authored bytes and leave
 // every authored byte where it was.
+import { at as charAt, own } from './keyed.js';
 
 export interface Attribute {
   /** Lowercased, as a browser reads it. */
@@ -87,7 +88,7 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
   let doctype = false;
   let i = 0;
   let textStart = -1;
-  const top = (): Frame => stack[stack.length - 1]!;
+  const top = (): Frame => stack.at(-1)!;
   const flushText = (end: number): void => {
     if (textStart >= 0 && end > textStart) top().children.push({ kind: 'text', text: text.slice(textStart, end), start: textStart, end });
     textStart = -1;
@@ -95,12 +96,12 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
   const isFirst = (): boolean => root.length === 0 && stack.length === 1;
 
   while (i < text.length) {
-    if (text[i] !== '<') {
+    if (charAt(text, i) !== '<') {
       if (textStart < 0) textStart = i;
       i += 1;
       continue;
     }
-    const next = text[i + 1] ?? '';
+    const next = charAt(text, i + 1) ?? '';
     if (text.startsWith('<!--', i)) {
       flushText(i);
       const close = text.indexOf('-->', i + 4);
@@ -130,8 +131,8 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       const match = TAG_NAME.exec(text);
       if (match === null) return { fault: 'an end tag with no name', at: i };
       let j = TAG_NAME.lastIndex;
-      while (j < text.length && WHITESPACE.test(text[j]!)) j += 1;
-      if (text[j] !== '>') return { fault: 'an end tag that holds more than its name', at: i };
+      while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
+      if (charAt(text, j) !== '>') return { fault: 'an end tag that holds more than its name', at: i };
       const name = match[0].toLowerCase();
       const frame = top();
       if (frame.element === null || frame.element.name !== name) return { fault: `an end tag </${name}> that does not close the open element`, at: i };
@@ -175,8 +176,8 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       const closeStart = i + end.index;
       if (closeStart > i) element.children.push({ kind: 'text', text: text.slice(i, closeStart), start: i, end: closeStart });
       let j = closeStart + '</title'.length;
-      while (j < text.length && WHITESPACE.test(text[j]!)) j += 1;
-      if (text[j] !== '>') return { fault: 'an end tag that holds more than its name', at: closeStart };
+      while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
+      if (charAt(text, j) !== '>') return { fault: 'an end tag that holds more than its name', at: closeStart };
       element.close = { start: closeStart, end: j + 1 };
       i = j + 1;
       continue;
@@ -196,7 +197,7 @@ function readStartTag(
   const name = TAG_NAME.exec(text)![0].toLowerCase();
   let i = TAG_NAME.lastIndex;
   // A browser's tag name runs to whitespace, "/" or ">": `<em_x="1">` is an element em_x to it, not em with an attribute.
-  const after = text[i];
+  const after = charAt(text, i);
   if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {
     return { fault: `a tag name that runs on past <${name}> as a browser reads it`, at };
   }
@@ -204,15 +205,15 @@ function readStartTag(
   const seen = new Set<string>();
   for (;;) {
     const before = i;
-    while (i < text.length && WHITESPACE.test(text[i]!)) i += 1;
-    const c = text[i];
+    while (i < text.length && WHITESPACE.test(charAt(text, i)!)) i += 1;
+    const c = charAt(text, i);
     if (c === undefined) return { fault: `<${name}> is not closed by ">"`, at };
     if (c === '>') return { name, attributes, selfClosing: false, end: i + 1 };
     if (c === '/') {
-      if (text[i + 1] === '>') return { name, attributes, selfClosing: true, end: i + 2 };
+      if (charAt(text, i + 1) === '>') return { name, attributes, selfClosing: true, end: i + 2 };
       return { fault: `a "/" inside <${name}> that does not end it`, at: i };
     }
-    if (i === before && attributes.length > 0 && !/["']/u.test(text[i - 1] ?? '')) {
+    if (i === before && attributes.length > 0 && !/["']/u.test(charAt(text, i - 1) ?? '')) {
       return { fault: `an attribute of <${name}> not separated from the one before`, at: i };
     }
     ATTRIBUTE_NAME.lastIndex = i;
@@ -223,9 +224,9 @@ function readStartTag(
     if (seen.has(attributeName)) return { fault: `the attribute ${attributeName} is given twice in <${name}>`, at };
     seen.add(attributeName);
     let j = i;
-    while (j < text.length && WHITESPACE.test(text[j]!)) j += 1;
-    if (text[j] !== '=') {
-      const after = text[i];
+    while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
+    if (charAt(text, j) !== '=') {
+      const after = charAt(text, i);
       if (after !== undefined && !WHITESPACE.test(after) && after !== '>' && after !== '/') {
         return { fault: `an attribute name in <${name}> this reader does not read`, at: i };
       }
@@ -233,8 +234,8 @@ function readStartTag(
       continue;
     }
     j += 1;
-    while (j < text.length && WHITESPACE.test(text[j]!)) j += 1;
-    const quote = text[j];
+    while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
+    const quote = charAt(text, j);
     if (quote !== '"' && quote !== "'") return { fault: `the value of ${attributeName} in <${name}> is not quoted`, at: j };
     const close = text.indexOf(quote, j + 1);
     if (close < 0) return { fault: `the value of ${attributeName} in <${name}> is not closed`, at: j };
@@ -268,7 +269,7 @@ export function decodeReferences(text: string): string | undefined {
     if (!match[0].endsWith(';')) return undefined;
     if (match[3] !== undefined) {
       // Named references are case-sensitive, as HTML's table is: `&Colon;` is U+2237, not `&colon;`.
-      const named = Object.hasOwn(NAMED, match[3]) ? NAMED[match[3]] : undefined;
+      const named = own(NAMED, match[3]);
       if (named === undefined) return undefined;
       out += named;
     } else {
