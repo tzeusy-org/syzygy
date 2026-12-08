@@ -11,7 +11,6 @@
 // read the working tree or HEAD instead of the pinned commit would see other lines.
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { quotationMatches } from '@syzygy/polaris-explanation';
 import { checkerGit } from './fixtures.testkit.js';
 import { REFERENCES, REFS, SUBJECT } from './evidence-fixtures.testkit.js';
 import { readHtml, readText, runWithCandidate, textUnder, walk, type PublishedRun } from './publication-fixtures.testkit.js';
@@ -89,16 +88,5 @@ describe('PEX-REQ-020: every evidence reference resolves at the pinned commit, a
     // A failing reference's route shows no cited text, and says why it fails.
     expect([...walk(entry('pex-ref-3'))].some((element) => element.tag === 'pre')).toBe(false);
     expect(textUnder(entry('pex-ref-3'))).toContain('excluded-content');
-  });
-
-  it('matches an elided quotation part by part, in order, and nothing that differs by more than whitespace', () => {
-    const lines = 'The tool starts in one command\nand needs no setup.';
-    expect(quotationMatches('The tool starts [\u2026] no setup.', lines)).toBe(true);
-    expect(quotationMatches('[\u2026] one command [\u2026]', lines)).toBe(true);
-    expect(quotationMatches('no setup. [\u2026] The tool starts', lines)).toBe(false);
-    expect(quotationMatches('tool starts [\u2026] no setup.', lines)).toBe(false);
-    expect(quotationMatches('The tool starts [\u2026] no setup', lines)).toBe(false);
-    expect(quotationMatches('the tool starts in one command and needs no setup.', lines)).toBe(false);
-    expect(quotationMatches('  The tool starts in one\tcommand and needs no setup.  ', lines)).toBe(true);
   });
 });

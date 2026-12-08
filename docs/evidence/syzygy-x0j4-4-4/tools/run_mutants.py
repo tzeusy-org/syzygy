@@ -38,6 +38,7 @@ T022 = ("integration", "apps/syzygy/src/explain/pex-req-022.test.ts")
 T033 = ("integration", "apps/syzygy/src/explain/pex-req-033.test.ts")
 T034 = ("e2e", "apps/syzygy/src/explain/pex-req-034.test.ts")
 TSTMT = ("unit", "packages/polaris-explanation/src/statements.test.ts")
+TEVI = ("unit", "packages/polaris-explanation/src/evidence.test.ts")
 TGUARD = ("unit", "packages/polaris-explanation/src/placement-guard.test.ts")
 
 PUB = "packages/polaris-explanation/src/publication.ts"
@@ -64,7 +65,7 @@ MUTANTS = [
      "  if (quotation === '\\u0000' && !quotationMatches(quotation, cited)) {", T020),
     ("020-F1e-elision-tail-anywhere", "PEX-REQ-020", "a recorded result that differs from the checker's: an elided quotation's last part need not end the lines", EVI,
      "  return source.endsWith(last) && source.length - last.length >= at;",
-     "  return source.includes(last);", T020),
+     "  return source.includes(last);", TEVI),
     ("020-F1f-unadmitted-bytes-read", "PEX-REQ-020", "a reference to an unadmitted path resolves: the composition root hands the core every file at the pin", CMD,
      "  for (const file of tree.files) if (admittedPaths.has(file.path)) admitted.set(file.path, file.bytes);",
      "  for (const file of tree.files) admitted.set(file.path, file.bytes);", T020),
