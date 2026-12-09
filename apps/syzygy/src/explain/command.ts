@@ -672,7 +672,11 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
 
 /** The two shell pages the command writes beside publication's: the source page and the disclosure page, which every page
  * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
- * the site as it is published, every page a link points to included (syzygy-x0j4.23). */
+ * the site as it is published, every page a link points to included (syzygy-x0j4.23). A command that faults after that first
+ * write and before the stop leaves both pages in `site/` as rendered from the record then still open, beside no manifest: they
+ * are not removed, and nothing claims the run complete, since only the stop writes the manifest and closes the record (#1220
+ * review N3). Those pages say what the record said when they were written, and the incomplete record says the run did not
+ * stop. */
 async function writeShellPages(site: string, record: RunRecord): Promise<void> {
   await mkdir(site, { recursive: true });
   await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(record));

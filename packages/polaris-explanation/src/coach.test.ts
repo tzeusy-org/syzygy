@@ -1,6 +1,7 @@
 // The coach's packet and the escalation in the core (syzygy-x0j4.5.2): which views are captured, how the recipe names the
 // design profile, what the packet's JSON files say, at most one escalation, and the answer handed beside the repairs. Every
 // expected value is a literal; the inputs are built here.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { repairHandOver, type AssessmentRecord, type RelationshipDisposition } from './assessment.js';
 import {
@@ -150,5 +151,15 @@ describe('PEX-REQ-050: a run escalates at most once, for one named question of a
     const unanswered = recordOf([valid('c-1', 'Q?')], [{ ...answered, answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } }]);
     expect(repairHandOver(unanswered, 'c-1', 'ignored')?.escalation).toEqual({ question: 'Q?', answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } });
     expect(repairHandOver(recordOf([valid('c-1', null)]), 'c-1')?.escalation).toBeNull();
+  });
+});
+
+describe('the shipped recipe gives the coach what no check decides (syzygy-x0j4.17 item 3, PEX-REQ-012)', () => {
+  it('asks the coach to judge each figure\'s order, conditions and outcomes and to report a text-equivalent trust failure', () => {
+    const coach = readFileSync(new URL('../recipe/coach.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+    expect(coach).toContain('The text-equivalent check reads labels only. For each figure you inspect, read its text equivalent against its drawing: if the equivalent does not state the figure\'s order, its conditions and its outcomes, report a trust failure of class `text-equivalent` whose `subject` is the figure');
+    const conventions = readFileSync(new URL('../recipe/conventions.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+    expect(conventions).toContain('Every drawing stands in a figure marked `data-pex-figure`. A drawing anywhere else has no text equivalent: its check fails, marked beside it.');
+    expect(conventions).toContain('A figure holds no other figure marked `data-pex-figure`. A page that nests one is refused, since the outer figure would be read with the inner one\'s text equivalent and labels.');
   });
 });
