@@ -1,0 +1,77 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup; no capture of the opening was handed over. The first non-framing block of pages/index.html is a declares block quoting src/requests/__init__.py#L10 ('an HTTP library, written in Python, for human beings'), and the title and h1 narrow it to 'how a response's body becomes text'. The audience (someone who reads r.text) is stated, but only as a marked inference. 'The four parts' lists Response.content, encoding, apparent_encoding and text, and one link, 'Start the journey', leads on. It leans to 3 not 4 because the quoted purpose is the whole library's, while the site's own narrower purpose appears only in the inference block."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from the body's bytes (step 1, input) to a str (step 4, outcome). Each step says what happens and cites lines. Conditions are stated where met: None content, consumed stream, no charset, no detection library, and an unknown codec name. Two Unknowns are kept visible: where Response.encoding is first set (step 2) and which detection library an installation uses (notes). I tried tasks 1, 2, 3 and 5 from the pages alone. Weaknesses: step 4 mentions the empty-body return after the decode, though the code returns it first, so the order misleads. The journey does not say that a text/* header with no charset yields ISO-8859-1, so the guess is skipped for it. The streaming branch is a few lines on the notes page."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "From text and markup, with no capture, so density is judged from the blocks. Each page opens with its point, and headings read as an outline: the journey page runs Step 1 to Step 4, and the notes page runs Streaming, JSON, Not known. Qualifications sit inside their statements, for example journey step 3 'For a body that is not empty' and notes 'When Response.encoding is None'. I checked the cap against the opening and each journey step. Each statement's own block carries the condition its cited lines hold, so the cap does not apply. Not 4: the journey page puts the figure before step 1, so the main choice is drawn before its inputs are told. The figure's gap statement is `data-pex-gap=\"\"` and does not name the figure id `figure-decode`, as the convention asks."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening has a link on to journey.html#step-1. Steps 1 to 3 link to #step-2, #step-3 and #step-4, and the last step links on to notes.html#branches, which links back to the journey. So the cap does not apply. Every page carries a site nav and a contents link. I followed the reference in step 3 to evidence.html#pex-ref-23: the cited lines are shown at the pinned commit, with a link back to journey.html#pex-cite-8. All recorded link checks passed. Not 4: each quotation carries two evidence links, and the contents lists 30 evidence entries beside the pages. Without a capture I could not see whether internal, evidence and external links look different."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over, since no headless browser was found. One figure, pages/journey.html#figure-decode, draws the choice of encoding: content, 'encoding set?', yes goes straight to decode, no goes to the guess, then decode, then text. Markup and text equivalent agree with the cited models.py lines 1066-1089, so neither 0 case applies, and the markup alone gives no score above 0. Read for coverage only: the figure's lines and polyline carry neither data-pex-edge nor data-pex-ref (see the trust failure), and the streaming branch is not drawn."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at a desktop or narrow width was handed over, so contrast and reflow are not observed. What I saw: the keyboard checks in checks.json passed for the route links, and the offline checks passed. Every page has lang=\"en\", a labelled 'Site pages' nav, one h1 and h2 sections in order. The figure svg has role=\"img\" and an aria-label, and its text equivalent is a list. These do not cover contrast, focus visibility or a narrow viewport, so I give no score."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses between the set encoding and a guess from the bytes, then decodes with errors replaced", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "streaming with iter_content(decode_unicode=True) returns raw bytes when no encoding is set, and decodes incrementally otherwise", "disposition": "missing" },
+    { "relationship": "the response's headers (Content-Type charset, text and JSON defaults) become Response.encoding", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "The drawing's edges are lines and a polyline with no data-pex-edge and no evidence reference. They are content to 'encoding set?' (line 220,40 to 290,40), 'encoding set?' to apparent_encoding labelled 'no' (line 390,60 to 390,120), the polyline labelled 'yes' from 'encoding set?' to 'decode, errors replaced', apparent_encoding to decode (line 390,160 to 390,200), and decode to Response.text (line 290,220 to 220,220). Each draws a transition, and only the node rects carry data-pex-ref, so the capability reads no edge."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "conventions.md, Figures: every SVG element that draws an edge, a condition or a transition carries data-pex-edge and an evidence reference. Profile 5, 2 anchor: edges carry references.",
+      "evidence": "The five lines and the 'yes' polyline have only stroke attributes. Only the rects carry data-pex-ref, and no element carries data-pex-edge.",
+      "consequence": "The capability reads no edge of the figure. A reader cannot follow any arrow of the main decision to the code line that makes it. The checks cannot tell whether the figure's transitions are supported.",
+      "change": "Every arrow and the 'yes' and 'no' branches are marked as edges, each tied to the models.py lines that make that transition (1074-1075 for the branches, 1078-1079 for decode, 1089 for the return), and the gap statement names the figure's id.",
+      "check": "Each line and the polyline in figure-decode carries data-pex-edge and data-pex-ref, and the reference check passes for each."
+    },
+    {
+      "task": "2. How does one input become an outcome?",
+      "where": "pages/journey.html#step-4",
+      "criterion": "Profile 2, 4 anchor: each step says what it hands to the next; depth follows difficulty and order follows the code.",
+      "evidence": "Step 4 opens with the decode and the unknown-codec retry, and only its third block says 'An empty body returns an empty string before any encoding is chosen'. In models.py lines 1070-1071 that return comes before the encoding is read.",
+      "consequence": "A reader who follows the steps in order thinks the empty-body return happens after the decode, and misses that an empty body skips the whole choice.",
+      "change": "The empty-body return appears in the journey where it happens, before the encoding is chosen, either as a step 3 statement or at the figure's start, and step 4 holds only decoding and the retry.",
+      "check": "The empty-body block sits before the encoding-choice statements of the journey, or the figure's first decision is the empty body."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "Profile 5, 4 anchor: each required relationship has a figure; profile 2: branches are stated where a reader meets them.",
+      "evidence": "The streaming branch is two short prose blocks: when Response.encoding is None, iter_content(decode_unicode=True) hands back bytes undecoded and makes no guess; otherwise it decodes incrementally. The only figure covers r.text.",
+      "consequence": "A reader on the streaming branch cannot see at a glance that no guess is made there, and cannot compare it with the r.text path.",
+      "change": "A second figure on the notes page draws the streaming fork (encoding None gives bytes, else incremental decode with replace) with referenced edges, a caption saying what to notice and a text equivalent giving its order and outcomes.",
+      "check": "pages/notes.html holds a figure with data-pex-figure whose edges carry data-pex-edge and data-pex-ref to src/requests/utils.py lines 599-610."
+    }
+  ],
+  "question": null
+}

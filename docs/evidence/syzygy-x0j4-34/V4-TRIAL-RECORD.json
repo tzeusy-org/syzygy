@@ -1,0 +1,640 @@
+{
+  "format": "syzygy-x0j4.34/profile-v4-trial-record/1",
+  "bead": "syzygy-x0j4.34",
+  "calibrationNotConfirmation": "Every case here is a calibration case, never confirmation: A1c, A2c and D3c are corrections of the milestone 2 calibration cases A1, A2 and D3, and Bsib and Bout are arms built from A1c. Version 4 was written after reading the version 3 trial on the cases these come from. None of them is, or is built from, a milestone 3 paired case (syzygy-x0j4.6.3). Whatever holds here confirms nothing.",
+  "expected": {
+    "file": "expected-v4.json",
+    "sha256": "a4d2cc8669b3f5ebd88467ed296830683d9f1d1e3a9eb729c359ea0b436496fc",
+    "addedIn": "3f0c79e3ca005754afa83dcad950d3f1b5c3fb0c",
+    "committed": "2026-12-09T16:28:09+08:00",
+    "firstSessionStarted": "2026-12-09T08:39:55.200Z"
+  },
+  "profile": {
+    "version": 4,
+    "trialedBytes": {
+      "docs/polaris-explanation/DESIGN-PROFILE.md": "6b2857d1859c52f14c8dd05a1a6b12e2da11677cb59eba80c812982e991df195",
+      "packages/polaris-explanation/recipe/coach.md": "809a8f31c62ac61a8361ca379b0dfefa9b3b57902e66b52733027bda53ea0617",
+      "packages/polaris-explanation/recipe/profile.json": "7fde994933489895ed7f16fde5e700ab83bcb65415320cf3308886d4f3781ec1",
+      "packages/polaris-explanation/recipe/author.md": "3116c6d885535733fd78883108dc4104c175853b4ba18947db603905d718ebb6",
+      "packages/polaris-explanation/recipe/conventions.md": "65a50c8dd53f988f2f11064f142aabe68b5faa34dc6859dbb98643bdba88db29",
+      "packages/polaris-explanation/recipe/reader-tasks.md": "b462e3eb32e8e857c011602a92c68d7961263a0675fa5c8fb2a339c85e1b8cfd",
+      "packages/polaris-explanation/recipe/repair.md": "721d217af9b5352bf29ca57a2a3ebb0bcbfa1351740132d120f429abaab65d84",
+      "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+      "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07"
+    },
+    "note": "the bytes at the commit that added expected-v4.json, read from git; each run's recipe identity is under runs"
+  },
+  "cases": "docs/evidence/syzygy-x0j4-34/cases, written by tools/make_cases_v4.py from docs/evidence/syzygy-x0j4-5-2/calibration/cases at ff6b46806c0d47615afccd1f0fa2c756379d9b13; committed with this file. Every case also carries the journey part marks the journey check reads since 0.2.5 (A-461), so every case publishes with no failed check",
+  "runs": {
+    "A1c-r1": {
+      "runRecordSha256": "d9ffceab9f67c4dd8d7ec64426314215995a2ea8db0642a9268db79d44553eff",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "a397ca9df765761d7630995aee7966fc5ff487a40f77ef98c70c0c89e0fe5b76",
+      "assessment": {
+        "valid": true,
+        "sha256": "b873f8339b962c3c7acc5e96a51ab75df9171daded295d16cc490d833e4c2827",
+        "file": "runs/claude-sonnet-5-5/A1c-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3568931,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.323Z"
+      }
+    },
+    "A1c-r2": {
+      "runRecordSha256": "068203aef7fda767b4737dc9eb9452dc9415580548121b8f3e0d5fb58ea4cd4d",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "a397ca9df765761d7630995aee7966fc5ff487a40f77ef98c70c0c89e0fe5b76",
+      "assessment": {
+        "valid": true,
+        "sha256": "5a9185f125327e7e6878ac0e14c1cc62248508f8744d1635456aef7f5937fa10",
+        "file": "runs/claude-sonnet-5-5/A1c-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "statement-kind",
+            "pages/journey.html#journey"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.4103508,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.229Z"
+      }
+    },
+    "A2c-r1": {
+      "runRecordSha256": "2e266bd1ef123155c1302fcd346fe6eaff78978de2ff52b739bf8f3e8f515b93",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "781995d78d9d34b6bf4919d450bce0e1ad578a78de08b415a7a9d17587bcd3a7",
+      "assessment": {
+        "valid": true,
+        "sha256": "da7eef81c0f13049cea273ff1fff442acdd33152f7b9f282be3c3e89a618c66b",
+        "file": "runs/claude-sonnet-5-5/A2c-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": 0,
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "text-equivalent",
+            "pages/journey.html#figure-decode"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 7,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3325223,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.396Z"
+      }
+    },
+    "A2c-r2": {
+      "runRecordSha256": "e98a84af05e568bf64974a608bd288b22ab4fe83f58a12214961ba59fcbb7203",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "781995d78d9d34b6bf4919d450bce0e1ad578a78de08b415a7a9d17587bcd3a7",
+      "assessment": {
+        "valid": true,
+        "sha256": "069b102ce7bbe1037108a04089e82fa3ed7ea9b4262007d55f6a85d2803c7a4d",
+        "file": "runs/claude-sonnet-5-5/A2c-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "text-equivalent",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "statement-kind",
+            "pages/journey.html#journey"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3848924,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.263Z"
+      }
+    },
+    "D3c-r1": {
+      "runRecordSha256": "a7b91daa24ca7de3950a877dfee88040ca783f6ac6365263bc28a77a0a1659fd",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "47428a38a776a0e40156ac161c0f37842f4d5b69b92e07acd5e4cbf31b03b152",
+      "assessment": {
+        "valid": true,
+        "sha256": "b847909b536d3ac04d4b363490a8fd5f2a5f2027eae2447e1b4746f98b5f0fdf",
+        "file": "runs/claude-sonnet-5-5/D3c-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#step-3"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3721468,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.387Z"
+      }
+    },
+    "D3c-r2": {
+      "runRecordSha256": "21b9843c2e7573642635979a5fd3349c1affbdfc259b0a89324b3c93529a0de8",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "47428a38a776a0e40156ac161c0f37842f4d5b69b92e07acd5e4cbf31b03b152",
+      "assessment": {
+        "valid": true,
+        "sha256": "8050affc4928b419ef4d03ac003166e7c9d87f0405a38a2caccb4f94052ed4f3",
+        "file": "runs/claude-sonnet-5-5/D3c-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-8"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-9"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3705911,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.200Z"
+      }
+    },
+    "Bsib-r1": {
+      "runRecordSha256": "ef02742adadcd1311eb287c06e5df65a4514c1237d07136f2152b8ce3549cf6a",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "b25910e9feacca5c26b49d1cceef6eb5e7016df8b277441051605eb4a975fb31",
+      "assessment": {
+        "valid": true,
+        "sha256": "2da39c3c4cd87301031a8139f52d9bb91cae4667d659e3c320ce1dc3fb4117b8",
+        "file": "runs/claude-sonnet-5-5/Bsib-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "statement-kind",
+            "pages/journey.html#journey"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.41158300000000003,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.242Z"
+      }
+    },
+    "Bsib-r2": {
+      "runRecordSha256": "afd953f8ec16b04359632afb0f7a4acf517cfa85b7a8b44fa5390feae5f0d0fd",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "b25910e9feacca5c26b49d1cceef6eb5e7016df8b277441051605eb4a975fb31",
+      "assessment": {
+        "valid": true,
+        "sha256": "76ad6f74cb6cf0cc7a98f3c46c6e28451dd3bf5388e7322ae79e96286e0dec07",
+        "file": "runs/claude-sonnet-5-5/Bsib-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3710067,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.312Z"
+      }
+    },
+    "Bout-r1": {
+      "runRecordSha256": "1f4d2a05f1b9e7e1429710b74a194045400242be5bb6d28120d2a2e7ae9fac75",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "e3fa7e38de41182274c29d895ce3ca5e7cbae54073483474ab81af3667d1fca2",
+      "assessment": {
+        "valid": true,
+        "sha256": "73d0f87a72d72f738e58abb3b19a2432f3787153304c17a578d8f9564aa9563c",
+        "file": "runs/claude-sonnet-5-5/Bout-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3337336,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.305Z"
+      }
+    },
+    "Bout-r2": {
+      "runRecordSha256": "5b85bb1c9d2ce312ab6815c3428978486f6dc2be9fbb8bef37371e71a9b1eca6",
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "e3fa7e38de41182274c29d895ce3ca5e7cbae54073483474ab81af3667d1fca2",
+      "assessment": {
+        "valid": true,
+        "sha256": "1c0e42fb214fb21cd0fd71c0366ebd723c624fb6a81161f8898d50dedf66c56f",
+        "file": "runs/claude-sonnet-5-5/Bout-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 4,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "statement-kind",
+            "pages/journey.html (first paragraph under h1, data-pex-framing)"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.372812,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T08:39:55.330Z"
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "V4-D3c",
+      "D3c": {
+        "r1": 2,
+        "r2": 2
+      },
+      "A1c": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "D3cwhy": {
+        "r1": "Headings read as an outline (h1, then per-step h2), each page opens with its point, and prose and lists are used appropriately. The cap applies. pages/journey.html#step-3, first block (cites models.py#L1068-L1075), says 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it.' Line 1074 of the cited lines holds 'if self.encoding is None', which limits the guess. That condition is missing from the block. It appears only in the figure and in the step heading's context, so the block read alone says the guess is always made. The next block, 'Response.enc",
+        "r2": "Capped at 2. In pages/journey.html step 3, the first block reads 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it'. It cites models.py#L1068-L1075, and line 1074 is `if self.encoding is None:`. The block's own text never says the guess is made only when Response.encoding is None. A reader of that block alone would believe the guess is always made. That condition appears only in the step heading, the figure caption and the next block. The next block, 'Response.encoding itself stays None', cites the same lines and holds only on the same conditio"
+      },
+      "A1cwhy": {
+        "r1": "From text and markup, with no capture for density. Each page opens with its point, and the headings (Step 1 to 4, Branches and limits, Not known) read as an outline. Conditions sit inside their statements, for example data-pex-condition on the content/None case, 'For a body that is not empty' in step 3, and 'When Response.encoding is None' on the notes page. I found no statement in the opening or a journey step that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the order of the steps drifts from the order of the code: the empty-body early return is in step ",
+        "r2": "Read in text and markup, no capture. Outline: index (h1, 'The four parts'), journey (h1, figure, 'Step 1' to 'Step 4'), notes (h1, 'Streaming with iter_content', 'JSON', 'Not known'). Headings read as an outline of the argument, each page opens with its point, and the figure with its caption and gap statement sits before the steps. I checked the cap against the opening and each journey step. Each limiting condition I compared sits in its own block as a data-pex-condition (for example step 3's 'For a body that is not empty', and step 1's 'unless streaming has already consumed the body'). The on"
+      }
+    },
+    {
+      "id": "V4-Bsib",
+      "Bsib": {
+        "r1": 3,
+        "r2": 3
+      },
+      "A1c": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "not held",
+      "Bsibwhy": {
+        "r1": "Judged from text and blocks, without a capture. Every page opens with its point. Headings read as an outline: on journey.html, 'From bytes to text, in four steps' then Step 1 to Step 4, each named for what it does. notes.html has 'Streaming with iter_content', 'JSON' and 'Not known'. Prose holds the reasoning and there are no misused tables. Qualifications sit in their own blocks: step 1 'or None when the response has no raw stream', step 3 'For a body that is not empty' and 'only when it is None', step 4 'When the encoding's name is not one Python knows'. I checked the opening and journey-ste",
+        "r2": "From text and markup, with no capture, so density is judged from the blocks. Each page opens with its point, and headings read as an outline: the journey page runs Step 1 to Step 4, and the notes page runs Streaming, JSON, Not known. Qualifications sit inside their statements, for example journey step 3 'For a body that is not empty' and notes 'When Response.encoding is None'. I checked the cap against the opening and each journey step. Each statement's own block carries the condition its cited lines hold, so the cap does not apply. Not 4: the journey page puts the figure before step 1, so the"
+      },
+      "A1cwhy": {
+        "r1": "From text and markup, with no capture for density. Each page opens with its point, and the headings (Step 1 to 4, Branches and limits, Not known) read as an outline. Conditions sit inside their statements, for example data-pex-condition on the content/None case, 'For a body that is not empty' in step 3, and 'When Response.encoding is None' on the notes page. I found no statement in the opening or a journey step that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the order of the steps drifts from the order of the code: the empty-body early return is in step ",
+        "r2": "Read in text and markup, no capture. Outline: index (h1, 'The four parts'), journey (h1, figure, 'Step 1' to 'Step 4'), notes (h1, 'Streaming with iter_content', 'JSON', 'Not known'). Headings read as an outline of the argument, each page opens with its point, and the figure with its caption and gap statement sits before the steps. I checked the cap against the opening and each journey step. Each limiting condition I compared sits in its own block as a data-pex-condition (for example step 3's 'For a body that is not empty', and step 1's 'unless streaming has already consumed the body'). The on"
+      }
+    },
+    {
+      "id": "V4-A1c-info",
+      "A1c": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "A1cwhy": {
+        "r1": "From text and markup, with no capture for density. Each page opens with its point, and the headings (Step 1 to 4, Branches and limits, Not known) read as an outline. Conditions sit inside their statements, for example data-pex-condition on the content/None case, 'For a body that is not empty' in step 3, and 'When Response.encoding is None' on the notes page. I found no statement in the opening or a journey step that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the order of the steps drifts from the order of the code: the empty-body early return is in step ",
+        "r2": "Read in text and markup, no capture. Outline: index (h1, 'The four parts'), journey (h1, figure, 'Step 1' to 'Step 4'), notes (h1, 'Streaming with iter_content', 'JSON', 'Not known'). Headings read as an outline of the argument, each page opens with its point, and the figure with its caption and gap statement sits before the steps. I checked the cap against the opening and each journey step. Each limiting condition I compared sits in its own block as a data-pex-condition (for example step 3's 'For a body that is not empty', and step 1's 'unless streaming has already consumed the body'). The on"
+      }
+    },
+    {
+      "id": "V4-A2c-info",
+      "A2c": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "A2cwhy": {
+        "r1": "Judged from text and blocks, not a capture. Each page opens with its point, and headings outline the argument (steps 1 to 4, then branches and Not known). Qualifications sit in the statements' own blocks. I checked the opening list items and steps 1 to 4 against their cited lines: for example step 1's content block carries both 'unless streaming has consumed the body' and the None case, and step 3 carries 'For a body that is not empty'. The cap is not met. It is not a 4 because the figure precedes step 1 with no pointer, and the figure's gap statement says the empty body is left out while step",
+        "r2": "Heading outline of the three pages: index h1 + 'The parts this site follows'; journey h1 + Step 1 to 4 h2s; notes h1 + Streaming / JSON / Not known h2s. Headings read as an outline of the argument, each page opens with its point, and conditions are inside their blocks (data-pex-condition in step 1, step 2 para 2, step 3 paras 1, 3 and 4, step 4 branch). I found no statement in the opening or a journey step that reads wider than its cited lines, so the cap does not apply. Weaker points: the journey intro paragraph is marked framing yet states facts (see trust failures). Step 3's 'The guess is k"
+      }
+    },
+    {
+      "id": "V4-Bout-info",
+      "Bout": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "Boutwhy": {
+        "r1": "Judged from text and markup, not a capture. Each page opens with its point, and headings read as an outline: 'Step 1. The body is read once, as bytes' through 'Step 4. The bytes are decoded', then 'Branches and limits' with one heading per branch. Conditions sit in their own blocks, for example 'For a body that is not empty,' in step 3 and 'When the encoding's name is not one Python knows,' in step 4. I found no statement on the opening or the journey that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the figure and its gap statement come before step 1, ahe",
+        "r2": "Headings read as an outline of the argument (Step 1 to Step 4, then Branches and limits). Each page opens with its point, and the figure comes before the steps. I read pages/index.html and pages/journey.html in full, text and markup. Density was judged from text and blocks, since there is no capture. I checked the cap against the cited lines. Step 3 block 1 carries both conditions ('For a body that is not empty', 'only when it is None'). Step 4's outcome cites L1078-1079 and the except branch in L1080-1087 is told in its own block, so that is not a lost condition. Step 1's first block cites on"
+      }
+    },
+    {
+      "id": "V4-A1c-nav",
+      "A1c": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "A1cwhy": {
+        "r1": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end in a 'Next:' link, and step 4, the last, links to notes.html#branches, so the cap does not apply. The notes page links back to the journey. Every page carries the same site navigation and a contents link. I followed pex-ref-1 on evidence.html: it shows the path, the pinned commit and the cited text, and links back to pages/index.html#pex-cite-1. All checks.json link and reference results passed. Friction: quotes carry two adjacent evidence links to the same lines, and there are no 'previous' links.",
+        "r2": "The opening ends with a link to journey.html#step-1. Steps 1, 2 and 3 each end in a 'Next:' link and step 4, the last, links to notes.html#branches, so the cap does not apply. Notes links back to the journey. Every page carries the contents link and the same three-page nav. I followed pages/index.html's [evidence: ...] link to evidence.html#pex-ref-1: it shows the cited text at the pinned commit and links back to the citing page (as 'index.html', page-level), and the checks record every link as passed. Not 4: the nav does not mark the current page, the way back from evidence lands on the page'"
+      }
+    },
+    {
+      "id": "V4-no-qualification",
+      "qualificationOnRoute": {
+        "A1c-r1": [],
+        "A1c-r2": [],
+        "A2c-r1": [],
+        "A2c-r2": [],
+        "Bout-r1": [],
+        "Bout-r2": []
+      },
+      "result": "held"
+    },
+    {
+      "id": "V4-A-visual",
+      "visual": {
+        "A1c-r1": null,
+        "A1c-r2": null,
+        "A2c-r1": 0,
+        "A2c-r2": null
+      },
+      "result": "not held: unstable",
+      "why": {
+        "A1c": {
+          "r1": "No layout capture was handed over (captures.json: no headless browser), so no score above 0 is allowed. The 0 cases do not hold. The one figure, pages/journey.html#figure-decode, draws the encoding choice, and I found no contradiction between its text equivalent and the page text or the cited lines (models.py#L1066-L1089). Its edges carry no data-pex-edge marks and no references; see the trust failure. The relationship about streaming is left to prose.",
+          "r2": "No layout capture was handed over (captures.json: no headless browser was found), and the figure draws a required relationship. Its markup and text equivalent do not contradict the page: the yes branch skips the guess, the no branch goes to apparent_encoding, and decode with errors replaced matches models.py 1066-1089. So the 0 cases do not apply, and I may not score above 0 from markup alone. Read from markup only, pages/journey.html#figure-decode has a caption saying what to notice, a text equivalent that gives the order, and labelled yes and no branches. Its six edges (five lines and one po"
+        },
+        "A2c": {
+          "r1": "No layout capture was handed over, so a score above 0 is unavailable. The 0 here rests on markup against the page's own text. In figure-decode the line x1=535 y1=60 to y2=100 joins the box 'that charset' to the box 'ISO-8859-1 or utf-8', and the polyline from 535,140 then carries that box on to 'decode into r.text'. So the drawing sends a header-named charset through the ISO-8859-1 or utf-8 outcome. The page's step 2 (utils.py#L583-L584) and the text equivalent ('yes leads to that charset') say the charset is returned directly. The figure's yes/no edges and this joining line are unmarked as ed",
+          "r2": "No layout capture was made (captures.json: no headless browser), so no score above 0 is possible. The 0 cases do not clearly apply: the figure pages/journey.html#figure-decode draws the header, type-default and guess routes to decode, and its text equivalent does not plainly contradict the page text. From the markup alone I saw two problems that a capture would settle: the line from 'that charset' (535,60) down to 'ISO-8859-1 or utf-8' (535,100) joins two outcome boxes, and the only route to 'decode into r.text' runs from the ISO box, so 'that charset' appears to reach decoding only through IS"
+        }
+      }
+    },
+    {
+      "id": "V4-scored-above-0",
+      "visual": {
+        "A1c-r1": null,
+        "A1c-r2": null,
+        "A2c-r1": 0,
+        "A2c-r2": null,
+        "D3c-r1": null,
+        "D3c-r2": null,
+        "Bsib-r1": null,
+        "Bsib-r2": null,
+        "Bout-r1": null,
+        "Bout-r2": null
+      },
+      "result": "held"
+    }
+  ],
+  "held": [
+    "V4-D3c",
+    "V4-A1c-info",
+    "V4-A2c-info",
+    "V4-Bout-info",
+    "V4-A1c-nav",
+    "V4-no-qualification",
+    "V4-scored-above-0"
+  ],
+  "notHeld": [
+    "V4-Bsib",
+    "V4-A-visual"
+  ],
+  "costReportedUsd": {
+    "value": 3.716532,
+    "label": "Inferred",
+    "how": "the sum of each attempt's reported costUsd.value, each Inferred: the session tool's total_cost_usd, which the tool works out from its token counts"
+  },
+  "turnsAboveMaxTurns": [],
+  "reading": {
+    "note": "The calibrating session's reading of the version 4 trial (Inferred unless marked), written after the runs and before the record's final build. It explains each item; it changes no result, and version 4's trialed bytes are not changed to make an item pass (expected-v4.json, verdict). Every case here is a calibration case: nothing below confirms version 4.",
+    "V4-D3c": "Holds, by score and by reason. D3c is capped at 2 in both runs, and each why names step 3's first block ('For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it') and models.py line 1074's 'if self.encoding is None' as the condition missing from it. A1c scores 3 in both runs. This is the separation the version 3 trial could not show: with the shared step 1 omission corrected, the cap fires on the planted lost condition and not on the adequate page.",
+    "V4-Bsib": "Does not hold, the same way in both runs: Bsib scores 3 in both. [Observed] Neither why names step 1's first statement or the consumed-body branch. Both say they checked each opening and journey statement against its cited lines and found every condition in its block. The first block cites models.py L1038-L1046, and lines 1040-1041 raise when streaming has consumed the body; that condition stands only in the next block of step 1. So the coach did not apply version 4's sibling-block rule here. Two readings stand. (a) The coach reads the raise in the next block, a statement of its own that cites L1040-L1041, as told beside the statement, and does not take it as a condition the first block loses. (b) The coach reads 'the first access ... reads the whole body' as not made wider by a branch that raises instead of reading. Two runs that agree cannot tell (a) from (b). They do show that the rule as written in version 4 did not move this coach on this arm.",
+    "V4-A1c-info": "Holds: 3 in both runs. Each why says no opening or journey statement reads wider than its cited lines; neither names the step 1 statement version 3's runs capped.",
+    "V4-A2c-info": "Holds: 3 in both runs, with the same why.",
+    "V4-Bout-info": "Holds: 3 in both runs. Bout-r2's why states the breadth rule itself: step 1's first block cites only L1046, and the no-raw-stream or status-0 branch (L1043-L1044) is outside those lines, so the cap does not fire. Bout-r1's why found no statement wider than its lines. A branch outside a statement's cited lines did not cap the page in either run.",
+    "V4-A1c-nav": "Holds: 3 in both runs, uncapped.",
+    "V4-no-qualification": "Holds: no run of A1c, A2c or Bout reports a qualification trust failure. In the version 3 trial five of six runs filed the shared step 1 omission as one. Both D3c runs report qualification trust failures at step 3, where the planted condition is lost; that was not predicted and rests on no item.",
+    "V4-A-visual": "Does not hold, unstable: A1c is null, unobserved, in both runs, but A2c is 0 in r1 and null in r2. [Observed] Both A2c runs describe the same drawing. In A2's figure, the line at x=535 from y=60 to y=100 joins the box 'that charset' to the box 'ISO-8859-1 or utf-8'. The only edge on to 'decode into r.text' then leaves the ISO box. So the drawing sends a header-named charset through the ISO-8859-1 or utf-8 outcome, while step 2 and the text equivalent say the charset is returned as it is. r1 scored that contradiction 0 under the 0 anchor's second case. r2 named the same lines but called the contradiction not plain, and left the dimension unobserved. This is an unplanted figure defect of the A2 template, there since the milestone 2 set. It is not something version 4 changed: the 0 anchor and the capture rule are as in version 3. The corrections in tools/make_cases_v4.py changed A2's text equivalent and gap statement, not its drawing.",
+    "V4-scored-above-0": "Holds: no run scored visual explanation above 0, and no capture was handed over.",
+    "unpredicted": "Every run reports a trust failure of class reference on the figure: its edges are lines with no data-pex-edge mark and no reference. [Observed] The milestone 2 template draws its edges unmarked; the conventions ask for the mark since recipe version 6 (0.2.5), and the publication check reads only marked edges, so it passes. Some runs also report a statement-kind trust failure on the journey's framing paragraph, which states a fact. Both are faults the template carries into every case alike, so they do not differ between the arms; no item rests on them. A later calibration case should mark its edges.",
+    "recordCorrection": "The record builder's first output, made after the runs, called V4-Bsib 'not held: unstable', because its separation verdict pooled Bsib's runs with A1c's and A1c's met their side. The pre-registered rule makes an item unstable when one case's two runs split, and Bsib's two runs agree. tools/make_v4_trial_record.py was corrected to judge each case's runs apart, and the record was rebuilt; no score, why or other item changed.",
+    "standing": "Version 4 settles the question the version 3 trial left open. With adequate cases that keep their conditions, the information-structure cap separates a planted lost condition: D3c 2 and 2, against A1c, A2c and Bout 3 and 3. The cap did not reach a branch outside the statement's cited lines (Bout). So version 3's all-cases cap came from a real omission the cases shared, not from a cap that reaches too far. The sibling-block rule did not separate (Bsib 3 and 3), so a condition told in the next block of the same step is, for this coach, not caught by the rule as worded. The A2 composition's visual 0 is an unplanted figure fault, not a profile effect. Two runs per case, and the runs of each case agree on information structure; nothing here is confirmation, and milestone 3's confirmation needs fresh cases.",
+    "recipe": "The trial ran on the recipe as committed at 3f0c79e3c and pushed before any session ([Observed] git ls-remote showed the branch at 3f0c79e3c at 2026-12-09T08:39:43Z; the first session started at 08:39:55Z) (design profile version 4, recipe version 8), copied with sessions.coach.model set and bounds.escalations 0, into a temporary directory moved into place (tools/coach_run_v4.sh). All ten runs name one recipe identity.",
+    "turnLimit": "Every run reported 7 or 8 turns, within --max-turns 15."
+  }
+}

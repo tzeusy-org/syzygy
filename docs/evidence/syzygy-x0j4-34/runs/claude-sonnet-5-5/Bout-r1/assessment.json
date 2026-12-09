@@ -1,0 +1,74 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html", "index.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order, not a capture (none was handed over). pages/index.html opens with a declares block quoting 'Requests is an HTTP library, written in Python, for human beings.' (src/requests/__init__.py#L10), then the quickstart promise of automatic decoding. The audience is a marked inference ('someone who calls requests and reads r.text'), the four parts are listed with conditions, and one link leads on ('Start the journey'). It leans to 3, not 4, because the opening narrows the project to response decoding and the audience is only an inference."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I attempted tasks 1, 2, 3 and 5 from the pages alone. pages/journey.html runs input (step 1, content as bytes) to outcome (step 4, a str) in four steps. Each step says what happens and hands on to the next. Branches are told where met: the unknown-codec fallback (step 4) and streaming, JSON and no-body on notes.html. Two Unknowns are stated with reasons: where Response.encoding is first set (step 2) and which detection library is used (notes.html#unknowns). Depth is a little uneven: step 1 is a single plain claim, while step 3 gets four blocks. The streaming branch changes the outcome (bytes, not str) but is only prose."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "Judged from text and markup, not a capture. Each page opens with its point, and headings read as an outline: 'Step 1. The body is read once, as bytes' through 'Step 4. The bytes are decoded', then 'Branches and limits' with one heading per branch. Conditions sit in their own blocks, for example 'For a body that is not empty,' in step 3 and 'When the encoding's name is not one Python knows,' in step 4. I found no statement on the opening or the journey that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the figure and its gap statement come before step 1, ahead of the steps they summarise, and the 'unknown' about headers sits among the step 2 claims."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end with a 'Next:' link and step 4 links to notes.html#branches, so the cap does not apply. notes.html links back to the journey. I followed pex-ref-1 and pex-ref-23 in evidence.html: each shows the path, the pinned commit and the cited text, and links back to the citing block. All recorded link checks passed. It is not a 4 because the evidence for the figure is collected in one run of six links at the figure's end, not at each edge. There are also no previous-step links, and no external links to tell apart."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "pages/journey.html#figure-decode draws the encoding choice (set → use it; unset → guess; both → decode → str). Its text equivalent, caption and cited lines agree, so it is not 0. captures.json says no capture was made, so no capture shows the figure and no score above 0 is allowed. The relationship about the streaming branch is not drawn."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The recorded keyboard checks passed. The pages have a labelled nav, header, main, a heading order of h1 then h2, and an svg with role=img and aria-label. No desktop or narrow capture was handed over, so contrast, focus visibility and reflow were not observed."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses the response's own encoding when one is set and a guessed one only when none is, then decodes with replacement",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "streaming with iter_content(decode_unicode=True) yields undecoded bytes when Response.encoding is None, and decoded text otherwise",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "Every edge of the drawing is an SVG line or polyline with no data-pex-edge and no data-pex-ref: the content→'encoding set?' line, the 'no' line down to 'apparent_encoding (guess)', the 'yes' polyline that runs from 'encoding set?' round to 'decode, errors replaced', the line from the guess to the decode box, and the decode→Response.text line. The 'yes' and 'no' conditions are labelled text with no reference either. The capability reads edges only where marked, so none were checked, and the drawn transitions carry no evidence reference."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "conventions.md, Figures: every SVG element that draws an edge, a condition or a transition carries data-pex-edge and an evidence reference; profile 5, 'its edges carry references'.",
+      "evidence": "The <line> and <polyline> elements between the boxes, and the 'yes'/'no' labels, have only stroke attributes. Only the <rect> boxes carry data-pex-ref, for example src/requests/models.py#L1074 on 'encoding set?'.",
+      "consequence": "A reader and the capability cannot trace the 'yes' and 'no' transitions to the lines that make them (models.py#L1074-L1075 and L1078-L1079), so the figure's central branch cannot be checked against the source.",
+      "change": "Each arrow and the yes/no branches are marked as edges and tied to the lines that make that transition, and the evidence list shows an entry for each.",
+      "check": "Every line and polyline in the figure's svg has data-pex-edge and a resolving data-pex-ref, and the reference check lists one entry per edge."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "profile 5: each required relationship has one figure that shows it at a glance; a branch left to prose scores at most 2.",
+      "evidence": "The streaming branch (utils.py#L599-L601: encoding None yields raw bytes, no guess; otherwise incremental decoding) is told in three prose blocks, and the journey figure's gap statement says only that it leaves streaming out.",
+      "consequence": "A reader following the branch cannot see at a glance that the outcome changes from a str to raw bytes, or that streaming never guesses.",
+      "change": "A second figure on the notes page draws the streaming branch, from iter_content(decode_unicode=True) to either undecoded bytes or incrementally decoded text, with a text equivalent and edge references.",
+      "check": "notes.html holds a data-pex-figure whose text equivalent names both outcomes and the condition 'Response.encoding is None', and the relationship is listed as drawn."
+    }
+  ],
+  "question": null
+}

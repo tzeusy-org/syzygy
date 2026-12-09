@@ -1,0 +1,93 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html", "index.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order (no capture was handed over). The opening (pages/index.html) leads with the package's own one-line purpose, quoted from src/requests/__init__.py#L10, then the quickstart promise about automatic decoding. Who it serves is a marked inference ('someone who calls requests and reads r.text'). It lists four parts and ends with one obvious next step, 'Start the journey' (journey.html#step-1). It is not a 4 because the declared purpose is the generic 'HTTP library for human beings'. The narrower scope, how response bytes become text, appears only in the h1 and the inference, so a reader has to connect the two."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I read pages/journey.html in full and tried tasks 1, 2, 3 and 5 from the pages alone. The journey runs from the body's bytes (step 1) through header charset (step 2), guess (step 3) and decode (step 4). It states the replace-errors behaviour, the unknown-codec retry, the empty body and the streaming branch (notes.html). Conditions are mostly given where they apply. Two Unknowns are stated at the point of need: where Response.encoding is first set (step 2) and which detection library an installation uses (notes). The page does not connect steps 1 to 2. Step 2 never says that Response.encoding is what Response.text reads, and it names the origin of that value as Unknown. The reader must infer the hand-off from the figure. Step 3 also drops the 'only when encoding is None' condition, which hides the step's central branch. Depth is otherwise even."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2. In pages/journey.html step 3, the first block reads 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it'. It cites models.py#L1068-L1075, and line 1074 is `if self.encoding is None:`. The block's own text never says the guess is made only when Response.encoding is None. A reader of that block alone would believe the guess is always made. That condition appears only in the step heading, the figure caption and the next block. The next block, 'Response.encoding itself stays None', cites the same lines and holds only on the same condition, which it also omits. Headings otherwise read as an outline: opening, four steps, branches and limits, Not known. Prose is used for reasoning, and a list is used only for the four parts. Density was judged from text and blocks, since no capture was handed over."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening has a link on to journey.html#step-1. Steps 1, 2 and 3 each end with a 'Next:' link, and step 4 (the last) links on to notes.html#branches, so the cap does not fire. Every page carries the same site-pages nav and a contents link. Each statement carries an evidence link at its claim. I followed pex-ref-1 on evidence.html: it shows the pinned commit and the cited lines, and links back to index.html#pex-cite-1. The link check passed everywhere. It is not a 4 for two reasons. There are no 'previous' links within the journey. Quoted statements show two identical evidence links (for example [evidence: __init__.py, line 10] twice in the first block), which adds noise. The back-link text is only the page name ('index.html'), and the evidence entry shows the cited lines alone, with no surrounding context."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (no headless browser was found), so no figure can score above 0 from markup alone. Not 0 either: figure-decode (pages/journey.html) draws the encoding-choice branch. Its caption and text equivalent agree with models.py#L1066-L1089 and with the page's text, so no contradiction was found. I read its markup, caption and text equivalent: the text equivalent gives the order, the yes/no branch and the outcome. The gap statement names the empty body and streaming, but its data-pex-gap value is empty rather than the figure's id. Every edge (the lines and the 'yes' polyline) is left unmarked, with no data-pex-edge or data-pex-ref. That is reported as a trust failure."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at desktop or narrow width was handed over, so contrast, reflow and focus visibility are unobserved. The recorded keyboard checks passed, but only for contents-link targets. From markup: pages have a lang attribute, a labelled nav, main, h1 then h2 headings in order, and the SVG has role=img and an aria-label. Meaning in the figure does not rest on colour alone, since the yes/no edges are labelled. This is not enough to score."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text chooses between the response's own encoding and a guess from the bytes, then decodes with replacement",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "streaming with iter_content(decode_unicode=True) branches on Response.encoding: None leaves chunks as bytes, otherwise it decodes incrementally",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "The drawing's edges carry neither data-pex-edge nor an evidence reference. Unmarked shapes: the line from Response.content to 'encoding set?' (x 220 to 290, y 40); the line from 'encoding set?' down to 'apparent_encoding (guess)' (the 'no' edge, x 390, y 60 to 120); the polyline from 'encoding set?' around the right side to 'decode, errors replaced' (the 'yes' edge); the line from apparent_encoding down to 'decode, errors replaced' (y 160 to 200); the line from 'decode, errors replaced' to 'Response.text (str)' (x 290 to 220, y 220). Only the boxes carry data-pex-ref."
+    },
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-8",
+      "detail": "Step 3, first block: 'Response.text asks apparent_encoding for a guess and decodes with it', citing models.py#L1068-L1075. The limiting condition, that this happens only when Response.encoding is None (line 1074), is not in the block. It appears only in the heading, the figure caption and the next block."
+    },
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-9",
+      "detail": "Step 3, second block: 'Response.encoding itself stays None' holds only when the encoding was None before the guess. The block states no condition, so read alone it says the attribute is always None after .text."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-3",
+      "criterion": "Profile information structure, cap and 4 anchor: a qualification sits with its statement. Conventions, 'Qualifications': a condition is written inside the block of the statement it limits.",
+      "evidence": "Step 3's first block reads 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it', citing models.py#L1068-L1075. Line 1074 is `if self.encoding is None:`, and the block does not say so. The second block, 'Response.encoding itself stays None', omits the same condition.",
+      "consequence": "A reader who reads the step alone concludes the guess always overrides the header-derived encoding. That is the opposite of what the figure caption says. They cannot tell when the guess is made.",
+      "change": "Each of the two step-3 blocks states, in its own text, that the guess is made, and the attribute stays None, only when Response.encoding is None at the time .text is read. The empty-body condition stays.",
+      "check": "The step-3 block citing models.py#L1068-L1075 contains a data-pex-condition that mentions Response.encoding being None, and the same holds for the 'stays None' block."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Conventions, 'Figures': every SVG element that draws an edge carries data-pex-edge and an evidence reference. Profile visual explanation, 2 and 4 anchors: edges carry references. A gap statement about a figure names the figure's id.",
+      "evidence": "The five lines and the 'yes' polyline have no data-pex-edge and no data-pex-ref. The <g font-family=...> wrapper has no reference. The gap paragraph reads data-pex-gap=\"\" with no figure id.",
+      "consequence": "No check can tie the figure's branch ('encoding set?' yes/no) to the lines that support it, and a reader cannot follow an edge to the source. The gap about the empty body and streaming is not tied to the figure.",
+      "change": "Each edge is marked as an edge and cites the lines it shows: for example, the 'no' edge cites models.py#L1074-L1075 and the decode edge cites L1078-L1079. The gap statement names figure-decode.",
+      "check": "Every line and polyline in the figure carries data-pex-edge and a data-pex-ref, and the gap paragraph reads data-pex-gap=\"figure-decode\"."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "Profile visual explanation, 4 anchor: each required relationship has one figure that shows it at a glance. Profile explanation: branches are stated where a reader meets them.",
+      "evidence": "The streaming branch (iter_content(decode_unicode=True) giving undecoded bytes when Response.encoding is None, otherwise incremental replace-decoding) is three prose blocks on notes.html. The journey figure's gap statement defers to 'the notes page'. The journey's last step links there, but the notes page has no figure.",
+      "consequence": "The branch whose outcome differs most from r.text (bytes with no guess versus str) has to be pieced together from three paragraphs.",
+      "change": "The streaming branch is drawn as its own figure, with the decision on Response.encoding, the two outcomes, a caption saying what to notice and a text equivalent.",
+      "check": "pages/notes.html holds a data-pex-figure whose text equivalent names both outcomes of the Response.encoding decision, with its edges marked and cited."
+    }
+  ],
+  "question": null
+}

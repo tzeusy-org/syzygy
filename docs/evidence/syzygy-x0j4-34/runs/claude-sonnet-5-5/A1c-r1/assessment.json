@@ -1,0 +1,83 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup (no capture was handed over). The h1 says the site covers how a response's body becomes text, and the first block is a declares block quoting src/requests/__init__.py#L10, with a reference that resolves. That quote is the library's generic one-liner, not the site's focus. The audience (someone who reads r.text) comes third, as a marked inference. 'The four parts' follows, and a single link 'Start the journey: from bytes to text, in four steps' ends the opening. Purpose, audience, parts and next step are all on the first screen. It falls short of 4 because the focus and the audience come after the generic quote."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I read journey.html and notes.html in full and attempted tasks 1, 2, 3, 4 and 5 from the pages. Each step says what happens and cites the lines. The hard step, the encoding choice (step 3), gets the most depth. Branches and limits are stated where a reader meets them: the unknown-encoding retry, the consumed-body RuntimeError, streaming with no guess, and JSON. Unknowns carry reasons: where Response.encoding is first set, and which detection library an installation uses. Two weaknesses. The empty-body early return (models.py#L1070-L1071) sits in step 4, after the decode, although it happens before any encoding is chosen. The figure's text equivalent and gap statement do not mention the utf-8 fallback or the LookupError retry that the prose covers."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "From text and markup, with no capture for density. Each page opens with its point, and the headings (Step 1 to 4, Branches and limits, Not known) read as an outline. Conditions sit inside their statements, for example data-pex-condition on the content/None case, 'For a body that is not empty' in step 3, and 'When Response.encoding is None' on the notes page. I found no statement in the opening or a journey step that reads wider than its cited lines, so the cap does not apply. It is not a 4 because the order of the steps drifts from the order of the code: the empty-body early return is in step 4, and step 1, marked as the input, carries three paragraphs of limits."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end in a 'Next:' link, and step 4, the last, links to notes.html#branches, so the cap does not apply. The notes page links back to the journey. Every page carries the same site navigation and a contents link. I followed pex-ref-1 on evidence.html: it shows the path, the pinned commit and the cited text, and links back to pages/index.html#pex-cite-1. All checks.json link and reference results passed. Friction: quotes carry two adjacent evidence links to the same lines, and there are no 'previous' links."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no headless browser), so no score above 0 is allowed. The 0 cases do not hold. The one figure, pages/journey.html#figure-decode, draws the encoding choice, and I found no contradiction between its text equivalent and the page text or the cited lines (models.py#L1066-L1089). Its edges carry no data-pex-edge marks and no references; see the trust failure. The relationship about streaming is left to prose."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was handed over, so contrast and reflow at narrow width are not observed. checks.json records keyboard checks passed for the contents links. The page has a header nav with aria-label, a main landmark, h1 then h2 in order, and the svg has role=img and an aria-label. The text equivalent is a visible list. site.css sets body text #1f2328 on #fbfaf7, but I did not measure it."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text chooses between the response's own encoding and a guessed one, then decodes the bytes",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "streaming with iter_content: with no encoding set, chunks come back as undecoded bytes; otherwise they are decoded incrementally",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "Five shapes draw an edge, a condition or a transition but have no data-pex-edge and no evidence reference: the line from Response.content to 'encoding set?' (x1=220 to x2=290), the line from 'encoding set?' down to 'apparent_encoding (guess)' that carries the 'no' condition, the polyline (490,40 to 590,220 to 490,220) that carries the 'yes' condition, the line from 'apparent_encoding (guess)' to 'decode, errors replaced', and the line from 'decode, errors replaced' to Response.text (x1=290 to x2=220). The data-pex-ref attributes sit only on the boxes. The 'yes' and 'no' labels are conditions with no reference."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "conventions.md, Figures: every SVG element that draws an edge, a condition or a transition carries data-pex-edge and an evidence reference. Profile 5, the 2 anchor: edges carry references.",
+      "evidence": "The drawing's five connecting shapes (four <line> elements and one <polyline>) have stroke attributes only: no data-pex-edge and no data-pex-ref, on themselves or on a <g>. The 'yes' and 'no' labels have no reference either. Only the rectangles carry data-pex-ref.",
+      "consequence": "A reader cannot follow the yes branch or the no branch from the drawing to the lines of models.py that make the choice. The capability does not check the edges, and the figure cannot reach a higher visual score.",
+      "change": "Every arrow and the yes and no branches in the figure carry an evidence reference to the lines that make that transition (models.py#L1074-L1075 for the choice, L1078-L1079 for the decode). The figure's edges are then read by the checks.",
+      "check": "Each connecting line and polyline in figure-decode has data-pex-edge and a data-pex-ref, and the capability records a reference result for each edge."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-4",
+      "criterion": "Profile 2, the 4 anchor: each step says what happens and what it hands to the next, and depth follows difficulty. Profile 3, the 4 anchor: each page's order follows its argument.",
+      "evidence": "Step 4's third paragraph says 'An empty body returns an empty string before any encoding is chosen' (models.py#L1070-L1071), after the decode and the retry branch. The step 3 paragraph that opens with 'For a body that is not empty' is the only place before it that hints at the check.",
+      "consequence": "A reader following the steps in order reaches the decode before learning that the whole path is skipped for an empty body, and has to re-read steps 3 and 4 to place it.",
+      "change": "The empty-body early return is told at the start of the encoding-choice step, before the encoding is chosen, and step 4 holds only the decode and its two branches.",
+      "check": "The paragraph citing models.py#L1070-L1071 appears in step 3 or earlier, and no longer in step 4."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "conventions.md, Figures: the text equivalent states the figure's order, conditions and outcomes; a gap statement names what the figure leaves out and the figure's id. Profile 5, the 4 anchor: the text equivalent tells the same story as the page.",
+      "evidence": "The text equivalent says only 'the bytes are decoded with that encoding' and the gap statement lists the empty body and streaming. Step 4's prose says 'or utf-8 if none was found' (models.py#L1079) and a retry with Python's default encoding for an unknown encoding name (L1080-L1087). The gap statement is written data-pex-gap=\"\" without the figure's id.",
+      "consequence": "A reader who relies on the figure or its text equivalent does not learn that an unknown encoding name triggers a retry, or that utf-8 is the last-resort encoding, and sees nothing marked as left out.",
+      "change": "The text equivalent and the gap statement say what happens when the encoding is still None or its name is unknown, and the gap statement names the figure it belongs to.",
+      "check": "The text equivalent of figure-decode mentions the utf-8 fallback and the retry, or the gap statement lists them, and the gap element is data-pex-gap=\"figure-decode\"."
+    }
+  ],
+  "question": null
+}
