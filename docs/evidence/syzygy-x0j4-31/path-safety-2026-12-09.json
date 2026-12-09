@@ -1,0 +1,100 @@
+{
+  "title": "syzygy-x0j4.31 and syzygy-x0j4.32: what the capture may hand the browser, and how each walked read is bound to where the walk meant it; the disposition of each x0j4.32 item",
+  "beads": [
+    "syzygy-x0j4.31",
+    "syzygy-x0j4.32"
+  ],
+  "subjectCommit": "cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962",
+  "subjectSha256": {
+    "apps/syzygy/src/explain/held-read.ts": "cdaf794646533514d6572bfe8d1180534fb1ba04727ddb036dbbc785b087e8f2",
+    "apps/syzygy/src/explain/capture.ts": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+    "apps/syzygy/src/explain/coach-step.ts": "75731acc57131cf49bafec71d4afc0d970fc732c5c19066e7b887cf969a66c2e",
+    "apps/syzygy/src/explain/command.ts": "8a4968b95b28978ee90f3fbdfd3896501518fba8a7766ae4cef39e668769c0f7",
+    "apps/syzygy/src/explain/egress.ts": "716212993d33419d14010422540ef105b5a8f9d5e29b386c09baa4fc77a9ec76",
+    "apps/syzygy/src/explain/publish-step.ts": "550cbe04fd38275a585f523fd8cae72d6bad5684617065926b8a7be5bcb9bbb7",
+    "apps/syzygy/src/explain/session-runner.ts": "514b8c2f61d3846313c692a3157dc1eb2552790d34ccfc19d7045a04fb5ef1a1",
+    "apps/syzygy/src/explain/site-audit.ts": "9365cd341a556e692eac27bfcc4c3e5b7ca7be5ad1e1d5df32e7a736ee7457a3",
+    "apps/syzygy/src/explain/capture.test.ts": "f0945898ca70e1f8691f26437ce8b3ada34046f2e6222b18b0b0f2e7407fb253",
+    "apps/syzygy/src/explain/read-identity.test.ts": "e71a0857be6bb670b6e91b50f9829d7aacb39c7731d3733678ec9d0c9676326e",
+    "apps/syzygy/src/explain/coach-packet.test.ts": "067ac70f5d802a1dc5009e83a7fe24783da13a3eac48b8e7e3f3ac30d0f17fc8"
+  },
+  "mutants": "docs/evidence/syzygy-x0j4-31/mutants-2026-12-09.json (10 of 10 killed at cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962; unmutated runs green True, identical True)",
+  "requirements": "Enforces PEX-REQ-005 (nothing outside the output directory is read into the run's outputs) and PEX-REQ-002 (only screened bytes are sent); no clause text changes.",
+  "items": [
+    {
+      "id": "x0j4.31",
+      "what": "Chrome capture loads site pages by path, so a link in site/ can point the browser outside the output directory.",
+      "disposition": "closed",
+      "how": "Every request a captured page makes, its own page included, is paused before it is sent (Fetch.enable, every address, request stage) and answered by the command: only a file publication or the command wrote under site/ (the map of written paths and digests the stop's audit checks against; the shell pages' digests joined in by the command before the coach step), read through directories held where the site's path means them (readHeld: each directory opened and its kernel path checked on the handle, the file opened through the held parent and required to be the one its lstat saw, where it saw it), and only while its bytes still hash to the digest written. Anything else is failed, and the view is Unknown naming each refusal: a file nobody wrote, an address outside the site, a file no longer a regular file where it was written, bytes not those written. A request the browser reported sending that the command never answered (Network.requestWillBeSent without a matching Fetch.requestPaused networkId) makes the view Unknown too, so a browser that does not pause a request cannot have a file of its own choosing rendered into a capture.",
+      "designChoice": "The stop's audit runs at the stop, after the captures; the capture therefore checks each file against what was written at the moment it hands it over, which is the audit's own predicate (a written path, a regular file reached through real directories, the written digest) applied per file when it matters. An audit run once before the captures was tried and dropped: the per-file check refuses everything it would have, later, so it added a walk and no refusal.",
+      "observed": "[Observed] capture.test.ts on chromium build 1255 (SYZYGY_POC_BROWSER), sandbox off on a site each test wrote: a written page with its written stylesheet renders with the stylesheet's colour; a stylesheet nobody wrote, one outside the site by address, and one the browser makes from a data: address each make the view Unknown naming it; a stylesheet swapped for a link, a page swapped for a link, a page whose bytes changed, and a directory swapped for a link to identical bytes, each after it was written, make the view Unknown naming it; no capture holds the outside canary.",
+      "pinnedBy": "apps/syzygy/src/explain/capture.test.ts, 'the capturer hands the browser only the files written in the site, as written ...' (four rows); coach-packet.test.ts, the files a capture may hand over",
+      "mutants": [
+        "C1-browser-reads-files",
+        "C2-unwritten-served",
+        "C3-digest-unchecked",
+        "C4-read-by-path",
+        "C5-browser-served-accepted",
+        "P1-shell-digests-dropped"
+      ],
+      "notClosed": [
+        "[Observed] The run record holds no capture outcome, before this change or after it: a refused view's Unknown, with what was refused, is written to the coach's captures.json and hand-over (screened, and handed to the coach), and no score may rest on a view not handed over (A-453 (4)); the working directory holding them is removed after intake, so the refusal is not kept in the output directory.",
+        "[Inferred] Whether a Chrome build pauses file:// requests at the Fetch domain is the browser's; on build 1255 it does [Observed]. On one that does not, every view whose page loaded is Unknown by the sent-but-not-answered check, and the browser's own read of the file stays inside the browser process, which is discarded with the capture."
+      ]
+    },
+    {
+      "id": "x0j4.32 item 1",
+      "what": "A walk still follows a directory swapped for a link, so names and sizes under it get listed, and a listed name may reach the run record.",
+      "disposition": "closed",
+      "how": "held-read.ts walkHeld: every directory of a walk is opened (O_DIRECTORY) and held only when the kernel's path for the open handle is the walk's anchor joined with its path; its names are listed through /proc/self/fd/<fd> and each is lstat'd and opened as /proc/self/fd/<fd>/<name>, so nothing is reached through a directory's path once the walk holds it. A directory swapped for a link after the walk's lstat of it is one entry, 'other', never listed or descended. Every walk moves onto it: measureOut, readAuthorOut, egress entriesUnder (send and intake), and, beyond the three the #1226 corrections named, the site's audit (auditSite) and the coach's copy of the site (siteRegularFiles), which had the same residual.",
+      "observed": "[Observed] read-identity.test.ts, each with the swap armed the moment after the walk's lstat of the directory returned: the stand-in author's result faults naming d alone; intake withholds d alone, unread; the measurement counts d as one entry, so a 33 MiB sparse file under the link does not make the result unreadable; the site's audit names pages foreign and lists nothing under it, and the coach's copy holds index.html alone. No output holds the canary, which the outside directory carries in a file name.",
+      "pinnedBy": "read-identity.test.ts, 'a walk holds each directory where it saw it ...' (four rows)",
+      "mutants": [
+        "W1-held-path-unchecked"
+      ]
+    },
+    {
+      "id": "x0j4.32 item 2",
+      "what": "A file hard-linked into the tree before the walk passes both the device-and-inode and the /proc path checks.",
+      "disposition": "accepted, code unchanged",
+      "reasoning": [
+        "[Observed] fs.protected_hardlinks is 1 on this host (/proc/sys/fs/protected_hardlinks, kernel 7.0.0-44-generic): link(2) succeeds only for a file the caller owns or may both read and write. [Inferred, from link(2)] It fails with EXDEV across mount points, and no directory can be hard-linked.",
+        "[Inferred] So the observed process can hard-link only a file it can already read, on a filesystem it can already write. Such a process can copy the same bytes into its out/ as a regular file; the link gives it no reach a copy does not, and the copy passes every check the link passes.",
+        "[Observed, from the code] Every byte a walk reads goes through the same screen whatever the file's link count: intake and publication screen it as generated text before it is kept, published or sent (PEX-REQ-002), and the capture hands the browser only bytes whose digest is that of what was written.",
+        "[Observed, from site-audit.ts's head] A session is confined to its working directory by the session tool's options alone, not by an OS sandbox with a mount boundary a hard link could not cross while a copy could; the question 'is a hard link across a sandbox boundary possible' has no boundary here that separates the two."
+      ],
+      "revisit": "If sessions are ever run under an OS sandbox that grants read of a file but not of its directory, or bind-mounts a read-only file into a writable tree, a hard link would again be reach a copy is not: refuse a regular file whose link count is above one at that point."
+    },
+    {
+      "id": "x0j4.32 item 3",
+      "what": "The anchor directory itself is not re-checked: intake's anchor was the real path of out/work/<attempt> as it stood, so an attempt that replaced its working directory with a link moved the anchor with it.",
+      "disposition": "closed",
+      "how": "An attempt's walks anchor where the run made the directory, never where it stands: the output directory's real path (the operator's, taken as given, as realDirectoryUnder takes it) joined with work/<attempt> for the send and with work/<attempt>/out for the measurement and intake. The root is then held only when the kernel's path for it is that anchor, so a working directory, or an out/, replaced with a link is not walked. Replaced before the measurement, the attempt ends unreadable-result (its out/ cannot be measured, ELSEWHERE); replaced between the measurement and intake, intake throws and the command stops with its record incomplete, reading nothing.",
+      "observed": "[Observed] read-identity.test.ts: a stand-in launcher that moves its working directory outside the output directory and links it back ends unreadable-result with no candidates/; a swap armed after the measurement's lstat of out/index.html stops the command (status 1, the record incomplete); neither output holds the canary.",
+      "pinnedBy": "read-identity.test.ts, 'an attempt's walks are anchored where the run made its working directory ...' (two rows)",
+      "mutants": [
+        "W2-intake-anchor-as-it-stands",
+        "W3-measure-anchor-as-it-stands"
+      ],
+      "notClosed": [
+        "[Inferred] The send's walk is anchored the same way and has no race row: the attempt whose directory it walks has not started when its send runs.",
+        "[Inferred] The output directory's own real path is taken as given, as everywhere else in the command: an observed process able to replace the operator's output directory itself is outside what these checks bind."
+      ]
+    },
+    {
+      "id": "x0j4.32 item 4",
+      "what": "The send decision's hashing in entriesUnder reads with readFile, not readBounded.",
+      "disposition": "closed",
+      "how": "entriesUnder hashes each regular file with readBounded through the held parent, up to the size its lstat saw, and only the file that lstat saw, where it saw it; a file that cannot be read so is 'other', which the core's egress check refuses (fail closed).",
+      "observed": "[Observed] read-identity.test.ts: with source/ swapped, after the walk's lstat of source/README.md, for a link to a byte-identical copy of the whole of source/, the send is refused: 'the working directory holds content that did not pass the check: an entry that is not a regular file (2)'. Read by path, every entry would have hashed to the admitted set and the send would have gone.",
+      "pinnedBy": "read-identity.test.ts, 'the send's entries are hashed from the file the walk saw ...'",
+      "mutants": [
+        "W4-send-hash-read-whole"
+      ]
+    }
+  ],
+  "limits": [
+    "[Inferred] Linux only: a held walk and a walked read need /proc/self/fd. Elsewhere every walk's root is 'elsewhere' and every walked read is refused (fail closed), as the #1226 corrections already recorded for reads.",
+    "[Inferred] A held directory renamed within the anchor after the walk holds it is still walked; what it holds is still inside the output directory, and a file read from it must sit where the walk meant it, so such a file is refused."
+  ]
+}
