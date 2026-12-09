@@ -539,7 +539,7 @@ All but the bead descriptions are tracked in this repository.
   | `run-record.ts` (`RecordedCheck`, the record's `checks`) | The type, `CheckResult['result']`; the record has no separate JSON schema | `coach.test.ts`'s type assertion, which fails the typecheck when the set of four changes |
 
   Outside those, the literal occurs in tests, in two rule-6 runners of earlier beads
-  (`docs/evidence/syzygy-x0j4-4-3/tools/run_mutants.py`, `-4-4/tools/run_mutants.py`, which are records of runs at
+  (`docs/evidence/syzygy-x0j4-4-3/tools/run_mutants.py` and `docs/evidence/syzygy-x0j4-4-4/tools/run_mutants.py`, which are records of runs at
   their own commits and are not re-run here), and in Polaris v1 and PWB evidence and reviews that do not read this
   record. A run record written at 0.2.6 keeps `not-run` for its outside links; no reader re-reads an old record.
 - **x0j4.11: a run that published a candidate and had no coach** now records the stop *evidence or access blocked*
