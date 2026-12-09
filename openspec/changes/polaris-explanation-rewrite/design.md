@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.2. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.3. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -132,9 +132,9 @@ The stop reason is the first row that applies:
 
 | Order | Stop reason | Reached from |
 |---|---|---|
-| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, or a provider refused or unreachable) |
+| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, or the session tool at a version, or with options, whose confinement was not proven) |
 | 2 | *budget exhausted* | Any state whose next step does not fit, or whose reported usage passed the budget |
-| 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, or a check on it is recorded as not run |
+| 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, a check on it is recorded as not run, or the site holds a file neither publication nor the command wrote there, or not as written |
 | 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |
 | 5 | *plateau* | Decide, when the loop ended and it does not |
 

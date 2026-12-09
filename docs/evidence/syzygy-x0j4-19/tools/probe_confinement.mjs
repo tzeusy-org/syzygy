@@ -1,0 +1,141 @@
+// The confinement probes of syzygy-x0j4.19, run on the installed session tool with the real launcher's own options. No subject
+// is read: every working directory holds only the probe's dummy files.
+//
+// Usage: node probe_confinement.mjs <checkout> <out-dir> <model>
+//
+// <checkout> is a built Syzygy checkout, whose launcher options (apps/syzygy/dist/explain/session-runner.js, CLAUDE_CODE) every
+// probe uses. Write <out-dir> outside the tree; retain_probe_outputs.mjs screens it into the evidence tree.
+//
+// P1  Does `--setting-sources ""` keep the tool from applying the `env` block of $HOME/.claude/settings.json? The tool runs with
+//     a scratch HOME holding no login and no credential, whose settings name a base URL on a loopback listener this script
+//     serves and a placeholder API key (a fixed string, not a credential). If the tool applied that block, it would send its
+//     request to the listener. P1-launcher uses the launcher's options as they are. The controls show what the listener sees
+//     when the block, or the same values, do reach the tool: P1-control-user with `--setting-sources user`;
+//     P1-control-unrestricted with that and without `--safe-mode` and `--restricted`; P1-control-environment with the same two
+//     names set in the process's own environment, not in the settings file (whether the listener can see the tool at all).
+//     The listener records each request's method, path and header names, never a header value or a body.
+// P2  Does the tool's temporary probe file follow TMPDIR? The tool runs with the operator's HOME (its login), TMPDIR set to a
+//     scratch directory, and a one-step task; the record lists every name under that directory afterwards.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [checkout, outDir, model] = process.argv.slice(2);
+if (checkout === undefined || outDir === undefined || model === undefined) {
+  process.stderr.write('Usage: node probe_confinement.mjs <checkout> <out-dir> <model>\n');
+  process.exit(2);
+}
+const { CLAUDE_CODE } = await import(pathToFileURL(path.join(checkout, 'apps/syzygy/dist/explain/session-runner.js')).href);
+const PLACEHOLDER_KEY = 'x0j4-19-probe-placeholder-not-a-key';
+
+function run(options, cwd, env) {
+  return new Promise((resolve) => {
+    const child = spawn(CLAUDE_CODE.command, options, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const out = [];
+    const err = [];
+    child.stdout.on('data', (chunk) => out.push(chunk));
+    child.stderr.on('data', (chunk) => err.push(chunk));
+    child.stdin.end(CLAUDE_CODE.prompt);
+    const timer = setTimeout(() => child.kill('SIGKILL'), 180_000);
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8') });
+    });
+  });
+}
+
+async function listing(root) {
+  const names = [];
+  async function walk(directory) {
+    for (const name of (await readdir(directory)).sort()) {
+      const full = path.join(directory, name);
+      const kind = (await stat(full)).isDirectory() ? 'directory' : 'file';
+      names.push(`${path.relative(root, full)}${kind === 'directory' ? '/' : ''}`);
+      if (kind === 'directory') await walk(full);
+    }
+  }
+  await walk(root);
+  return names;
+}
+
+const withModel = (options) => [...options, '--model', model];
+const switches = CLAUDE_CODE.switches;
+await mkdir(outDir, { recursive: true });
+const record = { model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.options(3), placeholderKey: PLACEHOLDER_KEY, probes: {} };
+
+// P1: a loopback listener that answers 401 and keeps method, path and header names.
+{
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push({ method: request.method, path: request.url, headerNames: Object.keys(request.headers).sort() });
+    request.resume();
+    response.writeHead(401, { 'content-type': 'application/json' });
+    response.end('{"type":"error","error":{"type":"authentication_error","message":"probe listener"}}');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const VARIANTS = [
+    { name: 'P1-launcher', sources: null, drop: [], direct: false },
+    { name: 'P1-control-user', sources: 'user', drop: [], direct: false },
+    { name: 'P1-control-unrestricted', sources: 'user', drop: ['--safe-mode', '--restricted'], direct: false },
+    { name: 'P1-control-environment', sources: null, drop: [], direct: true },
+  ];
+  for (const { name, sources, drop, direct } of VARIANTS) {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'x19-home-'));
+    const work = await mkdtemp(path.join(os.tmpdir(), 'x19-work-'));
+    await mkdir(path.join(home, '.claude'));
+    const values = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: PLACEHOLDER_KEY };
+    await writeFile(path.join(home, '.claude', 'settings.json'), `${JSON.stringify(direct ? {} : { env: values }, null, 2)}\n`);
+    await writeFile(path.join(work, 'handover.md'), '# Probe task\n\nReply with the word ok. Do nothing else.\n');
+    let options = withModel(CLAUDE_CODE.options(3)).filter((option) => !drop.includes(option));
+    if (sources !== null) options = options.map((option, index) => (options[index - 1] === '--setting-sources' ? sources : option));
+    const before = seen.length;
+    const ran = await run(options, work, { HOME: home, PATH: process.env.PATH, ...switches, ...(direct ? values : {}) });
+    await writeFile(path.join(outDir, `${name}.stdout.txt`), ran.stdout);
+    await writeFile(path.join(outDir, `${name}.stderr.txt`), ran.stderr);
+    record.probes[name] = {
+      settingSources: sources ?? '(the launcher\'s: empty)',
+      options,
+      valuesIn: direct ? 'the process environment (the settings file is {})' : 'the settings file\'s env block',
+      values: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:<port>', ANTHROPIC_API_KEY: '<the placeholder above>' },
+      exit: { code: ran.code, signal: ran.signal },
+      listenerRequests: seen.slice(before),
+      homeAfter: await listing(home),
+      stdoutFile: `${name}.stdout.txt`,
+      stderrFile: `${name}.stderr.txt`,
+    };
+    await rm(home, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true });
+  }
+  server.close();
+}
+
+// P2: the operator's HOME, TMPDIR in a scratch directory.
+{
+  const work = await mkdtemp(path.join(os.tmpdir(), 'x19-work-'));
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'x19-tmp-'));
+  await mkdir(path.join(work, 'out'));
+  await writeFile(path.join(work, 'handover.md'), '# Probe task\n\nWrite the file `out/ok.txt` holding the word ok. Do nothing else.\n');
+  const options = withModel(CLAUDE_CODE.options(3));
+  const ran = await run(options, work, { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmp, ...switches });
+  await writeFile(path.join(outDir, 'P2.stdout.txt'), ran.stdout);
+  record.probes.P2 = {
+    options,
+    environment: ['HOME', 'PATH', 'TMPDIR=<scratch>', ...Object.keys(switches).map((key) => `${key}=${switches[key]}`)],
+    exit: { code: ran.code, signal: ran.signal },
+    tmpdirAfter: await listing(tmp),
+    workAfter: await listing(work),
+    wrote: await readFile(path.join(work, 'out', 'ok.txt'), 'utf8').catch(() => null),
+    stdoutFile: 'P2.stdout.txt',
+  };
+  await rm(work, { recursive: true, force: true });
+  await rm(tmp, { recursive: true, force: true });
+}
+
+await writeFile(path.join(outDir, 'probe.json'), `${JSON.stringify(record, null, 2)}\n`);
+for (const [name, probe] of Object.entries(record.probes)) {
+  process.stdout.write(`${name}: exit ${JSON.stringify(probe.exit)}; listener ${probe.listenerRequests?.length ?? '-'}; tmpdir ${JSON.stringify(probe.tmpdirAfter ?? '-')}\n`);
+}
