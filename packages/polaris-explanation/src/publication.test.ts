@@ -719,6 +719,10 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(classes(page('<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t"><title id="t">Two steps</title><text>a</text></svg><figcaption>Two steps</figcaption><div data-pex-text-equivalent=""><p>a</p></div></figure>'))).toEqual([]);
     // Outside every claim: a navigation's name, a framing section named by its heading, a drawing outside any figure.
     expect(classes(page('<nav aria-label="Site pages"><a href="b.html">B</a></nav><section data-pex-framing="" aria-labelledby="s"><h2 id="s">S</h2><p data-pex-kind="inference">a</p></section><svg xmlns="http://www.w3.org/2000/svg" aria-label="x"><text>a</text></svg>'))).toEqual([]);
+    // The recipe says so to the author (recipe version 9).
+    const conventions = readFileSync(new URL('../recipe/conventions.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+    expect(conventions).toContain('`aria-label`, `aria-labelledby` or `aria-describedby` on or inside any element carrying such a mark');
+    expect(conventions).toContain('an unmarked `<svg>` whose nearest marked ancestor is a figure marked `data-pex-figure` may name the drawing');
   });
 
   it('places an opening, journey or equivalent anchor at the first phrasing of a table, a row group or a list, never as its child (x0j4.18 item 2)', () => {
