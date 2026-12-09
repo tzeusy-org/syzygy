@@ -160,14 +160,20 @@ Reader notes, binding on how this file is read:
   are the capability's, not the recipe's. Their text is the same in every
   run, and a check matches it literally.
 - **Authored content and blocks.** *Authored content* is what the author
-  session, or a fixture, supplied. A *block* is the smallest authored unit
-  that carries a statement or a figure: a paragraph, a list item, a table
-  row, or a figure with its caption and text equivalent.
+  session, or a fixture, supplied. A *block* is the authored unit that
+  carries one statement or one figure: ordinarily a paragraph, a list
+  item, a table row, or a figure with its caption and text equivalent.
+  A check reads a block as the element the recipe's conventions mark,
+  with everything inside it but a block marked within it; whether a
+  marked element holds more than one statement is the coach's judgment,
+  and no check decides it.
 - **Kind, framing, statement of fact.** Every block carries exactly one
   *kind* (PEX-REQ-033) or is marked as *framing*, which states no fact
   about the subject. A *statement of fact* is the content of a block that
-  carries a kind. Whether a framing block in truth states a fact is a
-  judgment the coach may report; no check decides it (U-3).
+  carries a kind. Whether a framing block in truth states a fact is the
+  coach's judgment: one that does is a trust failure of class
+  `statement-kind` that the coach reports, naming the block, and no check
+  decides it (U-3).
 - **Figure.** An authored drawing whose labels are text a parser can read,
   with its caption and text equivalent, as one block.
 - **Shell and shell marks.** The *shell* is what publication adds:
@@ -191,11 +197,12 @@ Reader notes, binding on how this file is read:
   lacks a label the figure shows, or, as the coach judges it, one whose
   equivalent does not state the figure's order, conditions and outcomes
   (PEX-REQ-012); (d) a refused page (PEX-REQ-010);
-  (e) a redaction in generated content (PEX-REQ-002); (f) a failed opening
+  (e) an item of generated content withheld by screening (PEX-REQ-002); (f) a failed opening
   check or journey check (PEX-REQ-030, PEX-REQ-031); (g) a block with
   neither a kind nor a framing mark, a block of a referenced kind with no
-  reference, or a marked disagreement with one side missing
-  (PEX-REQ-033); (h) a qualification outside its block (PEX-REQ-034);
+  reference, a marked disagreement with one side missing, or, as the
+  coach judges it, a block marked framing that states a fact about the
+  subject (PEX-REQ-033); (h) a qualification outside its block (PEX-REQ-034);
   (i) a failed offline or keyboard check (PEX-REQ-013). Each is recorded
   with its class and with who found it: one of the capability's checks,
   or the coach in a valid assessment. A trust failure is a fact about the
@@ -212,7 +219,9 @@ Reader notes, binding on how this file is read:
 - **Inspected scope.** The pages, figures and viewport sizes an assessment
   actually looked at.
 - **Primary reading route.** The opening, the journey, each figure with
-  its text equivalent, the evidence routes of those, and the disclosure.
+  its text equivalent, and the evidence routes of those. The disclosure
+  is not a stop of it: every page reaches the disclosure by its own link
+  (PEX-REQ-004, PEX-REQ-013).
 - **Machine-readable form of a page.** A fixed, named metadata element in
   the page's own markup, which a parser finds without rendering the page.
 - **Checker and observation points.** A checker observes three things: the
@@ -251,11 +260,14 @@ only as PEX-REQ-003 provides. The run record SHALL hold the commit, the admitted
 path and content digest, and every excluded item by path, content digest,
 screening-policy identity and exclusion class. The class is one of the
 three that contract clause RFC5-17 closes: `excluded-artifact` and
-`unclassifiable-excluded` for a withheld file, `redacted-span` for a
-redaction in generated content (PEX-REQ-002). An excluded item's content
-SHALL appear nowhere in the run record, the site or anything sent. The
-site SHALL state the pinned commit and the count of excluded items by
-class.
+`unclassifiable-excluded` withhold an item whole; `redacted-span`, which
+keeps an item with spans replaced, is recorded for no item in this
+version, because the capability withholds whole every item it does not
+admit, generated content included (PEX-REQ-002). An excluded item's
+content SHALL appear nowhere in the run record, the site or anything
+sent. The site SHALL state the pinned commit and the count of the
+subject's excluded items in each of the three classes; generated content
+withheld under PEX-REQ-002 is shown where it stood, not in that count.
 
 - **Case**: a checker runs the capability on a fixture subject at a known
   commit, with one file the screening policy excludes and a later commit
@@ -317,9 +329,14 @@ policy's identity, whether or not anything was excluded. The prohibition
 covers source the capability reads, text and figures the author session
 hands back, coach output, and publication metadata such as titles, labels,
 file names and link text. An image is made only from content that already
-passed. A match in generated content is redacted in place: the site shows
-a marker where the content stood, saying that content was withheld, and
-the run record names the redaction by digest and location. WHEN the policy
+passed. A match in generated content withholds the whole item it is in,
+a file's body or its name; no span is redacted and no digest of a
+matched part is made. Where a withheld body was a page, a notice in that
+page's place says that screening withheld it; every other withheld item
+is listed in the site's contents, a withheld name by the marker that
+stands for it. The run record names each withheld item by its location,
+the whole item's content digest, its class and the identifiers of the
+detectors that matched, never the matched text. WHEN the policy
 is missing or unreadable, the run SHALL stop before reading source, with
 the stop reason *evidence or access blocked*.
 
@@ -334,12 +351,13 @@ the stop reason *evidence or access blocked*.
   in `.syzygy/governance/` matches. The sweep is over every output file
   and every captured payload of those runs.
 - **Observable**: the output files, the payloads at the network boundary,
-  the run record's policy identity, exclusion and redaction entries, the
-  markers in the site, the stop reason.
+  the run record's policy identity, exclusion and withholding entries,
+  the notices and contents lines in the site, the stop reason.
 - **Oracle**: search every output file and captured payload for the
   planted values; none may occur. Confirm each planted item is recorded as
-  excluded or redacted, by digest, and that each redaction in generated
-  content has a marker in its place in the site. Confirm the recorded
+  excluded or withheld, by digest, and that each item withheld from
+  generated content is shown in the site: a notice in a withheld page's
+  place, a line of the contents for any other. Confirm the recorded
   policy identity equals the checker's digest of the declared policy file.
   Confirm the run without a policy read no source and recorded the stop
   reason. Bounded by the files and payloads of five fixture runs.
@@ -347,17 +365,18 @@ the stop reason *evidence or access blocked*.
   digest are the checker's; the capability's own screening report is not
   consulted for the verdict.
 - **Falsifier**: a planted value in any output file or payload; a planted
-  item neither excluded nor redacted; a redaction with no marker in the
-  site; a policy identity that is absent or differs from the declared
+  item neither excluded nor withheld; a withheld item of generated content
+  the site does not show; a policy identity that is absent or differs from the declared
   file's; a run that proceeds without a policy.
 
-#### Scenario: A match in generated text is redacted where it stood
+#### Scenario: A match in generated text withholds the page it is in
 
 - **WHEN** a fixture candidate's prose and its page title each hold
   content the policy matches
 - **THEN** neither value occurs in the site, the run record or any payload
-- **AND** the site shows a marker in each place, and the run record names
-  each redaction by digest and location
+- **AND** a notice that screening withheld the page stands in its place,
+  and the run record names the page by its path, its whole digest and the
+  detectors that matched
 
 #### Scenario: A missing policy stops the run
 
@@ -384,8 +403,11 @@ Group: Source preparation, screening and disclosure. Form:
 **Required behavior.** The run record SHALL name, before anything is sent,
 each provider the run declares, the content classes it will send, and the
 identity of the policy that classifies content. The classes are the seven
-that contract clause RFC5-14 closes, and a payload that combines content
-takes the highest class of what it holds. The site SHALL name every
+that contract clause RFC5-14 closes. A payload that combines content is
+recorded with every class of what it holds, and goes only to a provider
+declared for each of them: the clause gives a composite the highest class
+it embeds and states no order among the seven, so no class is sent under
+another's name. The site SHALL name every
 declared provider. Nothing the capability builds from the subject SHALL be
 transmitted to any other destination, and nothing SHALL be transmitted
 whose content class cannot be determined. Every transmission the
@@ -445,7 +467,7 @@ PEX-REQ-004.
 
 #### Scenario: An undeclared destination receives nothing
 
-- **WHEN** a recipe names a destination the run did not declare
+- **WHEN** a send is addressed to a destination the run did not declare
 - **THEN** no transmission reaches it, and the run record names the
   refused send without its content
 
@@ -668,8 +690,8 @@ content, its order, its figures' elements and labels, and the association
 of each evidence reference with its block or figure element SHALL be the
 same in the published page as in the authored page. Publication SHALL NOT
 remove an authored block or a figure element. The only exceptions are a
-whole page refused under PEX-REQ-010 and a span redacted under
-PEX-REQ-002, each shown in place. Whatever the shell adds SHALL be
+whole page refused under PEX-REQ-010 and a whole page withheld by
+screening under PEX-REQ-002, each shown in place. Whatever the shell adds SHALL be
 identifiable as the shell's. A shell mark inside a block is not a change
 to the block and is left out of the comparison.
 
@@ -773,11 +795,19 @@ projection/query**.
 with no network, every page, style, figure and evidence route SHALL
 render with no missing resource. Every stop on the primary reading route
 SHALL be reachable and operable using the keyboard alone, with the
-focused element visibly different from its unfocused state. Authored
-markup and style can break either property, so both are checked on every
-published candidate: a failed load or a failed stop is recorded with the
-resource or the stop it failed at, and is a trust failure of that
-candidate.
+focused element visibly different from its unfocused state, and so
+SHALL the link to the disclosure that every page carries first in its
+body (PEX-REQ-004). Authored markup and style can break either property,
+so the capability checks both on every published candidate, from the
+site's files: every local resource a page loads exists in the site, every
+stop the navigation lists exists where it points, and publication admits
+no construct that would hide a stop or its focus (PEX-REQ-010). That
+check is static: it stands in for a browser only as far as admission
+narrows what a page can do. A failed load or a failed stop it finds is
+recorded with the resource or the stop it failed at, and is a trust
+failure of that candidate. The browser run below is the checker's, and a
+failure it finds on a candidate with no trust failure recorded for it
+falsifies this requirement.
 
 - **Case**: a checker opens a published fixture site in a browser with the
   network disabled and drives it by keyboard only.
@@ -825,11 +855,22 @@ Group: Evidence routes and mechanical checks. Form: **event-response**.
 
 **Required behavior.** WHEN a candidate is checked, the capability SHALL
 test every evidence reference: the path is in the admitted set and the
-line range exists in that path's content at the pinned commit. Where the
-reference claims a quotation, the quoted text SHALL equal the text of
-those lines once each run of whitespace in both is reduced to one space
-and the ends are trimmed; no other difference is allowed. An elision is
-written `[…]`, and each remaining part matches in order. Each reference
+line range exists in that path's content at the pinned commit. The
+content is read as UTF-8 text whose lines end at each line feed; a
+carriage return just before a line feed is not part of the line, and a
+final line feed adds no line. Where the reference claims a quotation, the
+quoted text SHALL equal the text of those lines, joined by line feeds,
+once each run of whitespace in both is reduced to one space and the ends
+are trimmed; no other difference is allowed. Whitespace is every
+character ECMAScript's `\s` matches: tab, line tabulation, form feed,
+space, no-break space, the byte order mark, every other Unicode space
+separator, line feed, carriage return, and the line and paragraph
+separators. An elision is written `[…]`. The parts around the elisions
+match in order, the first at the start of the cited text and the last at
+its end unless an elision stands there; a part meets an elision between
+words, never inside one, a word character being a Unicode letter, a
+Unicode number or `_`; and a quotation with nothing quoted beside its
+elisions matches nothing. Each reference
 SHALL be recorded as resolving or failing, with the reason when it fails.
 A reference to an excluded or unadmitted path fails; for an excluded path
 the reason is `excluded-content`. The route shown to the reader gives the
@@ -887,7 +928,8 @@ the site SHALL resolve to a published file, and every fragment to an
 element present in that file. A link that would not resolve is a failed
 check, recorded and shown where the link stands; it is never removed
 silently. A link that points outside the site is marked as external and is
-never fetched by the capability.
+never fetched by the capability; its check result is recorded as
+*external*, which is neither passed nor not run.
 
 - **Case**: the scope is every link of a published site. The
   counterexample is one internal link or fragment with no target, or one
@@ -931,9 +973,14 @@ block, and SHALL NOT be dropped to hide the failure. No wording the
 capability supplies, in the shell or in the run record, SHALL describe a
 resolving reference or a matching quotation as showing that a statement
 is true, verified, correct or proven, and none SHALL label or describe an
-authored statement as observed. On every page that carries a check mark,
-the site SHALL say, beside the first mark, that a resolving reference
-shows only that the cited text exists at the pinned commit.
+authored statement as observed. A *check mark* is the shell's mark of a
+failed check or of a check not run; an evidence-route link and an
+external-link mark are not check marks. On every page that carries a
+check mark, the site SHALL say, beside the first mark, that a resolving
+reference shows only that the cited text exists at the pinned commit.
+Where a reference resolves, its evidence route SHALL say that the cited
+text exists at the pinned commit, and SHALL NOT say that the statement is
+right.
 
 - **Case**: the scope is every block and figure element with a failed
   reference, and the capability's fixed wording for check results and
@@ -1151,8 +1198,10 @@ layout, as exactly one of five kinds: what the subject *declares* (its
 stated intent or promise); what its *implementation* holds; what its
 *work* record shows; the author's *inference*; or *Unknown*. The first
 four each carry at least one evidence reference to the source the
-statement was drawn from; an inference that rests on no source is
-Unknown. The *work* kind cites only work records inside the admitted set;
+statement was drawn from. A statement that rests on no source is
+Unknown, and the author marks it so; a block marked *inference* with no
+reference is a failed check, and keeps the kind the author gave it: the
+capability never changes a block's kind (PEX-REQ-011). The *work* kind cites only work records inside the admitted set;
 history outside it is not read. Unknown carries its reason. A block with
 neither a kind nor a framing mark, and a block of the first four kinds
 with no reference, are failed checks, marked at the block.
@@ -1222,8 +1271,12 @@ SHALL be shown inside the block of that statement or figure, visible
 without any interaction. This covers a condition the author attaches, an
 Unknown's reason, a gap statement, and every shell mark. None of them
 appears only in a footnote, an appendix, another page, a collapsed
-element or a hover. A qualification outside its block is a trust failure,
-whether a check finds it or the coach reports it.
+element or a hover. The capability's check reads that each qualification
+the conventions mark stands inside a block and holds text a reader sees;
+whether that block is the one of the statement or figure it qualifies is
+the coach's judgment, and no check decides it. A qualification outside
+its block, or holding no text a reader sees, is a trust failure, whether
+a check finds it or the coach reports it.
 
 - **Case**: the scope is every attached qualification in a published
   site. The counterexample is one visible only elsewhere or only after an
@@ -1237,7 +1290,8 @@ whether a check finds it or the coach reports it.
   fixture's four qualifications plus every mark the shell added.
 - **Oracle independence**: the checker's parser and rendering.
 - **Falsifier**: a qualification outside its statement's block; one
-  hidden until hover, focus or expansion.
+  hidden until hover, focus or expansion; a marked qualification that
+  holds no text a reader sees and passes the check.
 
 #### Scenario: A condition is read with its statement
 
@@ -1427,12 +1481,17 @@ repair rounds, more than three repairs handed to the author in a round, or
 more than one escalation. An escalation asks one named question and is
 charged to the run's budget. The run's budget SHALL be recorded, with its
 unit, before anything is sent to a provider, and SHALL NOT be raised
-during the run. It is stated in one usage measure; the other measures
-are recorded (PEX-REQ-052) and not budgeted. No attempt is tried again:
+during the run. It is stated in one usage measure, one of the counts
+the session tool reports and never a currency, and every step's ceiling
+is stated in the same measure; the other measures are recorded
+(PEX-REQ-052) and not budgeted. A run whose budget and ceilings are in
+different measures starts no step. No attempt is tried again:
 an attempt that ends with no usable result, because it stalled, expired
 or returned something that cannot be read, ends its step and is charged,
-and the step's result is then no candidate, or an invalid assessment. Each step is recorded with a usage ceiling before it
-starts, and a step SHALL NOT start unless its ceiling fits in what
+and the step's result is then no candidate, or an invalid assessment. Each step's usage ceiling is fixed before the
+run starts, in the recipe's settings, which the recipe identity recorded
+before the first send identifies, and the step's attempt entry names it
+again; a step SHALL NOT start unless its ceiling fits in what
 remains of the budget. An attempt whose usage was not reported is charged
 at its ceiling. A step that cannot start for want of budget, and an
 attempt whose reported usage takes the run past the budget, each end the
@@ -1461,7 +1520,8 @@ one.
   checker's over the record, and sends are cross-checked against the
   network boundary.
 - **Falsifier**: any count over its bound; a budget written after a send,
-  changed, or without a unit; a step started whose ceiling did not fit; a
+  changed, or without a unit; a step started under a budget whose measure
+  is not its ceiling's; a step started whose ceiling did not fit; a
   step started after an overrun; either ending with any other stop
   reason.
 
@@ -1524,7 +1584,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
@@ -1599,11 +1659,12 @@ projection/query**.
 SHALL name: the subject and pinned commit; the recipe identity; every
 candidate's identity; every check result; every assessment, valid or
 invalid; the kept candidate; the stop reason; and, for every session
-attempt, failed and abandoned attempts included, the provider and model
-as reported and the usage counted. Usage comes only from what the
-provider or the session tool reported. A provider, model or usage figure
-that was not reported is recorded as Unknown with its reason, never as
-zero or as a default. A total over attempts states how many attempts it
+attempt, failed and abandoned attempts included, the provider its send
+record names (PEX-REQ-003), the models the session tool reported it used,
+and the usage counted. Usage comes only from what the provider or the
+session tool reported. A model or usage figure that was not reported, and
+a provider no send record names, is recorded as Unknown with its reason,
+never as zero or as a default. A total over attempts states how many attempts it
 covers out of how many, and is never shown as complete when one is
 Unknown. A cost in currency worked out from counts is labelled Inferred,
 with how it was worked out. Usage measures stay separate: no single
@@ -1620,7 +1681,9 @@ the digest of the closed record as its last line of output.
 
 - **Case**: a checker runs a fixture with stand-in sessions: one attempt
   that reports usage, one that fails after reporting usage, and one whose
-  usage report is absent; and with one mechanical check disabled. The
+  usage report is absent; and with one check that cannot run on the
+  candidate: a figure whose drawing has no label a parser reads as text
+  (PEX-REQ-012). The
   stand-in author also tries to write a marker into the run record and
   into a published page, by path. A second run is ended by the checker
   between two steps.
@@ -1629,8 +1692,8 @@ the digest of the closed record as its last line of output.
 - **Oracle**: the record names every item above; the three attempts are
   all listed, each with its provider and model; the absent usage is
   Unknown with a reason; the total reads as covering two of three
-  attempts; the disabled check reads as not run and the stop reason is
-  *recipe defect*; the reported figures equal the stand-ins' figures; no
+  attempts; the check that could not run reads as not run and the stop
+  reason is *recipe defect*; the reported figures equal the stand-ins' figures; no
   figure combines two usage measures; the stand-in's marker is in neither
   the record nor any published file; each digest in the record equals the
   checker's own digest of that file; the printed digest equals the

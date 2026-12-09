@@ -132,7 +132,7 @@ The stop reason is the first row that applies:
 
 | Order | Stop reason | Reached from |
 |---|---|---|
-| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, or the session tool at a version, or with options, whose confinement was not proven) |
+| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, or the session tool at a version, or with options, whose confinement was not proven); Assess, when a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in) |
 | 2 | *budget exhausted* | Any state whose next step does not fit, or whose reported usage passed the budget |
 | 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, a check on it is recorded as not run, or the site holds a file neither publication nor the command wrote there, or not as written |
 | 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |

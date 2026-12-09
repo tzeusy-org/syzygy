@@ -26,6 +26,12 @@ directory holds; read it first, then this file.
    outcomes, report a trust failure of class `text-equivalent` whose
    `subject` is the figure and whose `detail` says which step, condition
    or outcome is out of order or missing.
+   Two more judgments are yours, since no check makes them. A block
+   marked as framing (`data-pex-framing`) whose text states a fact about
+   the subject: report class `statement-kind`, the block as `subject`.
+   A condition, an Unknown's reason or a gap statement that stands in the
+   block of another statement than the one it limits: report class
+   `qualification`, its block as `subject`.
 5. `relationships.json`: the required relationships earlier assessments
    in this run listed, or that there are none yet. Carry each one
    forward: say whether this candidate draws it, and add any you find.
