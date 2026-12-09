@@ -385,6 +385,8 @@ describe("an attempt's walks are anchored where the run made its working directo
     expect(run.status).toBe(0);
     const record = readJson(join(run.out, 'run-record.json'));
     expect((record['attempts'] as Record<string, unknown>[]).map((entry) => entry['end'])).toEqual(['unreadable-result']);
+    // Refused at the measurement, not first at intake.
+    expect((record['stop'] as Record<string, unknown>)['detail']).toBe('no candidate was published: the author attempt ended unreadable-result (its out/ cannot be measured (ELSEWHERE)), so its result is no candidate');
     expect(existsSync(join(run.out, 'candidates'))).toBe(false);
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
   });
