@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
 > Tasks for `polaris-explanation` 0.2.10, adopted by agent adoption A-475
-> (2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> (2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -271,6 +271,13 @@ destination but the declared provider (CC-SEC-2).
   the cited lines does not cap (Bout). V4-Bsib does not hold: a
   condition told only in the next block was not capped in either run
   (`docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json`).
+  syzygy-x0j4.38 (0.2.9) ran version 4's own bytes on the uncorrected
+  A1, which was capped at 2 in both runs at the step 1 branches the
+  cases had shared, and tried a version 5 that told the coach to list
+  every branch of a statement's cited lines: it capped every planted
+  condition, one in the next block included, and the adequate case too,
+  in both runs, so it was not adopted and the profile stays version 4
+  (`docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per

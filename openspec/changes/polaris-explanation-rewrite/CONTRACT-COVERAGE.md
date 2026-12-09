@@ -13,7 +13,8 @@
 > amended thirteen requirements and four reader notes; one row here
 > changed: RFC5-17's redacted span is N/A, as the capability redacts no span.
 > 0.2.8 (A-472) changed the design profile's version and U-4, and no row
-> here. 0.2.10 (A-475) gave an author attempt the author's view, and split
+> here. 0.2.9 (A-474) changed U-4 alone, and no row here. 0.2.10
+> (A-475) gave an author attempt the author's view, and split
 > one row here: RFC6-27's derived-content limb stays covered for every
 > session but an author given the view, and is N/A for that author.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable

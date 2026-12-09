@@ -1,0 +1,82 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html", "index.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order, not a capture (none was handed over). The first block of pages/index.html quotes the package's own one-line purpose with a resolving reference (src/requests/__init__.py#L10). The quickstart promise follows, then the audience (readers of r.text), then four parts and a 'Start the journey' link. Leans to 3 and not 4: the audience is a marked inference rather than a declaration. The 'four parts' are parts of the decoding path, not of the library, and the h1 is narrower than the purpose quote."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Read pages/journey.html and pages/notes.html in full and tried tasks 1, 2, 3, 4 and 5. Each step says what happens and hands on to the next: bytes, then header charset, then guess only when encoding is None, then decode with errors replaced. Branches are told where met: the LookupError retry, the empty body, the utf-8 fallback, and streaming and json() on the notes page. Two Unknowns are given with reasons. Not 4: the streaming branch, where encoding None yields undecoded bytes, is left to the notes page. Step 2's rule leaves out the types that return None (see information structure). Step 1 is the input block, but the heading calls it a step."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2. Headings read as an outline of the argument and each page opens with its point. I listed the branches of each journey statement's cited lines. Two are missing from their own blocks. (1) Step 1, first block (pages/journey.html#pex-cite-1), cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block says only 'unless streaming has already consumed the body' and never says an error is raised. The raise is told only in the next block (#pex-cite-3). (2) Step 2, second block (#pex-cite-6), cites utils.py L586-591. A Content-Type that has no charset and is neither a text type nor application/json falls through and returns None. The block says only 'a text type gives ISO-8859-1 and application/json gives utf-8', which reads as complete. The other statements in the opening and journey had their branches present in their own blocks: pex-cite-8, -9, -10, -11, -12 and the opening bullets. No capture was handed over, so density is judged from text and blocks."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "No stop trips the cap: the opening ends in a link to journey.html#step-1, steps 1, 2 and 3 end in 'Next:' links, and step 4 (the last) links on to notes.html#branches, which links back. Every page carries the same 'Site pages' nav and a contents link. All links pass in checks.json. Each statement carries an evidence link at its claim. The evidence page shows the pinned commit, the cited lines' text and a link back to the citing block. Not 4: back-links are labelled only 'index.html', 'journey.html' and so on. Each quotation carries two identical evidence links with the same label. The nav does not mark the current page. Evidence entries show the cited text but no line numbers inside it. Followed one reference from each of the opening, journey and notes pages to evidence.html and back."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no usable sandbox). I read figure-decode (pages/journey.html#figure-decode) from markup, caption and text equivalent. It draws the encoding choice, with a yes/no branch and five marked edges that all carry references, and its text equivalent agrees with the page's text. Neither 0 case applies, since a required relationship is drawn and nothing contradicts it. A score above 0 needs a capture, so this is unobserved."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at desktop or narrow width and no measured contrast were handed over. Seen: keyboard checks all passed (route stops are links with existing targets). Pages have lang, an h1 then h2 outline, a labelled nav, and the svg has role=img and aria-label. The decision box in the figure also has a text label, so meaning does not rest on colour alone. Narrow reflow and contrast were not observed, so no score."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses between the response's own encoding and a guess from the bytes, then decodes with errors replaced", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "streaming with iter_content(decode_unicode=True) hands back undecoded bytes when encoding is None, but decodes incrementally when it is set", "disposition": "missing" },
+    { "relationship": "the decode fallback: an unknown encoding name is retried with Python's default encoding, and no detection library means utf-8", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-1",
+      "detail": "The statement cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block carries only the limit 'unless streaming has already consumed the body'. The error outcome is told in the next block (#pex-cite-3), so it stands in the block of another statement."
+    },
+    {
+      "class": "text-equivalent",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "The equivalent says the bytes are decoded with the chosen encoding. It omits two outcomes of the figure's decode box (models.py L1078-1087): utf-8 is used when the encoding or guess is None, and an unknown encoding name is retried with Python's default. The gap statement names only the empty body and streaming."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-1",
+      "criterion": "Profile 3, cap: a condition the cited lines hold must sit in the statement's own block. Conventions, Qualifications: a qualification is written inside the block it limits.",
+      "evidence": "The first block of step 1 cites models.py L1038-1046 and says 'unless streaming has already consumed the body, Response.content reads the whole body'. L1040-1041 raise RuntimeError in that case, and only the third block says so.",
+      "consequence": "A reader of the first block alone takes away that content is read once, and does not learn that a second read after streaming raises an error.",
+      "change": "The first block states, inside itself, that when streaming has already consumed the body, reading content raises RuntimeError instead.",
+      "check": "The block citing L1038-1046 holds the words RuntimeError (or 'raises an error') within its own element, in a data-pex-condition."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile 3, cap: every branch of the cited lines is in the statement's block. Profile 2 anchor 4: limits stated where a reader meets them.",
+      "evidence": "The second step-2 block cites utils.py L586-591 and says 'With no charset, a text type gives ISO-8859-1 and application/json gives utf-8'. Any other type falls out of the function and returns None, and the block does not say so.",
+      "consequence": "A reader thinks every charset-less response gets a header encoding. They then miss why other types reach the guess in step 3.",
+      "change": "The block says that for any other Content-Type without a charset, the function returns None, so step 3's guess applies.",
+      "check": "The block citing L586-591 names the none-of-these case and its None outcome in a data-pex-condition."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile 5, 4 anchor: each required relationship has a figure, and the text equivalent tells the same story, with conditions and outcomes. Coach rules: the equivalent states order, conditions and outcomes.",
+      "evidence": "The figure and its equivalent end at 'decode, errors replaced'. Streaming, where encoding None yields raw bytes, appears only as prose on notes.html. The utf-8 fallback and the LookupError retry (models.py L1078-1087) are in neither the drawing, the equivalent nor the gap statement.",
+      "consequence": "A reader following the figure cannot see what happens when no encoding or guess exists, or when the name is unknown. They cannot see how streaming differs from r.text without leaving the journey.",
+      "change": "The figure, or a second one on notes.html, shows the decode fallbacks and the streaming branch. The equivalent and gap statement name each outcome.",
+      "check": "A figure's text equivalent mentions utf-8 as the fallback, the retry with Python's default encoding, and streaming yielding bytes when encoding is None. Each edge carries a reference."
+    }
+  ],
+  "question": null
+}

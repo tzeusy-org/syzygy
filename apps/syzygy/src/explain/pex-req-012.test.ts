@@ -241,8 +241,9 @@ describe('PEX-REQ-012: every drawing is checked, inside a marked figure or not (
     const candidate = (run.record['candidates'] as Record<string, unknown>[])[0]!;
     expect((candidate['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'text-equivalent').map((failure) => failure['subject']))
       .toEqual(['pages/drawings.html#pex-check-1', 'pages/drawings.html#pex-check-2', 'pages/drawings.html#pex-figure-1']);
+    // An unmarked drawing's route stop is the anchor before the drawing, not its failed mark after it (syzygy-x0j4.38).
     expect((candidate['route'] as Record<string, unknown>[]).filter((stop) => stop['kind'] === 'figure' || stop['kind'] === 'text-equivalent').map((stop) => stop['href'])).toEqual([
-      'pages/drawings.html#pex-check-1', 'pages/drawings.html#pex-check-2', 'pages/drawings.html#pex-text-1',
+      'pages/drawings.html#pex-drawing-1', 'pages/drawings.html#pex-drawing-2', 'pages/drawings.html#pex-text-1',
     ]);
   });
 });

@@ -108,12 +108,18 @@ viewport, scrolled to the view's fragment, with script off: a JSON
 object of `format` (`polaris-explanation/layout-capture/1`), `view` (the
 site path and fragment, as `captures.json` names it), `viewport` (its
 name, width and height in CSS pixels), `scroll` (how far the page was
-scrolled), and `elements`, each visible element and run of text in
-document order. Each entry has:
+scrolled), `elements`, each visible element and run of text in
+document order, and, only when the view held more visible entries than
+a capture keeps, `leftOut`, which says how many it left out. Each entry
+has:
 
 - `element` (an HTML element's name, or an SVG element's, such as `svg`,
   `rect` or `text`) with its `id` when it has one, or `text` (the text the
   reader sees there);
+- `markedFigure`, `true`, on an HTML element that carries `data-pex-figure`,
+  which the capability reads as a figure: an `svg` entry nested within it
+  is that figure's drawing, and only such a drawing in view shows a
+  figure;
 - `depth`, how far it is nested below the page's body;
 - `box`, `[x, y, width, height]` in CSS pixels within the viewport;
 - `fontSize` and `color`, as computed, and `background` when it is not
