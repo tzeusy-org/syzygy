@@ -1,4 +1,4 @@
-# Polaris explanation — design profile, version 2
+# Polaris explanation — design profile, version 3
 
 **Working guidance, never authority.** This page tells an author session
 what a good explanation looks like and tells a coach what each score
@@ -10,14 +10,22 @@ names this page by version in its reader notes, and a run's recipe carries
 that version in its identity (PEX-REQ-052). A change to an anchor is a new
 version.
 
-`[Inferred]` Version 1 was written on 2026-12-08 from the owner's design
+`[Observed]` Version 1 was written on 2026-12-08 from the owner's design
 bar and tried the same day on the M2-B calibration set (syzygy-x0j4.5.2,
 `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`). Its
 anchors did not separate three planted defects from the adequate case:
 a missing figure, a figure contradicting its own text, and a journey
-step with no way on (the specification's U-4). Version 2, below, changes
-the anchors that failed; "What changed from version 1" at the end says
-how. It is tried on the same cases, unchanged, in that bead's part 3.
+step with no way on (the specification's U-4). Version 2 changed those
+anchors and was tried on five of the same cases
+(`docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`).
+The result was mixed: it separated the missing figure and the
+contradicting figure, but not a qualification lost from a journey step,
+and its navigation cap also fired on the adequate case, at an evidence
+entry the shell writes and no author can change. Version 3, below,
+answers those two and tightens visual explanation; "What changed from
+version 2" at the end says how. It is tried on the same cases, unchanged,
+in syzygy-x0j4.26; a trial on those cases is calibration, never
+confirmation.
 
 ## Where it comes from
 
@@ -107,6 +115,18 @@ skip what they do not need?
 | 2 | Pages have a visible hierarchy, but it does not match importance: a caveat outranks the claim, lists and tables are used where the content is not a list or a table, or density swings between cramped and diluted |
 | 4 | Each page opens with its point; headings read as an outline of the argument; a qualification sits with its statement; tables hold tabular facts and prose holds reasoning. Density fits a reader who is studying, neither thinned out nor crammed |
 
+**Cap.** When a statement on the primary reading route, in the opening
+or a journey step and outside a figure, reads in its own block as
+holding more widely than its cited lines say, because a condition that
+limits it is missing from that block or stands outside it (in another
+step, in a link's words, in a heading or on another page), the score is
+at most 2, whatever else holds: a reader who reads that block alone
+takes away a rule that is not true. Name the statement and the condition
+in the `why`. Two neighbours are not this cap: a figure's text
+equivalent that leaves out a condition is scored under visual
+explanation, and an Unknown stated on another page under explanation
+and useful depth.
+
 **Evidence a coach needs:** the heading outline of every inspected page;
 two inspected pages read in full, text and markup. A layout capture, where
 one was handed over, adds what sits beside what; without one, density is
@@ -123,10 +143,16 @@ without hunting?
 | 2 | Next and previous steps work and references resolve, but following one costs effort: the reference is far from the claim, the cited lines are not visible at the target, or returning loses the reader's place |
 | 4 | Every page shows where it sits and what follows. A reference sits at its claim, opens on the cited lines at the pinned commit, and the way back is one step. Internal, evidence and external links are told apart at a glance, the same way on every page |
 
-**Cap.** When a stop on the primary reading route, other than its last,
-offers no link on to the next stop, the score is at most 2, whatever else
+**Cap.** The stops this cap sees are the opening and then each step of
+the journey, in reading order; a step is a section of the journey with
+its own heading. When one of them, other than the journey's last step,
+offers no link on to the next, the score is at most 2, whatever else
 holds: a reader there has to go back to the navigation to go on. Name the
-stop in the `why`.
+stop in the `why`. The figures, text equivalents and evidence entries
+that the contents' route also lists are not stops for this cap. A figure
+and its text equivalent are read where they stand on their page. An
+evidence entry is a side trip, written by the shell rather than the
+author, and the 2 and 4 anchors judge its way back.
 
 **Evidence a coach needs:** one reference followed from each inspected
 page and back; the site's navigation on two pages; the link check's
@@ -140,23 +166,27 @@ the drawing explain?
 | Score | Anchor |
 |---|---|
 | 0 | No required relationship is drawn; or a figure says something its own page's text or its cited lines contradict (an edge, a label or an item of its text equivalent); or the figures decorate: boxes with no meaning on their edges |
-| 2 | The main relationship is drawn and its edges carry references, but another required relationship is left to prose, or the figures are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
+| 2 | At least one required relationship is drawn and its edges carry references, but another required relationship is left to prose, or the figures are hard to read: too many elements, unlabelled edges, a shape or colour that means different things in different figures, or a caption that does not say what to notice |
 | 4 | Each required relationship has one figure that shows it at a glance. Every edge and label means one thing everywhere, the caption says what to take away, the text equivalent tells the same story, and nothing is drawn that the admitted source does not support |
 
-**Evidence a coach needs:** a capture of at least one figure at a
-readable size; every figure's markup, caption and text equivalent; the
-required-relationship list. The score rests on the figures captured, and
-the assessment names them; the others are read for coverage and for
-their text only. A figure is in the inspected scope by its markup and
-text equivalent, with or without a capture.
+**Evidence a coach needs:** a capture of at least one figure's own view
+at a readable size; every figure's markup, caption and text equivalent;
+the required-relationship list. A capture shows a figure when its view
+names the figure's fragment or its elements hold the figure's drawing; a
+capture of the opening, or of a page with the figure out of view, does
+not, even when the scope names it. The score rests on the figures
+captured, and the assessment names them; the others are read for
+coverage and for their text only. A figure is in the inspected scope by
+its markup and text equivalent, with or without a capture.
 
-With no capture at all, two cases of the 0 anchor can still be seen, and
-only those: no required relationship is drawn, or a figure's markup or
-text equivalent says something its own page's text or its cited lines
-contradict. Then the score is 0, and the `why` names the relationship
-that is not drawn or quotes both sides of the contradiction. Any other
-score needs a capture; without one the dimension is *unobserved*, never
-scored above 0 from the markup alone.
+With no capture of a figure, two cases of the 0 anchor can still be
+seen, and only those: no required relationship is drawn, or a figure's
+markup or text equivalent says something its own page's text or its
+cited lines contradict. Then the score is 0, and the `why` names the
+relationship that is not drawn or quotes both sides of the
+contradiction. Any other score needs a capture of a figure; without one
+the dimension is *unobserved*, never scored above 0 from the markup
+alone.
 
 ### 6. Accessible use
 
@@ -184,7 +214,52 @@ measured values or a capture; otherwise say what was not observed.
   freely inside the anchors, and consistency within one site is what
   dimensions 4 and 5 ask for.
 
-## What changed from version 1
+## What changed from version 2
+
+Each change answers an item of version 2's trial that did not hold, or a
+defect the review of that trial found in version 2's own words
+(`docs/evidence/syzygy-x0j4-5-2/calibration-v2/reading.json`; the review
+of #1222).
+
+- **Information structure, a cap.** Version 2 put "a qualification sits
+  with its statement" only at 4 and said nothing of what one lost
+  qualification costs. The coach named step 3's lost condition in D3, in
+  its `why` and as a trust failure, and still gave 3, as for the adequate
+  case. Version 3 caps the score at 2 when a statement on the primary
+  route reads, in its own block, as wider than its cited lines say. It
+  leaves a figure's text equivalent to visual explanation and an Unknown
+  placed elsewhere to explanation: coaches in the version 2 trial named
+  each as a split qualification where none was planted (the figure's text
+  equivalent in A1, an Unknown on the notes page in D5).
+- **Navigation, which stops the cap sees.** Version 2 capped any "stop on
+  the primary reading route" with no link on, and the contents' route
+  lists the shell's evidence entries, which link only back to their
+  citing statement and to the contents. So the cap fired on the adequate
+  case, at an evidence entry, and would fire on any candidate with two or
+  more references, at a stop its author cannot change. Version 3 names
+  the stops: the opening and the journey's steps. An evidence entry is a
+  side trip whose way back the anchors already judge. The shell is not
+  changed: linking each evidence entry on to the next would give a
+  reader a chain of lookups, not a route.
+- **Visual explanation, the 2 anchor.** Version 2's "the main
+  relationship is drawn" named a relationship nothing ranks: the
+  required-relationship list has no order, so a site that drew only
+  another required relationship met neither 0 nor 2. Version 3 reads "at
+  least one required relationship is drawn".
+- **Visual explanation, which capture.** Version 2 asked for "a capture
+  of at least one figure", and the assessment intake accepts any handed
+  capture the scope names, one of the opening included. Version 3 says
+  that only a capture showing the figure's own view supports a score
+  above 0. The intake does not yet check that a named capture shows a
+  figure.
+- **The opening note.** It said version 2's trial was still to come; it
+  now says what that trial found.
+
+Nothing else changed: the other anchors, the evidence for orientation,
+explanation, navigation and accessible use, and how a coach uses this
+page are as in version 2.
+
+## What changed from version 1 to version 2
 
 Each change answers a planted defect that version 1's anchors scored the
 same as the adequate case, in both runs, while the coach named it
@@ -212,6 +287,7 @@ same as the adequate case, in both runs, while the coach named it
   them. Version 2 asks for text and markup, read in reading order, and
   reads a capture where one is handed over.
 
-Nothing else changed: the other anchors, the evidence for explanation,
-navigation and accessible use, and how a coach uses this page are as in
-version 1.
+Nothing else changed in version 2: the other anchors, the evidence for
+explanation, navigation and accessible use, and how a coach uses this page
+were as in version 1. Version 3 replaces the 2 anchor's "main
+relationship" above.
