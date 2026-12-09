@@ -1,4 +1,4 @@
-# Polaris explanation — design profile, version 5
+# Polaris explanation — design profile, version 4
 
 **Working guidance, never authority.** This page tells an author session
 what a good explanation looks like and tells a coach what each score
@@ -12,7 +12,7 @@ version.
 
 `[Observed]` Version 1 was written on 2026-12-08 from the owner's design
 bar. Each version since answers what the trial of the version before it
-found, and "What changed from version 4" at the end says how this one
+found, and "What changed from version 3" at the end says how this one
 does. What each version's trial found, on which cases and with how many
 runs, is in the specification's open question U-4 and the records it
 names, never here: this page holds the anchors. A trial on calibration
@@ -113,19 +113,8 @@ lines hold, and that limits it, is missing from that block, the score is
 at most 2, whatever else holds: a reader who reads that block alone
 takes away a rule that is not true. A condition stated anywhere but the
 statement's own block is missing from it: in another block of the same
-step, even the very next one and even one that cites its own lines, in
-another step, in a link's words, in a heading or on another page.
-
-A coach applies the cap statement by statement. It reads the
-statement's cited lines and lists every branch they hold: each path
-other than the one the statement tells, such as a guard that raises an
-error, returns early, or stores or returns another value. An error
-branch is a condition like any other: a statement that says what
-happens, where its lines say that in one case an error is raised
-instead, reads wider than its lines. It then looks for each branch in
-the statement's own block. The `why` names each statement capped, its
-cited lines and the branch missing from it, or says that the branches
-were listed and none was missing.
+step, even the next one, in another step, in a link's words, in a heading or on another
+page. Name the statement and the condition in the `why`.
 
 The cap reads the statement's cited lines and nothing wider. A branch
 those lines do not hold is not this cap, even where the source has it
@@ -224,29 +213,7 @@ measured values or a capture; otherwise say what was not observed.
   freely inside the anchors, and consistency within one site is what
   dimensions 4 and 5 ask for.
 
-## What changed from version 4
-
-Each change answers the trial of version 4 or the review of that trial
-(the open question U-4 names the records).
-
-- **Information structure, how the cap is applied.** Version 4's trial
-  put a step's condition, an error the cited lines raise, only in
-  another block of the same step, and the coach did not cap it in either
-  run. Neither run named that branch at all: each found the statement's
-  other condition in its block and stopped there. So the miss may have
-  come before the question of which block counts. Version 5 keeps the rule (a
-  condition anywhere but the statement's own block is missing from it,
-  which is the block PEX-REQ-034 and the coach's `qualification` trust
-  failure read) and says how to apply it: list every branch the cited
-  lines hold, an error branch included, and look for each in the
-  statement's block. The `why` names what was listed. The rule's words
-  now say that a block citing its own lines does not carry the condition
-  for its neighbour.
-
-Nothing else changed: the other anchors, the evidence each dimension
-needs and how a coach uses this page are as in version 4.
-
-## What changed from version 3 to version 4
+## What changed from version 3
 
 Each change answers the trial of version 3 or the review of that trial
 (the open question U-4 names the records).
@@ -266,8 +233,8 @@ Each change answers the trial of version 3 or the review of that trial
   went stale when the trial ran. Version 4's sends a reader to U-4 for
   every trial's result.
 
-Nothing else changed in version 4: the other anchors, the evidence each
-dimension needs and how a coach uses this page were as in version 3. The coach
+Nothing else changed: the other anchors, the evidence each dimension
+needs and how a coach uses this page are as in version 3. The coach
 instructions that go with version 4 say of a capture what this page's
 visual explanation evidence says: a capture of the opening, or of a page
 with the figure out of view, does not show the figure. Version 3's note

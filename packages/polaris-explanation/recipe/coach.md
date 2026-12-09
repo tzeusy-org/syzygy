@@ -89,17 +89,10 @@ cites; never assess the subject itself.
   lists are not. `information structure` is at most 2 when a statement in
   the opening or a journey step, outside a figure, reads in its own block
   as wider than its cited lines, because a condition those lines hold
-  that limits it is missing from that block. Apply it statement by
-  statement: open the statement's cited lines under `source/`, list every
-  branch they hold (each path other than the one the statement tells,
-  such as a guard that raises an error, returns early, or stores or
-  returns another value), and look for each one in the statement's own
-  block. A branch told in any other block, even the very next one of the
-  same step and even one that cites its own lines, is missing from it. A
-  branch the statement's cited lines do not hold is not this cap. Name the
-  stop in the `why`; for information structure, name each statement you
-  capped, its cited lines and the branch missing from it, or say that you
-  listed the branches and found none missing.
+  that limits it is missing from that block; a condition in any other
+  block, even the next one of the same step, is missing from it. A branch
+  the statement's cited lines do not hold is not this cap. Name the stop
+  or the statement in the `why`.
 - `null` with `not-applicable` is only for a dimension this candidate
   cannot have. It is refused for `visual explanation` when the run lists
   any required relationship, and for any dimension an earlier valid

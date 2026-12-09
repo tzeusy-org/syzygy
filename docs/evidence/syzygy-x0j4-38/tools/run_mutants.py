@@ -3,8 +3,10 @@
 
 - the route stop of a drawing outside a marked figure is an anchor before the drawing (`#pex-drawing-<n>`), not the failed
   check's mark after it (`#pex-check-<k>`), so a view of the stop has the drawing in it;
-- coach.md's account of a layout capture names every member a capture or its entries carry (`markedFigure`, `leftOut`);
-- the recipe pins design profile version 5 by version and digest.
+- coach.md's account of a layout capture names every member a capture or its entries carry (`markedFigure`, `leftOut`).
+
+The recipe's profile pin is version 4's, unchanged by this package: version 5 was trialed and not adopted (reading.json),
+so its pin's mutants are not run here; version 4's pin has its own (docs/evidence/syzygy-x0j4-34/mutants-profile-pin.json).
 
 Each mutant replaces fragments (each `old` must occur exactly once in its file) and runs the test file that pins the
 predicate, records the outcome and restores every file byte for byte. A mutant whose run reports zero tests counts as
@@ -37,12 +39,8 @@ ROOT = Path(__file__).resolve().parents[4]
 
 PUBLICATION = "packages/polaris-explanation/src/publication.ts"
 COACH_MD = "packages/polaris-explanation/recipe/coach.md"
-PROFILE = "docs/polaris-explanation/DESIGN-PROFILE.md"
-PIN = "packages/polaris-explanation/recipe/profile.json"
 PUB_TEST = ("unit", "packages/polaris-explanation/src/publication.test.ts")
 CAPTURE_TEST = ("unit", "apps/syzygy/src/explain/layout-capture.test.ts")
-PACKET_TEST = ("integration", "apps/syzygy/src/explain/coach-packet.test.ts")
-PROFILE_HEAD = "# Polaris explanation — design profile, version 5"
 
 MUTANTS = [
     ("D1-stop-at-mark", "a stray drawing's route stop is its failed check's mark after the drawing (the target before this change)",
@@ -58,13 +56,6 @@ MUTANTS = [
      [(COACH_MD, "- `markedFigure`, `true`, on an HTML element", "- a figure flag, `true`, on an HTML element")], CAPTURE_TEST),
     ("C2-leftOut-unnamed", "coach.md's capture account does not name leftOut",
      [(COACH_MD, "a capture keeps, `leftOut`, which says", "a capture keeps, a count, which says")], CAPTURE_TEST),
-    ("P1-profile-version-4", "the profile file says version 4 and the pin carries its digest: only the version check catches it",
-     [(PROFILE, PROFILE_HEAD, "# Polaris explanation — design profile, version 4"),
-      (PIN, None, "{sha256-of-mutated:" + PROFILE + "}")], PACKET_TEST),
-    ("P2-pin-version-4", "the pin names version 4 of the version 5 file",
-     [(PIN, '"version": 5,', '"version": 4,')], PACKET_TEST),
-    ("P3-pin-digest-stale", "the pin carries a digest the profile does not have",
-     [(PROFILE, "## What changed from version 4\n", "## What changed from version four\n")], PACKET_TEST),
 ]
 
 
@@ -163,7 +154,7 @@ def main() -> int:
 
     record = {
         "format": "syzygy-x0j4.38/mutants/1",
-        "title": "syzygy-x0j4.38 rule-6 mutants: the stray drawing's route stop, the coach's capture account, the profile version 5 pin",
+        "title": "syzygy-x0j4.38 rule-6 mutants: the stray drawing's route stop and the coach's capture account",
         "bead": "syzygy-x0j4.38", "commit": commit, "subject": subjects, "subjectSha256": digests,
         "tool": "docs/evidence/syzygy-x0j4-38/tools/run_mutants.py",
         "unmutatedRunsGreen": green, "unmutatedRunsIdentical": identical,
