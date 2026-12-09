@@ -26,7 +26,7 @@ const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content"
 // Each process the stub starts names its pid file (under the test's scratch, in the state directory its namespace leaves writable)
 // on its command line, so a stray is findable from outside the namespace by its command line.
 const STUB = `
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
@@ -80,9 +80,11 @@ process.stdin.on('end', () => {
         refused[target] = cause.code;
       }
     }
-    refused.userNamespace = spawnSync('unshare', ['--user', 'true']).status;
-    writeFileSync('out/refused.json', JSON.stringify(refused));
-    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    spawn('unshare', ['--user', 'true'], { stdio: 'ignore' }).on('exit', (code) => {
+      refused.userNamespace = code;
+      writeFileSync('out/refused.json', JSON.stringify(refused));
+      process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    });
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
@@ -702,9 +704,9 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     ['starts nothing and reports success', () => fakeBwrap('idle-bwrap', 'process.exit(0);'),
       (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: its check could not write work/inside, which it leaves writable: no session was started`],
     ['runs the program unconfined', () => fakeBwrap('open-bwrap', [
-      "const { spawnSync } = require('node:child_process');",
+      "const { spawn } = require('node:child_process');",
       "const program = args.slice(args.indexOf('--') + 1);",
-      "process.exit(spawnSync(program[0], program.slice(1), { stdio: 'inherit', cwd: args[args.indexOf('--chdir') + 1] }).status ?? 1);",
+      "spawn(program[0], program.slice(1), { stdio: 'inherit', cwd: args[args.indexOf('--chdir') + 1] }).on('exit', (code) => process.exit(code ?? 1));",
     ].join('\n')),
     (bwrap: string) => `the namespace a session runs in (${bwrap}) does not confine a write: its check wrote namespace-check.tmp/outside, beside the paths it`
       + ' leaves writable: no session was started'],

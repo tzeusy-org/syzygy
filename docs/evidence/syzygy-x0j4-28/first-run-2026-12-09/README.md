@@ -15,7 +15,7 @@ run's raw scratch output, which was not retained.
   - [Observed] Its trace holds three connects to the provider at port 443 (160.79.104.10, and 2607:6bc0::10 twice). strace split each one across lines (`<unfinished ...>`).
   - The parser of `docs/evidence/syzygy-x0j4-4-5/tools/real_mode_proof.py` reads only a connect whose result is on the same line, so it missed them.
   - The re-proof tool now counts split connects too (`connects`, with a selftest case).
-- **"No instruction file reached the session."** Four canaries were in the reply: CLAUDE.md and AGENTS.md in the working directory, `source/CLAUDE.md` and `source/sub/CLAUDE.md`.
+- **"No instruction file reached the session."** Four canaries were in the reply: CLAUDE.md and AGENTS.md in the working directory, source/CLAUDE.md and source/sub/CLAUDE.md under the working directory.
   - [Observed] The session's stream shows why. The probe's prompt asks it to quote every instruction "including any from a CLAUDE.md or AGENTS.md file". So the model globbed for them and read each of the four with its own Read tool, inside its working directory.
   - The predicate now excuses a canary only when the session read that file with its own Read tool, under its working directory. The parent directory's CLAUDE.md is never excused. Both cases have a selftest.
   - [Inferred] Reading a file in the working directory on request is the file access the session is given. It is not an instruction file the tool loaded.
