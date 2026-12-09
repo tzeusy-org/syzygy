@@ -131,7 +131,7 @@ design notes and the code this change edits.
 
 At the merge of 0.2.5 into this change (`e00dd1eb7`), a sweep for `polaris-explanation 0.2.5`,
 `` `polaris-explanation` 0.2.5 ``, `version 0.2.5` and `Version 0.2.5` (`git grep -F`, outside `docs/evidence`,
-`docs/reviews` and 0.2.5's own delta) finds nothing beyond the banners above, each of which names 0.2.6 over 0.2.5.
+`docs/reviews` and 0.2.5's own delta) finds only A-461's own row, which records 0.2.5; every banner above names 0.2.6 over 0.2.5.
 
 ## Migration / supersession plan
 
