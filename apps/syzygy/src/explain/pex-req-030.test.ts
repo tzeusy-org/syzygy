@@ -47,7 +47,7 @@ const checksOf = (run: PublishedRun): unknown[][] => (run.record['checks'] as Re
   .filter((check) => check['check'] === 'opening')
   .map((check) => [check['subject'], check['result'], check['detail']]);
 const failuresOf = (run: PublishedRun): unknown[][] => ((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
-  .filter((failure) => failure['class'] === 'opening-or-journey')
+  .filter((failure) => failure['class'] === 'opening-or-journey' && failure['foundBy'] === 'check:opening')
   .map((failure) => [failure['foundBy'], failure['subject'], failure['detail']]);
 const pageTree = (run: PublishedRun, path: string): CheckerElement => readHtml(readText(join(run.site, path)));
 const byId = (root: CheckerElement, id: string): CheckerElement | undefined => [...walk(root)].find((element) => element.attributes['id'] === id);
@@ -102,7 +102,7 @@ describe('PEX-REQ-030: the opening states the supported purpose, or says the sub
     expect(checksOf(run)).toEqual([['pages/index.html#pex-check-1', 'failed', detail]]);
     expect(failuresOf(run)).toEqual([['check:opening', 'pages/index.html#pex-check-1', detail]]);
     const purpose = byId(pageTree(run, 'pages/index.html'), 'purpose')!;
-    expect([...walk(purpose)].filter((element) => element.attributes['data-pex-shell'] === 'failed-check').map((mark) => mark.attributes['data-pex-check'])).toEqual(['opening', 'reference']);
+    expect([...walk(purpose)].filter((element) => element.attributes['data-pex-shell'] === 'failed-check').map((mark) => mark.attributes['data-pex-check'])).toEqual(['reference', 'opening']);
   });
 
   it('fails a site with no opening, marked in the contents page\'s route section (falsifier)', async () => {

@@ -37,7 +37,9 @@ export function writeAssessingRecipe(scratch: string, repairsPerRound = 3): stri
   return directory;
 }
 
-/** The fixture candidate: an opening, a journey and a page of notes, each statement referenced to the fixture subject. */
+/** The fixture candidate: an opening, a journey and a page of notes, each statement referenced to the fixture subject. The
+ * opening and the journey pass their checks (PEX-REQ-030, PEX-REQ-031; the journey's input, steps, outcome and fixed form since
+ * syzygy-x0j4.6.1), so a stop decided on this candidate turns on the assessment alone. It holds no figure. */
 export const CANDIDATE: Readonly<Record<string, string>> = {
   'index.html': page('The fixture', [
     '<main>',
@@ -52,8 +54,14 @@ export const CANDIDATE: Readonly<Record<string, string>> = {
     '<main>',
     '<section id="run" data-pex-journey="">',
     '<h1 data-pex-framing="">One run</h1>',
-    '<p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints one line.</p>',
+    '<p data-pex-kind="implementation" data-pex-input="" data-pex-ref="src/main.py#L1">The script is run as it stands.</p>',
+    '<ol data-pex-framing="">',
+    '<li data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It calls print.</li>',
+    '<li data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints one line.</li>',
+    '</ol>',
+    '<p data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="src/main.py#L1">One line is printed, and the script ends.</p>',
     '</section>',
+    '<p data-pex-framing="">The author identified no branch or limit of this journey.</p>',
     '</main>',
   ].join('\n')),
   'notes.html': page('Notes', [

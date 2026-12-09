@@ -62,7 +62,7 @@ export interface CoachInput {
   /** The escalation attempt's launcher, when it is not the coach's (a step `--live` names); the coach's otherwise. */
   readonly escalationLauncher?: SessionLauncher;
   readonly out: string;
-  readonly published: { readonly candidate: string; readonly pages: readonly string[] };
+  readonly published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[] };
   readonly recipe: readonly RecipeFile[] | undefined;
   /** The directory the recipe's `profile.json` names its file in, or undefined when the command was given none. */
   readonly profiles: string | undefined;
@@ -187,6 +187,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     attempt: COACH_ATTEMPT,
     origin: input.launcher.origin === 'stand-in' ? 'stand-in' : 'session',
     pages,
+    figures: input.published.figures,
     settings,
     captures: handed,
     returned,

@@ -68,11 +68,12 @@ const FIRST = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2, EDGE_3],
 const SECOND = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2], `<p data-pex-gap="flow">${GAP}</p>`) };
 const OUTSIDE = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2], '', `<p data-pex-framing="">Note: <span id="gap" data-pex-gap="flow">${GAP}</span></p>`) };
 
-/** The stand-in coach: both pages in scope, visual explanation scored, and the two relationships, the first drawn at `figure`. */
+/** The stand-in coach: both pages in scope, visual explanation unobserved (no capture was handed over, so no score; and with a
+ * relationship listed it is not not-applicable), and the two relationships, the first drawn at `figure`. */
 function coach(figure: string): string {
   const value = wellFormed();
   value['scope'] = { pages: ['pages/index.html', 'pages/flow.html'], captures: [] };
-  (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 2 };
+  (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: null, reason: 'unobserved', why: 'no capture was taken' };
   value['relationships'] = [{ relationship: DRAWN, disposition: 'drawn', figure }, { relationship: MISSING, disposition: 'missing' }];
   return asText(value);
 }

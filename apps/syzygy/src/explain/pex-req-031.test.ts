@@ -77,7 +77,7 @@ const checksOf = (run: PublishedRun): unknown[][] => (run.record['checks'] as Re
   .filter((check) => check['check'] === 'journey')
   .map((check) => [check['subject'], check['result'], check['detail']]);
 const failuresOf = (run: PublishedRun): unknown[][] => ((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
-  .filter((failure) => failure['class'] === 'opening-or-journey')
+  .filter((failure) => failure['class'] === 'opening-or-journey' && failure['foundBy'] === 'check:journey')
   .map((failure) => [failure['foundBy'], failure['subject'], failure['detail']]);
 const pageTree = (run: PublishedRun, path: string): CheckerElement => readHtml(readText(join(run.site, path)));
 const marked = (root: CheckerElement, name: string): CheckerElement[] => [...walk(root)].filter((element) => element.attributes[name] !== undefined);

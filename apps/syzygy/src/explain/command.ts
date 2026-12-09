@@ -500,14 +500,14 @@ async function prepare(
 }
 
 type Published =
-  | { readonly candidate: string; readonly pages: readonly string[]; readonly unassessed?: string }
+  | { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[]; readonly unassessed?: string }
   | { readonly unpublished: string };
 
 /** The published candidate's one assessment: a coach attempt on the run's launcher, when there is one and (for a stand-in) it
  * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked, or why
  * no coach attempt was started, or nothing. */
 async function assess(
-  published: { readonly candidate: string; readonly pages: readonly string[] },
+  published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[] },
   launcher: SessionLauncher | undefined,
   escalationLauncher: SessionLauncher | undefined,
   run: PreparedRun | undefined,
@@ -540,7 +540,7 @@ export const STAND_IN_COACH_DIRECTORY = 'coach';
  * (PEX-REQ-002) before anything of it is judged or recorded, and a withheld one is an invalid assessment. */
 async function assessStandIn(
   standIn: string,
-  published: { readonly candidate: string; readonly pages: readonly string[] },
+  published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[] },
   recipe: readonly RecipeFile[] | undefined,
   policy: DeclaredPolicy | undefined,
   write: (next: RunRecord) => Promise<void>,
@@ -588,6 +588,7 @@ async function assessStandIn(
     attempt: STAND_IN_COACH,
     origin: 'stand-in',
     pages: published.pages,
+    figures: published.figures,
     settings: readSettings(recipe?.find((entry) => entry.path === SETTINGS_FILE)?.bytes),
     // A coach result handed in with --stand-in, with no coach attempt, was handed no capture.
     captures: [],
@@ -657,7 +658,7 @@ async function publishAuthored(
     checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
   });
   const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
-  return { candidate: publication.candidate, pages };
+  return { candidate: publication.candidate, pages, figures: publication.figures };
 }
 
 /** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is

@@ -241,7 +241,7 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
   const PAGES = ['index.html', 'evidence.html', 'pages/index.html', 'pages/journey.html'];
   const bytes = (value: unknown): Uint8Array => new TextEncoder().encode(asText(value));
   const intake = (candidate: string, value: unknown) => ({
-    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, settings: SETTINGS, captures: ['pages/journey.html#flow'], returned: { bytes: bytes(value) },
+    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, figures: ['pages/journey.html#flow'], settings: SETTINGS, captures: ['pages/journey.html#flow'], returned: { bytes: bytes(value) },
   });
   const scored = (visual: unknown, relationships: unknown[]): Record<string, unknown> => ({
     format: 'polaris-explanation/assessment/1',

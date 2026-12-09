@@ -1,11 +1,12 @@
-# Markup conventions — recipe version 4 (publication part)
+# Markup conventions — recipe version 6 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly
 these. This file holds the conventions publication and its checks read
 today (syzygy-x0j4.4.3, tasks 1.6 to 1.9; syzygy-x0j4.4.4, tasks 1.10
-to 1.13); the convention for the journey's steps is added by the task
-that checks it (1.16).
+to 1.13), and since version 6 the reading route's opening and journey,
+a figure's edges and a gap statement about a figure (syzygy-x0j4.6.1,
+tasks 3.1 and 3.2).
 
 ## Files
 
@@ -65,6 +66,32 @@ A figure is one block:
 - Every drawing stands in a figure marked `data-pex-figure`. A drawing
   anywhere else has no text equivalent: its check fails, marked beside
   it.
+- Give a figure an `id` when a gap statement or the coach names it.
+- Every SVG element that draws an edge, a condition or a transition (a
+  line, a path, an arrow) carries `data-pex-edge=""`, and an evidence
+  reference (`data-pex-ref`) on itself or on a `<g>` around it inside the
+  drawing. A marked edge with no reference is kept as drawn and is a
+  failed reference check, marked at the figure: publication never removes
+  an edge. To leave out an edge the source does not support, leave it out
+  of the drawing and say so in a gap statement inside the figure:
+
+```html
+<figure id="flow" data-pex-figure="" data-pex-kind="implementation">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60">
+    <text x="10" y="20" data-pex-ref="src/app.py#L1">Message</text>
+    <text x="120" y="20" data-pex-ref="src/app.py#L2">Send</text>
+    <line data-pex-edge="" data-pex-ref="src/app.py#L1-L2"
+          x1="70" y1="15" x2="115" y2="15" stroke="#333"/>
+  </svg>
+  <figcaption>A message is sent</figcaption>
+  <div data-pex-text-equivalent=""><p>Message, then Send.</p></div>
+  <p data-pex-gap="flow">The figure leaves out a retry: no admitted
+    file supports one.</p>
+</figure>
+```
+
+  A shape left unmarked is not read as an edge by any check; whether it
+  draws one is the coach's judgment.
 - A figure holds no other figure marked `data-pex-figure`. A page that
   nests one is refused, since the outer figure would be read with the
   inner one's text equivalent and labels.
@@ -153,7 +180,10 @@ anything a reader must open or hover:
   element holding it;
 - an Unknown's reason: `data-pex-reason=""`, as above;
 - a gap statement, saying what a figure or statement leaves out:
-  `data-pex-gap=""` on the element holding it.
+  `data-pex-gap=""` on the element holding it. A gap statement about a
+  figure names the figure's `id` (`data-pex-gap="flow"`) and stands
+  inside that figure's block; one that names a figure and stands
+  anywhere else is a failed check, marked where it stands.
 
 A qualification with no block around it is a failed check (PEX-REQ-034),
 marked where it stands. The shell's own marks stand inside the block
@@ -190,3 +220,67 @@ capability never fetches it.
 `data-pex-journey` on the element that holds the journey. The contents'
 navigation lists them, each figure's text equivalent and the evidence
 routes of those, as the primary reading route.
+
+### The opening
+
+The opening is the first element marked `data-pex-opening`, in page
+order. Its first block that is not framing is one of two things:
+
+- a block of kind `declares` carrying an evidence reference of its own
+  that resolves: the subject's own statement of what it is for;
+- when the admitted files state no purpose, an Unknown block whose text
+  is exactly the fixed form the hand-over gives, with that sentence as
+  its reason:
+
+```html
+<section data-pex-opening="">
+  <h1 data-pex-framing="">What it is for</h1>
+  <p data-pex-kind="unknown"><span data-pex-reason="">The subject declares
+    no purpose in the files admitted for this run.</span></p>
+</section>
+```
+
+Anything else is a failed opening check, marked in the opening: a purpose
+you infer is of kind `inference` and does not count, and a `declares`
+block with no resolving reference does not either. A site with no opening
+fails the check, marked in the contents.
+
+### The journey
+
+The site gives one journey, in the element marked `data-pex-journey`, on
+the opening's page or on a page the opening's page links to. Inside it,
+in this order:
+
+- the starting input: a block of a kind marked `data-pex-input`;
+- two or more steps: each a block of a kind (never framing) marked
+  `data-pex-step`;
+- the outcome: a block of a kind marked `data-pex-outcome`.
+
+After the outcome, on any page, at least one block marked
+`data-pex-branch` or `data-pex-limit` (what changes under a named
+condition, or where the journey stops), or, where you identified none, a
+block whose text is exactly the fixed form the hand-over gives:
+
+```html
+<section id="run" data-pex-journey="">
+  <h2 data-pex-framing="">One call</h2>
+  <p data-pex-kind="declares" data-pex-input=""
+     data-pex-ref="README.md#L3">A call to get(url).</p>
+  <ol data-pex-framing="">
+    <li data-pex-step="" data-pex-kind="implementation"
+        data-pex-ref="src/api.py#L10-L14">The call builds a request.</li>
+    <li data-pex-step="" data-pex-kind="implementation"
+        data-pex-ref="src/sessions.py#L40-L52">The session sends it.</li>
+  </ol>
+  <p data-pex-kind="implementation" data-pex-outcome=""
+     data-pex-ref="src/models.py#L4">A Response comes back.</p>
+</section>
+<p data-pex-kind="implementation" data-pex-limit=""
+   data-pex-ref="src/adapters.py#L9">A timeout ends the call.</p>
+```
+
+Where you can give no journey, put in its place, inside the element
+marked `data-pex-journey`, a block of kind `unknown` with its reason.
+Anything else is a failed journey check, marked at the journey; a site
+with no element marked `data-pex-journey` fails it, marked in the
+contents.

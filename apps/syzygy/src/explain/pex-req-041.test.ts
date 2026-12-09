@@ -135,6 +135,7 @@ describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
     attempt: 'stand-in-coach',
     origin: 'stand-in' as const,
     pages: ['index.html', 'evidence.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html'],
+    figures: [],
     settings: SETTINGS,
     captures: [],
     returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
@@ -172,7 +173,7 @@ describe('PEX-REQ-041: the stop is ready only when no check on the candidate fai
   const ONLY = 'e'.repeat(64);
   const assessed = (checks: RunRecord['checks']): RunRecord => {
     const result = takeInAssessment({ ...recordWithCandidates([ONLY]), checks }, {
-      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], settings: SETTINGS, captures: [],
+      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], figures: [], settings: SETTINGS, captures: [],
       returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
     });
     if ('fault' in result) throw new Error(result.fault);

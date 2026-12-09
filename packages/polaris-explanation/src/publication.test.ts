@@ -682,8 +682,9 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
       '<figure data-pex-figure="" data-pex-framing=""><svg xmlns="http://www.w3.org/2000/svg"><text>A</text></svg><ul data-pex-text-equivalent=""><li>A</li></ul></figure>',
     ].join('\n'));
     const text = published.files['pages/a.html']!;
-    expect(text).toContain('<table data-pex-opening=""><tr data-pex-framing=""><td><span data-pex-shell="anchor" id="pex-opening-1"></span>first</td>');
-    expect(text).toContain('<tbody data-pex-journey=""><tr data-pex-framing=""><th><span data-pex-shell="anchor" id="pex-journey-1"></span>step</th>');
+    // The opening and the journey hold no block of a kind, so their checks fail, marked at the end of the same cell (x0j4.6.1).
+    expect(text).toContain('<table data-pex-opening=""><tr data-pex-framing=""><td><span data-pex-shell="anchor" id="pex-opening-1"></span>first<span data-pex-shell="failed-check" data-pex-check="opening" id="pex-check-1">');
+    expect(text).toContain('<tbody data-pex-journey=""><tr data-pex-framing=""><th><span data-pex-shell="anchor" id="pex-journey-1"></span>step<span data-pex-shell="failed-check" data-pex-check="journey" id="pex-check-2">');
     expect(text).toContain('<ul data-pex-text-equivalent=""><li><span data-pex-shell="anchor" id="pex-text-1"></span>A</li>');
     expect(published.refused).toEqual([]);
     expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed')).toEqual([]);
@@ -696,7 +697,8 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ].join('\n'));
     const text = published.files['pages/a.html']!;
     expect(text).toContain('<dl data-pex-opening=""><div><dt data-pex-framing=""><span data-pex-shell="anchor" id="pex-opening-1"></span>Term</dt>');
-    expect(text).toContain('<ul data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span></ul>');
+    // The empty journey fails its check, marked after its anchor (x0j4.6.1).
+    expect(text).toContain('<ul data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span><span data-pex-shell="failed-check" data-pex-check="journey" id="pex-check-2">');
     expect(published.refused).toEqual([]);
     const empty = one('<table><tbody data-pex-opening=""></tbody></table>');
     expect(empty.refused.map((file) => [file.path, file.found])).toEqual([
@@ -728,9 +730,14 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(published.refused.map((file) => [file.path, file.classes, file.notice])).toEqual([
       ['X.HTML', ['unlisted-file'], null], ['notes.txt', ['unlisted-file'], null], ['sub/x.html', ['unlisted-file'], null], ['x.htm', ['unlisted-file'], null],
     ]);
-    expect(published.trustFailures.map((failure) => [failure.class, failure.subject, failure.detail])).toEqual(['X.HTML', 'sub/x.html', 'x.htm'].map((path) => [
-      'refused-page', path, 'the page was refused for its name, which publication does not admit, so no notice stands in its place: unlisted-file',
-    ]));
+    expect(published.trustFailures.map((failure) => [failure.class, failure.subject, failure.detail])).toEqual([
+      ...['X.HTML', 'sub/x.html', 'x.htm'].map((path) => [
+        'refused-page', path, 'the page was refused for its name, which publication does not admit, so no notice stands in its place: unlisted-file',
+      ]),
+      // No page is published, so the site has no opening and no journey (x0j4.6.1).
+      ['opening-or-journey', 'index.html#pex-check-opening', 'the site marks no opening: no element carries data-pex-opening'],
+      ['opening-or-journey', 'index.html#pex-check-journey', 'the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey'],
+    ]);
   });
 
   it('refuses a page that does not declare its encoding within its first 1024 bytes, counted in bytes (x0j4.18)', () => {
