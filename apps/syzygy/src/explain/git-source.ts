@@ -6,7 +6,14 @@
 // the operator's own git settings cannot change what is read; and with no lazy fetch from a promisor remote, every transport
 // refused, replace refs ignored and fsmonitor off, so the command fetches nothing and reads the commit's own objects. A clone
 // git would trust only through the operator's `safe.directory` is then refused, and the run stops blocked: that is fail-closed.
+// git looks for the repository at the named path and never above it (`GIT_CEILING_DIRECTORIES` is the path's real parent), so a
+// directory that is not itself a clone, inside another repository's working tree, is no subject: the run stops blocked rather
+// than pinning the enclosing repository (syzygy-x0j4.21). git splits that variable at `:`, so a parent whose path holds one is no
+// ceiling: the repository git found is therefore also checked to be the named path itself, its working tree's top or, bare, its git
+// directory (the #1235 review N1).
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import * as path from 'node:path';
 import { decodeUtf8 } from '@syzygy/support';
 import type { SourceFile } from '@syzygy/polaris-explanation';
 
@@ -18,11 +25,22 @@ interface GitResult {
   readonly stderr: string;
 }
 
-function gitEnvironment(): NodeJS.ProcessEnv {
+/** The directory git may not look above for the repository: the clone's real parent, or its parent as given when the path does
+ * not resolve (git then finds no repository there either). */
+function ceilingOf(clone: string): string {
+  try {
+    return path.dirname(realpathSync(clone));
+  } catch {
+    return path.dirname(path.resolve(clone));
+  }
+}
+
+function gitEnvironment(clone: string): NodeJS.ProcessEnv {
   const inherited = process.env['PATH'];
   return {
     ...(inherited === undefined ? {} : { PATH: inherited }),
     LC_ALL: 'C',
+    GIT_CEILING_DIRECTORIES: ceilingOf(clone),
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_NO_LAZY_FETCH: '1',
@@ -35,7 +53,7 @@ function gitEnvironment(): NodeJS.ProcessEnv {
 function runGit(clone: string, args: readonly string[], input?: string): Promise<GitResult> {
   return new Promise((resolve, reject) => {
     const child = spawn('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', '-C', clone, ...args], {
-      env: gitEnvironment(),
+      env: gitEnvironment(clone),
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
     const out: Buffer[] = [];
@@ -67,9 +85,39 @@ export interface GitFault {
 
 export type Resolution = { readonly commit: string } | GitFault;
 
+/** The real path of what `rev-parse` prints for `option`, or what git said when it prints none. */
+async function gitPath(clone: string, option: string): Promise<{ readonly path?: string; readonly said: string }> {
+  const result = await runGit(clone, ['rev-parse', option]);
+  const printed = result.stdout.toString('utf8').replace(/\n$/u, '');
+  if (result.code !== 0 || printed === '') return { said: result.stderr };
+  try {
+    return { path: realpathSync(printed), said: result.stderr };
+  } catch {
+    return { said: result.stderr };
+  }
+}
+
+/** Undefined when the repository git finds at `clone` is `clone` itself (its working tree's top, or its git directory); else
+ * what git said, for the operator's terminal alone. */
+async function notTheClone(clone: string): Promise<{ readonly said: string } | undefined> {
+  let named: string;
+  try {
+    named = realpathSync(clone);
+  } catch (cause) {
+    return { said: `${clone}: ${(cause as NodeJS.ErrnoException).code ?? 'unreadable'}` };
+  }
+  const top = await gitPath(clone, '--show-toplevel');
+  if (top.path === named) return undefined;
+  const directory = await gitPath(clone, '--absolute-git-dir');
+  if (directory.path === named) return undefined;
+  return { said: [top.said, directory.said].filter((said) => said !== '').join('') || `the repository git finds is not ${clone} itself` };
+}
+
 /** The one commit `revision` names in the clone, or why it names none. */
 export async function resolvePin(clone: string, revision: string): Promise<Resolution> {
   if (revision === '' || revision.startsWith('-')) return { fault: `the revision ${JSON.stringify(revision)} is not a revision` };
+  const other = await notTheClone(clone);
+  if (other !== undefined) return { fault: 'the path named is not a clone: git finds no repository whose top is that path', detail: other.said };
   const result = await runGit(clone, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`]);
   const commit = result.stdout.toString('utf8').trim();
   if (result.code !== 0 || !COMMIT_ID.test(commit)) {

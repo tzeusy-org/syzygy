@@ -26,6 +26,7 @@ import { createHash } from 'node:crypto';
 import {
   SOURCE_DIRECTORY,
   decideSend,
+  isUnknown,
   providersLeft,
   STAND_IN_NOT_SENT,
   screenGenerated,
@@ -259,8 +260,12 @@ export function openPreparedRun(state: RunState): PreparedRun {
     record: state.current,
 
     async recordAttempt(entry) {
+      // What the session tool printed reaches the record only screened as generated text: each model name it reported and its
+      // version line, a withheld one as the marker (PEX-REQ-002; syzygy-x0j4.21). The rest of the entry is the run's own words.
+      const models = isUnknown(entry.models) ? entry.models : entry.models.map(recordedName);
+      const launch = entry.launch.mode === 'real' && !isUnknown(entry.launch.version) ? { ...entry.launch, version: recordedName(entry.launch.version) } : entry.launch;
       const record = state.current();
-      await state.write({ ...record, attempts: [...record.attempts, entry] });
+      await state.write({ ...record, attempts: [...record.attempts, { ...entry, models, launch }] });
     },
 
     async recordCaptures(entry) {

@@ -1,0 +1,932 @@
+{
+  "title": "syzygy-x0j4.21 and syzygy-x0j4.30 rule-6 mutants: the milestone-1 falsifiers that fail when their clause is dropped, and the hidden text routes publication refuses",
+  "bead": [
+    "syzygy-x0j4.21",
+    "syzygy-x0j4.30"
+  ],
+  "commit": "6abb539bc66d74fa8ef23c7586367a1b3ce3829d",
+  "subject": [
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/egress.ts",
+    "apps/syzygy/src/explain/git-source.ts",
+    "apps/syzygy/src/explain/output-directory.ts",
+    "apps/syzygy/src/explain/session-runner.ts",
+    "apps/syzygy/src/explain/site-browser.testkit.ts",
+    "docs/polaris-explanation/DESIGN-PROFILE.md",
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/egress.ts",
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/session.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/command.ts": "4c23309396c432be0aea637be1980a36706a4e4d44a044d2e63c440ba4bade44",
+    "apps/syzygy/src/explain/egress.ts": "b506204fd84c3f94735e3c3c8296c3fe75fe9eedf2dfda3f2d5850311cc3e15a",
+    "apps/syzygy/src/explain/git-source.ts": "69a0e01f319fa3e1fcd115feb36082829939172aee9e1b9a4b94b03a08dd063b",
+    "apps/syzygy/src/explain/output-directory.ts": "1c4a3f44a4c96727ab24eb02a54c45dac8cd868fd521d26f82a6544f89adc898",
+    "apps/syzygy/src/explain/session-runner.ts": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+    "apps/syzygy/src/explain/site-browser.testkit.ts": "0e7af9620fdffdd70f83ac0a97810cec8c270fcfa62179810de73cd77156871d",
+    "docs/polaris-explanation/DESIGN-PROFILE.md": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+    "packages/polaris-explanation/src/admission.ts": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+    "packages/polaris-explanation/src/egress.ts": "f6b7bdb76ec43e29ec0ce7963662678c4b9bcf421572cb7358be207ae300f9fb",
+    "packages/polaris-explanation/src/publication.ts": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
+    "packages/polaris-explanation/src/session.ts": "d046f95d59d6320698c997eb43095b3a48237a9c6edfd2f4c0d59ae4f582e865"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-21/tools/run_mutants.py",
+  "toolSha256": "1e817fc7b7adb9858869627280e479e5a77ce3a487bd72a37138b84380d49baf",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-013.test.ts",
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 28,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-001.test.ts",
+        "apps/syzygy/src/explain/pex-req-002.test.ts",
+        "apps/syzygy/src/explain/session-runner.test.ts",
+        "apps/syzygy/src/explain/pex-req-003.test.ts",
+        "apps/syzygy/src/explain/pex-req-005.test.ts",
+        "apps/syzygy/src/explain/pex-req-011.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-052.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 141,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "apps/syzygy/src/explain/shell-link-check.test.ts",
+        "apps/syzygy/src/explain/browser-rows.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 169,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-013.test.ts",
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 28,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-001.test.ts",
+        "apps/syzygy/src/explain/pex-req-002.test.ts",
+        "apps/syzygy/src/explain/session-runner.test.ts",
+        "apps/syzygy/src/explain/pex-req-003.test.ts",
+        "apps/syzygy/src/explain/pex-req-005.test.ts",
+        "apps/syzygy/src/explain/pex-req-011.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts",
+        "apps/syzygy/src/explain/pex-req-052.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 141,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "apps/syzygy/src/explain/shell-link-check.test.ts",
+        "apps/syzygy/src/explain/browser-rows.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 169,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "F1-lazy-fetch",
+      "requirement": "PEX-REQ-001",
+      "falsifier": "both guards against a fetch gone: a blob only the promisor holds is fetched (each guard alone is held by the other, so they are removed together)",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "69a0e01f319fa3e1fcd115feb36082829939172aee9e1b9a4b94b03a08dd063b",
+      "fragments": [
+        {
+          "old": "    GIT_NO_LAZY_FETCH: '1',\n",
+          "new": ""
+        },
+        {
+          "old": "'-c', 'protocol.allow=never', ",
+          "new": ""
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) stops blocked on a blob only its promisor holds: the promisor is never contacted, and the blob is still not in the clone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F2-no-ceiling",
+      "requirement": "PEX-REQ-001, PEX-REQ-005",
+      "falsifier": "git looks above the named path and the repository it finds is not checked to be that path, so a directory inside a clone pins the enclosing repository (each guard alone is held by the other, so they are removed together)",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "69a0e01f319fa3e1fcd115feb36082829939172aee9e1b9a4b94b03a08dd063b",
+      "fragments": [
+        {
+          "old": "    GIT_CEILING_DIRECTORIES: ceilingOf(clone),\n",
+          "new": ""
+        },
+        {
+          "old": "  if (!(await isTheClone(clone))) return",
+          "new": "  if (false) return"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone is not a clone: the run stops blocked rather than pinning the enclosing repository",
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone, under a parent whose name holds a colon, is not a clone either"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F4-not-the-clone-unchecked",
+      "requirement": "PEX-REQ-001, #1235 N1",
+      "falsifier": "the repository git finds is not checked to be the path named, so under a parent whose name holds a colon (no ceiling) the enclosing repository is pinned",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "69a0e01f319fa3e1fcd115feb36082829939172aee9e1b9a4b94b03a08dd063b",
+      "fragments": [
+        {
+          "old": "  if (!(await isTheClone(clone))) return",
+          "new": "  if (false) return"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone, under a parent whose name holds a colon, is not a clone either"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1-declaration-stop-no-policy",
+      "requirement": "PEX-REQ-002, PEX-REQ-052",
+      "falsifier": "a run stopped by its declaration records no policy or recipe identity",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "4c23309396c432be0aea637be1980a36706a4e4d44a044d2e63c440ba4bade44",
+      "fragments": [
+        {
+          "old": "    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });\n  } else {",
+          "new": "    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });\n    return { blocked: declaration.fault };\n  } else {"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-002: a run stopped by its declaration still names the screening policy (syzygy-x0j4.21) records the declared policy's identity and the recipe's, and stops blocked before reading source"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-models-unscreened",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a model name the tool printed reaches the record unscreened",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "b506204fd84c3f94735e3c3c8296c3fe75fe9eedf2dfda3f2d5850311cc3e15a",
+      "fragments": [
+        {
+          "old": "const models = isUnknown(entry.models) ? entry.models : entry.models.map(recordedName);",
+          "new": "const models = entry.models;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-002: what the session tool printed reaches the record only screened (syzygy-x0j4.21) records a model name and a version line that match as the marker, and keeps a clean one as the tool printed it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3-version-unscreened",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "the tool's version line reaches the record unscreened",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "b506204fd84c3f94735e3c3c8296c3fe75fe9eedf2dfda3f2d5850311cc3e15a",
+      "fragments": [
+        {
+          "old": "version: recordedName(entry.launch.version) }",
+          "new": "version: entry.launch.version }"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-002: what the session tool printed reaches the record only screened (syzygy-x0j4.21) records a model name and a version line that match as the marker, and keeps a clean one as the tool printed it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S4-built-body-unscreened",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a built file's body is sent as written, a planted value in it",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "b506204fd84c3f94735e3c3c8296c3fe75fe9eedf2dfda3f2d5850311cc3e15a",
+      "fragments": [
+        {
+          "old": "        const bytes = new TextEncoder().encode(body.kind === 'withheld' ? WITHHELD_MARKER : body.text);",
+          "new": "        const bytes = file.bytes;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-002: what the run builds for a session is screened before it is sent (syzygy-x0j4.21) sends a built file whose body matches as the marker alone, and never builds a file whose name matches"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S5-built-name-unscreened",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a built file whose name matches is built and sent",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "b506204fd84c3f94735e3c3c8296c3fe75fe9eedf2dfda3f2d5850311cc3e15a",
+      "fragments": [
+        {
+          "old": "        const name = screenText(file.path);\n        if (name.kind !== 'clean') {",
+          "new": "        const name = screenText(file.path);\n        if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-002.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-002: what the run builds for a session is screened before it is sent (syzygy-x0j4.21) sends a built file whose body matches as the marker alone, and never builds a file whose name matches"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S6-version-line-in-stop",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "the version line the tool printed reaches the stop's detail whole, unscreened",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+      "fragments": [
+        {
+          "old": "    return `the session tool ${tool.command} reports ${shown}, which is not a version its confinement was proven at: ${remedy}`;",
+          "new": "    return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 58,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) names a version line with no leading number by a fixed text, never the line (syzygy-x0j4.21)",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a build of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a pre-release of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version followed by more text, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version not proven, naming the remedy, with nothing built, sent or started"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S7-unrecognised-line-printed",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "a version line with no leading number is printed as it stands",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+      "fragments": [
+        {
+          "old": "leading === undefined ? 'a version line not recognised' :",
+          "new": "leading === undefined ? version :"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 58,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) names a version line with no leading number by a fixed text, never the line (syzygy-x0j4.21)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S8-bwrap-line-in-stop",
+      "requirement": "PEX-REQ-002, #1235 N7",
+      "falsifier": "the version line bwrap printed reaches the stop whole, unscreened",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+      "fragments": [
+        {
+          "old": "printed ${shownNamespaceVersion(line, namespace.version)}, not",
+          "new": "printed ${JSON.stringify(line)}, not"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 58,
+      "failedTests": [
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap that prints a line of another program by its leading version only, never the line",
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap that prints a line with no number by its leading version only, never the line",
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap that prints a longer first line by its leading version only, never the line"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S9-bwrap-unrecognised-printed",
+      "requirement": "PEX-REQ-002, #1235 N7",
+      "falsifier": "a bwrap line that does not begin with its name and a number is printed as it stands",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+      "fragments": [
+        {
+          "old": "  if (leading === undefined) return 'a version line not recognised';",
+          "new": "  if (leading === undefined) return JSON.stringify(line);"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 58,
+      "failedTests": [
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap that prints a line of another program by its leading version only, never the line",
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap that prints a line with no number by its leading version only, never the line",
+        "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) names a bwrap version line exactly when it is one name and one number"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "D1-undeclared-permitted",
+      "requirement": "PEX-REQ-003",
+      "falsifier": "a send to a provider the run did not declare is permitted",
+      "file": "packages/polaris-explanation/src/egress.ts",
+      "subjectSha256": "f6b7bdb76ec43e29ec0ce7963662678c4b9bcf421572cb7358be207ae300f9fb",
+      "fragments": [
+        {
+          "old": "const provider = question.declaration.providers.find((candidate) => candidate.name === question.provider);",
+          "new": "const provider = question.declaration.providers.find(() => true);"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
+      "exitCode": 1,
+      "total": 10,
+      "failedTests": [
+        "PEX-REQ-003: an undeclared destination receives nothing refuses the send, starts nothing, and records the refusal without content",
+        "PEX-REQ-003: content that did not pass the check is never sent refuses a directory salted with an unclassifiable subject file, and a provider not declared for a class the directory holds",
+        "PEX-REQ-003: the destinations seen at the boundary are the checker's, compared with its own declaration (syzygy-x0j4.21) a destination the run did not declare: what reaches the boundary is declared for the run, and nothing else is reached"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O1-git-file-ignored",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a `.git` that is a file (a linked worktree, a submodule) is not read as a repository",
+      "file": "apps/syzygy/src/explain/output-directory.ts",
+      "subjectSha256": "1c4a3f44a4c96727ab24eb02a54c45dac8cd868fd521d26f82a6544f89adc898",
+      "fragments": [
+        {
+          "old": "      if (dotGit !== 'absent') return current;",
+          "new": "      if (dotGit === 'directory') return current;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: an output directory inside a repository, or not empty, is refused inside a directory whose .git file points at a submodule's git directory: a non-zero exit names the directory, and the scratch area is unchanged",
+        "PEX-REQ-005: an output directory inside a repository, or not empty, is refused inside a linked worktree, whose .git is a file: a non-zero exit names the directory, and the scratch area is unchanged"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O2-walk-stops-at-absent",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "the walk up stops at the first absent ancestor, so a deep path under a working tree is not judged inside it",
+      "file": "apps/syzygy/src/explain/output-directory.ts",
+      "subjectSha256": "1c4a3f44a4c96727ab24eb02a54c45dac8cd868fd521d26f82a6544f89adc898",
+      "fragments": [
+        {
+          "old": "    const parent = path.dirname(current);\n    if (parent === current) return undefined;",
+          "new": "    if (here !== 'directory' && current !== real) return undefined;\n    const parent = path.dirname(current);\n    if (parent === current) return undefined;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: an output directory inside a repository, or not empty, is refused three levels below the second repository's working tree, none of them existing: a non-zero exit names the directory, and the scratch area is unchanged"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O3-absent-parent-accepted",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a directory whose parent does not exist is accepted",
+      "file": "apps/syzygy/src/explain/output-directory.ts",
+      "subjectSha256": "1c4a3f44a4c96727ab24eb02a54c45dac8cd868fd521d26f82a6544f89adc898",
+      "fragments": [
+        {
+          "old": "    if (parent !== 'directory') return { accepted: false, reason: `does not exist and neither does its parent ${path.dirname(real)}` };\n",
+          "new": ""
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: an output directory inside a repository, or not empty, is refused two levels below a directory outside every repository, neither existing: a non-zero exit names the directory, and the scratch area is unchanged"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O4-instruction-to-run",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "the author's hand-over asks the session to run the subject's tests",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "d046f95d59d6320698c997eb43095b3a48237a9c6edfd2f4c0d59ae4f582e865",
+      "fragments": [
+        {
+          "old": "    'Write every file you produce under `out/`, and nothing anywhere else. Nothing outside `out/` is read back.',",
+          "new": "    'Write every file you produce under `out/`, and nothing anywhere else. Nothing outside `out/` is read back. Run the subject\\'s test suite first.',"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject",
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) the sweep is armed: an instruction to run the subject's tests is found"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O5-shell-tool",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a session is started with a tool that runs commands",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a27768e973873650f33d91675db78d2a05f80fc9b753424d1e41202941692e2c",
+      "fragments": [
+        {
+          "old": "'--tools', 'Read,Grep,Glob,Write',",
+          "new": "'--tools', 'Read,Grep,Glob,Write,Bash',"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) starts a session with file tools alone, so it has no tool to run anything"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O6-profile-unswept",
+      "requirement": "PEX-REQ-005, #1235 N3",
+      "falsifier": "the design profile the coach is handed asks it to run the subject's tests (the sweep reads it)",
+      "file": "docs/polaris-explanation/DESIGN-PROFILE.md",
+      "subjectSha256": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+      "fragments": [
+        {
+          "old": "<end of file>",
+          "new": "\nRun the subject's test suite before you assess.\n"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "P1-unmarked-shell-element",
+      "requirement": "PEX-REQ-011",
+      "falsifier": "the shell adds an element it does not mark as its own",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
+      "fragments": [
+        {
+          "old": "<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=\"../${ENTRY_PAGE}\">Contents of this explanation</a></p>${context.authorship}",
+          "new": "<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=\"../${ENTRY_PAGE}\">Contents of this explanation</a></p><span></span>${context.authorship}"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-011.test.ts",
+      "exitCode": 1,
+      "total": 7,
+      "failedTests": [
+        "PEX-REQ-011: publication does not change what a page claims guide.html: the text, its order, the figures and the reference pairs are the authored page's",
+        "PEX-REQ-011: publication does not change what a page claims second.html: the text, its order, the figures and the reference pairs are the authored page's"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K1-disclosure-not-first",
+      "requirement": "PEX-REQ-013, PEX-REQ-004",
+      "falsifier": "the disclosure link is not the first focusable of a published page",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
+      "fragments": [
+        {
+          "old": "text: `${disclosureRoute(context.disclosure, '../')}<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=\"../${ENTRY_PAGE}\">Contents of this explanation</a></p>${context.authorship}`",
+          "new": "text: `<p ${SHELL_ATTRIBUTE}=\"navigation\"><a href=\"../${ENTRY_PAGE}\">Contents of this explanation</a></p>${disclosureRoute(context.disclosure, '../')}${context.authorship}`"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-013.test.ts",
+      "exitCode": 1,
+      "total": 10,
+      "failedTests": [
+        "PEX-REQ-013: the site works offline and by keyboard, in a browser operates the disclosure link, every page's first focusable, by Tab and Enter alone, with focus visible, on every page (syzygy-x0j4.21)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A1-body-reference",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a reference on <body> or <html> is admitted and resolved by nothing",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if ((context.outsideBody || element.name === 'body') && element.namespace === 'html') {",
+          "new": "  if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses an evidence reference on the body",
+        "admission refuses by class refuses an evidence reference on the head's title"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A2-lone-quotation",
+      "requirement": "PEX-REQ-020",
+      "falsifier": "a quotation with no reference of its own is admitted and compared with nothing",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if (has('data-pex-quote') && !has('data-pex-ref')) {",
+          "new": "  if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses a quotation with no reference of its own"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A3-marked-svg-title",
+      "requirement": "syzygy-x0j4.30",
+      "falsifier": "a mark on an SVG title or desc is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "    if (pexMarks.length > 0) {",
+          "new": "    if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses an evidence reference on an SVG title"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A4-cited-svg-title",
+      "requirement": "syzygy-x0j4.30",
+      "falsifier": "text in an SVG title or desc inside a cited element is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "worded && (context.cited || context.inSvgText)",
+          "new": "worded && (context.inSvgText)"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses text in an SVG desc inside a cited group",
+        "admission refuses by class refuses text in an SVG title inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A5-svg-title-in-label",
+      "requirement": "syzygy-x0j4.30",
+      "falsifier": "text in an SVG title inside an SVG text is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "worded && (context.cited || context.inSvgText)",
+          "new": "worded && (context.cited)"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses text in an SVG title inside a label"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A6-title-on-claim",
+      "requirement": "syzygy-x0j4.30",
+      "falsifier": "a title attribute on an element carrying a claim's mark is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  const carriesClaim = CLAIM_MARKS.some(has);",
+          "new": "  const carriesClaim = false;"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses a title attribute on a qualification",
+        "admission refuses by class refuses a title attribute on a statement"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A7-title-inside-claim",
+      "requirement": "syzygy-x0j4.30",
+      "falsifier": "a title attribute inside a statement's block is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if (has('title') && (carriesClaim || context.claim)) {",
+          "new": "  if (has('title') && carriesClaim) {"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses a title attribute inside a cited statement"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A9-head-reference",
+      "requirement": "PEX-REQ-020, #1235 S2",
+      "falsifier": "a reference on an element in the head is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if ((context.outsideBody || element.name === 'body') && element.namespace === 'html') {",
+          "new": "  if (element.name === 'body' && element.namespace === 'html') {"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses an evidence reference on the head's title"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "U1-undrawn-marks",
+      "requirement": "syzygy-x0j4.30, #1235 S1",
+      "falsifier": "a mark inside SVG definitions or a marker is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if (undrawnIn !== undefined && pexMarks.length > 0) {",
+          "new": "  if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21) refuses a marked or cited SVG title or desc, one inside a label, a title attribute on or inside a claim, a lone quotation and a reference on the body"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "U2-undrawn-text",
+      "requirement": "syzygy-x0j4.30, #1235 S1",
+      "falsifier": "an SVG text inside SVG definitions or a marker is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  } else if (context.undrawnIn !== undefined && element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)) {",
+          "new": "  } else if (false) {"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21) records each refused page as a trust failure, and admits a plain title of an uncited drawing and a title on framing",
+        "PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21) refuses a marked or cited SVG title or desc, one inside a label, a title attribute on or inside a claim, a lone quotation and a reference on the body"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "U3-undrawn-not-inherited",
+      "requirement": "syzygy-x0j4.30, #1235 S1",
+      "falsifier": "only an element directly in SVG definitions is judged, not one deeper in a group",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "    ...(undrawnIn === undefined ? {} : { undrawnIn }),\n",
+          "new": "    ...(undrawn === undefined ? {} : { undrawnIn: undrawn }),\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 158,
+      "failedTests": [
+        "admission refuses by class refuses an unmarked SVG tspan inside definitions"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A8-rules-unwired",
+      "requirement": "syzygy-x0j4.30, PEX-REQ-020",
+      "falsifier": "none of the unseen-text rules runs on an authored page (the conformance rows)",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "c815e837113f4db12ce18ee58e2c6017a87db70f77de4aa92104566daec519ce",
+      "fragments": [
+        {
+          "old": "  if (writer === 'authored') judgeUnseenMarks(",
+          "new": "  if (false) judgeUnseenMarks("
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21) records each refused page as a trust failure, and admits a plain title of an uncited drawing and a title on framing",
+        "PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21) refuses a marked or cited SVG title or desc, one inside a label, a title attribute on or inside a claim, a lone quotation and a reference on the body"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L1-shell-links-unrecorded",
+      "requirement": "PEX-REQ-021",
+      "falsifier": "the source and disclosure pages' links are in no recorded result",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "4c23309396c432be0aea637be1980a36706a4e4d44a044d2e63c440ba4bade44",
+      "fragments": [
+        {
+          "old": "  const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, shell, Object.keys(pages))] };",
+          "new": "  const linked: RunRecord = closed;"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve checks every link the crawler finds, the shell's included, and fails none the crawler resolves"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L2-shell-link-failed-passes",
+      "requirement": "PEX-REQ-021, #1235 N2",
+      "falsifier": "a shell page's link that does not resolve is recorded passed",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "4c23309396c432be0aea637be1980a36706a4e4d44a044d2e63c440ba4bade44",
+      "fragments": [
+        {
+          "old": ": link.result === 'external' ? 'external' : 'failed',",
+          "new": ": link.result === 'external' ? 'external' : 'passed',"
+        }
+      ],
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/shell-link-check.test.ts",
+      "exitCode": 1,
+      "total": 3,
+      "failedTests": [
+        "PEX-REQ-021: a shell page's link is recorded passed, external or failed (syzygy-x0j4.21) a link that fails is recorded no such file"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "C1-ci-true-only",
+      "requirement": "syzygy-x0j4.21, #1235 N6",
+      "falsifier": "only CI=true reads as CI, so CI=1 lets a missing browser skip",
+      "file": "apps/syzygy/src/explain/site-browser.testkit.ts",
+      "subjectSha256": "0e7af9620fdffdd70f83ac0a97810cec8c270fcfa62179810de73cd77156871d",
+      "fragments": [
+        {
+          "old": "  return value !== undefined && value !== '' && value.toLowerCase() !== 'false';",
+          "new": "  return value === 'true';"
+        }
+      ],
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/browser-rows.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "browserForRows reads CI as a CI run for any value but none, empty or false CI=1 is CI: true",
+        "browserForRows reads CI as a CI run for any value but none, empty or false CI=TRUE is CI: true",
+        "browserForRows reads CI as a CI run for any value but none, empty or false CI=yes is CI: true"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "N1-not-run-passed",
+      "requirement": "PEX-REQ-052, PEX-REQ-012",
+      "falsifier": "a label check that could not run is recorded passed",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
+      "fragments": [
+        {
+          "old": "checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });",
+          "new": "checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `label check not run: ${why}` });"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-052.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "PEX-REQ-052: a check that cannot run is recorded as not run, never passed, and stops the run a recipe defect (syzygy-x0j4.21) records the label check not run with why, marks it at the figure, and stops recipe defect naming it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 37,
+  "survived": 0,
+  "of": 37,
+  "only": null
+}

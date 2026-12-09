@@ -16,9 +16,12 @@ import { describe, expect, it } from 'vitest';
 import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
 import { tempDir } from '@syzygy/test-kit';
 import {
-  PLANTED_ASSIGNMENT, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, type PreparedRun, type Start,
+  PLANTED_ASSIGNMENT, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, toolResult, writeSessionRecipe,
+  type PreparedRun, type Start,
 } from './sessions.testkit.js';
 import { page, writePublishingRecipe, writeStandIn } from './publication-fixtures.testkit.js';
+import { readToolResult, unknownBecause } from '@syzygy/polaris-explanation';
+import { authorStep, type SessionLauncher } from './session-runner.js';
 
 const MARKER = '[withheld: this content matched the secret-detection policy]';
 const DECLARATION = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation"]}]}\n';
@@ -473,6 +476,127 @@ describe('PEX-REQ-002: a page that loads a stylesheet screening withheld is told
       detail: 'the page loads pages/style.css (withheld by secret screening before publication), which the site does not hold',
     }]);
     expect(existsSync(join(out, 'site/pages/style.css'))).toBe(false);
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: what the run builds for a session is screened before it is sent (syzygy-x0j4.21)', () => {
+  /** Every file of the directory a start is given, by path, read as text at the moment the attempt starts: the payload. */
+  const payloads: Record<string, string>[] = [];
+  const seeing = async (directory: string): Promise<void> => {
+    const files: Record<string, string> = {};
+    for (const file of filesUnder(directory)) files[file] = readFileSync(join(directory, file), 'utf8');
+    payloads.push(files);
+  };
+  const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
+
+  it('sends a built file whose body matches as the marker alone, and never builds a file whose name matches', async () => {
+    payloads.length = 0;
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    writeFileSync(args(out)[args(out).indexOf('--declaration') + 1]!, WIDE);
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', [
+        { path: 'recipe/author.md', bytes: new TextEncoder().encode(`Explain the subject. ${PLANTED_ASSIGNMENT}\n`) },
+        { path: `recipe/${PLANTED_ASSIGNMENT}.md`, bytes: new TextEncoder().encode('a clean body under a matching name\n') },
+        { path: 'handover.md', bytes: new TextEncoder().encode('# Hand-over\nRead recipe/author.md.\n') },
+      ]);
+      expect(await run.send('author-1', 'fixture-provider', seeing)).toEqual({ sent: true });
+      return undefined;
+    };
+    expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
+    expect(payloads).toHaveLength(1);
+    const payload = payloads[0]!;
+    expect(Object.keys(payload).sort()).toEqual(['handover.md', 'recipe/author.md', 'source/README.md', 'source/src/main.py']);
+    expect(payload['recipe/author.md']).toBe(MARKER);
+    expect(payload['handover.md']).toBe('# Hand-over\nRead recipe/author.md.\n');
+    for (const [file, text] of Object.entries(payload)) {
+      expect(file.includes(SYNTHETIC_STEM), file).toBe(false);
+      expect(text.includes(SYNTHETIC_STEM), file).toBe(false);
+    }
+    const record = readJson(join(out, 'run-record.json'));
+    // Each by location and the whole item's digest: the body where it stood, the name as the marker.
+    expect((record['redactions'] as Record<string, unknown>[]).map(({ attempt, file, item, class: cls, sha256 }) => [attempt, file, item, cls, sha256])).toEqual([
+      ['author-1', 'recipe/author.md', 'body', 'excluded-artifact', sha256Hex(`Explain the subject. ${PLANTED_ASSIGNMENT}\n`)],
+      ['author-1', MARKER, 'name', 'excluded-artifact', sha256Hex('a clean body under a matching name\n')],
+    ]);
+    expect(sweep(out)).toEqual([]);
+  });
+});
+
+describe('PEX-REQ-002: what the session tool printed reaches the record only screened (syzygy-x0j4.21)', () => {
+  it("records a model name and a version line that match as the marker, and keeps a clean one as the tool printed it", async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const withRecipe = args(out).map((arg, at, all) => (all[at - 1] === '--recipe' ? writeSessionRecipe(scratch) : arg));
+    writeFileSync(withRecipe[withRecipe.indexOf('--declaration') + 1]!, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n');
+    // A launcher that reports what a real session tool prints: its version line and the models it used, one of each planted.
+    const printed: SessionLauncher = {
+      provider: undefined,
+      origin: 'author-session',
+      async launch(request) {
+        const started = request.now();
+        return {
+          launch: { mode: 'real', tool: 'fixture-tool', version: `1.2.3 ${PLANTED_ASSIGNMENT}`, options: [], environment: [], toolState: unknownBecause('fixture'), namespace: [] },
+          started,
+          ended: request.now(),
+          exit: { code: 0, signal: null },
+          report: readToolResult(JSON.stringify(toolResult({ modelUsage: { 'fixture-model': { outputTokens: 1 }, [PLANTED_ASSIGNMENT]: { outputTokens: 2 } } }))),
+        };
+      },
+    };
+    expect((await runExplain(withRecipe, declaredDependencies(authorStep(printed)))).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const attempt = (record['attempts'] as { models: unknown; launch: { version: unknown } }[])[0]!;
+    expect(attempt.models).toEqual(['fixture-model', MARKER]);
+    expect(attempt.launch.version).toBe(MARKER);
+    expect(sweep(out)).toEqual([]);
+  });
+
+  it('keeps a clean version line as the tool printed it', async () => {
+    const { scratch, args } = scratchWith({ 'README.md': 'fixture subject\n' });
+    const out = join(scratch, 'out');
+    const withRecipe = args(out).map((arg, at, all) => (all[at - 1] === '--recipe' ? writeSessionRecipe(scratch) : arg));
+    writeFileSync(withRecipe[withRecipe.indexOf('--declaration') + 1]!, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n');
+    const printed: SessionLauncher = {
+      provider: undefined,
+      origin: 'author-session',
+      async launch(request) {
+        const started = request.now();
+        return {
+          launch: { mode: 'real', tool: 'fixture-tool', version: '1.2.3 (Fixture Tool)', options: [], environment: [], toolState: unknownBecause('fixture'), namespace: [] },
+          started,
+          ended: request.now(),
+          exit: { code: 0, signal: null },
+          report: readToolResult(JSON.stringify(toolResult())),
+        };
+      },
+    };
+    expect((await runExplain(withRecipe, declaredDependencies(authorStep(printed)))).status).toBe(0);
+    const attempt = (readJson(join(out, 'run-record.json'))['attempts'] as { models: unknown; launch: { version: unknown } }[])[0]!;
+    expect(attempt.models).toEqual(['fixture-model']);
+    expect(attempt.launch.version).toBe('1.2.3 (Fixture Tool)');
+  });
+});
+
+describe('PEX-REQ-002: a run stopped by its declaration still names the screening policy (syzygy-x0j4.21)', () => {
+  it('records the declared policy\'s identity and the recipe\'s, and stops blocked before reading source', async () => {
+    const { scratch, args } = scratchWith(SUBJECT);
+    const out = join(scratch, 'out');
+    const declaration = args(out)[args(out).indexOf('--declaration') + 1]!;
+    writeFileSync(declaration, '{"providers":[{"name":"two","classes":["no-such-class"]}]}\n');
+    expect((await runExplain(args(out), declaredDependencies())).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['screeningPolicy']).toEqual({ identity: sha256Hex(policyFileBytes()) });
+    expect(record['classificationPolicy']).toEqual({ identity: sha256Hex(policyFileBytes()) });
+    expect(typeof (record['recipe'] as { identity: unknown }).identity).toBe('string');
+    expect(Object.keys(record['declaration'] as object)).toEqual(['unknown']);
+    const stop = record['stop'] as { reason: string; detail: string };
+    expect(stop.reason).toBe('evidence or access blocked');
+    expect(stop.detail).toContain(declaration);
+    const notReached = { unknown: 'not reached: the run stopped first (evidence or access blocked)' };
+    expect((record['subject'] as { commit: unknown }).commit).toEqual(notReached);
+    expect(record['admitted']).toEqual(notReached);
     expect(sweep(out)).toEqual([]);
   });
 });

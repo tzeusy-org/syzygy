@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, textUnder, walk, type CheckerElement, type PublishedRun } from './publication-fixtures.testkit.js';
-import { findBrowserExecutable, inkPixels, launchBrowser, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
+import { browserForRows, inkPixels, launchBrowser, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
 
 const SUBJECT = {
   first: { 'src/app.py': 'while True:\n    attempt_once()\n' },
@@ -121,7 +121,7 @@ const LEGIBLE = `[...document.querySelectorAll('[data-pex-shell]')].filter((elem
 /** Shell marks that are about the page, not a block: they stand at the page's head or top. */
 const PAGE_LEVEL = new Set(['style', 'disclosure', 'navigation', 'authorship']);
 
-const executable = findBrowserExecutable();
+const executable = browserForRows('PEX-REQ-034');
 
 /** In the page: whether each element the selector finds is drawn, with no interaction: a box with area, visible, opaque, and
  * no ancestor that hides it or is a closed disclosure. */
