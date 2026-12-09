@@ -18,7 +18,8 @@ export type ContentClass = (typeof CONTENT_CLASSES)[number];
 export const EXCLUSION_CLASSES = ['excluded-artifact', 'unclassifiable-excluded', 'redacted-span'] as const;
 export type ExclusionClass = (typeof EXCLUSION_CLASSES)[number];
 
-/** The two classes that withhold a whole file of the subject; `redacted-span` is for generated content (PEX-REQ-002). */
+/** The two classes that withhold a whole file of the subject. `redacted-span` is recorded for no item: generated content is
+ * withheld whole too (PEX-REQ-001, PEX-REQ-002 as 0.2.7 settles them), and the site counts the class as 0. */
 export type WithholdingClass = Exclude<ExclusionClass, 'redacted-span'>;
 
 /** Why an item of a session's result was withheld without being read (x0j4.16). Each is `unclassifiable-excluded`, RFC5-17's
