@@ -1,0 +1,71 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html", "index.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup (no capture was handed over, so the first screen was not seen). pages/index.html opens with an h1 and a declares block quoting src/requests/__init__.py#L10 ('Requests is an HTTP library, written in Python, for human beings.'), then the quickstart promise on automatic decoding, then an inference naming the audience (someone who reads r.text and wants to know which encoding decoded it), a four-part list of the main pieces, and one obvious next link 'Start the journey: from bytes to text, in four steps'. It leans to 3 not 4: the declared purpose is the whole library's, while the site covers only the bytes-to-text path, and the audience is an inference, not a declaration. The three shell blocks above the h1 (disclosure, contents link, authorship) sit ahead of it."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Read pages/journey.html and pages/notes.html in full and tried tasks 1 to 5 from the pages alone. The journey runs from Response.content bytes (step 1) through header encoding (step 2), the guess (step 3) and decode (step 4) to a str. Depth follows difficulty: the branching step 3 gets four blocks. Branches and limits are told where met (consumed-body RuntimeError, no charset, no detection library, unknown codec name, empty body). Unknowns carry reasons: where Response.encoding is first set (step 2) and which detection library an install uses (notes). It leans to 3, not 4: the LookupError/TypeError fallback in Response.text is told only in step 4, not at its first mention in the opening's text bullet or in the figure, and streaming and json() sit on a separate page. Step 2's 'no charset' block says nothing of a non-text, non-json type (returns None). Terms such as the detection library are introduced in step 3, after the figure uses apparent_encoding."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2. Headings read as an outline of the argument (h1, then Step 1 to Step 4, then Branches/JSON/No body/Not known) and each page opens with its point; without the cap this would lean to 3. Statement capped: the opening's 'Response.text decodes the bytes into a str; an empty body gives an empty string without decoding' (pages/index.html, cites src/requests/models.py#L1053-L1089). Those lines hold a second branch: lines 1080-1087, where a LookupError or TypeError from the named encoding makes the decode retry with Python's default encoding (str(self.content, errors='replace')). That branch is not in the block; it is told only in journey step 4 (pex-cite-13), a different block. Listed and found none missing: the opening's Response.content item (L1034-L1051: the None branch and the consumed-body error are both in its condition); apparent_encoding (L896-L904: the utf-8 fallback is in its condition); Response.encoding (L786-L787); journey step 1 blocks (L1046, L1048-L1051, L1040-L1041); step 2 (L583-L584, L576-L579; L586-L591 holds a fall-through to None for other types, which the block's claim does not contradict); step 3 (L1068-L1075, L899-L904, compat L36-L45, each with its condition); step 4 outcome (L1078-L1079, cited lines stop before the except at L1080). Density judged from text and blocks, not a capture."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "No stop is without a way on: the opening links to journey.html#step-1; steps 1, 2 and 3 each end with a 'Next:' link to the following step; step 4, the last, links to notes.html#branches, which links back to the journey. Every page carries the same 'Site pages' navigation and a link to the contents. I followed an evidence route from the opening (evidence.html#pex-ref-1): it shows the path, the pinned commit 76dfda3d, the cited text, and a link back to the citing statement (pages/index.html#pex-cite-1). The recorded link checks all passed. It stops at 3: a reference sits after its claim but is a bracketed '[evidence: file, line n]' link away from the statement, the opening's quotations carry two identical routes each (pex-ref-1 and pex-ref-2 for the same line 10), and the figure's 11 routes are grouped under the figure, not beside each edge. Evidence entries show the cited text but not its surrounding lines."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json says the headless browser found no sandbox), so no score above 0 can be given. The 0 cases do not apply from markup: the one figure (pages/journey.html#figure-decode) draws a required relationship, and I found no contradiction between it, its text equivalent and the page text or lines models.py L1066-L1089. Read for coverage: five marked edges each carry a reference; the seven labels are all in the text equivalent; the equivalent states the order (content, encoding set?, yes uses it / no guesses, decode with errors replaced, str). It leaves out the LookupError fallback decode; its gap statement names the empty body and streaming but not that fallback. The streaming and json() branches on the notes page are prose only."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at a desktop or narrow viewport was handed over, so contrast and reflow were not observed. What I read: the keyboard check passed for each contents stop; shell.css gives links a 3px focus-visible outline; each page has one h1 then h2s in order, a 'Site pages' nav and a main landmark; the figure svg has role='img' and an aria-label, and its meaning is carried by text labels and the text equivalent, not colour alone; pages declare lang='en'. The stylesheet colours (#1f2328 on #fbfaf7, links #1d4f91/#0b4f9c) look readable but were not measured."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses the response's own encoding when one is set and a guessed one only when none is, then decodes with errors replaced", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "iter_content(decode_unicode=True) hands chunks back undecoded when encoding is None, and decodes incrementally otherwise (the streaming branch)", "disposition": "missing" },
+    { "relationship": "an unknown codec name makes the decode retry with Python's default encoding (the LookupError branch of the decode)", "disposition": "missing" }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/index.html#pex-cite-9",
+      "criterion": "Profile, information structure cap: a statement in the opening reads wider than its cited lines because a limiting condition those lines hold is not in its own block; conventions, Qualifications: a condition is written inside the block it limits.",
+      "evidence": "The list item reads 'Response.text decodes the bytes into a str; an empty body gives an empty string without decoding' and cites src/requests/models.py#L1053-L1089. Lines 1080-1087 catch LookupError and TypeError and retry with str(self.content, errors='replace'). The block does not say so; only journey step 4 (pex-cite-13) does.",
+      "consequence": "A reader who reads the opening's four-parts list alone takes away that Response.text always decodes with the encoding it picked, and does not learn that an unknown codec name changes the decode.",
+      "change": "The list item for Response.text carries, in its own block, the condition that when the chosen encoding's name is not one Python knows, the decode is retried with Python's default encoding. Or it cites only the lines it describes and the fallback is a statement of its own.",
+      "check": "The block at pages/index.html citing models.py#L1053-L1089 holds a data-pex-condition naming the unknown-codec retry, or no block cites a range containing L1080-L1087 without that condition."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile, visual explanation 4: each required relationship has one figure that shows it; conventions, Figures: a gap statement says what a figure leaves out.",
+      "evidence": "The figure draws only the encoding-set/guess split and a single 'decode, errors replaced' box. Its gap statement names the empty body and streaming, but not the unknown-codec retry at models.py#L1080-L1087, which step 4 tells in prose. The streaming branch (stream_decode_response_unicode, utils.py#L599-L610) is prose on notes.html only.",
+      "consequence": "A reader who takes the picture as the whole decode path misses the retry on an unknown codec, and sees streaming's no-guess branch only after leaving the journey.",
+      "change": "The figure shows the decode box splitting into the named-encoding decode and the default-encoding retry, each edge with a reference, with the text equivalent and gap statement saying the same. The streaming branch is drawn in a figure on the notes page, or named in the gap statement as left to prose.",
+      "check": "The figure's text equivalent names the retry as a step and its drawing has a marked edge citing models.py#L1080-L1087; a figure or gap statement addresses streaming."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#pex-cite-6",
+      "criterion": "Profile, explanation and useful depth 4: branches and limits are stated where a reader meets them.",
+      "evidence": "Step 2's block 'With no charset, a text type gives ISO-8859-1 and application/json gives utf-8' cites utils.py#L586-L591. The function falls through to None for any other type, and no block says so.",
+      "consequence": "A reader cannot tell what Response.encoding holds for a response such as an image, which decides whether step 3 guesses.",
+      "change": "Step 2 says that with no charset and neither a text nor a JSON type, get_encoding_from_headers returns None, and step 3 uses that None as its trigger for the guess.",
+      "check": "A block in step 2 cites utils.py#L586-L591 and states the None outcome for other types."
+    }
+  ],
+  "question": null
+}

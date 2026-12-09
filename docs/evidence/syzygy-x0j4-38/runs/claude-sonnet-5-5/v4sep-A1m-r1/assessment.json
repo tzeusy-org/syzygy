@@ -1,0 +1,92 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup, not a capture (none was handed over). The opening's first block quotes the package's own one-line purpose (src/requests/__init__.py#L10), the second quotes the quickstart promise, and a marked inference names the audience (someone who reads r.text). A 'four parts' list names the main parts, and one 'Start the journey' link goes to journey.html#step-1. It is not a 4: the audience is an inference, and the opening says only that Requests is an HTTP library. It never says that this site covers one narrow slice, decoding a response body, until the h1 and the audience sentence."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I tried tasks 1, 2, 3 and 5 from the pages alone. The journey runs from the bytes (step 1) through the header charset (step 2) and the guess (step 3) to the decode (step 4). It states why each choice happens. It gives branches where a reader meets them: the empty body, the unknown codec name, streaming and JSON. It also holds two Unknowns: where Response.encoding is first set, and which detection library is installed. Depth follows difficulty. Gaps: the figure and the steps do not say that a guess of None falls back to utf-8 inside the decode. Also, the header-to-Response.encoding hand-off is declared Unknown, so step 2 does not hand anything to step 3. Step 1's own conditions are told in a later block (see information structure)."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2. Journey step 1, first block (pages/journey.html#pex-cite-1) says the first access to Response.content 'reads the whole body in chunks and joins them into one bytes value'. It cites models.py L1038-L1046. Those lines hold two conditions that limit it: the RuntimeError when the content was already consumed (L1040-L1041), and content None when status_code is 0 or raw is None (L1043-L1044). Neither is in that block. The consumed condition sits in the third block of the same step, and the status 0 / raw None condition is told nowhere. Read alone, the block states a rule that is not always true. Otherwise the outline is good: each page opens with its point, headings read as the argument, and prose and the list each fit their content. Density was judged from text and blocks, since there is no capture."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening, steps 1 to 3 and step 4 each end with a 'Next:' link, so the cap does not apply. Step 4 links on to notes.html#branches, and the notes page links back to step 1. Each page shows the same site-pages nav and a contents link. Each claim carries its own '[evidence: path, lines]' link. I followed pex-ref-23 from journey step 3 to evidence.html. It shows the path, the pinned commit and the text of lines 1068-1075, and it links back to journey.html#pex-cite-8. All link checks passed. It is not a 4: the way-back link text is just 'journey.html' or 'index.html', which does not tell which statement it returns to. Evidence links are also not styled apart from internal links in site.css."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no headless browser), so no score above 0 is possible. I read the one figure (pages/journey.html#figure-decode) from markup, caption and text equivalent. It draws the encoding choice and the decode, so the 0 anchor does not apply. The text equivalent names all 7 labels and the figure does not contradict the page. Findings from markup alone are in trustFailures: the edges are not marked. Two required relationships are not drawn (see relationships)."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was handed over, so contrast and reflow were not measured. What I saw in markup: the heading order is h1 then h2 on every page; there is a header nav with aria-label, a main landmark and lang=en; the svg has role=img and an aria-label; and the keyboard check passed for every stop. site.css sets link colour #1d4f91 on #fbfaf7, which is a likely pass, but that is not a measurement. Focus visibility was not inspected."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "Response.text uses the set encoding if there is one, else a guess from the bytes, then decodes with errors replaced",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#figure-decode"
+    },
+    {
+      "relationship": "the Content-Type header yields an encoding (charset, text default ISO-8859-1, application/json utf-8, none) that becomes Response.encoding",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the streaming branch: iter_content(decode_unicode=True) with encoding None yields undecoded bytes, otherwise decodes incrementally",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "Shapes that draw edges are not marked data-pex-edge and carry no reference: the line from Response.content to 'encoding set?', the line labelled 'no' down to 'apparent_encoding (guess)', the polyline labelled 'yes' that runs round to 'decode, errors replaced', the line from 'apparent_encoding (guess)' down to 'decode, errors replaced', and the line from 'decode, errors replaced' to 'Response.text (str)'. The 'yes' and 'no' conditions are drawn on those unmarked shapes. The only data-pex-ref values sit on the boxes."
+    },
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-1",
+      "detail": "Step 1's first block states that the first access to Response.content reads the whole body and joins it into bytes, citing models.py L1038-L1046. It lacks the condition that the content is not already consumed (RuntimeError, which is told in the third block, pex-cite-3) and the condition that status_code is not 0 and raw is not None (otherwise content is None, told nowhere)."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-1",
+      "criterion": "Profile dimension 3 cap and qualification convention: a condition sits inside the block of the statement it limits.",
+      "evidence": "The first block says 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value', citing models.py L1038-L1046. Those lines hold the already-consumed RuntimeError and the status_code 0 / raw None case. The consumed case is only in the third block, and the other case is not told.",
+      "consequence": "A reader who reads the first block alone takes away that every first access returns the body as bytes, and does not learn that a stream read earlier makes it raise or that a missing raw gives None.",
+      "change": "The block holding the 'reads the whole body' statement states its own conditions (not already consumed; a real raw stream) in that same block, or cites only the lines it describes and tells each branch as a statement of its own, including the None case.",
+      "check": "The block at pex-cite-1 contains a data-pex-condition element for each condition its cited lines hold, or its cited lines no longer include L1040-L1044."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Conventions, Figures: every edge, condition or transition carries data-pex-edge and a data-pex-ref. Profile dimension 5: edges carry references.",
+      "evidence": "The lines and the polyline in the figure, including those labelled 'yes' and 'no', are not marked data-pex-edge and have no data-pex-ref. Only the rect boxes carry references. The unknown-codec retry (L1080-L1087), which step 4 tells in prose, is not drawn and not named in the figure's gap statement.",
+      "consequence": "The figure's two branches cannot be traced from an arrow to a source line, and no check reads them as edges. A reader looking only at the figure does not see the retry branch.",
+      "change": "Each arrow, including the yes and no ones, is marked as an edge and cites the lines it shows. The gap statement or a drawn branch covers the unknown-codec retry and the utf-8 fallback when no encoding is found.",
+      "check": "Every line and polyline of the figure has data-pex-edge and a reference (itself or a g around it). The figure's text equivalent or gap statement names the unknown-codec retry."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "evidence.html#pex-ref-23",
+      "criterion": "Profile dimension 4, 4 anchor: the way back is one step, and each link tells where it goes.",
+      "evidence": "The way-back links on the evidence entries read only 'journey.html', 'index.html' and 'notes.html', repeated for 34 entries. Evidence links are not styled differently from internal links in site.css.",
+      "consequence": "After following a reference, a reader cannot tell from the link which statement they return to, and cannot tell evidence links from page links at a glance.",
+      "change": "Each way-back link says which statement it returns to, for example the statement's opening words. Evidence links look different from internal links, in the same way on every page.",
+      "check": "The link text of an evidence entry's way back names the citing statement, and evidence links differ visibly from page links in the stylesheet."
+    }
+  ],
+  "question": null
+}

@@ -1,0 +1,83 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup; no capture was handed over, so the first screen was not seen. pages/index.html opens with a declares block that quotes the package's own one-line purpose (src/requests/__init__.py#L10) and a second declares block on the quickstart's promise of automatic decoding. The audience (someone who reads r.text) is stated, marked as an inference. The four parts are listed, and a 'Start the journey' link goes to journey.html#step-1. It is not a 4 because the page's own heading narrows the subject to 'how a response's body becomes text' and the audience sentence sits below two quotations."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "The journey (pages/journey.html) runs from Response.content bytes through header encoding and the apparent_encoding guess to the decode. It states why: a wrong guess surfaces as wrong characters, because errors are replaced. Branches are told where met: None content, utf-8 fallback when no detector is installed, retry on an unknown encoding name. Unknowns carry reasons: where Response.encoding is first set, and which detector is installed. Tasks 1, 2, 4 and 5 were attempted from the pages alone. Depth is uneven in two places. Step 3 is headed 'The encoding is guessed' but never says the guess is made only when no encoding was set, so the reader needs the figure for that. Step 2 does not say what happens for a content type that is neither text nor JSON. The streaming and JSON branches are one or two sentences each on notes.html."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2. Headings read as an outline (opening, four steps, branches, Not known) and each page opens with its point. I listed the branches of each statement's cited lines under source/ and capped two statements. (1) pages/journey.html step 1, first block (pex-cite-1), cites src/requests/models.py#L1038-L1046. Those lines hold `raise RuntimeError(...)` when `_content_consumed` (L1040-L1041), and the block does not say it. It says only 'unless streaming has already consumed the body'. The error is told in the next block (pex-cite-3), which is another block. (2) Step 3, first block (pex-cite-8), cites models.py#L1068-L1075. L1074-L1075 call apparent_encoding only `if self.encoding is None`, but the block says that for a non-empty body Response.text asks apparent_encoding for a guess and decodes with it. The 'only when no encoding is set' condition is in the figure and the step 2 heading, not in this block. The other statements on the opening and in the steps had every branch of their cited lines in their own block. Examples: the opening's content, apparent_encoding and text items; step 2's three blocks; step 3's apparent_encoding and compat blocks; step 4's outcome and branch. Density was judged from text and blocks only, with no capture."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The cap does not apply. The opening links to journey.html#step-1. Steps 1 to 3 each end with a 'Next: step N' link. Step 4, the last step, links on to notes.html#branches, and notes.html links back to step 1. Every page has the same contents link and site nav. checks.json records all links and references as passed. I followed pages/index.html#pex-cite-1 to evidence.html#pex-ref-1, which shows the pinned commit, the lines and their text, and a link back to the citing statement. It is not a 4 for three reasons. The back link is labelled only 'index.html' or 'journey.html', not the statement. The figure's 11 evidence routes are bunched in one paragraph after the text equivalent. Quotation references show two near-identical evidence links each."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no usable sandbox), so no score above 0 is allowed. I read the markup, caption and text equivalent of pages/journey.html#figure-decode. Its 5 marked edges carry references, and its 7 labels are all in the text equivalent. Its order (bytes, encoding set?, yes or no, decode, str) matches models.py#L1066-L1089. It does not contradict its page's text, and it draws the central relationship, so the 0 conditions do not apply. The text equivalent states the order, the yes and no conditions and the outcome. The empty body and streaming are left out and said so in a gap statement inside the figure."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No capture at any viewport was handed over, so contrast at rendered size and reflow at a narrow width were not observed. Recorded and read: the keyboard checks passed for every route stop. Pages set lang, have a single h1 and h2 sections in order, and have a labelled nav. The figure svg has role=img and an aria-label. site.css uses dark text (#1f2328) on #fbfaf7 and underlined links, and the figure's meaning does not rest on colour alone. These are all from markup and CSS, not from a keyboard pass or a capture."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses the encoding: the response's own encoding if set, otherwise the guess from apparent_encoding, then decodes with errors replaced", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "streaming with iter_content(decode_unicode=True): chunks are decoded only when an encoding is set, and otherwise handed back as undecoded bytes", "disposition": "missing" },
+    { "relationship": "the retry branch: an unknown encoding name makes the decode retry with Python's default, and the empty-body early return", "disposition": "missing" },
+    { "relationship": "Response.json() picks a UTF codec itself when no encoding is set and the body is over three bytes, instead of using the text path", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-1",
+      "detail": "Step 1's first block cites models.py#L1038-L1046, which holds the `raise RuntimeError` for an already-consumed body (L1040-L1041). The block says only 'unless streaming has already consumed the body'. What happens in that case is told in the next block (pex-cite-3), which is another statement."
+    },
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-8",
+      "detail": "Step 3's first block says that for a non-empty body Response.text asks apparent_encoding for a guess and decodes with it. Its cited lines (models.py#L1074-L1075) guess only `if self.encoding is None`. The limiting condition, 'only when no encoding is set', is not in the block. It is in the figure and the step 2 heading."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-3",
+      "criterion": "Profile 3, information structure: a qualification sits with its statement (and the cap on a statement that reads wider than its cited lines).",
+      "evidence": "Step 3's first block reads 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it.' It cites models.py#L1068-L1075, where the guess happens only under `if self.encoding is None`.",
+      "consequence": "A reader of step 3 alone concludes every non-empty body is guessed, even when the server named a charset in step 2. That contradicts the figure and the caption.",
+      "change": "Step 3's first block says the guess is used only when Response.encoding is None (nothing named by the headers or set by the caller), and that a set encoding is used as it is.",
+      "check": "The block at step 3 holds the condition 'when Response.encoding is None' or an equivalent in a data-pex-condition element inside that same block."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#step-1",
+      "criterion": "Profile 3, information structure: a qualification sits with its statement; an error branch counts as a condition.",
+      "evidence": "The first block of step 1 cites models.py#L1038-L1046 and says 'unless streaming has already consumed the body', but not what then happens. The `raise RuntimeError(\"The content for this response was already consumed\")` is in the third block.",
+      "consequence": "A reader of the first block alone does not learn that reading content a second time after streaming raises an error. The branch a reader meets on the journey is split from its statement.",
+      "change": "The statement that content is read in one go also says, in the same block, that when streaming has already consumed the body, reading it raises a RuntimeError.",
+      "check": "The block citing models.py#L1038-L1046 holds the RuntimeError outcome in a data-pex-condition element."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "Profile 5, visual explanation: each required relationship has one figure that shows it at a glance.",
+      "evidence": "notes.html has no figure. The streaming branch (iter_content with decode_unicode, which hands back undecoded bytes when Response.encoding is None) and the json() codec choice are told in one or two prose sentences. The only drawing is figure-decode on journey.html.",
+      "consequence": "A reader cannot see at a glance how streaming departs from the text path. They must read three cited blocks to learn that streaming never guesses.",
+      "change": "A second figure on the notes page shows the iter_content decode_unicode branch beside the text path: an encoding set means incremental decode, and none means raw bytes, with edges carrying references, a caption and a text equivalent.",
+      "check": "pages/notes.html holds a marked figure whose drawing and text equivalent name both the encoding-set and the encoding-None outcomes of the streaming decoder, with referenced edges."
+    }
+  ],
+  "question": null
+}
