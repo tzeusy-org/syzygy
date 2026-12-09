@@ -7,6 +7,7 @@ import { repairHandOver, type AssessmentRecord, type RelationshipDisposition } f
 import {
   captureTargets,
   capturesList,
+  coachChecks,
   earlierRelationships,
   escalationOwed,
   readProfileReference,
@@ -14,7 +15,7 @@ import {
   viewName,
   type EscalationRecord,
 } from './coach.js';
-import type { RouteStop } from './publication.js';
+import type { CheckResult, RouteStop } from './publication.js';
 import { openRunRecord, type RunRecord } from './run-record.js';
 
 const ROUTE: RouteStop[] = [
@@ -151,6 +152,39 @@ describe('PEX-REQ-050: a run escalates at most once, for one named question of a
     const unanswered = recordOf([valid('c-1', 'Q?')], [{ ...answered, answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } }]);
     expect(repairHandOver(unanswered, 'c-1', 'ignored')?.escalation).toEqual({ question: 'Q?', answer: { unknown: 'the escalation attempt ended tool-error, so its result is no answer' } });
     expect(repairHandOver(recordOf([valid('c-1', null)]), 'c-1')?.escalation).toBeNull();
+  });
+});
+
+// The four results a check records, exactly (0.2.7, A-467; PEX-REQ-021). A fifth, or one fewer, fails the typecheck here, so a
+// change to the set is seen by every reader below: the stop (`stop.ts`, which reads only `not-run` and `failed`), the coach's
+// `checks.json`, the author's repair hand-over and the run record, which carry the value as it was recorded.
+type Results = 'passed' | 'failed' | 'not-run' | 'external';
+const exactly: [CheckResult['result']] extends [Results] ? ([Results] extends [CheckResult['result']] ? true : false) : false = true;
+
+describe('an outside link\'s result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021)', () => {
+  const external: CheckResult = { check: 'link', subject: 'pages/index.html: https://example.org/', result: 'external', detail: 'a link outside the site' };
+  const withChecks = (record: RunRecord): RunRecord => ({ ...record, checks: [{ candidate: 'c-1', ...external }, { candidate: 'c-2', ...external, subject: 'other' }] });
+
+  it('pins the set of results', () => {
+    expect(exactly).toBe(true);
+  });
+
+  it('copies the result into the coach\'s checks.json and the repair hand-over as recorded', () => {
+    const record = withChecks(recordOf([valid('c-1', null, [{ relationship: 'parse feeds run', disposition: 'missing' }])]));
+    expect(JSON.parse(coachChecks(record, 'c-1'))).toEqual({
+      candidate: 'c-1',
+      results: [{ check: 'link', subject: 'pages/index.html: https://example.org/', result: 'external', detail: 'a link outside the site' }],
+      trustFailures: [],
+    });
+    const handed = { ...record, assessments: [{ ...record.assessments[0]!, repairs: ['Say what the link is.'] }] as unknown as RunRecord['assessments'] };
+    expect(repairHandOver(handed, 'c-1')?.checks.results).toEqual([
+      { check: 'link', subject: 'pages/index.html: https://example.org/', result: 'external', detail: 'a link outside the site' },
+    ]);
+  });
+
+  it('tells the coach what each result means', () => {
+    const coach = readFileSync(new URL('../recipe/coach.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+    expect(coach).toContain('Each result is `passed`, `failed`, `not-run` (the check could not run) or `external` (a link outside the site, marked as external and neither fetched nor resolved; not a check not run).');
   });
 });
 

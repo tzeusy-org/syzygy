@@ -19,6 +19,9 @@ directory holds; read it first, then this file.
    the journey's steps. Read the pages' markup with it.
 4. `checks.json`: what the capability's own checks found. Those results
    are already recorded; do not copy them into your trust failures.
+   Each result is `passed`, `failed`, `not-run` (the check could not
+   run) or `external` (a link outside the site, marked as external and
+   neither fetched nor resolved; not a check not run).
    Report a trust failure only where you saw it yourself.
    The text-equivalent check reads labels only. For each figure you
    inspect, read its text equivalent against its drawing: if the
