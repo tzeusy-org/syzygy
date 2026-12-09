@@ -6,10 +6,10 @@
 **Author:**               worker (agent session), for syzygy-x0j4.6.1 (M3-A)
 **Date:**                 2026-12-09
 
-DRAFT: final once 0.2.4 is on main. Adopted by agent adoption A-461
-(`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag `polaris-explanation-v0.2.5` on the merge commit on
-main. Predecessor: 0.2.4, adopted by A-463 (design profile version 3, syzygy-x0j4.26), tag `polaris-explanation-v0.2.4`;
-the landing order is #1224 (0.2.2), #1223, x0j4.26 (0.2.4, recipe version 5), then this change.
+Adopted by agent adoption A-461 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag
+`polaris-explanation-v0.2.5`, created on the merge commit on main. Predecessor: 0.2.4, adopted by A-463 (design profile
+version 3, syzygy-x0j4.26), tag `polaris-explanation-v0.2.4`. The row number A-461 was assigned before A-462 and A-463 and
+is kept.
 
 ## Current meaning
 
@@ -113,9 +113,20 @@ None. "Opening" and "primary reading route" are the specification's own terms.
 
 ## Downstream impact
 
-**Method.** To be run at landing, over the paths tracked at the merge of main into the branch, for the literals
-`PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`, the predecessor's version strings and `recipe version 5`
-(case-sensitive, fixed strings), by `git grep -l -I -F` and by a Python read of each tracked text file; the two must agree.
+**Method.** Run over the 12,528 paths tracked at the branch's merge of main at 0.2.4 (`95538c5df`), with this change's
+spec edits in the working tree, for eight literals: `PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`,
+``polaris-explanation` 0.2.4``, `polaris-explanation 0.2.4`, `polaris-explanation-v0.2.4` and `recipe version 5`
+(case-sensitive, fixed strings), by `git grep -l -I -F` and by a Python read of each tracked file that holds no NUL in its
+first 8,000 bytes. The two agree on every literal: 17, 14, 24, 25, 0, 1, 4 and 2 files, 40 in their union. By place: one
+in `.syzygy` (the adoption log: earlier rows, history), seven under `apps/syzygy/src` and thirteen under
+`packages/polaris-explanation/src` (this change's code and tests, or citations whose meaning is unchanged), four under
+`docs/evidence/syzygy-x0j4-5-1` and four under `docs/reviews/syzygy-x0j4` (records and raw reviews: history, not edited),
+one under `docs/evidence/syzygy-x0j4-6-1` (this change's mutants runner), `docs/polaris-explanation/DESIGN-PROFILE.md`
+(cites PEX-REQ-040's refusal of an assessment, unchanged), and nine under the change directory, dispositioned below.
+`FUNNEL-SUMMARY.md` and the earlier deltas are history. A second sweep, for the replaced wording ("entry page's first
+block", "neither kind nor framing", "listed as missing") outside the archive, reviews and evidence, finds it only in this
+delta's quotations; the spec's remaining "relationship is missing" (PEX-REQ-051's scenario) is a relationship the kept
+candidate's valid assessment judged missing, which is unchanged.
 
 | Dependent | Disposition |
 |---|---|
@@ -138,5 +149,5 @@ so its journey check fails and its figures have no marked edge; nothing re-runs 
 ## Review
 
 **Required class:**  one independent review (CC-REV-4 as amended 2026-11-21), gating nothing.
-**Reviewer:**        to be named, on the syzygy-x0j4.6.1 pull request.
+**Reviewer:**        named on the syzygy-x0j4.6.1 pull request.
 **Verdict:**         pending.

@@ -1,10 +1,19 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.4, adopted by agent adoption A-463**
+> **Version 0.2.5, adopted by agent adoption A-461**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.4`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.4 changes one reader note and one
-> open question, and no requirement or scenario: the design profile is
+> with the tag `polaris-explanation-v0.2.5`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.5 amends four requirements, one
+> scenario and one reader note, and adds no requirement or scenario: the
+> opening check reads the opening's first block that is not framing, a
+> journey step carries a kind, an edge a check reads is one the
+> conventions mark and an unmarked one is the coach's judgment, and a
+> relationship an invalid assessment did not judge is Unknown, not
+> missing (PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-040's second
+> scenario and the "Trust failure" note, (a); syzygy-x0j4.6.1;
+> `SEMANTIC-DELTA-0.2.5.md`). 0.2.4, adopted by A-463 with the tag
+> `polaris-explanation-v0.2.4`, changed one reader note and one open
+> question, and no requirement or scenario: the design profile is
 > version 3, after version 2's trial (syzygy-x0j4.26; the "Design
 > profile" note and U-4; `SEMANTIC-DELTA-0.2.4.md`). 0.2.3, adopted by
 > A-459 with the tag `polaris-explanation-v0.2.3`, changed PEX-REQ-005,
@@ -185,8 +194,9 @@ Reader notes, binding on how this file is read:
   exists, the list is Unknown, not empty.
 - **Trust failure.** One of these results, recorded for a candidate, and
   nothing else: (a) an evidence reference that fails, or an edge,
-  condition or transition of a figure that carries none (PEX-REQ-020,
-  PEX-REQ-032); (b) an internal link or fragment that does not resolve
+  condition or transition of a figure that carries none, as the
+  conventions mark it or, for one left unmarked, as the coach judges it
+  (PEX-REQ-020, PEX-REQ-032); (b) an internal link or fragment that does not resolve
   (PEX-REQ-021); (c) a figure with no text equivalent, one whose equivalent
   lacks a label the figure shows, or, as the coach judges it, one whose
   equivalent does not state the figure's order, conditions and outcomes
@@ -983,7 +993,9 @@ warrants:
 Group: The reader contract. Form: **state projection/query**.
 
 **Required behavior.** WHEN a reader opens the site's entry page, the
-first block SHALL be one of two things: a block of kind *declares*
+first block of the opening that is not framing, the opening being the
+first stop of the primary reading route that the entry page lists, SHALL
+be one of two things: a block of kind *declares*
 carrying at least one resolving evidence reference; or the fixed form
 that says the subject declares no purpose in the admitted set. An opening
 that is neither is a failed check, marked at the opening. A purpose the
@@ -995,7 +1007,8 @@ purpose is not decided by any check (U-2).
   block is of kind *declares* with a resolving reference; one whose first
   block states a purpose with no reference; one whose first block is the
   fixed no-declared-purpose form.
-- **Observable**: the entry page's first block; the check results.
+- **Observable**: the opening's first block that is not framing; the
+  check results.
 - **Oracle**: the first and third candidates pass the opening check; the
   second is recorded as a failed check and carries a mark in the opening
   block. Bounded by three fixtures.
@@ -1040,8 +1053,8 @@ step a block that carries a kind. After the journey the site SHALL hold
 at least one block marked as a branch or a limit of it, or the fixed form
 saying the author identified none. Where the author gives no journey, the
 site SHALL hold in its place a block of kind *Unknown* with its reason. A
-site with neither, or a journey step with neither kind nor framing mark,
-is a failed journey check.
+site with neither, or a journey step that carries no kind (a framing step
+carries none), is a failed journey check.
 
 - **Case**: a checker publishes three fixture candidates: one holding a
   journey of three steps and one limit; one holding an Unknown block in
@@ -1084,8 +1097,13 @@ Group: The reader contract. Form: **invariant**.
 the run record SHALL say whether the kept candidate draws it, naming the
 figure, or that it is missing, or, where no valid assessment of the kept
 candidate judged it, Unknown with the reason *not assessed for this
-candidate*. A relationship that is Unknown is not drawn. Every edge, condition and transition a
-figure shows SHALL carry an evidence reference. The capability never
+candidate*. A relationship that is Unknown is not drawn. Every edge,
+condition and transition a figure shows SHALL carry an evidence
+reference. An edge, condition or transition is an element the conventions
+mark as one, and the capability's check reads those. Whether a shape the
+author left unmarked draws one is the coach's judgment: one that does is a
+trust failure of class *reference* that the coach reports, naming the
+figure, and no check of the capability's decides it. The capability never
 removes one: an edge published with no reference, or with a failing one,
 is kept, marked at the figure as PEX-REQ-022 requires, and is a trust
 failure. Leaving an unsupported edge out is the author's act, and the
@@ -1301,7 +1319,8 @@ the coach is not asked again for that candidate.
 - **WHEN** a repaired candidate removes a figure for a required
   relationship and the coach marks visual explanation *not-applicable*
 - **THEN** that assessment is recorded as invalid, and the relationship is
-  listed as missing
+  not recorded as drawn for that candidate: it is Unknown, *not assessed
+  for this candidate*
 
 ```yaml
 warrants:
