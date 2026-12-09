@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Rule-6 mutants for syzygy-x0j4.22, the #1215 review's S1 to S3: the keyed helpers refuse reflective names and foreign
-targets, and the placement guard holds them (S1); the result readers read only the file their walk saw (S2); the link check and
-admission handle names every object inherits (S3, the pre-#1215 lookups restored). One mutant per way each could be lost, each
-observed through the test file that pins it.
+"""Rule-6 mutants for syzygy-x0j4.22, the #1215 review's S1 to S3 and the #1226 review's corrections: the keyed helpers refuse
+reflective names, keys that are not strings, and foreign targets (namespaces and the global object among them), and the placement
+guard holds them (S1, #1226 S1 and N1); the result readers read only the file their walk saw, by device and inode and by the
+kernel's path for the open file (S2, #1226 S2 and N4); the link check and admission handle names every object inherits (S3, the
+pre-#1215 lookups restored). One mutant per way each could be lost, each observed through the test file that pins it. The first
+record (mutants-2026-12-09.json) ran this tool as of 50f3be1c2; the second (mutants-r2-2026-12-09.json) runs it as amended for
+the #1226 review.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
@@ -42,19 +45,20 @@ EGRESS = "apps/syzygy/src/explain/egress.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
 
 MUTANTS = [
+    # The #1215 review's S1, as the #1226 corrections left keyed.ts (K1 to K6 and G1 to G3 re-run on the new bytes).
     ("K1-own-reads-reflective", "S1", "own() returns what a record holds under a reflective name (String's prototype)", KEYED,
-     "  return !reflective(key) && Object.hasOwn(record, key) ? record[key] : undefined;",
+     "  return usable(key) && Object.hasOwn(record, key) ? record[key] : undefined;",
      "  return Object.hasOwn(record, key) ? record[key] : undefined;", KEYED_TEST),
     ("K2-entry-reads-reflective", "S1", "entry() returns a table's member under a reflective name", KEYED,
-     "  if (reflective(key) || !Object.hasOwn(table, key)) throw", "  if (!Object.hasOwn(table, key)) throw", KEYED_TEST),
+     "  if (!usable(key) || !Object.hasOwn(table, key)) throw", "  if (!Object.hasOwn(table, key)) throw", KEYED_TEST),
     ("K3-put-writes-reflective", "S1", "put() writes under a reflective name", KEYED,
-     "  if (reflective(key)) throw new Error(`no member may be written", "  if (false) throw new Error(`no member may be written", KEYED_TEST),
+     "  if (!usable(key)) throw new Error(`no member may be written", "  if (false) throw new Error(`no member may be written", KEYED_TEST),
     ("K4-put-any-prototype", "S1", "put() writes on an instance of a class (a Map, a list)", KEYED,
-     "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor')) throw",
-     "  if (Object.hasOwn(record, 'constructor')) throw", KEYED_TEST),
-    ("K5-put-builtin-prototype", "S1", "put() writes on a built-in prototype (String.prototype, Object.prototype)", KEYED,
-     "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor')) throw",
-     "  if (prototype !== PLAIN && prototype !== null) throw", KEYED_TEST),
+     "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor') || Object.getOwnPropertySymbols(record).length > 0) {",
+     "  if (Object.hasOwn(record, 'constructor') || Object.getOwnPropertySymbols(record).length > 0) {", KEYED_TEST),
+    ("K5-put-builtin-prototype", "S1", "put() writes on a record that owns a constructor (Object.prototype, a parsed record)", KEYED,
+     "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor') || Object.getOwnPropertySymbols(record).length > 0) {",
+     "  if ((prototype !== PLAIN && prototype !== null) || Object.getOwnPropertySymbols(record).length > 0) {", KEYED_TEST),
     ("K6-list-drops-prototype", "S1", "the reflective list no longer names prototype", KEYED,
      "  'constructor', 'prototype', '__proto__',", "  'constructor', '__proto__',", KEYED_TEST),
     ("G1-literal-reflective-call", "S1", "a core module calls own() with the literal key constructor", LINKS,
@@ -65,14 +69,38 @@ MUTANTS = [
     ("G3-keyed-edited", "S1", "keyed.ts changes without the guard's digest changing", KEYED,
      "/** The prototype of a plain object, read from a new one rather than named. */",
      "/** The prototype of a plain object. */", GUARD),
-    ("R1-identity-unchecked", "S2", "readBounded reads a file other than the one the walk saw", PUBLISH,
+    # The #1226 review's S1: a key that is not a string, converted more than once; and N1: a namespace or the global object.
+    ("K7-key-converted", "S1-1226", "the helpers take a key that is not a string and convert it, as before the #1226 corrections", KEYED,
+     "const usable = (key: unknown): key is string => typeof key === 'string' && !REFLECTIVE.has(key);",
+     "const usable = (key: unknown): key is string => !REFLECTIVE.has(String(key));", KEYED_TEST),
+    ("K8-entry-takes-non-string", "S1-1226", "entry() lets a key that is not a string reach its table check", KEYED,
+     "  if (typeof key !== 'string') throw new Error('a key must be a string');\n  if (!usable(key) || !Object.hasOwn(table, key))",
+     "  if (!usable(key) || !Object.hasOwn(table, key))", KEYED_TEST),
+    ("K9-put-takes-non-string", "S1-1226", "put() lets a key that is not a string reach its name check", KEYED,
+     "  if (typeof key !== 'string') throw new Error('a key must be a string');\n  if (!usable(key)) throw",
+     "  if (!usable(key)) throw", KEYED_TEST),
+    ("K10-put-namespace", "N1-1226", "put() writes on a namespace or the global object (JSON, Math, Reflect, Atomics, Intl, globalThis)", KEYED,
+     " || Object.getOwnPropertySymbols(record).length > 0) {", ") {", KEYED_TEST),
+    ("G4-symbols-read-elsewhere", "N1-1226", "a core module other than keyed.ts reads an object's symbols", LINKS,
+     "import { own } from './keyed.js';\n", "import { own } from './keyed.js';\nexport const leak = (value: object): unknown => Object.getOwnPropertySymbols(value);\n", GUARD),
+    # The #1215 review's S2 (R1 to R4, re-run on the new bytes), and the #1226 review's S2 and N4 (R5 to R7).
+    ("R1-identity-unchecked", "S2", "readBounded reads a file other than the one the walk saw, by device or inode", PUBLISH,
      "    if (seen !== undefined && (opened.dev !== seen.dev || opened.ino !== seen.ino)) return 'not-a-file';\n", "", RACE),
-    ("R2-author-passes-nothing", "S2", "the stand-in author's result reader passes no identity", PUBLISH,
-     "await readBounded(path.join(directory, entry), left, stats);", "await readBounded(path.join(directory, entry), left);", RACE),
-    ("R3-intake-passes-nothing", "S2", "the intake of an attempt's out/ passes no identity", EGRESS,
-     "left, seen.get(entry.path)) : undefined;", "left) : undefined;", RACE),
-    ("R4-coach-passes-nothing", "S2", "the stand-in coach's assessment reader passes no identity", COMMAND,
-     "readBounded(file, ASSESSMENT_LIMIT, stats);", "readBounded(file, ASSESSMENT_LIMIT);", RACE),
+    ("R2-author-passes-nothing", "S2", "the stand-in author's result reader passes nothing to compare", PUBLISH,
+     "await readBounded(path.join(directory, entry), left, { dev: stats.dev, ino: stats.ino, real: path.join(anchor, ...entry.split('/')) });",
+     "await readBounded(path.join(directory, entry), left);", RACE),
+    ("R3-intake-passes-nothing", "S2", "the intake of an attempt's out/ passes nothing to compare", EGRESS,
+     "left, seen.files.get(entry.path)) : undefined;", "left) : undefined;", RACE),
+    ("R4-coach-passes-nothing", "S2", "the stand-in coach's assessment reader passes nothing to compare", COMMAND,
+     "readBounded(file, ASSESSMENT_LIMIT, { dev: stats.dev, ino: stats.ino, real: path.join(anchor, 'out', ASSESSMENT_FILE) });",
+     "readBounded(file, ASSESSMENT_LIMIT);", RACE),
+    ("R5-path-unchecked", "S2-1226", "readBounded reads an open file the kernel names by another path than the walk meant", PUBLISH,
+     "    if (seen !== undefined && (await openedAt(handle.fd)) !== seen.real) return 'not-a-file';\n", "", RACE),
+    ("R6-dev-unchecked", "N4-1226", "readBounded compares the inode alone (the #1226 review's X2)", PUBLISH,
+     "(opened.dev !== seen.dev || opened.ino !== seen.ino)", "(opened.ino !== seen.ino)", RACE),
+    ("R7-ino-unchecked", "N4-1226", "readBounded compares the device alone", PUBLISH,
+     "(opened.dev !== seen.dev || opened.ino !== seen.ino)", "(opened.dev !== seen.dev)", RACE),
+    # The #1215 review's S3: the pre-#1215 lookups restored.
     ("S1-link-plain-index", "S3", "the link check looks a target up by plain index, as before #1215", LINKS,
      "own(files, target) === undefined", "files[target] === undefined", T021),
     ("S2-parent-plain-index", "S3", "admission looks an element's required parent up by plain index, as before #1215", ADMISSION,
@@ -168,12 +196,14 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.22 rule-6 mutants: reflective names and foreign targets in the keyed helpers, the result readers' file identity, and inherited names in the link check and admission (the #1215 review S1 to S3)",
+        "title": "syzygy-x0j4.22 rule-6 mutants: reflective names, keys that are not strings and foreign targets in the keyed helpers, the result readers' file identity and path, and inherited names in the link check and admission (the #1215 review S1 to S3; the #1226 review S1, S2, N1 and N4)",
         "bead": "syzygy-x0j4.22",
         "commit": commit,
         "subject": subjects,
         "subjectSha256": subject_digests,
         "tool": "docs/evidence/syzygy-x0j4-22/tools/run_mutants.py",
+        "toolSha256": sha256(Path(__file__).read_bytes()),
+        "earlier": "docs/evidence/syzygy-x0j4-22/mutants-2026-12-09.json ran this tool as of 50f3be1c28928abc7ca6fa301e6251e968638eb1 (15 mutants, before the #1226 review); it stays, bound to that commit",
         "unmutatedRunsGreen": green,
         "unmutatedRunsIdentical": identical,
         "unmutated": [{key: value for key, value in entry.items() if key != "states"} for entry in unmutated],
