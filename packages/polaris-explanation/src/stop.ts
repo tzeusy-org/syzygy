@@ -1,7 +1,9 @@
 // The stop of a run with no loop. Of the five stop reasons (`vocabulary.ts`), the first that applies is recorded: a run blocked
-// at preparation (a declaration, policy, subject or commit it could not read) stops *evidence or access blocked*; any other run
-// of this version stops *recipe defect*, because it published no candidate (`design.md`, "A run's states", row 3). The author
-// step that can publish one arrives with tasks 1.16 to 1.18; until then this is honest about why nothing was published.
+// at preparation (a declaration, policy, subject or commit it could not read) stops *evidence or access blocked*, and so does a
+// run that published a candidate and had no coach to assess it (no session launcher, or a stand-in with no coach result): it
+// could not go on for want of that input, which is not a defect of its recipe (syzygy-x0j4.11; PEX-REQ-051's table). A run
+// that published nothing, or whose coach step could start no attempt because the recipe or its settings could not be read,
+// stops *recipe defect* (`design.md`, "A run's states", row 3).
 import type { RunRecord } from './run-record.js';
 import type { StopReason } from './vocabulary.js';
 
@@ -10,14 +12,21 @@ export interface StopDecision {
   readonly detail: string;
 }
 
-/** `published` names the candidate an author's result published (syzygy-x0j4.4.3), when one did, and `unassessed` why no coach
- * attempt assessed it: it has no assessment, so the run stops *recipe defect*, and says why. `unpublished` says why none was
+/** `published` names the candidate an author's result published (syzygy-x0j4.4.3), when one did; `noCoach` why the run had no
+ * coach to assess it, which stops it *evidence or access blocked*; `unassessed` why the coach step started no attempt, which
+ * leaves the candidate with no assessment, so the run stops *recipe defect*, and says why. `unpublished` says why none was
  * published. */
 export function stopWithoutLoop(
   blocked: string | undefined,
-  published?: { readonly candidate?: string; readonly unassessed?: string; readonly unpublished?: string },
+  published?: { readonly candidate?: string; readonly unassessed?: string; readonly noCoach?: string; readonly unpublished?: string },
 ): StopDecision {
   if (blocked !== undefined) return { reason: 'evidence or access blocked', detail: blocked };
+  if (published?.candidate !== undefined && published.noCoach !== undefined) {
+    return {
+      reason: 'evidence or access blocked',
+      detail: `candidate ${published.candidate} was published, and the run had no coach to assess it: ${published.noCoach}; an assessment needs a coach, so the run could not go on`,
+    };
+  }
   if (published?.candidate !== undefined) {
     return {
       reason: 'recipe defect',

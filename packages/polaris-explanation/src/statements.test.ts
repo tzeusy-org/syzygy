@@ -31,6 +31,21 @@ describe('the statement reader', () => {
     expect(findings('<p data-pex-kind="unknown">Unknown.</p><p data-pex-kind="unknown">Unknown: <span data-pex-reason=""> </span></p>')).toEqual([
       ['statement-kind', 'p', 'the Unknown block states no reason'],
       ['statement-kind', 'p', 'the Unknown block states no reason'],
+      // The empty reason is also a qualification a reader cannot see (syzygy-x0j4.20 item 9).
+      ['qualification', 'span', 'the qualification (data-pex-reason) holds no text a reader sees without interaction'],
+    ]);
+  });
+
+  // syzygy-x0j4.20 item 9: a qualification inside its block that holds no text a reader sees (empty, whitespace, a zero-width
+  // character, or words only in a title shown on hover) is a failed qualification check; one with words passes.
+  it('fails a qualification that holds no text a reader sees without interaction', () => {
+    expect(findings([
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">x <span data-pex-condition="" title="only on Linux"></span></p>',
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">y <span data-pex-gap="">&#xa0;\u200b</span></p>',
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">z <span data-pex-condition="">only on Linux</span></p>',
+    ].join(''))).toEqual([
+      ['qualification', 'span', 'the qualification (data-pex-condition) holds no text a reader sees without interaction'],
+      ['qualification', 'span', 'the qualification (data-pex-gap) holds no text a reader sees without interaction'],
     ]);
   });
 

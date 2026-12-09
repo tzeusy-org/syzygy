@@ -62,7 +62,7 @@ export type { BuiltFile, SendDecision, SendOutcomeKind, SendQuestion, SendRecord
 export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';
 export {
-  ATTEMPT_ENDS, HANDOVER_FILE, MODEL_NAME, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings,
+  ATTEMPT_ENDS, HANDOVER_FILE, MODEL_NAME, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings, readStepSettings,
   readToolResult, readToolStream, recordAttempt, unreportedAttempt,
 } from './session.js';
 export type {

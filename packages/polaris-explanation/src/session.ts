@@ -126,6 +126,18 @@ export function readSettings(bytes: Uint8Array | undefined): RecipeSettings | { 
   };
 }
 
+/** The settings a step of a run starts with: the recipe's, when its ceilings are in the measure the run's budget is in. A step's
+ * ceiling has to fit in what remains of the budget (PEX-REQ-050), which no comparison across two measures can say, so a recipe
+ * whose ceilings are in another measure starts no step (syzygy-x0j4.20 item 10). */
+export function readStepSettings(bytes: Uint8Array | undefined, budgetMeasure: string): RecipeSettings | { readonly fault: string } {
+  const settings = readSettings(bytes);
+  if ('fault' in settings) return settings;
+  if (settings.ceilings.measure !== budgetMeasure) {
+    return { fault: `${SETTINGS_FILE} gives its ceilings in ${settings.ceilings.measure}, and the run's budget is in ${budgetMeasure}` };
+  }
+  return settings;
+}
+
 /** The file a session is handed to read first, under its working directory. */
 export const HANDOVER_FILE = 'handover.md';
 

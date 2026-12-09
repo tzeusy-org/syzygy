@@ -147,13 +147,15 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
       resultTaken: true,
     }]);
-    // The kept result is published as the stand-in's; the stand-in records no coach result, so no coach attempt is started and
-    // the run stops recipe defect over it.
+    // The kept result is published as the stand-in's, and is the run's kept candidate (PEX-REQ-051: the first published one;
+    // syzygy-x0j4.20 item 11). The stand-in records no coach result, so no coach attempt is started, and the run stops for want
+    // of a coach: an input it lacked, not a defect of its recipe (syzygy-x0j4.11).
     const candidates = record['candidates'] as { identity: string; origin: string }[];
     expect(candidates.map((candidate) => candidate.origin)).toEqual(['stand-in']);
+    expect(record['keptCandidate']).toBe(candidates[0]!.identity);
     expect(record['stop']).toEqual({
-      reason: 'recipe defect',
-      detail: `candidate ${candidates[0]!.identity} was published, but no coach assessed it: the stand-in records no coach result (no coach/ directory) and no coach attempt was started, so no candidate has a valid assessment`,
+      reason: 'evidence or access blocked',
+      detail: `candidate ${candidates[0]!.identity} was published, and the run had no coach to assess it: ${'the stand-in records no coach result (no coach/ directory) and no coach attempt was started'}; an assessment needs a coach, so the run could not go on`,
       instant: '2026-12-08T00:00:04.000Z',
     });
   });

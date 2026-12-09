@@ -111,7 +111,9 @@ export interface RunRecord {
   readonly assessments: readonly AssessmentRecord[];
   /** The run's escalation, at most one: the question a valid assessment named and the answer as kept (PEX-REQ-050). */
   readonly escalations: readonly EscalationRecord[];
-  readonly keptCandidate: null;
+  /** The kept candidate's identity: the first published one until the loop's comparison replaces it (PEX-REQ-051), or null
+   * while none is published. */
+  readonly keptCandidate: string | null;
   readonly stop?: RunStop;
   /** Path under the output directory to SHA-256, for the manifest and every file under `site/`. Present once stopped. */
   readonly files?: Readonly<Record<string, string>>;

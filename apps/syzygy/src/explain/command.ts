@@ -59,6 +59,7 @@ import {
   type RunRecord,
   type SourceScreen,
   STEP_ROLES,
+  USAGE_MEASURES,
   type StepRole,
 } from '@syzygy/polaris-explanation';
 import { isArgvFault, readArgv } from '../argv.js';
@@ -136,7 +137,8 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --out <dir>              the output directory: absent or empty, outside every repository, one per run
   --declaration <file>     the run's declaration of providers and content classes, outside the output directory
   --budget <number>        the run's budget, in one usage measure
-  --budget-measure <name>  that measure (default: output-tokens)
+  --budget-measure <name>  that measure, one the session tool reports and the recipe's ceilings name: input-tokens,
+                           output-tokens, cache-creation-input-tokens or cache-read-input-tokens (default: output-tokens)
   --recipe <dir>           the recipe (default: the one shipped in packages/polaris-explanation)
   --stand-in <dir>         recorded session results used in place of real sessions
   --live <roles>           with --stand-in: the steps (author, coach, escalation; comma-separated) that start real
@@ -144,7 +146,6 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --help                   print this usage and exit
 `;
 
-const MEASURE = /^[a-z][a-z0-9-]{0,63}$/u;
 const REQUIRED = ['--repo', '--commit', '--out', '--declaration', '--budget'] as const;
 
 interface Inputs {
@@ -197,7 +198,11 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
   const limit = Number(budgetText);
   if (!/^[0-9]+(?:\.[0-9]+)?$/u.test(budgetText) || !(limit > 0) || !Number.isFinite(limit)) return { refused: `--budget must be a positive number; got ${JSON.stringify(budgetText)}` };
   const measure = read.values.get('--budget-measure') ?? 'output-tokens';
-  if (!MEASURE.test(measure)) return { refused: `--budget-measure must be a lowercase measure name; got ${JSON.stringify(measure)}` };
+  // One of the counts the session tool reports, which the recipe's ceilings are in too; never a currency (PEX-REQ-050, as
+  // 0.2.7 settles it; syzygy-x0j4.20 item 10).
+  if (!(USAGE_MEASURES as readonly string[]).includes(measure)) {
+    return { refused: `--budget-measure must be one of the usage measures the session tool reports (${USAGE_MEASURES.join(', ')}); got ${JSON.stringify(measure)}` };
+  }
   const standIn = read.values.get('--stand-in');
   const live = readLive(read.values.get('--live'), standIn);
   if ('refused' in live) return { refused: live.refused };
@@ -403,6 +408,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
           const assessed = await assess(published, launcherFor('coach'), launcherFor('escalation'), run, inputs.standIn, prepared, deps, out, write, () => record);
           if ('blocked' in assessed) blocked = assessed.blocked;
           else if ('unassessed' in assessed) published = { ...published, unassessed: assessed.unassessed };
+          else if ('noCoach' in assessed) published = { ...published, noCoach: assessed.noCoach };
         }
       }
     } finally {
@@ -508,12 +514,16 @@ type Published =
     /** Every file publication wrote under `site/`, by its path there, with the digest of the bytes it wrote (syzygy-x0j4.19). */
     readonly site: Readonly<Record<string, string>>;
     readonly unassessed?: string;
+    /** Why the run had no coach to assess the candidate: no session launcher, or a stand-in with no coach result. The run could
+     * not go on for want of that input (syzygy-x0j4.11). */
+    readonly noCoach?: string;
   }
   | { readonly unpublished: string };
 
 /** The published candidate's one assessment: a coach attempt on the run's launcher, when there is one and (for a stand-in) it
- * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked, or why
- * no coach attempt was started, or nothing. */
+ * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked; why the
+ * run had no coach at all (`noCoach`: no launcher, or a stand-in with no coach result); why the coach step started no attempt
+ * (`unassessed`: the recipe or its settings could not be read); or nothing. */
 async function assess(
   published: { readonly candidate: string; readonly pages: readonly string[]; readonly site: Readonly<Record<string, string>> },
   launcher: SessionLauncher | undefined,
@@ -525,10 +535,10 @@ async function assess(
   out: string,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
-): Promise<{ readonly blocked: string } | { readonly unassessed: string } | Record<string, never>> {
+): Promise<{ readonly blocked: string } | { readonly unassessed: string } | { readonly noCoach: string } | Record<string, never>> {
   if (launcher !== undefined && run !== undefined) {
     if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
-      return { unassessed: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
+      return { noCoach: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
     }
     // The coach's packet is built from site/: the shell pages go in first, so it holds every page a link points to (x0j4.23).
     // The shell pages' digests join publication's, so a capture is made only from what the two wrote (syzygy-x0j4.31).
@@ -536,7 +546,7 @@ async function assess(
     return coachStep({ run, launcher, escalationLauncher, out, published: { ...published, site: { ...published.site, ...shell } }, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
   if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
-  return { unassessed: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };
+  return { noCoach: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };
 }
 
 /** The attempt a coach result handed in with `--stand-in` is recorded under: no attempt of the run made it. */
@@ -664,6 +674,8 @@ async function publishAuthored(
       dimensions: 'fault' in settings ? unknownBecause(`the recipe's settings name no dimensions: ${settings.fault}`) : unobservedDimensions(settings.dimensions, NOT_ASSESSED),
     }],
     checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
+    // The first published candidate is kept (PEX-REQ-051); only the loop's ordered comparison replaces it (syzygy-x0j4.20 item 11).
+    keptCandidate: current().keptCandidate ?? publication.candidate,
   });
   const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
   const site: Record<string, string> = {};

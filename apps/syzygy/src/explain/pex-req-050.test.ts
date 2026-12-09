@@ -58,6 +58,25 @@ describe('PEX-REQ-050: an attempt with no usable result ends its step, is charge
     });
   });
 
+  // syzygy-x0j4.20 item 10: a step's ceiling must fit in what remains of the budget, which only one measure can say. A run whose
+  // budget is in another measure than the recipe's ceilings starts no step: no send, no attempt, no candidate.
+  it('starts no author attempt when the run\'s budget is in another measure than the recipe\'s ceilings', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const standIn = writeStandIn(scratch, { 'index.html': '<p>partial page</p>\n' }, toolResult());
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
+      '--budget-measure', 'input-tokens', '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 60, maxTurns: 5 }, 900), '--stand-in', standIn];
+    const run = await runExplain(args, declaredDependencies(authorStep(standInLauncher(standIn))));
+    expect(run.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect([record['sends'], record['attempts'], record['candidates']]).toEqual([[], [], []]);
+    expect(record['stop']).toEqual({
+      reason: 'recipe defect',
+      detail: "no candidate was published: no author attempt was started: settings.json gives its ceilings in output-tokens, and the run's budget is in input-tokens",
+      instant: expect.any(String),
+    });
+  });
+
   // Review N1: an author's out/ past its limits (1,000 entries or 32 MiB) is not read. The attempt ends unreadable-result, charged
   // as reported, with why in the stop; never the command's own fault.
   const MANY = Object.fromEntries(Array.from({ length: 1_001 }, (_unused, index) => [`page-${String(index).padStart(4, '0')}.html`, '<p>x</p>\n']));

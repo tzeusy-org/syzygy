@@ -114,7 +114,9 @@ export interface CheckResult {
   readonly check: CheckName;
   /** A site path, with a fragment where the subject is a figure or a stop. */
   readonly subject: string;
-  readonly result: 'passed' | 'failed' | 'not-run';
+  /** `external`: a link check on a link that points outside the site, which is marked as external and never fetched
+   * (PEX-REQ-021). It is not a check that did not run: the check ran, and found the link outside what it resolves. */
+  readonly result: 'passed' | 'failed' | 'not-run' | 'external';
   readonly detail: string;
 }
 
@@ -766,7 +768,7 @@ function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, s
     }
     let text: string;
     if (link.result === 'external') {
-      checks.push({ check: 'link', subject, result: 'not-run', detail: link.detail });
+      checks.push({ check: 'link', subject, result: 'external', detail: link.detail });
       text = `<span ${SHELL_ATTRIBUTE}="external"> (an external link, outside this explanation: not fetched)</span>`;
     } else {
       count += 1;

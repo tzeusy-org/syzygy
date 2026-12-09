@@ -338,9 +338,10 @@ describe('a coach attempt with no usable result, and a stand-in that records no 
     expect(run.seen.map((start) => start.attempt)).toEqual(['author-1']);
     expect(run.record['assessments']).toEqual([]);
     const candidate = (run.record['candidates'] as { identity: string }[])[0]!.identity;
+    // A run with no coach could not go on for want of that input: not a defect of its recipe (syzygy-x0j4.11).
     expect(run.record['stop']).toEqual({
-      reason: 'recipe defect',
-      detail: `candidate ${candidate} was published, but no coach assessed it: the stand-in records no coach result (no coach/ directory) and no coach attempt was started, so no candidate has a valid assessment`,
+      reason: 'evidence or access blocked',
+      detail: `candidate ${candidate} was published, and the run had no coach to assess it: the stand-in records no coach result (no coach/ directory) and no coach attempt was started; an assessment needs a coach, so the run could not go on`,
       instant: '2026-12-08T00:00:04.000Z',
     });
   });

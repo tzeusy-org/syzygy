@@ -20,6 +20,9 @@ const BLOCK_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', '
 // One string, so the battery's C3 sweep does not read the line-break element's name as response-compression code.
 const PHRASING = new Set('a em strong b i small sub sup mark code kbd samp var abbr dfn cite q span br'.split(' '));
 
+/** A character a reader sees: neither whitespace nor an invisible format character. A qualification needs one (PEX-REQ-034). */
+const SEEN_TEXT = /[^\s\p{Cf}]/u;
+
 /** The three marks of a qualification (PEX-REQ-034). */
 export const QUALIFICATIONS = ['data-pex-condition', 'data-pex-reason', 'data-pex-gap'] as const;
 
@@ -195,6 +198,9 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
     const inBlock = [...ancestors(element)].some((at) => isMarked(at) || (isHtml(at) && BLOCK_ELEMENTS.has(at.name)));
     if (!inBlock) {
       findings.push({ check: 'qualification', element, after: true, detail: `the qualification (${mark}) stands outside the block of any statement or figure` });
+    } else if (!SEEN_TEXT.test(textOf(element))) {
+      // A qualification a reader sees only on hover (a title) or not at all is not shown in its block (syzygy-x0j4.20 item 9).
+      findings.push({ check: 'qualification', element, after: false, detail: `the qualification (${mark}) holds no text a reader sees without interaction` });
     }
   }
   return { kinds, disagreements, findings };
