@@ -105,7 +105,7 @@ describe('what the run builds for an author attempt, as the checker reads it', (
   it('is each recipe file under recipe/, by its digest, and the hand-over the run writes for the attempt', () => {
     expect(authorExpectation('author-1', [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }])).toEqual([
       { path: 'recipe/author.md', sha256: '111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c' },
-      { path: 'handover.md', sha256: '1e9e6047f6f97fc122364e9d7a7d8d909874e340783172b39db3ac983ddd2253' },
+      { path: 'handover.md', sha256: 'c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6' },
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('what the run builds for an author attempt, as the checker reads it', (
     const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ handedOver: CLEAN, atEnd: CLEAN }, role)] });
     // CLEAN's built files carry the fixture's digests, not the recipe's: an author attempt is held to the recipe.
     expect(workingDirectoryFindings(record('author'), recipe)).toEqual([
-      `author-1: the hand-over's handover.md differs from the one the run builds (sha256 ${B}, expected 1e9e6047f6f97fc122364e9d7a7d8d909874e340783172b39db3ac983ddd2253)`,
+      `author-1: the hand-over's handover.md differs from the one the run builds (sha256 ${B}, expected c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6)`,
       `author-1: the hand-over's recipe/author.md differs from the one the run builds (sha256 ${C}, expected 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c)`,
     ]);
     expect(workingDirectoryFindings(record('coach'), recipe)).toEqual([]);

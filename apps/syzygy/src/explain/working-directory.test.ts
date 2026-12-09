@@ -21,7 +21,7 @@ const MARKER = '[withheld: this content matched the secret-detection policy]';
 
 /** The author attempt's working directory as handed over, entry by entry, in the walk's order (name order, depth first). */
 const HANDED_OVER = [
-  { path: 'handover.md', kind: 'file', size: 625, sha256: '1e9e6047f6f97fc122364e9d7a7d8d909874e340783172b39db3ac983ddd2253' },
+  { path: 'handover.md', kind: 'file', size: 954, sha256: 'c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6' },
   { path: 'out', kind: 'directory' },
   { path: 'recipe', kind: 'directory' },
   { path: 'recipe/author.md', kind: 'file', size: 28, sha256: '111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c' },
@@ -99,7 +99,7 @@ describe("the run record lists each attempt's working directory at the hand-over
       for (let at = 0; at < 1001; at += 1) writeFileSync(join(directory, 'out', `f${at}.txt`), '');
     });
     expect((attemptOf(record)['workingDirectory'] as { atEnd: unknown }).atEnd).toEqual({
-      unknown: "the working directory was not listed at the step's end: it held more than 1009 entries, or files of more than 33555941 bytes, so it was not listed whole",
+      unknown: "the working directory was not listed at the step's end: it held more than 1009 entries, or files of more than 33556270 bytes, so it was not listed whole",
     });
   });
 
