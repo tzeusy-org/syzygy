@@ -82,4 +82,17 @@ describe('stopWithoutLoop', () => {
     expect(stopWithoutLoop('the policy is missing')).toEqual({ reason: 'evidence or access blocked', detail: 'the policy is missing' });
     expect(stopWithoutLoop(undefined).reason).toBe('recipe defect');
   });
+
+  // syzygy-x0j4.11: a published candidate with no coach to assess it is a run that lacked an input, not a recipe defect; a coach
+  // step that could start no attempt because the recipe's settings could not be read stays a recipe defect.
+  it('stops a run that had no coach evidence or access blocked, and one whose coach step could not start recipe defect', () => {
+    expect(stopWithoutLoop(undefined, { candidate: 'c1', noCoach: 'the command was given no session launcher' })).toEqual({
+      reason: 'evidence or access blocked',
+      detail: 'candidate c1 was published, and the run had no coach to assess it: the command was given no session launcher; an assessment needs a coach, so the run could not go on',
+    });
+    expect(stopWithoutLoop(undefined, { candidate: 'c1', unassessed: 'no coach attempt was started: the recipe holds no settings.json' })).toEqual({
+      reason: 'recipe defect',
+      detail: 'candidate c1 was published, but no coach assessed it: no coach attempt was started: the recipe holds no settings.json, so no candidate has a valid assessment',
+    });
+  });
 });

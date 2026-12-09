@@ -34,7 +34,7 @@ import {
   escalationHandover,
   escalationOwed,
   readProfileReference,
-  readSettings,
+  readStepSettings,
   recordEscalation,
   takeInAssessment,
   unknownBecause,
@@ -150,7 +150,7 @@ async function keptFile(input: CoachInput, attempt: string, kept: readonly strin
 /** The coach attempt, its assessment taken in, and the escalation when one is owed. */
 export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if (input.recipe === undefined) return { unassessed: 'the recipe could not be read, so no coach attempt was started' };
-  const settings = readSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
+  const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);
   if ('fault' in settings) return { unassessed: `no coach attempt was started: ${settings.fault}` };
   const { candidate, pages } = input.published;
   const profile = await readProfile(input.recipe, input.profiles);

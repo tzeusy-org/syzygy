@@ -328,6 +328,8 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
       '<section data-pex-shell="withheld">',
       '<h2>Withheld by secret screening</h2>',
       '<ul>',
+      // The file whose name was withheld, by the marker that stands for its name (syzygy-x0j4.20 item 1).
+      `<li><code>${MARKER}</code></li>`,
       '<li><a href="pages/broken.html">broken.html</a></li>',
       '<li><a href="pages/journey.html">journey.html</a></li>',
       '<li><code>style.css</code></li>',

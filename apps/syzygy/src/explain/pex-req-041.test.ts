@@ -198,6 +198,13 @@ describe('PEX-REQ-041: the stop is ready only when no check on the candidate fai
     });
   });
 
+  // syzygy-x0j4.20 item 12: a link outside the site is marked external and never fetched (PEX-REQ-021). Its check result is
+  // `external`, not a check that did not run, so a candidate whose only outside link is marked can still stop ready.
+  it('stops ready when the candidate\'s one outside link is recorded external', () => {
+    const external = { candidate: ONLY, check: 'link' as const, subject: 'pages/index.html: https://example.org/', result: 'external' as const, detail: 'a link outside the site: marked as external, and neither fetched nor resolved' };
+    expect(stopAfterAssessment(assessed([check('shell-constructs', 'passed', 'index.html'), external]), ONLY).reason).toBe('ready within inspected scope');
+  });
+
   it('stops plateau, not ready, when another check on the candidate failed, naming it', () => {
     expect(stopAfterAssessment(assessed([check('shell-constructs', 'passed', 'index.html'), check('text-equivalent', 'failed', 'pages/journey.html#flow')]), ONLY)).toEqual({
       reason: 'plateau',

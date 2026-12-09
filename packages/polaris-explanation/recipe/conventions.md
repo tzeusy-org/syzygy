@@ -1,4 +1,4 @@
-# Markup conventions — recipe version 6 (publication part)
+# Markup conventions — recipe version 7 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly
@@ -155,7 +155,9 @@ Every block of a page is marked with exactly one of:
   list, list item, table, figure, section or any other element. Every
   element and text inside it belongs to it, except a block marked inside
   it, which is a block of its own. A reference counts for the block when
-  it is on the block or on an element inside it.
+  it is on the block or on an element inside it. Mark the element that
+  holds one statement: a framing mark on an element whose text states a
+  fact about the subject is a trust failure the coach reports.
 - Text that no marked element holds is an unmarked block: a failed check,
   marked at the block. So is a block with both marks, a kind name not in
   the table, and a block of the first four kinds with no reference. An
@@ -186,8 +188,11 @@ anything a reader must open or hover:
   inside that figure's block; one that names a figure and stands
   anywhere else is a failed check, marked where it stands.
 
-A qualification with no block around it is a failed check (PEX-REQ-034),
-marked where it stands. The shell's own marks stand inside the block
+A qualification with no block around it, or one that holds no character
+but whitespace, format characters, combining marks or blank fillers
+(empty, or words only in a `title`), is a failed check (PEX-REQ-034),
+marked where it stands. Never hide a qualification's text by style: the
+coach reports it. The shell's own marks stand inside the block
 they are about.
 
 ## Marked disagreements

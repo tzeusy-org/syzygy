@@ -1,4 +1,4 @@
-# Coach instructions — recipe version 6
+# Coach instructions — recipe version 7
 
 You are the quality coach. You read one rendered explanatory site, the
 one under `site/`, as a newcomer would, and return one scorecard of it.
@@ -19,6 +19,9 @@ directory holds; read it first, then this file.
    the journey's steps. Read the pages' markup with it.
 4. `checks.json`: what the capability's own checks found. Those results
    are already recorded; do not copy them into your trust failures.
+   Each result is `passed`, `failed`, `not-run` (the check could not
+   run) or `external` (a link outside the site, marked as external and
+   neither fetched nor resolved; not a check not run).
    Report a trust failure only where you saw it yourself.
    The text-equivalent check reads labels only. For each figure you
    inspect, read its text equivalent against its drawing: if the
@@ -30,6 +33,16 @@ directory holds; read it first, then this file.
    unmarked draws an edge, a condition or a transition with no evidence
    reference, report a trust failure of class `reference` whose `subject`
    is the figure and whose `detail` names the shape.
+   Two more judgments are yours, since no check makes them. A block
+   marked as framing (`data-pex-framing`) whose text states a fact about
+   the subject: report class `statement-kind`, the block as `subject`.
+   A condition or an Unknown's reason that stands in the block of
+   another statement than the one it limits: report class
+   `qualification`, its block as `subject`.
+   A qualification whose text a style hides (no display, no
+   visibility, a colour or size that cannot be read): report class
+   `qualification`, its block as `subject`. The check reads characters,
+   not styles.
 5. `relationships.json`: the required relationships earlier assessments
    in this run listed, or that there are none yet. Carry each one
    forward: say whether this candidate draws it, and add any you find. A

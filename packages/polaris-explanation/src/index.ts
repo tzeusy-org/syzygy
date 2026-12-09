@@ -66,7 +66,7 @@ export type { Disclosure } from './disclosure.js';
 export { OUT_DIRECTORY, attemptDirectoryFindings, authorExpectation, workingDirectoryFindings } from './working-directory.js';
 export type { BuiltExpectation, ListedEntry, WorkingDirectoryRecord, WorkingListing } from './working-directory.js';
 export {
-  ATTEMPT_ENDS, HANDOVER_FILE, MODEL_NAME, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings,
+  ATTEMPT_ENDS, HANDOVER_FILE, MODEL_NAME, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings, readStepSettings,
   readToolResult, readToolStream, recordAttempt, unreportedAttempt,
 } from './session.js';
 export type {

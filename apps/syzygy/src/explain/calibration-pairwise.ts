@@ -11,7 +11,7 @@
 // role for it). The sites are labelled only in what this step answers its caller, never in what the session is handed.
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import * as path from 'node:path';
-import { HANDOVER_FILE, SETTINGS_FILE, readSettings } from '@syzygy/polaris-explanation';
+import { HANDOVER_FILE, SETTINGS_FILE, readStepSettings } from '@syzygy/polaris-explanation';
 import { decodeUtf8, isRecord } from '@syzygy/support';
 import type { SessionStep } from './command.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
@@ -131,7 +131,8 @@ export function pairwiseStep(input: {
   return async (run: PreparedRun) => {
     const unpublished = { unpublished: 'a calibration pairwise run publishes no candidate' };
     if (run.recipe === undefined) return { unpublished: 'the recipe could not be read, so no pairwise attempt was started' };
-    const settings = readSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
+    // The step's ceilings must be in the run's budget measure, as the author's and the coach's are (PEX-REQ-050; #1233 S1).
+    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);
     if ('fault' in settings) return { unpublished: `no pairwise attempt was started: ${settings.fault}` };
     const recipeFiles = ['reader-tasks.md', 'conventions.md'].flatMap((name) =>
       run.recipe!.filter((file) => file.path === name).map((file) => ({ path: `recipe/${name}`, bytes: file.bytes })));

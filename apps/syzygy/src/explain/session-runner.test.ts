@@ -684,7 +684,7 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       expect(refused).toEqual({ ...Object.fromEntries(Object.keys(targets).map((tried) => [tried, 'EROFS'])), userNamespace: 1 });
       // The session completed and its result was published, and the site audit found nothing foreign: the run stops as every
       // author-only run here does, for want of a coach.
-      expect((record['stop'] as Record<string, unknown>)['detail']).toMatch(/^candidate [0-9a-f]{64} was published, but no coach assessed it: /u);
+      expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: expect.stringMatching(/^candidate [0-9a-f]{64} was published, and the run had no coach to assess it: /u) });
       expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
     } finally {
       for (const at of Object.values(targets)) if (!at.startsWith(out)) rmSync(at, { force: true });
@@ -800,6 +800,14 @@ function writingAfter(write: (out: string, scratch: string) => void, scratch: st
 }
 
 describe('the stop\'s audit of the site: a write that reached it from outside publication (syzygy-x0j4.19)', () => {
+  // These runs have an author and no coach, so their stop is *evidence or access blocked* (syzygy-x0j4.11), which ranks above
+  // *recipe defect* in PEX-REQ-051's table: the audit keeps it and names the paths in its detail (`auditedStop`; the turn to
+  // *recipe defect* below it is pinned in site-audit.test.ts).
+  const COACHLESS = 'evidence or access blocked';
+  const coachless = (record: Record<string, unknown>): string => {
+    const candidate = (record['candidates'] as { identity: string }[])[0]?.identity ?? '';
+    return `candidate ${candidate} was published, and the run had no coach to assess it: the command was given no session launcher; an assessment needs a coach, so the run could not go on`;
+  };
   async function escaping(write: (out: string, scratch: string) => void) {
     // The scratch area is the run's own: `run` makes it, so the writer learns it from the output directory.
     return run('success', 30, undefined, undefined, (tool) => writingAfter(write, dirname(tool.namespace.writable[0]!))(tool));
@@ -812,8 +820,8 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
       writeFileSync(join(at, 'site/stray.html'), '<p>stray</p>\n');
     });
     const stop = record['stop'] as Record<string, unknown>;
-    expect(stop['reason']).toBe('recipe defect');
-    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages/index.html, stray.html');
+    expect(stop['reason']).toBe(COACHLESS);
+    expect(stop['detail']).toBe(`${coachless(record)}; the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages/index.html, stray.html`);
     // The planted bytes stand where they were put: publication wrote nothing over them.
     expect(readFileSync(join(out, 'site/pages/index.html'), 'utf8')).toBe('<p>planted</p>\n');
     const files = Object.keys(record['files'] as Record<string, string>);
@@ -830,8 +838,8 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
       symlinkSync(join(area, 'outside'), join(at, 'site/pages'));
     });
     const stop = record['stop'] as Record<string, unknown>;
-    expect(stop['reason']).toBe('recipe defect');
-    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages, pages/index.html');
+    expect(stop['reason']).toBe(COACHLESS);
+    expect(stop['detail']).toBe(`${coachless(record)}; the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages, pages/index.html`);
     // Publication wrote nothing outside the output directory.
     expect(readdirSync(join(scratch, 'outside'))).toEqual([]);
     expect(Object.keys(record['files'] as Record<string, string>).filter((name) => name.startsWith('site/pages'))).toEqual([]);
@@ -845,8 +853,8 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
       symlinkSync(join(area, 'outside'), join(at, 'site'));
     });
     const stop = record['stop'] as Record<string, unknown>;
-    expect(stop['reason']).toBe('recipe defect');
-    expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: ., evidence.html, index.html, pages/index.html, shell.css');
+    expect(stop['reason']).toBe(COACHLESS);
+    expect(stop['detail']).toBe(`${coachless(record)}; the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: ., evidence.html, index.html, pages/index.html, shell.css`);
     expect(readdirSync(join(scratch, 'outside'))).toEqual([]);
     expect(Object.keys(record['files'] as Record<string, string>).filter((name) => name.startsWith('site/'))).toEqual([]);
   });
