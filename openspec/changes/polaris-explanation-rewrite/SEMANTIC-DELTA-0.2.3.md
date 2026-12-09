@@ -88,7 +88,7 @@ moved under the output directory. Running the tool in a sandbox is syzygy-x0j4.2
 ## Evidence or decision basis
 
 - `docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json` and
-  `.../2.1.340/CONFINEMENT-RECORD.json`: the re-proofs at the launcher's options, each `proven`, 11 of 11.
+  `docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json`: the re-proofs at the launcher's options, each `proven`, 11 of 11.
 - `docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json`: the first proof, at the
   pre-#1221 options; history.
 - `docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json`: the bookkeeping files the tool writes under
