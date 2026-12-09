@@ -117,7 +117,7 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
       ['anchor', ''],
       ['evidence-route', '[evidence: missing/nowhere.py, line 4]'],
       ['failed-check', 'Check failed: this reference does not resolve at the pinned commit (path-absent): missing/nowhere.py is not a path at the pinned commit.'],
-      ['what-a-check-shows', 'What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.'],
+      // The sentence on what a check shows stands beside the page's first mark, the failed opening check's since x0j4.6.1.
     ]);
   });
 
@@ -125,9 +125,12 @@ describe('PEX-REQ-011: publication does not change what a page claims', () => {
     const tree = readHtml(readText(join(run.site, 'pages', 'guide.html')));
     const shell = [...walk(tree)].filter((element) => element.attributes['data-pex-shell'] !== undefined).map((element) => element.attributes['data-pex-shell']);
     expect(shell).toEqual([
-      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'anchor', 'evidence-route', 'anchor', 'kind', 'anchor', 'evidence-route',
-      'kind', 'anchor', 'evidence-route', 'failed-check', 'what-a-check-shows', 'kind', 'anchor', 'anchor', 'evidence-routes', 'evidence-route', 'kind',
-      'anchor', 'evidence-route', 'external',
+      // The opening's first block is of kind implementation and the journey marks no input, step or outcome, so both checks fail
+      // (x0j4.6.1): the opening's mark ends its block, with the page's sentence on what a check shows beside it, and the journey's
+      // ends the journey's section, after the failing reference's mark.
+      'style', 'disclosure', 'navigation', 'authorship', 'anchor', 'kind', 'anchor', 'evidence-route', 'failed-check', 'what-a-check-shows', 'anchor', 'kind',
+      'anchor', 'evidence-route', 'kind', 'anchor', 'evidence-route', 'failed-check', 'failed-check', 'kind', 'anchor', 'anchor', 'evidence-routes',
+      'evidence-route', 'kind', 'anchor', 'evidence-route', 'external',
     ]);
   });
 });

@@ -12,6 +12,8 @@ export type { RecipeFile } from './recipe-identity.js';
 export { RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
 export type { CandidateOrigin, CandidateRecord, CaptureRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
 export { stopAfterAssessment, stopWithoutLoop } from './stop.js';
+export { NO_LIST, RELATIONSHIP_NOT_ASSESSED, candidateRelationships, relationshipRecords, requiredRelationships } from './relationships.js';
+export type { CandidateRelationship, RelationshipRecord } from './relationships.js';
 // The coach's scorecard taken in, and the repair hand-over (syzygy-x0j4.5.1).
 export {
   ASSESSMENT_FILE, ASSESSMENT_FORMAT, HANDOVER_FORMAT, MOST_REPAIRS, NOT_ASSESSED, NULL_REASONS, REPAIR_PARTS, repairHandOver, takeInAssessment,

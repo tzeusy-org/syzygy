@@ -100,6 +100,9 @@ describe('PEX-REQ-033: kinds of statement stay distinguishable, and missing evid
       ['statement-kind', 'pages/kinds.html#pex-check-1'],
       ['statement-kind', 'pages/kinds.html#pex-check-2'],
       ['statement-kind', 'pages/kinds.html#pex-check-3'],
+      // The fixture marks no opening and no journey (x0j4.6.1).
+      ['opening-or-journey', 'index.html#pex-check-opening'],
+      ['opening-or-journey', 'index.html#pex-check-journey'],
     ]);
     // Each marked block keeps its authored text.
     expect(textUnder(withoutShell(blocks[6]!))).toBe('A block with neither mark.');

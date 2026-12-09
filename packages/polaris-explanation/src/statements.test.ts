@@ -75,6 +75,24 @@ describe('the statement reader', () => {
     ]);
   });
 
+  it('passes a gap statement inside the figure it names, and fails one outside it or naming no figure, where it stands (PEX-REQ-032)', () => {
+    const figure = '<figure id="flow" data-pex-figure="" data-pex-framing=""><svg xmlns="http://www.w3.org/2000/svg"><text>A</text></svg><p data-pex-text-equivalent="">A.</p>';
+    const qualifications = (body: string): (string | boolean)[][] => read(body).findings
+      .filter((finding) => finding.check === 'qualification').map((finding) => [finding.element.name, finding.after, finding.detail]);
+    expect(qualifications(`${figure}<p data-pex-gap="flow">The retry edge is left out.</p></figure>`)).toEqual([]);
+    expect(qualifications(`${figure}</figure><p data-pex-framing=""><span data-pex-gap="flow">The retry edge is left out.</span></p>`)).toEqual([
+      ['span', false, 'the gap statement speaks of the figure "flow" but stands outside its block'],
+    ]);
+    expect(qualifications(`${figure}</figure><p data-pex-framing="" id="other"><span data-pex-gap="other">Left out.</span></p>`)).toEqual([
+      ['span', false, 'the gap statement speaks of "other", which is no figure marked data-pex-figure on this page'],
+    ]);
+    expect(qualifications(`${figure}<p data-pex-gap="gone">Left out.</p></figure>`)).toEqual([
+      ['p', false, 'the gap statement speaks of "gone", which is no figure marked data-pex-figure on this page'],
+    ]);
+    // A gap statement that names no figure keeps the rule of any qualification: inside a block.
+    expect(qualifications(`${figure}</figure><p data-pex-framing=""><span data-pex-gap="">Left out.</span></p>`)).toEqual([]);
+  });
+
   it('reads a complete disagreement pair at both sides', () => {
     const statements = read('<p id="a" data-pex-kind="declares" data-pex-ref="r#L1" data-pex-disagrees="b">a</p><p id="b" data-pex-kind="implementation" data-pex-ref="r#L2" data-pex-disagrees="a">b</p>');
     expect(statements.findings).toEqual([]);

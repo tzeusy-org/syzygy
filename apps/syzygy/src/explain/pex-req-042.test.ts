@@ -30,9 +30,11 @@ const repair = (n: number): Record<string, string> => ({
 const REPAIRS = [repair(1), repair(2), repair(3)];
 
 const RELATIONSHIPS = [
-  { relationship: 'the script reaches print', disposition: 'drawn', figure: 'pages/journey.html#run' },
-  { relationship: 'the readme names the script', disposition: 'drawn', figure: 'pages/index.html#top' },
-  { relationship: 'a run ends the process', disposition: 'drawn', figure: 'pages/journey.html#end' },
+  // Each drawn one names the candidate's one figure, by its id or by the shell's anchor: a figure the candidate does not hold
+  // makes the assessment invalid (PEX-REQ-032, syzygy-x0j4.6.1).
+  { relationship: 'the script reaches print', disposition: 'drawn', figure: 'pages/notes.html#flow' },
+  { relationship: 'the readme names the script', disposition: 'drawn', figure: 'pages/notes.html#pex-figure-1' },
+  { relationship: 'a run ends the process', disposition: 'drawn', figure: 'pages/notes.html#flow' },
   { relationship: 'an import skips the print', disposition: 'missing' },
   { relationship: 'the notes refer to the run', disposition: 'missing' },
 ];
@@ -44,13 +46,34 @@ const TRUST_FAILURES = [
   { class: 'link', subject: 'pages/notes.html', detail: 'the notes point at a step that is not there' },
 ];
 
-/** The fixture candidate with a link the capability's link check fails: a gap the coach's list does not repeat. */
+/** The fixture candidate with a figure on its notes page, which the coach's drawn relationships name (syzygy-x0j4.6.1: a drawn
+ * relationship names a figure the candidate holds, or the assessment is invalid). */
+const WITH_FIGURE = {
+  ...CANDIDATE,
+  'notes.html': page('Notes', [
+    '<main>',
+    '<h1 data-pex-framing="">Notes</h1>',
+    '<figure id="flow" data-pex-figure="" data-pex-kind="implementation">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20" data-pex-ref="src/main.py#L1">print</text></svg>',
+    '<figcaption>The one call</figcaption>',
+    '<div data-pex-text-equivalent=""><p>print: the script makes its one call.</p></div>',
+    '</figure>',
+    '</main>',
+  ].join('\n')),
+};
+
+/** The fixture candidate with its figure and a link the capability's link check fails: a gap the coach's list does not repeat. */
 const WITH_BROKEN_LINK = {
   ...CANDIDATE,
   'notes.html': page('Notes', [
     '<main>',
     '<h1 data-pex-framing="">Notes</h1>',
     '<p data-pex-framing="">See <a href="journey.html#absent">a step that is not there</a>.</p>',
+    '<figure id="flow" data-pex-figure="" data-pex-kind="implementation">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20" data-pex-ref="src/main.py#L1">print</text></svg>',
+    '<figcaption>The one call</figcaption>',
+    '<div data-pex-text-equivalent=""><p>print: the script makes its one call.</p></div>',
+    '</figure>',
     '</main>',
   ].join('\n')),
 };
@@ -85,8 +108,11 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     const checks = (run.record['checks'] as Record<string, unknown>[])
       .filter((check) => check['candidate'] === identity)
       .map(({ candidate: _candidate, ...check }) => check);
-    // 46 since the evidence page links back to the contents, one more link check (x0j4.24).
-    expect(checks.length).toBe(46);
+    // 46 since the evidence page links back to the contents, one more link check (x0j4.24). 71 since x0j4.6.1: the passed opening
+    // and journey checks (+2); the journey's input, two steps and outcome cite where its one step did, and the notes carry the
+    // figure the drawn relationships name (+4 reference, +1 text-equivalent); and those five references and two figure stops add
+    // routes, so +5 keyboard and +13 link checks.
+    expect(checks.length).toBe(71);
 
     expect(repairHandOver(run.record as unknown as RunRecord, identity)).toEqual({
       format: 'polaris-explanation/repair-hand-over/1',
@@ -106,7 +132,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
   it('records an assessment with four repairs as invalid, and hands nothing over', async () => {
     const value = full();
     value['repairs'] = [...REPAIRS, repair(4)];
-    const run = await runAssessed(asText(value));
+    const run = await runAssessed(asText(value), { candidate: WITH_FIGURE });
     const assessment = (run.record['assessments'] as Record<string, unknown>[])[0]!;
     expect([assessment['valid'], assessment['reasons'], 'repairs' in assessment]).toEqual([
       false, ['it names 4 repairs, more than the 3 an assessment may name'], false,
@@ -118,7 +144,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     const value = full();
     const { check: _check, ...noCheck } = repair(2);
     value['repairs'] = [repair(1), noCheck, repair(3)];
-    const run = await runAssessed(asText(value));
+    const run = await runAssessed(asText(value), { candidate: WITH_FIGURE });
     const assessment = (run.record['assessments'] as Record<string, unknown>[])[0]!;
     expect([assessment['valid'], assessment['reasons']]).toEqual([
       false, ['repair 2 names no check: a repair has all seven parts (task, where, criterion, evidence, consequence, change, check)'],
@@ -127,7 +153,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
   });
 
   it('holds the repairs to the recipe\'s lower bound: three repairs are too many where the settings allow two', async () => {
-    const run = await runAssessed(asText(full()), { repairsPerRound: 2 });
+    const run = await runAssessed(asText(full()), { repairsPerRound: 2, candidate: WITH_FIGURE });
     expect((run.record['assessments'] as Record<string, unknown>[])[0]!['reasons']).toEqual(['it names 3 repairs, more than the 2 an assessment may name']);
   });
 

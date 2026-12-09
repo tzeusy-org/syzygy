@@ -76,6 +76,9 @@ describe('PEX-REQ-022: a failed reference is shown as failed, and a resolving on
     passing = await runWithCandidate({
       'good.html': page('Good', [
         '<main>',
+        // An opening and a journey that pass their checks with no reference (x0j4.6.1), so the site carries no check mark.
+        '<section data-pex-opening=""><p data-pex-kind="unknown"><span data-pex-reason="">The subject declares no purpose in the files admitted for this run.</span></p></section>',
+        '<section data-pex-journey=""><p data-pex-kind="unknown">No journey is given: <span data-pex-reason="">the fixture holds two statements only</span>.</p></section>',
         '<p data-pex-kind="implementation" data-pex-ref="src/run.py#L1">It imports sys.</p>',
         '<p data-pex-kind="declares"><q data-pex-ref="docs/promise.md#L5" data-pex-quote="">It keeps no state between runs.</q></p>',
         '</main>',
@@ -119,7 +122,8 @@ describe('PEX-REQ-022: a failed reference is shown as failed, and a resolving on
       expect(first.next?.attributes['data-pex-shell'], file).toBe('what-a-check-shows');
       expect(textUnder(first.next!), file).toBe(SENTENCE);
     }
-    expect(marked).toEqual(['evidence.html', 'pages/refs.html']);
+    // The fixture marks no opening and no journey, so the contents carries both failed checks in its route section (x0j4.6.1).
+    expect(marked).toEqual(['evidence.html', 'index.html', 'pages/refs.html']);
   });
 
   it('states the same sentence beside a page\'s first mark when that mark is a check not run (#1205 review N6, E7)', async () => {
