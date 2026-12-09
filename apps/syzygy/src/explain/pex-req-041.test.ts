@@ -5,7 +5,7 @@
 // Oracle: the assessment names the candidate's identity, which the checker recomputes from the candidate's files, and the two
 // pages it inspected; the stop it leads to claims only that scope. A part outside the scope (a page, a capture, a drawn figure
 // or a repair) makes the assessment invalid, and so does a visual explanation score above 0 when the scope names no capture
-// handed to the coach: the drawing was not looked at (syzygy-x0j4.29). The repair round of the requirement's case needs two candidates in one run, and the
+// handed to the coach, or none that shows a figure: the drawing was not looked at (syzygy-x0j4.29, syzygy-x0j4.33). The repair round of the requirement's case needs two candidates in one run, and the
 // loop that makes the second arrives with task 3 (`tasks.md`), so that part is taken in by the core over a record holding both
 // candidates: the second candidate's identity differs and the record shows its six dimensions as unobserved; nothing attaches
 // the first assessment's scores to it. The denominator is every candidate and assessment of the record.
@@ -138,6 +138,7 @@ describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
     figures: [],
     settings: SETTINGS,
     captures: [],
+    drawings: [],
     returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
   });
 
@@ -167,13 +168,61 @@ describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
   });
 });
 
+describe('PEX-REQ-041: a visual explanation score above 0 rests on a handed capture that shows a figure (syzygy-x0j4.33)', () => {
+  // A capture shows a figure when its view names the figure's fragment or its elements hold a drawing in view; a capture of the
+  // opening, or of a page with its figure out of view, does not (design profile version 3 on). The denominator is every capture
+  // the scope names: each is handed or not, and each handed one shows a figure or not.
+  const ONLY = 'f'.repeat(64);
+  const FIGURE = 'pages/journey.html#pex-figure-1';
+  const TEXT = 'pages/journey.html#pex-text-1';
+  const OPENING = 'pages/index.html#pex-opening-1';
+  const WHOLE = 'pages/journey.html';
+  const FIGURELESS = (kinds: string): string => `"visual explanation" is scored above 0, but no capture its scope names shows a figure (${kinds}): a score above 0 rests on a capture of a figure's own view, and without one the dimension is unobserved`;
+  const NO_DRAWING = 'is of a fragment that names no figure and holds no drawing in view';
+  const taken = (score: number, named: readonly string[], handed: readonly string[], drawings: readonly string[]): unknown => {
+    const value = wellFormed();
+    value['scope'] = { ...TWO_PAGES, captures: named };
+    visual(value, { score, why: 'the captured figure' });
+    const result = takeInAssessment(recordWithCandidates([ONLY]), {
+      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'],
+      figures: [FIGURE, 'pages/journey.html#flow'], settings: SETTINGS, captures: handed, drawings,
+      returned: { bytes: new TextEncoder().encode(asText(value)) },
+    });
+    if ('fault' in result) throw new Error(result.fault);
+    const entry = result.record.assessments[0]!;
+    return entry.valid ? true : entry.reasons;
+  };
+  const rows: readonly (readonly [string, number, readonly string[], readonly string[], readonly string[], unknown])[] = [
+    ['a capture whose view names a figure\'s fragment', 3, [FIGURE], [FIGURE], [], true],
+    ['a capture whose view names the figure by its authored id', 2, ['pages/journey.html#flow'], ['pages/journey.html#flow'], [], true],
+    ['a capture of the text equivalent that holds the drawing in view', 3, [TEXT], [TEXT], [TEXT], true],
+    ['a capture of the opening and one of a figure', 4, [OPENING, FIGURE], [OPENING, FIGURE], [], true],
+    ['a capture of the opening alone', 3, [OPENING], [OPENING], [], [FIGURELESS(`capture 1 ${NO_DRAWING}`)]],
+    ['a capture of the text equivalent with the drawing out of view', 1, [TEXT], [TEXT], [], [FIGURELESS(`capture 1 ${NO_DRAWING}`)]],
+    ['a capture of a whole page with no drawing in view', 3, [WHOLE], [WHOLE], [], [FIGURELESS('capture 1 is of a whole page and holds no drawing in view')]],
+    ['two captures, neither showing a figure', 2, [OPENING, TEXT], [OPENING, TEXT], [], [FIGURELESS(`capture 1 ${NO_DRAWING}; capture 2 ${NO_DRAWING}`)]],
+    ['a drawing only in a capture that was not handed over', 3, [OPENING, TEXT], [OPENING], [TEXT], [
+      'its scope\'s capture 2 is not a capture handed to the coach', FIGURELESS(`capture 1 ${NO_DRAWING}`),
+    ]],
+    ['a capture of the opening named second, after one that was not handed over: its position is the scope\'s', 3, [TEXT, OPENING], [OPENING], [], [
+      'its scope\'s capture 1 is not a capture handed to the coach', FIGURELESS(`capture 2 ${NO_DRAWING}`),
+    ]],
+    ['a score of 0 on a capture of the opening alone', 0, [OPENING], [OPENING], [], true],
+  ];
+  for (const [name, score, named, handed, drawings, expected] of rows) {
+    it(`takes in a visual score with ${name} ${expected === true ? 'as given' : 'as invalid'}`, () => {
+      expect(taken(score, named, handed, drawings)).toEqual(expected);
+    });
+  }
+});
+
 describe('PEX-REQ-041: the stop is ready only when no check on the candidate failed or went unrun', () => {
   // #1214 review S2. The record's candidate has an empty route and the assessment lists no relationship and no trust failure,
   // so the checks alone decide between ready and the other stops.
   const ONLY = 'e'.repeat(64);
   const assessed = (checks: RunRecord['checks']): RunRecord => {
     const result = takeInAssessment({ ...recordWithCandidates([ONLY]), checks }, {
-      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], figures: [], settings: SETTINGS, captures: [],
+      candidate: ONLY, attempt: 'stand-in-coach', origin: 'stand-in', pages: ['pages/index.html', 'pages/journey.html'], figures: [], settings: SETTINGS, captures: [], drawings: [],
       returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
     });
     if ('fault' in result) throw new Error(result.fault);
