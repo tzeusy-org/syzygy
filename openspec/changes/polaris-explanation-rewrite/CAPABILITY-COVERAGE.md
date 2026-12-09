@@ -1,6 +1,6 @@
 # Capability coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.5**, adopted
+> **Travels with the specification it covers, version 0.2.6**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no obligation.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -8,7 +8,8 @@
 > stop-table rows and no obligation. 0.2.4 (A-463) changed the
 > design profile's version and no obligation. 0.2.5 (A-461) amended
 > PEX-REQ-030, 031, 032, PEX-REQ-040's second scenario and the trust
-> failure (a) note, and changed no obligation.
+> failure (a) note, and changed no obligation. 0.2.6 (A-465) changed
+> PEX-REQ-005 and one stop-table row and no obligation.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit

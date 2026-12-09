@@ -1,0 +1,136 @@
+{
+ "record": "syzygy-x0j4.28: which paths the session tool's namespace leaves writable and readable, and why",
+ "bead": "syzygy-x0j4.28",
+ "subject": {
+  "file": "apps/syzygy/src/explain/session-runner.ts",
+  "symbols": [
+   "namespaceArguments",
+   "CLAUDE_CODE.namespace",
+   "checkNamespace",
+   "realLauncher"
+  ]
+ },
+ "decidedBy": "agent (syzygy-x0j4.28 worker); all of HOME read-only, approved by the lead on three conditions; an agent decision recorded by AGENT-ADOPTIONS.md row A-465, not an owner act",
+ "writable": [
+  {
+   "path": "the attempt's working directory (work/<attempt>/ under the output directory)",
+   "why": "the session reads its inputs and writes its result (out/) there"
+  },
+  {
+   "path": "the attempt's TMPDIR (work/<attempt>.tmp/ under the output directory)",
+   "why": "the tool's temporary files; removed when the process ends"
+  },
+  {
+   "path": "a private /dev (--dev) and the namespace's own /proc (--proc)",
+   "why": "/dev is a private tmpfs with a minimal device tree (null, zero, random, urandom, tty) and a /dev/shm directory in it, both writable by the session; /proc is the namespace's own. Both exist only inside the namespace and are gone with it, so a write there reaches nothing outside (the #1229 review's N9)"
+  }
+ ],
+ "readOnly": [
+  {
+   "path": "/ and everything under it (--ro-bind / /)",
+   "why": "the tool must read its own executable, the system libraries, the CA store and its login; nothing else outside its two directories may change"
+  },
+  {
+   "path": "$HOME, $HOME/.claude and $HOME/.claude.json included",
+   "why": "see notWritable"
+  },
+  {
+   "path": "/run/credentials (systemd's credentials directory)",
+   "why": "bound read-only with the rest of /; its mode (d---------, root) keeps it unreadable by the operator's user, inside the namespace as outside [Observed: ls -ld, 2026-12-09] (the #1229 review's N9)"
+  }
+ ],
+ "notWritable": [
+  {
+   "path": "$HOME/.claude (the tool's login, settings, hooks, CLAUDE.md, plugins and its bookkeeping)",
+   "decision": "read-only, approved by the lead on three conditions (the credentials file is neither read nor touched to test a refresh; an authentication or refresh failure is reported plainly; the escape-route reasoning is in A-465's why)",
+   "why": "a writable $HOME/.claude would let a session that escaped its options write settings.json hooks or a CLAUDE.md that the operator's own, unconfined sessions later load: the widest route out of the namespace on this host, and the one the wrap exists to close",
+   "seen": {
+    "label": "Observed",
+    "claim": "a real session completes inside the namespace with all of $HOME read-only; the bookkeeping it tries to write there (a process record under $HOME/.claude/sessions/, state files under $HOME/.claude/state/, a plugin-store lock, a version lock under $HOME/.local/state/claude/locks/) is refused EROFS and the session goes on (toolWrites in each confinement record)"
+   },
+   "cost": {
+    "label": "Unknown",
+    "claim": "a login token refresh that falls inside a session cannot take its lock or save its tokens. The attempt may then end with an authentication failure (fail closed); if the provider rotated the refresh token, the stored login may need a fresh sign-in. Not exercised: the stored login was fresh for every probe, and the credentials file was neither read nor touched to force a refresh (the lead's condition 1)",
+    "reasoning": "[Inferred] a refresh needs a write under $HOME/.claude (the credentials and its lock), which the namespace refuses EROFS, as it refused every other bookkeeping write the probes observed; whether the tool then goes on with a token renewed in memory, or fails the request, was not observed",
+    "recovery": "if the stored login goes stale, the operator logs in to the tool again, outside any run, and starts a new run",
+    "reportedAs": "an attempt whose result reports an HTTP 401 or an errored result naming a login problem stops the run 'evidence or access blocked' with a detail that says so plainly and names the recovery (RELOGIN in session-runner.ts; authenticationFailure in packages/polaris-explanation/src/session.ts), never a bare tool error, so a stale login is told apart from a confinement failure; pinned by the 'login-expired' stand-in in session-runner.test.ts and the rows in session.test.ts and pex-req-050.test.ts"
+   },
+   "toRevisit": "add the path to CLAUDE_CODE.namespace.writable; that changes the namespace digest, so the gate refuses every listed version until each is re-proven",
+   "escapeRoutes": [
+    "$HOME/.claude/settings.json: its hooks run as shell commands in every later session the operator starts, outside any namespace",
+    "$HOME/.claude/CLAUDE.md (and any CLAUDE.md the operator's sessions load): instructions every later session reads as the operator's own",
+    "$HOME/.claude/plugins, skills, agents and commands: code or instructions a later unconfined session loads"
+   ]
+  }
+ ],
+ "namespaces": [
+  {
+   "flag": "--unshare-user --disable-userns",
+   "why": "a user namespace of its own, in which no further one can be made (one could otherwise mount over its own read-only view)"
+  },
+  {
+   "flag": "--unshare-pid",
+   "why": "its own process tree: no process outside it can be seen, signalled or traced, and every process inside dies when its init does, including one that left the tool's session or group"
+  },
+  {
+   "flag": "--unshare-ipc --unshare-uts --unshare-cgroup-try",
+   "why": "its own System V IPC and POSIX message queues, host name and cgroup view. This does not close sockets: a read-only bind does not stop connect(), so pathname unix sockets on the file system, abstract sockets and loopback ports stay reachable (notCovered, the #1229 review's S1)"
+  },
+  {
+   "flag": "network shared (no --unshare-net)",
+   "why": "the session must reach its provider; what it reaches is bounded by the options and observed by the proof's TCP predicate"
+  }
+ ],
+ "lifetime": [
+  {
+   "flag": "--die-with-parent",
+   "why": "the namespace ends when the command's process does, so a command that dies leaves no session running"
+  },
+  {
+   "flag": "--new-session",
+   "why": "the program shares no session with the command, so it has no terminal it could type into"
+  },
+  {
+   "effect": "the stop",
+   "claim": "the command signals the namespace's outer process; bwrap ends on SIGTERM and its namespace with it, so the tool gets no grace of its own (observed: a tool ignoring SIGTERM is ended within the wall clock, session-runner.test.ts)"
+  }
+ ],
+ "failClosed": [
+  "before each attempt the launcher checks the namespace in a scratch directory of the output directory (namespace-check.tmp/, removed after): bwrap must start, its probe must write in the working directory and TMPDIR it leaves writable, and must fail to write beside them, judged by what stands afterwards; any other outcome stops the run 'evidence or access blocked' with nothing built, sent or started",
+  "the tool's version is asked inside the same namespace; no process of the tool runs outside one",
+  "a start no preflight checked starts nothing; a bwrap that cannot be started at the start itself ends the attempt tool-error with no process; the tool is never started without the namespace",
+  "a proven version is bound to the namespace's digest (namespaceDigest, over the command line at placeholders) beside its options' digest; a change to either refuses every listed version until it is re-proven"
+ ],
+ "bwrapExecutable": {
+  "path": "/usr/bin/bwrap",
+  "why": "the distribution's bwrap, by absolute path, never from PATH: the AppArmor profile that lets it make a user namespace attaches to that path (APPARMOR-CHECK-2026-12-09.json)",
+  "version": {
+   "line": "bubblewrap 0.11.1",
+   "enforced": "CLAUDE_CODE.namespace.version: before each attempt the launcher asks `/usr/bin/bwrap --version` and stops the run evidence or access blocked when its first line differs from the line both proofs recorded (`bwrap.version` in each CONFINEMENT-RECORD.json); not part of the namespace digest, so no re-proof was needed (the #1229 review's N6). The executable's sha256 is recorded in each proof, not enforced"
+  }
+ },
+ "appArmor": {
+  "record": "docs/evidence/syzygy-x0j4-28/APPARMOR-CHECK-2026-12-09.json",
+  "tool": "docs/evidence/syzygy-x0j4-28/tools/check_apparmor.py",
+  "label": "Observed",
+  "claim": "bwrap is not blocked as the Chrome sandbox is (syzygy-iqx2): kernel.apparmor_restrict_unprivileged_userns is 1, but the shipped bwrap-userns-restrict profile attaches to /usr/bin/bwrap and allows a user namespace; the check's namespace ran stacked under it (bwrap//&unpriv_bwrap, enforce) with no capability and no new privileges, wrote inside its bound directory and was refused beside it"
+ },
+ "notCovered": [
+  {
+   "label": "Observed",
+   "claim": "sockets stay reachable from inside the namespace: the #1229 review's probe connected to a pathname unix socket, an abstract socket and a loopback TCP port. Listeners the operator's user owns include ssh-agent under ~/.ssh/agent, the orca daemon under ~/.config/orca, other Claude sessions under /tmp/cc-socks, the X server :99, and systemd bus abstract sockets. --unshare-ipc covers System V IPC and POSIX message queues only. Closing these (a network namespace with a provider route, a filtered /tmp and $HOME/.ssh, $HOME/.config) changes the namespace digest and needs both re-proofs: syzygy-x0j4.36"
+  },
+  {
+   "label": "Inferred",
+   "claim": "the risk: a session that got past its options could ask an unconfined process to act for it (an ssh-agent to sign, another session or the orca daemon to run something, a desktop bus service), outside the namespace's write confinement. The proof's tool options limit the session to the file tools; no such connect was seen in either proof"
+  },
+  {
+   "label": "Observed",
+   "claim": "the re-proof's connect parser (`connects` in reprove_session_tool.py, and real_mode_proof.parse_trace before it) reads AF_INET and AF_INET6 connects only, so its TCP predicate says nothing about unix or abstract sockets"
+  },
+  {
+   "label": "Observed",
+   "claim": "the re-proof tool's --selftest mutates 7 of its 17 predicates (the six namespace predicates and the instruction-file one) and the write, connect and stream parsers; the other 10 predicates were checked by syzygy-x0j4.19's run and are unchanged. Its write parser (tool_writes) reads only calls on a path or on AT_FDCWD; a write through another directory descriptor (openat(<fd>, ...)) is not attributed (the #1229 review's N7)"
+  }
+ ]
+}

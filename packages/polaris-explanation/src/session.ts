@@ -168,6 +168,9 @@ export interface ToolReport {
   readonly turns: number | Unknown;
   /** The tool's own figure in US dollars, which the tool works out from counts: Inferred, never a reported count. */
   readonly costUsd: { readonly value: number; readonly label: 'Inferred'; readonly how: string } | Unknown;
+  /** Present when the result reports that the provider did not accept the tool's login, or the tool could not renew it: a plain
+   * sentence of the command's, never the tool's own text (syzygy-x0j4.28). Absent otherwise. */
+  readonly authentication?: string;
 }
 
 const unreported = (field: string): Unknown => unknownBecause(`the session tool's result reported no ${field}`);
@@ -176,6 +179,23 @@ const unreported = (field: string): Unknown => unknownBecause(`the session tool'
  * completed session's `num_turns` was its tool results plus one, and a session stopped at `--max-turns <n>` reported n + 1. */
 const RESULT_TURNS_UNKNOWN = "the session tool's result does not count model turns: its num_turns counts something else, and"
   + ' only the stream the command reads shows each turn';
+
+/** What in an errored result's text names a login the provider did not accept or the tool could not renew. [Inferred] from the
+ * tool's messages for an invalid key, an expired OAuth token and a refused refresh; matched case-insensitively. */
+const AUTHENTICATION_TEXT = /oauth|api key|authenticat|unauthori[sz]ed|\/login|log in again|refresh token|access token|token (?:has )?expired|credential/iu;
+
+/** Whether the result reports an authentication failure, as a plain sentence: an HTTP 401 the tool reports from the provider, or
+ * an errored result whose text names a login problem. The tool's own text is matched, never copied. */
+function authenticationFailure(value: Readonly<Record<string, unknown>>): string | undefined {
+  if (value['api_error_status'] === 401) {
+    return "the provider answered HTTP 401: it did not accept the session tool's login";
+  }
+  const text = value['result'];
+  if (value['is_error'] === true && typeof text === 'string' && AUTHENTICATION_TEXT.test(text)) {
+    return "the session tool's result reports an authentication failure: its login was not accepted, or could not be renewed";
+  }
+  return undefined;
+}
 
 /** No report at all: every figure Unknown with the reason, and the attempt ended as given. */
 export function unreportedAttempt(end: AttemptEnd, why: string): ToolReport {
@@ -228,7 +248,9 @@ export function readToolResult(text: string | undefined): ToolReport {
   }
   const modelUsage = isPlainObject(value['modelUsage']) ? Object.keys(value['modelUsage']).sort() : [];
   const cost = value['total_cost_usd'];
+  const authentication = end === 'completed' ? undefined : authenticationFailure(value);
   return {
+    ...(authentication === undefined ? {} : { authentication }),
     end,
     models: modelUsage.length > 0 ? modelUsage : unreported('model (modelUsage)'),
     usage,
@@ -264,6 +286,8 @@ export type AttemptLaunch =
     readonly environment: readonly string[];
     /** Where the tool keeps its own transcript and state for this session, or why that is not known. */
     readonly toolState: string | Unknown;
+    /** The namespace the process ran in: its executable and arguments, the attempt's own paths written as placeholders. */
+    readonly namespace: readonly string[];
   };
 
 /** How the process ended, as the command observed it; Unknown in stand-in mode, where there is no process. */

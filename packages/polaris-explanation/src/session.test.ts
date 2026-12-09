@@ -139,6 +139,49 @@ describe('the session tool\'s final result', () => {
     expect(readToolResult(JSON.stringify(result)).end).toBe(end);
   });
 
+  // A login the provider did not accept, or the tool could not renew, is named plainly beside the end, in the command's words
+  // (syzygy-x0j4.28): never folded into a bare tool error. The tool's text is matched, never copied.
+  const NOT_ACCEPTED = "the provider answered HTTP 401: it did not accept the session tool's login";
+  const NOT_RENEWED = "the session tool's result reports an authentication failure: its login was not accepted, or could not be renewed";
+  it.each([
+    ['an HTTP 401', { ...SUCCESS, is_error: true, api_error_status: 401 }, 'provider-refused', NOT_ACCEPTED],
+    ['an expired OAuth token', { ...SUCCESS, is_error: true, result: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, 'tool-error', NOT_RENEWED],
+    ['an invalid key', { ...SUCCESS, is_error: true, result: 'Invalid API key \u00b7 Please run /login' }, 'tool-error', NOT_RENEWED],
+    ['a refresh that failed', { ...SUCCESS, subtype: 'error_during_execution', is_error: true, result: 'Failed to refresh access token' }, 'tool-error', NOT_RENEWED],
+    ['an HTTP 403', { ...SUCCESS, is_error: true, api_error_status: 403 }, 'provider-refused', undefined],
+    // The rule: any errored result whose text names a login term is a login problem, a 403 among them (the #1229 review's N2).
+    ['an HTTP 403 whose text names a login term', { ...SUCCESS, is_error: true, api_error_status: 403, result: 'OAuth token revoked' }, 'provider-refused', NOT_RENEWED],
+    ['another error', { ...SUCCESS, is_error: true, result: 'Request timed out' }, 'tool-error', undefined],
+    ['an error with no text', { ...SUCCESS, is_error: true }, 'tool-error', undefined],
+    ['a completed session that mentions a login', { ...SUCCESS, result: 'The page explains how to /login with an API key.' }, 'completed', undefined],
+  ])('names an authentication failure on %s', (_name, result, end, authentication) => {
+    const report = readToolResult(JSON.stringify(result));
+    expect([report.end, report.authentication]).toEqual([end, authentication]);
+    expect(JSON.stringify(report)).not.toContain('Please');
+  });
+
+  // Each term the match knows, alone in an errored result's text, is named; the same text in a completed result is not (the #1229
+  // review's N2: a term dropped from the match fails here).
+  it.each([
+    ['oauth', 'Your OAuth session ended.'],
+    ['api key', 'The API key was revoked.'],
+    ['authenticat', 'Authentication required.'],
+    ['unauthorized', 'Request unauthorized.'],
+    ['unauthorised', 'Request unauthorised.'],
+    ['/login', 'Please run /login.'],
+    ['log in again', 'Please log in again.'],
+    ['refresh token', 'The refresh token was rejected.'],
+    ['access token', 'The access token was rejected.'],
+    ['token expired', 'Your token expired.'],
+    ['token has expired', 'Your token has expired.'],
+    ['credential', 'Stored credentials could not be used.'],
+    ['nothing', 'The request timed out.'],
+  ])('reads the login term %s', (term, text) => {
+    const errored = readToolResult(JSON.stringify({ ...SUCCESS, is_error: true, result: text }));
+    expect(errored.authentication).toBe(term === 'nothing' ? undefined : NOT_RENEWED);
+    expect(readToolResult(JSON.stringify({ ...SUCCESS, result: text })).authentication).toBeUndefined();
+  });
+
   it.each([
     ['nothing printed', undefined, 'tool-error', 'the session tool exited without printing a result'],
     ['only whitespace', ' \n', 'tool-error', 'the session tool exited without printing a result'],

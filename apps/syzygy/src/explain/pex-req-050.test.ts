@@ -85,9 +85,21 @@ describe('PEX-REQ-050: an attempt with no usable result ends its step, is charge
   }, 60_000);
 
   it('stops the run evidence or access blocked when the provider refuses the attempt, after recording it', async () => {
-    const { record } = await authorRun(toolResult({ is_error: true, api_error_status: 401 }));
+    const { record } = await authorRun(toolResult({ is_error: true, api_error_status: 403 }));
     expect((record['attempts'] as { end: string }[]).map((attempt) => attempt.end)).toEqual(['provider-refused']);
     expect(record['stop']).toEqual({ reason: 'evidence or access blocked', detail: 'the provider fixture-provider refused the author attempt', instant: '2026-12-08T00:00:04.000Z' });
+  });
+
+  it('says plainly that the provider refused the tool\'s login (HTTP 401), and what the operator does, never a bare refusal (syzygy-x0j4.28)', async () => {
+    const { record } = await authorRun(toolResult({ is_error: true, api_error_status: 401 }));
+    expect((record['attempts'] as { end: string }[]).map((attempt) => attempt.end)).toEqual(['provider-refused']);
+    expect(record['stop']).toEqual({
+      reason: 'evidence or access blocked',
+      detail: "the author attempt to fixture-provider ended provider-refused: the provider answered HTTP 401: it did not accept the session tool's"
+        + " login. If the session tool's stored login has gone stale, log in to the tool again, outside any run, and start a new run:"
+        + " the namespace a session runs in leaves the tool's home read-only, so the tool cannot save a login it renews",
+      instant: '2026-12-08T00:00:04.000Z',
+    });
   });
 });
 
