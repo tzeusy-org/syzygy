@@ -1,12 +1,14 @@
 {
   "title": "syzygy-x0j4.28 rule-6 mutants: the session tool's bubblewrap namespace, the check before each attempt, and the gate's namespace digest",
   "bead": "syzygy-x0j4.28",
-  "commit": "20cb136f555c839cf7c33d396c2ef75ae16ab908",
+  "commit": "42ff2a8dc7d00b3f64f19e58de4d00f2ea53a722",
   "subject": [
-    "apps/syzygy/src/explain/session-runner.ts"
+    "apps/syzygy/src/explain/session-runner.ts",
+    "packages/polaris-explanation/src/session.ts"
   ],
   "subjectSha256": {
-    "apps/syzygy/src/explain/session-runner.ts": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3"
+    "apps/syzygy/src/explain/session-runner.ts": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
+    "packages/polaris-explanation/src/session.ts": "26671fdaca393eb07e9c26e40082c73142b49d4ed1e79fde73722b8989e6dbbc"
   },
   "tool": "docs/evidence/syzygy-x0j4-28/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -19,7 +21,17 @@
         "apps/syzygy/src/explain/session-runner.test.ts"
       ],
       "exitCode": 0,
-      "total": 42,
+      "total": 43,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 48,
       "failed": []
     },
     {
@@ -29,7 +41,17 @@
         "apps/syzygy/src/explain/session-runner.test.ts"
       ],
       "exitCode": 0,
-      "total": 42,
+      "total": 43,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 48,
       "failed": []
     }
   ],
@@ -39,12 +61,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the session can write anywhere its user can",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    '--ro-bind', '/', '/',",
       "new": "    '--bind', '/', '/',",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -70,6 +92,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -89,12 +112,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the attempt's TMPDIR is not writable in the namespace",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    ...bind(places.temporary),\n",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -120,6 +143,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -139,12 +163,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a state path the tool names is not writable in the namespace",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    ...state.flatMap(bind),\n",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -165,6 +189,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -184,12 +209,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the session shares the host's process tree",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "'--disable-userns', '--unshare-pid', ",
       "new": "'--disable-userns', ",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -214,6 +239,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -233,12 +259,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the namespace outlives the process the command signals",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    '--die-with-parent', '--new-session',",
       "new": "    '--new-session',",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -259,6 +285,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -278,12 +305,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the session shares the command's session",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    '--die-with-parent', '--new-session',",
       "new": "    '--die-with-parent',",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -304,6 +331,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -323,12 +351,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the session can make a user namespace of its own",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "'--unshare-user', '--disable-userns', ",
       "new": "'--unshare-user', ",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -349,6 +377,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
@@ -368,12 +397,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the tool is started without its namespace",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    const child = spawn(tool.namespace.command, args, {",
       "new": "    const child = spawn(args[args.indexOf('--') + 1]!, args.slice(args.indexOf('--') + 2), {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that completes while a process that left its group holds standard output ends within its bound (review S1)",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate an attempt that ignores the request to stop is recorded only after it exited, with its namespace and every process in it gone",
@@ -392,12 +421,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a start no preflight checked runs on a proven version",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "      const version = checked ?? unknownBecause('no preflight checked the namespace and the version before this start');",
       "new": "      const version = checked ?? Object.keys(tool.proven)[0]!;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) starts nothing on a proven version when the start is asked for without a preflight that checked the namespace and the version",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) starts nothing on an unproven version when the start is asked for without a preflight that checked the namespace and the version"
@@ -410,12 +439,12 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "the attempt does not record the namespace it ran in",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "        namespace: recordedNamespace(tool.namespace),",
       "new": "        namespace: [],",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: one process per attempt, in the working directory, with only the named environment starts the tool in the working directory with the prompt on standard input and reads its result"
       ],
@@ -427,12 +456,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the tool's version is asked outside the namespace",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment);",
       "new": "    const asked = await runToEnd(tool.command, tool.versionOptions, environment);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
@@ -457,6 +486,7 @@
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when a line runs past the line bound, as unreadable-result, holding no line past it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it",
         "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size",
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared records a namespace that cannot be started at the start as tool-error, with its exit Unknown",
         "the real launcher: a tool that cannot be started, or reaches a provider not declared starts nothing and stops the run evidence or access blocked when the tool's provider is not declared",
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) refuses a stand-in child every write outside its working directory, TMPDIR and state, and a user namespace of its own",
@@ -475,12 +505,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a namespace that cannot be set up does not stop the run",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "      if ('refused' in checking) return checking.refused;",
       "new": "      if ('refused' in checking) return undefined;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) starts nothing, and removes nothing, when something stands where the namespace check goes",
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) stops the run evidence or access blocked, starting nothing, when the namespace's executable is not there",
@@ -496,12 +526,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a bwrap that exits non-zero passes the check",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    if (probe.code !== 0) return cannot(",
       "new": "    if (false) return cannot(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) stops the run evidence or access blocked, starting nothing, when the namespace's executable refuses to set it up"
       ],
@@ -513,12 +543,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a bwrap that runs nothing passes the check",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "      if (!(await present(file))) return cannot(",
       "new": "      if (false) return cannot(",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) stops the run evidence or access blocked, starting nothing, when the namespace's executable starts nothing and reports success"
       ],
@@ -530,12 +560,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a bwrap that does not confine a write passes the check",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    if (await present(outside)) {",
       "new": "    if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) stops the run evidence or access blocked, starting nothing, when the namespace's executable runs the program unconfined"
       ],
@@ -547,12 +577,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a bwrap that cannot be started passes the check",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);",
       "new": "",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) stops the run evidence or access blocked, starting nothing, when the namespace's executable is not there"
       ],
@@ -564,12 +594,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the check's scratch directory is left in the output directory",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "  } finally {\n    await rm(root, { recursive: true, force: true });\n  }",
       "new": "  } finally {\n  }",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a build of a proven version, naming the remedy, with nothing built, sent or started",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a pre-release of a proven version, naming the remedy, with nothing built, sent or started",
@@ -589,12 +619,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "something standing where the check goes is removed and used",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "    await mkdir(root);\n  } catch (cause) {",
       "new": "    await rm(root, { recursive: true, force: true });\n    await mkdir(root);\n  } catch (cause) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28) starts nothing, and removes nothing, when something stands where the namespace check goes"
       ],
@@ -606,20 +636,73 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a proven version runs in a namespace other than the one proven",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "de2e4b464afc2a4cb7a89380802c402124a4a12b42282018e841bb7b5abb10a3",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
       "old": "  if (entry.namespace !== namespace) {",
       "new": "  if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 42,
+      "total": 43,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a proven version whose namespace is not the one proven (syzygy-x0j4.28)"
       ],
       "outcome": "killed",
       "restored": true
+    },
+    {
+      "id": "A1-login-folded-into-tool-error",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a stale login stops nothing and reads as a bare tool error",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "bc1eef5bb14eb9a8a6fb0c5d12d177f141dabb73a4d734479cfa4f996eaafd8d",
+      "old": "    if (authentication !== undefined) return {",
+      "new": "    if (false) return {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 43,
+      "failedTests": [
+        "the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate stops the run, saying plainly that the tool's login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A2-login-text-not-read",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "an errored result naming an expired login is not told apart",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "26671fdaca393eb07e9c26e40082c73142b49d4ed1e79fde73722b8989e6dbbc",
+      "old": "  if (value['is_error'] === true && typeof text === 'string' && AUTHENTICATION_TEXT.test(text)) {",
+      "new": "  if (false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 48,
+      "failedTests": [
+        "the session tool's final result names an authentication failure on a refresh that failed",
+        "the session tool's final result names an authentication failure on an expired OAuth token",
+        "the session tool's final result names an authentication failure on an invalid key"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A3-http-401-not-named",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a provider's HTTP 401 is a bare refusal, its login not named",
+      "file": "packages/polaris-explanation/src/session.ts",
+      "subjectSha256": "26671fdaca393eb07e9c26e40082c73142b49d4ed1e79fde73722b8989e6dbbc",
+      "old": "  if (value['api_error_status'] === 401) {",
+      "new": "  if (false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 48,
+      "failedTests": [
+        "the session tool's final result names an authentication failure on an HTTP 401"
+      ],
+      "outcome": "killed",
+      "restored": true
     }
   ],
-  "killed": 19,
+  "killed": 22,
   "survived": 0,
-  "of": 19
+  "of": 22
 }
