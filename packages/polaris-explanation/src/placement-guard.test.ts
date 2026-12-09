@@ -254,6 +254,9 @@ const ALLOWED_GLOBALS = new Set([
   // keyed.ts (syzygy-x0j4.22): a write lands only on a record whose prototype is the plain object's or none. Keyed.ts only, as
   // MODULE_GLOBALS says.
   'Object.getPrototypeOf',
+  // keyed.ts (the #1226 review's N1): a write lands only on a record that owns no symbol, so never on a namespace (`JSON`,
+  // `Math`) or the global object, each of which owns its `Symbol.toStringTag`. Keyed.ts only, as MODULE_GLOBALS says.
+  'Object.getOwnPropertySymbols',
 ]);
 
 /** Globals on the allowlist above that one module alone may use, with that module: a prototype read, or a property defined by
@@ -261,11 +264,12 @@ const ALLOWED_GLOBALS = new Set([
 const MODULE_GLOBALS: ReadonlyMap<string, string> = new Map([
   ['Object.defineProperty', KEYED_MODULE],
   ['Object.getPrototypeOf', KEYED_MODULE],
+  ['Object.getOwnPropertySymbols', KEYED_MODULE],
 ]);
 
 /** keyed.ts's SHA-256. KEYED_SITES binds the text of its two reads, not what the module does around them, so any change to the
  * module fails the guard until a reviewed edit sets the new digest here (syzygy-x0j4.22). */
-const KEYED_MODULE_SHA256 = 'dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71';
+const KEYED_MODULE_SHA256 = '9d60836f7b55872fa448e5aec743169a03f681b114a9dbe9c0d403951e074c3b';
 
 /** The reviewed sites that read by a key not written as a literal, by module and exact text, each with why it is safe: all
  * of them in keyed.ts, each reading a member only once `Object.hasOwn` has found it the value's own, so whatever the key holds at

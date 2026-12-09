@@ -46,7 +46,39 @@ describe('keyed reads by a reflective name: nothing, whatever the value owns (x0
   });
 });
 
-describe('keyed writes: an own data property on a plain record, never a setter, the prototype or a global', () => {
+describe('keyed reads and writes by a key that is not a string: refused before anything converts it (x0j4.22, the #1226 review S1)', () => {
+  /** A key whose `toString` answers `first` once and `then` ever after: the review's stateful key. A check that converted it
+   * once, and an index that converted it again, saw two names. */
+  const stateful = (first: string, then: string): string => {
+    let asked = 0;
+    return lie<string>({ toString: () => (asked++ === 0 ? first : then) });
+  };
+
+  it('own() finds nothing by a key that is not a string, however its toString answers', () => {
+    expect(own(lie<Record<string, unknown>>(Map.prototype), stateful('size', 'constructor'))).toBe(undefined);
+    expect(own(lie<Record<string, unknown>>(String), stateful('length', 'prototype'))).toBe(undefined);
+    expect(own({ plain: 'p' }, stateful('plain', 'plain'))).toBe(undefined);
+    expect([own({ 1: 'one' }, lie<string>(1)), own({ plain: 'p' }, lie<string>(['plain']))]).toEqual([undefined, undefined]);
+  });
+
+  it('entry() throws for a key that is not a string, and never asks it its name', () => {
+    let asked = 0;
+    const counting = lie<'a'>({ toString: () => { asked += 1; return 'a'; } });
+    expect(() => entry({ a: 1 }, counting)).toThrow('a key must be a string');
+    expect(() => entry(lie<Record<'constructor', unknown>>(Map.prototype), lie<'constructor'>(stateful('size', 'constructor')))).toThrow('a key must be a string');
+    expect(asked).toBe(0);
+  });
+
+  it('put() throws for a key that is not a string, and writes nothing', () => {
+    const record: Record<string, unknown> = {};
+    expect(() => put(record, stateful('plain', '__proto__'), { polluted: true })).toThrow('a key must be a string');
+    expect(() => put(record, lie<string>(1), 1)).toThrow('a key must be a string');
+    expect(Object.getOwnPropertyNames(record)).toEqual([]);
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+  });
+});
+
+describe('keyed writes: an own data property on a plain record, never a setter, the prototype, a namespace or a global', () => {
   it('put() defines an own enumerable member and leaves the prototype alone', () => {
     const record: Record<string, unknown> = {};
     put(record, 'plain', 1);
@@ -69,11 +101,14 @@ describe('keyed writes: an own data property on a plain record, never a setter, 
     expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
   });
 
-  it('put() refuses a record that is not plain: a global, a prototype, an instance, a list; and writes nothing (x0j4.22)', () => {
+  it('put() refuses a record that is not plain: a constructor, a prototype, a namespace, the global object, an instance, a list; and writes nothing (x0j4.22)', () => {
     const targets: readonly [string, unknown][] = [
       ['String', String], ['Error', Error], ['String.prototype', String.prototype], ['Object.prototype', Object.prototype],
       ['Map.prototype', Map.prototype], ['Function.prototype', Function.prototype], ['a Map', new Map()], ['a list', []],
       ['a string', 'text'], ['null', null], ['a record that owns a constructor', JSON.parse('{"constructor":1}')],
+      // Namespaces and the global object (the #1226 review's N1): each inherits from the plain prototype or the global's own,
+      // owns no constructor, and owns its Symbol.toStringTag.
+      ['JSON', JSON], ['Math', Math], ['Reflect', Reflect], ['Atomics', Atomics], ['Intl', Intl], ['globalThis', globalThis],
     ];
     for (const [name, target] of targets) {
       expect(() => put(lie<Record<string, unknown>>(target), 'pexPolluted', 1), name).toThrow('a member may be written only on a plain record');
@@ -83,6 +118,11 @@ describe('keyed writes: an own data property on a plain record, never a setter, 
     expect(() => put(lie<Record<string, unknown>>(Error), 'prepareStackTrace', () => 'x')).toThrow('a member may be written only on a plain record');
     expect(Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')).toEqual(traced);
     expect([Object.hasOwn(String.prototype, 'pexPolluted'), Object.hasOwn(Object.prototype, 'pexPolluted'), Object.hasOwn(Map.prototype, 'pexPolluted')]).toEqual([false, false, false]);
+    // The review's route: replacing JSON.parse for every module that shares the realm.
+    const parse = JSON.parse;
+    expect(() => put(lie<Record<string, unknown>>(JSON), 'parse', () => 'x')).toThrow('a member may be written only on a plain record');
+    expect(JSON.parse).toBe(parse);
+    expect([JSON, Math, Reflect, Atomics, Intl, globalThis].map((target) => Object.hasOwn(target, 'pexPolluted'))).toEqual([false, false, false, false, false, false]);
   });
 });
 
