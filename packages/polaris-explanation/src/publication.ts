@@ -58,6 +58,17 @@
 //   marks a block that fails a kind check inside the block, and shows a complete marked disagreement in both of its blocks.
 // - Every page states that a model session composed the account, naming the recipe identity and the provider; on every page
 //   that carries a check mark, the sentence on what a check shows stands beside the first mark.
+//
+// The reader contract (PEX-REQ-030 to 032; syzygy-x0j4.6.1):
+// - Before any page is published, the opening and journey checks (`reader-contract.ts`) read every page the site will publish,
+//   as authored. A failure about an element is marked at that element's end, inside it; a site with no opening, or no journey
+//   and no Unknown in its place, carries the failure in the contents' route section. A pass names its stop of the route. Each
+//   failure is a trust failure of class opening-or-journey.
+// - Every SVG element of a figure marked `data-pex-edge` carries an evidence reference on itself or on a `<g>` around it; one that
+//   does not is kept as drawn, and a failed reference check is marked at the figure. Nothing is removed. An unmarked shape is the
+//   coach's to judge. An edge marked in a drawing outside a marked figure is a failed reference check, marked after the drawing.
+// - Each figure is listed by the site paths a coach may name it by, so an assessment that marks a relationship drawn at a figure
+//   the candidate does not hold is invalid (`assessment.ts`).
 // No wording the shell writes calls a statement true, verified or proven, and none calls an authored statement observed.
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
@@ -65,6 +76,7 @@ import type { ConstructList } from './constructs.js';
 import { resolveReference, type AdmittedSource } from './evidence.js';
 import { checkLinks, resolveSitePath } from './links.js';
 import { KIND_WORDS, readStatements, type StatementFinding } from './statements.js';
+import { checkJourney, checkOpening, type ContractPage, type ContractResult } from './reader-contract.js';
 import { DISCLOSURE_PAGE, disclosureRoute, type Disclosure } from './disclosure.js';
 import { attributeOf, elementsOf, readMarkup, textOf, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { WITHHELD_MARKER } from './screening.js';
@@ -108,7 +120,7 @@ export interface WithheldFile {
   readonly notice: string | null;
 }
 
-export type CheckName = 'shell-constructs' | 'text-equivalent' | 'offline' | 'keyboard' | 'reference' | 'link' | 'statement-kind' | 'qualification';
+export type CheckName = 'shell-constructs' | 'text-equivalent' | 'offline' | 'keyboard' | 'reference' | 'link' | 'statement-kind' | 'qualification' | 'opening' | 'journey';
 
 export interface CheckResult {
   readonly check: CheckName;
@@ -165,6 +177,9 @@ export interface Publication {
   readonly route: readonly RouteStop[];
   readonly checks: readonly CheckResult[];
   readonly trustFailures: readonly TrustFailure[];
+  /** Each published figure marked `data-pex-figure`, as the site paths a coach may name it by: the shell's anchor
+   * (`pages/<name>#pex-figure-<n>`) and, when the author gave the figure an `id`, `pages/<name>#<id>` (PEX-REQ-032). */
+  readonly figures: readonly string[];
 }
 
 export interface PublicationInput {
@@ -385,6 +400,14 @@ interface PageOutcome {
   readonly references: EvidenceReference[];
   readonly entries: ResolvedEntry[];
   readonly trustFailures: TrustFailure[];
+  readonly figures: string[];
+}
+
+/** A failed opening or journey check to mark inside the page that holds what it is about (PEX-REQ-030, PEX-REQ-031). */
+interface ContractMark {
+  readonly check: 'opening' | 'journey';
+  readonly element: ElementNode;
+  readonly detail: string;
 }
 
 interface PageContext {
@@ -394,9 +417,49 @@ interface PageContext {
   readonly authorship: string;
   /** The run's raw-read disclosure, which every page carries (PEX-REQ-004). */
   readonly disclosure: Disclosure;
+  /** The failed opening and journey checks that stand on this page, each marked inside the element it is about. */
+  readonly contract: readonly ContractMark[];
 }
 
 const MARKED_CHECKS: Readonly<Record<StatementFinding['check'], TrustFailureClass>> = { 'statement-kind': 'statement-kind', qualification: 'qualification' };
+
+const EXTERNAL_HREF = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/u;
+
+/** The opening and journey checks (PEX-REQ-030, PEX-REQ-031) over the pages the site publishes, in site order, read as authored:
+ * a reference resolves as publication resolves it, and a page links to another when one of its links reaches that page and, with
+ * a fragment, an element with that id in it. Each failure that is about an element is returned as a mark for its page. */
+function readerContract(
+  pages: readonly { readonly site: string; readonly document: MarkupDocument }[],
+  source: AdmittedSource,
+): { readonly results: readonly ContractResult[]; readonly marks: readonly (ContractMark & { readonly page: string })[] } {
+  const ids = new Map(pages.map(({ site, document }) => [site, new Set([...elementsOf(document.children)].map((element) => attributeOf(element, 'id')).filter((id): id is string => id !== undefined))]));
+  const read: ContractPage[] = pages.map(({ site, document }) => {
+    const { body } = headAndBody(document);
+    const parentOf = parents(document.children, null, new Map());
+    const linksTo = new Set<string>();
+    for (const element of elementsOf(body.children)) {
+      const href = isHtml(element, 'a') ? attributeOf(element, 'href') : undefined;
+      if (href === undefined || EXTERNAL_HREF.test(href)) continue;
+      const [path = '', fragment] = href.split('#');
+      const target = path === '' ? site : resolveSitePath(site, path);
+      if (target === undefined || !ids.has(target)) continue;
+      if (fragment !== undefined && fragment !== '' && !ids.get(target)!.has(fragment)) continue;
+      if (target !== site) linksTo.add(target);
+    }
+    const resolves = (element: ElementNode): boolean => {
+      const reference = attributeOf(element, 'data-pex-ref');
+      if (reference === undefined) return false;
+      const quotation = attributeOf(element, 'data-pex-quote') === undefined ? null : textOf(element);
+      return resolveReference(reference, quotation, source).result === 'resolves';
+    };
+    return { site, body, statements: readStatements(body, parentOf), resolves, linksTo: [...linksTo] };
+  });
+  const results = [checkOpening(read), checkJourney(read)];
+  const marks = results.flatMap((result) => (result.result === 'failed' && result.at !== undefined
+    ? [{ page: result.at.page, check: result.check, element: result.at.element, detail: result.detail }]
+    : []));
+  return { results, marks };
+}
 
 /** One admitted page with the shell's marks inserted, its route stops, its checks and its evidence references. */
 function publishPage(name: string, text: string, document: MarkupDocument, context: PageContext): PageOutcome {
@@ -412,6 +475,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const references: EvidenceReference[] = [];
   const entries: ResolvedEntry[] = [];
   const trustFailures: TrustFailure[] = [];
+  const figures: string[] = [];
   let markCount = 0;
   let citeCount = 0;
   /** A failed check's mark, with an anchor so the run record can name where it stands. */
@@ -483,6 +547,17 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     });
   }
 
+  // The opening and journey checks (PEX-REQ-030, PEX-REQ-031) are read over the whole site before any page is published; a
+  // failure that is about an element of this page is marked inside it, at its end, after the shell's other marks there: the
+  // opening's or journey's anchor stays at its start.
+  const contractInsertions: Insertion[] = [];
+  for (const mark of context.contract) {
+    const failed = failedMark(mark.check, mark.detail);
+    contractInsertions.push({ at: inlinePlace(mark.element, parentOf), text: failed.mark });
+    checks.push({ check: mark.check, subject: failed.subject, result: 'failed', detail: mark.detail });
+    trustFailures.push({ class: 'opening-or-journey', foundBy: `check:${mark.check}`, subject: failed.subject, detail: mark.detail });
+  }
+
   const counters = { opening: 0, journey: 0, figure: 0, drawing: 0 };
   const inFigure = new Set<ElementNode>();
   for (const element of elementsOf(body.children)) {
@@ -496,6 +571,16 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       insertions.push({ at: element.close!.end, text: failed.mark });
       checks.push({ check: 'text-equivalent', subject: failed.subject, result: 'failed', detail });
       route.push({ kind: 'figure', href: failed.subject, label: `Drawing ${counters.drawing} of ${name}, outside a marked figure (no text equivalent: check failed)` });
+      // An edge marked outside a marked figure: no figure's edge check reads it, so its reference check fails where it stands,
+      // after the drawing (x0j4.6.1 review N3).
+      const strays = [...elementsOf(element.children)].filter((inner) => inner.namespace === 'svg' && hasAttribute(inner, 'data-pex-edge'));
+      strays.forEach((_edge, index) => {
+        const strayDetail = `the drawing's marked edge ${index + 1} of ${strays.length} stands outside a figure marked data-pex-figure, so no figure's edge check reads its evidence reference`;
+        const stray = failedMark('reference', strayDetail);
+        insertions.push({ at: element.close!.end, text: stray.mark });
+        checks.push({ check: 'reference', subject: stray.subject, result: 'failed', detail: strayDetail });
+        trustFailures.push({ class: 'reference', foundBy: 'check:reference', subject: stray.subject, detail: strayDetail });
+      });
       continue;
     }
     if (element.namespace !== 'html') continue;
@@ -522,6 +607,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     const drawings = descendants.filter((inner) => inner.namespace === 'svg' && inner.name === 'svg' && parentOf.get(inner)?.namespace !== 'svg');
     const labels = descendants.filter((inner) => inner.namespace === 'svg' && inner.name === 'text').map((inner) => textOf(inner)).filter((label) => label !== '');
     const subject = `${site}#${figureId}`;
+    const authoredId = attributeOf(element, 'id');
+    figures.push(subject, ...(authoredId === undefined || authoredId === '' ? [] : [`${site}#${authoredId}`]));
     const atEnd: string[] = [];
     if (equivalent === undefined) {
       route.push({ kind: 'figure', href: subject, label: `${title} (no text equivalent: check failed)` });
@@ -547,6 +634,27 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
           checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `the text equivalent names all ${labels.length} labels of ${of}` });
         }
       }
+    }
+    // Every edge, condition and transition the conventions mark (`data-pex-edge`) carries an evidence reference, on itself or on
+    // a group around it inside the drawing (PEX-REQ-032). One with none is kept as drawn, and a failed reference check is marked
+    // at the figure: the capability never removes an edge. Whether an unmarked shape draws one is the coach's judgment.
+    const edges = descendants.filter((inner) => inner.namespace === 'svg' && hasAttribute(inner, 'data-pex-edge'));
+    const supported = (edge: ElementNode): boolean => {
+      for (let at: ElementNode | null = edge; at !== null && at.namespace === 'svg'; at = parentOf.get(at) ?? null) {
+        if (hasAttribute(at, 'data-pex-ref') && (at === edge || at.name === 'g')) return true;
+      }
+      return false;
+    };
+    edges.forEach((edge, index) => {
+      if (supported(edge)) return;
+      const detail = `the figure's marked edge ${index + 1} of ${edges.length} carries no evidence reference, on itself or on a group around it`;
+      const failed = failedMark('reference', detail, 'p');
+      atEnd.push(failed.mark);
+      checks.push({ check: 'reference', subject: failed.subject, result: 'failed', detail });
+      trustFailures.push({ class: 'reference', foundBy: 'check:reference', subject: failed.subject, detail });
+    });
+    if (edges.length > 0 && edges.every(supported)) {
+      checks.push({ check: 'reference', subject, result: 'passed', detail: `each of the figure's ${edges.length} marked ${edges.length === 1 ? 'edge' : 'edges'} carries an evidence reference` });
     }
     // A reference on the drawing's parts or on the figure itself: its route sits in the figure, after the drawing.
     const figureReferences = [element, ...descendants].filter((inner) => hasAttribute(inner, 'data-pex-ref') && (inner === element || inner.namespace === 'svg'));
@@ -574,7 +682,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     }
     if (onRoute) route.push(mark.stop);
   }
-  return { text: applyInsertions(text, insertions), route, checks, references, entries, trustFailures };
+  return { text: applyInsertions(text, [...insertions, ...contractInsertions]), route, checks, references, entries, trustFailures, figures };
 }
 
 /** The statement every page of a published candidate carries (PEX-REQ-033): a model session composed the account, under this
@@ -655,7 +763,10 @@ function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure
   ].join('\n'), disclosure, authorship);
 }
 
-function entryPage(route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], withheld: readonly WithheldFile[], disclosure: Disclosure, authorship: string): string {
+function entryPage(
+  route: readonly RouteStop[], pages: readonly string[], refused: readonly RefusedFile[], withheld: readonly WithheldFile[], disclosure: Disclosure, authorship: string,
+  routeMarks: readonly string[] = [],
+): string {
   const stops = route.length === 0
     ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
     : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
@@ -677,6 +788,7 @@ function entryPage(route: readonly RouteStop[], pages: readonly string[], refuse
     `<nav aria-label="${ROUTE_LABEL}" ${SHELL_ATTRIBUTE}="route">`,
     `<h2>${ROUTE_LABEL}</h2>`,
     stops,
+    ...routeMarks,
     '</nav>',
     `<section ${SHELL_ATTRIBUTE}="pages">`,
     '<h2>Published pages</h2>',
@@ -907,6 +1019,7 @@ export function publish(input: PublicationInput): Publication {
         route: site.route,
         checks: site.checks,
         trustFailures: site.trustFailures,
+        figures: site.figures,
       };
     }
     for (const path of marked) {
@@ -923,7 +1036,11 @@ export function publish(input: PublicationInput): Publication {
     const route: RouteStop[] = [];
     const entries: ResolvedEntry[] = [];
     const published: string[] = [];
+    const figures: string[] = [];
     let referenceCount = 0;
+    // The pages this site publishes, each with its parsed document, decided before any is published: the opening and journey
+    // checks read them together.
+    const admitted: { readonly file: AuthoredFile; readonly document: MarkupDocument }[] = [];
     for (const file of pages) {
       if (list === undefined) break;
       const refusedLate = lateRefusals.get(file.path);
@@ -939,11 +1056,16 @@ export function publish(input: PublicationInput): Publication {
         refuseIn(site, file.path, findings, true);
         continue;
       }
-      const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, judgment.document, {
+      admitted.push({ file, document: judgment.document });
+    }
+    const contract = readerContract(admitted.map((one) => ({ site: pagePath(one.file.path), document: one.document })), input.source);
+    for (const { file, document } of admitted) {
+      const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, document, {
         nextReference: () => (referenceCount += 1),
         source: input.source,
         authorship,
         disclosure: input.disclosure,
+        contract: contract.marks.filter((mark) => mark.page === pagePath(file.path)),
       });
       put(site.files, pagePath(file.path), outcome.text);
       published.push(file.path);
@@ -952,18 +1074,34 @@ export function publish(input: PublicationInput): Publication {
       references.push(...outcome.references);
       entries.push(...outcome.entries);
       site.trustFailures.push(...outcome.trustFailures);
+      figures.push(...outcome.figures);
     }
     // The route in reading order (syzygy-x0j4.24): every opening, then every journey, then the figures with their text
     // equivalents, then the evidence routes, each part in page order, so no evidence entry stands between the opening and the
     // journey. The sort is stable.
     route.sort((left, right) => routePart(left) - routePart(right));
+    // A passed opening or journey check names its stop of the route: the first of its kind, as the check read the first one. A
+    // failure with nowhere on a page to stand is marked in the contents' route section.
+    const routeMarks: string[] = [];
+    for (const result of contract.results) {
+      if (result.result === 'passed') {
+        const stop = route.find((one) => one.kind === result.check);
+        checks.push({ check: result.check, subject: stop?.href ?? ENTRY_PAGE, result: 'passed', detail: result.detail });
+      } else if (result.at === undefined) {
+        const id = `pex-check-${result.check}`;
+        const subject = `${ENTRY_PAGE}#${id}`;
+        routeMarks.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${result.check}" id="${id}"> Check failed: ${escapeHtml(result.detail)}.</p>`);
+        checks.push({ check: result.check, subject, result: 'failed', detail: result.detail });
+        site.trustFailures.push({ class: 'opening-or-journey', foundBy: `check:${result.check}`, subject, detail: result.detail });
+      }
+    }
     for (const check of checks) {
       if (check.check === 'text-equivalent' && check.result === 'failed') site.trustFailures.push({ class: 'text-equivalent', foundBy: 'check:text-equivalent', subject: check.subject, detail: check.detail });
     }
 
     site.refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-    put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship));
+    put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship, routeMarks));
     put(site.files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
     put(site.files, SHELL_STYLESHEET, SHELL_CSS);
 
@@ -978,7 +1116,7 @@ export function publish(input: PublicationInput): Publication {
     const whole = checkSite(site.files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
     checks.push(...whole.checks);
     site.trustFailures.push(...whole.trustFailures);
-    return { ...site, checks, references, route, published };
+    return { ...site, checks, references, route, published, figures };
   }
 }
 

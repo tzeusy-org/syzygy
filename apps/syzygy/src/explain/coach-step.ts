@@ -65,7 +65,13 @@ export interface CoachInput {
   readonly out: string;
   /** The published candidate, its pages, and every file publication and the command wrote under `site/`, by its path there,
    * with the digest of the bytes written: the only files a capture may hand the browser (syzygy-x0j4.31). */
-  readonly published: { readonly candidate: string; readonly pages: readonly string[]; readonly site: Readonly<Record<string, string>> };
+  readonly published: {
+    readonly candidate: string;
+    readonly pages: readonly string[];
+    /** Every figure publication holds, by each path a coach may name it by (syzygy-x0j4.6.1). */
+    readonly figures: readonly string[];
+    readonly site: Readonly<Record<string, string>>;
+  };
   readonly recipe: readonly RecipeFile[] | undefined;
   /** The directory the recipe's `profile.json` names its file in, or undefined when the command was given none. */
   readonly profiles: string | undefined;
@@ -188,6 +194,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     attempt: COACH_ATTEMPT,
     origin: input.launcher.origin === 'stand-in' ? 'stand-in' : 'session',
     pages,
+    figures: input.published.figures,
     settings,
     captures: handed,
     returned,

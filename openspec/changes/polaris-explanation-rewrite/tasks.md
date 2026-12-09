@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
 > Tasks for `polaris-explanation` 0.2.6, adopted by agent adoption A-465
-> (2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> (2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -256,10 +256,16 @@ The whole-project account, and the loop over it. The comparison itself
 belongs to the evaluation protocol (NG-1); these tasks build what it
 needs.
 
-- [ ] 3.1 The opening and the journey, with their checks (PEX-REQ-030,
-  PEX-REQ-031).
-- [ ] 3.2 Required relationships: the recorded list, the disposition of
-  each, omitted edges with their gap statements (PEX-REQ-032).
+- [x] 3.1 The opening and the journey, with their checks (PEX-REQ-030,
+  PEX-REQ-031). Publication runs both checks over the pages it will
+  publish (`reader-contract.ts`, `publication.ts`); recipe version 6
+  gives the markup (syzygy-x0j4.6.1, 0.2.5).
+- [x] 3.2 Required relationships: the recorded list, the disposition of
+  each, omitted edges with their gap statements (PEX-REQ-032). The
+  dispositions (`relationships.ts`), the marked-edge check, the gap
+  statement's placement, and a drawn relationship naming a figure the
+  candidate holds (syzygy-x0j4.6.1, 0.2.5). The two-candidate run of
+  PEX-REQ-040's second scenario waits for the loop (syzygy-x0j4.6.2).
 - [ ] 3.3 The loop's bounds and the budget fixed before the first send
   (PEX-REQ-050).
 - [ ] 3.4 Keeping the better candidate; the five stop reasons; the

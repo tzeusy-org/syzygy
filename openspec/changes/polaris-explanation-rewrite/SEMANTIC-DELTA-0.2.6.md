@@ -7,13 +7,14 @@
 **Date:**                 2026-12-09
 
 Adopted by agent adoption A-465 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`). The lead creates the tag
-`polaris-explanation-v0.2.6` on the merge commit on main. Predecessor: 0.2.4, adopted by A-463, tag
-`polaris-explanation-v0.2.4`. 0.2.5 (A-461) lands separately; once it has, it becomes the predecessor, and this change
-neither touches nor restates what it changed.
+`polaris-explanation-v0.2.6` on the merge commit on main. Predecessor: 0.2.5, adopted by A-461, tag
+`polaris-explanation-v0.2.5` (`SEMANTIC-DELTA-0.2.5.md`). This change neither touches nor restates what 0.2.5 changed;
+both quotations under "Current meaning" were re-checked against the 0.2.5 bytes at `e00dd1eb7`, whitespace
+normalized, and each is there unchanged.
 
 ## Current meaning
 
-PEX-REQ-005, at 0.2.3 (unchanged through 0.2.4), the sentences this changes:
+PEX-REQ-005, at 0.2.3 (unchanged through 0.2.5), the sentences this changes:
 
 > The one exception is a session tool's own bookkeeping, which the tool
 > keeps under the operator's home directory and which holds nothing of a
@@ -65,7 +66,7 @@ the earlier versions' notes.
   - the output directory is refused when it is not empty or lies inside a repository, and "inside" is decided as before.
 - The "Output directory" reader note: a session tool's state is still the tool's and not the run's output.
 - The order of PEX-REQ-051's stop table and its other rows. No stop reason is added.
-- Whatever 0.2.5 (A-461) changes.
+- What 0.2.5 (A-461) changed: PEX-REQ-030, 031, 032, PEX-REQ-040's second scenario and the "Trust failure" note, (a).
 
 ## Warrant
 
@@ -127,6 +128,10 @@ design notes and the code this change edits.
 | `FUNNEL-SUMMARY.md`, `SEMANTIC-DELTA-0.2.3.md`, `SEMANTIC-DELTA-0.2.4.md` | Unchanged: the 0.2.0 funnel and the earlier versions' own records |
 | Evidence under `docs/evidence/syzygy-x0j4-4-1/`, `-4-2/`, `syzygy-x0j4/m1f/`, `syzygy-x0j4-19/`, `syzygy-x0j4-31/`, and this change's own | Records of runs at the versions they name; history, not edited |
 | `docs/reviews/syzygy-x0j4/PEX-SPEC-R1-*`, `PEX-SPEC-R2-*` | Records of 0.2.0's reviews. Raw reviews are stored verbatim (CC-REV-6) and not edited |
+
+At the merge of 0.2.5 into this change (`e00dd1eb7`), a sweep for `polaris-explanation 0.2.5`,
+`` `polaris-explanation` 0.2.5 ``, `version 0.2.5` and `Version 0.2.5` (`git grep -F`, outside `docs/evidence`,
+`docs/reviews` and 0.2.5's own delta) finds nothing beyond the banners above, each of which names 0.2.6 over 0.2.5.
 
 ## Migration / supersession plan
 
