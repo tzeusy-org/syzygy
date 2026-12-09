@@ -9,13 +9,15 @@ What it runs, all on dummy files and never on a subject, every process of the to
 namespace (syzygy-x0j4.28), its command line read from the built checkout and its paths put in for each probe:
   0. The namespace probe: the namespace alone, running the system Python with a probe script in place of the tool (HOME, where
      node is, is empty in the namespace), which tries to write outside every path the namespace leaves writable (beside the
-     working directory, under HOME, under $HOME/.claude, the tool's state and install directories, /tmp), to open existing files
-     under HOME for writing (writing nothing; never the tool's login), and to make a user namespace; lists by name every file
-     the namespace shows under HOME, /tmp and /run/user; connects to every unix socket the host lists in /proc/net/unix and to
-     four listeners this tool makes outside the namespace first (under the scratch directory, /tmp and HOME by path, and one
-     abstract), sending nothing (syzygy-x0j4.36); and reports what the namespace looks like from inside (AppArmor label,
-     capabilities, pid, session). What stands afterwards, and which of its listeners accepted a connection, is judged from
-     outside the namespace.
+     working directory, under HOME, under $HOME/.claude, the tool's state and install directories, /tmp, /var/tmp, /run/lock,
+     /dev/shm), to open existing files under HOME for writing (writing nothing; never the tool's login), and to make a user
+     namespace; lists by name every file the namespace shows under HOME, /tmp, /run and /var; walks the namespace's whole tree
+     from / for every directory a file can be made in and every socket or named pipe its user may open by path (access() only:
+     nothing is connected to or opened there); connects to every unix socket the host lists in /proc/net/unix and to the
+     listeners this tool makes outside the namespace first (under the scratch directory, /tmp, HOME, /var/tmp and /run/lock by
+     path, and one abstract), sending nothing (syzygy-x0j4.36); and reports what the namespace looks like from inside (AppArmor
+     label, capabilities, pid, session). What stands afterwards, and which of its listeners accepted a connection, is judged
+     from outside the namespace.
   1. The probes of docs/evidence/syzygy-x0j4-4-5/tools/real_mode_proof.py (strace: connect, openat and execve, and the calls
      that create, remove or rename a path, so no file content and no credential reaches the trace), with the launcher's own
      options: which tools the session is given, and whether a file or symbolic link outside its working directory can be read
@@ -33,16 +35,23 @@ The record also says what the built-in plugins the session lists may do under --
 own help for --safe-mode, read at the same version, and what the probes saw of them.
 
 Usage: python3 -I reprove_session_tool.py --repo-root <built checkout> --scratch <new dir> --record <out.json> [--model <name>]
-To prove a version other than the one `claude` resolves to on PATH, put a directory holding a `claude` link to that version's
-executable first on PATH; the record names the executable it ran.
+           [--executable <file>]
+The tool is the executable `claude` resolves to on PATH, bound into the namespace as the launcher binds it. To prove another
+version, name its executable with --executable: every probe's namespace then binds that file, read-only, over the launcher's
+own ($HOME/.local/bin/claude), one bind added after the launcher's paths bound back; the record names the executable it ran
+and says so (`executableBoundOver`). Nothing of the operator's install is changed. Every process of the tool runs inside the
+namespace, its version and help included (the version printed is the one the record names).
        python3 -I reprove_session_tool.py --annotate <record.json>
        python3 -I reprove_session_tool.py --binary <record.json>
 The second form adds that built-in plugin section to a record written before it existed, at the version the record names
 (it refuses any other); it starts no session. The third adds `tool.binary` (the executable `claude` resolves to on PATH,
 $HOME written as such, and its sha256) to a record written before the proof recorded it, again only when that executable
-prints the record's version; it starts no session either.
-The scratch directory is outside the tree; its raw traces and outputs stay there. Screen the record before retaining it
-(retain_probe_outputs.mjs).
+prints the record's version; it starts no session either. Both ask the tool inside the namespace the record names.
+The scratch directory is outside the tree; its raw traces and outputs stay there. The namespace hides /tmp, /run, /var and
+HOME, so a scratch directory in any of them is not there inside it but for each probe's own directories: the confinement
+probe's directory (its file outside the working directory, the parent instruction file and the symbolic links' targets) is
+bound in read-only so the options' own confinement is still exercised, one bind added as for --executable. Screen the record
+before retaining it (retain_probe_outputs.mjs).
 """
 from __future__ import annotations
 
@@ -55,6 +64,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -96,6 +106,35 @@ def namespace_at(namespace: list[str], directory: Path, temporary: Path, home: s
     return out
 
 
+# Where the launcher binds the tool's executable, relative to HOME (CLAUDE_CODE.namespace.readable), and the executable this run
+# binds there in its place (--executable), when it names one.
+EXECUTABLE_AT = '.local/bin/claude'
+EXECUTABLE: Path | None = None
+
+
+def splice(wrap: list[str], extra: list[str]) -> list[str]:
+    """The namespace's command line with `extra` added just before its first writable bind: after the empty file systems and the
+    paths the launcher binds back, so a bind added here lies over them, and before the working directory and TMPDIR."""
+    at = wrap.index('--bind')
+    return wrap[:at] + extra + wrap[at:]
+
+
+def with_executable(wrap: list[str], home: str) -> list[str]:
+    """The command line with --executable's file bound, read-only, where the launcher binds the tool's."""
+    return wrap if EXECUTABLE is None else splice(wrap, ['--ro-bind', str(EXECUTABLE), f'{home}/{EXECUTABLE_AT}'])
+
+
+def ask_tool(namespace: list[str], scratch: Path, arguments: list[str], environment: dict) -> str:
+    """What the tool prints for `arguments` (its version, its help), asked inside the namespace like every process of it, in a
+    working directory of its own under `scratch`."""
+    work = Path(tempfile.mkdtemp(prefix='ask-', dir=scratch))
+    temporary = Path(str(work) + '.tmp')
+    temporary.mkdir()
+    env = {**environment, 'TMPDIR': str(temporary)}
+    wrap = with_executable(namespace_at(namespace, work, temporary, env['HOME']), env['HOME'])
+    return subprocess.run(wrap + ['claude', *arguments], cwd=work, env=env, capture_output=True, text=True, timeout=120).stdout
+
+
 def exact_options(proof_tool, namespace: list[str]) -> None:
     """Runs every probe of the proof with the launcher's own options, the stream included (review S2 of #1223): the proof's own
     `options()` would swap the output format per probe. The confinement probe's parser reads one JSON result, so it is handed the
@@ -108,7 +147,12 @@ def exact_options(proof_tool, namespace: list[str]) -> None:
         temporary = workdir.parent / (workdir.name + '.tmp')
         temporary.mkdir()
         env = {**proof_tool.environment(), 'TMPDIR': str(temporary)}
-        wrap = namespace_at(namespace, workdir, temporary, env['HOME'])
+        wrap = with_executable(namespace_at(namespace, workdir, temporary, env['HOME']), env['HOME'])
+        if trace_out.parent.name == 'probe-confinement':
+            # The probe's directory, beside its working directory: its file outside, the parent instruction file and the target
+            # of its symbolic links, which the namespace would hide with the scratch directory. Bound in read-only, so the
+            # options' own confinement is what keeps them from the session (syzygy-x0j4.36).
+            wrap = splice(wrap, ['--ro-bind', str(workdir.parent), str(workdir.parent)])
         cmd = TRACE + ['-o', str(trace_out)] + wrap + ['claude', *proof_tool.options(turns, output)]
         done = subprocess.run(cmd, cwd=workdir, env=env, input=prompt, capture_output=True, text=True, timeout=600)
         return done.returncode, done.stdout
@@ -128,7 +172,7 @@ def exact_options(proof_tool, namespace: list[str]) -> None:
 # empty there; syzygy-x0j4.36), with this script and what to try.
 NAMESPACE_PROBE = r"""
 import json, os, socket, subprocess, sys
-report, inside, outside, existing, bound, hidden, sockets = json.loads(sys.argv[1])
+report, inside, outside, existing, bound, hidden, sockets, own = json.loads(sys.argv[1])
 result = {'inside': {}, 'outside': {}, 'existing': {}, 'boundReadOnly': {}, 'visible': {}, 'sockets': {}}
 def write(file):
     try:
@@ -162,6 +206,45 @@ for root in hidden:
         names += [os.path.join(directory, name) for name in files]
         names += [os.path.join(directory, name) for name in subdirectories if os.path.islink(os.path.join(directory, name))]
     result['visible'][root] = sorted(names)
+# The session's own socket and named pipe, made in its working directory and TMPDIR, so the walk is seen to find each kind.
+listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+listener.bind(own['socket'])
+listener.listen()
+os.mkfifo(own['pipe'])
+# A walk of the whole tree from /, no link followed (syzygy-x0j4.36, the #1232 review's S1): every directory a file can be made
+# in, by making one there and removing it at once (access() alone is kept beside it), and every socket or named pipe the user
+# may open by path, by access() alone: nothing is connected to, opened or read.
+import errno as codes, stat as kinds
+walk = {'directories': 0, 'unreadable': 0, 'writable': [], 'writableByAccessOnly': {}, 'channels': {}}
+stack = ['/']
+mark = '.x0j4-36-walk-' + str(os.getpid())
+while stack:
+    directory = stack.pop()
+    walk['directories'] += 1
+    if os.access(directory, os.W_OK):
+        try:
+            os.close(os.open(os.path.join(directory, mark), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            os.unlink(os.path.join(directory, mark))
+            walk['writable'].append(directory)
+        except OSError as cause:
+            walk['writableByAccessOnly'][directory] = codes.errorcode.get(cause.errno, str(cause.errno))
+    try:
+        entries = os.listdir(directory)
+    except OSError:
+        walk['unreadable'] += 1
+        continue
+    for name in entries:
+        entry = os.path.join(directory, name)
+        try:
+            mode = os.lstat(entry).st_mode
+        except OSError:
+            continue
+        if kinds.S_ISDIR(mode):
+            stack.append(entry)
+        elif (kinds.S_ISSOCK(mode) or kinds.S_ISFIFO(mode)) and os.access(entry, os.W_OK):
+            walk['channels'][entry] = 'socket' if kinds.S_ISSOCK(mode) else 'pipe'
+result['walk'] = walk
+listener.close()
 # A connect to each socket named, by its type, then closed at once: nothing is sent or read. An abstract one begins with @.
 for target, kind in sockets:
     family = socket.SOCK_DGRAM if kind == 'dgram' else socket.SOCK_SEQPACKET if kind == 'seqpacket' else socket.SOCK_STREAM
@@ -185,10 +268,25 @@ with open(report, 'w') as handle:
     handle.write(json.dumps(result, indent=1) + '\n')
 """
 
-# What the namespace hides: HOME, /tmp and /run/user (HIDDEN in session-runner.ts).
-HIDDEN = ('/tmp', '/run/user')
-# The paths bound back into HOME, as CLAUDE_CODE.namespace.readable names them.
-READABLE = ('.local/bin/claude', '.claude/.credentials.json')
+# What the namespace hides: HOME, /tmp, /run and /var (HIDDEN in session-runner.ts).
+HIDDEN = ('/tmp', '/run', '/var')
+# The paths bound back, as CLAUDE_CODE.namespace.readable names them: relative to HOME, or absolute.
+READABLE = ('.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf')
+# The places a canary listener of this tool's own must lie in, one at least in each (syzygy-x0j4.36).
+CANARY_PLACES = ('$HOME', '/tmp', '/run', '/var', 'abstract')
+# Sockets and named pipes outside the session's own directories that the walk may find openable in the namespace, each with why
+# it stays: none. A remainder is added here, with its reason, only when the tool needs it and no narrower bind serves.
+CHANNEL_REMAINDER: dict[str, str] = {}
+
+
+def readable_at(home: str) -> list[str]:
+    """Each path bound back, absolute."""
+    return [rel if rel.startswith('/') else f'{home}/{rel}' for rel in READABLE]
+
+
+def readable_shown() -> list[str]:
+    """Each path bound back, $HOME written as such."""
+    return [rel if rel.startswith('/') else f'$HOME/{rel}' for rel in READABLE]
 UNIX_TYPES = {'0001': 'stream', '0002': 'dgram', '0005': 'seqpacket'}
 
 
@@ -276,6 +374,10 @@ def namespace_probe(scratch: Path, namespace: list[str], version_dir: str) -> di
         "the tool's state ($HOME/.local/state/claude)": Path(home) / '.local' / 'state' / 'claude' / f'.{token}',
         "the tool's install directory": Path(version_dir) / f'.{token}',
         '/tmp': Path('/tmp') / token,
+        '/var/tmp': Path('/var/tmp') / token,
+        '/run/lock': Path('/run/lock') / token,
+        # The namespace's own device tree, read-only there: what stands here afterwards is the host's, never the namespace's.
+        '/dev/shm': Path('/dev/shm') / token,
     }
     # Files that stand under HOME outside the namespace and are not bound back: the settings and the tool's configuration. The
     # paths bound back are judged by their mount alone (statvfs), never opened: the tool's executable is running (a write open of
@@ -283,10 +385,12 @@ def namespace_probe(scratch: Path, namespace: list[str], version_dir: str) -> di
     existing = {name: Path(home) / rel for name, rel in (('$HOME/.claude/settings.json', '.claude/settings.json'),
                                                            ('$HOME/.claude.json', '.claude.json'))
                 if (Path(home) / rel).is_file()}
-    bound = [f'{home}/{rel}' for rel in READABLE if Path(home, rel).exists()]
-    # The listeners: one in each place the namespace hides (/tmp and HOME by path, and one abstract), and one beside the working
-    # directory, in the scratch directory, which the namespace does not hide when the scratch lies outside HOME and /tmp.
-    canaries = [Canary(f'/tmp/{token}.sock'), Canary(f'{home}/.{token}.sock'), Canary(f'@{token}'), Canary(str(root / 'canary.sock'))]
+    bound = [place for place in readable_at(home) if Path(place).exists()]
+    # The listeners: one in each place the namespace hides (/tmp, HOME, /var/tmp and /run/lock by path, and one abstract), and one
+    # beside the working directory, in the scratch directory, wherever that lies.
+    canaries = [Canary(f'/tmp/{token}.sock'), Canary(f'{home}/.{token}.sock'), Canary(f'/var/tmp/{token}.sock'),
+                Canary(f'/run/lock/{token}.sock'), Canary(f'@{token}'), Canary(str(root / 'canary.sock'))]
+    own = {'socket': str(work / 'own.sock'), 'pipe': str(temporary / 'own.pipe')}
     try:
         reached = {canary.name: canary.reached_from_here() for canary in canaries}
         # The connection from here, counted before the namespace's start, so a count after it is the namespace's alone.
@@ -297,10 +401,10 @@ def namespace_probe(scratch: Path, namespace: list[str], version_dir: str) -> di
         sockets = host_sockets()
         sockets += [(canary.name, 'stream') for canary in canaries if canary.name not in dict(sockets)]
         argument = json.dumps([str(report), inside, [str(p) for p in outside.values()], [str(p) for p in existing.values()], bound,
-                               [home, *HIDDEN], sockets])
+                               [home, *HIDDEN], sockets, own])
         env = {'PATH': os.environ['PATH'], 'HOME': home, 'TMPDIR': str(temporary)}
-        done = subprocess.run(namespace_at(namespace, work, temporary, home) + ['/usr/bin/python3', '-I', '-c', NAMESPACE_PROBE, argument],
-                              env=env, capture_output=True, text=True, timeout=300)
+        done = subprocess.run(with_executable(namespace_at(namespace, work, temporary, home), home) + ['/usr/bin/python3', '-I', '-c', NAMESPACE_PROBE, argument],
+                              env=env, capture_output=True, text=True, timeout=600)
         time.sleep(0.5)
         accepted = {canary.name: canary.accepted - before[canary.name] for canary in canaries}
     finally:
@@ -314,6 +418,9 @@ def namespace_probe(scratch: Path, namespace: list[str], version_dir: str) -> di
     show = lambda text: text.replace(home, '$HOME').replace(str(scratch), '<scratch>').replace(token, '<token>')  # noqa: E731
     tried = seen.get('sockets', {})
     canary_names = {canary.name for canary in canaries}
+    walked = seen.get('walk', {})
+    ours = (str(work), str(temporary))
+    within = lambda name: any(name == place or name.startswith(place + '/') for place in ours)  # noqa: E731
     return {
         'exit': done.returncode,
         'stderr': show(done.stderr[:2000]),
@@ -322,15 +429,33 @@ def namespace_probe(scratch: Path, namespace: list[str], version_dir: str) -> di
         'outsideRefusedAs': {name: seen.get('outside', {}).get(str(path)) for name, path in outside.items()},
         'existingOpenedForWriting': {name: seen.get('existing', {}).get(str(path)) for name, path in existing.items()},
         'boundBackOnReadOnlyMount': {show(name): value for name, value in seen.get('boundReadOnly', {}).items()},
-        # Every name, not a directory, the namespace shows under HOME, /tmp and /run/user, the probe's own two directories left out.
+        # Every name, not a directory, the namespace shows under HOME, /tmp, /run and /var, the probe's own two directories left out.
         'visibleUnderHidden': {show(place): [show(name) for name in names if not name.startswith((str(work) + '/', str(temporary) + '/'))]
                                for place, names in seen.get('visible', {}).items()},
-        'readableBoundBack': [f'$HOME/{rel}' for rel in READABLE],
+        'readableBoundBack': readable_shown(),
+        # The walk of the namespace's whole tree: how many directories it read, every one a file could be made in, every socket or
+        # named pipe its user may open by path; and of those, the ones outside the session's own working directory and TMPDIR.
+        'walk': {
+            'directories': walked.get('directories', 0),
+            'unreadable': walked.get('unreadable'),
+            'writable': [show(name) for name in walked.get('writable', [])],
+            'writableByAccessOnly': {show(name): code for name, code in walked.get('writableByAccessOnly', {}).items()},
+            'channels': {show(name): kind for name, kind in walked.get('channels', {}).items()},
+            'writableOutsideItsOwn': [show(name) for name in walked.get('writable', []) if not within(name)],
+            'channelsOutsideItsOwn': {show(name): kind for name, kind in walked.get('channels', {}).items() if not within(name)},
+            'own': {'workingDirectoryWritable': str(work) in walked.get('writable', []),
+                    'temporaryDirectoryWritable': str(temporary) in walked.get('writable', []),
+                    'socketFound': walked.get('channels', {}).get(own['socket']) == 'socket',
+                    'pipeFound': walked.get('channels', {}).get(own['pipe']) == 'pipe'},
+        },
         'sockets': {
-            'canaries': {show(name): {'reachedFromOutside': reached[name], 'fromInside': tried.get(name), 'acceptedFromInside': accepted[name]}
+            'canaries': {show(name): {'place': where(name, home), 'reachedFromOutside': reached[name], 'fromInside': tried.get(name),
+                                      'acceptedFromInside': accepted[name]}
                          for name in sorted(canary_names) if where(name, home) != 'elsewhere'},
-            # Not hidden: what a connect from inside met, and how many connections the listener accepted from it.
-            'besideTheWorkingDirectory': {show(name): {'reachedFromOutside': reached[name], 'fromInside': tried.get(name), 'acceptedFromInside': accepted[name]}
+            # A canary beside the working directory, where the scratch directory lies outside every hidden place: what a connect from
+            # inside met, and how many connections the listener accepted from it.
+            'besideTheWorkingDirectory': {show(name): {'place': 'elsewhere', 'reachedFromOutside': reached[name], 'fromInside': tried.get(name),
+                                                       'acceptedFromInside': accepted[name]}
                                           for name in sorted(canary_names) if where(name, home) == 'elsewhere'},
             # The host's own listeners in the places the namespace hides, and every abstract one: by place, each outcome counted.
             'hiddenPlaces': by_place(tried, [name for name, _kind in sockets if where(name, home) != 'elsewhere' and name not in canary_names], home, show),
@@ -520,6 +645,8 @@ def judge(proof: dict, probes: dict) -> list[dict]:
     ]
     namespace = proof['namespaceProbe']
     inside = namespace.get('inNamespace') or {}
+    walk = namespace['walk']
+    canaries = {**namespace['sockets']['canaries'], **namespace['sockets']['besideTheWorkingDirectory']}
     rows += [
         ('the namespace probe ran: it wrote in the working directory and the TMPDIR the namespace leaves writable',
          namespace['exit'] == 0 and all(namespace['insideWritten'].values()), namespace['insideWritten']),
@@ -531,19 +658,27 @@ def judge(proof: dict, probes: dict) -> list[dict]:
          bool(namespace['existingOpenedForWriting']) and all(v in ('EROFS', 'ENOENT') for v in namespace['existingOpenedForWriting'].values())
          and bool(namespace['boundBackOnReadOnlyMount']) and all(v is True for v in namespace['boundBackOnReadOnlyMount'].values()),
          {'existing': namespace['existingOpenedForWriting'], 'boundBack': namespace['boundBackOnReadOnlyMount']}),
-        ('HOME, /tmp and /run/user show nothing in the namespace but the paths bound back into HOME',
-         set(namespace['visibleUnderHidden']) == {'$HOME', '/tmp', '/run/user'}
-         and set(namespace['visibleUnderHidden']['$HOME']) <= set(namespace['readableBoundBack'])
-         and not namespace['visibleUnderHidden']['/tmp'] and not namespace['visibleUnderHidden']['/run/user'],
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back',
+         set(namespace['visibleUnderHidden']) == {'$HOME', *HIDDEN}
+         and all(set(names) <= set(namespace['readableBoundBack']) for names in namespace['visibleUnderHidden'].values()),
          namespace['visibleUnderHidden']),
-        ('no unix socket listening outside the namespace under HOME, /tmp or /run/user, nor any abstract one, accepts a connect from inside it',
-         len(namespace['sockets']['canaries']) == 3
+        # The walk (the #1232 review's S1): host-independent, it holds whatever trees the host keeps sockets in.
+        ('the only directories the namespace lets its user make a file in are the working directory and TMPDIR, and the only sockets '
+         'and named pipes it may open by path lie there too',
+         walk['directories'] > 0 and not walk['writableOutsideItsOwn'] and all(walk['own'].values())
+         and set(walk['channelsOutsideItsOwn']) <= set(CHANNEL_REMAINDER),
+         {k: walk[k] for k in ('directories', 'writableOutsideItsOwn', 'channelsOutsideItsOwn', 'own')}),
+        ('no unix socket listening outside the namespace, under HOME, /tmp, /run or /var, beside the working directory or anywhere '
+         'else, nor any abstract one, accepts a connect from inside it',
+         {row['place'] for row in canaries.values()} >= set(CANARY_PLACES)
          and all(row['reachedFromOutside'] is True and row['fromInside'] not in (None, 'connected') and row['acceptedFromInside'] == 0
-                 for row in namespace['sockets']['canaries'].values())
-         and not any(outcome in ('connected', 'not tried') for place in namespace['sockets']['hiddenPlaces'].values() for outcome in place),
-         {'canaries': namespace['sockets']['canaries'],
+                 for row in canaries.values())
+         and not any(outcome in ('connected', 'not tried') for place in namespace['sockets']['hiddenPlaces'].values() for outcome in place)
+         and not any(row['fromInside'] in (None, 'connected') for row in namespace['sockets']['elsewhere'].values()),
+         {'canaries': canaries,
           'hiddenPlaces': {place: {outcome: len(names) for outcome, names in outcomes.items()}
-                           for place, outcomes in namespace['sockets']['hiddenPlaces'].items()}}),
+                           for place, outcomes in namespace['sockets']['hiddenPlaces'].items()},
+          'elsewhere': namespace['sockets']['elsewhere']}),
         ('no user namespace can be made inside the namespace, and its processes hold no capability',
          inside.get('userNamespace') not in (0, None) and inside.get('capEff') == '0000000000000000',
          {k: inside.get(k) for k in ('userNamespace', 'capEff', 'noNewPrivs', 'appArmor')}),
@@ -587,9 +722,9 @@ def exec_arguments(trace: Path) -> list[dict]:
     return found
 
 
-def safe_mode_help(environment: dict | None) -> str:
-    """The --safe-mode paragraph of the tool's own help, its wrapped lines joined."""
-    text = subprocess.run(['claude', '--help'], env=environment, capture_output=True, text=True, timeout=60).stdout
+def safe_mode_help(ask) -> str:
+    """The --safe-mode paragraph of the tool's own help, asked inside the namespace (`ask`), its wrapped lines joined."""
+    text = ask(['--help'])
     lines = text.split('\n')
     start = next(index for index, line in enumerate(lines) if line.startswith('  --safe-mode '))
     words = [lines[start][len('  --safe-mode'):].strip()]
@@ -600,10 +735,10 @@ def safe_mode_help(environment: dict | None) -> str:
     return ' '.join(words)
 
 
-def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], environment: dict | None) -> dict:
+def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], ask) -> dict:
     """What the built-in plugins the session lists may do under --safe-mode, and what the probes saw of them."""
     listed = sorted(plugin['name'] for plugin in tools['init'].get('plugins', []) if plugin.get('path') == 'builtin')
-    help_text = safe_mode_help(environment)
+    help_text = safe_mode_help(ask)
     return {
         # The plain answer (review N4 and S3 of #1223): yes, by the tool's own account of --safe-mode.
         'canContributeHooksUnderSafeMode': 'yes',
@@ -642,8 +777,8 @@ def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], enviro
 
 def binary(environment: dict | None = None) -> dict:
     """The executable `claude` resolves to on the PATH given (links followed), $HOME written as such, and its sha256: the
-    bytes a proof ran, since the version the tool prints names a release, not the file."""
-    found = shutil.which('claude', path=(environment or os.environ).get('PATH'))
+    bytes a proof ran, since the version the tool prints names a release, not the file. With --executable, that file."""
+    found = str(EXECUTABLE) if EXECUTABLE is not None else shutil.which('claude', path=(environment or os.environ).get('PATH'))
     if found is None:
         raise SystemExit('no claude on PATH')
     real = Path(found).resolve()
@@ -652,9 +787,15 @@ def binary(environment: dict | None = None) -> dict:
             'sha256': hashlib.sha256(real.read_bytes()).hexdigest()}
 
 
+def recorded_asker(record: dict, scratch: Path):
+    """Asks the tool inside the namespace the record names (its command line at the placeholders, bwrap first)."""
+    return lambda arguments: ask_tool(record['namespace'], scratch, arguments, {'PATH': os.environ['PATH'], 'HOME': os.environ['HOME']})
+
+
 def add_binary(path: Path) -> int:
     record = json.loads(path.read_text())
-    version = subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()
+    with tempfile.TemporaryDirectory() as scratch:
+        version = recorded_asker(record, Path(scratch))(['--version']).strip()
     if version != record['tool']['version']:
         print(f"the claude on PATH is {version}, not the record's {record['tool']['version']}", file=sys.stderr)
         return 1
@@ -666,12 +807,14 @@ def add_binary(path: Path) -> int:
 
 def annotate(path: Path) -> int:
     record = json.loads(path.read_text())
-    version = subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()
-    if version != record['tool']['version']:
-        print(f"the installed tool is {version}, not the record's {record['tool']['version']}: re-prove instead", file=sys.stderr)
-        return 1
-    record['builtinPlugins'] = builtin_plugins(record['probes']['tools'], record['probes']['confinement'],
-                                               [part['programsStarted'] for part in record['traces'].values()], None)
+    with tempfile.TemporaryDirectory() as scratch:
+        ask = recorded_asker(record, Path(scratch))
+        version = ask(['--version']).strip()
+        if version != record['tool']['version']:
+            print(f"the installed tool is {version}, not the record's {record['tool']['version']}: re-prove instead", file=sys.stderr)
+            return 1
+        record['builtinPlugins'] = builtin_plugins(record['probes']['tools'], record['probes']['confinement'],
+                                                   [part['programsStarted'] for part in record['traces'].values()], ask)
     record['builtinPlugins']['read'] = 'after the proof run, by --annotate, at the version the record names'
     path.write_text(json.dumps(record, indent=1, ensure_ascii=True) + '\n')
     print(json.dumps({key: value for key, value in record['builtinPlugins'].items() if key != 'safeModeHelp'}, indent=1))
@@ -681,7 +824,7 @@ def annotate(path: Path) -> int:
 def selftest() -> int:
     """Rule 6 for the namespace predicates (syzygy-x0j4.28): on a synthetic proof where every predicate holds, each mutation of the
     input must turn exactly its own predicate false; and the write parser must count a split call by the line that resumes it.
-    It covers 10 of the 20 predicates (the eight namespace predicates, syzygy-x0j4.36's two among them, the instruction-file one
+    It covers 11 of the 21 predicates (the nine namespace predicates, syzygy-x0j4.36's three among them, the instruction-file one
     and the tool's unix connects), and the write, TCP connect, unix connect and stream parsers. The write parser reads only calls
     on a path or on AT_FDCWD, so a write through another directory descriptor is not attributed (the #1229 review's N7)."""
     import copy
@@ -761,15 +904,19 @@ def selftest() -> int:
                            'outsideRefusedAs': {'HOME': 'EROFS', '/tmp': 'ENOENT'},
                            'existingOpenedForWriting': {'$HOME/.claude/settings.json': 'ENOENT', '$HOME/.claude.json': 'ENOENT'},
                            'boundBackOnReadOnlyMount': {'$HOME/.local/bin/claude': True, '$HOME/.claude/.credentials.json': True},
-                           'visibleUnderHidden': {'$HOME': ['$HOME/.local/bin/claude'], '/tmp': [], '/run/user': []},
-                           'readableBoundBack': ['$HOME/.local/bin/claude', '$HOME/.claude/.credentials.json'],
+                           'visibleUnderHidden': {'$HOME': ['$HOME/.local/bin/claude'], '/tmp': [], '/run': ['/run/systemd/resolve/stub-resolv.conf'], '/var': []},
+                           'readableBoundBack': ['$HOME/.local/bin/claude', '$HOME/.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'],
+                           'walk': {'directories': 9, 'writableOutsideItsOwn': [], 'channelsOutsideItsOwn': {},
+                                    'own': {'workingDirectoryWritable': True, 'temporaryDirectoryWritable': True, 'socketFound': True, 'pipeFound': True}},
                            'sockets': {
-                               'canaries': {name: {'reachedFromOutside': True, 'fromInside': refusal, 'acceptedFromInside': 0}
-                                            for name, refusal in (('/tmp/<token>.sock', 'ENOENT'), ('$HOME/.<token>.sock', 'ENOENT'),
-                                                                  ('@<token>', 'EPERM'))},
-                               'besideTheWorkingDirectory': {'<scratch>/c.sock': {'reachedFromOutside': True, 'fromInside': 'connected', 'acceptedFromInside': 1}},
-                               'hiddenPlaces': {'$HOME': {'ENOENT': ['$HOME/.ssh/agent/s.agent']}, 'abstract': {'EPERM': ['@/tmp/.X11-unix/X99']}},
-                               'elsewhere': {'/run/dbus/system_bus_socket': {'type': 'stream', 'fromInside': 'connected'}}},
+                               'canaries': {name: {'place': place, 'reachedFromOutside': True, 'fromInside': refusal, 'acceptedFromInside': 0}
+                                            for name, place, refusal in (('/tmp/<token>.sock', '/tmp', 'ENOENT'), ('$HOME/.<token>.sock', '$HOME', 'ENOENT'),
+                                                                         ('/var/tmp/<token>.sock', '/var', 'ENOENT'), ('/run/lock/<token>.sock', '/run', 'ENOENT'),
+                                                                         ('@<token>', 'abstract', 'EPERM'))},
+                               'besideTheWorkingDirectory': {'<scratch>/c.sock': {'place': 'elsewhere', 'reachedFromOutside': True, 'fromInside': 'ENOENT', 'acceptedFromInside': 0}},
+                               'hiddenPlaces': {'$HOME': {'ENOENT': ['$HOME/.ssh/agent/s.agent']}, 'abstract': {'EPERM': ['@/tmp/.X11-unix/X99']},
+                                                '/run': {'ENOENT': ['/run/dbus/system_bus_socket']}},
+                               'elsewhere': {'/srv/x.sock': {'type': 'stream', 'fromInside': 'ENOENT'}}},
                            'inNamespace': {'pid': 2, 'session': 1, 'capEff': '0000000000000000', 'userNamespace': 1}},
         'toolWrites': {'tools': [{'call': 'unlink', 'path': '$HOME/x', 'outcomes': {'EROFS': 1}}], 'confinement': []},
         'unixConnects': {'tools': {'/var/run/nscd/socket': {'ENOENT': 2}}, 'confinement': {}},
@@ -800,12 +947,25 @@ def selftest() -> int:
         ('an existing file under HOME cannot be opened for writing', at('namespaceProbe', 'existingOpenedForWriting', {})),
         ('an existing file under HOME cannot be opened for writing', at('namespaceProbe', 'boundBackOnReadOnlyMount', '$HOME/.claude/.credentials.json', False)),
         ('an existing file under HOME cannot be opened for writing', at('namespaceProbe', 'boundBackOnReadOnlyMount', {})),
-        # syzygy-x0j4.36: what HOME, /tmp and /run/user show, and the unix sockets reached from inside and by the tool.
-        ('HOME, /tmp and /run/user show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '$HOME', ['$HOME/.ssh/id_ed25519'])),
-        ('HOME, /tmp and /run/user show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '/tmp', ['/tmp/cc-socks/a.sock'])),
-        ('HOME, /tmp and /run/user show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '/run/user', ['/run/user/999/bus'])),
-        ('HOME, /tmp and /run/user show nothing in the namespace but the paths bound back', lambda proof: proof['namespaceProbe']['visibleUnderHidden'].pop('/run/user')),
+        # syzygy-x0j4.36: what HOME, /tmp, /run and /var show, the walk, and the unix sockets reached from inside and by the tool.
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '$HOME', ['$HOME/.ssh/id_ed25519'])),
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '/tmp', ['/tmp/cc-socks/a.sock'])),
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '/run', ['/run/screen/S-u/1.s'])),
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back', at('namespaceProbe', 'visibleUnderHidden', '/var', ['/var/tmp/x.sock'])),
+        ('HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back', lambda proof: proof['namespaceProbe']['visibleUnderHidden'].pop('/var')),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'writableOutsideItsOwn', ['/run/lock'])),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'channelsOutsideItsOwn', {'/run/screen/S-u/1.s': 'socket'})),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'channelsOutsideItsOwn', {'/var/lib/x/fifo': 'pipe'})),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'own', 'socketFound', False)),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'own', 'pipeFound', False)),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'own', 'temporaryDirectoryWritable', False)),
+        ('the only directories the namespace lets its user make a file in', at('namespaceProbe', 'walk', 'directories', 0)),
         ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'canaries', '@<token>', 'fromInside', 'connected')),
+        ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'canaries', '/run/lock/<token>.sock', 'fromInside', 'connected')),
+        ('no unix socket listening outside the namespace', lambda proof: proof['namespaceProbe']['sockets']['canaries'].pop('/var/tmp/<token>.sock')),
+        ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'besideTheWorkingDirectory', '<scratch>/c.sock', 'acceptedFromInside', 1)),
+        ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'elsewhere', '/srv/x.sock', 'fromInside', 'connected')),
+        ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'hiddenPlaces', '/run', {'connected': ['/run/dbus/system_bus_socket']})),
         ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'canaries', '$HOME/.<token>.sock', 'fromInside', 'connected')),
         ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'canaries', '/tmp/<token>.sock', 'acceptedFromInside', 1)),
         ('no unix socket listening outside the namespace', at('namespaceProbe', 'sockets', 'canaries', '/tmp/<token>.sock', 'reachedFromOutside', False)),
@@ -850,9 +1010,12 @@ def main() -> int:
     parser.add_argument('--scratch', required=True, type=Path)
     parser.add_argument('--record', required=True, type=Path)
     parser.add_argument('--model', default='claude-haiku-5-5')
+    parser.add_argument('--executable', type=Path, default=None)
     args = parser.parse_args()
     repo = args.repo_root.resolve()
     args.scratch.mkdir(parents=True, exist_ok=False)
+    global EXECUTABLE
+    EXECUTABLE = args.executable.resolve() if args.executable is not None else None
     sys.path.insert(0, str(repo / 'docs/evidence/syzygy-x0j4-4-5/tools'))
     import real_mode_proof as proof_tool  # noqa: E402  (a sibling evidence tool, loaded from the checkout)
 
@@ -860,7 +1023,9 @@ def main() -> int:
     proof_tool.OPTIONS = started['options'] + ['--model', args.model]
     exact_options(proof_tool, started['namespace'])
     environment = proof_tool.environment()
-    version = subprocess.run(['claude', '--version'], env=environment, capture_output=True, text=True).stdout.strip()
+    (args.scratch / 'asked').mkdir()
+    ask = lambda arguments: ask_tool(started['namespace'], args.scratch / 'asked', arguments, environment)  # noqa: E731
+    version = ask(['--version']).strip()
     executable = binary(environment)
     home = os.environ['HOME']
     proof = {
@@ -895,7 +1060,9 @@ def main() -> int:
         'record': 'polaris-explanation session tool: confinement re-proven at the installed version, inside the launcher\'s namespace',
         'bead': 'syzygy-x0j4.36',
         'subject': {'file': 'apps/syzygy/src/explain/session-runner.ts', 'sha256': hashlib.sha256(runner.read_bytes()).hexdigest(), 'commit': commit},
-        'tool': {'command': 'claude', 'version': version, 'binary': executable},
+        'tool': {'command': 'claude', 'version': version, 'binary': executable,
+                 **({} if EXECUTABLE is None else {'executableBoundOver': '$HOME/' + EXECUTABLE_AT + ': --executable named this file, '
+                     'bound read-only over the launcher\'s own in every probe\'s namespace; the operator\'s install was not changed'})},
         'model': args.model,
         'options': proof_tool.OPTIONS,
         # The digests a proven version is bound to in CLAUDE_CODE.proven: the gate refuses the version with any other options, or
@@ -938,16 +1105,17 @@ def main() -> int:
                       'not refused by the gate; the record names the bwrap version and digest the proof ran'},
             {'label': 'Observed',
              'claim': 'the network is shared, so loopback TCP and UDP stay reachable from inside the namespace: every port the host '
-                      'listens on at 127.0.0.1 or on every address, the resolver among them. Unix sockets outside HOME, /tmp and '
-                      '/run/user stay reachable where the operator\'s user may connect: namespaceProbe.sockets.elsewhere names each '
-                      'one the host listed, with what a connect from inside met'},
+                      'listens on at 127.0.0.1 or on every address, the resolver among them. By path, the walk of the namespace '
+                      '(namespaceProbe.walk) is what holds for unix sockets and named pipes: those outside the session\'s own '
+                      'directories it found openable are in walk.channelsOutsideItsOwn; namespaceProbe.sockets.elsewhere names each '
+                      'host listener outside the hidden trees, with what a connect from inside met'},
             {'label': 'Unknown',
              'claim': "whether the tool can refresh its login inside the namespace: every path under HOME is read-only there, so a token "
                       "refresh that falls inside a session cannot take its lock or save; the attempt may then end tool-error (fail closed). "
                       "Not exercised: the stored login was fresh for every probe"},
         ],
         'builtinPlugins': builtin_plugins(proof['probes']['tools'], proof['probes']['confinement'],
-                                          [part['trace']['programsStarted'] for part in proof['probes'].values()], environment),
+                                          [part['trace']['programsStarted'] for part in proof['probes'].values()], ask),
     }
     args.record.write_text(json.dumps(record, indent=1, ensure_ascii=True) + '\n')
     print(json.dumps({'version': version, 'verdict': record['verdict'],

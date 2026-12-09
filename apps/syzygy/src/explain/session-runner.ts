@@ -11,9 +11,9 @@
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
 // fixed switches, the options below, and the prompt on standard input. The process runs inside a bubblewrap namespace
 // (syzygy-x0j4.28): every path is read-only there but the attempt's working directory, its TMPDIR and any state path the tool
-// names, and the namespace has its own process tree, ended whole when its outer process ends. HOME, /tmp and /run/user are empty
-// there but for the paths the tool needs, so no unix socket the operator's user keeps there can be reached, and no abstract
-// socket made outside the namespace can be reached from it (syzygy-x0j4.36). Before each attempt the launcher
+// names, and the namespace has its own process tree, ended whole when its outer process ends. HOME, /tmp, /run and /var are empty
+// there but for the paths the tool needs, and /dev is read-only, so no unix socket or named pipe of a process outside can be
+// reached by path, and no abstract socket made outside the namespace can be reached from it (syzygy-x0j4.36). Before each attempt the launcher
 // checks the namespace in a scratch directory of the output directory: a probe in it must write inside and fail to write
 // outside, or no session starts and the run stops (the namespace is never left out: there is no unwrapped start).
 // The command reads the tool's standard output as it comes, one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
@@ -29,6 +29,7 @@
 // Every attempt's record carries its working directory as listed at the hand-over and once its process has ended (syzygy-x0j4.14).
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { userInfo } from 'node:os';
 import * as path from 'node:path';
 import { sha256 as digestText } from '@syzygy/support';
 import {
@@ -336,8 +337,9 @@ export interface Namespace {
   /** Paths the tool may write besides the attempt's working directory and TMPDIR, each relative to `HOME` or absolute; each
    * must exist, or the namespace cannot be set up. Every other path is read-only inside the namespace. */
   readonly writable: readonly string[];
-  /** Paths bound back, read-only, into the empty HOME, /tmp and /run/user (`HIDDEN`), each relative to `HOME` or absolute: only
-   * what the tool needs to start and to log in. One that does not exist is left out, and the tool started without it. */
+  /** Paths bound back, read-only, into the empty HOME, /tmp, /run and /var (`HIDDEN`), each relative to `HOME` or absolute: only
+   * what the tool needs to start, to resolve its provider's name and to log in. One that does not exist is left out, and the tool
+   * started without it. */
   readonly readable: readonly string[];
   /** The Python interpreter, by absolute path, that scopes the program inside the namespace (`ABSTRACT_SOCKET_SCOPE`) before
    * running it: never looked up on `PATH`. */
@@ -357,10 +359,13 @@ export interface NamespacePlaces {
 /** The places a namespace is recorded and digested at: any attempt's namespace is this one with its own paths in their place. */
 export const NAMESPACE_PLACES: NamespacePlaces = { directory: '<working directory>', temporary: '<temporary directory>', home: '<home>' };
 
-/** The directories, besides HOME, that a namespace replaces with an empty read-only file system: where the operator's user keeps
- * the unix sockets of processes outside it (other sessions' under /tmp, the X server's under /tmp/.X11-unix, the user's bus and
- * agents under /run/user). A read-only bind does not stop `connect()`; a socket that is not there cannot be reached. */
-export const HIDDEN = ['/tmp', '/run/user'] as const;
+/** The directories, besides HOME, that a namespace replaces with an empty read-only file system: every tree where processes
+ * outside it keep unix sockets and named pipes, or where the operator's user may make one (other sessions' and the X server's
+ * under /tmp; the user's bus and agents under /run/user; the system bus, the resolver, tailscaled, sshd, systemd and screen under
+ * /run; /var/tmp, /var/crash and the services' own directories under /var). A read-only bind does not stop `connect()` or a
+ * write to a pipe; one that is not there cannot be reached. The trees are hidden whole and what the tool needs is bound back by
+ * name (`Namespace.readable`), so a socket made later in any of them is not there either (the #1232 review's S1). */
+export const HIDDEN = ['/tmp', '/run', '/var'] as const;
 
 /**
  * What the namespace's Python runs before the program (syzygy-x0j4.36): it restricts itself with Landlock's abstract unix socket
@@ -399,14 +404,16 @@ export const ABSTRACT_SOCKET_SCOPE = [
  *   The network is shared: the session reaches its provider, and so any loopback port its user can.
  * - `--ro-bind / /`: the whole file system read-only; `--dev /dev` and `--proc /proc`: a minimal device tree and the namespace's
  *   own process files, both private to it and gone with it.
- * - `--tmpfs`: an empty file system over each of `HIDDEN` and over HOME, so the pathname unix sockets the operator's user keeps
- *   there (an ssh agent, other sessions, a desktop bus) and the files under HOME are not there to reach (syzygy-x0j4.36; a
- *   read-only bind does not stop `connect()`, the #1229 review's S1).
+ * - `--tmpfs`: an empty file system over each of `HIDDEN` and over HOME, so the pathname unix sockets and named pipes kept there
+ *   (an ssh agent, other sessions, the buses, the resolver, screen) and the files under HOME are not there to reach
+ *   (syzygy-x0j4.36; a read-only bind does not stop `connect()`, the #1229 review's S1, and a list of places missed some, the #1232
+ *   review's S1).
  * - `--ro-bind-try`: the tool's readable paths, bound back read-only, each at its own path.
  * - `--bind`: writable, each at its own path, in this order: the tool's state paths, the temporary directory, the working
  *   directory.
  * - `--remount-ro`: each empty file system made read-only once its binds are in, so nothing but those binds is writable there
- *   either; then `--chdir` to the working directory.
+ *   either, and the device tree, so the only directories the program can write in are the working directory, TMPDIR and the
+ *   state paths; then `--chdir` to the working directory.
  * - after `--`, the namespace's Python with `ABSTRACT_SOCKET_SCOPE`, which runs the program once no abstract socket made outside
  *   can be reached from it.
  */
@@ -425,7 +432,7 @@ export function namespaceArguments(namespace: Namespace, places: NamespacePlaces
     ...namespace.writable.map(under).flatMap(bind),
     ...bind(places.temporary),
     ...bind(places.directory),
-    ...hidden.flatMap((place) => ['--remount-ro', place]),
+    ...[...hidden, '/dev'].flatMap((place) => ['--remount-ro', place]),
     '--chdir', places.directory,
     '--', namespace.python, '-I', '-S', '-c', ABSTRACT_SOCKET_SCOPE,
   ];
@@ -510,21 +517,23 @@ export const CLAUDE_CODE: AgentTool = {
   // (syzygy-x0j4.28's decision, recorded in docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json). HOME is empty but for two
   // files, bound back read-only: the tool's executable, by the link its installer puts on PATH, and its login, which is bound and
   // never read by the command. A session completed with those two and stopped "Not logged in" without the second; nothing else
-  // under HOME, the tool's settings and instruction files included, is there (syzygy-x0j4.36,
+  // under HOME, the tool's settings and instruction files included, is there. /run and /var are empty but for one file: the
+  // resolver configuration /etc/resolv.conf links to, without which the session could not resolve its provider's name
+  // (EAI_AGAIN); the file alone, never its directory, which holds the resolver's own sockets (syzygy-x0j4.36,
   // docs/evidence/syzygy-x0j4-36/NAMESPACE-DECISION.json). The bubblewrap version is the one both proofs ran (`bwrap` in each
   // CONFINEMENT-RECORD.json); the Python is the distribution's.
   namespace: {
     command: '/usr/bin/bwrap',
     writable: [],
-    readable: ['.local/bin/claude', '.claude/.credentials.json'],
+    readable: ['.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'],
     python: '/usr/bin/python3',
     version: 'bubblewrap 0.11.1',
   },
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: '9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: '9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 
@@ -571,11 +580,23 @@ const NAMESPACE_PROBE = [
   'exit 0',
 ].join('\n');
 
-/** The HOME a namespace is set up at: an absolute path other than the root, which the namespace replaces with an empty file
- * system; undefined for any other, on which no namespace is set up. */
-function namespaceHome(environment: Record<string, string>): string | undefined {
+/** The HOME a namespace is set up at, which it replaces with an empty file system, or why none is: HOME must be set, an absolute
+ * path other than the root, and the user's own home directory (`os.userInfo().homedir`). A HOME anywhere else would leave the
+ * user's own home, and every socket and file under it, in place (the #1232 review's N1). */
+function namespaceHome(environment: Record<string, string>): { readonly home: string } | { readonly refused: string } {
   const home = environment['HOME'];
-  return home !== undefined && path.isAbsolute(home) && path.resolve(home) !== '/' ? path.resolve(home) : undefined;
+  if (home === undefined) return { refused: 'HOME is not set' };
+  if (!path.isAbsolute(home) || path.resolve(home) === '/') return { refused: `HOME is ${JSON.stringify(home)}, not an absolute path other than /` };
+  let own: string | undefined;
+  try {
+    own = userInfo().homedir;
+  } catch {
+    own = undefined;
+  }
+  if (own === undefined || !path.isAbsolute(own) || path.resolve(own) !== path.resolve(home)) {
+    return { refused: `HOME is ${JSON.stringify(home)}, not the user's own home directory (${own === undefined ? 'not known' : JSON.stringify(own)})` };
+  }
+  return { home: path.resolve(home) };
 }
 
 /** How long a check or the version question may take before it is ended. */
@@ -627,8 +648,9 @@ const present = async (file: string): Promise<boolean> => {
 async function checkNamespace(tool: AgentTool, output: string, environment: Record<string, string>): Promise<{ readonly refused: string } | { readonly version: string | Unknown }> {
   const namespace = tool.namespace;
   const cannot = (why: string): { readonly refused: string } => ({ refused: `the namespace a session runs in (${namespace.command}) cannot be set up: ${why}: no session was started` });
-  const home = namespaceHome(environment);
-  if (home === undefined) return cannot(`HOME is ${environment['HOME'] === undefined ? 'not set' : `${JSON.stringify(environment['HOME'])}, not an absolute path other than /`}, and the namespace replaces it`);
+  const placed = namespaceHome(environment);
+  if ('refused' in placed) return cannot(`${placed.refused}, and the namespace replaces it`);
+  const home = placed.home;
   if (namespace.version !== undefined) {
     // The bubblewrap the proofs ran, by the line it prints; asked of bwrap alone, which runs no process of the tool.
     const asked = await runToEnd(namespace.command, ['--version'], environment);
@@ -750,12 +772,12 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       }
       let ran: ProcessRun;
       try {
-        const home = namespaceHome(environment);
-        if (home === undefined) {
-          const why = `HOME is not an absolute path other than /, and the namespace replaces it: no process was started`;
+        const placed = namespaceHome(environment);
+        if ('refused' in placed) {
+          const why = `${placed.refused}, and the namespace replaces it: no process was started`;
           return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
         }
-        const places: NamespacePlaces = { directory: request.directory, temporary, home };
+        const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home };
         ran = await runProcess(tool, [...namespaceArguments(tool.namespace, places), tool.command, ...options], request, { ...environment, TMPDIR: temporary });
       } finally {
         await rm(temporary, { recursive: true, force: true });

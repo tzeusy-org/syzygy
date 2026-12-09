@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Rule-6 mutants for syzygy-x0j4.36: the session namespace closes the unix-socket routes to processes outside it. One mutant
-per falsifier of what it hides (/tmp, HOME), of the read-only state of what it hides and binds back, of the abstract socket
-scope, of the environment the scope hands on, and of the HOME a namespace is set up at, each observed through the real
-launcher's integration file (its stand-in child tries the sockets and the writes; the checker's own listeners count what
-they accept).
+per falsifier of what it hides (/tmp, HOME, /run, /var), of the read-only state of what it hides, of /dev and of what it binds
+back, of the abstract socket scope, of the environment the scope hands on, and of the HOME a namespace is set up at, each
+observed through the real launcher's integration file (its stand-in child tries the sockets and the writes; the checker's own
+listeners count what they accept). Each record lists its `behaviouralFailures`: the failed tests that judge the namespace as
+built, or HOME before one is set up, rather than a pinned command line or digest (the #1232 review's N4).
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
@@ -35,13 +36,19 @@ RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 
 MUTANTS = [
     ("H1-tmp-not-hidden", "PEX-REQ-005", "/tmp is not hidden: a session reaches the unix sockets under it", RUNNER,
-     "export const HIDDEN = ['/tmp', '/run/user'] as const;", "export const HIDDEN = ['/run/user'] as const;", TRUNNER),
+     "export const HIDDEN = ['/tmp', '/run', '/var'] as const;", "export const HIDDEN = ['/run', '/var'] as const;", TRUNNER),
     ("H2-home-not-hidden", "PEX-REQ-005", "HOME is not hidden: a session reaches the unix sockets and files under it", RUNNER,
      "  const hidden = [...HIDDEN, places.home];", "  const hidden = [...HIDDEN];", TRUNNER),
-    ("H3-hidden-writable", "PEX-REQ-005", "the empty file systems stay writable, so a write under /tmp or HOME succeeds inside", RUNNER,
-     "    ...hidden.flatMap((place) => ['--remount-ro', place]),\n", "", TRUNNER),
-    ("H4-bound-back-writable", "PEX-REQ-005", "a path bound back into HOME is writable", RUNNER,
+    ("H3-hidden-writable", "PEX-REQ-005", "the empty file systems and /dev stay writable, so a write under /tmp or HOME succeeds inside", RUNNER,
+     "    ...[...hidden, '/dev'].flatMap((place) => ['--remount-ro', place]),\n", "", TRUNNER),
+    ("H4-bound-back-writable", "PEX-REQ-005", "a path bound back into the namespace is writable", RUNNER,
      "['--ro-bind-try', place, place]", "['--bind-try', place, place]", TRUNNER),
+    ("R1-run-not-hidden", "PEX-REQ-005", "/run is not hidden: a session reaches the sockets under it (screen's, the system bus, the resolver's)", RUNNER,
+     "export const HIDDEN = ['/tmp', '/run', '/var'] as const;", "export const HIDDEN = ['/tmp', '/var'] as const;", TRUNNER),
+    ("V1-var-not-hidden", "PEX-REQ-005", "/var is not hidden: a session reaches the sockets under /var/tmp and the services' directories", RUNNER,
+     "export const HIDDEN = ['/tmp', '/run', '/var'] as const;", "export const HIDDEN = ['/tmp', '/run'] as const;", TRUNNER),
+    ("D1-dev-writable", "PEX-REQ-005", "/dev stays writable: a session can make files in /dev/shm", RUNNER,
+     "    ...[...hidden, '/dev'].flatMap((place) => ['--remount-ro', place]),", "    ...hidden.flatMap((place) => ['--remount-ro', place]),", TRUNNER),
     ("S1-abstract-not-scoped", "PEX-REQ-005", "the scope is never applied: a session reaches abstract sockets", RUNNER,
      "  'if fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:',",
      "  'if fd < 0:',", TRUNNER),
@@ -50,13 +57,28 @@ MUTANTS = [
     ("S3-python-environment-handed-on", "PEX-REQ-005", "the program gets Python's environment, not the namespace's", RUNNER,
      "  \"os.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))\",",
      "  'os.execvp(sys.argv[1], sys.argv[1:])',", TRUNNER),
-    ("E1-root-home-accepted", "PEX-REQ-005", "a HOME of / sets up a namespace", RUNNER,
-     "path.isAbsolute(home) && path.resolve(home) !== '/' ?", "path.isAbsolute(home) ?", TRUNNER),
-    ("E2-relative-home-accepted", "PEX-REQ-005", "a relative HOME sets up a namespace", RUNNER,
-     "path.isAbsolute(home) && path.resolve(home) !== '/' ?", "path.resolve(home) !== '/' ?", TRUNNER),
-    ("E3-launch-home-not-judged", "PEX-REQ-005", "a start whose HOME changed to / after the preflight starts the tool", RUNNER,
-     "        if (home === undefined) {\n          const why", "        if (false) {\n          const why", TRUNNER),
+    ("S4-scope-flag-zero", "PEX-REQ-005", "the ruleset asks for no scope", RUNNER,
+     "  \"attr = struct.pack('=QQQ', 0, 0, 1)\",", "  \"attr = struct.pack('=QQQ', 0, 0, 0)\",", TRUNNER),
+    ("S5-abi-not-checked", "PEX-REQ-005", "the Landlock ABI is not checked before the ruleset is made", RUNNER,
+     "  'if libc.syscall(L(444), None, L(0), L(1)) < 6:',", "  'if False:',", TRUNNER),
+    ("E1-root-home-accepted", "PEX-REQ-005", "a HOME of / passes the first check", RUNNER,
+     "if (!path.isAbsolute(home) || path.resolve(home) === '/') return", "if (!path.isAbsolute(home)) return", TRUNNER),
+    ("E2-relative-home-accepted", "PEX-REQ-005", "a relative HOME passes the first check", RUNNER,
+     "if (!path.isAbsolute(home) || path.resolve(home) === '/') return", "if (path.resolve(home) === '/') return", TRUNNER),
+    ("E3-launch-home-not-judged", "PEX-REQ-005", "a start whose HOME changed after the preflight starts the tool", RUNNER,
+     "        if ('refused' in placed) {", "        if (false) {", TRUNNER),
+    ("E4-other-home-accepted", "PEX-REQ-005", "a HOME other than the user's own home directory sets up a namespace, leaving the user's own in place", RUNNER,
+     "  if (own === undefined || !path.isAbsolute(own) || path.resolve(own) !== path.resolve(home)) {", "  if (false) {", TRUNNER),
 ]
+
+# The tests that judge what the namespace does, as it is built (`provenAsBuilt`), or what the launcher does with HOME before any
+# namespace is set up: a mutant one of these kills is killed for its behaviour, not for a changed pinned command line or digest.
+BEHAVIOURAL = (
+    "refuses a stand-in child every write outside its working directory",
+    "keeps a stand-in child from every unix socket listening outside it",
+    "sets up no namespace, and starts nothing, when HOME",
+    "starts nothing when HOME changes to",
+)
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -149,11 +171,13 @@ def main() -> int:
             "command": f"npx vitest run --project {project} {test}",
             "exitCode": result["exitCode"], "total": result["total"], "failedTests": result["failed"],
             "outcome": "killed" if killed else "survived", "restored": restored,
+            "behaviouralFailures": [name for name in result["failed"] if any(mark in name for mark in BEHAVIOURAL)],
         })
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.36 rule-6 mutants: the session namespace hides HOME, /tmp and /run/user and scopes abstract unix sockets",
+        "title": "syzygy-x0j4.36 rule-6 mutants: the session namespace hides HOME, /tmp, /run and /var, makes /dev read-only, scopes abstract unix sockets and refuses a HOME not the user's own",
+        "behavioural": list(BEHAVIOURAL),
         "bead": "syzygy-x0j4.36",
         "commit": commit,
         "subject": subjects,
