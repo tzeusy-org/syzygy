@@ -155,12 +155,10 @@ export function holdsDrawing(capture: string): boolean {
     const [fx, fy, fw, fh] = outer as [number, number, number, number];
     return x >= fx - 1 && y >= fy - 1 && x + w <= fx + fw + 1 && y + h <= fy + fh + 1;
   };
-  for (let at = 0; at < entries.length; at += 1) {
-    const figure = entries[at];
+  for (const [at, figure] of entries.entries()) {
     const where = placed(figure);
     if (!isRecord(figure) || figure['markedFigure'] !== true || where === undefined) continue;
-    for (let next = at + 1; next < entries.length; next += 1) {
-      const entry = entries[next];
+    for (const entry of entries.slice(at + 1)) {
       const there = placed(entry);
       if (there === undefined || there.depth <= where.depth) break;
       if (isRecord(entry) && entry['element'] === 'svg' && inside(there.box, where.box)) return true;
