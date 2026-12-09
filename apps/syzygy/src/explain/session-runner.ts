@@ -13,8 +13,8 @@
 // (syzygy-x0j4.28): every path is read-only there but the attempt's working directory, its TMPDIR and any state path the tool
 // names, and the namespace has its own process tree, ended whole when its outer process ends. Before each attempt the launcher
 // checks the namespace in a scratch directory of the output directory: a probe in it must write inside and fail to write
-// outside, or no session starts and the run stops (the namespace is never left out: there is no unwrapped start). The command reads the tool's standard output as it comes,
-// one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
+// outside, or no session starts and the run stops (the namespace is never left out: there is no unwrapped start).
+// The command reads the tool's standard output as it comes, one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
 // step's wall-clock limit, when a model turn past the step's turn limit begins, or when standard output runs past its limit, the
 // command signals the process's group (SIGTERM, then SIGKILL after a grace). The tool stops itself at the turn
 // limit too, and was not seen to pass it (`docs/evidence/syzygy-x0j4-25/`); the command's own stop does not rest on that. The step ends once the process is seen to exit, or a bound after the
@@ -424,8 +424,8 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'PENDING', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'PENDING', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 

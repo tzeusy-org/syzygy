@@ -31,9 +31,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
 const [mode, turns, pidFile] = process.argv.slice(2);
-// Asked for its version: it prints what the test gave it, or nothing.
+// Asked for its version: it prints what the test gave it, or nothing; and nothing at all outside a namespace of its own (where it
+// is not pid 2 under the namespace's init), so a version asked outside the namespace is never known.
 if (mode === 'version') {
-  if (turns !== '') process.stdout.write(turns + '\\n');
+  if (turns !== '' && process.pid === 2) process.stdout.write(turns + '\\n');
   process.exit(0);
 }
 // One message of the model as the tool's stream prints it: an event per content block, each naming the message.
@@ -658,8 +659,9 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       // What the stub saw: every write refused as on a read-only file system, and no user namespace made.
       const refused = JSON.parse(readFileSync(join(out, 'candidates/author-1/refused.json'), 'utf8')) as Record<string, unknown>;
       expect(refused).toEqual({ ...Object.fromEntries(Object.keys(targets).map((tried) => [tried, 'EROFS'])), userNamespace: 1 });
-      // The session completed and its result was published: the site audit found nothing foreign.
-      expect((record['stop'] as Record<string, unknown>)['reason']).not.toBe('recipe defect');
+      // The session completed and its result was published, and the site audit found nothing foreign: the run stops as every
+      // author-only run here does, for want of a coach.
+      expect((record['stop'] as Record<string, unknown>)['detail']).toMatch(/^candidate [0-9a-f]{64} was published, but no coach assessed it: /u);
       expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
     } finally {
       for (const at of Object.values(targets)) if (!at.startsWith(out)) rmSync(at, { force: true });

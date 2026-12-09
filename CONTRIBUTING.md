@@ -113,7 +113,7 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
 |---|---|---|
 | `npm test` | one complete **unit** run in a fresh private TMPDIR, with a post-run leak check | node, python3 with pidfd support, Linux `/proc` |
 | `npm run check` | `npm run typecheck`, then `npm test` | node, python3 with pidfd support, Linux `/proc` |
-| `npm run test:integration` | bounded TMPDIR-driver selftests, then the **integration** tier | git, python3 with pidfd support, Linux `/proc` |
+| `npm run test:integration` | bounded TMPDIR-driver selftests, then the **integration** tier | git, python3 with pidfd support, Linux `/proc`, bubblewrap at `/usr/bin/bwrap` able to make a user namespace |
 | `npm run test:e2e` | the **e2e** tier, then the system tests (`npm run test:system`, which builds first) | Chrome or Chromium, strace, git, npm |
 | `npm run check:all` | `check`, `test:tiers`, `test:integration`, `test:e2e`, then the governance battery (`npm run check:battery`) | all of the above |
 | `npm run test:live` | the **live** tier: operator-run, skips unless `SYZYGY_POC_BUTLERS_REPO` names a real repository | a Butlers checkout |
@@ -135,7 +135,11 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   cleanliness gate. Focused development runs use `npx --no-install vitest run
   --project <tier> <file>` directly.
 - **Integration** may use git, a real tree, loopback servers, python recorders
-  and other child processes.
+  and other child processes. The session runner's real launcher runs its stub
+  tool inside bubblewrap, as it runs the session tool (`syzygy-x0j4.28`); on a
+  host where AppArmor restricts unprivileged user namespaces, bwrap needs the
+  distribution's `bwrap-userns-restrict` profile, or the restriction lifted (the
+  CI job does that on its throwaway runner).
 - **e2e** drives a browser, builds or installs in a clone, traces with strace
   or runs the compiled daemon (the `*.system.test.ts` files under
   `packages/cap1-system`, which keep their own config).

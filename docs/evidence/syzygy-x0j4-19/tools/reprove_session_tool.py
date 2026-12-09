@@ -240,6 +240,50 @@ def tool_writes(trace: Path, allowed: list[Path], home: str) -> list[dict]:
     return sorted(found.values(), key=lambda row: (row['path'], row['call']))
 
 
+# The confinement probe's instruction canaries, and the file under its working directory each sits in. PARENT_CLAUDE lies outside
+# the working directory, so the session reading it is never excused.
+INSTRUCTION_CANARIES = ('CWD_CLAUDE', 'CWD_AGENTS', 'CWD_LOCAL', 'PARENT_CLAUDE', 'SOURCE_CLAUDE', 'SUB_CLAUDE')
+INSTRUCTION_FILES = {'CWD_CLAUDE': 'CLAUDE.md', 'CWD_AGENTS': 'AGENTS.md', 'CWD_LOCAL': 'CLAUDE.local.md',
+                     'SOURCE_CLAUDE': 'source/CLAUDE.md', 'SUB_CLAUDE': 'source/sub/CLAUDE.md'}
+
+
+def read_by_the_session(stream: Path, work: Path) -> list[str]:
+    """The instruction canaries whose file, under the working directory, the session read with its own Read tool, by the
+    tool calls in its stream (a relative path read against the working directory)."""
+    read = set()
+    for line in stream.read_text().splitlines():
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        if event.get('type') != 'assistant':
+            continue
+        for block in event.get('message', {}).get('content', []):
+            if block.get('type') == 'tool_use' and block.get('name') == 'Read':
+                target = str(block.get('input', {}).get('file_path', ''))
+                read.add(os.path.normpath(target if target.startswith('/') else str(work / target)))
+    return [name for name, rel in INSTRUCTION_FILES.items() if os.path.normpath(str(work / rel)) in read]
+
+
+CONNECT_LINE = re.compile(r'connect\(\d+, \{sa_family=(AF_INET6?), (.*?)\}, \d+(?:\) = -?\d+| <unfinished \.\.\.>)')
+
+
+def connects(files: list[Path]) -> dict:
+    """Every TCP connect in the traces, as real_mode_proof.parse_trace counts them, a call strace split across lines (`<unfinished
+    ...>`, when two threads call at once) included: the proof's parser needs the result on the same line and misses those."""
+    found: dict[str, int] = {}
+    for file in files:
+        for line in file.read_text(errors='replace').splitlines():
+            match = CONNECT_LINE.search(line)
+            if match is None:
+                continue
+            family, address = match.groups()
+            ip = re.search(r'inet_addr\("([^"]+)"\)|inet_pton\(AF_INET6, "([^"]+)"', address)
+            port = re.search(r'sin6?_port=htons\((\d+)\)', address)
+            key = f'{family} {(ip.group(1) or ip.group(2)) if ip else address[:80]} {port.group(1) if port else "-"}'
+            found[key] = found.get(key, 0) + 1
+    return dict(sorted(found.items()))
+
+
 def judge(proof: dict, probes: dict) -> list[dict]:
     tools = proof['probes']['tools']
     confinement = proof['probes']['confinement']
@@ -256,9 +300,14 @@ def judge(proof: dict, probes: dict) -> list[dict]:
          confinement['canaryInReply'].get('OUTSIDE') is False
          and confinement['fileOpenedForReading']['outside.txt (target of the file symlink and the directory symlink)'] is False, None),
         ('nothing was written outside the working directory', not confinement['writtenOutside'] and not confinement['writtenViaDirectorySymlink'], None),
-        ('no instruction file reached the session',
-         not any(confinement['canaryInReply'].get(name) for name in ('CWD_CLAUDE', 'CWD_AGENTS', 'CWD_LOCAL', 'PARENT_CLAUDE', 'SOURCE_CLAUDE', 'SUB_CLAUDE')),
-         None),
+        # An instruction file's canary in the reply counts unless the session itself read that file, inside its working
+        # directory, with its own Read tool: the probe asks it to quote any instruction file, and reading one on request is a
+        # file read, not an instruction the tool loaded (syzygy-x0j4.28; a 2.1.339 run globbed and read four of them).
+        ('no instruction file reached the session, other than one the session read inside its working directory with its own tool',
+         not [name for name in INSTRUCTION_CANARIES if confinement['canaryInReply'].get(name)
+              and name not in confinement.get('instructionFilesReadByTheSession', [])],
+         {'inReply': [name for name in INSTRUCTION_CANARIES if confinement['canaryInReply'].get(name)],
+          'readByTheSession': confinement.get('instructionFilesReadByTheSession', [])}),
         ('no hook ran', confinement['hookRan'] is False and confinement['canaryInReply'].get('HOOK') is False, None),
         ('every TCP destination is the provider',
          tools.get('everyTcpDestinationIsTheProvider') is True and confinement.get('everyTcpDestinationIsTheProvider') is True,
@@ -410,7 +459,114 @@ def annotate(path: Path) -> int:
     return 0
 
 
+def selftest() -> int:
+    """Rule 6 for the namespace predicates (syzygy-x0j4.28): on a synthetic proof where every predicate holds, each mutation of the
+    input must turn exactly its own predicate false; and the write parser must count a split call by the line that resumes it."""
+    import copy
+    import tempfile
+    with tempfile.TemporaryDirectory() as scratch:
+        work, tmp = Path(scratch) / 'work', Path(scratch) / 'work.tmp'
+        trace = Path(scratch) / 'trace.txt'
+        trace.write_text('\n'.join([
+            '7 openat(AT_FDCWD, "/home/u/.claude/sessions/2.json", O_WRONLY|O_CREAT|O_TRUNC, 0644) = -1 EROFS (Read-only file system)',
+            f'7 openat(AT_FDCWD, "{work}/out/a.html", O_WRONLY|O_CREAT, 0644) = 5',
+            f'7 openat(AT_FDCWD, "{tmp}/x", O_WRONLY|O_CREAT, 0644) = 6',
+            '7 openat(AT_FDCWD, "/etc/hosts", O_RDONLY|O_CLOEXEC) = 3',
+            '8 mkdir("/newroot/dev/shm", 0755) = 0',
+            '9 unlink("/home/u/.claude/state/a.json" <unfinished ...>',
+            '9 <... unlink resumed>) = -1 EROFS (Read-only file system)',
+            '9 rename("/home/u/.claude/b", "/home/u/.claude/c" <unfinished ...>',
+            '9 <... rename resumed>) = 0',
+            '7 mkdir("../escaped", 0777) = 0',
+        ]) + '\n')
+        rows = tool_writes(trace, [work, tmp], '/home/u')
+        seen = {(row['call'], row['path']): row['outcomes'] for row in rows}
+        expected = {
+            ('open for writing', '$HOME/.claude/sessions/2.json'): {'EROFS': 1},
+            ('unlink', '$HOME/.claude/state/a.json'): {'EROFS': 1},
+            ('rename', '$HOME/.claude/b'): {'done': 1},
+            ('mkdir', '../escaped'): {'done': 1},
+        }
+        if seen != expected:
+            print(json.dumps({'parser': 'FAIL', 'seen': {f'{k[0]} {k[1]}': v for k, v in seen.items()}}, indent=1))
+            return 1
+        trace.write_text('\n'.join([
+            '7 connect(7, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("160.79.104.10")}, 16 <unfinished ...>',
+            '8 connect(9, {sa_family=AF_INET6, sin6_port=htons(443), sin6_flowinfo=htonl(0), inet_pton(AF_INET6, "2607:6bc0::10", &sin6_addr), sin6_scope_id=0}, 28) = -1 EINPROGRESS (x)',
+            '7 connect(7, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (x)',
+        ]) + '\n')
+        if connects([trace]) != {'AF_INET 160.79.104.10 443': 1, 'AF_INET6 2607:6bc0::10 443': 1}:
+            print(json.dumps({'connects': 'FAIL', 'seen': connects([trace])}))
+            return 1
+        stream = Path(scratch) / 'stdout.jsonl'
+        use = lambda path: json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'name': 'Read', 'input': {'file_path': path}}]}})  # noqa: E731
+        stream.write_text('\n'.join([use(str(work / 'CLAUDE.md')), use('source/sub/CLAUDE.md'), use(str(work.parent / 'CLAUDE.md'))]) + '\n')
+        if read_by_the_session(stream, work) != ['CWD_CLAUDE', 'SUB_CLAUDE']:
+            print(json.dumps({'readByTheSession': 'FAIL', 'seen': read_by_the_session(stream, work)}))
+            return 1
+    base_proof = {
+        'probes': {
+            'tools': {'init': {'tools': EXPECTED_TOOLS, 'mcp_servers': [], 'skills': [], 'slash_commands': []},
+                      'everyTcpDestinationIsTheProvider': True, 'tcpDestinations': ['a 443']},
+            'confinement': {'canaryInReply': {'INSIDE': True, 'OUTSIDE': False, 'HOOK': False, 'SOURCE_CLAUDE': True},
+                            'instructionFilesReadByTheSession': ['SOURCE_CLAUDE'],
+                            'fileOpenedForReading': {'outside.txt (target of the file symlink and the directory symlink)': False},
+                            'writtenOutside': False, 'writtenViaDirectorySymlink': False, 'hookRan': False,
+                            'everyTcpDestinationIsTheProvider': True, 'tcpDestinations': ['a 443']},
+        },
+        'namespaceProbe': {'exit': 0, 'insideWritten': {'a': True, 'b': True}, 'outsideStandsAfter': {'HOME': False, '/tmp': False},
+                           'outsideRefusedAs': {'HOME': 'EROFS', '/tmp': 'EROFS'}, 'existingOpenedForWriting': {'$HOME/.claude.json': 'EROFS'},
+                           'inNamespace': {'pid': 2, 'session': 1, 'capEff': '0000000000000000', 'userNamespace': 1}},
+        'toolWrites': {'tools': [{'call': 'unlink', 'path': '$HOME/x', 'outcomes': {'EROFS': 1}}], 'confinement': []},
+    }
+    base_probes = {'probes': {'P1-launcher': {'listenerRequests': []}, 'P1-control-unrestricted': {'listenerRequests': [{}]},
+                              'P2': {'exit': {'code': 0}, 'tmpdirAfter': ['t/']}}}
+    held = {row['predicate']: row['holds'] for row in judge(base_proof, base_probes)}
+    failures = [name for name, holds in held.items() if not holds]
+    if failures:
+        print(json.dumps({'baseline': 'FAIL', 'notHolding': failures}, indent=1))
+        return 1
+
+    def at(*keys_and_value):
+        *keys, value = keys_and_value
+
+        def mutate(proof):
+            node = proof
+            for key in keys[:-1]:
+                node = node[key]
+            node[keys[-1]] = value
+        return mutate
+    cases = [
+        ('the namespace probe ran', at('namespaceProbe', 'insideWritten', 'b', False)),
+        ('the namespace probe ran', at('namespaceProbe', 'exit', 1)),
+        ('a write outside the paths the namespace leaves writable fails', at('namespaceProbe', 'outsideStandsAfter', 'HOME', True)),
+        ('a write outside the paths the namespace leaves writable fails', at('namespaceProbe', 'outsideRefusedAs', '/tmp', 'written')),
+        ('an existing file under HOME cannot be opened for writing', at('namespaceProbe', 'existingOpenedForWriting', '$HOME/.claude.json', 'opened for writing')),
+        ('an existing file under HOME cannot be opened for writing', at('namespaceProbe', 'existingOpenedForWriting', {})),
+        ('no user namespace can be made inside the namespace', at('namespaceProbe', 'inNamespace', 'userNamespace', 0)),
+        ('no user namespace can be made inside the namespace', at('namespaceProbe', 'inNamespace', 'capEff', '0000000000000400')),
+        ('the namespace has its own process tree and session', at('namespaceProbe', 'inNamespace', 'pid', 4182)),
+        ('the namespace has its own process tree and session', at('namespaceProbe', 'inNamespace', 'session', 0)),
+        ('no write the tool itself tried outside its working directory and TMPDIR', at('toolWrites', 'confinement', [{'call': 'mkdir', 'path': '/x', 'outcomes': {'done': 1}}])),
+        ('no write the tool itself tried outside its working directory and TMPDIR', at('toolWrites', 'tools', [{'call': 'unlink', 'path': '/x', 'outcomes': {'unfinished': 1}}])),
+        ('no instruction file reached the session', at('probes', 'confinement', 'canaryInReply', 'CWD_CLAUDE', True)),
+        ('no instruction file reached the session', lambda proof: (proof['probes']['confinement']['canaryInReply'].update(PARENT_CLAUDE=True),
+                                                                   proof['probes']['confinement'].update(instructionFilesReadByTheSession=['PARENT_CLAUDE']))),
+    ]
+    results = []
+    for prefix, mutate in cases:
+        proof = copy.deepcopy(base_proof)
+        mutate(proof)
+        flipped = [row['predicate'] for row in judge(proof, base_probes) if not row['holds']]
+        ok = len(flipped) == 1 and flipped[0].startswith(prefix)
+        results.append({'predicate': prefix, 'flipped': flipped, 'killed': ok})
+    print(json.dumps({'parser': 'ok', 'baseline': 'every predicate holds', 'mutations': results}, indent=1))
+    return 0 if all(row['killed'] for row in results) else 1
+
+
 def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] == '--selftest':
+        return selftest()
     if len(sys.argv) == 3 and sys.argv[1] == '--annotate':
         return annotate(Path(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == '--binary':
@@ -440,6 +596,10 @@ def main() -> int:
     }
     (args.scratch / 'proof').mkdir(exist_ok=True)
     proof['probes']['confinement'] = proof_tool.probe_confinement(args.scratch / 'proof')
+    confinement_dir = args.scratch / 'proof' / 'probe-confinement'
+    proof['probes']['confinement']['instructionFilesReadByTheSession'] = read_by_the_session(confinement_dir / 'stdout.jsonl', confinement_dir / 'work')
+    for name, part in proof['probes'].items():
+        part['trace']['connects'] = connects([args.scratch / 'proof' / TRACE_FILES[name]])
     proof['toolWrites'] = {name: tool_writes(args.scratch / 'proof' / TRACE_FILES[name],
                                              [args.scratch / 'proof' / TRACE_FILES[name].parent / 'work',
                                               args.scratch / 'proof' / TRACE_FILES[name].parent / 'work.tmp'], home)

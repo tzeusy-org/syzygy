@@ -1,0 +1,46 @@
+{
+ "record": "syzygy-x0j4.28: which paths the session tool's namespace leaves writable and readable, and why",
+ "bead": "syzygy-x0j4.28",
+ "subject": {
+  "file": "apps/syzygy/src/explain/session-runner.ts",
+  "symbols": ["namespaceArguments", "CLAUDE_CODE.namespace", "checkNamespace", "realLauncher"]
+ },
+ "decidedBy": "agent (syzygy-x0j4.28 worker); an agent decision recorded by its AGENT-ADOPTIONS.md row, not an owner act",
+ "writable": [
+  {"path": "the attempt's working directory (work/<attempt>/ under the output directory)", "why": "the session reads its inputs and writes its result (out/) there"},
+  {"path": "the attempt's TMPDIR (work/<attempt>.tmp/ under the output directory)", "why": "the tool's temporary files; removed when the process ends"},
+  {"path": "a private /dev (--dev) and the namespace's own /proc (--proc)", "why": "a minimal device tree (null, zero, random, urandom, tty, a shm directory) the tool needs; both exist only inside the namespace and are gone with it, so a write there reaches nothing outside"}
+ ],
+ "readOnly": [
+  {"path": "/ and everything under it (--ro-bind / /)", "why": "the tool must read its own executable, the system libraries, the CA store and its login; nothing else outside its two directories may change"},
+  {"path": "$HOME, $HOME/.claude and $HOME/.claude.json included", "why": "see notWritable"}
+ ],
+ "notWritable": [
+  {
+   "path": "$HOME/.claude (the tool's login, settings, hooks, CLAUDE.md, plugins and its bookkeeping)",
+   "decision": "read-only, against the brief's suggestion that the tool's own state under ~/.claude stay writable",
+   "why": "a writable $HOME/.claude would let a session that escaped its options write settings.json hooks or a CLAUDE.md that the operator's own, unconfined sessions later load: the widest route out of the namespace on this host, and the one the wrap exists to close",
+   "seen": {"label": "Observed", "claim": "a real session completes inside the namespace with all of $HOME read-only; the bookkeeping it tries to write there (a process record under $HOME/.claude/sessions/, state files under $HOME/.claude/state/, a plugin-store lock, a version lock under $HOME/.local/state/claude/locks/) is refused EROFS and the session goes on (toolWrites in each confinement record)"},
+   "cost": {"label": "Unknown", "claim": "a login token refresh that falls inside a session cannot take its lock or save its tokens: the attempt may end tool-error (fail closed), and if the provider rotates the refresh token, the stored login may need a fresh sign-in. Not exercised: the stored login was fresh for every probe"},
+   "toRevisit": "add the path to CLAUDE_CODE.namespace.writable; that changes the namespace digest, so the gate refuses every listed version until each is re-proven"
+  }
+ ],
+ "namespaces": [
+  {"flag": "--unshare-user --disable-userns", "why": "a user namespace of its own, in which no further one can be made (one could otherwise mount over its own read-only view)"},
+  {"flag": "--unshare-pid", "why": "its own process tree: no process outside it can be seen, signalled or traced, and every process inside dies when its init does, including one that left the tool's session or group"},
+  {"flag": "--unshare-ipc --unshare-uts --unshare-cgroup-try", "why": "its own IPC, host name and cgroup view: nothing shared with the host's processes that the session needs"},
+  {"flag": "network shared (no --unshare-net)", "why": "the session must reach its provider; what it reaches is bounded by the options and observed by the proof's TCP predicate"}
+ ],
+ "lifetime": [
+  {"flag": "--die-with-parent", "why": "the namespace ends when the command's process does, so a command that dies leaves no session running"},
+  {"flag": "--new-session", "why": "the program shares no session with the command, so it has no terminal it could type into"},
+  {"effect": "the stop", "claim": "the command signals the namespace's outer process; bwrap ends on SIGTERM and its namespace with it, so the tool gets no grace of its own (observed: a tool ignoring SIGTERM is ended within the wall clock, session-runner.test.ts)"}
+ ],
+ "failClosed": [
+  "before each attempt the launcher checks the namespace in a scratch directory of the output directory (namespace-check.tmp/, removed after): bwrap must start, its probe must write in the working directory and TMPDIR it leaves writable, and must fail to write beside them, judged by what stands afterwards; any other outcome stops the run 'evidence or access blocked' with nothing built, sent or started",
+  "the tool's version is asked inside the same namespace; no process of the tool runs outside one",
+  "a start no preflight checked starts nothing; a bwrap that cannot be started at the start itself ends the attempt tool-error with no process; the tool is never started without the namespace",
+  "a proven version is bound to the namespace's digest (namespaceDigest, over the command line at placeholders) beside its options' digest; a change to either refuses every listed version until it is re-proven"
+ ],
+ "bwrapExecutable": {"path": "/usr/bin/bwrap", "why": "the distribution's bwrap, by absolute path, never from PATH: the AppArmor profile that lets it make a user namespace attaches to that path (APPARMOR-CHECK-2026-12-09.json)"}
+}
