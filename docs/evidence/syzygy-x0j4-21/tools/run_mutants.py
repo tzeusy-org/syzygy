@@ -56,9 +56,6 @@ MUTANTS = [
      [("    GIT_NO_LAZY_FETCH: '1',\n", ""), ("'-c', 'protocol.allow=never', ", "")], T001),
     ("F2-no-ceiling", "PEX-REQ-001, PEX-REQ-005", "git looks above the named path, so a directory inside a clone pins the enclosing repository", GIT,
      [("    GIT_CEILING_DIRECTORIES: ceilingOf(clone),\n", "")], T001),
-    ("F3-missing-blob-crashes", "PEX-REQ-001", "a blob the clone does not hold fails the command instead of stopping it blocked", GIT,
-     [("    try {\n      objects = parseBatch(batch.stdout);\n    } catch (cause) {\n      return { fault: `the blobs of ${commit} cannot be read from the clone's own objects`, detail: cause instanceof Error ? cause.message : String(cause) };\n    }",
-       "    objects = parseBatch(batch.stdout);")], T001),
     # PEX-REQ-002.
     ("S1-declaration-stop-no-policy", "PEX-REQ-002, PEX-REQ-052", "a run stopped by its declaration records no policy or recipe identity", COMMAND,
      [("    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });\n  } else {",

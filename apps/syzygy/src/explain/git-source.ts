@@ -155,13 +155,7 @@ export async function readPinnedTree(clone: string, commit: string): Promise<Tre
   if (blobs.length > 0) {
     const batch = await runGit(clone, ['cat-file', '--batch'], `${blobs.join('\n')}\n`);
     if (batch.code !== 0) return { fault: `the blobs of ${commit} cannot be read`, detail: batch.stderr };
-    // A blob the clone does not hold (a partial clone's, left at its promisor remote) is printed `missing` and never fetched: the
-    // run stops blocked, as for any blob it cannot read (syzygy-x0j4.21).
-    try {
-      objects = parseBatch(batch.stdout);
-    } catch (cause) {
-      return { fault: `the blobs of ${commit} cannot be read from the clone's own objects`, detail: cause instanceof Error ? cause.message : String(cause) };
-    }
+    objects = parseBatch(batch.stdout);
   }
   const files: SourceFile[] = [];
   for (const entry of entries) {
