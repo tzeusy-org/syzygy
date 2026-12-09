@@ -6,9 +6,10 @@
 **Author:**               worker (agent session), for syzygy-x0j4.6.1 (M3-A)
 **Date:**                 2026-12-09
 
-DRAFT: final once the predecessor version is on main. Adopted by agent adoption A-461
+DRAFT: final once 0.2.4 is on main. Adopted by agent adoption A-461
 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag `polaris-explanation-v0.2.5` on the merge commit on
-main. Predecessor: the version on main when this lands, named here then (0.2.2, A-458, at drafting).
+main. Predecessor: 0.2.4, adopted by A-463 (design profile version 3, syzygy-x0j4.26), tag `polaris-explanation-v0.2.4`;
+the landing order is #1224 (0.2.2), #1223, x0j4.26 (0.2.4, recipe version 5), then this change.
 
 ## Current meaning
 
@@ -113,7 +114,7 @@ None. "Opening" and "primary reading route" are the specification's own terms.
 ## Downstream impact
 
 **Method.** To be run at landing, over the paths tracked at the merge of main into the branch, for the literals
-`PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`, the predecessor's version strings and `recipe version 4`
+`PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`, the predecessor's version strings and `recipe version 5`
 (case-sensitive, fixed strings), by `git grep -l -I -F` and by a Python read of each tracked text file; the two must agree.
 
 | Dependent | Disposition |
@@ -124,14 +125,14 @@ None. "Opening" and "primary reading route" are the specification's own terms.
 | `design.md`, `tasks.md` (heads; tasks 3.1 and 3.2) | Name 0.2.5; 3.1 and 3.2 ticked |
 | `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.5 and A-461 |
 | `AGENT-ADOPTIONS.md` | Row A-461 |
-| The recipe's instruction files (`recipe version 4` headings) | Recipe version 5: `conventions.md` gives the opening, journey, edge and gap markup; `author.md` and `coach.md` one sentence each; `constructs.json` admits the new marks |
+| The recipe's instruction files (`recipe version 5` headings) | Recipe version 6: `conventions.md` gives the opening, journey, edge and gap markup; `author.md` and `coach.md` one sentence each; `constructs.json` admits the new marks |
 | Code, tests and records of syzygy-x0j4.6.1 | This change's |
 | Evidence and reviews of earlier work | History: not edited |
 
 ## Migration / supersession plan
 
 Everything above lands in one change, the merge of the syzygy-x0j4.6.1 pull request. The predecessor stays reachable at its
-tag. No digest-bound artifact is touched. A site authored under recipe version 4 or earlier carries no journey or edge marks,
+tag. No digest-bound artifact is touched. A site authored under recipe version 5 or earlier carries no journey or edge marks,
 so its journey check fails and its figures have no marked edge; nothing re-runs them.
 
 ## Review
