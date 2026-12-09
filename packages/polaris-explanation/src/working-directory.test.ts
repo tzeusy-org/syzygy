@@ -1,5 +1,6 @@
 // The working-directory checker (syzygy-x0j4.14): one row per finding it can make, each from a listing that differs from a clean
-// one in that respect alone, and the clean listing itself, which yields none. Expected findings and digests are literals.
+// one in that respect alone, and the clean listing itself, which yields none. The hand-over's rows run for every role, held to what
+// the run recorded it built (the #1231 review's S1). Expected findings and digests are literals.
 import { describe, expect, it } from 'vitest';
 import type { AttemptRecord } from './session.js';
 import { authorExpectation, attemptDirectoryFindings, workingDirectoryFindings, type ListedEntry, type WorkingDirectoryRecord } from './working-directory.js';
@@ -24,15 +25,19 @@ const RESULT: ListedEntry = { path: 'out/index.html', kind: 'file', size: 4, sha
 function attempt(workingDirectory: WorkingDirectoryRecord, role: AttemptRecord['role'] = 'author'): AttemptRecord {
   const why = { unknown: 'fixture' };
   return {
-    attempt: role === 'author' ? 'author-1' : 'coach-1', role, provider: 'fixture-provider', launch: { mode: 'stand-in', from: `${role}/` },
+    attempt: `${role}-1`, role, provider: 'fixture-provider', launch: { mode: 'stand-in', from: `${role}/` },
     limits: { wallClockSeconds: 60, maxTurns: 5 }, ceiling: { measure: 'output-tokens', amount: 1 }, started: 't0', ended: 't1', end: 'completed',
     exit: why, models: why, usage: { 'input-tokens': why, 'output-tokens': why, 'cache-creation-input-tokens': why, 'cache-read-input-tokens': why },
     turns: why, outputBytes: why, costUsd: why, charged: { measure: 'output-tokens', amount: 1, basis: 'ceiling' }, resultTaken: true, workingDirectory,
   };
 }
 
-const findings = (handedOver: WorkingDirectoryRecord['handedOver'], atEnd: WorkingDirectoryRecord['atEnd'] = [...CLEAN, RESULT]): readonly string[] =>
-  attemptDirectoryFindings(attempt({ handedOver, atEnd }), ADMITTED, BUILT);
+const findings = (
+  handedOver: WorkingDirectoryRecord['handedOver'],
+  atEnd: WorkingDirectoryRecord['atEnd'] = [...CLEAN, RESULT],
+  role: AttemptRecord['role'] = 'author',
+): readonly string[] => attemptDirectoryFindings(attempt({ built: BUILT, handedOver, atEnd }, role), ADMITTED);
+const ROLES = ['author', 'repair', 'coach', 'escalation'] as const;
 const without = (path: string): ListedEntry[] => CLEAN.filter((entry) => entry.path !== path);
 const replaced = (path: string, entry: ListedEntry): ListedEntry[] => CLEAN.map((each) => (each.path === path ? entry : each));
 
@@ -42,7 +47,7 @@ describe('the checker finds nothing in a working directory that held what it sho
   });
 });
 
-describe('the hand-over', () => {
+describe.each(ROLES)('the hand-over of a %s attempt, held to what the run recorded it built', (role) => {
   it.each([
     ['not listed', { unknown: 'the working directory was not listed at the hand-over: it was gone' }, ['author-1: the working directory was not listed at the hand-over: it was gone']],
     ['a withheld name', [...CLEAN, { path: '[withheld]', kind: 'file', size: 1, sha256: A, nameWithheld: true } as const], [
@@ -67,14 +72,28 @@ describe('the hand-over', () => {
     ]],
     ['a built file missing', without('recipe/author.md'), ['author-1: the hand-over lacks recipe/author.md, which the run builds']],
     ['a directory the run does not build', [...CLEAN, { path: 'scratch', kind: 'directory' } as const], ['author-1: the hand-over held the directory scratch, which the run does not build']],
+    // The review's planted pair: a stray copy beside the built files and an empty directory under source/.
+    ['a stray file and an empty directory under source/', [...CLEAN, { path: 'source/empty', kind: 'directory' } as const, { path: 'stray-secret-copy.env', kind: 'file', size: 5, sha256: C } as const], [
+      `author-1: the hand-over held stray-secret-copy.env (file, 5 bytes, sha256 ${C}), which is neither admitted nor one the run builds`,
+      'author-1: the hand-over held the directory source/empty, which the run does not build',
+    ]],
   ] as const)('names %s', (_name, handedOver, expected) => {
     // The end differs from the hand-over only under out/, so only the hand-over's finding is made.
     const atEnd = 'unknown' in handedOver ? [...CLEAN, RESULT] : [...handedOver.filter((entry) => !entry.path.startsWith('out')), { path: 'out', kind: 'directory' } as const, RESULT];
-    expect(findings(handedOver, atEnd)).toEqual(expected);
+    expect(findings(handedOver, atEnd, role)).toEqual(expected.map((finding) => finding.replace(/^author-1: /u, `${role}-1: `)));
   });
 
+  it('names what the run built as Unknown, since the files beside source/ and out/ cannot then be checked', () => {
+    const stray = [...CLEAN, { path: 'stray-secret-copy.env', kind: 'file', size: 5, sha256: C } as const];
+    expect(attemptDirectoryFindings(attempt({ built: { unknown: 'fixture' }, handedOver: stray, atEnd: stray }, role), ADMITTED)).toEqual([
+      `${role}-1: what the run built for the ${role} is Unknown (fixture), so the hand-over's files outside source/ and out/ cannot be checked`,
+    ]);
+  });
+});
+
+describe('the admitted set', () => {
   it('names an admitted set that is Unknown, since source/ cannot then be checked', () => {
-    expect(attemptDirectoryFindings(attempt({ handedOver: CLEAN, atEnd: CLEAN }), { unknown: 'fixture' }, BUILT)).toEqual([
+    expect(attemptDirectoryFindings(attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }), { unknown: 'fixture' })).toEqual([
       'author-1: the admitted set is Unknown (fixture), so source/ cannot be checked',
       'author-1: the hand-over held the directory source, which the run does not build',
     ]);
@@ -101,7 +120,7 @@ describe("the step's end", () => {
   });
 });
 
-describe('what the run builds for an author attempt, as the checker reads it', () => {
+describe('what the run builds for an author attempt, as the checker derives it', () => {
   it('is each recipe file under recipe/, by its digest, and the hand-over the run writes for the attempt', () => {
     expect(authorExpectation('author-1', [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }])).toEqual([
       { path: 'recipe/author.md', sha256: '111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c' },
@@ -109,14 +128,22 @@ describe('what the run builds for an author attempt, as the checker reads it', (
     ]);
   });
 
-  it('holds an author attempt to it, and any other attempt only to the rules that hold for all', () => {
+  it("holds an author attempt's record of what the run built to it, and every other role's hand-over to that record alone", () => {
     const recipe = [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }];
-    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ handedOver: CLEAN, atEnd: CLEAN }, role)] });
-    // CLEAN's built files carry the fixture's digests, not the recipe's: an author attempt is held to the recipe.
+    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }, role)] });
+    // BUILT carries the fixture's digests, not the recipe's: an author attempt's record of it is held to the recipe.
     expect(workingDirectoryFindings(record('author'), recipe)).toEqual([
-      `author-1: the hand-over's handover.md differs from the one the run builds (sha256 ${B}, expected c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6)`,
-      `author-1: the hand-over's recipe/author.md differs from the one the run builds (sha256 ${C}, expected 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c)`,
+      `author-1: the run's record of what it built holds recipe/author.md as sha256 ${C}, where the recipe and hand-over give 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c`,
+      `author-1: the run's record of what it built holds handover.md as sha256 ${B}, where the recipe and hand-over give c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6`,
     ]);
-    expect(workingDirectoryFindings(record('coach'), recipe)).toEqual([]);
+    for (const role of ['repair', 'coach', 'escalation'] as const) expect(workingDirectoryFindings(record(role), recipe)).toEqual([]);
+  });
+
+  it("names a file the author's derived set gives that the run's record lacks, and one the record holds that it does not give", () => {
+    const derived = [{ path: 'handover.md', sha256: B }, { path: 'recipe/settings.json', sha256: A }];
+    expect(attemptDirectoryFindings(attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }), ADMITTED, derived)).toEqual([
+      "author-1: the run's record of what it built lacks recipe/settings.json, which the recipe and hand-over give",
+      "author-1: the run's record of what it built holds recipe/author.md, which the recipe and hand-over do not give",
+    ]);
   });
 });

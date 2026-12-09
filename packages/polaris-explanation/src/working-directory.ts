@@ -6,6 +6,9 @@
 // the directory. Each listing names paths, kinds, sizes and digests, never content, and every path in it passed the run's
 // generated-text screen (PEX-REQ-002): a name the screen withholds is recorded as the withheld marker, flagged, so the checker
 // can say where a name was withheld without the name. The coach's hand-over listing is its packet manifest (syzygy-x0j4.35).
+// Beside the listings the record keeps what the run built into the directory, by path and digest, for every role: the checker
+// holds every hand-over to it, and an author attempt's to the recipe and hand-over the checker derives itself (the #1231 review's
+// S1: a coach or escalation hand-over was held to nothing past source/ and out/).
 //
 // The checker reads only the record and the recipe's files. It answers findings, each a sentence; none means the directory held
 // what it should have, and an Unknown listing is a finding, never clean (VIS-2).
@@ -31,14 +34,16 @@ export interface ListedEntry {
 
 export type WorkingListing = readonly ListedEntry[];
 
-/** An attempt's working directory as listed at the hand-over and at the step's end; each Unknown with why when it was not
- * listed whole. */
+/** An attempt's working directory: what the run built into it besides `source/` and `out/` (Unknown with why when the run
+ * holds no account of it), and the directory as listed at the hand-over and at the step's end, each Unknown with why when it was
+ * not listed whole. */
 export interface WorkingDirectoryRecord {
+  readonly built: readonly BuiltExpectation[] | Unknown;
   readonly handedOver: WorkingListing | Unknown;
   readonly atEnd: WorkingListing | Unknown;
 }
 
-/** The files the checker expects the run to have built for an attempt, besides `source/` and `out/`: by path and digest. */
+/** A file the run built into a working directory, besides `source/` and `out/`: by path and digest. */
 export interface BuiltExpectation {
   readonly path: string;
   readonly sha256: string;
@@ -69,21 +74,34 @@ export function authorExpectation(attempt: string, recipe: readonly RecipeFile[]
 }
 
 /**
- * The findings about one attempt's working directory. At the hand-over: `source/` holds exactly the admitted set, each file equal
- * to it by digest; `out/` is an empty directory; nothing is other than a file or a directory; no name was withheld; and, when
- * `built` is given, the files outside `source/` are exactly those, by digest, and the directories exactly the ones they and the
- * admitted files lie under, with `out/`. At the end: every entry outside `out/` is as it was handed over, none added and none gone,
- * and `out/` is still a directory.
+ * The findings about one attempt's working directory. What the run recorded it built must be stated, and, when `derived` is given
+ * (an author attempt: the recipe and its hand-over, as the checker derives them), equal to it by path and digest. At the
+ * hand-over: `source/` holds exactly the admitted set, each file equal to it by digest; `out/` is an empty directory; nothing is
+ * other than a file or a directory; no name was withheld; the files outside `source/` and `out/` are exactly the ones the run
+ * recorded it built, by digest; and the directories exactly the ones those and the admitted files lie under, with `out/`. At the
+ * end: every entry outside `out/` is as it was handed over, none added and none gone, and `out/` is still a directory.
  */
 export function attemptDirectoryFindings(
   attempt: AttemptRecord,
   admitted: readonly AdmittedFile[] | Unknown,
-  built?: readonly BuiltExpectation[],
+  derived?: readonly BuiltExpectation[],
 ): readonly string[] {
   const findings: string[] = [];
   const say = (text: string): void => { findings.push(`${attempt.attempt}: ${text}`); };
-  const { handedOver, atEnd } = attempt.workingDirectory;
+  const { built, handedOver, atEnd } = attempt.workingDirectory;
   if (isUnknown(admitted)) say(`the admitted set is Unknown (${admitted.unknown}), so source/ cannot be checked`);
+  if (isUnknown(built)) {
+    say(`what the run built for the ${attempt.role} is Unknown (${built.unknown}), so the hand-over's files outside source/ and out/ cannot be checked`);
+  } else if (derived !== undefined) {
+    const recorded = new Map(built.map((file) => [file.path, file.sha256]));
+    const expected = new Map(derived.map((file) => [file.path, file.sha256]));
+    for (const [file, digest] of expected) {
+      const listed = recorded.get(file);
+      if (listed === undefined) say(`the run's record of what it built lacks ${file}, which the recipe and hand-over give`);
+      else if (listed !== digest) say(`the run's record of what it built holds ${file} as sha256 ${listed}, where the recipe and hand-over give ${digest}`);
+    }
+    for (const file of recorded.keys()) if (!expected.has(file)) say(`the run's record of what it built holds ${file}, which the recipe and hand-over do not give`);
+  }
   if (isUnknown(handedOver)) {
     say(handedOver.unknown);
   } else {
@@ -105,7 +123,7 @@ export function attemptDirectoryFindings(
     const out = handedOver.filter(underOut);
     if (!out.some((entry) => entry.path === OUT_DIRECTORY && entry.kind === 'directory')) say('the hand-over held no out/ directory');
     for (const entry of out) if (entry.path !== OUT_DIRECTORY) say(`the hand-over's out/ was not empty: it held ${describe(entry)}`);
-    if (built !== undefined) {
+    if (!isUnknown(built)) {
       const expected = new Map(built.map((file) => [file.path, file.sha256]));
       for (const entry of files) {
         if (entry.path.startsWith(`${SOURCE}/`) || underOut(entry)) continue;
@@ -140,8 +158,8 @@ export function attemptDirectoryFindings(
   return findings;
 }
 
-/** The findings about every attempt's working directory in a run: the author attempts' against the recipe as the checker reads
- * it, every other attempt's by the rules that hold for all. */
+/** The findings about every attempt's working directory in a run: every attempt's against what the run recorded it built, and an
+ * author attempt's record of that against the recipe as the checker reads it. */
 export function workingDirectoryFindings(
   record: { readonly admitted: readonly AdmittedFile[] | Unknown; readonly attempts: readonly AttemptRecord[] },
   recipe: readonly RecipeFile[],

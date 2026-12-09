@@ -6,14 +6,15 @@
 // Observable: the run record's attempt entries, and the checker's findings over them. Expected listings are literals: each path,
 // kind, size and digest written out here (the digests are sha256 of the literal bytes the fixture writes, worked out outside the
 // command). The sessions are the checker's own launchers, which write what the case needs where it needs it.
-import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
-import { workingDirectoryFindings, type RecipeFile } from '@syzygy/polaris-explanation';
+import { workingDirectoryFindings, type ListedEntry, type RecipeFile, type WorkingDirectoryRecord } from '@syzygy/polaris-explanation';
 import { makeRepository, readJson, runExplain, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, writeSessionRecipe } from './sessions.testkit.js';
 import { authorStep, type LaunchRequest, type SessionLauncher } from './session-runner.js';
+import type { PreparedRun } from './egress.js';
 import { checkWorkingDirectories } from './working-directory-check.js';
 
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
@@ -30,6 +31,13 @@ const HANDED_OVER = [
   { path: 'source/README.md', kind: 'file', size: 16, sha256: '328778ee8d1006e901d91fb65179b56b9f8c6adf508dfcbab1340f8ab3a5d7ed' },
   { path: 'source/src', kind: 'directory' },
   { path: 'source/src/main.py', kind: 'file', size: 17, sha256: 'b4d390126af96556abed81ca184c65fc40637fabc2f37b14857671e5c1616207' },
+];
+
+/** What the run built for the author attempt, in the order it built them. */
+const BUILT = [
+  { path: 'recipe/author.md', sha256: '111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c' },
+  { path: 'recipe/settings.json', sha256: 'fda486010760e32c2269e6e1ffdfd2275f52194aa63c2aebb8155935cc077723' },
+  { path: 'handover.md', sha256: 'c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6' },
 ];
 
 /** A launcher standing in for a session: `act` does to the working directory what the case needs, and the attempt completes. */
@@ -74,6 +82,8 @@ describe("the run record lists each attempt's working directory at the hand-over
   it('lists the author\'s hand-over as the admitted set, the recipe, the hand-over and an empty out/, and the end with what out/ came to hold', async () => {
     const { record } = await authorRun((directory) => writeAt(directory, 'out/index.html', '<p>handed back</p>\n'));
     expect(attemptOf(record)['workingDirectory']).toEqual({
+      // What the run built: the hand-over's files beside source/ and out/, by path and digest.
+      built: BUILT,
       handedOver: HANDED_OVER,
       atEnd: [
         ...HANDED_OVER.slice(0, 2),
@@ -103,6 +113,19 @@ describe("the run record lists each attempt's working directory at the hand-over
     });
   });
 
+  it("says Unknown, with why, for a working directory whose files came to more bytes than the hand-over and out/'s limit allow", async () => {
+    // One sparse file of 33 MiB and a byte under out/: past the bound of the 1,838 bytes handed over and out/'s 32 MiB, so the
+    // listing stops before reading it, and the attempt's result, past out/'s limit, is not read either.
+    const { record } = await authorRun((directory) => {
+      writeFileSync(join(directory, 'out', 'large.bin'), '');
+      truncateSync(join(directory, 'out', 'large.bin'), 33 * 1024 * 1024 + 1);
+    });
+    expect(attemptOf(record)['end']).toBe('unreadable-result');
+    expect((attemptOf(record)['workingDirectory'] as { atEnd: unknown }).atEnd).toEqual({
+      unknown: "the working directory was not listed at the step's end: it held more than 1009 entries, or files of more than 33556270 bytes, so it was not listed whole",
+    });
+  });
+
   it("says Unknown, with why, for a working directory the attempt replaced with a link, and lists nothing through it", async () => {
     const { record, text } = await authorRun((directory) => {
       const elsewhere = `${directory}-elsewhere`;
@@ -114,6 +137,33 @@ describe("the run record lists each attempt's working directory at the hand-over
     expect(listed.handedOver).toEqual(HANDED_OVER);
     expect(listed.atEnd).toEqual({ unknown: "the working directory was not listed at the step's end: it is not a directory where the run made it" });
     expect(text).not.toContain('PEX_SYNTHETIC_ELSEWHERE_77');
+  });
+});
+
+describe('the hand-over listing is screened as the end listing is (the #1231 review\'s N1)', () => {
+  it('records a name the policy matches, planted before the send, as the withheld marker, flagged, and its value nowhere', async () => {
+    const scratch = tempDir('pex-wd-');
+    const subject = join(scratch, 'subject');
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const out = join(scratch, 'out');
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000'];
+    let listed: WorkingDirectoryRecord | undefined;
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1');
+      // The checker knows the layout: a file whose name the policy matches, beside out/ before the send is judged.
+      writeFileSync(join(out, 'work', 'author-1', `${PLANTED_ASSIGNMENT}.txt`), 'planted\n');
+      expect(await run.send('author-1', 'fixture-provider', async () => undefined)).toEqual({
+        refused: expect.stringMatching(/^the working directory holds content that did not pass the check/u),
+      });
+      listed = await run.listing('author-1');
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    const handedOver = listed!.handedOver as readonly ListedEntry[];
+    expect(handedOver.filter((entry) => entry.nameWithheld === true)).toEqual([
+      { path: MARKER, kind: 'file', size: 8, sha256: '60f97c7b5bf55c5f186c5d1c79c8e3b6929c83bf2766434df9f1e1b9069db73a', nameWithheld: true },
+    ]);
+    expect(JSON.stringify(listed)).not.toContain(PLANTED_ASSIGNMENT);
   });
 });
 
@@ -163,8 +213,8 @@ describe("the checker over a run's files: the record, and the recipe read from i
     const found = await checkWorkingDirectories(join(out, 'run-record.json'), other);
     expect(found[0]).toMatch(/^the recipe read from .*other-recipe \(identity [0-9a-f]{64}\) is not the one the run used \(identity [0-9a-f]{64}\)$/u);
     expect(found.slice(1)).toEqual([
-      'author-1: the hand-over\'s recipe/author.md differs from the one the run builds (sha256 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c, expected bf0e44b416006848e1e8bdf57dde3cb8da125f7a73598709f7757eea0f494dce)',
-      'author-1: the hand-over held recipe/settings.json (file, 823 bytes, sha256 fda486010760e32c2269e6e1ffdfd2275f52194aa63c2aebb8155935cc077723), which is neither admitted nor one the run builds',
+      "author-1: the run's record of what it built holds recipe/author.md as sha256 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c, where the recipe and hand-over give bf0e44b416006848e1e8bdf57dde3cb8da125f7a73598709f7757eea0f494dce",
+      "author-1: the run's record of what it built holds recipe/settings.json, which the recipe and hand-over do not give",
     ]);
   });
 

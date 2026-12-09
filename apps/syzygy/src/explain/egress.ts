@@ -18,7 +18,8 @@
 //
 // The walk `send` judges is also kept as the attempt's hand-over listing, and `listing` lists the directory again at the step's
 // end, before intake removes it (syzygy-x0j4.14): paths, kinds, sizes and digests, every path screened as generated text, so
-// the run record shows what each session was given and what stood beside its `out/` when it ended.
+// the run record shows what each session was given and what stood beside its `out/` when it ended. Beside them it keeps what the
+// run built into the directory, by path and digest, so the checker holds every role's hand-over to it.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -92,8 +93,9 @@ export interface PreparedRun {
   intake(attempt: string): Promise<IntakeOutcome | { readonly unreadable: string }>;
   /** Removes what an attempt that ended without a result wrote under its `out/`, unread: its result is no candidate. */
   discard(attempt: string): Promise<void>;
-  /** The attempt's working directory as listed when its send was recorded, and as it stands now, both screened; called once the
-   * attempt's process has ended and before intake or discard removes the directory (syzygy-x0j4.14). */
+  /** What the run built into the attempt's working directory, and the directory as listed when its send was recorded and as it
+   * stands now, both screened; called once the attempt's process has ended and before intake or discard removes the directory
+   * (syzygy-x0j4.14). */
   listing(attempt: string): Promise<WorkingDirectoryRecord>;
   /** The recipe's files, as read for the identity the record names; absent when the recipe could not be read. */
   readonly recipe: readonly RecipeFile[] | undefined;
@@ -290,7 +292,14 @@ export function openPreparedRun(state: RunState): PreparedRun {
         bytes: given.reduce((sum, entry) => sum + (entry.size ?? 0), 0) + OUT_LIMITS.bytes,
       };
       const after = await listingUnder(directory, path.join(await realDirectory(state.out), 'work', attempt), bound);
-      return { handedOver: recordedListing(before, 'at the hand-over'), atEnd: recordedListing(after, "at the step's end") };
+      // What the run built is kept by path and digest only. Every path in it passed the generated-text screen when the run built
+      // the file (a name the screen withheld was never built), and the digest is of the bytes the run wrote.
+      const made = built.get(attempt);
+      return {
+        built: made === undefined ? { unknown: 'the run built no working directory for the attempt' } : made.map((file) => ({ path: file.path, sha256: file.sha256 })),
+        handedOver: recordedListing(before, 'at the hand-over'),
+        atEnd: recordedListing(after, "at the step's end"),
+      };
     },
 
     async workingDirectory(attempt, files = []) {

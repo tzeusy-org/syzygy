@@ -3,7 +3,9 @@
 at the step's end (paths, kinds, sizes, digests; every name screened, a withheld one the marker, flagged; the end listing bounded and
 read only where its walk saw each file), the checker of those listings names every way a directory can differ from the admitted set,
 the recipe, the hand-over and out/, and the record keeps each coach attempt's capture outcomes, screened. One mutant per way each
-could be lost, each observed through the test file that pins it.
+could be lost, each observed through the test file that pins it. Since the #1231 review: the record keeps what the run built for every
+attempt and the checker holds every role's hand-over to it (S1, mutants B1, K16-K23, M3), the end listing's byte bound (S4, R1) and
+the hand-over listing's screen (N1, R3).
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
@@ -59,6 +61,12 @@ MUTANTS = [
     ("L8-no-end-listing", "x0j4.14", "the runner records the hand-over listing only, the end Unknown", RUNNER,
      "  const workingDirectory = await run.listing(input.attempt);",
      "  const workingDirectory = { ...(await run.listing(input.attempt)), atEnd: { unknown: 'not listed' } };", LISTED),
+    ("R1-end-bytes-unbounded", "x0j4.14, #1231 S4", "the end listing's byte bound is gone, so a directory of more bytes is listed whole", EGRESS,
+     "        if (bound !== undefined && bytes > bound.bytes) return true;\n", "", LISTED),
+    ("R3-hand-over-unscreened", "x0j4.14, PEX-REQ-002, #1231 N1", "the hand-over listing keeps names unscreened while the end listing stays screened", EGRESS,
+     "handedOver: recordedListing(before, 'at the hand-over')", "handedOver: 'entries' in before ? before.entries : recordedListing(before, 'at the hand-over')", LISTED),
+    ("B1-built-unrecorded", "x0j4.14, #1231 S1", "the record keeps nothing of what the run built, so no hand-over is held to it", EGRESS,
+     "made.map((file) => ({ path: file.path, sha256: file.sha256 }))", "[]", PACKET),
     # x0j4.14: the checker.
     ("K1-extra-source-accepted", "x0j4.14", "a file under source/ the run did not admit passes", CHECKER,
      "      for (const [relative, entry] of listed) if (!admittedPaths.has(relative)) say(", "      for (const [relative, entry] of listed) if (false) say(", CORE),
@@ -90,10 +98,28 @@ MUTANTS = [
      "attempt.role === 'author' ? authorExpectation(attempt.attempt, recipe) : undefined", "undefined", CORE),
     ("K15-out-dir-unchecked-at-end", "x0j4.14", "an out/ that is no longer a directory at the end passes", CHECKER,
      "    if (!atEnd.some((entry) => entry.path === OUT_DIRECTORY && entry.kind === 'directory')) say(", "    if (false) say(", CORE),
+    ("K16-built-unknown-clean", "x0j4.14, VIS-2, #1231 S1", "an account of what the run built that is Unknown reads as clean", CHECKER,
+     "    say(`what the run built for the ${attempt.role} is Unknown", "    void (`what the run built for the ${attempt.role} is Unknown", CORE),
+    ("K17-author-hand-over-unheld", "x0j4.14, #1231 S1", "an author's hand-over is not held to what the run recorded it built", CHECKER,
+     "    if (!isUnknown(built)) {", "    if (!isUnknown(built) && attempt.role !== 'author') {", CORE),
+    ("K18-repair-hand-over-unheld", "x0j4.14, #1231 S1", "a repair attempt's hand-over is not held to what the run recorded it built", CHECKER,
+     "    if (!isUnknown(built)) {", "    if (!isUnknown(built) && attempt.role !== 'repair') {", CORE),
+    ("K19-coach-hand-over-unheld", "x0j4.14, #1231 S1", "the coach's hand-over is not held to what the run recorded it built (the review's planted pair passes)", CHECKER,
+     "    if (!isUnknown(built)) {", "    if (!isUnknown(built) && attempt.role !== 'coach') {", PACKET),
+    ("K20-escalation-hand-over-unheld", "x0j4.14, #1231 S1", "the escalation's hand-over is not held to what the run recorded it built", CHECKER,
+     "    if (!isUnknown(built)) {", "    if (!isUnknown(built) && attempt.role !== 'escalation') {", PACKET),
+    ("K21-author-record-digest-unchecked", "x0j4.14, task 1.18, #1231 S1", "an author's record of what the run built may hold a recipe file or hand-over by other bytes", CHECKER,
+     "      else if (listed !== digest) say(", "      else if (false) say(", LISTED),
+    ("K22-author-record-lack-accepted", "x0j4.14, task 1.18, #1231 S1", "an author's record of what the run built may lack a recipe file or the hand-over", CHECKER,
+     "      if (listed === undefined) say(`the run's record of what it built lacks", "      if (false) say(`the run's record of what it built lacks", CORE),
+    ("K23-author-record-extra-accepted", "x0j4.14, task 1.18, #1231 S1", "an author's record of what the run built may hold a file the recipe and hand-over do not give", CHECKER,
+     "    for (const file of recorded.keys()) if (!expected.has(file)) say(", "    for (const file of recorded.keys()) if (false) say(", LISTED),
     ("M1-recipe-unconfirmed", "x0j4.14", "the checker over a run's files does not confirm the recipe it read is the run's", CHECK,
      "  else if (identity !== recorded) findings.push(", "  else if (false) findings.push(", LISTED),
     ("M2-older-record-clean", "x0j4.14", "an attempt whose record holds no listing (a record written before them) reads as clean", CHECK,
      "    if (attempt.workingDirectory === undefined) findings.push(", "    if (false) findings.push(", LISTED),
+    ("M3-unaccounted-record-unheld", "x0j4.14, VIS-2, #1231 S1", "a listing whose record holds no account of what the run built is read as given, never named Unknown", CHECK,
+     "workingDirectory.built !== undefined ? attempt : {", "true ? attempt : {", PACKET),
     # x0j4.35: the capture outcomes.
     ("C1-captures-unrecorded", "x0j4.35", "the capture outcomes are not kept in the record", COACH,
      "  await input.run.recordCaptures({ attempt: COACH_ATTEMPT, candidate, outcomes: captures.outcomes });\n", "", PACKET),

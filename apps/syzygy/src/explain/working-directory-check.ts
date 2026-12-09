@@ -2,7 +2,9 @@
 // directory, listed by the checker, holds no file outside the admitted set and the recipe"). It reads a run record and the recipe
 // directory itself, never through the command, confirms the recipe it read is the one the record names by identity, and answers
 // the core's findings over every attempt's listings (`working-directory.ts`). No finding means every listed working directory held
-// what it should have; a listing the record holds as Unknown is a finding, and so is an attempt whose record holds none.
+// what it should have: the admitted set, the files the run recorded it built (for an author attempt, also the recipe and hand-over
+// the checker derives), and an empty `out/`, unchanged outside `out/` at the end. A listing, or an account of what the run built,
+// that the record holds as Unknown is a finding, and so is an attempt whose record holds none.
 import { readFile, readdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { recipeIdentity, workingDirectoryFindings, type RecipeFile, type RunRecord } from '@syzygy/polaris-explanation';
@@ -34,5 +36,11 @@ export async function checkWorkingDirectories(recordFile: string, recipeDirector
   for (const attempt of record.attempts) {
     if (attempt.workingDirectory === undefined) findings.push(`${attempt.attempt}: the run record holds no listing of its working directory (a record written before syzygy-x0j4.14)`);
   }
-  return [...findings, ...workingDirectoryFindings({ admitted: record.admitted, attempts: listed }, recipe)];
+  // A listing without the run's account of what it built (a record written between syzygy-x0j4.14 and the #1231 review's S1)
+  // cannot be held to it: that is Unknown, never clean.
+  const accounted = listed.map((attempt) => attempt.workingDirectory.built !== undefined ? attempt : {
+    ...attempt,
+    workingDirectory: { ...attempt.workingDirectory, built: { unknown: 'the run record holds no account of what the run built' } },
+  });
+  return [...findings, ...workingDirectoryFindings({ admitted: record.admitted, attempts: accounted }, recipe)];
 }
