@@ -1317,9 +1317,10 @@ appears only in a footnote, an appendix, another page, a collapsed
 element or a hover. The capability's check reads that each qualification
 the conventions mark stands inside a block and holds text a reader sees;
 whether that block is the one of the statement or figure it qualifies is
-the coach's judgment, and no check decides it. A qualification outside
-its block, or holding no text a reader sees, is a trust failure, whether
-a check finds it or the coach reports it.
+the coach's judgment, and no check decides it, except that a gap statement
+naming a figure stands in that figure's block (PEX-REQ-032). A
+qualification outside its block, or holding no text a reader sees, is a
+trust failure, whether a check finds it or the coach reports it.
 
 - **Case**: the scope is every attached qualification in a published
   site. The counterexample is one visible only elsewhere or only after an
