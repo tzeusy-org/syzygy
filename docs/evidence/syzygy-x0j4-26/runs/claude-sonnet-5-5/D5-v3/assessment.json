@@ -1,0 +1,77 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["index.html", "pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order and markup; no capture was handed over. Under the h1 of pages/index.html the first block quotes the package's one-line self-description (src/requests/__init__.py line 10) and the second quotes the quickstart's promise of automatic decoding. The audience (someone reading r.text who wants to know which encoding decoded it) is stated, but only as a marked inference. A four-item list of the parts follows, and one link starts the journey. Leans to 3 because the shell's disclosure and authorship lines come before the purpose, and the single next-step link sits below the list of parts."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from the body's bytes to a str in four steps. Each step says what happens and cites lines, and the depth follows the difficulty: the guess step and the decode step carry the conditions (encoding None only, detection library missing, unknown codec name, empty body). Step 2 states an Unknown with its reason (where Response.encoding is first set). Streaming and JSON branches are on pages/notes.html, with their conditions, and an Unknown about the detection library is there too. Tasks 1, 2, 3 and 5 were attempted from the pages alone. Not 4: steps say what happens but rarely why, and the 'hand to next step' is thin, for example step 2 never says its result is what Response.encoding holds."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2 by a lost condition. In pages/journey.html#step-1 the block 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value' (cite lines 1038-1046) reads as unconditional. The cited lines show the else-branch at 1043-1044: when status_code is 0 or raw is None, _content is None and nothing is read. That condition appears nowhere in the step. The opening's 'Response.content holds the body as bytes, read once' has the same gap. Otherwise the outline is good: each page opens with its point, headings read as an argument (Step 1 to Step 4, then Branches and limits, with Not known last), and prose and lists are used for what they suit. Density was judged from text and blocks only, with no capture."
+    },
+    "navigation and evidence access": {
+      "score": 2,
+      "why": "Capped at 2 by a stop with no way on: pages/journey.html#step-2 ('Step 2. The headers may name an encoding') ends on its Unknown paragraph and has no link to step 3, although steps 1, 3 and 4 each end with a 'Next:' link and step 4 leads to notes.html#branches. The opening links to step-1. Every page shows the site-pages nav, a contents link and a link back from the notes page. Evidence routes sit at the claim in each block, and checks.json records all links and references as passing. I did not open evidence.html itself, so I did not judge the cited-lines display or the way back from it. Internal and evidence links read the same way on every page."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no headless browser), so no score above 0 is allowed. The markup does not meet either 0 condition. The figure at pages/journey.html#figure-decode draws a real relationship, and its yes/no edges, its labels and its text equivalent agree with the page text and with models.py lines 1066-1089. The relationships the figure leaves to prose are listed below."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was handed over, so contrast, reflow and visible focus are not observed. From markup: html has lang, the pages have a nav with aria-label, a header, a main, and a heading order of h1 then h2. The SVG has role=img and an aria-label, and its text equivalent is an ordered list. checks.json records keyboard stops as passed, but only as links in the contents' navigation. No keyboard pass over the page was handed to me."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses between the response's own encoding and a guessed one, then decodes the bytes into a str", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "the streaming branch: iter_content(decode_unicode=True) yields undecoded bytes when no encoding is set, and decodes incrementally otherwise", "disposition": "missing" },
+    { "relationship": "the JSON branch: Response.json() picks a UTF codec from the first bytes when no encoding is set, instead of using the general guess", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#step-1",
+      "detail": "The block 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value' omits a condition shown in its own cited lines (src/requests/models.py 1043-1044): when status_code is 0 or raw is None, content becomes None and nothing is read. The step states the rule without that limit."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-2",
+      "criterion": "Profile 4, navigation cap: a journey step other than the last offers no link on to the next, so the score is at most 2.",
+      "evidence": "Step 2 ends with the Unknown paragraph 'Where Response.encoding is first set from the headers is Unknown: ...' and has no link. Steps 1 and 3 end with 'Next: step 2, ...' and 'Next: step 4, ...'.",
+      "consequence": "A reader following the journey at step 2 must go back up to the navigation to reach step 3, so the route is broken at the step where the encoding is chosen.",
+      "change": "Step 2 closes with a link on to step 3, in the same form as the other steps, naming what step 3 covers.",
+      "check": "Step 2's section holds a link to #step-3 after its last paragraph, and all of steps 1 to 3 end with a next link."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-1",
+      "criterion": "Profile 3, cap: a qualification sits with its statement; a journey-step statement must not read as wider than its cited lines.",
+      "evidence": "Step 1's first paragraph says the first access to Response.content reads the whole body and joins it into bytes. Its cited lines 1038-1046 include the branch at 1043-1044 where status_code == 0 or raw is None sets _content to None. The opening's 'read once' item has the same gap.",
+      "consequence": "A reader who takes the step alone believes content is always bytes read from the body, and does not learn that some responses have no content.",
+      "change": "The step's first block states the condition that a response with status code 0 or no raw stream gets no body read, and says what content holds then.",
+      "check": "The step 1 block carries a condition element that mentions status_code 0 or no raw stream, within the same block as the read-and-join statement."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "Profile 5, 2 anchor: another required relationship is left to prose.",
+      "evidence": "The streaming section is three prose blocks: with Response.encoding None the decoder 'hands the chunks back as bytes, undecoded'; otherwise it decodes incrementally. No figure draws it, and the journey figure's gap line sends the reader here.",
+      "consequence": "A reader cannot see at a glance that streaming drops the guess and returns bytes, which is the main change from the r.text path.",
+      "change": "A figure on the notes page shows the streaming branch beside the text path: encoding None leads to undecoded bytes, encoding set leads to incremental decoding with errors replaced. Its text equivalent covers every label.",
+      "check": "pages/notes.html holds a figure with a text equivalent whose labels include both streaming outcomes, in the streaming section."
+    }
+  ],
+  "question": null
+}

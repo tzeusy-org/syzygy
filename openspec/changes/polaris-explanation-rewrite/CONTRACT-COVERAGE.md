@@ -1,11 +1,12 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.3**, adopted
+> **Travels with the specification it covers, version 0.2.4**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no row here.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
 > changed no row here. 0.2.3 (A-459) changed PEX-REQ-005 and two
-> stop-table rows and no row here.
+> stop-table rows and no row here. 0.2.4 (A-463) changed the
+> design profile's version and no row here.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.

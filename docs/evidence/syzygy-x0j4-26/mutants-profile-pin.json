@@ -1,0 +1,101 @@
+{
+  "format": "syzygy-x0j4.26/mutants/1",
+  "title": "syzygy-x0j4.26 rule-6 mutants: the recipe pins design profile version 3 by version and digest",
+  "commit": "68918b9efe5387e515ceda7e5e954bd9b9a12f5d",
+  "subjectSha256": {
+    "docs/polaris-explanation/DESIGN-PROFILE.md": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+    "packages/polaris-explanation/recipe/profile.json": "a91e984d9a063a16b0d2e61de331acfefdba54ac19ec469922f257c0db7fd970",
+    "apps/syzygy/src/explain/coach-packet.test.ts": "a605e01d1222d33ea1289d8aca07dba43873ba5f16c6d9924d142f245721c30d"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-26/tools/run_profile_pin_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "exitCode": 0,
+      "total": 22,
+      "passed": 22,
+      "failed": []
+    },
+    {
+      "exitCode": 0,
+      "total": 22,
+      "passed": 22,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "P3-1",
+      "falsifier": "the profile file is version 2 and the pin carries its digest, so only the version check can catch it",
+      "edits": [
+        {
+          "file": "docs/polaris-explanation/DESIGN-PROFILE.md",
+          "subjectSha256": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+          "old": "# Polaris explanation — design profile, version 3",
+          "new": "# Polaris explanation — design profile, version 2"
+        },
+        {
+          "file": "packages/polaris-explanation/recipe/profile.json",
+          "subjectSha256": "a91e984d9a063a16b0d2e61de331acfefdba54ac19ec469922f257c0db7fd970",
+          "old": "\"sha256\": \"da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017\"",
+          "new": "\"sha256\": \"305246f11ff7238d78b48c4e742adea544d024e965a3137574c3b6cdb3e883f1\""
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "passed": 21,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) names design profile version 3 by the digest of the file the specification names"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "P3-2",
+      "falsifier": "the pin names version 2 of an unchanged profile",
+      "edits": [
+        {
+          "file": "packages/polaris-explanation/recipe/profile.json",
+          "subjectSha256": "a91e984d9a063a16b0d2e61de331acfefdba54ac19ec469922f257c0db7fd970",
+          "old": "\"version\": 3",
+          "new": "\"version\": 2"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "passed": 21,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) names design profile version 3 by the digest of the file the specification names"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "P3-3",
+      "falsifier": "the profile file changes and the pin does not",
+      "edits": [
+        {
+          "file": "docs/polaris-explanation/DESIGN-PROFILE.md",
+          "subjectSha256": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+          "old": "<end of file>",
+          "new": "x\n"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "passed": 21,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) names design profile version 3 by the digest of the file the specification names"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 3,
+  "survived": 0,
+  "of": 3
+}
