@@ -494,14 +494,14 @@ export const CLAUDE_CODE: AgentTool = {
     ...(model === undefined ? [] : ['--model', model]),
   ],
   prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
-  // Observed in the re-proof under the namespace (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json):
+  // Observed in the re-proof under the namespace (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json):
   // every write the tool tried outside its working directory and TMPDIR was refused, all of them its own bookkeeping.
-  toolState: 'no transcript (--no-session-persistence); every path under HOME is read-only in the namespace the tool runs in, so'
-    + ' the bookkeeping it tries to write there (a process record under $HOME/.claude/sessions/, its state files under'
-    + ' $HOME/.claude/state/, a plugin-store lock under $HOME/.claude/plugins/store/, a version lock under $HOME/.local/state/claude/locks/)'
-    + ' is refused and not written; its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
-    + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying, and its login'
-    + ' (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
+  toolState: 'no transcript (--no-session-persistence); HOME is empty and read-only in the namespace the tool runs in but for its'
+    + ' executable and its login, so the bookkeeping it tries to write there (its configuration $HOME/.claude.json, a process record'
+    + ' under $HOME/.claude/sessions/, a plugin store under $HOME/.claude/plugins/) is refused and not written, and the state it'
+    + ' would read or remove there ($HOME/.claude/state/, $HOME/.claude/settings.json, $HOME/.claude.json) is not there; its'
+    + ' temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when the process ends; it reads its'
+    + ' login (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
@@ -523,8 +523,8 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: '9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: '9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 

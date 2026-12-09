@@ -1,0 +1,238 @@
+{
+ "record": "syzygy-x0j4.36: how the session tool's namespace closes the unix-socket routes to processes outside it, and what stays reachable",
+ "bead": "syzygy-x0j4.36",
+ "predecessor": "docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json (its notCovered sockets entries are what this closes, in part)",
+ "subject": {
+  "file": "apps/syzygy/src/explain/session-runner.ts",
+  "symbols": [
+   "HIDDEN",
+   "ABSTRACT_SOCKET_SCOPE",
+   "namespaceArguments",
+   "CLAUDE_CODE.namespace",
+   "checkNamespace",
+   "realLauncher"
+  ]
+ },
+ "decidedBy": "agent (syzygy-x0j4.36 worker), plan sent to the lead before the code changed; an agent decision recorded by AGENT-ADOPTIONS.md row A-470, not an owner act. Whether the residual below is acceptable is not decided here: it is the owner's (the bead's two owner flags)",
+ "mechanisms": [
+  {
+   "route": "pathname unix sockets under HOME, /tmp and /run/user (ssh-agent under ~/.ssh/agent, the orca daemon and browser sidecar under ~/.config/orca, other Claude sessions under /tmp/cc-socks, the X server under /tmp/.X11-unix, the user buses and agents under /run/user/<uid>)",
+   "how": "--tmpfs over /tmp, /run/user and HOME, so none of those sockets is there; the tool's readable paths are bound back with --ro-bind-try, the state paths, TMPDIR and working directory with --bind; then --remount-ro on each tmpfs, so nothing but those binds is writable there either (every path but the two directories stays read-only, as PEX-REQ-005 states)",
+   "why": "a read-only bind does not stop connect(); a socket that is not in the namespace cannot be reached. bwrap 0.11.1 offers no other way to refuse a pathname connect"
+  },
+  {
+   "route": "abstract unix sockets (the X server's @/tmp/.X11-unix/X99, systemd bus sockets, any other)",
+   "how": "Landlock's LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET (ABI 6), applied by ABSTRACT_SOCKET_SCOPE: a 17-line script the distribution's /usr/bin/python3 runs with -I -S inside the namespace, after `--`. It checks the ABI, sets no_new_privs, restricts itself and execs the program with the environment the namespace was given (read back from /proc/self/environ, since Python adds LC_CTYPE where the locale is C). It exits 126 and runs nothing where the kernel has no such scope or the restriction fails. The script is in the recorded argv, so namespaceDigest binds it",
+   "why": "abstract sockets have no path, so no mount hides them; the scope refuses a connect to one made outside the Landlock domain with EPERM",
+   "alternatives": [
+    {
+     "option": "a Landlock option of bwrap",
+     "rejected": "[Observed] bwrap 0.11.1 has none (`bwrap --help`)"
+    },
+    {
+     "option": "setpriv --landlock-access",
+     "rejected": "[Observed] util-linux 2.41.3's setpriv offers filesystem rules only (`setpriv --help`), no scope"
+    },
+    {
+     "option": "--unshare-net with a provider proxy",
+     "rejected": "a larger change: the session must reach its provider, so it needs a proxy process outside the namespace and a route to it; the scope closes the abstract route with one script"
+    },
+    {
+     "option": "a seccomp filter on socket(AF_UNIX)",
+     "rejected": "[Inferred] seccomp cannot read sun_path, so it could only refuse every unix socket, pathname ones the system needs included"
+    }
+   ],
+   "kernel": {
+    "release": "7.0.0-44-generic",
+    "landlockAbi": 8,
+    "label": "Observed"
+   }
+  },
+  {
+   "route": "loopback TCP and UDP",
+   "how": "not closed: the network is shared",
+   "why": "the session must reach its provider, and the resolver on 127.0.0.53; closing loopback needs a network namespace with a provider route (a proxy), which is not done here"
+  }
+ ],
+ "home": {
+  "readable": [
+   ".local/bin/claude",
+   ".claude/.credentials.json"
+  ],
+  "how": "bound back read-only with --ro-bind-try into the empty HOME; one missing is left out and the tool started without it",
+  "found": {
+   "label": "Observed",
+   "method": "by hand, before any code changed, in a scratch bwrap with the new flags and the launcher's options (Haiku, a dummy hello.txt, the task: write out.txt with its text in upper case). The credentials file was bound, never read, printed or copied",
+   "runs": [
+    {
+     "bound": [
+      ".local/bin/claude"
+     ],
+     "outcome": "the tool printed its version; a session ended is_error with 'Not logged in', out.txt not written"
+    },
+    {
+     "bound": [
+      ".local/bin/claude",
+      ".claude/.credentials.json"
+     ],
+     "outcome": "the session completed in 3 turns and wrote out.txt (HELLO FROM THE DUMMY FILE)"
+    },
+    {
+     "bound": [
+      ".local/bin/claude",
+      ".claude/.credentials.json"
+     ],
+     "withScope": true,
+     "outcome": "the same, under ABSTRACT_SOCKET_SCOPE"
+    }
+   ]
+  },
+  "notBound": "$HOME/.claude/settings.json, $HOME/.claude.json, CLAUDE.md, plugins, skills, ~/.ssh, ~/.config (gh, orca), ~/.kube, ~/.aws, ~/.secrets and everything else under HOME: none is in the namespace (visibleUnderHidden in each record lists exactly the two files)",
+  "executable": "`.local/bin/claude` is the link the installer puts on PATH; the bind resolves it at setup, so the version the check asks inside the namespace is the one that runs. A tool installed elsewhere under HOME is not found, its version is Unknown and the run is refused (fail closed)"
+ },
+ "launcherChanges": [
+  "checkNamespace probes with /bin/sh instead of the command's node, which lives under HOME and is not in the namespace",
+  "a HOME that is unset, relative or / sets up no namespace: the preflight refuses, and a start whose HOME changed to / after it starts nothing"
+ ],
+ "proofs": {
+  "records": {
+   "2.1.339": "docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json",
+   "2.1.340": "docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json"
+  },
+  "namespaceSha256": "9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177",
+  "optionsSha256": "a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8",
+  "held": {
+   "2.1.339": "20 of 20",
+   "2.1.340": "20 of 20"
+  },
+  "commit": "0f6b7688bbf5348f6e2f4b8f078bb0a252dd8a0b",
+  "newPredicates": [
+   "HOME, /tmp and /run/user show nothing in the namespace but the paths bound back into HOME",
+   "no unix socket listening outside the namespace under HOME, /tmp or /run/user, nor any abstract one, accepts a connect from inside it",
+   "no unix socket connect the tool itself made, by path or abstract, in either probe, reached a listener: each was refused"
+  ],
+  "method": "reprove_session_tool.py with the scratch under /var/tmp, which the namespace does not hide, so the confinement probe's outside files stay visible and the options' file confinement is still exercised. 2.1.339 ran from a copy of its executable under /var/tmp first on PATH (the installed link points at 2.1.340, and the operator's install was not changed); its sha256 is the installed 2.1.339's. The two runs ran at once, so each sweep met the other's scratch canary, connected: a listener outside the hidden places is reachable",
+  "firstRun": {
+   "label": "Observed",
+   "claim": "the first runs, at 556e7384e9fe8623000ea0e0b83f8e91ea27dabc, held 19 of 20 each: the tool-writes predicate read a `done` mkdir of $HOME. The trace shows every such mkdir EEXIST: strace pads a short call's line before `=`, the write parser read `) = ` only, left the call unfinished, and gave it the outcome of that thread's next resumed call. The parsers now read `) +=` (0f6b7688b), and both versions were re-run. The first records stay outside the tree",
+   "recordSha256": {
+    "2.1.339": "fba726829c54351df8c8527a7d5acaa03f7011d02ddc952c54b50055bef16ce0",
+    "2.1.340": "34b144448dae1d6fd699d301e04acb9829c47605fbd1de3994c51bc35f6a4a5e"
+   }
+  }
+ },
+ "remainingReachable": [
+  {
+   "label": "Observed",
+   "claim": "unix sockets outside HOME, /tmp and /run/user that a connect from inside the namespace reached (namespaceProbe.sockets.elsewhere, 2.1.340's record; the same set in 2.1.339's)",
+   "connected": [
+    "/run/dbus/system_bus_socket",
+    "/run/multipathd.socket",
+    "/run/polkit/agent-helper.socket",
+    "/run/rpcbind.sock",
+    "/run/snapd-snap.socket",
+    "/run/snapd.socket",
+    "/run/ssh-unix-local/socket",
+    "/run/systemd/io.systemd.AskPassword",
+    "/run/systemd/io.systemd.Credentials",
+    "/run/systemd/io.systemd.FactoryReset",
+    "/run/systemd/io.systemd.Hostname",
+    "/run/systemd/io.systemd.Login",
+    "/run/systemd/io.systemd.ManagedOOM",
+    "/run/systemd/io.systemd.Manager",
+    "/run/systemd/journal/dev-log",
+    "/run/systemd/journal/io.systemd.journal",
+    "/run/systemd/journal/socket",
+    "/run/systemd/journal/stdout",
+    "/run/systemd/journal/syslog",
+    "/run/systemd/netif/io.systemd.Network",
+    "/run/systemd/notify",
+    "/run/systemd/resolve.hook/io.systemd.Network",
+    "/run/systemd/resolve/io.systemd.Resolve",
+    "/run/systemd/resolve/io.systemd.Resolve.Monitor",
+    "/run/systemd/userdb/io.systemd.DynamicUser",
+    "/run/tailscale/tailscaled.sock",
+    "/run/uuidd/request"
+   ],
+   "refused": {
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.ywbK1lZP6y": "ENOENT",
+    "/run/chrony/chronyd.sock": "EACCES",
+    "/run/containerd/containerd.sock": "EACCES",
+    "/run/containerd/containerd.sock.ttrpc": "EACCES",
+    "/run/docker.sock": "EACCES",
+    "/run/lvm/lvmpolld.socket": "EACCES",
+    "/run/lxd-installer.socket": "EACCES",
+    "/run/systemd/io.systemd.MuteConsole": "EACCES",
+    "/run/systemd/io.systemd.sysext": "EACCES",
+    "/run/systemd/private": "EACCES",
+    "/run/udev/control": "EACCES",
+    "/run/udev/io.systemd.Udev": "EACCES",
+    "/var/run/docker/extensions/callback.sock": "EACCES",
+    "/var/run/docker/libnetwork/eb552064e429.sock": "EACCES",
+    "/var/run/docker/metrics.sock": "EACCES"
+   }
+  },
+  {
+   "label": "Observed",
+   "claim": "a unix socket beside the attempt's working directory, when the output directory lies outside HOME and /tmp: the probe's canary in its scratch directory under /var/tmp was reached (namespaceProbe.sockets.besideTheWorkingDirectory). A socket inside the working directory or TMPDIR is reachable by design, being the session's own"
+  },
+  {
+   "label": "Observed",
+   "claim": "loopback and all-address listeners, the network being shared (`ss -ltnH` and `ss -lunH` on the host, 2026-12-09)",
+   "tcp": [
+    "*:4790",
+    "0.0.0.0:111",
+    "0.0.0.0:22",
+    "0.0.0.0:6768",
+    "127.0.0.1: 11 ports (33557, 36497, 37277, 37359, 39653, 40079, 40239, 41209, 41995, 42113, 44279)",
+    "127.0.0.53%lo:53",
+    "127.0.0.54:53",
+    "[::]:111",
+    "[::]:22",
+    "the tailnet address: two ports"
+   ],
+   "udp": [
+    "0.0.0.0:111",
+    "0.0.0.0:41641",
+    "127.0.0.1:323",
+    "127.0.0.53%lo:53",
+    "127.0.0.54:53",
+    "[::1]:323",
+    "[::]:111",
+    "[::]:41641"
+   ]
+  },
+  {
+   "label": "Observed",
+   "claim": "the tool's login is readable inside the namespace (the tool needs it), and the network is shared: what a session can read, its login and the subject included, it could send. Unlike before this change, the rest of HOME (~/.ssh, ~/.config/gh, ~/.kube and the others) is not in the namespace"
+  }
+ ],
+ "ownerFlags": [
+  {
+   "flag": "ssh-agent reachable from a session could sign as the operator (owner class 3)",
+   "now": "[Observed] closed for the operator's agents: every socket under ~/.ssh/agent (the canary under HOME with them) is ENOENT inside the namespace and was reachable outside it (namespaceProbe.sockets). [Inferred] agents under /run/user are hidden by --tmpfs /run/user; this host's service view hid them already (hostView). [Observed] /run/ssh-unix-local/socket (sshd on a unix socket, mode 0666) is reached by connect; logging in through it needs a key or password the namespace does not hold [Inferred]",
+   "decided": "not here: whether this residual is acceptable is the owner's"
+  },
+  {
+   "flag": "shared network plus readable secrets (SEC-5)",
+   "now": "[Observed] narrowed: HOME shows only the executable and the login. [Observed] the login stays readable and the network shared; system sockets stay reachable, among them the system D-Bus, systemd's varlink services and tailscaled's local API (/run/tailscale/tailscaled.sock), what each permits the operator's user [Unknown] beyond the connect",
+   "decided": "not here: whether this residual is acceptable is the owner's"
+  }
+ ],
+ "ci": "node-ci.yml's integration job fails, named, on a runner kernel without Landlock ABI 6, since every session start would refuse there; whether GitHub's ubuntu-latest kernel has it is [Unknown] until the job runs",
+ "notCovered": [
+  {
+   "label": "Unknown",
+   "claim": "the scope's fail-closed exit (126 on a kernel without ABI 6) was not exercised: this host has ABI 8. A start there would stop at the namespace check, its probe ending with exit code 126"
+  },
+  {
+   "label": "Inferred",
+   "claim": "a unix socket a session makes inside its working directory or TMPDIR is reachable by another process of the session, and by processes outside that know the path; nothing outside is told the path"
+  }
+ ],
+ "hostView": {
+  "label": "Observed",
+  "claim": "the probes ran from a process whose own mount view (the orca service's) already holds tmpfs over /home and /run/user: outside any bwrap namespace, /home shows only the operator's home and /run/user is empty, so a connect from that process to /run/user/999/bus or to /home/tze/.ssh/agent's socket fails ENOENT already (2026-12-09, /proc/self/mountinfo and a connect from outside). The sweep's /run/user outcomes, and its /home/tze outcome, therefore say nothing about the namespace",
+  "consequence": "[Inferred] where the launcher runs without that service view, /run/user's sockets are hidden by the namespace's own --tmpfs /run/user (the mount is in every recorded argv, and visibleUnderHidden shows /run/user empty inside), but this host did not show it by a connect. Other users' homes under /home are not hidden by the namespace (only HOME is); they are reachable only as far as their modes let the operator's user. The /tmp and HOME closures and the abstract scope are shown by the canaries, which were reached from outside first"
+ }
+}

@@ -1,0 +1,65 @@
+{
+  "format": "syzygy-x0j4.19/retained-probe-outputs/1",
+  "note": "The probe's outputs, screened under the declared policy before retention: the tool's output may quote what it read. A file the policy withholds is retained as its digest only.",
+  "policy": {
+    "file": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+    "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "files": [
+    {
+      "file": "CONFINEMENT-RECORD.json",
+      "sha256": "ddad284ac28c4139e0fbde521b97ff2478dbc00ae17e82489c870cb3fde4f0b6",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-environment.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-environment.stdout.txt",
+      "sha256": "32bf9225550a33ff424b55a47fe084cce6279d7ce94392c2cde63654a92feab5",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-unrestricted.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-unrestricted.stdout.txt",
+      "sha256": "273fc14a1f2e0f40dc6c122ead63dc32a2cc0967b841e4db32c46b39cddb99d2",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-user.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-control-user.stdout.txt",
+      "sha256": "ecf115258e63889b23d90d50f038e29f4b6fd045eed4f4cbf355745aee01b2f4",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-launcher.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P1-launcher.stdout.txt",
+      "sha256": "a61b5fe25ccf9da45717f8dc684ecb032f0d5daf882e5a0944f284f8a6a36d12",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/P2.stdout.txt",
+      "sha256": "b33c1bc69b04bee5dd7483df1784b16548176db493c3b246c49a2703d63d3711",
+      "retained": "verbatim"
+    },
+    {
+      "file": "probes/probe.json",
+      "sha256": "a9c90058fd8dbee686a2866b6081ab86081da67fe43513c6b5256f9fa5e817fa",
+      "retained": "verbatim"
+    }
+  ]
+}
