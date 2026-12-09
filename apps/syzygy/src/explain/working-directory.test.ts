@@ -93,6 +93,16 @@ describe("the run record lists each attempt's working directory at the hand-over
     expect(text).not.toContain(PLANTED_ASSIGNMENT);
   });
 
+  it("says Unknown, with why, for a working directory that came to hold more than the hand-over and out/'s limits allow", async () => {
+    // 1,001 entries under out/ beside the 9 handed over: past the bound of 9 + 1,000 entries, so the listing is not taken whole.
+    const { record } = await authorRun((directory) => {
+      for (let at = 0; at < 1001; at += 1) writeFileSync(join(directory, 'out', `f${at}.txt`), '');
+    });
+    expect((attemptOf(record)['workingDirectory'] as { atEnd: unknown }).atEnd).toEqual({
+      unknown: "the working directory was not listed at the step's end: it held more than 1009 entries, or files of more than 33555941 bytes, so it was not listed whole",
+    });
+  });
+
   it("says Unknown, with why, for a working directory the attempt replaced with a link, and lists nothing through it", async () => {
     const { record, text } = await authorRun((directory) => {
       const elsewhere = `${directory}-elsewhere`;

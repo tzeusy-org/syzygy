@@ -317,6 +317,10 @@ describe("the coach's packet and its captures are kept in the run record (syzygy
     const run = await runCoached({ coach: asText(wellFormed()), capture: leaky, keep: KEEP });
     expect((run.record['captures'] as { outcomes: { unknown?: string }[] }[])[0]!.outcomes[0]!.unknown).toBe(MARKER);
     expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
+    // The same for the reason no capture at all was made.
+    const none = await runCoached({ coach: asText(wellFormed()), capture: standInCapturer([], () => ({ unknown: `no browser: ${PLANTED_ASSIGNMENT}` })), keep: KEEP });
+    expect((none.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([{ unknown: MARKER }]);
+    expect(readFileSync(join(none.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
   });
 });
 
