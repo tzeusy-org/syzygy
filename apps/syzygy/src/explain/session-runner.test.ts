@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -242,6 +242,13 @@ function provenFor(options: AgentTool['options'], namespace: AgentTool['namespac
     namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable, namespace.readable))),
     proof: 'fixture: the stub is proven by construction',
   } };
+}
+
+/** The stub proven in the namespace the module builds, not the one written out here: a test that judges what the namespace does
+ * (its writes and sockets) then fails for what a session inside could do, never for a changed command line, which the literal
+ * pins elsewhere (syzygy-x0j4.36's rule-6 mutants). */
+function provenAsBuilt(tool: AgentTool): AgentTool {
+  return { ...tool, proven: { '9.9.9': { ...tool.proven['9.9.9']!, namespace: namespaceDigest(tool) } } };
 }
 
 /** Where the stub keeps its pid files: the one path its namespace leaves writable besides its working and temporary directories. */
@@ -717,7 +724,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
 
 describe('the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28)', () => {
   it('refuses a stand-in child every write outside its working directory, TMPDIR and state, and a user namespace of its own', async () => {
-    const { scratch, out, record } = await run('escapes');
+    const { scratch, out, record } = await run('escapes', 30, undefined, undefined, (tool) => realLauncher(provenAsBuilt(tool)));
     const targets = {
       '../../site/': join(out, 'site/stray.html'),
       '../../escaped.html': join(out, 'escaped.html'),
@@ -762,7 +769,7 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       expect(targets.map((target) => accepted.get(target))).toEqual([1, 1, 1]);
       writeFileSync(join(stubState(scratch), 'sockets.json'), JSON.stringify(targets));
       const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
-      expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))))).status).toBe(0);
+      expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(provenAsBuilt(tool)))))).status).toBe(0);
       // The checker's oracle: no listener accepted a connection from the session.
       expect(targets.map((target) => accepted.get(target))).toEqual([1, 1, 1]);
       // What the stub saw: a socket by path is not there, under /tmp or HOME; an abstract one is refused by the scope.
