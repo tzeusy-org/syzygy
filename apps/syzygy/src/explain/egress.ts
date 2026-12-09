@@ -75,7 +75,9 @@ export interface PreparedRun {
    * attempt. `transmits` is false when a recorded stand-in result takes the session's place: the send is then recorded
    * `not-sent`, since nothing reaches the provider. */
   send(attempt: string, provider: string, start: (directory: string) => Promise<void>, transmits?: boolean): Promise<SendOutcome>;
-  intake(attempt: string): Promise<IntakeOutcome>;
+  /** Takes the attempt's `out/` in, screened; `unreadable`, with why, when its `out/` is not where the run made it (an attempt
+   * that replaced its working directory, or `out/`, after the measurement): nothing of it is read or kept (x0j4.32). */
+  intake(attempt: string): Promise<IntakeOutcome | { readonly unreadable: string }>;
   /** Removes what an attempt that ended without a result wrote under its `out/`, unread: its result is no candidate. */
   discard(attempt: string): Promise<void>;
   /** The recipe's files, as read for the identity the record names; absent when the recipe could not be read. */
@@ -300,7 +302,14 @@ export function openPreparedRun(state: RunState): PreparedRun {
         // could have replaced with a link (x0j4.32; x0j4.22, the #1226 review's S2). Every directory under it, out/ included, is
         // held where the walk meant it, so one swapped for a link is never listed.
         const seen = new Map<string, SeenFile>();
-        for (const entry of await entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), false, seen)) {
+        let entries: WorkingEntry[];
+        try {
+          entries = await entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), false, seen);
+        } catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code !== ELSEWHERE) throw cause;
+          return { unreadable: 'its out/ is not where the run made it' };
+        }
+        for (const entry of entries) {
           const name = screenText(entry.path);
           // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
           // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld

@@ -68,6 +68,15 @@ MUTANTS = [
      "entriesUnder(returned, path.join(await realDirectory(directory), 'out'), false, seen)", RACE),
     ("W3-measure-anchor-as-it-stands", "x0j4.32 item 3", "the measurement anchors at the real path of the working directory as it stands", RUNNER,
      "path.join(await realDirectory(run.output), 'work', input.attempt, 'out')", "path.join(await realDirectory(directory), 'out')", RACE),
+    # The #1228 review's corrections: the site's own anchor (N3, the reviewer's R1), intake's answer for an out/ that is not
+    # where the run made it (N2), and readBounded reading on a file that grew past what fstat said (N5).
+    ("R1-site-anchor-as-it-stands", "x0j4.31, #1228 N3", "the capture anchors the site at the real path of what stands there", CAPTURE_TS,
+     "      real = path.join(await realpath(path.dirname(request.site)), path.basename(request.site));",
+     "      real = await realpath(request.site);", CAPTURE),
+    ("N2-intake-throws", "x0j4.32 item 3, #1228 N2", "an out/ replaced between the measurement and intake stops the command, as before the correction", EGRESS,
+     "          return { unreadable: 'its out/ is not where the run made it' };", "          throw cause;", RACE),
+    ("N5-no-read-on", "#1228 N5", "readBounded stops at the size fstat gave, plus one byte, short of its bound", HELD,
+     "      if (buffer.length > most) break;", "      break;", RACE),
     ("W4-send-hash-read-whole", "x0j4.32 item 4", "the send's hashing reads with readFile, as before", EGRESS,
      "      const bytes = await readBounded(entry.at, entry.stats.size, entry.seen);",
      "      const bytes = new Uint8Array(await (await import('node:fs/promises')).readFile(entry.at));", RACE),
@@ -165,7 +174,8 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.31 and syzygy-x0j4.32 rule-6 mutants: the capture hands the browser only files written in the site, as written; walks hold each directory where they meant it, anchored where the run made the working directory; the send hashes the file the walk saw",
+        "title": "syzygy-x0j4.31 and syzygy-x0j4.32 rule-6 mutants: the capture hands the browser only files written in the site, as written; walks hold each directory where they meant it, anchored where the run made the working directory; the send hashes the file the walk saw; and the #1228 review's corrections (N2, N3, N5)",
+        "earlier": "docs/evidence/syzygy-x0j4-31/mutants-2026-12-09.json ran this tool's first 10 mutants at cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962; it stays, bound to that commit",
         "bead": ["syzygy-x0j4.31", "syzygy-x0j4.32"],
         "commit": commit,
         "subject": subjects,

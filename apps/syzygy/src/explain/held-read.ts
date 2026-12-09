@@ -187,12 +187,19 @@ export async function readBounded(file: string, most: number, seen?: SeenFile): 
     if (!opened.isFile()) return 'not-a-file';
     if (seen !== undefined && (opened.dev !== seen.dev || opened.ino !== seen.ino)) return 'not-a-file';
     if (seen !== undefined && (await openedAt(handle.fd)) !== seen.real) return 'not-a-file';
-    const buffer = Buffer.alloc(most + 1);
+    // Sized by what `fstat` says the file holds, plus one byte to find that it has grown, never past `most` and one: a file that
+    // grew since is read on in a larger buffer, up to the same bound (the #1228 review's N5).
+    let buffer = Buffer.alloc(Math.min(opened.size, most) + 1);
     let filled = 0;
-    while (filled < buffer.length) {
+    for (;;) {
       const { bytesRead } = await handle.read(buffer, filled, buffer.length - filled, filled);
       if (bytesRead === 0) break;
       filled += bytesRead;
+      if (filled < buffer.length) continue;
+      if (buffer.length > most) break;
+      const larger = Buffer.alloc(Math.min(buffer.length * 2, most + 1));
+      buffer.copy(larger, 0, 0, filled);
+      buffer = larger;
     }
     return filled > most ? 'over' : new Uint8Array(buffer.subarray(0, filled));
   } finally {

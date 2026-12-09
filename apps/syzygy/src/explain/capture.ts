@@ -267,6 +267,8 @@ async function captureView(pipe: Pipe, request: CaptureRequest, real: string, ta
   const refused: string[] = [];
   const sent = new Set<string>();
   const answered = new Set<string>();
+  // Each paused request's answer, as it is being made: all are settled before a refusal is looked for (the #1228 review's N1).
+  const handled: Promise<unknown>[] = [];
   let stop: (() => void) | undefined;
   try {
     const attached = await pipe.send('Target.attachToTarget', { targetId, flatten: true });
@@ -279,7 +281,7 @@ async function captureView(pipe: Pipe, request: CaptureRequest, real: string, ta
       const requestId = String(params['requestId']);
       answered.add(String(params['networkId']));
       const address = String((params['request'] as { readonly url?: unknown } | undefined)?.url);
-      void siteBytes(request, real, address).then((found) => {
+      handled.push(siteBytes(request, real, address).then((found) => {
         if ('refused' in found) {
           refused.push(found.refused);
           return pipe.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, sessionId);
@@ -290,7 +292,7 @@ async function captureView(pipe: Pipe, request: CaptureRequest, real: string, ta
           responseHeaders: [{ name: 'Content-Type', value: mediaType(found.name) }],
           body: Buffer.from(found.bytes).toString('base64'),
         }, sessionId);
-      }).catch(() => undefined);
+      }).catch(() => undefined));
     });
     await pipe.send('Network.enable', {}, sessionId);
     await pipe.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId);
@@ -306,6 +308,10 @@ async function captureView(pipe: Pipe, request: CaptureRequest, real: string, ta
     const failed = typeof navigated['errorText'] === 'string' && navigated['errorText'] !== '' ? navigated['errorText'] : undefined;
     if (failed === undefined) await loaded;
     const snapshot = failed === undefined ? await pipe.send('DOMSnapshot.captureSnapshot', { computedStyles: [...LAYOUT_STYLES] }, sessionId) : undefined;
+    // No request paused after this is answered; every one paused so far has its refusal, if any, recorded before one is looked for.
+    stop();
+    stop = undefined;
+    await Promise.allSettled(handled);
     if (refused.length > 0) throw new Error(`the page asked for what the command does not hand the browser: ${[...new Set(refused)].join('; ')}`);
     if (failed !== undefined) throw new Error(`the page did not open: ${failed}`);
     if ([...sent].some((id) => !answered.has(id))) throw new Error('the browser loaded what the command did not hand it');

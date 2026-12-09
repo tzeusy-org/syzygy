@@ -155,6 +155,18 @@ describe('readBounded: the file opened must be the one the walk saw, where it sa
     expect(new TextDecoder().decode(await readBounded(join(linked, 'd', 'page.html'), 100, seen) as Uint8Array)).toBe('<p>inside</p>\n');
   });
 
+  it('sizes its buffer by what fstat says, and reads on, up to its bound, a file that grew since (the #1228 review N5)', async () => {
+    const { file, seen } = await fixture();
+    const text = '<p>inside</p>\n';
+    // The handle's stat says the file holds fewer bytes than it does, as when it grew after the stat: every byte is still read.
+    for (const size of [0, 2, text.length - 1]) {
+      swap.stat = (stats) => Object.assign(Object.create(Object.getPrototypeOf(stats) as object) as Stats, stats, { size });
+      expect(new TextDecoder().decode(await readBounded(file, 100, seen) as Uint8Array)).toBe(text);
+      expect(await readBounded(file, text.length - 1, seen)).toBe('over');
+      expect(new TextDecoder().decode(await readBounded(file, text.length, seen) as Uint8Array)).toBe(text);
+    }
+  });
+
   it('refuses a file opened on another device, the same inode number notwithstanding (the #1226 review N4)', async () => {
     const { file, seen } = await fixture();
     swap.stat = (stats) => Object.assign(Object.create(Object.getPrototypeOf(stats) as object) as Stats, stats, { dev: stats.dev + 1 });
@@ -377,7 +389,7 @@ describe("an attempt's walks are anchored where the run made its working directo
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
   });
 
-  it('one replaced after it was measured is not taken in: the command stops, and nothing outside is read', async () => {
+  it('one replaced after it was measured is not taken in: the attempt ends unreadable-result, and nothing outside is read', async () => {
     let done = false;
     swap.afterLstat = (file) => {
       if (done || !file.endsWith('/work/author-1/out/index.html')) return;
@@ -386,8 +398,15 @@ describe("an attempt's walks are anchored where the run made its working directo
     };
     const run = await runIntake();
     expect(done).toBe(true);
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(/^syzygy explain: the command failed and the run record stays incomplete: \S+\/work\/author-1\/out is not a directory where the run made it\n$/u);
+    // Intake finds out/ is not where the run made it and reads none of it; the attempt is recorded as one whose result could not
+    // be read, and the run goes on to its stop (the #1228 review's N2).
+    expect(run.status).toBe(0);
+    const record = readJson(join(run.out, 'run-record.json'));
+    expect((record['attempts'] as Record<string, unknown>[]).map((entry) => entry['end'])).toEqual(['unreadable-result']);
+    expect((record['stop'] as Record<string, unknown>)['detail']).toBe('no candidate was published: the author attempt ended unreadable-result (its out/ is not where the run made it), so its result is no candidate');
+    expect(record['redactions']).toEqual([]);
+    expect(existsSync(join(run.out, 'candidates'))).toBe(false);
+    expect(existsSync(join(run.out, 'work'))).toBe(false);
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
   });
 });

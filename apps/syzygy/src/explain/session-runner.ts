@@ -35,6 +35,7 @@ import {
   unknownBecause,
   unreportedAttempt,
   type AttemptLaunch,
+  type AttemptRecord,
   type CandidateOrigin,
   type CommandStop,
   type ProcessExit,
@@ -46,7 +47,7 @@ import {
   type Unknown,
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
-import type { FileToBuild, PreparedRun } from './egress.js';
+import type { FileToBuild, IntakeOutcome, PreparedRun } from './egress.js';
 import { realDirectory } from './held-read.js';
 import { OUT_LIMIT_REASON, measureOut } from './publish-step.js';
 
@@ -151,7 +152,7 @@ export async function runAttempt(
       : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` };
   }
   const ended = launched!;
-  const entry = recordAttempt({
+  const entryFor = (): AttemptRecord => recordAttempt({
     attempt: input.attempt,
     role: input.role,
     provider,
@@ -165,13 +166,26 @@ export async function runAttempt(
     report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
     ...(ended.outputBytes === undefined ? {} : { outputBytes: ended.outputBytes }),
   });
+  let entry = entryFor();
+  // The result is taken in before the attempt is recorded, so an out/ the attempt replaced after its measurement (intake finds
+  // it is not where the run made it, and reads none of it) ends the attempt unreadable-result, as one past the limits does,
+  // rather than stopping the command (x0j4.32, the #1228 review's N2).
+  let intake: IntakeOutcome | undefined;
+  if (entry.resultTaken) {
+    const taken = await run.intake(input.attempt);
+    if ('unreadable' in taken) {
+      unread = taken.unreadable;
+      entry = entryFor();
+    } else {
+      intake = taken;
+    }
+  }
   await run.recordAttempt(entry);
-  if (!entry.resultTaken) {
+  if (!entry.resultTaken || intake === undefined) {
     await run.discard(input.attempt);
     if (entry.end === 'provider-refused') return { blocked: `the provider ${provider} refused ${input.noun}` };
     return { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
   }
-  const intake = await run.intake(input.attempt);
   return { kept: intake.kept };
 }
 

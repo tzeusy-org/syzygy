@@ -232,6 +232,16 @@ describe.skipIf(executable === undefined)('the capturer hands the browser only t
     expect((await capture(fixture, ['pages/a.html'])).map(colourOf)).toEqual([asked('pages/a.html, whose bytes are not those written')]);
   }, 120_000);
 
+  it('refuses every file of a site swapped whole for a link after it was written, even to a copy holding the very bytes written (the #1228 review N3)', async () => {
+    const fixture = linkingSite();
+    const copy = join(fixture.root, 'copy');
+    mkdirSync(join(copy, 'pages'), { recursive: true });
+    for (const name of ['a.html', 'a.css']) writeFileSync(join(copy, 'pages', name), readFileSync(join(fixture.site, 'pages', name)));
+    renameSync(fixture.site, join(fixture.root, 'site-seen'));
+    symlinkSync(copy, fixture.site);
+    expect((await capture(fixture, ['pages/a.html'])).map(colourOf)).toEqual([asked('pages/a.html, which is no longer a regular file where it was written')]);
+  }, 120_000);
+
   it('refuses every file under a directory swapped for a link after it was written, even one holding the very bytes written', async () => {
     const fixture = linkingSite();
     renameSync(join(fixture.site, 'pages'), join(fixture.root, 'pages-seen'));
