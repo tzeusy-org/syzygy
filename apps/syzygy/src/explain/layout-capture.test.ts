@@ -1,6 +1,7 @@
 // The layout capture (A-453, `layout-capture.ts`): the text the coach reads in place of an image of a view. Read from a DOM
 // snapshot in the shape `DOMSnapshot.captureSnapshot` returns, built here by the checker as input; every expected capture is a
 // literal. Observable: the capture's JSON, and the refusal of a snapshot it cannot read.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LAYOUT_ENTRY_LIMIT, LAYOUT_STYLES, layoutCapture } from './layout-capture.js';
 
@@ -103,6 +104,33 @@ describe('the layout capture of a view', () => {
     expect(LAYOUT_ENTRY_LIMIT).toBe(2000);
     expect(capture.elements).toHaveLength(2000);
     expect(capture.leftOut).toBe('3 further visible entries, past the limit of 2000');
+  });
+
+  it('is described member by member in the coach instructions: every member a capture or an entry can carry (syzygy-x0j4.38)', () => {
+    // The coach reads a capture only through coach.md's account of it, so a member the capture writes and the account does not
+    // name is a member the coach is not told how to read (markedFigure was one until recipe version 10).
+    const figure: Node[] = [
+      ...PAGE,
+      { parent: 3, type: 1, name: 'FIGURE', id: 'flow', attributes: [['data-pex-figure', '']], layout: { box: [8, 400, 400, 300], styles: style({}) } },
+    ];
+    const many: Node[] = [...PAGE.slice(0, 4)];
+    for (let n = 0; n < LAYOUT_ENTRY_LIMIT + 1; n += 1) many.push({ parent: 3, type: 1, name: 'SPAN', layout: { box: [0, 0, 10, 10], styles: style({}) } });
+    const captures = [
+      JSON.parse(layoutCapture({ page: 'pages/index.html', fragment: 'title', viewport: 'desktop' }, snapshotOf(figure))) as Record<string, unknown>,
+      JSON.parse(layoutCapture({ page: 'pages/index.html', fragment: null, viewport: 'narrow' }, snapshotOf(many))) as Record<string, unknown>,
+    ];
+    const members = new Set<string>();
+    for (const capture of captures) {
+      for (const key of Object.keys(capture)) members.add(key);
+      for (const entry of capture['elements'] as Record<string, unknown>[]) for (const key of Object.keys(entry)) members.add(key);
+    }
+    expect([...members].sort()).toEqual([
+      'background', 'box', 'color', 'depth', 'element', 'elements', 'fill', 'fontSize', 'format', 'id', 'leftOut', 'markedFigure',
+      'scroll', 'stroke', 'text', 'view', 'viewport',
+    ]);
+    const coach = readFileSync(new URL('../../../../packages/polaris-explanation/recipe/coach.md', import.meta.url), 'utf8');
+    const section = coach.slice(coach.indexOf('## Layout captures'), coach.indexOf('## Required relationships'));
+    expect([...members].filter((member) => !section.includes(`\`${member}\``))).toEqual([]);
   });
 
   it.each([

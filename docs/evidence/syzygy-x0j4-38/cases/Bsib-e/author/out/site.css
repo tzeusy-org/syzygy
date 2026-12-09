@@ -1,0 +1,52 @@
+body {
+  margin: 0;
+  background-color: #fbfaf7;
+  color: #1f2328;
+  font-family: system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+}
+header, main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  list-style-type: none;
+  padding: 0;
+}
+a {
+  color: #1d4f91;
+  text-decoration: underline;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 1.4rem;
+  margin-top: 2rem;
+  border-top: 1px solid #e4e0d8;
+  padding-top: 0.75rem;
+}
+code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+figure {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid #d8d4cc;
+  background-color: #ffffff;
+}
+figcaption {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+.next {
+  margin-top: 1rem;
+  font-weight: 600;
+}
