@@ -115,6 +115,16 @@ describe('admission refuses by class', () => {
     ['an unmarked SVG text inside a marker', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><marker><text>x</text></marker></defs></svg>'), ['unlisted-construct']],
     ['an unmarked SVG tspan inside definitions', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><g><tspan>x</tspan></g></defs></svg>'), ['unlisted-construct']],
     ['a mark on the definitions themselves', page('<svg xmlns="http://www.w3.org/2000/svg"><defs data-pex-edge=""></defs></svg>'), ['unlisted-construct']],
+    // Words a screen reader announces and a sighted reader does not see there, on or inside a claim (syzygy-x0j4.37).
+    ['an aria-label on a statement', page('<p data-pex-kind="inference" aria-label="x">a</p>'), ['unlisted-construct']],
+    ['an aria-label inside a cited statement', page('<p data-pex-ref="a.py#L1">a <em aria-label="x">b</em></p>'), ['unlisted-construct']],
+    ['an SVG aria-label inside a cited paragraph', page('<p data-pex-ref="a.py#L1">a <svg xmlns="http://www.w3.org/2000/svg" aria-label="x"><text>b</text></svg></p>'), ['unlisted-construct']],
+    ['an aria-labelledby on a qualification', page('<p data-pex-framing="" id="h">a <span data-pex-condition="" aria-labelledby="h">b</span></p>'), ['unlisted-construct']],
+    ['an aria-describedby inside a figure\'s text equivalent', page('<p id="h">x</p><figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>a</text></svg><div data-pex-text-equivalent=""><p aria-describedby="h">a</p></div></figure>'), ['unlisted-construct']],
+    ['an aria-label on a marked figure', page('<figure data-pex-figure="" aria-label="x"><svg xmlns="http://www.w3.org/2000/svg"><text>a</text></svg><div data-pex-text-equivalent=""><p>a</p></div></figure>'), ['unlisted-construct']],
+    ['an SVG aria-label in a cited paragraph inside a figure', page('<figure data-pex-figure=""><p data-pex-ref="a.py#L1">a <svg xmlns="http://www.w3.org/2000/svg" aria-label="x"><text>b</text></svg></p></figure>'), ['unlisted-construct']],
+    ['an SVG aria-label on a cited drawing in a figure', page('<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" data-pex-ref="a.py#L1" aria-label="x"><text>a</text></svg><div data-pex-text-equivalent=""><p>a</p></div></figure>'), ['unlisted-construct']],
+    ['an aria-description anywhere, on no list', page('<p data-pex-framing="" aria-description="x">a</p>'), ['unlisted-construct']],
     ['a page with no head', '<!DOCTYPE html>\n<html><body><p>x</p></body></html>\n', ['unparseable']],
     ['text loose in a table', page('<table><tr><td>a</td></tr>loose</table>'), ['unparseable']],
     ['a link inside a link', page('<a href="a.html"><span><a href="b.html">x</a></span></a>'), ['unparseable']],
@@ -696,6 +706,19 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(classes(page('<p data-pex-ref="a.py#L1">a <q data-pex-ref="a.py#L1" data-pex-quote="">b</q></p>'))).toEqual([]);
     // Definitions and a marker holding only shapes are admitted (the #1235 review S1).
     expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><defs><marker id="m"><path d="M0 0 L1 1"></path></marker></defs><line marker-end="url(#m)"></line></svg>'))).toEqual([]);
+  });
+
+  it('refuses an announced name on or inside a claim, naming the attribute and where it stands, and admits a figure\'s drawing name and one outside every claim (syzygy-x0j4.37)', () => {
+    expect(judgePage(encode(page('<p data-pex-kind="inference" aria-label="x" aria-describedby="h">a <a href="b.html" aria-labelledby="h">b</a></p><h2 id="h">h</h2>')), list).findings).toEqual([
+      { class: 'unlisted-construct', detail: 'the attribute aria-label on <p> carrying a claim\'s mark, whose words a screen reader announces and a sighted reader does not see there' },
+      { class: 'unlisted-construct', detail: 'the attribute aria-describedby on <p> carrying a claim\'s mark, whose words a screen reader announces and a sighted reader does not see there' },
+      { class: 'unlisted-construct', detail: 'the attribute aria-labelledby on <a> inside a claim\'s block, whose words a screen reader announces and a sighted reader does not see there' },
+    ]);
+    // A marked figure's drawing keeps its accessible name, by aria-label or by aria-labelledby naming its own title.
+    expect(classes(page('<figure data-pex-figure="" data-pex-kind="implementation" data-pex-ref="a.py#L1"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two steps"><text>a</text></svg><div data-pex-text-equivalent=""><p>a</p></div></figure>'))).toEqual([]);
+    expect(classes(page('<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t"><title id="t">Two steps</title><text>a</text></svg><figcaption>Two steps</figcaption><div data-pex-text-equivalent=""><p>a</p></div></figure>'))).toEqual([]);
+    // Outside every claim: a navigation's name, a framing section named by its heading, a drawing outside any figure.
+    expect(classes(page('<nav aria-label="Site pages"><a href="b.html">B</a></nav><section data-pex-framing="" aria-labelledby="s"><h2 id="s">S</h2><p data-pex-kind="inference">a</p></section><svg xmlns="http://www.w3.org/2000/svg" aria-label="x"><text>a</text></svg>'))).toEqual([]);
   });
 
   it('places an opening, journey or equivalent anchor at the first phrasing of a table, a row group or a list, never as its child (x0j4.18 item 2)', () => {
