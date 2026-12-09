@@ -10,13 +10,13 @@ selection runs twice and must agree) over this file's list, and writes the recor
 
 Usage, from the repository root of a clean checkout at the commit to record:
   MUTANT_TMP_ROOT=/tmp/m-62 python3 docs/evidence/syzygy-x0j4-6-2/tools/run_mutants_b2.py --out <record.json>
-    [--only <id,id,...>] [--with-b1] [--review]
+    [--only <id,id,...>] [--with-b1 [--b1-only <B1 id,...>]] [--review]
 
 `--only` runs the named mutants alone. `--with-b1` adds B1's mutants (`run_mutants.py`), whose subjects B2 and the merges of
 main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, and F1 and F2, whose line the review's F5 rewrote, retargeted at the lines that now hold the same
 decision (`B1_RETARGETED`). Used after a merge moved subjects, so every mutant over a moved subject is run again there.
 `--review` adds the mutants for the repairs of the review of #1239 (`REVIEW_MUTANTS`), K4 among them at the line that now
-counts a class's failures.
+counts a class's failures. `--b1-only` limits `--with-b1` to the B1 mutants named (by B1's ids).
 
 It rewrites sources in place while it runs: do not edit the tree until it exits.
 """
@@ -145,6 +145,12 @@ B1_RETARGETED = {
         "a step whose ceiling equals what remains is not started", "packages/polaris-explanation/src/loop.ts",
         "  if (ceiling + after > remaining) {", "  if (ceiling + after >= remaining) {",
         ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
+    # F5's line in `escalationStep` became unreachable once the round asks whether the escalation and the repair fit together
+    # before it sends the escalation (the review's F5): the same decision is now made there.
+    "F5-escalation-not-fitting-ignored": ("F5b-escalation-not-fitting-ignored", "PEX-REQ-050",
+        "an escalation that does not fit is passed over and the run stops by the later rows", LOOP_STEP,
+        "    if (room !== undefined) return room;", "    if (room !== undefined) return {};",
+        ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
     "S6-no-coach-below-budget": ("S6b-no-coach-below-budget", "PEX-REQ-051",
         "a run with no coach and a step that did not fit stops budget exhausted", STOP,
         "  if (coachless !== undefined && inputs.noCoach !== undefined) return",
@@ -158,6 +164,7 @@ def main() -> int:
     only: set[str] | None = None
     with_b1 = False
     review = False
+    b1_only: set[str] | None = None
     rest: list[str] = []
     at = 0
     while at < len(argv):
@@ -167,6 +174,10 @@ def main() -> int:
             continue
         if argv[at] == "--with-b1":
             with_b1 = True
+        elif argv[at] == "--b1-only" and at + 1 < len(argv):
+            b1_only = set(argv[at + 1].split(","))
+            at += 2
+            continue
         elif argv[at] == "--review":
             review = True
         else:
@@ -175,7 +186,7 @@ def main() -> int:
     sys.argv[1:] = rest
     chosen = [mutant for mutant in MUTANTS + (REVIEW_MUTANTS if review else []) if only is None or mutant[0] in only]
     if with_b1:
-        chosen += [B1_RETARGETED.get(mutant[0], mutant) for mutant in list(base.MUTANTS)]
+        chosen += [B1_RETARGETED.get(mutant[0], mutant) for mutant in list(base.MUTANTS) if b1_only is None or mutant[0] in b1_only]
     base.MUTANTS[:] = chosen
     out = None
     for at, arg in enumerate(rest):
