@@ -2,7 +2,7 @@
 // process per attempt, started in the working directory with only the named environment, ended at the wall-clock limit with
 // its process group, and recorded once it is seen to have exited (a process that left the group cannot hold the step past a
 // short drain bound). Integration tier: each test starts node. The installed agent tool is never started here; its options are
-// confirmed in docs/evidence/syzygy-x0j4-4-5/.
+// confirmed in docs/evidence/syzygy-x0j4-4-5/, and how it counts and stops at its turn limit in docs/evidence/syzygy-x0j4-25/.
 //
 // Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,10 @@ const STUB = `
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [mode, turns, pidFile] = process.argv.slice(2);
+// One message of the model as the tool's stream prints it: an event per content block, each naming the message.
+const said = (id, block) => JSON.stringify({ type: 'assistant', message: { id, role: 'assistant', content: [block] }, parent_tool_use_id: null }) + '\\n';
+const turn = (id) => said(id, { type: 'text', text: 'reading' }) + said(id, { type: 'tool_use', id: 't-' + id, name: 'Read', input: {} })
+  + JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't-' + id }] } }) + '\\n';
 let stdin = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => { stdin += chunk; });
@@ -37,6 +41,59 @@ process.stdin.on('end', () => {
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
+  } else if (mode === 'turns-within' || mode === 'turns-past-done') {
+    // As many turns as the limit allows (or one more, for a tool that does not stop itself), then a result.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const count = Number(turns) + (mode === 'turns-past-done' ? 1 : 0);
+    let printed = JSON.stringify({ type: 'system', subtype: 'init' }) + '\\n';
+    for (let index = 1; index <= count; index += 1) printed += turn('m' + index);
+    process.stdout.write(printed + ${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'turns-past') {
+    // A tool that does not stop itself at its turn limit: a turn every 50 ms, with a child in its group, and no result.
+    writeFileSync('out/partial.html', '<p>partial</p>\\n');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)', pidFile], { stdio: 'ignore' });
+    writeFileSync(pidFile, String(child.pid));
+    let index = 0;
+    setInterval(() => { index += 1; process.stdout.write(turn('m' + index)); }, 50);
+  } else if (mode === 'turns-past-stubborn') {
+    // A tool that ignores the request to stop and goes on printing turns until it is killed; it notes how many bytes it had
+    // printed after each turn.
+    process.on('SIGTERM', () => undefined);
+    let index = 0;
+    let printed = 0;
+    setInterval(() => {
+      index += 1;
+      const text = turn('m' + index);
+      process.stdout.write(text);
+      printed += Buffer.byteLength(text);
+      writeFileSync(pidFile + '.printed', String(printed) + '\\n', { flag: 'a' });
+    }, 50);
+  } else if (mode === 'long-stream' || mode === 'stream-overflow') {
+    // Two turns, then many lines each well under the line bound: 9 of them past the line bound in all (a large author run),
+    // or 129 past the stream's bound, from a tool that then keeps running.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    process.stdout.write(turn('m1') + turn('m2'));
+    const line = JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: 'x'.repeat(1024 * 1024 - 100) }] } }) + '\\n';
+    const count = mode === 'long-stream' ? 9 : 129;
+    for (let index = 0; index < count; index += 1) process.stdout.write(line);
+    if (mode === 'long-stream') process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    else setInterval(() => undefined, 1000);
+  } else if (mode === 'stderr-flood') {
+    // A tool that prints far more on standard error than a pipe holds before it reports.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    process.stderr.write('e'.repeat(4 * 1024 * 1024), () => process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))}));
+  } else if (mode === 'line-over') {
+    // A line one byte past the line bound, ended by a line feed, then a result, from a tool that exits.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const piece = 'x'.repeat(1024 * 1024);
+    for (let index = 0; index < 8; index += 1) process.stdout.write(piece);
+    process.stdout.write('x\\n' + ${JSON.stringify(JSON.stringify(toolResult()))});
+  } else if (mode === 'overflow') {
+    // One line past the line bound, in pieces with no line feed, from a tool that then keeps running.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const piece = 'x'.repeat(1024 * 1024);
+    for (let index = 0; index < 9; index += 1) process.stdout.write(piece);
+    setInterval(() => undefined, 1000);
   } else if (mode === 'silent') {
     process.exitCode = 1;
   } else if (mode === 'detached-holder' || mode === 'detached-holder-done') {
@@ -131,6 +188,8 @@ describe('the real launcher: one process per attempt, in the working directory, 
       exit: { code: 0, signal: null },
       usage: { 'input-tokens': 12, 'output-tokens': 640, 'cache-creation-input-tokens': 2048, 'cache-read-input-tokens': 4096 },
       charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
+      // The stub printed its result and no message of a model: the command counted no turn.
+      turns: 0,
       resultTaken: true,
     });
     const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) as Record<string, unknown>;
@@ -160,7 +219,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
     expect(CLAUDE_CODE.switches).toEqual({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
     expect(CLAUDE_CODE.options(80)).toEqual([
       '-p', '--restricted', '--tools', 'Read,Grep,Glob,Write', '--safe-mode', '--strict-mcp-config', '--setting-sources', '',
-      '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', '80', '--output-format', 'json',
+      '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', '80', '--output-format', 'stream-json', '--verbose',
       '--no-session-persistence', '--disable-slash-commands',
     ]);
     // A model named in the settings is asked for with --model, last; with none named, the option is absent (above).
@@ -220,6 +279,95 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     } finally {
       process.kill(holder, 'SIGKILL');
     }
+  });
+
+  it('counts the model\'s turns from the stream, one per message however many events print it, and takes a result within the limit', async () => {
+    const { record } = await run('turns-within');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['turns'], attempt['resultTaken']])).toEqual([['completed', 7, true]]);
+  });
+
+  it('ends the process group when a turn past the limit begins, as turn-limit, charged at the ceiling, with no candidate', async () => {
+    const began = Date.now();
+    const { scratch, out, record } = await run('turns-past');
+    const attempts = record['attempts'] as Attempt[];
+    expect(attempts.map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], charged: attempt['charged'], resultTaken: attempt['resultTaken'] }))).toEqual([{
+      end: 'turn-limit',
+      exit: { code: null, signal: 'SIGTERM' },
+      turns: 8,
+      charged: { measure: 'output-tokens', amount: 900, basis: 'ceiling' },
+      resultTaken: false,
+    }]);
+    expect(attempts[0]!['models']).toEqual({ unknown: 'the command ended the process when model turn 8 began, past the turn limit of 7, before it reported a result' });
+    // Stopped by its turns, well before the 30-second wall clock.
+    expect(Date.now() - began).toBeLessThan(12_000);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(await gone(Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8')))).toBe(true);
+  });
+
+  it('ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success', async () => {
+    const { out, record } = await run('turns-past-done');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['turns'], attempt['resultTaken']])).toEqual([['turn-limit', 8, false]]);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('ends the process when a line runs past the line bound, as unreadable-result, holding no line past it', async () => {
+    const began = Date.now();
+    const { out, record } = await run('overflow');
+    expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }))).toEqual([{
+      end: 'unreadable-result',
+      exit: { code: null, signal: 'SIGTERM' },
+      turns: { unknown: 'the session tool printed a line longer than 8388608 bytes' },
+      resultTaken: false,
+    }]);
+    // Nothing past the bound was read beyond the piece that crossed it.
+    expect((record['attempts'] as Attempt[])[0]!['outputBytes']).toBeLessThanOrEqual(9 * 1024 * 1024);
+    // Ended by its output, well before the 30-second wall clock.
+    expect(Date.now() - began).toBeLessThan(12_000);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('does not read a line one byte past the line bound, though a line feed ends it and a result follows', async () => {
+    const { record } = await run('line-over');
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['turns'], attempt['resultTaken']])).toEqual([
+      ['unreadable-result', { unknown: 'the session tool printed a line longer than 8388608 bytes' }, false],
+    ]);
+  });
+
+  it('reads a stream past the line bound in all, in lines each under it, as the result it is, and records its size', async () => {
+    const { record } = await run('long-stream');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect([attempt['end'], attempt['turns'], attempt['resultTaken']]).toEqual(['completed', 2, true]);
+    expect(attempt['outputBytes']).toBeGreaterThan(9 * (1024 * 1024 - 100));
+    expect(attempt['outputBytes']).toBeLessThan(10 * 1024 * 1024);
+  });
+
+  it('ends the process when its stream runs past the stream bound, as unreadable-result, keeping the turns counted before it', async () => {
+    const { out, record } = await run('stream-overflow');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }).toEqual({
+      end: 'unreadable-result', exit: { code: null, signal: 'SIGTERM' }, turns: 2, resultTaken: false,
+    });
+    expect(attempt['outputBytes']).toBeGreaterThan(128 * 1024 * 1024);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(129 * 1024 * 1024 + 4096);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('reads nothing more once it has stopped the process, though the process goes on printing until it is killed', async () => {
+    const { scratch, record } = await run('turns-past-stubborn');
+    const attempt = (record['attempts'] as Attempt[])[0]!;
+    expect([attempt['end'], attempt['turns']]).toEqual(['turn-limit', 8]);
+    // The stub's own tally of what it printed after each turn: the command read up to the eighth turn and at most one more.
+    const printed = readFileSync(join(scratch, 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
+    expect(printed.length).toBeGreaterThan(10);
+    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(printed[7]!);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[8]!);
+  });
+
+  it('drains standard error, so a tool that prints much there is not held, and reports', async () => {
+    const began = Date.now();
+    const { record } = await run('stderr-flood', 10);
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
+    expect(Date.now() - began).toBeLessThan(9_000);
   });
 
   it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {
