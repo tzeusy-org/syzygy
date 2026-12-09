@@ -19,6 +19,10 @@
 // P2  Does the tool's temporary probe file follow TMPDIR? The tool runs with the operator's HOME (its login), TMPDIR set to a
 //     scratch directory, and a one-step task; the record lists every name under that directory afterwards.
 // Inside the namespace P1 runs with a TMPDIR of its own too (beside its working directory), as every attempt does.
+// Since syzygy-x0j4.36 the launcher's namespace replaces HOME with an empty file system holding only the tool's executable and its
+// login, so in a real attempt no settings file is there at all. P1 binds its scratch HOME's settings file back in, read-only, in
+// every variant: P1-launcher then asks whether the launcher's options alone keep its env block from applying, as before, and the
+// controls still show the block reaching the tool when they do not.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -34,11 +38,16 @@ if (checkout === undefined || outDir === undefined || model === undefined) {
 const { CLAUDE_CODE, namespaceArguments } = await import(pathToFileURL(path.join(checkout, 'apps/syzygy/dist/explain/session-runner.js')).href);
 const PLACEHOLDER_KEY = 'x0j4-19-probe-placeholder-not-a-key';
 
-/** Runs the tool in the launcher's namespace, at `cwd` with `env.TMPDIR` writable and `env.HOME` as its home. */
-function run(options, cwd, env) {
+/** Runs the tool in the launcher's namespace, at `cwd` with `env.TMPDIR` writable and `env.HOME` as its home; each path of
+ * `alsoReadable` bound read-only into the empty HOME, straight after it is made. */
+function run(options, cwd, env, alsoReadable = []) {
   return new Promise((resolve) => {
     const places = { directory: cwd, temporary: env.TMPDIR, home: env.HOME };
-    const args = [...namespaceArguments(CLAUDE_CODE.namespace, places), CLAUDE_CODE.command, ...options];
+    const namespace = namespaceArguments(CLAUDE_CODE.namespace, places);
+    const at = namespace.findIndex((argument, index) => argument === '--tmpfs' && namespace[index + 1] === env.HOME);
+    if (alsoReadable.length > 0 && at < 0) throw new Error('the namespace makes no empty HOME to bind into');
+    namespace.splice(at + 2, 0, ...alsoReadable.flatMap((place) => ['--ro-bind', place, place]));
+    const args = [...namespace, CLAUDE_CODE.command, ...options];
     const child = spawn(CLAUDE_CODE.namespace.command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [];
     const err = [];
@@ -104,13 +113,15 @@ const record = {
     let options = withModel(CLAUDE_CODE.options(3)).filter((option) => !drop.includes(option));
     if (sources !== null) options = options.map((option, index) => (options[index - 1] === '--setting-sources' ? sources : option));
     const before = seen.length;
-    const ran = await run(options, work, { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, ...switches, ...(direct ? values : {}) });
+    const settings = path.join(home, '.claude', 'settings.json');
+    const ran = await run(options, work, { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, ...switches, ...(direct ? values : {}) }, [settings]);
     await writeFile(path.join(outDir, `${name}.stdout.txt`), ran.stdout);
     await writeFile(path.join(outDir, `${name}.stderr.txt`), ran.stderr);
     record.probes[name] = {
       settingSources: sources ?? '(the launcher\'s: empty)',
       options,
       valuesIn: direct ? 'the process environment (the settings file is {})' : 'the settings file\'s env block',
+      settingsFileBoundIn: '$HOME/.claude/settings.json, read-only, into the namespace\'s empty HOME (the launcher binds no settings file)',
       values: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:<port>', ANTHROPIC_API_KEY: '<the placeholder above>' },
       exit: { code: ran.code, signal: ran.signal },
       listenerRequests: seen.slice(before),

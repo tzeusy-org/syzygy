@@ -149,7 +149,9 @@ jobs:
       # The session runner's real launcher runs its stub tool inside bubblewrap, as it runs the session tool
       # (syzygy-x0j4.28). Install it rather than rely on the runner image. Where the image restricts unprivileged user
       # namespaces to AppArmor profiles and no profile lets bwrap make one, lift that restriction on this throwaway runner;
-      # then start the namespace once with the launcher's flags, or fail here, named.
+      # then start the namespace once with the launcher's flags, or fail here, named. The namespace runs its program under
+      # Landlock's abstract unix socket scope (syzygy-x0j4.36), which needs Landlock ABI 6 (Linux 6.12): a runner kernel
+      # without it fails here, named, since every session start would refuse.
       - name: install bubblewrap
         run: |
           sudo apt-get update -qq
@@ -157,8 +159,19 @@ jobs:
           if ! bwrap --unshare-user --ro-bind / / true; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
+          abi=$(/usr/bin/python3 -I -c 'import ctypes; libc = ctypes.CDLL(None); libc.syscall.restype = ctypes.c_long; print(libc.syscall(ctypes.c_long(444), None, ctypes.c_long(0), ctypes.c_long(1)))')
+          echo "kernel $(uname -r), Landlock ABI ${abi}"
+          # A number of 6 or more, or fail: an empty or non-numeric answer fails too (the #1232 review's N3).
+          if ! { [[ "${abi}" =~ ^[0-9]+$ ]] && [ "${abi}" -ge 6 ]; }; then
+            echo "::error::this runner's kernel has no Landlock abstract unix socket scope (ABI ${abi:-none}, 6 needed)"
+            exit 1
+          fi
+          # The launcher's tests listen under /run/lock and /var/tmp, writable by any user, to show the namespace hides both.
+          test -w /run/lock -a -w /var/tmp || { echo "::error::/run/lock or /var/tmp is not writable on this runner"; exit 1; }
           /usr/bin/bwrap --die-with-parent --new-session --unshare-user --disable-userns --unshare-pid --unshare-ipc \
-            --unshare-uts --unshare-cgroup-try --ro-bind / / --dev /dev --proc /proc -- true
+            --unshare-uts --unshare-cgroup-try --ro-bind / / --dev /dev --proc /proc \
+            --tmpfs /tmp --tmpfs /run --tmpfs /var --tmpfs "$HOME" \
+            --remount-ro /tmp --remount-ro /run --remount-ro /var --remount-ro "$HOME" --remount-ro /dev -- true
 
       # Pull requests run the tests their change can reach (syzygy-qu5j): scripts/select_ci_tests.mjs prints what it
       # chose and why before any test runs, and a change it cannot bound (manifests, lockfile, test or type
