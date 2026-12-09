@@ -11,7 +11,7 @@ MUTANT_TMP_ROOT to a short directory (about 35 bytes or fewer), since the integr
 Adapted from docs/evidence/syzygy-x0j4-36/tools/run_mutants.py; the mechanics are that tool's.
 
 Usage, from the repository root of a clean checkout at the commit to record:
-  python3 docs/evidence/syzygy-x0j4-10/tools/run_mutants.py --out <record.json>
+  python3 docs/evidence/syzygy-x0j4-10/tools/run_mutants.py --out <record.json> [--only <id> ...]
 
 It rewrites sources in place while it runs: do not edit the tree until it exits.
 """
@@ -103,7 +103,7 @@ MUTANTS = [
     ("S2-not-sent-flag-false", "PEX-REQ-003", "a stand-in attempt's record never says it carried the view", EGRESS,
      "reason: STAND_IN_NOT_SENT, authorView: view }", "reason: STAND_IN_NOT_SENT, authorView: false }", T_003),
     ("S3-built-file-in-view", "PEX-REQ-002", "the command may build a file under subject/, where the view is bound", EGRESS,
-     " || file.path.split('/')[0] === VIEW_DIRECTORY) {", ") {", T_RUNNER),
+     " || file.path.split('/')[0] === VIEW_DIRECTORY) {", ") {", T_003),
     # The command (command.ts).
     ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives the author the view", COMMAND,
      "authorStepRuns && !inputs.admittedOnly", "authorStepRuns", T_RUNNER),
@@ -164,7 +164,16 @@ def run_tests(project: str, files: list[str]) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
+    # Run only the mutants named (their unmutated selection still runs twice first): a re-run of mutants re-aimed after a full run.
+    parser.add_argument("--only", nargs="*", default=None)
     args = parser.parse_args()
+    global MUTANTS
+    if args.only:
+        unknown = set(args.only) - {mutant[0] for mutant in MUTANTS}
+        if unknown:
+            print(f"no such mutant: {sorted(unknown)}", file=sys.stderr)
+            return 2
+        MUTANTS = [mutant for mutant in MUTANTS if mutant[0] in args.only]
     if git("status", "--porcelain", "--untracked-files=no") != "":
         print("the tracked tree is not clean; commit first", file=sys.stderr)
         return 2
