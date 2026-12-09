@@ -65,7 +65,7 @@ import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
-import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded } from './publish-step.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded, realDirectory } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
@@ -547,8 +547,12 @@ async function assessStandIn(
   current: () => RunRecord,
 ): Promise<boolean> {
   const directory = path.join(standIn, STAND_IN_COACH_DIRECTORY);
+  // The read's anchor: coach/'s real path, taken once. The assessment is read only where it sits under it, out/ by name, so an
+  // out/ swapped for a link, before the lstat below or after it, is not read through (x0j4.22, the #1226 review's S2).
+  let anchor: string;
   try {
     if (!(await lstat(directory)).isDirectory()) return false;
+    anchor = await realDirectory(directory);
   } catch {
     return false;
   }
@@ -565,7 +569,7 @@ async function assessStandIn(
   } else if (!stats.isFile()) {
     returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
   } else {
-    const bytes = await readBounded(file, ASSESSMENT_LIMIT, stats);
+    const bytes = await readBounded(file, ASSESSMENT_LIMIT, { dev: stats.dev, ino: stats.ino, real: path.join(anchor, 'out', ASSESSMENT_FILE) });
     if (bytes === 'over') {
       returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} holds more than ${ASSESSMENT_LIMIT} bytes` };
     } else if (bytes === 'not-a-file') {
