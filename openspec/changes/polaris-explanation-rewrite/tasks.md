@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.8, adopted by agent adoption A-472
-> (2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.N, adopted by agent adoption A-475
+> (2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -56,6 +56,10 @@ a provider or the network.
   capability's author session). Answered yes on 2026-12-08
   (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). No task below uses
   the answer: this version gives no session the unscreened clone.
+  *Stale since 2026-12-09 (0.2.N, A-475): PEX-REQ-003 gives an author
+  attempt the author's view, the pinned commit's tracked files
+  unscreened (`design.md`, "The author's view"), and task 1.19 uses the
+  answer.*
 - [x] 0.8 Take the specification through the feature-request funnel for
   version 0.2.0: `FUNNEL-SUMMARY.md`, the placement and the run's state
   machine in `design.md`, design profile version 1, storage and the
@@ -108,7 +112,9 @@ an author session second.
   a stand-in author only: no input of the command gives a session
   started on a provider the unscreened clone, for any subject. Done by
   syzygy-x0j4.4.2: the access is a field of the stand-in's recorded
-  configuration only.
+  configuration only. *Stale since 2026-12-09 (0.2.N, A-475): the
+  command gives the real author the view by default (1.19); a stand-in's
+  configuration still decides the statement in stand-in mode.*
 - [x] 1.0 Create the workspace package `packages/polaris-explanation`
   and the `explain` command on `apps/syzygy`: `main.ts` becomes the
   dispatcher and the daemon entry moves to its own module unchanged
@@ -189,6 +195,17 @@ an author session second.
   directory at the hand-over and at the step's end, and
   `apps/syzygy/src/explain/working-directory-check-main.ts` checks it.
   The M1-F record predates the listings.
+- [ ] 1.19 The author's view (PEX-REQ-003, PEX-REQ-004, PEX-REQ-005;
+  `design.md`, "The author's view"; A-475): the read-only bind of the
+  clone at `subject/` with `.git` hidden, for author attempts only; the
+  clone checks before and after each author attempt and their stop;
+  `--admitted-only`; the send record's view flag; the disclosure wired
+  to the run's configuration; the author's and the coach's namespaces
+  each proven, 2.1.339 and 2.1.340 re-proven in the author's with the
+  three new predicates; `author.md` and `repair.md` told that
+  `subject/` is data and that only `source/` is quoted or cited (a new
+  recipe version); PEX-REQ-003's fifth fixture. Milestone 3's paired
+  run (M3-C) measures this configuration, so it waits for this task.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

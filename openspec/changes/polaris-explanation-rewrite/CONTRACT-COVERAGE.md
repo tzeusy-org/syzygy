@@ -1,6 +1,6 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.8**, adopted
+> **Travels with the specification it covers, version 0.2.N**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no row here.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -13,7 +13,9 @@
 > amended thirteen requirements and four reader notes; one row here
 > changed: RFC5-17's redacted span is N/A, as the capability redacts no span.
 > 0.2.8 (A-472) changed the design profile's version and U-4, and no row
-> here.
+> here. 0.2.N (A-475) gave an author attempt the author's view, and split
+> one row here: RFC6-27's derived-content limb stays covered for every
+> session but an author given the view, and is N/A for that author.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
@@ -34,7 +36,9 @@
 > review has read those four, nor the requirement limbs they cite. The
 > seventh N/A row, RFC5-17's redacted span, was a covered row until 0.2.7
 > (A-467) settled that the capability redacts no span; no review has
-> read it either.
+> read it either. The eighth, RFC6-27's derived-content limb for an
+> author given the view, was split from a covered row at 0.2.N (A-475),
+> and no review has read it.
 
 ## The reading every N/A rests on
 
@@ -167,7 +171,8 @@ set of this part is exactly the `contracts` union in the generated
 | RFC5-25 | Records are integrity-verifiable: recorded digests of every published file, and a printed digest of the closed record | covered | PEX-REQ-052 |
 | RFC6-27 | Excluded content renders as excluded with a count, never as absent | covered | PEX-REQ-001 |
 | RFC6-27 | No excluded content appears on any surface, and a reference to it fails | covered | PEX-REQ-001, PEX-REQ-020 |
-| RFC6-27 | Nothing derived from excluded content appears: a session reads only a working directory that holds none | covered | PEX-REQ-001, PEX-REQ-003 |
+| RFC6-27 | Nothing derived from excluded content appears: a session not given the author's view (the coach, the escalation, an author under `--admitted-only`) reads only a working directory that holds none | covered | PEX-REQ-001, PEX-REQ-003 |
+| RFC6-27 | Nothing derived from excluded content appears, for an author given the author's view | N/A — doctrine, which outranks this contract, excepts the authoring session's own reads (SEC-2's D11 exception, extended to this author by `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`) and binds what it writes back only as SEC-5 does: a secret reproduced breaks the trust floor. PEX-REQ-002 screens every page it returns, unchanged; a paraphrase the policy does not match is U-7's stated residual, not accepted. **Flagged for review** | — |
 
 ## Part B1 — phase rules, discharged by this matrix
 

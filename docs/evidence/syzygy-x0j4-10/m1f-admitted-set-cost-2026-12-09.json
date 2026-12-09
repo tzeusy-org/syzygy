@@ -1,0 +1,353 @@
+{
+ "record": "polaris-explanation: what the admitted set kept out of the M1-F real run, and where the assessment found the explanation worse for it",
+ "bead": "syzygy-x0j4.10",
+ "tool": "docs/evidence/syzygy-x0j4-10/tools/admitted_set_cost.py",
+ "label": "[Observed] counts, classes and paths from the run record; [Inferred] the kind grouping (kindRules) and the whereWorse readings, each anchored to a quoted assessment line",
+ "date": "2026-12-09",
+ "subject": {
+  "repository": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "trackedFiles": 130
+ },
+ "inputs": {
+  "docs/evidence/syzygy-x0j4/m1f/real-2026-12-08/output/run-record.json": "60b3938d5bc71820791ca82380864a50eb4c7e4fd861b35766072837ea6fe624",
+  "docs/evidence/syzygy-x0j4/m1f/stand-in-record-2026-12-08.json": "3c4d8166c6f2eb095182e27debc38c0a99a577c97424d69b9aaadfdd520335db",
+  "docs/evidence/syzygy-x0j4/m1f/assessment-2026-12-08/M1F-ASSESSMENT-RAW.md": "743cab624647c58e6793b228d523eefaee6a516743ad276bb71a6ae234df714c"
+ },
+ "screeningPolicyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+ "kindRules": [
+  {
+   "kind": "test TLS material under tests/certs/",
+   "pathPattern": "^tests/certs/"
+  },
+  {
+   "kind": "CI and bot configuration under .github/",
+   "pathPattern": "^\\.github/(workflows/|dependabot\\.yml$)"
+  },
+  {
+   "kind": "GitHub community files under .github/",
+   "pathPattern": "^\\.github/"
+  },
+  {
+   "kind": "library source under src/requests/",
+   "pathPattern": "^src/requests/"
+  },
+  {
+   "kind": "tests under tests/",
+   "pathPattern": "^tests/"
+  },
+  {
+   "kind": "images and logos",
+   "pathPattern": "\\.(png|ai|svg)$"
+  },
+  {
+   "kind": "documentation and its theme and build files",
+   "pathPattern": "^(docs/|HISTORY\\.md$)"
+  },
+  {
+   "kind": "build, packaging and tool configuration",
+   "pathPattern": "."
+  }
+ ],
+ "admitted": {
+  "count": 50,
+  "byClass": {
+   "project-documentation": 18,
+   "code-content": 32
+  }
+ },
+ "excluded": {
+  "count": 80,
+  "byClass": {
+   "excluded-artifact": {
+    "count": 14,
+    "byKind": {
+     "documentation and its theme and build files": {
+      "count": 2,
+      "paths": [
+       "HISTORY.md",
+       "docs/user/advanced.rst"
+      ]
+     },
+     "library source under src/requests/": {
+      "count": 3,
+      "paths": [
+       "src/requests/adapters.py",
+       "src/requests/auth.py",
+       "src/requests/sessions.py"
+      ]
+     },
+     "test TLS material under tests/certs/": {
+      "count": 7,
+      "paths": [
+       "tests/certs/expired/ca/ca-private.key",
+       "tests/certs/expired/server/server.key",
+       "tests/certs/expired/server/server.pem",
+       "tests/certs/mtls/client/client.key",
+       "tests/certs/mtls/client/client.pem",
+       "tests/certs/valid/server/server.key",
+       "tests/certs/valid/server/server.pem"
+      ]
+     },
+     "tests under tests/": {
+      "count": 2,
+      "paths": [
+       "tests/test_requests.py",
+       "tests/test_utils.py"
+      ]
+     }
+    }
+   },
+   "unclassifiable-excluded": {
+    "count": 66,
+    "byKind": {
+     "CI and bot configuration under .github/": {
+      "count": 9,
+      "paths": [
+       ".github/dependabot.yml",
+       ".github/workflows/close-issues.yml",
+       ".github/workflows/codeql-analysis.yml",
+       ".github/workflows/lint.yml",
+       ".github/workflows/lock-issues.yml",
+       ".github/workflows/publish.yml",
+       ".github/workflows/run-tests.yml",
+       ".github/workflows/typecheck.yml",
+       ".github/workflows/zizmor.yml"
+      ]
+     },
+     "GitHub community files under .github/": {
+      "count": 10,
+      "paths": [
+       ".github/AI_POLICY.md",
+       ".github/CODEOWNERS",
+       ".github/CODE_OF_CONDUCT.md",
+       ".github/CONTRIBUTING.md",
+       ".github/FUNDING.yml",
+       ".github/ISSUE_TEMPLATE.md",
+       ".github/ISSUE_TEMPLATE/Bug_report.md",
+       ".github/ISSUE_TEMPLATE/Custom.md",
+       ".github/ISSUE_TEMPLATE/Feature_request.md",
+       ".github/SECURITY.md"
+      ]
+     },
+     "build, packaging and tool configuration": {
+      "count": 11,
+      "paths": [
+       ".coveragerc",
+       ".git-blame-ignore-revs",
+       ".gitignore",
+       ".pre-commit-config.yaml",
+       ".readthedocs.yaml",
+       "MANIFEST.in",
+       "Makefile",
+       "ext/LICENSE",
+       "pyproject.toml",
+       "requirements-dev.txt",
+       "tox.ini"
+      ]
+     },
+     "documentation and its theme and build files": {
+      "count": 8,
+      "paths": [
+       "docs/.nojekyll",
+       "docs/Makefile",
+       "docs/_static/custom.css",
+       "docs/_templates/sidebar.html",
+       "docs/_themes/.gitignore",
+       "docs/_themes/LICENSE",
+       "docs/make.bat",
+       "docs/requirements.txt"
+      ]
+     },
+     "images and logos": {
+      "count": 7,
+      "paths": [
+       "docs/_static/requests-sidebar.png",
+       "ext/kr.png",
+       "ext/psf.png",
+       "ext/requests-logo-compressed.png",
+       "ext/requests-logo.ai",
+       "ext/requests-logo.png",
+       "ext/requests-logo.svg"
+      ]
+     },
+     "library source under src/requests/": {
+      "count": 1,
+      "paths": [
+       "src/requests/py.typed"
+      ]
+     },
+     "test TLS material under tests/certs/": {
+      "count": 20,
+      "paths": [
+       "tests/certs/README.md",
+       "tests/certs/expired/Makefile",
+       "tests/certs/expired/README.md",
+       "tests/certs/expired/ca/Makefile",
+       "tests/certs/expired/ca/ca.cnf",
+       "tests/certs/expired/ca/ca.crt",
+       "tests/certs/expired/ca/ca.srl",
+       "tests/certs/expired/server/Makefile",
+       "tests/certs/expired/server/cert.cnf",
+       "tests/certs/expired/server/server.csr",
+       "tests/certs/mtls/Makefile",
+       "tests/certs/mtls/README.md",
+       "tests/certs/mtls/client/Makefile",
+       "tests/certs/mtls/client/ca",
+       "tests/certs/mtls/client/cert.cnf",
+       "tests/certs/mtls/client/client.csr",
+       "tests/certs/valid/ca",
+       "tests/certs/valid/server/Makefile",
+       "tests/certs/valid/server/cert.cnf",
+       "tests/certs/valid/server/server.csr"
+      ]
+     }
+    }
+   }
+  },
+  "detectorsPerExcludedArtifact": {
+   "from": "docs/evidence/syzygy-x0j4/m1f/stand-in-record-2026-12-08.json surprises[0].detectors (detector ids and line numbers, no matched text)",
+   "entries": {
+    "src/requests/sessions.py": "detectors:credential-assignment lines 359",
+    "src/requests/adapters.py": "detectors:credential-assignment lines 284,288,627",
+    "src/requests/auth.py": "detectors:credential-assignment lines 62,69,98,143",
+    "HISTORY.md": "detectors:credential-bearing-url lines 213; scopeDetectors:credential-url-any-scheme lines 213",
+    "docs/user/advanced.rst": "detectors:credential-bearing-url lines 631,634,637; scopeDetectors:credential-url-any-scheme lines 631,634,637,689,690",
+    "tests/test_requests.py": "detectors:credential-bearing-url lines 674,675,1771,2222; scopeDetectors:credential-url-any-scheme lines 674,675,1771,2222",
+    "tests/test_utils.py": "detectors:credential-assignment lines 445; detectors:credential-bearing-url lines 452,455,457,462,466,545,546,550 +12; scopeDetectors:credential-url-any-scheme lines 452,455,457,462,466,545,546,550 +12"
+   },
+   "unnamed": [
+    "tests/certs/expired/ca/ca-private.key",
+    "tests/certs/expired/server/server.key",
+    "tests/certs/expired/server/server.pem",
+    "tests/certs/mtls/client/client.key",
+    "tests/certs/mtls/client/client.pem",
+    "tests/certs/valid/server/server.key",
+    "tests/certs/valid/server/server.pem"
+   ]
+  }
+ },
+ "assessment": {
+  "whereWorse": [
+   {
+    "line": 47,
+    "quoted": "happens inside `sessions.py`, which the site says is not admitted",
+    "reading": "the journey cannot connect its input to a Request: the hand-off is in sessions.py"
+   },
+   {
+    "line": 48,
+    "quoted": "Sending, the transport, and the `Response` are dashed \"not in source\" boxes",
+    "reading": "the outcome stops at a PreparedRequest; sending, the transport and the response are not explained"
+   },
+   {
+    "line": 86,
+    "quoted": "the redirect handling that would call it is in `sessions.py`, which is not admitted",
+    "reading": "when rewind_body is called is Unknown, because its caller is in sessions.py"
+   },
+   {
+    "line": 90,
+    "quoted": "how a redirect is followed",
+    "reading": "redirects, the default timeout and default retries are Unknowns on conditions.html, all handled outside the admitted set"
+   },
+   {
+    "line": 123,
+    "quoted": "The layering below it rests on sessions.py/adapters.py, which are not admitted",
+    "reading": "the overview figure's layer stack cannot be told from the cited lines"
+   },
+   {
+    "line": 136,
+    "quoted": "go through sessions.py, which is not shown",
+    "reading": "statement 48 does not support its claim, in part because the path from requests.get runs through sessions.py"
+   }
+  ],
+  "judgementsOtherThanSupports": [
+   {
+    "line": 123,
+    "item": "91",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": true
+   },
+   {
+    "line": 127,
+    "item": "95",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": false
+   },
+   {
+    "line": 128,
+    "item": "96",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": false
+   },
+   {
+    "line": 129,
+    "item": "112",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": true
+   },
+   {
+    "line": 133,
+    "item": "115b",
+    "judgement": "does not support",
+    "reasonRestsOnTheAdmittedSet": false
+   },
+   {
+    "line": 134,
+    "item": "116",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": true
+   },
+   {
+    "line": 135,
+    "item": "117",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": true
+   },
+   {
+    "line": 136,
+    "item": "48",
+    "judgement": "does not support",
+    "reasonRestsOnTheAdmittedSet": true
+   },
+   {
+    "line": 158,
+    "item": "15",
+    "judgement": "does not support",
+    "reasonRestsOnTheAdmittedSet": false
+   },
+   {
+    "line": 164,
+    "item": "21",
+    "judgement": "does not support",
+    "reasonRestsOnTheAdmittedSet": false
+   },
+   {
+    "line": 179,
+    "item": "41b",
+    "judgement": "cannot tell",
+    "reasonRestsOnTheAdmittedSet": true
+   }
+  ],
+  "linesMatchingThePattern": [
+   10,
+   47,
+   86,
+   102,
+   104,
+   123,
+   125,
+   127,
+   129,
+   131,
+   134,
+   135,
+   136,
+   170,
+   178,
+   179,
+   200,
+   208
+  ],
+  "pattern": "admitted|adapters\\.py|auth\\.py|sessions\\.py (case-insensitive): over the reason column of each Part 2 row, and over every line for linesMatchingThePattern"
+ }
+}
