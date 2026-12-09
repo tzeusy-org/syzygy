@@ -1,8 +1,8 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.N**, adopted
+> **Travels with the specification it covers, version 0.2.4**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
-> (A-456) and 0.2.N (A-NNN) each changed the design profile's version and
+> (A-456) and 0.2.4 (A-463) each changed the design profile's version and
 > no row here.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause

@@ -1,6 +1,6 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.N, adopted by agent adoption A-NNN
+> Tasks for `polaris-explanation` 0.2.4, adopted by agent adoption A-463
 > (2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
@@ -233,7 +233,7 @@ destination but the declared provider (CC-SEC-2).
   evidence stops, which syzygy-x0j4.24 moved to the end of the route but
   left on it, so a candidate with two or more references has a capped
   stop its author cannot repair. Version 3 (syzygy-x0j4.26) must decide
-  both. Version 3 (0.2.N) names the navigation cap's stops, the opening
+  both. Version 3 (0.2.4) names the navigation cap's stops, the opening
   and the journey's steps, and adds an information-structure cap for a
   lost condition. Tried on six of the same cases, as calibration and
   never confirmation: V3-D5 holds (D5 capped, A1 not), and D1 and D2

@@ -1,9 +1,9 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.N, adopted by agent adoption A-NNN**
+> **Version 0.2.4, adopted by agent adoption A-463**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.N`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.N changes one reader note and one
+> with the tag `polaris-explanation-v0.2.4`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.4 changes one reader note and one
 > open question, and no requirement or scenario: the design profile is
 > version 3, after version 2's trial (syzygy-x0j4.26; the "Design
 > profile" note and U-4). 0.2.1 (A-456) made it version 2, after the

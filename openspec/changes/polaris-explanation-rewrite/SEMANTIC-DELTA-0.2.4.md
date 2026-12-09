@@ -1,4 +1,4 @@
-# Semantic delta 0.2.N — design profile version 3
+# Semantic delta 0.2.4 — design profile version 3
 
 **Artifact(s):**         `openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md`
 **Stable IDs affected:**  the reader note "Design profile"; Unknown U-4. No requirement, scenario or other identifier.
@@ -6,8 +6,8 @@
 **Author:**               an agent session (Claude Opus 5.5, sprint worker), for syzygy-x0j4.26
 **Date:**                 2026-12-09
 
-Adopted by agent adoption A-NNN (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag
-`polaris-explanation-v0.2.N` on the merge commit on main. Predecessor: 0.2.1, adopted by A-456, tag
+Adopted by agent adoption A-463 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag
+`polaris-explanation-v0.2.4` on the merge commit on main. Predecessor: 0.2.1, adopted by A-456, tag
 `polaris-explanation-v0.2.1`.
 
 ## Current meaning
@@ -23,13 +23,13 @@ U-4, at 0.2.1:
 
 ## Proposed meaning
 
-The "Design profile" reader note, at 0.2.N: the same sentence naming version 3. Its other sentences are unchanged.
+The "Design profile" reader note, at 0.2.4: the same sentence naming version 3. Its other sentences are unchanged.
 
-U-4, at 0.2.N:
+U-4, at 0.2.4:
 
 > | U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair. Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case, at an unplanted lost condition the cases share, so whether it separates a planted one is not shown. Every trial so far is calibration on those cases, never confirmation | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`; fresh cases (milestone 3's confirmation) settle the information-structure cap; a changed profile is a new version and a new recipe identity |
 
-The head banner names 0.2.N, A-NNN and the tag, and says what 0.2.N changes.
+The head banner names 0.2.4, A-463 and the tag, and says what 0.2.4 changes.
 
 ## What the profile itself changes (working guidance, named here for the reader)
 
@@ -97,14 +97,14 @@ archived Polaris v1 or another capability (read path by path). The other 45:
 |---|---|
 | `spec.md` (the note, U-4, the head banner) | Changed here |
 | `GOVERNING-DEPENDENCIES.md` (spec digest) | Regenerated (`scripts/build_polaris_explanation_spec_dependencies.py`) |
-| `CAPABILITY-COVERAGE.md`, `CONTRACT-COVERAGE.md` (version banners) | Name 0.2.N; no obligation or row changes |
-| `design.md` (head; "Design bar" and "Design profile" rows) | Name 0.2.N and version 3 |
-| `tasks.md` (head; 2.5's note) | Name 0.2.N; 2.5 records the version 3 trial |
+| `CAPABILITY-COVERAGE.md`, `CONTRACT-COVERAGE.md` (version banners) | Name 0.2.4; no obligation or row changes |
+| `design.md` (head; "Design bar" and "Design profile" rows) | Name 0.2.4 and version 3 |
+| `tasks.md` (head; 2.5's note) | Name 0.2.4; 2.5 records the version 3 trial |
 | `FUNNEL-SUMMARY.md` | Its stale mark (0.2.1) already routes to U-4 for what stands; not edited |
-| `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.N and A-NNN |
-| `AGENT-ADOPTIONS.md` | Row A-NNN; earlier rows are history |
+| `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.4 and A-463 |
+| `AGENT-ADOPTIONS.md` | Row A-463; earlier rows are history |
 | `docs/polaris-explanation/DESIGN-PROFILE.md`, `packages/polaris-explanation/recipe/profile.json`, `coach.md` | Version 3, and its pin |
-| The recipe's five instruction headings | Recipe version N |
+| The recipe's five instruction headings | Recipe version 5 |
 | `coach-packet.test.ts` | Pins version 3 by digest (rule-6 record `docs/evidence/syzygy-x0j4-26/mutants-profile-pin.json`) |
 | `coach.test.ts` | Tests the pin's reader with a fixture version; unchanged |
 | `pex-req-041.test.ts` | A comment naming version 2 as the version that let a 0 stand without a capture; still true, unchanged |
@@ -114,9 +114,10 @@ archived Polaris v1 or another capability (read path by path). The other 45:
 ## Migration / supersession plan
 
 Everything above lands in one change, the merge of the syzygy-x0j4.26 PR. 0.2.1 stays reachable at its tag. No
-digest-bound artifact is touched. Two follow-ons are left open: the assessment intake does not check that a capture
-the scope names shows a figure, and whether the information-structure cap separates a planted lost condition from an
-adequate page needs cases that do not share the step 1 lost condition.
+digest-bound artifact is touched. Two follow-ons are filed: the assessment intake does not check that a capture the scope
+names shows a figure (syzygy-x0j4.33), and whether the information-structure cap separates a planted lost condition from
+an adequate page needs cases that do not share the step 1 lost condition (a separate bead, filed by the sprint lead).
+Every trial item rests on one run per case; nothing here measures stability.
 
 ## Review
 

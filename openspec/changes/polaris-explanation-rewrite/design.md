@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.N. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.4. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -233,7 +233,7 @@ recipe tasks 1.16 and 2.6 wrote.
 | Fixed reader tasks | `reader-tasks.md` | Five questions a newcomer should be able to answer from the site alone: what the subject is for; how one input becomes an outcome; what changes on one named branch; where one statement comes from; one thing the site says is not known. They are the coach's, and are not the evaluation protocol's held-out tasks (NG-1) |
 | Markup conventions | `conventions.md` | The one named place: how an authored page marks a block's kind or framing, an evidence reference and its quotation, a figure with its caption and text equivalent, a gap statement, a marked disagreement and the journey's steps. Publication and the checks read exactly these |
 | Admitted constructs | `constructs.json` | The closed list publication admits (PEX-REQ-010) |
-| Design profile | named by version | `docs/polaris-explanation/DESIGN-PROFILE.md`, version 3 (version 1 until 0.2.1, version 2 until 0.2.N) |
+| Design profile | named by version | `docs/polaris-explanation/DESIGN-PROFILE.md`, version 3 (version 1 until 0.2.1, version 2 until 0.2.4) |
 | Rubric and settings | `settings.json` | The six dimensions' names, the bounds of PEX-REQ-050, the per-step ceilings, the capture count, the wall-clock and turn limits |
 
 The fixed forms and required sentences are not in the recipe. They are
