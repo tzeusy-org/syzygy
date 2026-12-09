@@ -116,7 +116,7 @@ archived Polaris v1 or another capability (read path by path). The other 45:
 Everything above lands in one change, the merge of the syzygy-x0j4.26 PR. 0.2.1 stays reachable at its tag. No
 digest-bound artifact is touched. Two follow-ons are filed: the assessment intake does not check that a capture the scope
 names shows a figure (syzygy-x0j4.33), and whether the information-structure cap separates a planted lost condition from
-an adequate page needs cases that do not share the step 1 lost condition (a separate bead, filed by the sprint lead).
+an adequate page needs cases that do not share the step 1 lost condition (syzygy-x0j4.34).
 Every trial item rests on one run per case; nothing here measures stability.
 
 ## Review
