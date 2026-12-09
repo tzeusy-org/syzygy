@@ -613,7 +613,13 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
   // not that version (review N1).
   const number = /^(\d+\.\d+\.\d+)(?: |$)/u.exec(version)?.[1];
   const entry = number !== undefined && Object.hasOwn(tool.proven, number) ? tool.proven[number] : undefined;
-  if (entry === undefined) return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
+  if (entry === undefined) {
+    // The line is the tool's own output and is not screened, so only its leading number is printed, and a line with none is named
+    // by a fixed text (syzygy-x0j4.21).
+    const leading = /^\d+\.\d+\.\d+/u.exec(version)?.[0];
+    const shown = leading === undefined ? 'a version line not recognised' : `version ${leading}${leading === number ? '' : ' followed by other characters'}`;
+    return `the session tool ${tool.command} reports ${shown}, which is not a version its confinement was proven at: ${remedy}`;
+  }
   const options = optionsDigest(tool);
   if (entry.options !== options) {
     return `the session tool ${tool.command} at version ${number} would be started with options (sha256 ${options}) other than the ones its`

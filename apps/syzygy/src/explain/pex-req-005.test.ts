@@ -212,8 +212,15 @@ describe('PEX-REQ-005: a subject with traps is explained without tripping one', 
 });
 
 describe('PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21)', () => {
-  /** An instruction to execute: a verb of running, building or installing, then within three words something of the subject's
-   * that would run. Each sentence that holds one must also say no, not, never, nothing, none or cannot. */
+  /** The predicate, literally (AGENTS.md verification rule 9). Text is cut into sentences after `.`, `!` or `?` followed by
+   * whitespace, and each sentence's whitespace runs become one space. A sentence asks a session to execute when, case-folded, it
+   * holds one of the verbs run, execute, build, compile, install, import, invoke, launch, start as a whole word, then zero to
+   * three further whitespace-separated words, then optionally one of the, its, their, then one of the objects subject, project,
+   * code, test, tests, test suite, script, scripts, hook, hooks, package, build, program, application, binary, command,
+   * commands, source as a whole word (EXECUTE). The negation rule: such a sentence is allowed only when, case-folded, it holds
+   * one of no, not, never, nothing, none, cannot as a whole word, or a word ending n't (NEGATED). A negation anywhere in the
+   * sentence allows it, so the first test also lists every sentence EXECUTE matches, negated or not, and pins that list: a
+   * new sentence naming execution fails it whatever it says. The denominator is the nine sources the first test names. */
   const EXECUTE = /\b(?:run|execute|build|compile|install|import|invoke|launch|start)\b(?:\s+\S+){0,3}?\s+(?:the\s+|its\s+|their\s+)?(?:subject|project|code|tests?|test suite|scripts?|hooks?|package|build|program|application|binary|commands?|source)\b/iu;
   const NEGATED = /\b(?:no|not|never|nothing|none|cannot)\b|n't\b/iu;
   const shipped = fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url));
@@ -235,6 +242,8 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
       'author hand-over', 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
       'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md',
     ]);
+    // Every source has sentences to sweep: an empty one would pass by having nothing to say.
+    for (const [name, text] of Object.entries(swept)) expect([name, text.split(/(?<=[.!?])\s+/u).length > 1]).toEqual([name, true]);
     expect(Object.entries(swept).flatMap(([name, text]) => asking(text).map((sentence) => `${name}: ${sentence}`))).toEqual([]);
     // The one sentence of the corpus that names running the subject says the session cannot.
     expect(Object.values(swept).flatMap((text) => text.split(/(?<=[.!?])\s+/u).filter((sentence) => EXECUTE.test(sentence.replace(/\s+/gu, ' ')))).map((sentence) => sentence.replace(/\s+/gu, ' ')))

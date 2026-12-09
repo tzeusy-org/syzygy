@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -570,9 +570,12 @@ describe('the real launcher: a session starts only on a version of the tool its 
     + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
 
   it.each([
-    ['a version not proven', '9.9.10 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.10 (stub tool), which is not a version its confinement was proven at: ${remedy}`],
-    ['a pre-release of a proven version', '9.9.9-beta.1 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9-beta.1 (stub tool), which is not a version its confinement was proven at: ${remedy}`],
-    ['a build of a proven version', '9.9.9+patched', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9+patched, which is not a version its confinement was proven at: ${remedy}`],
+    // Only the leading number of the tool's line is printed, never the rest, and a line with none is named by a fixed text
+    // (syzygy-x0j4.21): the line is not screened.
+    ['a version not proven', '9.9.10 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.10, which is not a version its confinement was proven at: ${remedy}`],
+    ['a pre-release of a proven version', '9.9.9-beta.1 (stub tool)', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9 followed by other characters, which is not a version its confinement was proven at: ${remedy}`],
+    ['a build of a proven version', '9.9.9+patched', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.9 followed by other characters, which is not a version its confinement was proven at: ${remedy}`],
+    ['a version followed by more text', '9.9.10 planted-line-text', (tool: AgentTool) => `the session tool ${tool.command} reports version 9.9.10, which is not a version its confinement was proven at: ${remedy}`],
     ['a version that is not known', '', (tool: AgentTool) => `the session tool ${tool.command}'s version is not known (${[tool.command, ...tool.versionOptions].join(' ')} printed no version), so its confinement is not proven: ${remedy}`],
   ])('stops the run evidence or access blocked on %s, naming the remedy, with nothing built, sent or started', async (_name, version, detail) => {
     const { out, tool, record } = await gated(version);
@@ -584,6 +587,15 @@ describe('the real launcher: a session starts only on a version of the tool its 
     const stop = record['stop'] as Record<string, unknown>;
     expect(stop['reason']).toBe('evidence or access blocked');
     expect(stop['detail']).toBe(detail(tool));
+    expect(JSON.stringify(record)).not.toContain('planted-line-text');
+  });
+
+  it('names a version line with no leading number by a fixed text, never the line (syzygy-x0j4.21)', () => {
+    // The launcher reads such a line as Unknown before it gets here; the check itself still never prints it.
+    const { scratch } = scratchWithSubject();
+    const tool = stubTool(scratch, 'success');
+    expect(unprovenVersion(tool, 'stub tool planted-line-text 9.9.9'))
+      .toBe(`the session tool ${tool.command} reports a version line not recognised, which is not a version its confinement was proven at: ${remedy}`);
   });
 
   it('gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended', async () => {

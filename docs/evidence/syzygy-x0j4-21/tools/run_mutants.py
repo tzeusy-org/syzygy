@@ -38,6 +38,7 @@ T013 = ("e2e", "apps/syzygy/src/explain/pex-req-013.test.ts")
 T010 = ("e2e", "apps/syzygy/src/explain/pex-req-010.test.ts")
 T021 = ("integration", "apps/syzygy/src/explain/pex-req-021.test.ts")
 T052 = ("integration", "apps/syzygy/src/explain/pex-req-052.test.ts")
+TRUNNER = ("integration", "apps/syzygy/src/explain/session-runner.test.ts")
 CORE = ("unit", "packages/polaris-explanation/src/publication.test.ts")
 GIT = "apps/syzygy/src/explain/git-source.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
@@ -68,6 +69,11 @@ MUTANTS = [
      [("        const bytes = new TextEncoder().encode(body.kind === 'withheld' ? WITHHELD_MARKER : body.text);", "        const bytes = file.bytes;")], T002),
     ("S5-built-name-unscreened", "PEX-REQ-002", "a built file whose name matches is built and sent", EGRESS,
      [("        const name = screenText(file.path);\n        if (name.kind !== 'clean') {", "        const name = screenText(file.path);\n        if (false) {")], T002),
+    ("S6-version-line-in-stop", "PEX-REQ-002", "the version line the tool printed reaches the stop's detail whole, unscreened", RUNNER,
+     [("    return `the session tool ${tool.command} reports ${shown}, which is not a version its confinement was proven at: ${remedy}`;",
+       "    return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;")], TRUNNER),
+    ("S7-unrecognised-line-printed", "PEX-REQ-002", "a version line with no leading number is printed as it stands", RUNNER,
+     [("leading === undefined ? 'a version line not recognised' :", "leading === undefined ? version :")], TRUNNER),
     # PEX-REQ-003.
     ("D1-undeclared-permitted", "PEX-REQ-003", "a send to a provider the run did not declare is permitted", CORE_EGRESS,
      [("const provider = question.declaration.providers.find((candidate) => candidate.name === question.provider);",
