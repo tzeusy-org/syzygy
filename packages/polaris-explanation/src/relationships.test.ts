@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AssessmentRecord, RelationshipDisposition } from './assessment.js';
 import { candidateRelationships, relationshipRecords, requiredRelationships } from './relationships.js';
+import type { RunRecord } from './run-record.js';
+import { stopAfterAssessment } from './stop.js';
 
 const valid = (candidate: string, relationships: readonly RelationshipDisposition[]): AssessmentRecord => ({
   candidate, attempt: `coach-${candidate}`, origin: 'stand-in', sha256: 'b'.repeat(64), valid: true,
@@ -76,5 +78,22 @@ describe('candidateRelationships: drawn with its figure, missing, or Unknown not
         { relationship: 'a timeout ends the call', disposition: { unknown: 'not assessed for this candidate' } },
       ] },
     ]);
+  });
+});
+
+describe('the stop reads a relationship Unknown for the candidate as not drawn (PEX-REQ-032)', () => {
+  it('stops a candidate whose own valid assessment leaves out a relationship another listed at plateau, naming it Unknown', () => {
+    const record = {
+      assessments: [
+        valid('c-1', [{ relationship: 'a redirect re-sends', disposition: 'drawn', figure: 'pages/flow.html#redirect' }]),
+        valid('c-2', []),
+      ],
+      candidates: [{ identity: 'c-2', route: [{ kind: 'opening', href: 'pages/index.html#pex-opening-1' }], trustFailures: [] }],
+      checks: [],
+      escalations: [],
+    } as unknown as RunRecord;
+    const stop = stopAfterAssessment(record, 'c-2');
+    expect(stop.reason).toBe('plateau');
+    expect(stop.detail).toContain('a required relationship is not drawn (a redirect re-sends, Unknown: not assessed for this candidate)');
   });
 });
