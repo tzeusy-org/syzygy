@@ -54,6 +54,11 @@ describe('the author\'s view is given only on a clone whose working tree is the 
       checkerGit(clone, 'update-index', '--assume-unchanged', 'README.md');
       writeFileSync(join(clone, 'README.md'), 'changed behind the index\n');
     }, 'a tracked file in the working tree differs from its blob at the pinned commit'],
+    // Only the top-level .git is the clone's own: a .git below it is never a tracked path, so the walk judges what it holds.
+    ['a git directory below the top, as a nested clone leaves', (clone: string) => {
+      mkdirSync(join(clone, 'src', '.git'));
+      writeFileSync(join(clone, 'src', '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    }, 'the working tree holds a file the pinned commit does not track (untracked or ignored)'],
     ['a missing tracked file', (clone: string) => rmSync(join(clone, 'docs', 'guide.md')),
       'a tracked file of the pinned commit is missing from the working tree'],
     ['an untracked symbolic link', (clone: string) => symlinkSync('/etc/hostname', join(clone, 'link')),

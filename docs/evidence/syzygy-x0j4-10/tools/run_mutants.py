@@ -41,7 +41,7 @@ T_VIEW = ("integration", ["apps/syzygy/src/explain/author-view.test.ts"])
 T_RUNNER = ("integration", ["apps/syzygy/src/explain/session-runner.test.ts"])
 T_003 = ("integration", ["apps/syzygy/src/explain/pex-req-003.test.ts"])
 T_LIVE = ("integration", ["apps/syzygy/src/explain/live-steps.test.ts"])
-T_WORKING = ("integration", ["apps/syzygy/src/explain/working-directory.test.ts"])
+T_WORKING = ("unit", ["packages/polaris-explanation/src/working-directory.test.ts"])
 
 MUTANTS = [
     # The clone check (git-source.ts).
@@ -106,7 +106,7 @@ MUTANTS = [
      " || file.path.split('/')[0] === VIEW_DIRECTORY) {", ") {", T_RUNNER),
     # The command (command.ts).
     ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives the author the view", COMMAND,
-     "authorStepRuns && !inputs.admittedOnly", "authorStepRuns", T_LIVE),
+     "authorStepRuns && !inputs.admittedOnly", "authorStepRuns", T_RUNNER),
     ("C2-stand-in-refusal-dropped", "PEX-REQ-004", "--admitted-only beside a stand-in configured with the read starts, the disclosure then false", COMMAND,
      "  if (inputs.admittedOnly && !authorLive && standIn.authorReadsUnscreenedClone) {", "  if (false) {", T_LIVE),
     # The hand-over and the checker (packages/polaris-explanation).

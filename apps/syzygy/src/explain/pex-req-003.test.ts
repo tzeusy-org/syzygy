@@ -89,6 +89,21 @@ describe('PEX-REQ-003: a declared provider receives only screened, classified co
   });
 });
 
+describe("PEX-REQ-003: the command builds nothing where the author's view is bound (polaris-explanation 0.2.10)", () => {
+  it('refuses a built file under subject/, which only the namespace binds, and builds it nowhere', async () => {
+    const { out, args } = fixture(`{"providers":[${WIDE}]}\n`);
+    let refusal: unknown;
+    const sessions = async (run: PreparedRun) => {
+      refusal = await run.workingDirectory('author-1', [{ path: 'subject/README.md', bytes: new TextEncoder().encode('a built copy\n') }])
+        .then(() => 'built', (cause: Error) => cause.message);
+      return undefined;
+    };
+    await runExplain(args, declaredDependencies(sessions));
+    expect(refusal).toBe('a built file must lie under the working directory, outside source/, out/ and subject/; got "subject/README.md"');
+    expect(existsSync(join(out, 'work', 'author-1', 'subject'))).toBe(false);
+  });
+});
+
 describe('PEX-REQ-003: an undeclared destination receives nothing', () => {
   it('refuses the send, starts nothing, and records the refusal without content', async () => {
     const { out, args } = fixture(`{"providers":[${WIDE}]}\n`);
