@@ -10,6 +10,11 @@ selection runs twice and must agree) over this file's list, and writes the recor
 
 Usage, from the repository root of a clean checkout at the commit to record:
   MUTANT_TMP_ROOT=/tmp/m-62 python3 docs/evidence/syzygy-x0j4-6-2/tools/run_mutants_b2.py --out <record.json>
+    [--only <id,id,...>] [--with-b1]
+
+`--only` runs the named mutants alone. `--with-b1` adds B1's mutants (`run_mutants.py`), whose subjects B2 and the merges of
+main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, retargeted at the lines that now hold the same
+decision (`B1_RETARGETED`). Used after a merge moved subjects, so every mutant over a moved subject is run again there.
 
 It rewrites sources in place while it runs: do not edit the tree until it exits.
 """
@@ -97,18 +102,52 @@ MUTANTS = [
 ]
 
 
+# B1's mutants whose lines B2 rewrote, at the lines that now make the same decision.
+B1_RETARGETED = {
+    "F6-author-not-fitting-falls-through": ("F6b-author-not-fitting-falls-through", "PEX-REQ-050",
+        "the command publishes and assesses after the author step did not fit", COMMAND,
+        "      if (ended.blocked === undefined && ended.exhausted === undefined) {", "      if (ended.blocked === undefined) {",
+        ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
+    "S6-no-coach-below-budget": ("S6b-no-coach-below-budget", "PEX-REQ-051",
+        "a run with no coach and a step that did not fit stops budget exhausted", STOP,
+        "  if (coachless !== undefined && inputs.noCoach !== undefined) return",
+        "  if (coachless !== undefined && inputs.noCoach !== undefined && inputs.exhausted === undefined) return",
+        ("unit", "packages/polaris-explanation/src/stop.test.ts")),
+}
+
+
 def main() -> int:
-    base.MUTANTS[:] = MUTANTS
+    argv = sys.argv[1:]
+    only: set[str] | None = None
+    with_b1 = False
+    rest: list[str] = []
+    at = 0
+    while at < len(argv):
+        if argv[at] == "--only" and at + 1 < len(argv):
+            only = set(argv[at + 1].split(","))
+            at += 2
+            continue
+        if argv[at] == "--with-b1":
+            with_b1 = True
+        else:
+            rest.append(argv[at])
+        at += 1
+    sys.argv[1:] = rest
+    chosen = [mutant for mutant in MUTANTS if only is None or mutant[0] in only]
+    if with_b1:
+        chosen += [B1_RETARGETED.get(mutant[0], mutant) for mutant in list(base.MUTANTS)]
+    base.MUTANTS[:] = chosen
     out = None
-    for at, arg in enumerate(sys.argv):
-        if arg == "--out" and at + 1 < len(sys.argv):
-            out = sys.argv[at + 1]
+    for at, arg in enumerate(rest):
+        if arg == "--out" and at + 1 < len(rest):
+            out = rest[at + 1]
     status = base.main()
     if out is not None and Path(out).exists():
         record = json.loads(Path(out).read_text())
         record["title"] = ("syzygy-x0j4.6.2 B2 rule-6 mutants: Decide, the ordered keep rule, the escalation on the way to a round, "
                            "the kept candidate's site, the stand-in's recordings and a new commit's lineage")
         record["tool"] = "docs/evidence/syzygy-x0j4-6-2/tools/run_mutants_b2.py (over run_mutants.py's machinery)"
+        record["arguments"] = argv
         Path(out).write_text(json.dumps(record, indent=2) + "\n")
     return status
 
