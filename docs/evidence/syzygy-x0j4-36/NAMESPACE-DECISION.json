@@ -272,5 +272,10 @@
   "label": "Observed",
   "claim": "the probes ran from a process whose own mount view (the orca service's) already holds tmpfs over /home and /run/user: outside any bwrap namespace, /home shows only the operator's home and /run/user is empty",
   "consequence": "[Inferred] the namespace no longer rests on that view: it hides /run whole, /run/user with it, by its own --tmpfs, which every recorded argv carries, and the walk judges the namespace as it is, not the places listed"
+ },
+ "devices": {
+  "label": "Observed",
+  "claim": "with /dev read-only the tool still has what it needs. A real Haiku session in the launcher's namespace (the built argv of 25f3516f9, strace on openat, getrandom and ioctl, a dummy hello.txt) completed in 3 turns and wrote out.txt. It opened nothing under /dev. Its 11 getrandom calls succeeded, and stdin, stdout and stderr answered TCGETS2 with ENOTTY: pipes, no terminal. The namespace's own Python, run in the same namespace, wrote to /dev/null, read 0 bytes from it, read 32 bytes from /dev/urandom, found no descriptor a tty, and could not make a file in /dev (EROFS)",
+  "writable": "the walk in each record found the working directory and TMPDIR the only directories a file can be made in; every other directory access() called writable refused the file (procfs's per-process descriptor directories ENOENT, /dev/pts EACCES)"
  }
 }
