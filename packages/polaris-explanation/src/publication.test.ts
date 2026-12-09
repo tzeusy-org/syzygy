@@ -97,6 +97,24 @@ describe('admission refuses by class', () => {
     ['a CDATA section', page('<svg xmlns="http://www.w3.org/2000/svg"><![CDATA[x]]></svg>'), ['unparseable']],
     ['a comment holding "--"', page('<!-- a -- b -->'), ['unparseable']],
     ['an element inside an SVG title', page('<svg xmlns="http://www.w3.org/2000/svg"><title><a>x</a></title></svg>'), ['unparseable']],
+    // Text a reader is claimed to read and does not see, and marks no check reads (syzygy-x0j4.30, syzygy-x0j4.21).
+    ['an evidence reference on an SVG title', page('<svg xmlns="http://www.w3.org/2000/svg"><title data-pex-ref="a.py#L1">x</title></svg>'), ['unlisted-construct']],
+    ['text in an SVG desc inside a cited group', page('<svg xmlns="http://www.w3.org/2000/svg"><g data-pex-ref="a.py#L1"><desc>x</desc></g></svg>'), ['unlisted-construct']],
+    ['text in an SVG title inside a label', page('<svg xmlns="http://www.w3.org/2000/svg"><text>a<title>x</title></text></svg>'), ['unlisted-construct']],
+    ['text in an SVG title inside a cited paragraph', page('<p data-pex-ref="a.py#L1">a <svg xmlns="http://www.w3.org/2000/svg"><title>x</title></svg></p>'), ['unlisted-construct']],
+    ['a title attribute on a statement', page('<p data-pex-kind="inference" title="x">a</p>'), ['unlisted-construct']],
+    ['a title attribute on a qualification', page('<p data-pex-framing="">a <span data-pex-condition="" title="x">b</span></p>'), ['unlisted-construct']],
+    ['a title attribute inside a cited statement', page('<p data-pex-ref="a.py#L1">a <em title="x">b</em></p>'), ['unlisted-construct']],
+    ['a quotation with no reference of its own', page('<p data-pex-ref="a.py#L1">a <q data-pex-quote="">b</q></p>'), ['unlisted-construct']],
+    ['an evidence reference on the body', page('<p>x</p>').replace('<body>', '<body data-pex-ref="a.py#L1">'), ['unlisted-construct']],
+    ['a quotation on the html element', page('<p>x</p>').replace('<html lang="en">', '<html lang="en" data-pex-quote="">'), ['unlisted-construct']],
+    // The #1235 review: a reference on an element in the head (S2), and text or marks inside SVG definitions or a marker (S1).
+    ['an evidence reference on the head\'s title', page('<p>x</p>').replace('<title>t</title>', '<title data-pex-ref="a.py#L1">t</title>'), ['unlisted-construct']],
+    ['a cited SVG text inside definitions', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><text data-pex-ref="a.py#L1">x</text></defs></svg>'), ['unlisted-construct']],
+    ['a cited group inside definitions', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><g data-pex-ref="a.py#L1"><rect></rect></g></defs></svg>'), ['unlisted-construct']],
+    ['an unmarked SVG text inside a marker', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><marker><text>x</text></marker></defs></svg>'), ['unlisted-construct']],
+    ['an unmarked SVG tspan inside definitions', page('<svg xmlns="http://www.w3.org/2000/svg"><defs><g><tspan>x</tspan></g></defs></svg>'), ['unlisted-construct']],
+    ['a mark on the definitions themselves', page('<svg xmlns="http://www.w3.org/2000/svg"><defs data-pex-edge=""></defs></svg>'), ['unlisted-construct']],
     ['a page with no head', '<!DOCTYPE html>\n<html><body><p>x</p></body></html>\n', ['unparseable']],
     ['text loose in a table', page('<table><tr><td>a</td></tr>loose</table>'), ['unparseable']],
     ['a link inside a link', page('<a href="a.html"><span><a href="b.html">x</a></span></a>'), ['unparseable']],
@@ -673,6 +691,11 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ]);
     expect(classes(page('<p>x</p>'))).toEqual([]);
     expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><title>A drawing</title><text>x</text></svg>'))).toEqual([]);
+    // A title naming a drawing no reference cites (above), and a title attribute outside every claim, are admitted (syzygy-x0j4.30).
+    expect(classes(page('<p data-pex-framing="" title="About">a <abbr title="HyperText">HTML</abbr></p>'))).toEqual([]);
+    expect(classes(page('<p data-pex-ref="a.py#L1">a <q data-pex-ref="a.py#L1" data-pex-quote="">b</q></p>'))).toEqual([]);
+    // Definitions and a marker holding only shapes are admitted (the #1235 review S1).
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><defs><marker id="m"><path d="M0 0 L1 1"></path></marker></defs><line marker-end="url(#m)"></line></svg>'))).toEqual([]);
   });
 
   it('places an opening, journey or equivalent anchor at the first phrasing of a table, a row group or a list, never as its child (x0j4.18 item 2)', () => {

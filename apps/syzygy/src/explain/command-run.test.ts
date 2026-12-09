@@ -60,9 +60,10 @@ describe('an output directory the command cannot create', () => {
 
 describe("git's own message reaches the operator's terminal, never the record or the site", () => {
   it.each([
-    ['a revision that names no commit', 'existing', 'no-such-revision'],
-    ['a clone path that does not exist', 'missing', 'HEAD'],
-  ])('%s: the recorded and published reason names no path of the clone', async (_case, clone, revision) => {
+    ['a revision that names no commit', 'existing', 'no-such-revision', 'the revision "no-such-revision" does not resolve to exactly one commit in the clone'],
+    // Since the #1235 review N1 the clone is first checked to be the path named, so a missing one stops there.
+    ['a clone path that does not exist', 'missing', 'HEAD', 'the path named is not a clone: git finds no repository whose top is that path'],
+  ])('%s: the recorded and published reason names no path of the clone', async (_case, clone, revision, reason) => {
     const { scratch, subject } = scratchWithSubject();
     const repo = clone === 'existing' ? subject : join(scratch, 'no-such-clone');
     const out = join(scratch, 'run');
@@ -72,9 +73,7 @@ describe("git's own message reaches the operator's terminal, never the record or
     );
     expect(result.status).toBe(0);
     const record = readJson(join(out, 'run-record.json'));
-    expect((record['subject'] as Record<string, unknown>)['commit']).toEqual({
-      unknown: `the revision ${JSON.stringify(revision)} does not resolve to exactly one commit in the clone`,
-    });
+    expect((record['subject'] as Record<string, unknown>)['commit']).toEqual({ unknown: reason });
     expect(readFileSync(join(out, 'site', 'source.html'), 'utf8')).not.toContain(scratch);
     if (clone === 'missing') expect(result.stderr).toContain(`syzygy explain: git said: `);
   });

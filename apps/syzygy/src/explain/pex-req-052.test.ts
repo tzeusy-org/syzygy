@@ -17,7 +17,7 @@ import {
 } from './fixtures.testkit.js';
 import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
 import { standInLauncher } from './session-runner.js';
-import { asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, asText, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 
 const RECIPE_IDENTITY = '37fbb9c1756e3ddb588d78b3761ce494bec6c5eea7cfbc9aad10f63c7585a4d5';
@@ -178,6 +178,46 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       costUsd: why,
       charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' },
     })]);
+  });
+});
+
+describe('PEX-REQ-052: a check that cannot run is recorded as not run, never passed, and stops the run a recipe defect (syzygy-x0j4.21)', () => {
+  // The case 0.2.7 names: a figure whose drawing has no label a parser reads as text (PEX-REQ-012), on a candidate whose one
+  // assessment is valid, so the stop turns on the check alone.
+  const UNLABELLED = {
+    ...CANDIDATE,
+    'notes.html': CANDIDATE['notes.html']!.replace('</main>', [
+      '<figure data-pex-figure="" data-pex-kind="implementation">',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="1" width="20" height="20" data-pex-ref="src/main.py#L1"></rect></svg>',
+      '<div data-pex-text-equivalent=""><p>One box: the script.</p></div>',
+      '</figure>',
+      '</main>',
+    ].join('\n')),
+  };
+
+  it('records the label check not run with why, marks it at the figure, and stops recipe defect naming it', async () => {
+    const run = await runAssessed(asText(wellFormed()), { candidate: UNLABELLED });
+    expect(run.result.status).toBe(0);
+    const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
+    expect((run.record['assessments'] as { valid: boolean }[]).map((entry) => entry.valid)).toEqual([true]);
+    const label = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'text-equivalent');
+    expect(label.map((check) => [check['candidate'], check['subject'], check['result'], check['detail']])).toEqual([
+      [identity, 'pages/notes.html#pex-figure-1', 'not-run', 'label check not run: the drawing has no label a parser reads as text'],
+    ]);
+    // Not run is never passed: no check on the figure reads passed.
+    expect(label.filter((check) => check['result'] === 'passed')).toEqual([]);
+    expect(readFileSync(join(run.site, 'pages/notes.html'), 'utf8')).toContain('<p data-pex-shell="check-not-run" data-pex-check="text-equivalent">Label check not run: the drawing has no label a parser reads as text.</p>');
+    const stop = run.record['stop'] as { reason: string; detail: string };
+    expect(stop.reason).toBe('recipe defect');
+    expect(stop.detail).toContain('text-equivalent on pages/notes.html#pex-figure-1');
+  });
+
+  it('the same candidate with a labelled drawing does not stop recipe defect: the check ran', async () => {
+    const labelled = { ...UNLABELLED, 'notes.html': UNLABELLED['notes.html']!.replace('</rect></svg>', '</rect><text x="2" y="30">script</text></svg>') };
+    const run = await runAssessed(asText(wellFormed()), { candidate: labelled });
+    const label = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'text-equivalent');
+    expect(label.map((check) => check['result'])).toEqual(['passed']);
+    expect((run.record['stop'] as { reason: string }).reason).not.toBe('recipe defect');
   });
 });
 

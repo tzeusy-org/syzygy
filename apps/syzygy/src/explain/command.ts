@@ -59,6 +59,9 @@ import {
   type SourceScreen,
   STEP_ROLES,
   USAGE_MEASURES,
+  checkLinks,
+  type LinkResult,
+  type RecordedCheck,
   type StepRole,
 } from '@syzygy/polaris-explanation';
 import { isArgvFault, readArgv } from '../argv.js';
@@ -454,14 +457,16 @@ async function prepare(
   const tellOperator = (fault: { readonly detail?: string }): void => {
     if (fault.detail !== undefined && fault.detail !== '') io.stderr(`syzygy explain: git said: ${fault.detail}\n`);
   };
-  // The declaration (PEX-REQ-003): read before anything could be sent, and recorded as read.
+  // The declaration (PEX-REQ-003): read before anything could be sent, and recorded as read. A declaration that cannot be read
+  // stops the run once the recipe and the policy are read too, so its record names both identities like every other run's
+  // (PEX-REQ-002, PEX-REQ-052; syzygy-x0j4.21). Nothing is sent and no source is read before that stop.
   const declaration = await readDeclarationFile(inputs.declaration);
   if ('fault' in declaration) {
     const unread = unknownBecause(declaration.fault);
     await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });
-    return { blocked: declaration.fault };
+  } else {
+    await write({ ...current(), declaration: declaration.declaration, disclosure: discloseRawRead(configured, declaration.declaration) });
   }
-  await write({ ...current(), declaration: declaration.declaration, disclosure: discloseRawRead(configured, declaration.declaration) });
 
   const recipe = await readRecipe(inputs.recipe);
   await write({ ...current(), recipe: { identity: 'unreadable' in recipe ? unknownBecause(recipe.unreadable) : recipeIdentity(recipe) } });
@@ -472,6 +477,7 @@ async function prepare(
   if ('unreadable' in policy) {
     const unread = unknownBecause(policy.unreadable);
     await write({ ...current(), screeningPolicy: { identity: unread }, classificationPolicy: { identity: unread } });
+    if ('fault' in declaration) return { blocked: declaration.fault, ...recipeRead };
     return { blocked: `the screening policy cannot be read: ${policy.unreadable}`, ...recipeRead };
   }
   await write({
@@ -479,6 +485,7 @@ async function prepare(
     screeningPolicy: { identity: policy.screen.policyIdentity },
     classificationPolicy: { identity: policy.policy?.identity ?? unknownBecause('the source screen in use is a stand-in that classifies no content') },
   });
+  if ('fault' in declaration) return { blocked: declaration.fault, ...recipeRead };
 
   // The pin (PEX-REQ-001): exactly one commit, recorded before any of its files is read.
   const pin = await resolvePin(inputs.repo, inputs.revision);
@@ -710,18 +717,47 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
 async function writeShellPages(site: string, record: RunRecord): Promise<Record<string, string>> {
   // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
   if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};
-  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
-  const candidate = record.candidates[0];
-  const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
-  const pages: Record<string, string> = {
-    [SOURCE_PAGE]: renderSourcePage(record),
-    [DISCLOSURE_PAGE]: renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship),
-  };
   const written: Record<string, string> = {};
-  for (const [name, text] of Object.entries(pages)) {
+  for (const [name, text] of Object.entries(shellPageTexts(record))) {
     if (await writeSitePage(path.join(site, name), text)) written[name] = digest(Buffer.from(text, 'utf8'));
   }
   return written;
+}
+
+/** The two shell pages as rendered from `record`. A run that published a candidate: the disclosure page is one of its site's
+ * pages, so it carries the authorship statement. */
+function shellPageTexts(record: RunRecord): Record<string, string> {
+  const candidate = record.candidates[0];
+  const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
+  return {
+    [SOURCE_PAGE]: renderSourcePage(record),
+    [DISCLOSURE_PAGE]: renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship),
+  };
+}
+
+/** The link check of the shell pages as the stop writes them (PEX-REQ-021; syzygy-x0j4.21): publication's check ran before they
+ * existed, so their links are checked here, against every file of the site, and each result is recorded under the kept
+ * candidate. Only a page the stop wrote is read. A run that published no candidate has no candidate to record a result under,
+ * and its site is the two shell pages alone. A link that does not resolve here is the shell's own defect, written after the
+ * stop was decided: its result is recorded failed with why, and the stop's audit names a page that could not be written. */
+function shellLinkChecks(record: RunRecord, shell: Readonly<Record<string, string>>, site: readonly string[]): RecordedCheck[] {
+  const candidate = record.keptCandidate ?? record.candidates[0]?.identity;
+  if (candidate === undefined) return [];
+  const texts = shellPageTexts(record);
+  const files: Record<string, string> = {};
+  for (const name of Object.keys(shell)) if (Object.hasOwn(texts, name)) files[name] = texts[name]!;
+  return checkLinks(files, site.filter((name) => !Object.hasOwn(files, name))).map((link) => shellLinkCheck(candidate, link));
+}
+
+/** One shell page's link as the record keeps it: resolved, external, or failed with why. */
+export function shellLinkCheck(candidate: string, link: LinkResult): RecordedCheck {
+  return {
+    candidate,
+    check: 'link',
+    subject: `${link.page}: ${link.href}`,
+    result: link.result === 'resolves' ? 'passed' : link.result === 'external' ? 'external' : 'failed',
+    detail: link.result === 'fails' ? `the link to ${link.href} does not resolve: ${link.detail}` : link.detail,
+  };
 }
 
 /** Writes one page of the site whole: into a new file of its own (`wx`, so no link or file standing there is written through),
@@ -775,10 +811,11 @@ async function finish(
   const closed = closeUnreached(current(), final.reason);
   const shell = await writeShellPages(site, closed);
   const pages: Record<string, string> = { ...audited.pages, ...shell };
-  await writeWhole(path.join(out, 'manifest.json'), renderManifest(closed, pages));
+  const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, shell, Object.keys(pages))] };
+  await writeWhole(path.join(out, 'manifest.json'), renderManifest(linked, pages));
   const files: Record<string, string> = { 'manifest.json': digest(await readFile(path.join(out, 'manifest.json'))) };
   for (const name of Object.keys(pages)) files[`site/${name}`] = pages[name]!;
-  await write(stopRunRecord(closed, { reason: final.reason, detail: final.detail, instant: deps.now() }, files));
+  await write(stopRunRecord(linked, { reason: final.reason, detail: final.detail, instant: deps.now() }, files));
   const recordDigest = digest(await readFile(recordFile));
   io.stdout(`syzygy explain: stopped: ${final.reason}\n${final.detail}\nrun record: ${recordFile}\n${recordDigest}\n`);
   return 0;

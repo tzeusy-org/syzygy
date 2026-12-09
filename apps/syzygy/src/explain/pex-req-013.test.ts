@@ -7,14 +7,14 @@
 // headless Chrome with focus emulation on and the network emulated offline (site-browser.testkit.ts); the stop list is read from
 // the published navigation, and the checker confirms it covers every figure by its own count of the published files. The test
 // prints the browser build it ran on. With no Chrome installed (SYZYGY_POC_BROWSER unset and none on PATH) the browser rows
-// skip, and say so in the run's output; they are not passed.
+// skip, and say so in the run's output and on standard error (`browserForRows`); they are not passed. On CI they fail instead.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
-  findBrowserExecutable, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+  browserForRows, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
@@ -50,7 +50,7 @@ const RING_FILES = {
   // mark, so the mark does not cover the ring's right side (#1205 recheck B1b).
   'c-marked.html': page('A mark beside the link', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="https://example.invalid/page">an outside page</a> after.</p>\n</main>'),
 };
-const executable = findBrowserExecutable();
+const executable = browserForRows('PEX-REQ-013');
 
 describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () => {
   it('records every published page\'s loads and every stop as passed on a clean site, and no trust failure', async () => {
@@ -229,6 +229,28 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       '#pex-journey-1 DT DL README.md#L1 in view',
       '#pex-cite-2 DT DL README.md#L1 in view',
     ]);
+  }, 60_000);
+
+  it('operates the disclosure link, every page\'s first focusable, by Tab and Enter alone, with focus visible, on every page (syzygy-x0j4.21)', async () => {
+    const DISCLOSURE = 'nav[data-pex-shell="disclosure"] a';
+    const pages = [...htmlFiles(run.site), 'disclosure.html'];
+    expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html', 'disclosure.html']);
+    const seen: [string, boolean, boolean, string][] = [];
+    for (const name of pages) {
+      seen.push(await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(join(run.site, name)).href);
+        const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: DISCLOSURE, index: 0 }));
+        await tab.press('Tab');
+        const first = await tab.evaluate<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(DISCLOSURE)})`);
+        const focused = await tab.evaluate<string[]>(styleExpression('active'));
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        const landed = await tab.evaluate<string>('location.href.slice(location.href.indexOf("/site/") + 6)');
+        return [name, first, JSON.stringify(focused) !== JSON.stringify(unfocused), landed] as [string, boolean, boolean, string];
+      }));
+    }
+    expect(seen).toEqual(pages.map((name) => [name, true, true, 'disclosure.html']));
   }, 60_000);
 
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {

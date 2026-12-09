@@ -111,8 +111,9 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     // 46 since the evidence page links back to the contents, one more link check (x0j4.24). 71 since x0j4.6.1: the passed opening
     // and journey checks (+2); the journey's input, two steps and outcome cite where its one step did, and the notes carry the
     // figure the drawn relationships name (+4 reference, +1 text-equivalent); and those five references and two figure stops add
-    // routes, so +5 keyboard and +13 link checks.
-    expect(checks.length).toBe(71);
+    // routes, so +5 keyboard and +13 link checks. 73 since the source and disclosure pages' links are checked at the stop (+2,
+    // syzygy-x0j4.21).
+    expect(checks.length).toBe(73);
 
     expect(repairHandOver(run.record as unknown as RunRecord, identity)).toEqual({
       format: 'polaris-explanation/repair-hand-over/1',
