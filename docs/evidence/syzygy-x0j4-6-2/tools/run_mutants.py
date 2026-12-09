@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rule-6 mutants for syzygy-x0j4.6.2, part B1 (A-468): the budget checked before every step, an overrun ending the run at
-once, the single stop decider and the usage totals (PEX-REQ-050, 051, 052). Each mutant is observed through the test file that
+once, the coach's captures made only for a coach that fits (the #1234 review's S1), the single stop decider and the usage totals (PEX-REQ-050, 051, 052). Each mutant is observed through the test file that
 states the property: the core's own tests for the arithmetic and the stop table, the conformance files for the command.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
@@ -47,7 +47,12 @@ MUTANTS = [
     ("F2-exact-fit-refused", "PEX-REQ-050", "a step whose ceiling equals what remains is not started", LOOP,
      "  if (ceiling > remaining) {", "  if (ceiling >= remaining) {", T050),
     ("F3-no-check-before-a-step", "PEX-REQ-050", "the runner starts a step whatever the budget", RUNNER,
-     "  if (fits !== undefined) {\n    if ('refused' in fits)", "  if (false) {\n    if ('refused' in fits)", T050),
+     "  const fits = withinBudget(run, input.settings, input.role);\n  if (fits !== undefined) return fits;",
+     "  const fits = withinBudget(run, input.settings, input.role);\n  if (false) return fits;", T050),
+    # The #1234 review's S1: the coach's captures made and recorded for a coach that will not start.
+    ("F7-captures-before-the-budget", "PEX-REQ-050", "a coach that does not fit still has its captures made and recorded", COACH_STEP,
+     "  const fits = withinBudget(input.run, settings, 'coach');\n  if (fits !== undefined) return fits;\n",
+     "", T050),
     ("F4-coach-not-fitting-ignored", "PEX-REQ-050", "a coach step that does not fit reads as no assessment, not budget exhausted", COACH_STEP,
      "  if ('exhausted' in ended) return { exhausted: ended.exhausted };", "  if ('exhausted' in ended) return {};", T050),
     ("F5-escalation-not-fitting-ignored", "PEX-REQ-050", "an escalation that does not fit is passed over and the run stops by the later rows", COACH_STEP,
@@ -76,6 +81,10 @@ MUTANTS = [
     ("S2-budget-above-blocked", "PEX-REQ-051", "a blocked run over budget stops budget exhausted", STOP,
      "  if (inputs.blocked !== undefined) return naming(stopWithoutLoop(inputs.blocked));",
      "  if (inputs.blocked !== undefined && overrun(record.configuration.budget, record.attempts) === undefined) return naming(stopWithoutLoop(inputs.blocked));", TSTOP),
+    # The #1234 review's R4: a published candidate with no coach ranked below the budget.
+    ("S6-no-coach-below-budget", "PEX-REQ-051", "a run with no coach and a step that did not fit stops budget exhausted", STOP,
+     "  if (kept !== undefined && inputs.noCoach !== undefined) return",
+     "  if (kept !== undefined && inputs.noCoach !== undefined && inputs.exhausted === undefined) return", TSTOP),
     ("S3-defect-above-budget", "PEX-REQ-051", "a run over budget that published nothing stops recipe defect", STOP,
      "  if (exhausted !== undefined) return naming(", "  if (exhausted !== undefined && kept !== undefined) return naming(", TSTOP),
     ("S4-foreign-not-named", "PEX-REQ-051", "a foreign site file beside a blocked or exhausted run goes unnamed", STOP,

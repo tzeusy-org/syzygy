@@ -150,8 +150,9 @@ chosen; the command asks both and starts or ends nothing on its own say.
 - An attempt is charged its reported figure in the budget's measure, or
   its ceiling when that figure is Unknown. When an attempt's charge takes
   the run past its budget, the run ends at once: the overrun is recorded,
-  the overrunning attempt's charge stays recorded, and nothing it returned
-  is taken in, published or handed on. Its copy stays under
+  the overrunning attempt's charge stays recorded, and what it returned
+  is used no further: never published, assessed or handed on, not even
+  as an invalid assessment. The screened intake copy stays under
   `candidates/<attempt>/`.
 - A budget whose measure is not one the session tool reports, or not the
   measure of the recipe's ceilings, starts no step: the arithmetic refuses

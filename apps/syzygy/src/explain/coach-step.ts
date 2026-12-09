@@ -49,7 +49,7 @@ import { decodeUtf8, sha256 as digest } from '@syzygy/support';
 import type { Capturer } from './capture.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
 import { readBounded } from './held-read.js';
-import { runAttempt, type SessionLauncher } from './session-runner.js';
+import { runAttempt, withinBudget, type SessionLauncher } from './session-runner.js';
 import { siteRegularFiles } from './site-audit.js';
 
 /** The most bytes of an `assessment.json` or an `answer.md` read; a longer one is not read. */
@@ -82,7 +82,7 @@ export interface CoachInput {
 }
 
 /** What the step answers the command: the run blocked, with why; the run's budget ended it, with why (the coach or escalation
- * step did not fit, or its attempt passed the budget: nothing it returned is taken in, PEX-REQ-050); the candidate left
+ * step did not fit, or its attempt passed the budget: what it returned is used no further, PEX-REQ-050); the candidate left
  * unassessed, with why no coach attempt was started; or nothing, when its one assessment (and the escalation, if one was owed) is
  * recorded. */
 export type CoachOutcome = { readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | Record<string, never>;
@@ -154,6 +154,9 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if (input.recipe === undefined) return { unassessed: 'the recipe could not be read, so no coach attempt was started' };
   const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);
   if ('fault' in settings) return { unassessed: `no coach attempt was started: ${settings.fault}` };
+  // The budget first: a coach that will not start is handed nothing, so no capture is made or recorded for it (PEX-REQ-050).
+  const fits = withinBudget(input.run, settings, 'coach');
+  if (fits !== undefined) return fits;
   const { candidate, pages } = input.published;
   const profile = await readProfile(input.recipe, input.profiles);
   const site = await siteFiles(path.join(input.out, 'site'));

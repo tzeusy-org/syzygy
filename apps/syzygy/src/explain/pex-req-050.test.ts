@@ -260,6 +260,9 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1']);
     expect(sendsOf(run.record)).toEqual(['author-1']);
     expect(attemptsOf(run.record)).toEqual([{ attempt: 'author-1', charged }]);
+    // Nothing is made for a coach that will not start: no capture taken, none recorded (the #1234 review's S1).
+    expect(run.captures).toEqual([]);
+    expect(run.record['captures']).toEqual([]);
     // The candidate was published and is kept, with no assessment: recipe defect applies too, and the earlier row is recorded.
     expect((run.record['candidates'] as unknown[]).length).toBe(1);
     expect(run.record['assessments']).toEqual([]);
@@ -284,7 +287,7 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1100, charged: 1200, chargedAtCeiling: 0, remaining: 0, overrun: 100 });
   });
 
-  it('takes in nothing from a coach attempt that passed the budget, and starts no further step', async () => {
+  it('uses nothing further from a coach attempt that passed the budget, and starts no further step', async () => {
     const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1200', results: { coach: reporting(500) } });
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
     expect(run.record['assessments']).toEqual([]);

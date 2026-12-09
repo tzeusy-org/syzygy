@@ -73,7 +73,8 @@ describe('decideStop: one stop reason, the first row of the table that applies (
     ['an overrun the record shows, though no input says so', record({ assessment: valid(), attempts: [charged('author-1', 600), charged('coach-1', 600)] }), {},
       { reason: 'budget exhausted', detail: OVERRUN }],
     // Row 3, recipe defect.
-    ['a site file nobody wrote', record({ assessment: valid() }), { foreign: ['a.html', 'b.html'] }, { reason: 'recipe defect', detail: FOUND }],
+    ['a site file nobody wrote beside a plateau candidate', record({ assessment: valid(['pages/index.html']) }), { foreign: ['a.html', 'b.html'] }, { reason: 'recipe defect', detail: FOUND }],
+    ['a site file nobody wrote beside an invalid assessment', record({ assessment: invalid }), { foreign: ['a.html', 'b.html'] }, { reason: 'recipe defect', detail: FOUND }],
     ['no candidate published', record({ kept: false }), { unpublished: 'the author attempt ended tool-error, so its result is no candidate' },
       { reason: 'recipe defect', detail: 'no candidate was published: the author attempt ended tool-error, so its result is no candidate' }],
     ['a kept candidate no coach attempt assessed', record({}), { unassessed: 'no coach attempt was started: the recipe holds no settings.json' },
@@ -90,6 +91,8 @@ describe('decideStop: one stop reason, the first row of the table that applies (
     // Two rows apply: the earlier is recorded.
     ['blocked and over budget: blocked', record({ attempts: [charged('author-1', 600), charged('coach-1', 600)] }), { blocked: 'the provider anthropic refused the coach attempt' },
       { reason: 'evidence or access blocked', detail: 'the provider anthropic refused the coach attempt' }],
+    ['no coach to assess a published candidate, and a step that did not fit: blocked', record({}), { noCoach: 'the command was given no session launcher', exhausted: NOT_STARTED },
+      { reason: 'evidence or access blocked', detail: `candidate ${KEPT} was published, and the run had no coach to assess it: the command was given no session launcher; an assessment needs a coach, so the run could not go on` }],
     ['over budget and nothing published: budget exhausted', record({ kept: false, attempts: [charged('author-1', 1200)] }), { unpublished: 'the author attempt passed the budget' },
       { reason: 'budget exhausted', detail: 'the run passed its budget: 1200 output-tokens charged against a budget of 1000 output-tokens, an overrun of 200, after attempt author-1' }],
     ['a site file nobody wrote beside a ready candidate: recipe defect', record({ assessment: valid() }), { foreign: ['a.html', 'b.html'] },
