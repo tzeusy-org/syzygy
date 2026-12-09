@@ -11,8 +11,9 @@
 //
 // The keep rule is PEX-REQ-051's ordered comparison, and only it: assessed, then trust by class, then coverage of the required
 // relationships, then the dimensions. Being newer is never a reason. Every comparison records the step that decided it and the
-// facts it compared: the per-class trust counts (found by a check and reported by the coach, summed, the two lists never merged),
-// the relationships each draws, and both candidates' dimensions.
+// facts it compared: the per-class trust counts (found by a check, reported by the coach, and how many of those the coach
+// reported that a check also found, matched one to one by class and subject, so such a failure counts once), the relationships
+// each draws, and both candidates' dimensions.
 import type { DimensionValue, Repair } from './assessment.js';
 import { escalationOwed } from './coach.js';
 import { candidateRelationships } from './relationships.js';
@@ -26,12 +27,18 @@ export const MOST_ROUNDS = 2;
 /** The step of PEX-REQ-051's ordered comparison that decided whether the later candidate is kept. */
 export type ComparisonStep = 'assessed' | 'trust' | 'coverage' | 'dimensions';
 
-/** One class's trust failures in a candidate: found by the capability's checks, and reported in its valid assessment. */
+/** One class's trust failures in a candidate: found by the capability's checks, reported in its valid assessment, and how many
+ * of the reported ones a check also found (`both`: a reported failure matched one to one to a found failure of the same class and
+ * subject). The class's failures are `found + reported - both`, so a failure both name counts once. */
 export interface ClassCount {
   readonly class: TrustFailureClass;
   readonly found: number;
   readonly reported: number;
+  readonly both: number;
 }
+
+/** The number of distinct trust failures a class count stands for. */
+const classFailures = (count: ClassCount): number => count.found + count.reported - count.both;
 
 /** What a comparison decided and the facts it rested on. `trust`, `coverage` and `dimensions` are null when an earlier step
  * decided before they were compared. */
@@ -117,11 +124,19 @@ function classCounts(record: RunRecord, candidate: string): ClassCount[] {
   const found = record.candidates.find((entry) => entry.identity === candidate)?.trustFailures ?? [];
   const assessment = record.assessments.find((entry) => entry.candidate === candidate);
   const reported = assessment !== undefined && assessment.valid ? assessment.trustFailures : [];
-  return TRUST_FAILURE_CLASSES.map((name) => ({
-    class: name,
-    found: found.filter((failure) => failure.class === name).length,
-    reported: reported.filter((failure) => failure.class === name).length,
-  }));
+  return TRUST_FAILURE_CLASSES.map((name) => {
+    const unmatched = found.filter((failure) => failure.class === name).map((failure) => failure.subject);
+    const ofClass = reported.filter((failure) => failure.class === name);
+    let both = 0;
+    for (const failure of ofClass) {
+      const at = unmatched.indexOf(failure.subject);
+      if (at >= 0) {
+        unmatched.splice(at, 1);
+        both += 1;
+      }
+    }
+    return { class: name, found: found.filter((failure) => failure.class === name).length, reported: ofClass.length, both };
+  });
 }
 
 /** The required relationships `candidate` draws, by its own valid assessment; an Unknown disposition is not drawn. */
@@ -154,7 +169,7 @@ export function compareCandidates(record: RunRecord, kept: string, later: string
   // 2. Trust, class by class.
   const trust = { kept: classCounts(record, kept), later: classCounts(record, later) };
   const total = (counts: readonly ClassCount[], name: TrustFailureClass): number =>
-    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found + count.reported, 0);
+    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);
   const more = TRUST_FAILURE_CLASSES.filter((name) => total(trust.later, name) > total(trust.kept, name));
   const fewer = TRUST_FAILURE_CLASSES.filter((name) => total(trust.later, name) < total(trust.kept, name));
   if (more.length > 0) return decided('trust', false, `the later candidate ${later} has more trust failures of class ${more.join(', ')}`, { trust, coverage: null, dimensions: null });

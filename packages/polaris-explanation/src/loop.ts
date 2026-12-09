@@ -59,12 +59,15 @@ function sumCharges(budget: Budget, attempts: readonly ChargedAttempt[]): Charge
 export type StepRefusal = { readonly exhausted: string } | { readonly refused: string };
 
 /** Whether a step of `role` may start: its ceiling, from the recipe's settings, is in the budget's measure and no more than the
- * budget less every charge so far. Undefined when it may. A ceiling equal to what remains fits. */
+ * budget less every charge so far. Undefined when it may. A ceiling equal to what remains fits. With `then`, the step is one
+ * that is worth starting only when the step after it can start too (the escalation, whose answer only a repair reads), so the
+ * two ceilings together must fit. */
 export function stepFits(
   budget: Budget,
   attempts: readonly ChargedAttempt[],
   settings: Pick<RecipeSettings, 'ceilings'>,
   role: StepRole,
+  then?: StepRole,
 ): StepRefusal | undefined {
   const sum = sumCharges(budget, attempts);
   if ('refused' in sum) return sum;
@@ -72,10 +75,14 @@ export function stepFits(
     return { refused: `the recipe's settings give the step ceilings in ${settings.ceilings.measure}, and the run's budget is in ${sum.measure}, so no step starts` };
   }
   const ceiling = entry(settings.ceilings.steps, role);
+  const after = then === undefined ? 0 : entry(settings.ceilings.steps, then);
   const remaining = budget.limit - sum.charged;
-  if (ceiling > remaining) {
+  if (ceiling + after > remaining) {
+    const charged = `the ${remaining} left of the budget of ${budget.limit} ${sum.measure} (${sum.charged} charged over ${attempts.length} ${attempts.length === 1 ? 'attempt' : 'attempts'})`;
     return {
-      exhausted: `the ${role} step was not started: its ceiling of ${ceiling} ${sum.measure} is more than the ${remaining} left of the budget of ${budget.limit} ${sum.measure} (${sum.charged} charged over ${attempts.length} ${attempts.length === 1 ? 'attempt' : 'attempts'})`,
+      exhausted: then === undefined
+        ? `the ${role} step was not started: its ceiling of ${ceiling} ${sum.measure} is more than ${charged}`
+        : `the ${role} step was not started: its ceiling of ${ceiling} and the ${then} step's after it of ${after}, ${ceiling + after} ${sum.measure} together, are more than ${charged}`,
     };
   }
   return undefined;

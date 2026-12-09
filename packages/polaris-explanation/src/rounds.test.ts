@@ -25,6 +25,8 @@ interface Parts {
   readonly drawn?: readonly string[];
   readonly reported?: readonly ReportedTrustFailure['class'][];
   readonly found?: readonly TrustFailure['class'][];
+  /** The subject of every reported failure; a found failure's subject is always `pages/index.html`. */
+  readonly reportedAt?: string;
   readonly repairs?: number;
   readonly question?: string | null;
   readonly valid?: boolean;
@@ -46,7 +48,7 @@ const assessment = (identity: string, parts: Parts): AssessmentRecord => (parts.
     scope: { pages: ['pages/index.html'], captures: [] },
     dimensions: NAMES.map((name, at) => score(name, (parts.dimensions ?? [3, 3]).at(at) ?? null)),
     relationships: (parts.drawn ?? []).map((relationship) => ({ relationship, disposition: 'drawn' as const, figure: 'pages/index.html#f' })),
-    trustFailures: (parts.reported ?? []).map((name) => ({ class: name, subject: 'pages/index.html', detail: `${name} reported` })),
+    trustFailures: (parts.reported ?? []).map((name) => ({ class: name, subject: parts.reportedAt ?? 'pages/index.html', detail: `${name} reported` })),
     repairs: Array.from({ length: parts.repairs ?? 0 }, () => REPAIR),
     question: parts.question ?? null,
   });
@@ -115,9 +117,9 @@ describe('decideLoop: the loop ends at Decide, saying why, or a round starts (PE
 });
 
 describe('compareCandidates: the ordered keep rule, step by step, never newer for its own sake (PEX-REQ-051)', () => {
-  const counts = (found: Record<string, number>, reported: Record<string, number>) => [
+  const counts = (found: Record<string, number>, reported: Record<string, number>, both: Record<string, number> = {}) => [
     'reference', 'link', 'text-equivalent', 'refused-page', 'redaction', 'opening-or-journey', 'statement-kind', 'qualification', 'offline-or-keyboard',
-  ].map((name) => ({ class: name, found: found[name] ?? 0, reported: reported[name] ?? 0 }));
+  ].map((name) => ({ class: name, found: found[name] ?? 0, reported: reported[name] ?? 0, both: both[name] ?? 0 }));
   const NONE = counts({}, {});
 
   it.each<[string, Parts, Parts, unknown]>([
@@ -126,13 +128,21 @@ describe('compareCandidates: the ordered keep rule, step by step, never newer fo
     ['the later one has more of one class, though fewer of another', { found: ['link'] }, { reported: ['reference', 'reference'] },
       { decidedBy: 'trust', laterKept: false, why: `the later candidate ${B} has more trust failures of class reference`,
         trust: { kept: counts({ link: 1 }, {}), later: counts({}, { reference: 2 }) }, coverage: null, dimensions: null }],
-    ['the later one has fewer, by a check, and no more of any', { found: ['link'], reported: ['link'] }, { reported: ['link'], dimensions: [1, 1] },
+    ['the later one has fewer, by a check, and no more of any', { found: ['link'], reported: ['link'], reportedAt: 'pages/journey.html' }, { reported: ['link'], dimensions: [1, 1] },
       { decidedBy: 'trust', laterKept: true, why: `the later candidate ${B} has fewer trust failures of class link and no more of any`,
         trust: { kept: counts({ link: 1 }, { link: 1 }), later: counts({}, { link: 1 }) }, coverage: null, dimensions: null }],
-    ['found and reported are summed per class, never merged', { found: ['link'] }, { reported: ['link'] },
+    ['one failure found by a check and one reported are one each', { found: ['link'] }, { reported: ['link'] },
       { decidedBy: 'dimensions', laterKept: false, why: `the later candidate ${B} is equal to the kept one on every step, and being newer is no reason`,
         trust: { kept: counts({ link: 1 }, {}), later: counts({}, { link: 1 }) }, coverage: { kept: [], later: [] },
         dimensions: { kept: [score(NAMES[0]!, 3), score(NAMES[1]!, 3)], later: [score(NAMES[0]!, 3), score(NAMES[1]!, 3)] } }],
+    ['a failure a check found and the coach also reported counts once, so trust is equal and coverage decides',
+      { found: ['reference'], reported: ['reference'], drawn: ['r1'], dimensions: [3, 3] }, { found: ['reference'], dimensions: [1, 1] },
+      { decidedBy: 'coverage', laterKept: false, why: `the later candidate ${B} does not draw r1, which the kept one draws`,
+        trust: { kept: counts({ reference: 1 }, { reference: 1 }, { reference: 1 }), later: counts({ reference: 1 }, {}) },
+        coverage: { kept: ['r1'], later: [] }, dimensions: null }],
+    ['a found failure matches one report of the same subject, not two', { found: ['link'], reported: ['link', 'link'] }, { reported: ['link'], dimensions: [1, 1] },
+      { decidedBy: 'trust', laterKept: true, why: `the later candidate ${B} has fewer trust failures of class link and no more of any`,
+        trust: { kept: counts({ link: 1 }, { link: 2 }, { link: 1 }), later: counts({}, { link: 1 }) }, coverage: null, dimensions: null }],
     ['the later one leaves out a relationship the kept one draws, though it draws another', { drawn: ['r1'] }, { drawn: ['r2'], dimensions: [4, 4] },
       { decidedBy: 'coverage', laterKept: false, why: `the later candidate ${B} does not draw r1, which the kept one draws`,
         trust: { kept: NONE, later: NONE }, coverage: { kept: ['r1'], later: ['r2'] }, dimensions: null }],

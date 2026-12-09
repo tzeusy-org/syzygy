@@ -37,7 +37,7 @@ import {
 } from '@syzygy/polaris-explanation';
 import type { FileToBuild, PreparedRun } from './egress.js';
 import { escalationStep } from './coach-step.js';
-import { runAttempt, type SessionLauncher } from './session-runner.js';
+import { runAttempt, withinBudget, type SessionLauncher } from './session-runner.js';
 
 /** A candidate the run published: its pages, its figures, where its site is staged, what publication wrote there (by path under
  * the site, with digests, and as text, for the stop to write the kept one to `site/`), and its authored files as kept, which a
@@ -143,9 +143,12 @@ async function round(
   const kept = context.staged.get(decision.from);
   if (kept === undefined) throw new Error(`the kept candidate ${decision.from} was not staged by this run`);
 
-  // The escalation, on the way to the repair (`design.md`: Decide, Escalate, Repair).
+  // The escalation, on the way to the repair (`design.md`: Decide, Escalate, Repair). Its answer is read only by the repair, so it
+  // is sent only when the repair's ceiling fits after its own; else the run is exhausted and nothing is sent.
   let answer: string | undefined;
   if (decision.question !== undefined) {
+    const room = withinBudget(run, settings, 'escalation', 'repair');
+    if (room !== undefined) return room;
     const asked = await escalationStep({
       run, launcher: context.escalationLauncher ?? launcher, out: context.out, recipe: context.recipe, candidate: decision.from,
       question: decision.question, pages: kept.pages, directory: kept.directory, write, current,

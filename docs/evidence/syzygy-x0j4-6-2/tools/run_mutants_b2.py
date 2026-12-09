@@ -10,11 +10,13 @@ selection runs twice and must agree) over this file's list, and writes the recor
 
 Usage, from the repository root of a clean checkout at the commit to record:
   MUTANT_TMP_ROOT=/tmp/m-62 python3 docs/evidence/syzygy-x0j4-6-2/tools/run_mutants_b2.py --out <record.json>
-    [--only <id,id,...>] [--with-b1]
+    [--only <id,id,...>] [--with-b1] [--review]
 
 `--only` runs the named mutants alone. `--with-b1` adds B1's mutants (`run_mutants.py`), whose subjects B2 and the merges of
 main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, retargeted at the lines that now hold the same
 decision (`B1_RETARGETED`). Used after a merge moved subjects, so every mutant over a moved subject is run again there.
+`--review` adds the mutants for the repairs of the review of #1239 (`REVIEW_MUTANTS`), K4 among them at the line that now
+counts a class's failures.
 
 It rewrites sources in place while it runs: do not edit the tree until it exits.
 """
@@ -102,6 +104,31 @@ MUTANTS = [
 ]
 
 
+# The review of #1239 at cb8618959 (reviewer-n, CORRECTIONS): a mutant for each repair, and K4 at the line that now counts.
+TLOOP = ("unit", "packages/polaris-explanation/src/loop.test.ts")
+LOOP = "packages/polaris-explanation/src/loop.ts"
+REVIEW_MUTANTS = [
+    ("K4b-reported-not-counted", "PEX-REQ-051", "the coach's reported trust failures are not counted", ROUNDS,
+     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);",
+     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found, 0);", TROUNDS),
+    ("V1-found-and-reported-summed", "PEX-REQ-051", "a failure a check found and the coach also reported counts twice (F1)", ROUNDS,
+     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);",
+     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found + count.reported, 0);", TROUNDS),
+    ("V2-match-not-one-to-one", "PEX-REQ-051", "one found failure matches every report of its subject (F1)", ROUNDS,
+     "        unmatched.splice(at, 1);", "        void at;", TROUNDS),
+    ("V3-repeat-recorded-again", "PEX-REQ-051", "a repaired result equal to a published candidate is recorded a second time (F2)", COMMAND,
+     "  if (known !== undefined) return known;", "  void known;", T050),
+    ("V4-round-1-recording-for-every-round", "PEX-REQ-051", "every round asks the stand-in for repair-1's recording (F3)", LOOP_STEP,
+     "launcher.recorded('repair', repairAttempt(next))", "launcher.recorded('repair', repairAttempt(1))", T050),
+    ("V5-escalation-before-the-repair-fits", "PEX-REQ-050", "the escalation is sent though the repair after it cannot fit (F5)", LOOP_STEP,
+     "    if (room !== undefined) return room;", "    void room;", T050),
+    ("V6-escalation-room-alone", "PEX-REQ-050", "the escalation's room is checked without the repair after it (F5)", LOOP_STEP,
+     "withinBudget(run, settings, 'escalation', 'repair')", "withinBudget(run, settings, 'escalation')", T050),
+    ("V7-next-step-ceiling-ignored", "PEX-REQ-050", "stepFits ignores the ceiling of the step after (F5)", LOOP,
+     "  if (ceiling + after > remaining) {", "  if (ceiling > remaining) {", TLOOP),
+]
+
+
 # B1's mutants whose lines B2 rewrote, at the lines that now make the same decision.
 B1_RETARGETED = {
     "F6-author-not-fitting-falls-through": ("F6b-author-not-fitting-falls-through", "PEX-REQ-050",
@@ -120,6 +147,7 @@ def main() -> int:
     argv = sys.argv[1:]
     only: set[str] | None = None
     with_b1 = False
+    review = False
     rest: list[str] = []
     at = 0
     while at < len(argv):
@@ -129,11 +157,13 @@ def main() -> int:
             continue
         if argv[at] == "--with-b1":
             with_b1 = True
+        elif argv[at] == "--review":
+            review = True
         else:
             rest.append(argv[at])
         at += 1
     sys.argv[1:] = rest
-    chosen = [mutant for mutant in MUTANTS if only is None or mutant[0] in only]
+    chosen = [mutant for mutant in MUTANTS + (REVIEW_MUTANTS if review else []) if only is None or mutant[0] in only]
     if with_b1:
         chosen += [B1_RETARGETED.get(mutant[0], mutant) for mutant in list(base.MUTANTS)]
     base.MUTANTS[:] = chosen

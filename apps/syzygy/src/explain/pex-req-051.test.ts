@@ -67,7 +67,7 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect(only!.comparison!.trust!.kept.map((entry) => entry.class)).toEqual([
       'reference', 'link', 'text-equivalent', 'refused-page', 'redaction', 'opening-or-journey', 'statement-kind', 'qualification', 'offline-or-keyboard',
     ]);
-    expect(referenceCounts(only!.comparison)).toEqual({ kept: { class: 'reference', found: 0, reported: 0 }, later: { class: 'reference', found: 1, reported: 0 } });
+    expect(referenceCounts(only!.comparison)).toEqual({ kept: { class: 'reference', found: 0, reported: 0, both: 0 }, later: { class: 'reference', found: 1, reported: 0, both: 0 } });
     expect([loopEnd(run), stopReason(run)]).toEqual(['not-kept', 'plateau']);
     // The published site is the kept candidate's; the second stays staged under candidates/<identity>/site/ (syzygy-x0j4.6.2).
     const page = (...parts: string[]): string => readFileSync(join(run.out, ...parts, 'pages', 'journey.html'), 'utf8');
@@ -122,7 +122,7 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect(run.record['keptCandidate']).toBe(second);
     const [only] = rounds(run);
     expect([only!.comparison!.decidedBy, only!.comparison!.laterKept]).toEqual(['trust', true]);
-    expect(referenceCounts(only!.comparison)).toEqual({ kept: { class: 'reference', found: 1, reported: 0 }, later: { class: 'reference', found: 0, reported: 0 } });
+    expect(referenceCounts(only!.comparison)).toEqual({ kept: { class: 'reference', found: 1, reported: 0, both: 0 }, later: { class: 'reference', found: 0, reported: 0, both: 0 } });
     expect([loopEnd(run), stopReason(run)]).toEqual(['no-repairs', 'plateau']);
   });
 
@@ -160,8 +160,8 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect(identities(run)).toHaveLength(3);
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1', 'coach-2', 'repair-2', 'coach-3']);
     expect(rounds(run).map((entry) => [entry.round, entry.candidate, entry.comparison!.decidedBy, entry.comparison!.laterKept, referenceCounts(entry.comparison)])).toEqual([
-      [1, second, 'trust', true, { kept: { class: 'reference', found: 3, reported: 0 }, later: { class: 'reference', found: 2, reported: 0 } }],
-      [2, third, 'trust', true, { kept: { class: 'reference', found: 2, reported: 0 }, later: { class: 'reference', found: 1, reported: 0 } }],
+      [1, second, 'trust', true, { kept: { class: 'reference', found: 3, reported: 0, both: 0 }, later: { class: 'reference', found: 2, reported: 0, both: 0 } }],
+      [2, third, 'trust', true, { kept: { class: 'reference', found: 2, reported: 0, both: 0 }, later: { class: 'reference', found: 1, reported: 0, both: 0 } }],
     ]);
     expect(run.record['keptCandidate']).toBe(third);
     expect([loopEnd(run), stopReason(run)]).toEqual(['rounds-used', 'plateau']);

@@ -188,6 +188,18 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
     });
   });
 
+  it('records a repaired result that repeats the published candidate once: no second candidate entry and no second check results (review of #1239, F2)', async () => {
+    const repeated = await runCoached({ coach: asking(null), repair: CANDIDATE });
+    const unrepaired = await runCoached({ coach: asText(wellFormed()) });
+    const candidate = repeated.record['keptCandidate'] as string;
+    expect(candidate).toBe(unrepaired.record['keptCandidate']);
+    expect(repeated.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1']);
+    expect((repeated.record['candidates'] as { identity: string }[]).map((entry) => entry.identity)).toEqual([candidate]);
+    expect((repeated.record['rounds'] as { candidate: unknown }[]).map((entry) => entry.candidate)).toEqual([candidate]);
+    expect((repeated.record['checks'] as unknown[]).length).toBeGreaterThan(0);
+    expect(repeated.record['checks']).toEqual(unrepaired.record['checks']);
+  });
+
   it.each([
     ['the assessment names no question', { coach: asking(null), answer: ANSWER, repair: CANDIDATE }, ['repair-1']],
     ['the settings allow no escalation', { coach: asking(), answer: ANSWER, repair: CANDIDATE, recipe: { escalations: 0 } }, ['repair-1']],
@@ -208,6 +220,8 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
     expect((run.record['attempts'] as { attempt: string; end: string; charged: unknown; resultTaken: boolean }[]).find((entry) => entry.attempt === 'escalation-1')).toMatchObject({
       attempt: 'escalation-1', end: 'tool-error', charged: { measure: 'output-tokens', amount: 100, basis: 'ceiling' }, resultTaken: false,
     });
+    // A stand-in with no escalation recording still starts the escalation (design.md's stand-in row); the round goes on to its repair.
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1', 'repair-1']);
   });
 
   it('withholds an answer that matches the secret-detection policy, records it, and records the answer as Unknown', async () => {
@@ -321,7 +335,7 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(run.record['escalations']).toEqual([]);
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
-      detail: 'the escalation step was not started: its ceiling of 100 output-tokens is more than the 50 left of the budget of 1150 output-tokens (1100 charged over 2 attempts)',
+      detail: "the escalation step was not started: its ceiling of 100 and the repair step's after it of 500, 600 output-tokens together, are more than the 50 left of the budget of 1150 output-tokens (1100 charged over 2 attempts)",
     });
   });
 
@@ -332,17 +346,28 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1700, charged: 1700, chargedAtCeiling: 4, remaining: 0, overrun: null });
   });
 
-  it('charges the repair to the budget: one that does not fit is not started, and the escalation before it stays recorded', async () => {
+  it('sends no escalation whose repair would not fit after it: the run stops budget exhausted with nothing sent (review of #1239, F5)', async () => {
+    // 1100 charged leaves 599: the repair alone (500) would fit, the escalation (100) and the repair after it (600) do not.
     const run = await runCoached({ coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question: QUESTION }), answer: 'Once per run.\n', repair: CANDIDATE, budget: '1699' });
-    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
-    expect((run.record['escalations'] as { attempt: string }[]).map((entry) => entry.attempt)).toEqual(['escalation-1']);
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
+    expect(run.record['escalations']).toEqual([]);
     expect(run.record['rounds']).toEqual([{
-      round: 1, from: run.record['keptCandidate'], repairs: 1, escalation: 'escalation-1', attempt: 'repair-1',
+      round: 1, from: run.record['keptCandidate'], repairs: 1, escalation: null, attempt: 'repair-1',
       candidate: { unknown: 'the round had not reached its candidate' }, comparison: null,
     }]);
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1699, charged: 1100, chargedAtCeiling: 2, remaining: 599, overrun: null });
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
-      detail: 'the repair step was not started: its ceiling of 500 output-tokens is more than the 499 left of the budget of 1699 output-tokens (1200 charged over 3 attempts)',
+      detail: "the escalation step was not started: its ceiling of 100 and the repair step's after it of 500, 600 output-tokens together, are more than the 599 left of the budget of 1699 output-tokens (1100 charged over 2 attempts)",
+    });
+  });
+
+  it('charges the repair to the budget: with no question, a repair that does not fit is not started', async () => {
+    const run = await runCoached({ coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }), repair: CANDIDATE, budget: '1599' });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the repair step was not started: its ceiling of 500 output-tokens is more than the 499 left of the budget of 1599 output-tokens (1100 charged over 2 attempts)',
     });
   });
 });
@@ -395,5 +420,23 @@ describe('PEX-REQ-050: a coach that always wants more gets two rounds (syzygy-x0
     const second = JSON.parse(run.seen.find((seen) => seen.attempt === 'repair-2')!.texts['repairs.json']!) as { candidate: string; escalation: unknown };
     expect([second.candidate, second.escalation]).toEqual([identities[1], null]);
     expect(run.record['keptCandidate']).toBe(identities[2]);
+  });
+
+  it('looks up each round\'s repair recording by its own attempt: with repair-1/ alone, round 2 has no repair step (review of #1239, F3)', async () => {
+    const run = await runCoached({
+      coach: wanting(2),
+      answer: 'Once per run.\n',
+      attempts: { ...repaired('repair-1', 'The first repair.'), 'coach-2/out/assessment.json': wanting(3) },
+    });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1', 'repair-1', 'coach-2']);
+    const rounds = run.record['rounds'] as { round: number; attempt: string; comparison: { laterKept: boolean } }[];
+    expect(rounds.map(({ round, attempt, comparison }) => [round, attempt, comparison.laterKept])).toEqual([[1, 'repair-1', true]]);
+    const identities = (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
+    expect(identities).toHaveLength(2);
+    expect(run.record['keptCandidate']).toBe(identities[1]);
+    expect(run.record['loop']).toEqual({
+      ended: 'no-repair-step', detail: `no repair attempt could start: 3 repairs of the kept candidate ${identities[1]} recorded and handed to no author`,
+    });
+    expect((run.record['attempts'] as { attempt: string }[]).map((entry) => entry.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1', 'repair-1', 'coach-2']);
   });
 });

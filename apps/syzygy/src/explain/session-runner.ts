@@ -221,11 +221,11 @@ export async function runAttempt(
 
 /** Whether a step of `role` may start under the run's budget (PEX-REQ-050): undefined when its ceiling fits in what remains, else
  * why the run is exhausted. A step that prepares anything before its attempt (the coach's captures) asks this first, so nothing is
- * made or recorded for an attempt that will not start. The settings' measure is the budget's (`readStepSettings`), so a refusal to
+ * made or recorded for an attempt that will not start; with `then`, the step after it must fit too (`stepFits`). The settings' measure is the budget's (`readStepSettings`), so a refusal to
  * compare the two is the command's own defect. */
-export function withinBudget(run: PreparedRun, settings: RecipeSettings, role: StepRole): { readonly exhausted: string } | undefined {
+export function withinBudget(run: PreparedRun, settings: RecipeSettings, role: StepRole, then?: StepRole): { readonly exhausted: string } | undefined {
   const record = run.record();
-  const fits = stepFits(record.configuration.budget, record.attempts, settings, role);
+  const fits = stepFits(record.configuration.budget, record.attempts, settings, role, then);
   if (fits === undefined) return undefined;
   if ('refused' in fits) throw new Error(fits.refused);
   return { exhausted: fits.exhausted };

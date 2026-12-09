@@ -190,7 +190,10 @@ A-469).
 - The escalation is asked only on the way to a repair round: *Decide*,
   then *Escalate*, then *Repair*. Its answer goes to the author beside the
   repairs, so a run whose loop ends at *Decide* asks none, whatever the
-  assessment names.
+  assessment names. It is sent only when the escalation's ceiling and the
+  repair's after it fit in what remains together; otherwise the run stops
+  *budget exhausted* with nothing sent, since an answer no repair reads is
+  spent for nothing.
 - The repair attempt `repair-<n>` is handed `source/`, `recipe/`, the kept
   candidate's authored files under `candidate/`, and `repairs.json`: the
   repairs, the coach's full lists, the check results and the escalation's
@@ -199,9 +202,17 @@ A-469).
   assesses it.
 - The later candidate replaces the kept one only as PEX-REQ-051's ordered
   comparison decides. Each comparison records the step that decided it,
-  why, the per-class trust counts (found by a check and reported by the
-  coach, side by side), the relationships each draws, and both
+  why, the per-class trust counts, the relationships each draws, and both
   candidates' dimensions, as far as the comparison went.
+- Reading of step 2 ("the number of trust failures in each class, found
+  by a check or reported in the candidate's valid assessment"): a class
+  counts the failures known from either source, once each. A reported
+  failure is matched one to one to a found failure of the same class and
+  subject, and a matched pair is one failure, so a coach that echoes a
+  check's finding changes no count. The record keeps each class's
+  `found`, `reported` and matched `both`; the class's failures are
+  `found + reported - both`. Failures with different subjects stay
+  apart, as two checks' findings on one subject do.
 - A repaired result the run has published already (the same identity) is
   that candidate again. It is not published, staged or assessed a second
   time, and the comparison uses the assessment it has, so it is equal on
@@ -336,7 +347,7 @@ starts one: it decides, and the command runs.
 | A stalled or expired session | Each attempt has a wall-clock limit and a turn limit from the settings. Past either, the command ends the process. That ends the step: it is charged, it is not tried again, and its result is no candidate, or an invalid assessment |
 | A provider that refuses or cannot be reached | The run stops *evidence or access blocked* |
 | The tool's own state | Its transcript and settings stay where the tool keeps them, outside the output directory. The run record names that place, or Unknown. They hold nothing but what the working directory held |
-| Stand-in mode | The same interface with a recorded `out/` in place of a process. Every conformance test uses it. PEX-REQ-004's configured fixtures, in which an author has the unscreened clone, exist in this mode only. A recording is looked up by attempt (`<dir>/coach-2/`, `<dir>/repair-1/`), then by role (`<dir>/coach/`). A step the stand-in records nothing for is not started: with no repair recording the loop ends at *Decide* (no repair step, A-469), and with no coach recording for a published candidate the run stops *evidence or access blocked*, as a run with no coach does. `--live <roles>` starts the steps it names, the repair step among them, as a run with no stand-in would |
+| Stand-in mode | The same interface with a recorded `out/` in place of a process. Every conformance test uses it. PEX-REQ-004's configured fixtures, in which an author has the unscreened clone, exist in this mode only. A recording is looked up by attempt (`<dir>/coach-2/`, `<dir>/repair-1/`), then by role (`<dir>/coach/`). A coach or repair step the stand-in records nothing for is not started: with no repair recording the loop ends at *Decide* (no repair step, A-469), and with no coach recording for a published candidate the run stops *evidence or access blocked*, as a run with no coach does. The escalation is not looked up first: with no escalation recording it is still started, ends *tool-error* and is charged its ceiling, and the round goes on with no answer. `--live <roles>` starts the steps it names, the repair step among them, as a run with no stand-in would |
 
 **Captures and the inspected scope.** A page or figure is in an
 assessment's inspected scope when the coach read its text, its markup
