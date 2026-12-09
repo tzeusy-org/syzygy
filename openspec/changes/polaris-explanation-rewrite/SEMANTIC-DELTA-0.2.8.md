@@ -65,6 +65,17 @@ The head banner names 0.2.8, A-472 and the tag, and says what 0.2.8 changes.
 the opening, or of a page with the figure out of view, does not show the figure, even when the scope names it. The
 recipe's instruction headings say recipe version 8.
 
+## A behaviour change beside the profile (implementation, adopted in the same row)
+
+`captureTargets` (`packages/polaris-explanation/src/coach.ts`) captured a figure that has a text equivalent at the text
+equivalent's anchor, `pages/<name>#pex-text-<n>`, which sits below the drawing; at the capture viewport the drawing could
+be out of view, and the intake rule above would then refuse a score above 0 resting on a sound figure's capture. The
+coach step now captures that figure at the shell's figure anchor of the same number, `pages/<name>#pex-figure-<n>`, at
+the figure's open, so the capture's view names the figure. A figure stop with no text equivalent was already captured
+there. Rows: `coach.test.ts` (captureTargets) and `coach-packet.test.ts` (the step's capture request names
+`#pex-figure-1`); rule-6 record `docs/evidence/syzygy-x0j4-34/mutants-capture-target.json`, 4 of 4 killed at
+`4de7295d0`.
+
 ## What explicitly does NOT change
 
 - Every requirement, scenario, oracle and falsifier; PEX-REQ-040's six dimensions; the counts (24 requirements, 40
@@ -78,11 +89,12 @@ recipe's instruction headings say recipe version 8.
   stand (`reading.json`, V4-Bsib): the coach reads the raise told in the next block, a statement of its own, as told
   beside the first block's statement rather than lost from it; or it reads the first block's claim as not made wider by
   a branch that raises instead of reading. Two agreeing runs cannot tell them apart.
-- The shell and `captureTargets`. The trial's sessions named no browser, so every capture outcome is unknown and the
-  intake rule went unexercised by real captures here (`reading.json`, captures, which also corrects the
-  pre-registration's "cannot be" to "was not"). `[Inferred]` a figure with a text equivalent is captured at its
-  `#pex-text-N` fragment, which sits below the drawing, so at the capture viewport the drawing may be out of view and
-  the new rule would refuse a score above 0 resting on it; reported as a finding on the PR, not changed here.
+- The shell. The reading route still lists a figure with a text equivalent at its `#pex-text-N` stop; only the coach
+  step's capture of that figure moves (below).
+- Any trialed byte or trial result. The trial's sessions named no browser, so every capture outcome is unknown and
+  neither the intake rule nor the capture target was exercised by real captures (`reading.json`, captures, which also
+  corrects the pre-registration's "cannot be" to "was not"). The capture-target change below landed after the trial
+  (`4de7295d0`) and touches no recipe file, so the recipe identity the runs name is unchanged.
 
 ## Warrant
 
@@ -146,11 +158,10 @@ Polaris v1 or another capability (read path by path). The others are in the tabl
 ## Migration / supersession plan
 
 Everything above lands in one change, the merge of the syzygy-x0j4.34 PR. 0.2.7 stays reachable at its tag. No
-digest-bound artifact is touched. Two follow-ons are proposed to the lead, who files beads: whether the sibling-block
-rule is kept, reworded or dropped (V4-Bsib), on cases whose figures mark their edges; and whether `captureTargets`
-should capture a figure at its drawing rather than at its text equivalent, so that the new intake rule does not refuse a
-capture of a sound figure. Each trial item rests on two runs per case; that measures agreement between two runs, not
-stability in general.
+digest-bound artifact is touched. Follow-ons, filed by the lead: whether the sibling-block rule is kept, reworded or
+dropped (V4-Bsib), on cases whose figures mark their edges; and a trial whose sessions name a browser, so the intake rule
+and the capture target meet real captures. Each trial item rests on two runs per case; that measures agreement between
+two runs, not stability in general.
 
 ## Review
 

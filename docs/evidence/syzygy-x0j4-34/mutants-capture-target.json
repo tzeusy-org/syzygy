@@ -1,0 +1,132 @@
+{
+  "title": "syzygy-x0j4.34 rule-6 mutants: the coach step captures a figure with a text equivalent at the figure's own anchor",
+  "bead": "syzygy-x0j4.34",
+  "commit": "4de7295d0226abdfdc75bf6d2ce9ffc6457485fc",
+  "subject": [
+    "packages/polaris-explanation/src/coach.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/coach.ts": "9ad66c4bf230f4d1cbb2e5e5354c496dc48b6042e67be2b33256ab2b4e44a19f"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-34/tools/run_capture_target_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 37,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/coach.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 32,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 37,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/coach.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 32,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "T1-text-anchor-captured",
+      "requirement": "syzygy-x0j4.34",
+      "falsifier": "a text equivalent's stop is captured where it points, at the text below the drawing (the target before this change)",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "9ad66c4bf230f4d1cbb2e5e5354c496dc48b6042e67be2b33256ab2b4e44a19f",
+      "old": ".map(figureView);",
+      "new": ".map((stop) => stop.href);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
+      "exitCode": 1,
+      "total": 32,
+      "failedTests": [
+        "captureTargets: the route's figure stops first, then the opening at both viewports (A-453) captures a figure with a text equivalent at the figure's own anchor, where its drawing is, not at the text below it (syzygy-x0j4.34)",
+        "captureTargets: the route's figure stops first, then the opening at both viewports (A-453) orders the views and stops at the count; a journey stop is not captured"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T2-text-anchor-captured-step",
+      "requirement": "syzygy-x0j4.34",
+      "falsifier": "the same, observed through the coach step's capture request",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "9ad66c4bf230f4d1cbb2e5e5354c496dc48b6042e67be2b33256ab2b4e44a19f",
+      "old": ".map(figureView);",
+      "new": ".map((stop) => stop.href);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 37,
+      "failedTests": [
+        "a visual score above 0 rests on a handed capture that shows a figure (syzygy-x0j4.33) captures a figure with a text equivalent at the figure's own anchor, and records a score resting on that capture as given (syzygy-x0j4.34)",
+        "captures: at most the recipe's count of layout captures, made from the published site and screened as text spends the count on the route's figure stops first, then the opening"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T3-number-dropped",
+      "requirement": "syzygy-x0j4.34",
+      "falsifier": "the figure's anchor loses its number",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "9ad66c4bf230f4d1cbb2e5e5354c496dc48b6042e67be2b33256ab2b4e44a19f",
+      "old": "'#pex-figure-$1'",
+      "new": "'#pex-figure-1'",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
+      "exitCode": 1,
+      "total": 32,
+      "failedTests": [
+        "captureTargets: the route's figure stops first, then the opening at both viewports (A-453) captures a figure with a text equivalent at the figure's own anchor, where its drawing is, not at the text below it (syzygy-x0j4.34)",
+        "captureTargets: the route's figure stops first, then the opening at both viewports (A-453) orders the views and stops at the count; a journey stop is not captured"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T4-unanchored-match",
+      "requirement": "syzygy-x0j4.34",
+      "falsifier": "the anchor pattern is not held to the end of the href",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "9ad66c4bf230f4d1cbb2e5e5354c496dc48b6042e67be2b33256ab2b4e44a19f",
+      "old": "/#pex-text-(\\d+)$/u",
+      "new": "/#pex-text-(\\d+)/u",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
+      "exitCode": 1,
+      "total": 32,
+      "failedTests": [
+        "captureTargets: the route's figure stops first, then the opening at both viewports (A-453) captures a figure with a text equivalent at the figure's own anchor, where its drawing is, not at the text below it (syzygy-x0j4.34)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 4,
+  "survived": 0,
+  "of": 4
+}
