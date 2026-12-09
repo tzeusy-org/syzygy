@@ -17,6 +17,8 @@
 // SIGKILL if it never is (its exit then Unknown); its pipes are read for a short bound after that and then destroyed, so a
 // process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
 // command: it is out of the group the command signals. Standard error is drained and dropped.
+//
+// Every attempt's record carries its working directory as listed at the hand-over and once its process has ended (syzygy-x0j4.14).
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
@@ -152,6 +154,9 @@ export async function runAttempt(
       : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` };
   }
   const ended = launched!;
+  // The working directory as it was handed over and as it stands now the process has ended, before intake or discard removes it
+  // (syzygy-x0j4.14).
+  const workingDirectory = await run.listing(input.attempt);
   const entryFor = (): AttemptRecord => recordAttempt({
     attempt: input.attempt,
     role: input.role,
@@ -165,6 +170,7 @@ export async function runAttempt(
     exit: ended.exit,
     report: unread === undefined ? ended.report : { ...ended.report, end: 'unreadable-result' },
     ...(ended.outputBytes === undefined ? {} : { outputBytes: ended.outputBytes }),
+    workingDirectory,
   });
   let entry = entryFor();
   // The result is taken in before the attempt is recorded, so an out/ the attempt replaced after its measurement (intake finds

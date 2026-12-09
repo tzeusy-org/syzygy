@@ -243,6 +243,7 @@ describe('the charge and the attempt\'s entry', () => {
       attempt: 'author-1', role: 'author' as const, provider: 'fixture-provider', launch: { mode: 'stand-in' as const, from: 'author/' },
       limits: { wallClockSeconds: 60, maxTurns: 5 }, ceiling: 1000, measure: 'output-tokens' as const,
       started: '2026-12-08T00:00:01.000Z', ended: '2026-12-08T00:00:02.000Z', exit: { unknown: 'a stand-in attempt has no process' },
+      workingDirectory: { handedOver: [{ path: 'out', kind: 'directory' as const }], atEnd: { unknown: 'fixture: not listed' } },
     };
     expect(recordAttempt({ ...base, report: readToolResult(JSON.stringify(SUCCESS)) })).toEqual({
       attempt: 'author-1',
@@ -262,6 +263,7 @@ describe('the charge and the attempt\'s entry', () => {
       costUsd: { value: 0.4125, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
       charged: { measure: 'output-tokens', amount: 5120, basis: 'reported' },
       resultTaken: true,
+      workingDirectory: { handedOver: [{ path: 'out', kind: 'directory' }], atEnd: { unknown: 'fixture: not listed' } },
     });
     for (const result of [{ ...SUCCESS, subtype: 'error_max_turns' }, { ...SUCCESS, api_error_status: 401 }]) {
       expect(recordAttempt({ ...base, report: readToolResult(JSON.stringify(result)) }).resultTaken).toBe(false);

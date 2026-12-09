@@ -14,6 +14,7 @@
 import { decodeUtf8 } from '@syzygy/support';
 import { isUnknown, unknownBecause, type Unknown } from './vocabulary.js';
 import { entry, own, put } from './keyed.js';
+import type { WorkingDirectoryRecord } from './working-directory.js';
 
 export const SETTINGS_FILE = 'settings.json';
 export const SETTINGS_FORMAT = 'polaris-explanation/settings/1';
@@ -281,6 +282,9 @@ export interface AttemptRecord {
   readonly charged: Charge;
   /** Whether the attempt's `out/` was taken into the run: only a completed attempt's is. */
   readonly resultTaken: boolean;
+  /** Its working directory as the command listed it at the hand-over and at the step's end: paths, kinds, sizes and digests,
+   * every path screened (syzygy-x0j4.14; the coach's hand-over is its packet manifest, syzygy-x0j4.35). */
+  readonly workingDirectory: WorkingDirectoryRecord;
 }
 
 /** How the command ended a real process before it reported a result, if it did: at the wall clock, or when a model turn past
@@ -374,6 +378,7 @@ export function recordAttempt(input: {
   readonly report: ToolReport;
   /** The bytes a process printed on standard output; absent for an attempt with no process. */
   readonly outputBytes?: number;
+  readonly workingDirectory: WorkingDirectoryRecord;
 }): AttemptRecord {
   const report = input.report;
   return {
@@ -394,5 +399,6 @@ export function recordAttempt(input: {
     costUsd: report.costUsd,
     charged: chargeAttempt(report, input.measure, input.ceiling),
     resultTaken: report.end === 'completed',
+    workingDirectory: input.workingDirectory,
   };
 }

@@ -150,6 +150,9 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   const profile = await readProfile(input.recipe, input.profiles);
   const site = await siteFiles(path.join(input.out, 'site'));
   const captures = await makeCaptures(input, settings.captures);
+  // Each view's outcome is kept in the record, an empty list when the route named none: the working directory that holds the
+  // captures is removed after intake (syzygy-x0j4.35).
+  await input.run.recordCaptures({ attempt: COACH_ATTEMPT, candidate, outcomes: captures.outcomes });
   const record = input.current();
   const files: FileToBuild[] = [
     {

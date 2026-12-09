@@ -272,6 +272,54 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
   });
 });
 
+/** The coach attempt's entry in the run record. */
+const coachEntry = (run: Awaited<ReturnType<typeof runCoached>>): Record<string, unknown> =>
+  (run.record['attempts'] as Record<string, unknown>[]).find((entry) => entry['attempt'] === 'coach-1')!;
+
+describe("the coach's packet and its captures are kept in the run record (syzygy-x0j4.35)", () => {
+  it('records the packet as handed over, path by path with sizes and digests, equal to what the coach was seen to hold at its start', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), keep: KEEP });
+    const start = coachStart(run)!;
+    const handedOver = (coachEntry(run)['workingDirectory'] as { handedOver: { path: string; kind: string; size?: number; sha256?: string }[] }).handedOver;
+    // Every file, by path and digest, is the one the checker's launcher saw; nothing more and nothing less.
+    expect(Object.fromEntries(handedOver.filter((entry) => entry.kind === 'file').map((entry) => [entry.path, entry.sha256]))).toEqual(start.files);
+    // The directories are the ones those files lie under, and an empty out/.
+    expect(handedOver.filter((entry) => entry.kind === 'directory').map((entry) => entry.path)).toEqual([
+      'captures', 'out', 'recipe', 'site', 'site/pages', 'source', 'source/src',
+    ]);
+    // Sizes, never content: the profile as the checker wrote it, and the stand-in layout of the first view.
+    expect(handedOver.find((entry) => entry.path === 'profile.md')).toEqual({ path: 'profile.md', kind: 'file', size: 93, sha256: sha256Hex(FIXTURE_PROFILE) });
+    expect(handedOver.find((entry) => entry.path === 'captures/1.json')?.size).toBe(245);
+  });
+
+  it("records each view's outcome: the file it was handed as, or why there is none", async () => {
+    const partial = standInCapturer([], (request) => request.targets.map((target, at) => (at === 0 ? { target, unknown: 'the view could not be captured: the page did not open' } : { target, text: standInLayout(target) })));
+    const run = await runCoached({ coach: asText(wellFormed()), capture: partial, keep: KEEP });
+    expect(run.record['captures']).toEqual([{
+      attempt: 'coach-1',
+      candidate: (run.record['candidates'] as { identity: string }[])[0]!.identity,
+      outcomes: [
+        { target: { page: 'pages/index.html', fragment: 'pex-opening-1', viewport: 'desktop' }, unknown: 'the view could not be captured: the page did not open' },
+        { target: { page: 'pages/index.html', fragment: 'pex-opening-1', viewport: 'narrow' }, file: 'captures/2.json' },
+      ],
+    }]);
+  });
+
+  it('records the whole list as Unknown with why when no capture was made, and an empty list when none was asked for', async () => {
+    const none = await runCoached({ coach: asText(wellFormed()), capture: 'none', keep: KEEP });
+    expect((none.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([{ unknown: 'the command was given no way to make captures' }]);
+    const zero = await runCoached({ coach: asText(wellFormed()), recipe: { captures: 0 }, keep: KEEP });
+    expect((zero.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([[]]);
+  });
+
+  it('screens what it records of a capture: a reason the policy matches is the withheld marker, and its value is in no record', async () => {
+    const leaky = standInCapturer([], (request) => request.targets.map((target, at) => (at === 0 ? { target, unknown: `the view could not be captured: ${PLANTED_ASSIGNMENT}` } : { target, text: standInLayout(target) })));
+    const run = await runCoached({ coach: asText(wellFormed()), capture: leaky, keep: KEEP });
+    expect((run.record['captures'] as { outcomes: { unknown?: string }[] }[])[0]!.outcomes[0]!.unknown).toBe(MARKER);
+    expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
+  });
+});
+
 const VISUAL_WITHOUT_CAPTURE = '"visual explanation" is scored above 0, but its scope names no capture handed to the coach: a score above 0 rests on a layout capture, and without one the dimension is unobserved';
 
 describe('an assessment rests only on captures the coach was handed (#1217 review S1, VIS-2)', () => {

@@ -1,0 +1,33 @@
+// The working-directory checker over a run's files (syzygy-x0j4.14; `tasks.md` milestone 1: a real author attempt "whose working
+// directory, listed by the checker, holds no file outside the admitted set and the recipe"). It reads a run record and the recipe
+// directory itself, never through the command, confirms the recipe it read is the one the record names by identity, and answers
+// the core's findings over every attempt's listings (`working-directory.ts`). No finding means every listed working directory held
+// what it should have; a listing the record holds as Unknown is a finding.
+import { readFile, readdir } from 'node:fs/promises';
+import * as path from 'node:path';
+import { recipeIdentity, workingDirectoryFindings, type RecipeFile, type RunRecord } from '@syzygy/polaris-explanation';
+
+/** Every regular file under `directory`, by its path under it with `/` separators. */
+async function recipeFiles(directory: string): Promise<RecipeFile[]> {
+  const files: RecipeFile[] = [];
+  for (const entry of (await readdir(directory, { recursive: true, withFileTypes: true })).filter((each) => each.isFile())) {
+    const full = path.join(entry.parentPath, entry.name);
+    files.push({ path: path.relative(directory, full).split(path.sep).join('/'), bytes: await readFile(full) });
+  }
+  return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/** The findings over the run record `recordFile`, against the recipe under `recipeDirectory` (the record's own recipe path when
+ * not given). */
+export async function checkWorkingDirectories(recordFile: string, recipeDirectory?: string): Promise<readonly string[]> {
+  const record = JSON.parse(await readFile(recordFile, 'utf8')) as RunRecord;
+  const directory = recipeDirectory ?? record.configuration.recipe;
+  const recipe = await recipeFiles(directory);
+  const identity = recipeIdentity(recipe);
+  const recorded = record.recipe.identity;
+  const findings: string[] = [];
+  if (typeof recorded !== 'string') findings.push(`the run record names no recipe identity (${recorded.unknown}), so the recipe read cannot be confirmed as the run's`);
+  else if (identity !== recorded) findings.push(`the recipe read from ${directory} (identity ${typeof identity === 'string' ? identity : `Unknown: ${identity.unknown}`}) is not the one the run used (identity ${recorded})`);
+  if (record.attempts.length === 0) findings.push('the run record holds no session attempt, so no working directory was listed');
+  return [...findings, ...workingDirectoryFindings(record, recipe)];
+}

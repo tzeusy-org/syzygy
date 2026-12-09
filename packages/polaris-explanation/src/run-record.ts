@@ -11,7 +11,7 @@
 // invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Rounds and the usage totals arrive with the steps that make them
 // (milestone 3 of `tasks.md`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
-import type { EscalationRecord } from './coach.js';
+import type { CaptureOutcome, EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
@@ -79,6 +79,16 @@ export interface RecordedCheck extends CheckResult {
   readonly candidate: string;
 }
 
+/** The captures made for one coach attempt (syzygy-x0j4.35): each view the candidate's route named, with the file it was handed
+ * to the coach as, or Unknown with why there is none (a view a capture check refused among them); or the whole list Unknown, with
+ * why no capture was made. Kept here because the attempt's working directory, which held them, is removed after intake. Every
+ * page, fragment and reason passed the run's generated-text screen (PEX-REQ-002). */
+export interface CaptureRecord {
+  readonly attempt: string;
+  readonly candidate: string;
+  readonly outcomes: readonly CaptureOutcome[] | Unknown;
+}
+
 export interface RunStop {
   readonly reason: StopReason;
   readonly detail: string;
@@ -111,6 +121,8 @@ export interface RunRecord {
   readonly assessments: readonly AssessmentRecord[];
   /** The run's escalation, at most one: the question a valid assessment named and the answer as kept (PEX-REQ-050). */
   readonly escalations: readonly EscalationRecord[];
+  /** The captures made for each coach attempt, in the order the attempts started. */
+  readonly captures: readonly CaptureRecord[];
   readonly keptCandidate: null;
   readonly stop?: RunStop;
   /** Path under the output directory to SHA-256, for the manifest and every file under `site/`. Present once stopped. */
@@ -147,6 +159,7 @@ export function openRunRecord(input: {
     checks: [],
     assessments: [],
     escalations: [],
+    captures: [],
     keptCandidate: null,
   };
 }
@@ -199,6 +212,7 @@ export function serializeRunRecord(record: RunRecord): string {
     checks: record.checks,
     assessments: record.assessments,
     escalations: record.escalations,
+    captures: record.captures,
     keptCandidate: record.keptCandidate,
     ...(record.stop === undefined ? {} : { stop: record.stop }),
     ...(record.files === undefined ? {} : { files: record.files }),
