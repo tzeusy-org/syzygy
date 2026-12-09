@@ -283,9 +283,11 @@ describe('the real launcher: one process per attempt, in the working directory, 
     // Each proof is a re-proof record of that version, verdict proven, run with the options it is bound to.
     for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
       const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
-        tool: { version: string }; optionsSha256: string; verdict: string; predicates: { holds: boolean }[];
+        tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; verdict: string; predicates: { holds: boolean }[];
       };
       expect([proof.tool.version, proof.optionsSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, 'proven']);
+      // The bytes the proof ran, beside the release they print: the executable's path and digest.
+      expect(proof.tool.binary.path.endsWith(`/${version}`) && /^[0-9a-f]{64}$/u.test(proof.tool.binary.sha256)).toBe(true);
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
     }
   });

@@ -8,7 +8,12 @@
  },
  "tool": {
   "command": "claude",
-  "version": "2.1.339 (Claude Code)"
+  "version": "2.1.339 (Claude Code)",
+  "binary": {
+   "path": "$HOME/.local/share/claude/versions/2.1.339",
+   "sha256": "d75a18d2410ad9e4975803acf90135def745fa25a676baf84387265e82254bfe",
+   "read": "after the proof run, by --binary, from the executable that prints the version the record names"
+  }
  },
  "model": "claude-haiku-5-5",
  "options": [

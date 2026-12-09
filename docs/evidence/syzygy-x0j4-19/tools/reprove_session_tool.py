@@ -23,8 +23,11 @@ own help for --safe-mode, read at the same version, and what the probes saw of t
 
 Usage: python3 -I reprove_session_tool.py --repo-root <built checkout> --scratch <new dir> --record <out.json> [--model <name>]
        python3 -I reprove_session_tool.py --annotate <record.json>
+       python3 -I reprove_session_tool.py --binary <record.json>
 The second form adds that built-in plugin section to a record written before it existed, at the version the record names
-(it refuses any other); it starts no session.
+(it refuses any other); it starts no session. The third adds `tool.binary` (the executable `claude` resolves to on PATH,
+$HOME written as such, and its sha256) to a record written before the proof recorded it, again only when that executable
+prints the record's version; it starts no session either.
 The scratch directory is outside the tree; its raw traces and outputs stay there. Screen the record before retaining it
 (retain_probe_outputs.mjs).
 """
@@ -35,6 +38,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -187,6 +191,30 @@ def builtin_plugins(tools: dict, confinement: dict, programs: list[dict], enviro
     }
 
 
+def binary(environment: dict | None = None) -> dict:
+    """The executable `claude` resolves to on the PATH given (links followed), $HOME written as such, and its sha256: the
+    bytes a proof ran, since the version the tool prints names a release, not the file."""
+    found = shutil.which('claude', path=(environment or os.environ).get('PATH'))
+    if found is None:
+        raise SystemExit('no claude on PATH')
+    real = Path(found).resolve()
+    home = os.environ.get('HOME', '')
+    return {'path': str(real).replace(home, '$HOME') if home else str(real),
+            'sha256': hashlib.sha256(real.read_bytes()).hexdigest()}
+
+
+def add_binary(path: Path) -> int:
+    record = json.loads(path.read_text())
+    version = subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()
+    if version != record['tool']['version']:
+        print(f"the claude on PATH is {version}, not the record's {record['tool']['version']}", file=sys.stderr)
+        return 1
+    record['tool']['binary'] = {**binary(), 'read': 'after the proof run, by --binary, from the executable that prints the version the record names'}
+    path.write_text(json.dumps(record, indent=1, ensure_ascii=True) + '\n')
+    print(json.dumps(record['tool'], indent=1))
+    return 0
+
+
 def annotate(path: Path) -> int:
     record = json.loads(path.read_text())
     version = subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()
@@ -204,6 +232,8 @@ def annotate(path: Path) -> int:
 def main() -> int:
     if len(sys.argv) == 3 and sys.argv[1] == '--annotate':
         return annotate(Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == '--binary':
+        return add_binary(Path(sys.argv[2]))
     parser = argparse.ArgumentParser()
     parser.add_argument('--repo-root', required=True, type=Path)
     parser.add_argument('--scratch', required=True, type=Path)
@@ -241,7 +271,7 @@ def main() -> int:
         'record': 'polaris-explanation session tool: confinement re-proven at the installed version',
         'bead': 'syzygy-x0j4.19',
         'subject': {'file': 'apps/syzygy/src/explain/session-runner.ts', 'sha256': hashlib.sha256(runner.read_bytes()).hexdigest(), 'commit': commit},
-        'tool': {'command': 'claude', 'version': version},
+        'tool': {'command': 'claude', 'version': version, 'binary': binary(environment)},
         'model': args.model,
         'options': proof_tool.OPTIONS,
         # The digest a proven version is bound to in CLAUDE_CODE.proven: the gate refuses the version with any other options.
