@@ -93,12 +93,13 @@ export function overrun(budget: Budget, attempts: readonly ChargedAttempt[]): St
   };
 }
 
-/** A total of one usage measure over the run's attempts: the sum of the figures reported, how many attempts reported one out of
+/** One usage measure over the run's attempts: the sum of the figures reported, how many attempts reported one out of
  * how many there were, and whether that is all of them. With attempts but no figure reported, the total is Unknown, never zero.
  * With no attempt at all, nothing was used, and the total is 0 over 0 of 0, complete: an observed absence. */
 export interface MeasureTotal {
   readonly measure: UsageMeasure;
-  readonly total: number | Unknown;
+  /** The figures summed. Named `amount`, never `total`: PEX-REQ-040's sweep refuses a key that reads as a cross-dimension figure. */
+  readonly amount: number | Unknown;
   readonly covers: number;
   readonly of: number;
   readonly complete: boolean;
@@ -157,7 +158,7 @@ export function usageTotals(budget: Budget, attempts: readonly ChargedAttempt[])
       total += figure;
       covers += 1;
     }
-    return { measure, total: covers === 0 && of > 0 ? noneReported(measure, of) : total, covers, of, complete: covers === of };
+    return { measure, amount: covers === 0 && of > 0 ? noneReported(measure, of) : total, covers, of, complete: covers === of };
   });
   let cost = 0;
   let costCovers = 0;

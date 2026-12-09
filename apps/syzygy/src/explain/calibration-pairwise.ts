@@ -150,6 +150,7 @@ export function pairwiseStep(input: {
         attempt, role: 'coach', files, settings, noun: `the pairwise attempt ${attempt}`, noResult: 'no judgement',
       });
       if ('blocked' in ended) return { blocked: ended.blocked };
+      if ('exhausted' in ended) return { exhausted: ended.exhausted };
       const named = { attempt, first: first.label, second: second.label };
       if ('noResult' in ended) {
         input.judged({ ...named, result: { noResult: ended.noResult } });

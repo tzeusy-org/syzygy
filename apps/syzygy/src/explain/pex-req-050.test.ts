@@ -4,11 +4,15 @@
 // usage was not reported is charged at its ceiling. A stalled or expired attempt (the wall-clock limit) needs a process, so it
 // is exercised with the real launcher on a checker's stub in session-runner.test.ts. The escalation (task 2.7, syzygy-x0j4.5.2):
 // one named question a valid assessment asks, at most one per run, sent as one charged attempt whose answer is recorded with the
-// assessment and handed to the author. The rounds, the repairs per round and the budget's fit and exhaustion belong to the loop
-// (task 3.3) and are not exercised here.
+// assessment and handed to the author. The budget (task 3.3, syzygy-x0j4.6.2): recorded with its unit before the first send and
+// never changed; a step starts only when its ceiling fits in what remains, else the run stops *budget exhausted* with no further
+// step; an attempt whose charge takes the run past the budget stops it at once, the overrun recorded and nothing the attempt
+// returned used further. Each path with usage reported, usage missing (charged at the ceiling) and usage over the ceiling. The
+// rounds and the repairs per round belong to the loop's repair step (syzygy-x0j4.6.2's second part).
 //
-// Observable: the run record's sends, attempts (end, charge), escalations, redactions and stop; the output directory's
-// candidates, and each attempt's directory as the step answers or as the checker's launcher saw it at its start.
+// Observable: the run record's sends, attempts (end, charge), escalations, redactions, usage and stop, and the record as it stood
+// when each attempt started; the output directory's candidates, and each attempt's directory as the step answers or as the
+// checker's launcher saw it at its start.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -210,5 +214,102 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
     expect(readFileSync(join(run.out, 'candidates/escalation-1/answer.md'), 'utf8')).toBe(MARKER);
     expect(run.record['redactions']).toContainEqual({ attempt: 'escalation-1', file: 'answer.md', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(answer), detectors: ['credential-assignment'] });
     expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
+  });
+});
+
+describe('PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits', () => {
+  // The coach recipe's ceilings, in output tokens: author 1000, coach 100, escalation 100 (assessment-fixtures.testkit.ts).
+  const QUESTION = 'Does src/main.py print once per run, or once per call?';
+  const reporting = (output: number): Record<string, unknown> => toolResult({ usage: { input_tokens: 12, output_tokens: output, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } });
+  const attemptsOf = (record: Record<string, unknown>): { attempt: string; charged: unknown }[] =>
+    (record['attempts'] as { attempt: string; charged: unknown }[]).map(({ attempt, charged }) => ({ attempt, charged }));
+  const sendsOf = (record: Record<string, unknown>): string[] => (record['sends'] as { attempt: string }[]).map((send) => send.attempt);
+  const stopOf = (record: Record<string, unknown>): { reason: string; detail: string } => {
+    const { reason, detail } = record['stop'] as { reason: string; detail: string };
+    return { reason, detail };
+  };
+  const spendOf = (record: Record<string, unknown>): unknown => (record['usage'] as { spend: unknown }).spend;
+
+  it('records the budget with its unit before the first send, and the same budget at every start and at the stop', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '5000' });
+    const budget = { limit: 5000, measure: 'output-tokens' };
+    expect(run.recordsAtStart.map(({ attempt, record }) => [attempt, (record['configuration'] as { budget: unknown }).budget, sendsOf(record)])).toEqual([
+      ['author-1', budget, ['author-1']],
+      ['coach-1', budget, ['author-1', 'coach-1']],
+    ]);
+    expect((run.record['configuration'] as { budget: unknown }).budget).toEqual(budget);
+  });
+
+  it('starts no step at all when the first one\'s ceiling is more than the whole budget: no send, no attempt', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '10' });
+    expect(run.seen).toEqual([]);
+    expect(run.record['sends']).toEqual([]);
+    expect(run.record['attempts']).toEqual([]);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the author step was not started: its ceiling of 1000 output-tokens is more than the 10 left of the budget of 10 output-tokens (0 charged over 0 attempts)',
+    });
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 10, charged: 0, chargedAtCeiling: 0, remaining: 10, overrun: null });
+  });
+
+  it.each([
+    ['reported', { author: reporting(1000) }, { measure: 'output-tokens', amount: 1000, basis: 'reported' }, 0],
+    ['missing, so charged at its ceiling', {}, { measure: 'output-tokens', amount: 1000, basis: 'ceiling' }, 1],
+  ])('does not start the coach when the first draft, its usage %s, leaves less than the coach\'s ceiling: budget exhausted, ranked above recipe defect', async (_name, results, charged, atCeiling) => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '1050', results });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1']);
+    expect(sendsOf(run.record)).toEqual(['author-1']);
+    expect(attemptsOf(run.record)).toEqual([{ attempt: 'author-1', charged }]);
+    // The candidate was published and is kept, with no assessment: recipe defect applies too, and the earlier row is recorded.
+    expect((run.record['candidates'] as unknown[]).length).toBe(1);
+    expect(run.record['assessments']).toEqual([]);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the coach step was not started: its ceiling of 100 output-tokens is more than the 50 left of the budget of 1050 output-tokens (1000 charged over 1 attempt)',
+    });
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1050, charged: 1000, chargedAtCeiling: atCeiling, remaining: 50, overrun: null });
+  });
+
+  it('stops at once when the author reports more than its step\'s ceiling and passes the budget: the overrun recorded, nothing published', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '1100', results: { author: reporting(1200) } });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1']);
+    expect(attemptsOf(run.record)).toEqual([{ attempt: 'author-1', charged: { measure: 'output-tokens', amount: 1200, basis: 'reported' } }]);
+    expect(run.record['candidates']).toEqual([]);
+    expect(run.record['keptCandidate']).toBeNull();
+    expect(existsSync(join(run.out, 'site', 'index.html'))).toBe(false);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the run passed its budget: 1200 output-tokens charged against a budget of 1100 output-tokens, an overrun of 100, after attempt author-1',
+    });
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1100, charged: 1200, chargedAtCeiling: 0, remaining: 0, overrun: 100 });
+  });
+
+  it('takes in nothing from a coach attempt that passed the budget, and starts no further step', async () => {
+    const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1200', results: { coach: reporting(500) } });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
+    expect(run.record['assessments']).toEqual([]);
+    expect(run.record['escalations']).toEqual([]);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the run passed its budget: 1500 output-tokens charged against a budget of 1200 output-tokens, an overrun of 300, after attempt coach-1',
+    });
+  });
+
+  it('charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded', async () => {
+    const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1150' });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
+    expect((run.record['assessments'] as { valid: boolean; question: string }[]).map(({ valid, question }) => [valid, question])).toEqual([[true, QUESTION]]);
+    expect(run.record['escalations']).toEqual([]);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the escalation step was not started: its ceiling of 100 output-tokens is more than the 50 left of the budget of 1150 output-tokens (1100 charged over 2 attempts)',
+    });
+  });
+
+  it('starts every step whose ceiling fits exactly in what remains', async () => {
+    const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1200' });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
+    expect(stopOf(run.record).reason).not.toBe('budget exhausted');
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1200, charged: 1200, chargedAtCeiling: 3, remaining: 0, overrun: null });
   });
 });

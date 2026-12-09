@@ -115,6 +115,8 @@ export interface CoachedRun extends PublishedRun {
   readonly liveSeen: readonly SeenStart[];
   readonly captures: readonly SeenCapture[];
   readonly scratch: string;
+  /** The run record as it stood on disk when each attempt started, by attempt, read by the checker's launcher. */
+  readonly recordsAtStart: readonly { readonly attempt: string; readonly record: Record<string, unknown> }[];
 }
 
 /** Runs the command on the fixture subject with `CANDIDATE` as the stand-in author's result, a stand-in coach whose
@@ -135,6 +137,10 @@ export async function runCoached(options: {
   readonly args?: readonly string[];
   /** The command's session step in place of the author step (`deps.sessions`). */
   readonly sessions?: SessionStep;
+  /** The run's `--budget`; 100000 output tokens unless given. */
+  readonly budget?: string;
+  /** The tool's recorded result (`<role>/result.json`) for each stand-in step given, as the stand-in reports it. */
+  readonly results?: Partial<Readonly<Record<'author' | 'coach' | 'escalation', unknown>>>;
 }): Promise<CoachedRun> {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
@@ -153,6 +159,7 @@ export async function runCoached(options: {
     if (options.coach !== null) write('coach/out/assessment.json', options.coach);
   }
   if (options.answer !== undefined) write('escalation/out/answer.md', options.answer);
+  for (const [role, result] of Object.entries(options.results ?? {})) write(`${role}/result.json`, typeof result === 'string' ? result : JSON.stringify(result));
   const liveDirectory = join(scratch, 'live');
   const writeLive = (file: string, text: string): void => {
     mkdirSync(dirname(join(liveDirectory, file)), { recursive: true });
@@ -161,19 +168,28 @@ export async function runCoached(options: {
   if (options.live?.coach !== undefined) writeLive('coach/out/assessment.json', options.live.coach);
   if (options.live?.answer !== undefined) writeLive('escalation/out/answer.md', options.live.answer);
   const liveSeen: SeenStart[] = [];
+  const recordsAtStart: { attempt: string; record: Record<string, unknown> }[] = [];
+  // Each launch first reads the run record as it stands on disk, so the checker sees what was recorded before the attempt began.
+  const recording = (launcher: SessionLauncher): SessionLauncher => ({
+    ...launcher,
+    launch: (request) => {
+      recordsAtStart.push({ attempt: request.attempt, record: readJson(join(out, 'run-record.json')) });
+      return launcher.launch(request);
+    },
+  });
   const seen: SeenStart[] = [];
   const captures: SeenCapture[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
-  const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipe, '--stand-in', standIn,
+  const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', options.budget ?? '100000', '--recipe', recipe, '--stand-in', standIn,
     ...(options.live === undefined ? [] : ['--live', options.live.roles]), ...(options.args ?? [])];
   const result = await runExplain(args, {
     ...base,
     now: steppingClock(),
-    launcher: (directory) => (directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? []) : watchedLauncher(directory, seen, options.keep ?? [])),
+    launcher: (directory) => recording(directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? []) : watchedLauncher(directory, seen, options.keep ?? [])),
     profiles,
     ...(options.capture === 'none' ? {} : { capture: options.capture ?? standInCapturer(captures) }),
     ...(options.sessions === undefined ? {} : { sessions: options.sessions }),
   });
-  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, captures, scratch };
+  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, captures, scratch, recordsAtStart };
 }
 

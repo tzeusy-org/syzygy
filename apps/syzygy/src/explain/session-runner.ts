@@ -34,12 +34,14 @@ import {
   SETTINGS_FILE,
   authorHandover,
   isUnknown,
+  overrun,
   processReport,
   providersLeft,
   readStepSettings,
   readToolResult,
   readToolStream,
   recordAttempt,
+  stepFits,
   unknownBecause,
   unreportedAttempt,
   type AttemptLaunch,
@@ -100,6 +102,7 @@ export const AUTHOR_ATTEMPT = 'author-1';
 /** What the author step answers the command: blocked, with why; or the attempt's kept files, or why it has none. */
 export type AuthorOutcome =
   | { readonly blocked: string }
+  | { readonly exhausted: string }
   | { readonly kept: readonly string[]; readonly attempt: string }
   | { readonly noCandidate: string };
 
@@ -107,6 +110,9 @@ export type AuthorOutcome =
  * kept it, under `candidates/<attempt>/`. */
 export type AttemptOutcome =
   | { readonly blocked: string }
+  /** The run's budget cannot take the step, which was not started, or the attempt took the run past it: the run ends at once
+   * (PEX-REQ-050), and an overrunning attempt's result, though recorded, is used no further. */
+  | { readonly exhausted: string }
   | { readonly noResult: string }
   | { readonly kept: readonly string[] };
 
@@ -134,6 +140,13 @@ export async function runAttempt(
   // that cannot be set up or does not confine a write): nothing is built or sent, and the run cannot go on.
   const refused = await launcher.preflight?.(run.output);
   if (refused !== undefined) return { blocked: refused };
+  // The budget (PEX-REQ-050): the step starts only when its ceiling fits in what remains of it; else nothing is built or sent.
+  // The settings' measure is the budget's (`readStepSettings`), so a refusal to compare the two is the command's own defect.
+  const fits = stepFits(record.configuration.budget, record.attempts, input.settings, input.role);
+  if (fits !== undefined) {
+    if ('refused' in fits) throw new Error(fits.refused);
+    return { exhausted: fits.exhausted };
+  }
   await run.workingDirectory(input.attempt, input.files);
   const limits = input.settings.sessions[input.role];
   let launched: Launched | undefined;
@@ -201,9 +214,19 @@ export async function runAttempt(
     const authentication = ended.report.authentication;
     if (authentication !== undefined) return { blocked: `${input.noun} to ${provider} ended ${entry.end}: ${authentication}. ${RELOGIN}` };
     if (entry.end === 'provider-refused') return { blocked: `the provider ${provider} refused ${input.noun}` };
-    return { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
+    return passedBudget(run) ?? { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
   }
-  return { kept: intake.kept };
+  return passedBudget(run) ?? { kept: intake.kept };
+}
+
+/** Whether the attempts charged so far, the one just recorded among them, took the run past its budget (PEX-REQ-050): then the
+ * run ends at once, the overrun recorded, whatever the attempt returned. A blocked run is told first, since its stop ranks above. */
+function passedBudget(run: PreparedRun): { readonly exhausted: string } | undefined {
+  const record = run.record();
+  const passed = overrun(record.configuration.budget, record.attempts);
+  if (passed === undefined) return undefined;
+  if ('refused' in passed) throw new Error(passed.refused);
+  return { exhausted: passed.exhausted };
 }
 
 /** What the operator does about an authentication failure. The namespace leaves HOME read-only, so a login the tool renews
@@ -217,6 +240,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     const answer = (result: AuthorOutcome): Awaited<ReturnType<SessionStep>> => {
       outcome?.(result);
       if ('blocked' in result) return { blocked: result.blocked };
+      if ('exhausted' in result) return { exhausted: result.exhausted };
       if ('noCandidate' in result) return { unpublished: result.noCandidate };
       // The command publishes the kept result (`publish-step.ts`, syzygy-x0j4.4.3).
       return { authored: { attempt: result.attempt, origin: launcher.origin } };
@@ -231,6 +255,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     ];
     const ended = await runAttempt(run, launcher, { attempt: AUTHOR_ATTEMPT, role: 'author', files, settings, noun: 'the author attempt', noResult: 'no candidate' });
     if ('blocked' in ended) return answer({ blocked: ended.blocked });
+    if ('exhausted' in ended) return answer({ exhausted: ended.exhausted });
     if ('noResult' in ended) return answer({ noCandidate: ended.noResult });
     return answer({ kept: ended.kept, attempt: AUTHOR_ATTEMPT });
   };

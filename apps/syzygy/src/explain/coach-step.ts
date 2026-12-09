@@ -81,9 +81,11 @@ export interface CoachInput {
   readonly current: () => RunRecord;
 }
 
-/** What the step answers the command: the run blocked, with why; the candidate left unassessed, with why no coach attempt was
- * started; or nothing, when its one assessment (and the escalation, if one was owed) is recorded. */
-export type CoachOutcome = { readonly blocked: string } | { readonly unassessed: string } | Record<string, never>;
+/** What the step answers the command: the run blocked, with why; the run's budget ended it, with why (the coach or escalation
+ * step did not fit, or its attempt passed the budget: nothing it returned is taken in, PEX-REQ-050); the candidate left
+ * unassessed, with why no coach attempt was started; or nothing, when its one assessment (and the escalation, if one was owed) is
+ * recorded. */
+export type CoachOutcome = { readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | Record<string, never>;
 
 const encoder = new TextEncoder();
 const text = (value: string): Uint8Array => encoder.encode(value);
@@ -185,6 +187,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     attempt: COACH_ATTEMPT, role: 'coach', files, settings, noun: 'the coach attempt', noResult: 'an invalid assessment',
   });
   if ('blocked' in ended) return { blocked: ended.blocked };
+  if ('exhausted' in ended) return { exhausted: ended.exhausted };
   const returned: ReturnedAssessment = 'noResult' in ended
     ? { unread: ended.noResult }
     : await keptFile(input, COACH_ATTEMPT, ended.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
@@ -216,6 +219,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     noResult: 'no answer',
   });
   if ('blocked' in asked) return { blocked: asked.blocked };
+  if ('exhausted' in asked) return { exhausted: asked.exhausted };
   let answer: { readonly file: string; readonly sha256: string } | Unknown;
   if ('noResult' in asked) answer = unknownBecause(asked.noResult);
   else {

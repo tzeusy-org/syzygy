@@ -109,10 +109,10 @@ describe('usageTotals: every measure apart, each total saying what it covers, Un
     expect(usageTotals(BUDGET, [reported('author-1', 400, 0.25), unreported('coach-1', 100), failed])).toEqual({
       attempts: 3,
       measures: [
-        { measure: 'input-tokens', total: 20, covers: 2, of: 3, complete: false },
-        { measure: 'output-tokens', total: 650, covers: 2, of: 3, complete: false },
-        { measure: 'cache-creation-input-tokens', total: 200, covers: 2, of: 3, complete: false },
-        { measure: 'cache-read-input-tokens', total: 2000, covers: 2, of: 3, complete: false },
+        { measure: 'input-tokens', amount: 20, covers: 2, of: 3, complete: false },
+        { measure: 'output-tokens', amount: 650, covers: 2, of: 3, complete: false },
+        { measure: 'cache-creation-input-tokens', amount: 200, covers: 2, of: 3, complete: false },
+        { measure: 'cache-read-input-tokens', amount: 2000, covers: 2, of: 3, complete: false },
       ],
       costUsd: {
         value: 0.75, covers: 2, of: 3, complete: false, label: 'Inferred',
@@ -125,7 +125,7 @@ describe('usageTotals: every measure apart, each total saying what it covers, Un
   it('gives Unknown with why, never zero, for a measure no attempt reported', () => {
     const totals = usageTotals(BUDGET, [unreported('author-1', 600), unreported('coach-1', 100)]);
     expect(totals.measures[1]).toEqual({
-      measure: 'output-tokens', total: { unknown: "none of the run's 2 attempts reported output-tokens" }, covers: 0, of: 2, complete: false,
+      measure: 'output-tokens', amount: { unknown: "none of the run's 2 attempts reported output-tokens" }, covers: 0, of: 2, complete: false,
     });
     expect(totals.costUsd.value).toEqual({ unknown: "none of the run's 2 attempts reported a cost in US dollars" });
     expect(totals.spend).toEqual({ measure: 'output-tokens', budget: 1000, charged: 700, chargedAtCeiling: 2, remaining: 300, overrun: null });
@@ -134,7 +134,7 @@ describe('usageTotals: every measure apart, each total saying what it covers, Un
   it('says a run with no attempt used nothing, over none of none, complete', () => {
     const totals = usageTotals(BUDGET, []);
     expect(totals.attempts).toBe(0);
-    expect(totals.measures[0]).toEqual({ measure: 'input-tokens', total: 0, covers: 0, of: 0, complete: true });
+    expect(totals.measures[0]).toEqual({ measure: 'input-tokens', amount: 0, covers: 0, of: 0, complete: true });
     expect(totals.costUsd.value).toBe(0);
     expect(totals.spend).toEqual({ measure: 'output-tokens', budget: 1000, charged: 0, chargedAtCeiling: 0, remaining: 1000, overrun: null });
   });
@@ -149,7 +149,7 @@ describe('usageTotals: every measure apart, each total saying what it covers, Un
     const totals = usageTotals(BUDGET, [reported('author-1', 400, 0.25)]);
     expect(totals.measures.map((total) => total.measure)).toEqual(['input-tokens', 'output-tokens', 'cache-creation-input-tokens', 'cache-read-input-tokens']);
     expect(Object.keys(totals).sort()).toEqual(['attempts', 'costUsd', 'measures', 'spend']);
-    expect(totals.measures.map((total) => total.total)).toEqual([10, 400, 100, 1000]);
+    expect(totals.measures.map((total) => total.amount)).toEqual([10, 400, 100, 1000]);
   });
 
   it('gives the spend as Unknown with why when the charges cannot be summed', () => {

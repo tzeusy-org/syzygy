@@ -138,6 +138,39 @@ The stop reason is the first row that applies:
 | 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |
 | 5 | *plateau* | Decide, when the loop ended and it does not |
 
+**The budget and the one stop.** The core's `loop.ts` does the budget's
+arithmetic and `stop.ts`'s `decideStop` is the one place a stop reason is
+chosen; the command asks both and starts or ends nothing on its own say.
+
+- Before every step, author, coach or escalation alike, the command asks
+  whether that step's ceiling from the recipe settings fits in the budget
+  less every charge so far. If it does not, the step is not started, no
+  send is recorded, and the run stops *budget exhausted*, naming the step,
+  its ceiling and what was left.
+- An attempt is charged its reported figure in the budget's measure, or
+  its ceiling when that figure is Unknown. When an attempt's charge takes
+  the run past its budget, the run ends at once: the overrun is recorded,
+  the overrunning attempt's charge stays recorded, and nothing it returned
+  is taken in, published or handed on. Its copy stays under
+  `candidates/<attempt>/`.
+- A budget whose measure is not one the session tool reports, or not the
+  measure of the recipe's ceilings, starts no step: the arithmetic refuses
+  to compare two measures.
+- `decideStop` takes the run record and what the command saw (a blocked
+  start, a step that did not fit, whether a candidate was published or a
+  coach was there, and what the site audit found) and returns the first
+  row of the table above that applies. It also reads an overrun from the
+  recorded charges, so a passed budget cannot be missed. What the site
+  audit found beside a row 1 or 2 stop is appended to that stop's detail;
+  beside any later row it is the stop.
+- The closed record carries the usage totals: one per measure, each saying
+  how many attempts it covers out of how many and complete only when it
+  covers all, Unknown with why when none reported; the dollar figures apart
+  and labelled Inferred; and the spend against the budget (charged, charged
+  at a ceiling, remaining, overrun). A figure over two measures is never
+  formed. Each attempt names its provider as a string, the one its send
+  record names; a conformance test holds the two equal.
+
 The diagram and tables restate PEX-REQ-050 and PEX-REQ-051 for a builder;
 where they differ, the requirements win.
 
@@ -255,7 +288,7 @@ starts one: it decides, and the command runs.
 | What the coach is handed | The rendered candidate's pages as text; up to three viewport captures; the check results; the reader tasks; the profile; the relationship lists of earlier valid assessments |
 | What the coach returns | One file, `assessment.json` under `out/`: six dimensions with a score or a reasoned null; the inspected scope; each required relationship with its disposition; the trust failures it saw; at most three repairs of seven parts; at most one question for escalation |
 | What the escalation returns | One file, `answer.md` under `out/`, recorded with the assessment and handed to the author |
-| Where usage is read | From the tool's final structured result: the model and each usage measure as reported. A figure the tool did not report is Unknown, and the step is charged at its ceiling |
+| Where usage is read | From the tool's final structured result: the model and each usage measure as reported. A figure the tool did not report is Unknown, and the step is charged at its ceiling. The record totals each measure apart, with what each total covers ("The budget and the one stop") |
 | A stalled or expired session | Each attempt has a wall-clock limit and a turn limit from the settings. Past either, the command ends the process. That ends the step: it is charged, it is not tried again, and its result is no candidate, or an invalid assessment |
 | A provider that refuses or cannot be reached | The run stops *evidence or access blocked* |
 | The tool's own state | Its transcript and settings stay where the tool keeps them, outside the output directory. The run record names that place, or Unknown. They hold nothing but what the working directory held |
