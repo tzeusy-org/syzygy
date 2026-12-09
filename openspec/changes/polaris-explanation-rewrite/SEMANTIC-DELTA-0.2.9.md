@@ -24,11 +24,11 @@ and its route column's tail:
 
 U-4, at 0.2.9: every sentence before the replaced text is kept word for word. The replaced text reads:
 
-> [...]; version 4's trial alone did not establish it, because version 4 changed both the cases and the cap's wording. A separating arm on version 4's own bytes capped the uncorrected case at 2 in both runs, each run naming the step 1 branches the cases had shared, so version 4's coach does cap that omission, and the adequate cases' 3s are consistent with their corrections rather than with a coach that fires less. Its sibling-block rule did not move the coach: a condition told only in another block of the same step was not capped in either run. No run of an adequate case filed a qualification trust failure, where five of six version 3 runs had. A version 5, which kept that rule and told the coach to list every branch of a statement's cited lines and look for each in the statement's block, was tried on the same cases with every figure edge marked, two runs each, and not adopted: it capped every planted condition in every run, one told only in the next block included, whether an error branch or not, and it also capped the adequate case in both runs, at statements narrower than their lines, so no separation held. The design profile stays version 4. Every trial so far is calibration on cases of the subject milestone 3 measures, never confirmation
+> [...]; version 4's trial alone did not establish it, because version 4 changed both the cases and the cap's wording. A separating arm on version 4's own bytes capped the uncorrected case at 2 in both runs, each run naming the step 1 branches the cases had shared, so version 4's coach does cap that omission, and, `[Inferred]`, the adequate cases' 3s are consistent with their corrections rather than with a coach that fires less. Its sibling-block rule did not move the coach: a condition told only in another block of the same step was not capped in either run. No run of an adequate case filed a qualification trust failure, where five of six version 3 runs had. A version 5, which kept that rule and told the coach to list every branch of a statement's cited lines and look for each in the statement's block, was tried on the same cases with every figure edge marked, two runs each, and not adopted: it capped every planted condition in every run, one told only in the next block included, whether an error branch or not, and it also capped the adequate case in both runs, at three statements: one whose condition is told only in the previous block, which the hand check had exempted; one that names its condition but not the error it raises; and one narrower than its lines; so no separation held. `[Inferred]` The first of those caps is version 4's own sibling-block rule applied as written, and the same block stood in version 4's adequate case, which version 4 scored 3, so version 4's separation may partly owe to its coach not applying its own rule. The design profile stays version 4. Every trial so far is calibration on cases of the subject milestone 3 measures, never confirmation
 
 Its route column's tail reads:
 
-> [...], `docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json` (the separating arm and version 5); a profile that caps a condition told only in the next block without capping a statement narrower than its lines needs a further version and its trial, on cases not written from this subject, and a visual score on a real capture waits on syzygy-iqx2 (no capture can be made on the development host); milestone 3's confirmation needs fresh cases; a changed profile is a new version and a new recipe identity
+> [...], `docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json` (the separating arm and version 5); a profile that caps a condition told only in the next block without capping a statement narrower than its lines, and adequate cases that keep each condition in the statement's own block, need a further version and its trial, on cases not written from this subject, and a visual score on a real capture waits on syzygy-iqx2 (no capture can be made on the development host); milestone 3's confirmation needs fresh cases; a changed profile is a new version and a new recipe identity
 
 Three changes of substance, each from `docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json` and its `reading.json`:
 
@@ -43,11 +43,21 @@ Three changes of substance, each from `docs/evidence/syzygy-x0j4-38/V5-TRIAL-REC
   coach capping a step 1 omission when the block states neither branch.
 - **Version 5 is recorded as tried and not adopted.** It kept the sibling-block rule and added a procedure: list every
   branch of the cited lines, an error branch included, and look for each in the statement's own block. Every run of
-  the three planted cases (D3e, Bsib-e, D3sib) was capped naming the planted branch, so the rule as worded is one the
-  coach applies; and both runs of the adequate A1e were capped too, at statements the hand check judged narrower than
-  their lines (and Bout-e once), so none of the three separations held, and its verdict rule (expected-v5.json) says
-  version 5 does not stand. [Inferred] The inventory turned "reads wider than its cited lines" into "names every
-  branch of its cited range".
+  the three planted cases (D3e, Bsib-e, D3sib) was capped naming the planted branch. [Inferred] So the rule as worded
+  is one the coach applies: a conclusion from the expect-side reading recorded beside the pre-registered one after the
+  runs, on a coach that also capped the control, not from the pre-registered reading, which reads whole items and says
+  "neither". Both runs of the adequate A1e were capped too (and Bout-e once), so none of the three separations held,
+  and its verdict rule (expected-v5.json) says version 5 does not stand. A1e's three capped statements are not alike:
+  the hand check calls one narrower than its lines (utils.py L586-L591), exempted one because its condition is told in
+  the previous block (step 3's second block), and called one a block whose condition is present, the error it raises
+  unstated (step 1's first). Two readings, neither measured:
+  - [Inferred] The inventory turned "reads wider than its cited lines" into "names every branch of its cited range".
+    It fits A1e's second run.
+  - [Inferred] A1e's first run applied version 4's own sibling-block rule as written: step 3's second block, read
+    alone, says the encoding stays None, which its lines make false when one was set, and its condition is told only
+    in the block before. The same block is byte-identical in version 4's A1c, which version 4 scored 3 in both runs, so
+    version 4's separation may partly owe to its coach not applying its own rule (the #1240 review, S1;
+    `reading.json`'s dated notes). Then A1e is not adequate under the rule recipe version 10 ships.
 
 ## What the profile and the recipe change (working guidance, named here for the reader)
 
