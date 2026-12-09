@@ -27,7 +27,7 @@ The "Design profile" reader note, at 0.2.4: the same sentence naming version 3. 
 
 U-4, at 0.2.4:
 
-> | U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair. Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case, at an unplanted lost condition the cases share, so whether it separates a planted one is not shown. Every trial so far is calibration on those cases, never confirmation | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`; fresh cases (milestone 3's confirmation) settle the information-structure cap; a changed profile is a new version and a new recipe identity |
+> | U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair. Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, one run each, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case: the cases share a journey step whose cited lines state a condition the step leaves out, so the planted lost condition is not separated. Two readings stand, and one trial on these cases cannot tell them apart: the cases share a real defect, or the cap reaches too far (any omitted branch of a cited range caps the page). Five of the six coaches also filed that omission as a qualification trust failure, which by itself keeps a candidate from *ready within inspected scope* (PEX-REQ-051). Every trial so far is calibration on those cases, never confirmation | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`; syzygy-x0j4.34 decides between the two readings of the information-structure cap; a changed profile is a new version and a new recipe identity |
 
 The head banner names 0.2.4, A-463 and the tag, and says what 0.2.4 changes.
 
@@ -59,8 +59,13 @@ The head banner names 0.2.4, A-463 and the tag, and says what 0.2.4 changes.
 - The shell: the contents' primary reading route still lists the figures, text equivalents and evidence routes
   (`conventions.md`, "The reading route"); only the profile's navigation cap reads a narrower sequence.
 - The information-structure cap as trialed. V3-D3 did not hold, and the pre-registration
-  (`docs/evidence/syzygy-x0j4-26/expected-v3.json`) forbids changing the trialed bytes on this branch; the reason it did
-  not hold is a fault the calibration cases share, not one the trial can attribute to the cap.
+  (`docs/evidence/syzygy-x0j4-26/expected-v3.json`) forbids changing the trialed bytes on this branch. Two readings of
+  why stand, as `reading.json` gives them: the calibration cases share a real lost condition in one journey step (the
+  cited lines' `status_code == 0` branch, `[Observed]` in the source at `76dfda3`), or the cap reaches too far, since
+  any omitted branch of a cited range, however rare, caps the page. One trial on cases that share the omission cannot
+  tell them apart; syzygy-x0j4.34 decides. Five of the six runs also filed that omission as a `qualification` trust
+  failure, which under PEX-REQ-051 ("no trust failure known anywhere in the candidate") keeps a candidate from *ready
+  within inspected scope* whatever the cap does.
 
 ## Warrant
 
@@ -116,7 +121,7 @@ archived Polaris v1 or another capability (read path by path). The other 45:
 Everything above lands in one change, the merge of the syzygy-x0j4.26 PR. 0.2.1 stays reachable at its tag. No
 digest-bound artifact is touched. Two follow-ons are filed: the assessment intake does not check that a capture the scope
 names shows a figure (syzygy-x0j4.33), and whether the information-structure cap separates a planted lost condition from
-an adequate page needs cases that do not share the step 1 lost condition (syzygy-x0j4.34).
+an adequate page, or reaches too far, needs cases that do not share the step 1 lost condition (syzygy-x0j4.34).
 Every trial item rests on one run per case; nothing here measures stability.
 
 ## Review

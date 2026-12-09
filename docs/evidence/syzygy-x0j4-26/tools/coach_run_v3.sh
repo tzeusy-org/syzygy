@@ -6,9 +6,13 @@ CASE=$1; MODEL=$2; TAG=$3
 W=/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-x0j4.26
 S=/tmp/claude-999/s/090315979224/scratchpad
 R=$S/cal3/recipe-v3-$MODEL
+# The recipe copy is built in a temporary directory and moved into place in one rename, so parallel runs never copy into
+# a directory another run has just created. The trial itself ran the earlier form (`cp -r` straight to "$R"), which raced
+# and nested a second recipe/ copy (reading.json, recipeIdentityRace; the #1227 review, S5).
 if [ ! -d "$R" ]; then
-  cp -r $W/packages/polaris-explanation/recipe "$R"
-  python3 - "$R/settings.json" "$MODEL" <<'PY'
+  T=$(mktemp -d "$S/cal3/.recipe-XXXXXX")
+  cp -r $W/packages/polaris-explanation/recipe/. "$T"
+  python3 - "$T/settings.json" "$MODEL" <<'PY'
 import json, sys
 p, model = sys.argv[1], sys.argv[2]
 s = json.load(open(p))
@@ -16,6 +20,8 @@ s["sessions"]["coach"]["model"] = model
 s["bounds"]["escalations"] = 0
 open(p, "w").write(json.dumps(s, indent=2) + "\n")
 PY
+  # mv -T refuses to replace a non-empty directory: a run that lost the race discards its copy and uses the winner's.
+  mv -T "$T" "$R" 2>/dev/null || rm -rf "$T"
 fi
 OUT=$S/cal3/runs-v3/$MODEL/$CASE-$TAG
 mkdir -p $(dirname $OUT)
