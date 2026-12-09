@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.19 rule-6 mutants: the session tool's version gate, the attempt's own TMPDIR, and the stop's audit of the site",
   "bead": "syzygy-x0j4.19",
-  "commit": "04af4c3d4e3fb063998d84884a347394fbfb370c",
+  "commit": "6aa997bcb055a9ef43f036d5a27a624410cf2045",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/publish-step.ts",
@@ -9,10 +9,10 @@
     "apps/syzygy/src/explain/site-audit.ts"
   ],
   "subjectSha256": {
-    "apps/syzygy/src/explain/command.ts": "16533e512bdb07ae8e9923502f0d80de2727e35929503d9380a0035dd93bda1c",
-    "apps/syzygy/src/explain/publish-step.ts": "eda14eb69e560e0b1d9b733acc4188763a9491f58580758d8859dbc88b0493d9",
-    "apps/syzygy/src/explain/session-runner.ts": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
-    "apps/syzygy/src/explain/site-audit.ts": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732"
+    "apps/syzygy/src/explain/command.ts": "e4f44d74f111eb85fbdc96c9fd00665ed5e699783178235d73d58c229371cfa7",
+    "apps/syzygy/src/explain/publish-step.ts": "033976a520c58c398785e13e57107d727fafbdc3f876b83bc9a034cc28a58499",
+    "apps/syzygy/src/explain/session-runner.ts": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+    "apps/syzygy/src/explain/site-audit.ts": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a"
   },
   "tool": "docs/evidence/syzygy-x0j4-19/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -25,7 +25,7 @@
         "apps/syzygy/src/explain/session-runner.test.ts"
       ],
       "exitCode": 0,
-      "total": 17,
+      "total": 33,
       "failed": []
     },
     {
@@ -35,7 +35,7 @@
         "apps/syzygy/src/explain/site-audit.test.ts"
       ],
       "exitCode": 0,
-      "total": 15,
+      "total": 24,
       "failed": []
     },
     {
@@ -45,7 +45,7 @@
         "apps/syzygy/src/explain/session-runner.test.ts"
       ],
       "exitCode": 0,
-      "total": 17,
+      "total": 33,
       "failed": []
     },
     {
@@ -55,7 +55,7 @@
         "apps/syzygy/src/explain/site-audit.test.ts"
       ],
       "exitCode": 0,
-      "total": 15,
+      "total": 24,
       "failed": []
     }
   ],
@@ -65,12 +65,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a session starts on a tool version not proven",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
-      "old": "if (number !== undefined && Object.hasOwn(tool.proven, number)) return undefined;",
-      "new": "if (number !== undefined) return undefined;",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "const entry = number !== undefined && Object.hasOwn(tool.proven, number) ? tool.proven[number] : undefined;",
+      "new": "const entry = number !== undefined ? (tool.proven[number] ?? Object.values(tool.proven)[0]) : undefined;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) starts nothing on an unproven version even when the start is asked for without the preflight",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version not proven, naming the remedy, with nothing built, sent or started"
@@ -83,12 +83,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a session starts on a tool whose version is not known",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": "  if (isUnknown(version)) return `the session tool",
       "new": "  if (isUnknown(version)) return undefined;\n  if (isUnknown(version)) return `the session tool",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version that is not known, naming the remedy, with nothing built, sent or started"
       ],
@@ -100,13 +100,16 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "an unproven version does not stop the run evidence or access blocked before anything is built or sent",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": "  const refused = await launcher.preflight?.();",
       "new": "  const refused = undefined as string | undefined;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a build of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a pre-release of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a proven version whose options are not the ones proven (review S2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version not proven, naming the remedy, with nothing built, sent or started",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version that is not known, naming the remedy, with nothing built, sent or started"
       ],
@@ -118,12 +121,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "a start asked for without the preflight runs on an unproven version",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": "      if (unproven !== undefined) {",
       "new": "      if (false) {",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) starts nothing on an unproven version even when the start is asked for without the preflight"
       ],
@@ -135,13 +138,16 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "the stop does not say how a version is re-proven",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": " re-proven (${REPROVE}) and added",
       "new": " re-proven and added",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a build of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a pre-release of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a proven version whose options are not the ones proven (review S2)",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version not proven, naming the remedy, with nothing built, sent or started",
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a version that is not known, naming the remedy, with nothing built, sent or started"
       ],
@@ -153,12 +159,12 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the tool's temporary files go to the system's temporary directory",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": "ran = await runProcess(tool, options, request, { ...environment, TMPDIR: temporary });",
       "new": "ran = await runProcess(tool, options, request, environment);",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
         "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
         "the real launcher: one process per attempt, in the working directory, with only the named environment asks for the model the settings name for the step, and records it beside the models the tool reports",
@@ -172,14 +178,15 @@
       "requirement": "PEX-REQ-005",
       "falsifier": "the attempt's temporary directory is left behind",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c64c0043eff285c1f9982c5f52edb80d90414186af153535628666c1f56ba86a",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
       "old": "      } finally {\n        await rm(temporary, { recursive: true, force: true });\n      }",
       "new": "      } finally {\n      }",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
-        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended"
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) removes the attempt's TMPDIR when the start itself fails (review N3)"
       ],
       "outcome": "killed",
       "restored": true
@@ -189,17 +196,15 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a file nobody wrote is published",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
-      "old": "    foreign.add(name);\n  }\n  for (const name",
-      "new": "  }\n  for (const name",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "        foreign.add(name);\n      }\n    };\n    await walk('');",
+      "new": "      }\n    };\n    await walk('');",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
-        "the site audit: only what publication and the command wrote, as written does not judge a shell page, which the stop writes again whole, unless a directory stands at its path",
         "the site audit: only what publication and the command wrote, as written names a file nobody wrote as foreign and leaves it out of what is published",
-        "the site audit: only what publication and the command wrote, as written names a file nobody wrote in a directory publication made as foreign and leaves it out of what is published",
-        "the site audit: only what publication and the command wrote, as written names an empty directory nobody made as foreign and leaves it out of what is published"
+        "the site audit: only what publication and the command wrote, as written names a file nobody wrote in a directory publication made as foreign and leaves it out of what is published"
       ],
       "outcome": "killed",
       "restored": true
@@ -209,12 +214,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a written file whose bytes changed is published",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
-      "old": "      if (found === written[name]) {",
-      "new": "      if (true) {",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "          if (found !== undefined && found === written[name]) {",
+      "new": "          if (true) {",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
         "the site audit: only what publication and the command wrote, as written names a written file changed as foreign and leaves it out of what is published"
       ],
@@ -226,13 +231,16 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a written file that is gone is not named",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
       "old": "  for (const name of Object.keys(written)) if (!Object.hasOwn(pages, name)) foreign.add(name);\n",
       "new": "",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a directory publication made that it cannot read, with the written file it holds",
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a link to a directory outside the site, and reads nothing through it",
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a site that is itself a link as foreign whole, with every written file",
         "the site audit: only what publication and the command wrote, as written finds an absent site empty of what publication wrote: every written file is foreign",
         "the site audit: only what publication and the command wrote, as written names a written file that is gone, and one replaced by a directory"
       ],
@@ -244,12 +252,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a directory nobody made is not named",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
-      "old": "    if (stats.isDirectory() && directories.has(name)) continue;",
-      "new": "    if (stats.isDirectory()) continue;",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "          if (!directories.has(name)) foreign.add(name);\n",
+      "new": "",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
         "the site audit: only what publication and the command wrote, as written does not judge a shell page, which the stop writes again whole, unless a directory stands at its path",
         "the site audit: only what publication and the command wrote, as written names an empty directory nobody made as foreign and leaves it out of what is published"
@@ -262,12 +270,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a directory standing at a shell page is not named",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
-      "old": "    if (!stats.isDirectory() && rewritten.includes(name)) continue;",
-      "new": "    if (rewritten.includes(name)) continue;",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "        if (stats.isDirectory()) {\n          if (!directories.has(name))",
+      "new": "        if (rewritten.includes(name)) continue;\n        if (stats.isDirectory()) {\n          if (!directories.has(name))",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
         "the site audit: only what publication and the command wrote, as written does not judge a shell page, which the stop writes again whole, unless a directory stands at its path"
       ],
@@ -279,12 +287,12 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a blocked or exhausted run is recorded recipe defect",
       "file": "apps/syzygy/src/explain/site-audit.ts",
-      "subjectSha256": "1a1e4674433d2bb1fda13f8d7cc259a757a65967c5c04215de0021ab914d0732",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
       "old": "  if (stop.reason === 'evidence or access blocked' || stop.reason === 'budget exhausted') return",
       "new": "  if (false) return",
       "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
       "exitCode": 1,
-      "total": 15,
+      "total": 24,
       "failedTests": [
         "the stop once the audit is in keeps budget exhausted, which ranks above, and names the paths in its detail",
         "the stop once the audit is in keeps evidence or access blocked, which ranks above, and names the paths in its detail"
@@ -297,14 +305,16 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a run whose site holds a planted file stops as if it did not",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "16533e512bdb07ae8e9923502f0d80de2727e35929503d9380a0035dd93bda1c",
+      "subjectSha256": "e4f44d74f111eb85fbdc96c9fd00665ed5e699783178235d73d58c229371cfa7",
       "old": "  const final = auditedStop(stop, audited.foreign);",
       "new": "  const final = stop;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
-        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record"
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record",
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of a directory of the site, and names the link (review S1)",
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)"
       ],
       "outcome": "killed",
       "restored": true
@@ -314,14 +324,16 @@
       "requirement": "PEX-REQ-051",
       "falsifier": "a planted file is listed in the manifest and the record",
       "file": "apps/syzygy/src/explain/command.ts",
-      "subjectSha256": "16533e512bdb07ae8e9923502f0d80de2727e35929503d9380a0035dd93bda1c",
+      "subjectSha256": "e4f44d74f111eb85fbdc96c9fd00665ed5e699783178235d73d58c229371cfa7",
       "old": "  const pages: Record<string, string> = { ...audited.pages, ...shell };",
       "new": "  const pages: Record<string, string> = { ...audited.pages, ...shell, ...Object.fromEntries(audited.foreign.map((name) => [name, 'x'])) };",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
-        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record"
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record",
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of a directory of the site, and names the link (review S1)",
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)"
       ],
       "outcome": "killed",
       "restored": true
@@ -331,20 +343,213 @@
       "requirement": "PEX-REQ-052",
       "falsifier": "a file planted where publication writes ends the run with no stop recorded",
       "file": "apps/syzygy/src/explain/publish-step.ts",
-      "subjectSha256": "eda14eb69e560e0b1d9b733acc4188763a9491f58580758d8859dbc88b0493d9",
+      "subjectSha256": "033976a520c58c398785e13e57107d727fafbdc3f876b83bc9a034cc28a58499",
       "old": "      if (!isPathConflict(cause)) throw cause;",
       "new": "      throw cause;",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
       "exitCode": 1,
-      "total": 17,
+      "total": 33,
       "failedTests": [
         "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record"
       ],
       "outcome": "killed",
       "restored": true
+    },
+    {
+      "id": "V8-version-prefix",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a pre-release or build of a proven version is taken as proven",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "/^(\\d+\\.\\d+\\.\\d+)(?: |$)/u",
+      "new": "/^(\\d+\\.\\d+\\.\\d+)/u",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a build of a proven version, naming the remedy, with nothing built, sent or started",
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a pre-release of a proven version, naming the remedy, with nothing built, sent or started"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V11-options-not-compared",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a proven version starts with options other than the ones proven",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "  if (entry.options !== options) {",
+      "new": "  if (false) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) stops the run evidence or access blocked on a proven version whose options are not the ones proven (review S2)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V12-proof-not-at-the-options",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a version is listed with a proof run at other options",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json'",
+      "new": "proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json'",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the real launcher: one process per attempt, in the working directory, with only the named environment takes from the environment only the names it lists, and the installed tool's switch that keeps its traffic to the provider"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V9-planted-tmpdir-throws",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "something standing where the TMPDIR goes throws out of the attempt",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "      try {\n        await mkdir(temporary);\n      } catch (cause) {",
+      "new": "      await mkdir(temporary);\n      try {\n      } catch (cause) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "V10-tmpdir-removed-only-on-return",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "a start that throws leaves the attempt's temporary directory",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "11099e0a97f6909cb7f311f454f50ff783acc46a1c89d869b35cd82393a7cd8a",
+      "old": "      } finally {\n        await rm(temporary, { recursive: true, force: true });\n      }",
+      "new": "      } finally {\n      }\n      await rm(temporary, { recursive: true, force: true });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19) removes the attempt's TMPDIR when the start itself fails (review N3)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L1-audit-follows-links",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "the audit walks through a link as if it were the directory it points to",
+      "file": "apps/syzygy/src/explain/site-audit.ts",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "        try {\n          stats = await lstat(file);",
+      "new": "        try {\n          stats = await (await import('node:fs/promises')).stat(file);",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a link to a directory holding one it cannot read, without descending it",
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a link to a directory outside the site, and reads nothing through it",
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a link to the root of the filesystem, without walking it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L2-unreadable-not-foreign",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a directory the audit cannot read is passed over",
+      "file": "apps/syzygy/src/explain/site-audit.ts",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "        foreign.add(relative === '' ? '.' : relative);\n        return;",
+      "new": "        return;",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a directory publication made that it cannot read, with the written file it holds"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L3-real-directory-follows-links",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a link to a directory passes as a real directory",
+      "file": "apps/syzygy/src/explain/site-audit.ts",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "      stats = await lstat(at);\n    } catch",
+      "new": "      stats = await (await import('node:fs/promises')).stat(at);\n    } catch",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "a real directory under the output directory makes a missing one a level at a time, and refuses one through a link, a file, or outside the root",
+        "the audit's own walk: a link is never followed, and what cannot be read is foreign (review S1) names a site that is itself a link as foreign whole, with every written file",
+        "the site as the coach's packet reads it: its regular files through real directories only (review S1) reads nothing of a site that is itself a link"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L4-publication-through-links",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "publication writes through a link below the output directory",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "033976a520c58c398785e13e57107d727fafbdc3f876b83bc9a034cc28a58499",
+      "old": "    if (!(await realDirectoryUnder(input.out, path.dirname(target), true))) continue;",
+      "new": "    await (await import('node:fs/promises')).mkdir(path.dirname(target), { recursive: true });",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of a directory of the site, and names the link (review S1)",
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L5-shell-pages-through-links",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "the shell pages are written through a link in place of the site",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "e4f44d74f111eb85fbdc96c9fd00665ed5e699783178235d73d58c229371cfa7",
+      "old": "  if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/session-runner.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the stop's audit of the site: a write that reached it from outside publication (syzygy-x0j4.19) writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "L6-coach-reads-through-links",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "the coach's packet reads through a link in the site",
+      "file": "apps/syzygy/src/explain/site-audit.ts",
+      "subjectSha256": "d7bb84e5218a6562e2a1635b9b2213aed8d61abca60a8f306b310c4b522a245a",
+      "old": "      if (entry.isDirectory()) {\n        await walk(name);",
+      "new": "      if (entry.isDirectory() || entry.isSymbolicLink()) {\n        await walk(name);",
+      "command": "npx vitest run --project unit apps/syzygy/src/explain/site-audit.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "the site as the coach's packet reads it: its regular files through real directories only (review S1) reads every written file, and nothing through a link, wherever it points"
+      ],
+      "outcome": "killed",
+      "restored": true
     }
   ],
-  "killed": 16,
+  "killed": 27,
   "survived": 0,
-  "of": 16
+  "of": 27
 }
