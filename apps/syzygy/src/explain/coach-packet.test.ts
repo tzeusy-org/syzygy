@@ -212,11 +212,11 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
   it('spends the count on the route\'s figure stops first, then the opening', async () => {
     const run = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, keep: KEEP });
     expect(run.captures.map((request) => request.views)).toEqual([[
-      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop',
+      'pages/journey.html#pex-figure-1 desktop', 'pages/journey.html#pex-figure-2 desktop', 'pages/index.html#pex-opening-1 desktop',
     ]]);
     const many = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, recipe: { captures: 5 } });
     expect(many.captures.map((request) => request.views)).toEqual([[
-      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow',
+      'pages/journey.html#pex-figure-1 desktop', 'pages/journey.html#pex-figure-2 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow',
     ]]);
   });
 
@@ -422,30 +422,39 @@ describe('a visual score above 0 rests on a handed capture that shows a figure (
       { text: 'start', depth: 6, box: [16, 40, 30, 16], fontSize: '16px', color: 'rgb(0, 0, 0)' },
     ] })}\n`;
   };
-  /** The stand-in assessment of WITH_FIGURES, naming the first figure's text-equivalent view and scoring visual explanation on it. */
-  const naming = (): string => {
+  /** The stand-in assessment of WITH_FIGURES, naming `view` in its scope and scoring visual explanation on it. */
+  const naming = (view: string): string => {
     const value = wellFormed();
-    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: ['pages/journey.html#pex-text-1'] };
+    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: [view] };
     (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 3, why: 'the first figure' };
     return asText(value);
   };
+  const FIGURE = 'pages/journey.html#pex-figure-1';
+  const OPENING = 'pages/index.html#pex-opening-1';
   const reasonsOf = (run: Awaited<ReturnType<typeof runCoached>>): unknown => (run.record['assessments'] as { valid: boolean; reasons?: string[] }[]).map((entry) => entry.reasons ?? entry.valid);
 
-  it('records it as given when the capture it names holds the figure\'s drawing in view', async () => {
-    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-text-1' ? drawingLayout(target) : standInLayout(target) })));
-    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES, capture });
+  it('captures a figure with a text equivalent at the figure\'s own anchor, and records a score resting on that capture as given (syzygy-x0j4.34)', async () => {
+    const run = await runCoached({ coach: naming(FIGURE), candidate: WITH_FIGURES });
+    // The figure's capture is scrolled to its anchor, pex-figure-1, never to its text equivalent's pex-text-1 below the drawing.
+    expect(run.captures.map((request) => request.views[0])).toEqual([`${FIGURE} desktop`]);
     expect(reasonsOf(run)).toEqual([true]);
   });
 
-  it('records it as invalid when the capture it names holds no drawing: the figure is out of its view', async () => {
-    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES });
+  it('records it as given when the capture it names holds a drawing in view, though its fragment names no figure', async () => {
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-opening-1' ? drawingLayout(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES, capture });
+    expect(reasonsOf(run)).toEqual([true]);
+  });
+
+  it('records it as invalid when the capture it names holds no drawing and names no figure: a capture of the opening', async () => {
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES });
     expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
   });
 
   it('counts no drawing in a capture the screen withheld', async () => {
     const leaky = (target: CaptureTarget): string => drawingLayout(target).replace('"start"', `"${PLANTED_ASSIGNMENT}"`);
-    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-text-1' ? leaky(target) : standInLayout(target) })));
-    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES, capture });
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-opening-1' ? leaky(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES, capture });
     expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach', VISUAL_WITHOUT_CAPTURE]]);
   });
 });

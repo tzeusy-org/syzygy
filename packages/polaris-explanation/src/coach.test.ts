@@ -52,13 +52,26 @@ describe('captureTargets: the route\'s figure stops first, then the opening at b
   it('orders the views and stops at the count; a journey stop is not captured', () => {
     expect(views(ROUTE, 6)).toEqual([
       'pages/journey.html#pex-figure-1 desktop',
-      'pages/flow.html#pex-text-2 desktop',
+      'pages/flow.html#pex-figure-2 desktop',
       'pages/index.html#pex-opening-1 desktop',
       'pages/index.html#pex-opening-1 narrow',
     ]);
-    expect(views(ROUTE, 3)).toEqual(['pages/journey.html#pex-figure-1 desktop', 'pages/flow.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop']);
+    expect(views(ROUTE, 3)).toEqual(['pages/journey.html#pex-figure-1 desktop', 'pages/flow.html#pex-figure-2 desktop', 'pages/index.html#pex-opening-1 desktop']);
     expect(views(ROUTE, 1)).toEqual(['pages/journey.html#pex-figure-1 desktop']);
     expect(views(ROUTE, 0)).toEqual([]);
+  });
+
+  it('captures a figure with a text equivalent at the figure\'s own anchor, where its drawing is, not at the text below it (syzygy-x0j4.34)', () => {
+    expect(captureTargets([{ kind: 'text-equivalent', href: 'pages/flow.html#pex-text-12', label: 'Figure twelve (text equivalent)' }], 1))
+      .toEqual([{ page: 'pages/flow.html', fragment: 'pex-figure-12', viewport: 'desktop' }]);
+    // A figure stop, and any stop not shaped as the shell's text-equivalent anchor, is captured where it points.
+    expect(captureTargets([
+      { kind: 'figure', href: 'pages/a.html#pex-figure-3', label: 'Figure three (no text equivalent: check failed)' },
+      { kind: 'text-equivalent', href: 'pages/a.html#pex-text-4b', label: 'not the shell\'s anchor' },
+    ], 2)).toEqual([
+      { page: 'pages/a.html', fragment: 'pex-figure-3', viewport: 'desktop' },
+      { page: 'pages/a.html', fragment: 'pex-text-4b', viewport: 'desktop' },
+    ]);
   });
 
   it('names each view once, splits a page from its fragment, and asks for nothing on a route with no figure or opening', () => {

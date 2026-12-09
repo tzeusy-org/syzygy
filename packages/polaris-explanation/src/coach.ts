@@ -101,13 +101,19 @@ const targetOf = (href: string, viewport: ViewportName): CaptureTarget => {
   return at < 0 ? { page: href, fragment: null, viewport } : { page: href.slice(0, at), fragment: href.slice(at + 1), viewport };
 };
 
+/** A text equivalent's stop (`pages/<name>#pex-text-<n>`) names the figure it stands in by the shell's figure anchor of the
+ * same number (`pages/<name>#pex-figure-<n>`; `publication.ts` numbers both from one counter). The text equivalent sits below
+ * the drawing, so a capture scrolled to it may leave the drawing out of view; the figure's own anchor opens its block. */
+const TEXT_EQUIVALENT_ANCHOR = /#pex-text-(\d+)$/u;
+const figureView = (stop: RouteStop): string => (stop.kind === 'text-equivalent' ? stop.href.replace(TEXT_EQUIVALENT_ANCHOR, '#pex-figure-$1') : stop.href);
+
 /** The views a coach's captures show, at most `count`, from the reading route: its figure stops first, in route order, at the
- * desktop viewport (a figure stop, or a figure's text equivalent, which stands in its block), then its opening at the desktop and
- * at the narrow viewport. The profile scores visual explanation above 0 only on a captured figure and asks for a desktop and a narrow
+ * desktop viewport, each scrolled to the figure itself (a figure stop as it is; a figure's text equivalent at its figure's anchor,
+ * so the drawing is in view, syzygy-x0j4.34), then its opening at the desktop and at the narrow viewport. The profile scores visual explanation above 0 only on a captured figure and asks for a desktop and a narrow
  * capture for accessible use; a capture limits what the visual score rests on, never which stops are inspected (`design.md`,
  * "Captures and the inspected scope"; A-453). */
 export function captureTargets(route: readonly RouteStop[], count: number): CaptureTarget[] {
-  const figures = route.filter((stop) => stop.kind === 'figure' || stop.kind === 'text-equivalent').map((stop) => stop.href);
+  const figures = route.filter((stop) => stop.kind === 'figure' || stop.kind === 'text-equivalent').map(figureView);
   const opening = route.find((stop) => stop.kind === 'opening')?.href;
   const order: CaptureTarget[] = figures.map((href) => targetOf(href, 'desktop'));
   if (opening !== undefined) order.push(targetOf(opening, 'desktop'), targetOf(opening, 'narrow'));
