@@ -95,6 +95,9 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
       .toEqual(['dimensions', true, `the later candidate ${second} scores higher on explanation and useful depth and lower on none`]);
     // The second's assessment names no repair, so the loop ends there, at Decide.
     expect([loopEnd(run), stopReason(run)]).toEqual(['no-repairs', 'plateau']);
+    // The kept second is the published site, and the manifest names it.
+    expect(readFileSync(join(run.site, 'pages', 'notes.html'), 'utf8')).toContain('These notes still add nothing about the subject.');
+    expect((JSON.parse(readFileSync(join(run.out, 'manifest.json'), 'utf8')) as { candidate: unknown }).candidate).toBe(second);
   });
 
   it('(d) stops plateau for a kept candidate scored 4 on every dimension with one required relationship missing', async () => {
