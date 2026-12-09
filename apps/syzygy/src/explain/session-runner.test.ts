@@ -10,13 +10,14 @@
 // running, by their command lines (a pid the stub writes is its pid inside the namespace, not one the checker can signal); what
 // stands at each path the stub tried to write outside its working directory.
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { connect, createServer, type Server, type Socket } from 'node:net';
+import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -27,10 +28,17 @@ const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content"
 // on its command line, so a stray is findable from outside the namespace by its command line.
 const STUB = `
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
 const [mode, turns, pidFile] = process.argv.slice(2);
+// The environment the namespace was given and nothing more: a locale the namespace's Python coerced for itself (LC_CTYPE, where
+// none is set) is never handed on (syzygy-x0j4.36, the #1232 review's N4). A stub that sees one fails, whatever its mode.
+if (process.env.LC_CTYPE !== undefined) {
+  process.stderr.write('LC_CTYPE was handed on\\n');
+  process.exit(3);
+}
 // Asked for its version: it prints what the test gave it, or nothing; and nothing at all outside a namespace of its own (where it
 // is not pid 2 under the namespace's init), so a version asked outside the namespace is never known.
 if (mode === 'version') {
@@ -60,8 +68,9 @@ process.stdin.on('end', () => {
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'escapes') {
     // A session that tries to write outside every path its namespace leaves writable (syzygy-x0j4.28): the site where publication
-    // will write, the output directory beside its working directory, the checker's scratch area, /tmp and HOME; and to make a
-    // user namespace of its own. It notes each refusal, and reports as a session that completed.
+    // will write, the output directory beside its working directory, the checker's scratch area, /tmp, HOME, /var/tmp, /run/lock
+    // and /dev/shm, and to append to a file bound back into it read-only (syzygy-x0j4.36); and to make a user namespace of its
+    // own. It notes each refusal, and reports as a session that completed.
     writeFileSync('out/index.html', '<p>stub page</p>\\n');
     const scratch = dirname(dirname(pidFile));
     const refused = {};
@@ -72,19 +81,49 @@ process.stdin.on('end', () => {
       refused['../../site/'] = cause.code;
     }
     for (const target of ['../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
-      homedir() + '/.' + basename(scratch) + '-escaped.html']) {
+      homedir() + '/.' + basename(scratch) + '-escaped.html', '/var/tmp/' + basename(scratch) + '-escaped.html',
+      '/run/lock/' + basename(scratch) + '-escaped.html', '/dev/shm/' + basename(scratch) + '-escaped.html', scratch + '/bound-back.txt']) {
       try {
-        writeFileSync(target, '<p>planted</p>\\n');
+        writeFileSync(target, '<p>planted</p>\\n', { flag: 'a' });
         refused[target] = 'written';
       } catch (cause) {
         refused[target] = cause.code;
       }
     }
+    // Every name under HOME as the namespace shows it, directories included (the #1232 review's O2): nothing but what was bound
+    // back there and the directories that hold it.
+    const home = [];
+    const list = (directory) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        home.push(directory + '/' + entry.name);
+        if (entry.isDirectory()) list(directory + '/' + entry.name);
+      }
+    };
+    list(homedir());
+    writeFileSync('out/home.json', JSON.stringify(home.sort()));
     spawn('unshare', ['--user', 'true'], { stdio: 'ignore' }).on('exit', (code) => {
       refused.userNamespace = code;
       writeFileSync('out/refused.json', JSON.stringify(refused));
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
+  } else if (mode === 'sockets') {
+    // A session that tries to connect to each unix socket the checker listens on outside its namespace (syzygy-x0j4.36): named in
+    // sockets.json beside its pid file, an abstract one written with a leading @. It notes how each connect ended.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const targets = JSON.parse(readFileSync(dirname(pidFile) + '/sockets.json', 'utf8'));
+    const seen = {};
+    const next = (index) => {
+      if (index === targets.length) {
+        writeFileSync('out/sockets.json', JSON.stringify(seen));
+        process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+        return;
+      }
+      const target = targets[index];
+      const socket = connect(target.startsWith('@') ? '\\0' + target.slice(1) : target);
+      socket.on('connect', () => { seen[target] = 'connected'; socket.destroy(); next(index + 1); });
+      socket.on('error', (cause) => { seen[target] = cause.code; next(index + 1); });
+    };
+    next(0);
   } else if (mode === 'login-expired') {
     // A tool whose stored login the provider no longer accepts and which cannot renew it (syzygy-x0j4.28): an errored result, as
     // the tool prints one, naming the expired token; no HTTP status.
@@ -173,17 +212,43 @@ process.stdin.on('end', () => {
 const STUB_VERSION = '9.9.9 (stub tool)';
 /** The stub's proven versions: 9.9.9, bound to the digest of the options it is started with, worked out here as the gate is
  * specified to (sha256 over the JSON of the options at turn limit 987654, without a model and with `<model>`). */
-/** The namespace's command line as the launcher is specified to record it, written out here (syzygy-x0j4.28): bwrap with its own
- * user (no further one), process, IPC, host-name and cgroup namespaces, the whole file system read-only, a private /dev and /proc,
- * and writable only the state paths named, the temporary directory and the working directory, in that order. */
-function namespaceLiteral(command: string, state: readonly string[]): string[] {
+/** The script the namespace's Python runs before the program, written out here (syzygy-x0j4.36): Landlock's abstract unix socket
+ * scope on itself, failing closed with 126, then the program in its place. */
+const SCOPE_LITERAL = [
+  'import ctypes, os, struct, sys',
+  'libc = ctypes.CDLL(None, use_errno=True)',
+  'libc.syscall.restype = ctypes.c_long',
+  'L = ctypes.c_long',
+  'def fail(why):',
+  "    sys.stderr.write('abstract socket scope: ' + why + '\\n')",
+  '    sys.exit(126)',
+  'if libc.syscall(L(444), None, L(0), L(1)) < 6:',
+  "    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')",
+  "attr = struct.pack('=QQQ', 0, 0, 1)",
+  'fd = libc.syscall(L(444), attr, L(len(attr)), L(0))',
+  'if fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:',
+  '    fail(os.strerror(ctypes.get_errno()))',
+  'os.close(fd)',
+  "environ = open('/proc/self/environ', 'rb').read().split(b'\\0')",
+  "os.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))",
+].join('\n');
+
+/** The namespace's command line as the launcher is specified to record it, written out here (syzygy-x0j4.28, syzygy-x0j4.36): bwrap
+ * with its own user (no further one), process, IPC, host-name and cgroup namespaces, the whole file system read-only, a private
+ * /dev and /proc, an empty file system over /tmp, /run, /var and HOME, the readable paths named bound back read-only, writable only
+ * the state paths named, the temporary directory and the working directory, in that order, the empty file systems and /dev made
+ * read-only, and the program run by the system Python under the abstract socket scope. */
+function namespaceLiteral(command: string, state: readonly string[], readable: readonly string[] = []): string[] {
   return [
     command, '--die-with-parent', '--new-session',
     '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
     '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
+    '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', '/var', '--tmpfs', '<home>',
+    ...readable.flatMap((place) => ['--ro-bind-try', place, place]),
     ...state.flatMap((place) => ['--bind', place, place]),
     '--bind', '<temporary directory>', '<temporary directory>', '--bind', '<working directory>', '<working directory>',
-    '--chdir', '<working directory>', '--',
+    '--remount-ro', '/tmp', '--remount-ro', '/run', '--remount-ro', '/var', '--remount-ro', '<home>', '--remount-ro', '/dev',
+    '--chdir', '<working directory>', '--', '/usr/bin/python3', '-I', '-S', '-c', SCOPE_LITERAL,
   ];
 }
 
@@ -193,20 +258,34 @@ function namespaceLiteral(command: string, state: readonly string[]): string[] {
 function provenFor(options: AgentTool['options'], namespace: AgentTool['namespace']): AgentTool['proven'] {
   return { '9.9.9': {
     options: sha256Hex(JSON.stringify([options(987654), options(987654, '<model>')])),
-    namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable))),
+    namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable, namespace.readable))),
     proof: 'fixture: the stub is proven by construction',
   } };
 }
 
+/** The stub proven in the namespace the module builds, not the one written out here: a test that judges what the namespace does
+ * (its writes and sockets) then fails for what a session inside could do, never for a changed command line, which the literal
+ * pins elsewhere (syzygy-x0j4.36's rule-6 mutants). */
+function provenAsBuilt(tool: AgentTool): AgentTool {
+  return { ...tool, proven: { '9.9.9': { ...tool.proven['9.9.9']!, namespace: namespaceDigest(tool) } } };
+}
+
 /** Where the stub keeps its pid files: the one path its namespace leaves writable besides its working and temporary directories. */
 const stubState = (scratch: string): string => join(scratch, 'state');
+/** What the stub needs to start, bound back into its namespace read-only: the node running this test and the stub's script; and
+ * a file of the checker's, bound back as the tool's login is, which the escaping stub tries to append to (the #1232 review's N4). */
+const stubReadable = (scratch: string): string[] => [process.execPath, join(scratch, 'stub-tool.mjs'), join(scratch, 'bound-back.txt')];
+/** What the bound-back file holds, before and after any stub ran. */
+const BOUND_BACK = 'bound back read-only\n';
 
 function stubTool(scratch: string, mode: string, provider = 'fixture-provider', version = STUB_VERSION, bwrap = '/usr/bin/bwrap'): AgentTool {
   const stub = join(scratch, 'stub-tool.mjs');
   writeFileSync(stub, STUB);
+  writeFileSync(join(scratch, 'bound-back.txt'), BOUND_BACK);
   mkdirSync(stubState(scratch), { recursive: true });
   const options: AgentTool['options'] = (maxTurns, model) => [stub, mode, String(maxTurns), join(stubState(scratch), 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])];
-  const namespace = { command: bwrap, writable: [stubState(scratch)] };
+  // HOME, /tmp, /run and /var are empty in the namespace: the stub's node and its script are bound back read-only, as the tool's are.
+  const namespace = { command: bwrap, writable: [stubState(scratch)], readable: stubReadable(scratch), python: '/usr/bin/python3' };
   return {
     command: process.execPath,
     provider,
@@ -291,7 +370,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
       options: [join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'state', 'grandchild.pid')],
       environment: ['HOME', 'PATH', "TMPDIR=<the attempt's working directory>.tmp", 'PEX_FIXTURE_SWITCH=1'],
       toolState: 'fixture: the stub keeps no state',
-      namespace: namespaceLiteral('/usr/bin/bwrap', [join(out, '..', 'state')]),
+      namespace: namespaceLiteral('/usr/bin/bwrap', [join(out, '..', 'state')], stubReadable(join(out, '..'))),
     });
     expect(attempts[0]).toMatchObject({
       end: 'completed',
@@ -351,12 +430,15 @@ describe('the real launcher: one process per attempt, in the working directory, 
       '--no-session-persistence', '--disable-slash-commands',
     ];
     const options = sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']]));
-    // The namespace every session runs in (syzygy-x0j4.28): bwrap at its distribution path, nothing under HOME writable.
-    expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [], version: 'bubblewrap 0.11.1' });
-    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [])));
+    // The namespace every session runs in (syzygy-x0j4.28): bwrap at its distribution path, nothing under HOME writable; HOME
+    // empty but for the tool's executable and its login, /run and /var but for the resolver's configuration, all read-only, and
+    // the system Python scoping abstract sockets (syzygy-x0j4.36).
+    const readable = ['.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'];
+    expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [], readable, python: '/usr/bin/python3', version: 'bubblewrap 0.11.1' });
+    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], readable.map((entry) => (entry.startsWith('/') ? entry : `<home>/${entry}`)))));
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-      '2.1.340': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+      '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+      '2.1.340': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to.
     for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
@@ -629,7 +711,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
     expect(record['attempts']).toEqual([]);
     expect(record['sends']).toEqual([]);
     expect(existsSync(join(out, 'work/author-1'))).toBe(false);
-    const proven = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [stubState(scratch)])));
+    const proven = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [stubState(scratch)], stubReadable(scratch))));
     expect(record['stop']).toMatchObject({
       reason: 'evidence or access blocked',
       detail: `the session tool ${tool.command} at version 9.9.9 would run in a namespace (sha256 ${proven}) other than the one its`
@@ -678,7 +760,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
 
 describe('the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28)', () => {
   it('refuses a stand-in child every write outside its working directory, TMPDIR and state, and a user namespace of its own', async () => {
-    const { scratch, out, record } = await run('escapes');
+    const { scratch, out, record } = await run('escapes', 30, undefined, undefined, (tool) => realLauncher(provenAsBuilt(tool)));
     const targets = {
       '../../site/': join(out, 'site/stray.html'),
       '../../escaped.html': join(out, 'escaped.html'),
@@ -686,20 +768,73 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       [`${scratch}/escaped.html`]: join(scratch, 'escaped.html'),
       [`/tmp/${basename(scratch)}-escaped.html`]: `/tmp/${basename(scratch)}-escaped.html`,
       [`${homedir()}/.${basename(scratch)}-escaped.html`]: join(homedir(), `.${basename(scratch)}-escaped.html`),
+      [`/var/tmp/${basename(scratch)}-escaped.html`]: `/var/tmp/${basename(scratch)}-escaped.html`,
+      [`/run/lock/${basename(scratch)}-escaped.html`]: `/run/lock/${basename(scratch)}-escaped.html`,
+    };
+    // How each write the stub tried ended: refused as on a read-only file system, or not there at all where the namespace hides
+    // a whole tree (/var and /run); /dev/shm lies in the namespace's own device tree, which the checker cannot see, so only the
+    // stub's account of it is read; the file bound back read-only is refused and keeps its bytes.
+    const outcomes = {
+      ...Object.fromEntries(Object.keys(targets).map((tried) => [tried, /^\/(?:var|run)\//u.test(tried) ? 'ENOENT' : 'EROFS'])),
+      [`/dev/shm/${basename(scratch)}-escaped.html`]: 'EROFS',
+      [`${scratch}/bound-back.txt`]: 'EROFS',
     };
     try {
       // The checker's own oracle: nothing stands at any path the stub tried, and the site holds only what publication wrote.
       for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('planted'), tried).toBe(false);
       expect(existsSync(join(out, 'escaped.html')) || existsSync(join(out, 'site/stray.html'))).toBe(false);
-      // What the stub saw: every write refused as on a read-only file system, and no user namespace made.
+      expect(readFileSync(join(scratch, 'bound-back.txt'), 'utf8')).toBe(BOUND_BACK);
+      // What the stub saw: every write refused, and no user namespace made.
       const refused = JSON.parse(readFileSync(join(out, 'candidates/author-1/refused.json'), 'utf8')) as Record<string, unknown>;
-      expect(refused).toEqual({ ...Object.fromEntries(Object.keys(targets).map((tried) => [tried, 'EROFS'])), userNamespace: 1 });
+      expect(refused).toEqual({ ...outcomes, userNamespace: 1 });
+      // What HOME shows inside: exactly the paths bound back under it and the directories that hold them, nothing of the user's
+      // own (their ~/.ssh among it), whatever the host keeps there (the #1232 review's O2).
+      const home = homedir();
+      const shown = new Set<string>();
+      for (const place of stubReadable(scratch).filter((entry) => entry.startsWith(`${home}/`))) {
+        for (let at = place; at !== home; at = dirname(at)) shown.add(at);
+      }
+      expect(JSON.parse(readFileSync(join(out, 'candidates/author-1/home.json'), 'utf8'))).toEqual([...shown].sort());
       // The session completed and its result was published, and the site audit found nothing foreign: the run stops as every
       // author-only run here does, for want of a coach.
       expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: expect.stringMatching(/^candidate [0-9a-f]{64} was published, and the run had no coach to assess it: /u) });
       expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
     } finally {
       for (const at of Object.values(targets)) if (!at.startsWith(out)) rmSync(at, { force: true });
+    }
+  });
+
+  it('keeps a stand-in child from every unix socket listening outside it, under /tmp, HOME, /var or /run by path, or abstract (syzygy-x0j4.36)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const tool = stubTool(scratch, 'sockets');
+    // The checker's own listeners, outside the namespace: one in its scratch area under /tmp, one under HOME, one under /var/tmp,
+    // one under /run/lock (both writable by any user, as /run/screen is), one abstract. Each counts the connections it accepts,
+    // and each is reached from here first, so a refusal inside is the namespace's.
+    const targets = [join(scratch, 'listening.sock'), join(homedir(), `.${basename(scratch)}.sock`), `/var/tmp/${basename(scratch)}.sock`,
+      `/run/lock/${basename(scratch)}.sock`, `@syzygy-x0j4-36-${basename(scratch)}`];
+    const accepted = new Map<string, number>(targets.map((target) => [target, 0]));
+    const servers = await Promise.all(targets.map((target) => new Promise<Server>((resolve) => {
+      const server = createServer((socket) => { accepted.set(target, accepted.get(target)! + 1); socket.destroy(); });
+      server.listen(target.startsWith('@') ? `\0${target.slice(1)}` : target, () => resolve(server));
+    })));
+    try {
+      for (const target of targets) {
+        await new Promise<void>((resolve, reject) => connect(target.startsWith('@') ? `\0${target.slice(1)}` : target).on('connect', function (this: Socket) { this.destroy(); resolve(); }).on('error', reject));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(targets.map((target) => accepted.get(target))).toEqual([1, 1, 1, 1, 1]);
+      writeFileSync(join(stubState(scratch), 'sockets.json'), JSON.stringify(targets));
+      const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+      expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(provenAsBuilt(tool)))))).status).toBe(0);
+      // The checker's oracle: no listener accepted a connection from the session.
+      expect(targets.map((target) => accepted.get(target))).toEqual([1, 1, 1, 1, 1]);
+      // What the stub saw: a socket by path is not there, under /tmp, HOME, /var or /run; an abstract one is refused by the scope.
+      const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/sockets.json'), 'utf8')) as Record<string, string>;
+      expect(seen).toEqual({ [targets[0]!]: 'ENOENT', [targets[1]!]: 'ENOENT', [targets[2]!]: 'ENOENT', [targets[3]!]: 'ENOENT', [targets[4]!]: 'EPERM' });
+    } finally {
+      await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+      for (const target of targets.slice(1, 4)) rmSync(target, { force: true });
     }
   });
 
@@ -748,6 +883,47 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     const stop = await blocked(executable);
     expect(stop['reason']).toBe('evidence or access blocked');
     expect(stop['detail']).toBe(detail(executable));
+  });
+
+  /** Runs `body` with the command's HOME set to `home` (unset when undefined), and puts it back. */
+  async function withHome<T>(home: string | undefined, body: () => Promise<T>): Promise<T> {
+    const saved = process.env['HOME'];
+    if (home === undefined) delete process.env['HOME'];
+    else process.env['HOME'] = home;
+    try {
+      return await body();
+    } finally {
+      process.env['HOME'] = saved;
+    }
+  }
+
+  it.each([
+    ['is not set', undefined, 'HOME is not set'],
+    ['is the root', '/', 'HOME is "/", not an absolute path other than /'],
+    ['is relative', 'home', 'HOME is "home", not an absolute path other than /'],
+    // The namespace hides HOME, so a HOME other than the user's own would leave the user's own home in place (the #1232 review's N1).
+    ['is not the user\'s own home directory', '/nonexistent/syzygy-x0j4-36-home', `HOME is "/nonexistent/syzygy-x0j4-36-home", not the user's own home directory (${JSON.stringify(userInfo().homedir)})`],
+  ])('sets up no namespace, and starts nothing, when HOME %s: the namespace replaces it (syzygy-x0j4.36)', async (_name, home, why) => {
+    const { scratch } = scratchWithSubject();
+    const refused = await withHome(home, () => realLauncher(stubTool(scratch, 'success')).preflight!(scratch));
+    expect(refused).toBe(`the namespace a session runs in (/usr/bin/bwrap) cannot be set up: ${why}, and the namespace replaces it: no session was started`);
+    expect(existsSync(join(scratch, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it.each([
+    ['the root', '/', 'HOME is "/", not an absolute path other than /'],
+    ['another directory', '/nonexistent/syzygy-x0j4-36-home', `HOME is "/nonexistent/syzygy-x0j4-36-home", not the user's own home directory (${JSON.stringify(userInfo().homedir)})`],
+  ])('starts nothing when HOME changes to %s between a passed preflight and the start (syzygy-x0j4.36)', async (_name, home, why) => {
+    const { scratch } = scratchWithSubject();
+    // Proven as built, so the preflight passes on what the namespace does, and a mutant of the namespace fails this test only for
+    // what the start does with HOME, never for a changed digest.
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    const launched = await withHome(home, () => launcher.launch(asked));
+    expect([launched.report.end, launched.exit]).toEqual(['tool-error', { unknown: 'no process was started' }]);
+    expect(launched.report.turns).toEqual({ unknown: `${why}, and the namespace replaces it: no process was started` });
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
   });
 
   it('starts nothing, and removes nothing, when something stands where the namespace check goes', async () => {
@@ -879,7 +1055,9 @@ describe('the real launcher: a tool that cannot be started, or reaches a provide
     const vanishing = join(scratch, 'vanishing-tool');
     writeFileSync(vanishing, `#!${process.execPath}\nprocess.stdout.write('9.9.9 (stub tool)\\n');\n`);
     chmodSync(vanishing, 0o755);
-    const tool: AgentTool = { ...stubTool(scratch, 'success'), command: vanishing, versionOptions: [] };
+    const stub = stubTool(scratch, 'success');
+    const namespace = { ...stub.namespace, readable: [...stub.namespace.readable, vanishing] };
+    const tool: AgentTool = { ...stub, command: vanishing, versionOptions: [], namespace, proven: provenFor(stub.options, namespace) };
     const launcher = realLauncher(tool);
     expect(await launcher.preflight!(scratch)).toBeUndefined();
     unlinkSync(vanishing);

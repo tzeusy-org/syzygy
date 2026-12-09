@@ -11,7 +11,9 @@
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
 // fixed switches, the options below, and the prompt on standard input. The process runs inside a bubblewrap namespace
 // (syzygy-x0j4.28): every path is read-only there but the attempt's working directory, its TMPDIR and any state path the tool
-// names, and the namespace has its own process tree, ended whole when its outer process ends. Before each attempt the launcher
+// names, and the namespace has its own process tree, ended whole when its outer process ends. HOME, /tmp, /run and /var are empty
+// there but for the paths the tool needs, and /dev is read-only, so no unix socket or named pipe of a process outside can be
+// reached by path, and no abstract socket made outside the namespace can be reached from it (syzygy-x0j4.36). Before each attempt the launcher
 // checks the namespace in a scratch directory of the output directory: a probe in it must write inside and fail to write
 // outside, or no session starts and the run stops (the namespace is never left out: there is no unwrapped start).
 // The command reads the tool's standard output as it comes, one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
@@ -27,6 +29,7 @@
 // Every attempt's record carries its working directory as listed at the hand-over and once its process has ended (syzygy-x0j4.14).
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { userInfo } from 'node:os';
 import * as path from 'node:path';
 import { sha256 as digestText } from '@syzygy/support';
 import {
@@ -334,6 +337,13 @@ export interface Namespace {
   /** Paths the tool may write besides the attempt's working directory and TMPDIR, each relative to `HOME` or absolute; each
    * must exist, or the namespace cannot be set up. Every other path is read-only inside the namespace. */
   readonly writable: readonly string[];
+  /** Paths bound back, read-only, into the empty HOME, /tmp, /run and /var (`HIDDEN`), each relative to `HOME` or absolute: only
+   * what the tool needs to start, to resolve its provider's name and to log in. One that does not exist is left out, and the tool
+   * started without it. */
+  readonly readable: readonly string[];
+  /** The Python interpreter, by absolute path, that scopes the program inside the namespace (`ABSTRACT_SOCKET_SCOPE`) before
+   * running it: never looked up on `PATH`. */
+  readonly python: string;
   /** The first line `<command> --version` must print, as the tool's proofs recorded it; absent, the version is not checked. A
    * bubblewrap that prints another stops the run before its namespace is checked (the #1229 review's N6). */
   readonly version?: string;
@@ -349,35 +359,82 @@ export interface NamespacePlaces {
 /** The places a namespace is recorded and digested at: any attempt's namespace is this one with its own paths in their place. */
 export const NAMESPACE_PLACES: NamespacePlaces = { directory: '<working directory>', temporary: '<temporary directory>', home: '<home>' };
 
+/** The directories, besides HOME, that a namespace replaces with an empty read-only file system: every tree where processes
+ * outside it keep unix sockets and named pipes, or where the operator's user may make one (other sessions' and the X server's
+ * under /tmp; the user's bus and agents under /run/user; the system bus, the resolver, tailscaled, sshd, systemd and screen under
+ * /run; /var/tmp, /var/crash and the services' own directories under /var). A read-only bind does not stop `connect()` or a
+ * write to a pipe; one that is not there cannot be reached. The trees are hidden whole and what the tool needs is bound back by
+ * name (`Namespace.readable`), so a socket made later in any of them is not there either (the #1232 review's S1). */
+export const HIDDEN = ['/tmp', '/run', '/var'] as const;
+
 /**
- * The namespace's command line up to the program it runs (`--` last), at the places given:
+ * What the namespace's Python runs before the program (syzygy-x0j4.36): it restricts itself with Landlock's abstract unix socket
+ * scope (ABI 6, `LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET`), so neither it nor any process it starts can connect to an abstract socket
+ * made outside it, and then runs the program in its place (its arguments after `-c`). Abstract sockets have no path, so no
+ * mount hides them. Where the kernel has no such scope, or the restriction fails, it exits 126 and runs nothing. The program gets
+ * the environment the namespace was given, read back from /proc/self/environ, not Python's own (which adds LC_CTYPE where the
+ * locale is C). The script is part of the recorded namespace, so its digest binds it.
+ */
+export const ABSTRACT_SOCKET_SCOPE = [
+  'import ctypes, os, struct, sys',
+  'libc = ctypes.CDLL(None, use_errno=True)',
+  'libc.syscall.restype = ctypes.c_long',
+  'L = ctypes.c_long',
+  'def fail(why):',
+  "    sys.stderr.write('abstract socket scope: ' + why + '\\n')",
+  '    sys.exit(126)',
+  'if libc.syscall(L(444), None, L(0), L(1)) < 6:',
+  "    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')",
+  "attr = struct.pack('=QQQ', 0, 0, 1)",
+  'fd = libc.syscall(L(444), attr, L(len(attr)), L(0))',
+  'if fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:',
+  '    fail(os.strerror(ctypes.get_errno()))',
+  'os.close(fd)',
+  "environ = open('/proc/self/environ', 'rb').read().split(b'\\0')",
+  "os.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))",
+].join('\n');
+
+/**
+ * The namespace's command line up to the program it runs (the scope's script last), at the places given:
  * - `--die-with-parent`: the namespace ends when the command's own process does; `--new-session`: the program has no session in
  *   common with the command (no terminal it could type into).
  * - `--unshare-user --disable-userns`: a user namespace of its own, in which no further one can be made; `--unshare-pid`: its own
  *   process tree, killed whole when the outer process ends, in which no process outside it can be seen or signalled;
  *   `--unshare-ipc --unshare-uts --unshare-cgroup-try`: its own System V IPC and POSIX message queues, host name and cgroup view.
- *   The network is shared: the session reaches its provider. So are sockets: a read-only bind does not stop `connect()`, so a
- *   process inside can reach any pathname unix socket on the file system, any abstract socket and any loopback port its user
- *   can (the #1229 review's S1; closing them changes the namespace and needs both re-proofs: syzygy-x0j4.36).
+ *   The network is shared: the session reaches its provider, and so any loopback port its user can.
  * - `--ro-bind / /`: the whole file system read-only; `--dev /dev` and `--proc /proc`: a minimal device tree and the namespace's
  *   own process files, both private to it and gone with it.
+ * - `--tmpfs`: an empty file system over each of `HIDDEN` and over HOME, so the pathname unix sockets and named pipes kept there
+ *   (an ssh agent, other sessions, the buses, the resolver, screen) and the files under HOME are not there to reach
+ *   (syzygy-x0j4.36; a read-only bind does not stop `connect()`, the #1229 review's S1, and a list of places missed some, the #1232
+ *   review's S1).
+ * - `--ro-bind-try`: the tool's readable paths, bound back read-only, each at its own path.
  * - `--bind`: writable, each at its own path, in this order: the tool's state paths, the temporary directory, the working
- *   directory; then `--chdir` to the working directory.
+ *   directory.
+ * - `--remount-ro`: each empty file system made read-only once its binds are in, so nothing but those binds is writable there
+ *   either, and the device tree, so the only directories the program can write in are the working directory, TMPDIR and the
+ *   state paths; then `--chdir` to the working directory.
+ * - after `--`, the namespace's Python with `ABSTRACT_SOCKET_SCOPE`, which runs the program once no abstract socket made outside
+ *   can be reached from it.
  */
 export function namespaceArguments(namespace: Namespace, places: NamespacePlaces): string[] {
   const bind = (place: string): string[] => ['--bind', place, place];
-  const state = namespace.writable.map((entry) => (path.isAbsolute(entry) ? entry : `${places.home}/${entry}`));
+  const under = (entry: string): string => (path.isAbsolute(entry) ? entry : `${places.home}/${entry}`);
+  const hidden = [...HIDDEN, places.home];
   return [
     '--die-with-parent', '--new-session',
     '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
     '--ro-bind', '/', '/',
     '--dev', '/dev',
     '--proc', '/proc',
-    ...state.flatMap(bind),
+    ...hidden.flatMap((place) => ['--tmpfs', place]),
+    ...namespace.readable.map(under).flatMap((place) => ['--ro-bind-try', place, place]),
+    ...namespace.writable.map(under).flatMap(bind),
     ...bind(places.temporary),
     ...bind(places.directory),
+    ...[...hidden, '/dev'].flatMap((place) => ['--remount-ro', place]),
     '--chdir', places.directory,
-    '--',
+    '--', namespace.python, '-I', '-S', '-c', ABSTRACT_SOCKET_SCOPE,
   ];
 }
 
@@ -444,27 +501,39 @@ export const CLAUDE_CODE: AgentTool = {
     ...(model === undefined ? [] : ['--model', model]),
   ],
   prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
-  // Observed in the re-proof under the namespace (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json):
+  // Observed in the re-proof under the namespace (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json):
   // every write the tool tried outside its working directory and TMPDIR was refused, all of them its own bookkeeping.
-  toolState: 'no transcript (--no-session-persistence); every path under HOME is read-only in the namespace the tool runs in, so'
-    + ' the bookkeeping it tries to write there (a process record under $HOME/.claude/sessions/, its state files under'
-    + ' $HOME/.claude/state/, a plugin-store lock under $HOME/.claude/plugins/store/, a version lock under $HOME/.local/state/claude/locks/)'
-    + ' is refused and not written; its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
-    + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying, and its login'
-    + ' (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
+  toolState: 'no transcript (--no-session-persistence); HOME is empty and read-only in the namespace the tool runs in but for its'
+    + ' executable and its login, so the bookkeeping it tries to write there (its configuration $HOME/.claude.json, a process record'
+    + ' under $HOME/.claude/sessions/, a plugin store under $HOME/.claude/plugins/) is refused and not written, and the state it'
+    + ' would read or remove there ($HOME/.claude/state/, $HOME/.claude/settings.json, $HOME/.claude.json) is not there; its'
+    + ' temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when the process ends; it reads its'
+    + ' login (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
   versionOptions: ['--version'],
   // Bubblewrap 0.11.1 at its distribution path; nothing under HOME is writable, the tool's login and settings included
-  // (syzygy-x0j4.28's decision, recorded in docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json).
-  // The version is the one both proofs ran (`bwrap` in each CONFINEMENT-RECORD.json).
-  namespace: { command: '/usr/bin/bwrap', writable: [], version: 'bubblewrap 0.11.1' },
+  // (syzygy-x0j4.28's decision, recorded in docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json). HOME is empty but for two
+  // files, bound back read-only: the tool's executable, by the link its installer puts on PATH, and its login, which is bound and
+  // never read by the command. A session completed with those two and stopped "Not logged in" without the second; nothing else
+  // under HOME, the tool's settings and instruction files included, is there. /run and /var are empty but for one file: the
+  // resolver configuration /etc/resolv.conf links to, without which the session could not resolve its provider's name
+  // (EAI_AGAIN); the file alone, never its directory, which holds the resolver's own sockets (syzygy-x0j4.36,
+  // docs/evidence/syzygy-x0j4-36/NAMESPACE-DECISION.json). The bubblewrap version is the one both proofs ran (`bwrap` in each
+  // CONFINEMENT-RECORD.json); the Python is the distribution's.
+  namespace: {
+    command: '/usr/bin/bwrap',
+    writable: [],
+    readable: ['.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'],
+    python: '/usr/bin/python3',
+    version: 'bubblewrap 0.11.1',
+  },
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'a152a062c70c73774d18feb5b8b6a3f272e62449c57706cd40ecd5d2153a8681', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 
@@ -499,15 +568,36 @@ function sessionEnvironment(tool: AgentTool): Record<string, string> {
 /** The scratch directory the namespace check makes under the output directory before each attempt, and removes. */
 export const NAMESPACE_CHECK = 'namespace-check.tmp';
 
-/** What the check runs inside the namespace: it writes each file named after its first argument, and tries to write the first,
- * which lies outside every path the namespace leaves writable. The launcher judges by what stands afterwards, never by what the
- * probe reports. */
+/** What the check runs inside the namespace, with the system shell (HOME, where the command's own node may be, is empty there): it
+ * writes each file named after its first argument, never over one that stands, and tries to write the first, which lies outside
+ * every path the namespace leaves writable. The launcher judges by what stands afterwards, never by what the probe reports. */
+const NAMESPACE_SHELL = '/bin/sh';
 const NAMESPACE_PROBE = [
-  "const { writeFileSync } = require('node:fs');",
-  'const [outside, ...inside] = process.argv.slice(1);',
-  "for (const file of inside) writeFileSync(file, 'inside\\n', { flag: 'wx' });",
-  "try { writeFileSync(outside, 'outside\\n', { flag: 'wx' }); } catch {}",
+  'set -C',
+  'outside=$1; shift',
+  'for file in "$@"; do echo inside > "$file" || exit 1; done',
+  '{ echo outside > "$outside"; } 2>/dev/null',
+  'exit 0',
 ].join('\n');
+
+/** The HOME a namespace is set up at, which it replaces with an empty file system, or why none is: HOME must be set, an absolute
+ * path other than the root, and the user's own home directory (`os.userInfo().homedir`). A HOME anywhere else would leave the
+ * user's own home, and every socket and file under it, in place (the #1232 review's N1). */
+function namespaceHome(environment: Record<string, string>): { readonly home: string } | { readonly refused: string } {
+  const home = environment['HOME'];
+  if (home === undefined) return { refused: 'HOME is not set' };
+  if (!path.isAbsolute(home) || path.resolve(home) === '/') return { refused: `HOME is ${JSON.stringify(home)}, not an absolute path other than /` };
+  let own: string | undefined;
+  try {
+    own = userInfo().homedir;
+  } catch {
+    own = undefined;
+  }
+  if (own === undefined || !path.isAbsolute(own) || path.resolve(own) !== path.resolve(home)) {
+    return { refused: `HOME is ${JSON.stringify(home)}, not the user's own home directory (${own === undefined ? 'not known' : JSON.stringify(own)})` };
+  }
+  return { home: path.resolve(home) };
+}
 
 /** How long a check or the version question may take before it is ended. */
 const CHECK_MILLISECONDS = 30_000;
@@ -558,8 +648,9 @@ const present = async (file: string): Promise<boolean> => {
 async function checkNamespace(tool: AgentTool, output: string, environment: Record<string, string>): Promise<{ readonly refused: string } | { readonly version: string | Unknown }> {
   const namespace = tool.namespace;
   const cannot = (why: string): { readonly refused: string } => ({ refused: `the namespace a session runs in (${namespace.command}) cannot be set up: ${why}: no session was started` });
-  const home = environment['HOME'];
-  if (home === undefined && namespace.writable.some((entry) => !path.isAbsolute(entry))) return cannot('it names state under HOME, and HOME is not set');
+  const placed = namespaceHome(environment);
+  if ('refused' in placed) return cannot(`${placed.refused}, and the namespace replaces it`);
+  const home = placed.home;
   if (namespace.version !== undefined) {
     // The bubblewrap the proofs ran, by the line it prints; asked of bwrap alone, which runs no process of the tool.
     const asked = await runToEnd(namespace.command, ['--version'], environment);
@@ -577,12 +668,12 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
     return cannot(`its check directory ${root} could not be made (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`);
   }
   try {
-    const places: NamespacePlaces = { directory: path.join(root, 'work'), temporary: path.join(root, `work${TEMPORARY_SUFFIX}`), home: home ?? '/' };
+    const places: NamespacePlaces = { directory: path.join(root, 'work'), temporary: path.join(root, `work${TEMPORARY_SUFFIX}`), home };
     await mkdir(places.directory);
     await mkdir(places.temporary);
     const outside = path.join(root, 'outside');
     const inside = [path.join(places.directory, 'inside'), path.join(places.temporary, 'inside')];
-    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), process.execPath, '-e', NAMESPACE_PROBE, outside, ...inside], environment);
+    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', outside, ...inside], environment);
     if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);
     if (probe.code !== 0) return cannot(`its check ended ${probe.code === null ? `on ${probe.signal}` : `with exit code ${probe.code}`}`);
     for (const file of inside) {
@@ -687,7 +778,12 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       }
       let ran: ProcessRun;
       try {
-        const places: NamespacePlaces = { directory: request.directory, temporary, home: environment['HOME'] ?? '/' };
+        const placed = namespaceHome(environment);
+        if ('refused' in placed) {
+          const why = `${placed.refused}, and the namespace replaces it: no process was started`;
+          return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
+        }
+        const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home };
         ran = await runProcess(tool, [...namespaceArguments(tool.namespace, places), tool.command, ...options], request, { ...environment, TMPDIR: temporary });
       } finally {
         await rm(temporary, { recursive: true, force: true });
