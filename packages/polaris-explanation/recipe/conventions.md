@@ -21,6 +21,15 @@ tasks 3.1 and 3.2).
   close itself with `/>`.
 - Only the constructs `constructs.json` lists are admitted. A page holding
   anything else is refused whole, never cleaned.
+- Words a reader would only hover for, or only hear, are refused: a
+  `title` attribute on an element carrying a `data-pex-*` mark other than
+  `data-pex-framing`, or on any element inside a block marked
+  `data-pex-kind` or `data-pex-ref` (an `<abbr title>` among them); and an
+  `aria-label`, `aria-labelledby` or `aria-describedby` on or inside any
+  element carrying such a mark. One exception: an unmarked `<svg>` whose
+  nearest marked ancestor is a figure marked `data-pex-figure` may name
+  the drawing with `aria-label` or `aria-labelledby`. A page holding any
+  of these is refused whole.
 - A page links its siblings by name (`other.html#id`) and may link an
   outside address (`https://…`) for a reader to follow. It loads nothing
   from outside the site.

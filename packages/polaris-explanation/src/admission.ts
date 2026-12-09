@@ -289,7 +289,16 @@ interface UnseenContext {
   readonly outsideBody: boolean;
   /** The SVG `<defs>` or `<marker>` this element is inside, if any. */
   readonly undrawnIn?: string;
+  /** The nearest element around this one that carries a claim's mark: a marked figure, or any other block (syzygy-x0j4.37). */
+  readonly markedBy?: 'figure' | 'block';
 }
+
+/** The attributes that give an element words a screen reader announces in place of, or beside, the text a sighted reader sees
+ * there: its own words (`aria-label`), or another element's (`aria-labelledby`, `aria-describedby`). `aria-description` is on no
+ * list, so it is refused as unlisted wherever it stands. */
+const ANNOUNCED_NAMES: readonly string[] = ['aria-label', 'aria-labelledby', 'aria-describedby'];
+/** The two a marked figure's drawing may carry: the drawing's own accessible name, beside the text equivalent publication checks. */
+const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelledby']);
 
 /** Text a reader is claimed to read and does not see, and marks no check reads (syzygy-x0j4.21, syzygy-x0j4.30). Refused whole:
  * - an evidence reference or a quotation on `<html>`, `<head>`, `<body>` or anything in the head, which cites no block, so no
@@ -300,9 +309,15 @@ interface UnseenContext {
  *   does not render it, so the cited statement or label would be claimed and unseen;
  * - a `title` attribute on an element carrying a claim's mark, or on any element inside a statement's block: its words are seen
  *   only on hover (conventions.md, "Qualifications");
+ * - an `aria-label`, `aria-labelledby` or `aria-describedby` on an element carrying a claim's mark, or on any element inside one:
+ *   a screen reader announces words a sighted reader does not see there (syzygy-x0j4.37). Refused rather than compared with the
+ *   visible text: what a screen reader announces depends on the element's role, which this reader does not compute, and a claim's
+ *   visible text is already its name. The one exception is a marked figure's drawing, an `<svg>` whose nearest claim-bearing
+ *   ancestor is the figure: its `aria-label` or `aria-labelledby` names the drawing, whose words a reader sees in the figure's
+ *   caption and text equivalent;
  * - any mark on an SVG `<defs>` or `<marker>` or inside one, and any SVG text inside one: a browser draws neither where it
  *   stands, so a cited statement or a label there would be claimed and unseen (the #1235 review S1).
- * A plain `<title>` naming a drawing that no reference cites, and a `title` attribute outside every claim, are admitted. */
+ * A plain `<title>` naming a drawing that no reference cites, and a `title` or an announced name outside every claim, are admitted. */
 function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings: Finding[]): void {
   const where = `<${element.name}>`;
   const has = (name: string): boolean => attributeOf(element, name) !== undefined;
@@ -336,12 +351,22 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings
   if (has('title') && (carriesClaim || context.claim)) {
     findings.push({ class: 'unlisted-construct', detail: `a title attribute on ${where} ${carriesClaim ? 'carrying a claim\'s mark' : 'inside a statement\'s block'}, whose words a reader sees only on hover` });
   }
+  if (carriesClaim || context.markedBy !== undefined) {
+    // A marked figure's drawing keeps its accessible name: the figure's words a reader sees are its caption and its text
+    // equivalent, which publication checks against the drawing's labels.
+    const drawing = !carriesClaim && context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';
+    for (const name of ANNOUNCED_NAMES) {
+      if (!has(name) || (drawing && DRAWING_NAMES.has(name))) continue;
+      findings.push({ class: 'unlisted-construct', detail: `the attribute ${name} on ${where} ${carriesClaim ? 'carrying a claim\'s mark' : 'inside a claim\'s block'}, whose words a screen reader announces and a sighted reader does not see there` });
+    }
+  }
   const inner: UnseenContext = {
     cited: context.cited || has('data-pex-ref') || has('data-pex-quote'),
     claim: context.claim || has('data-pex-kind') || has('data-pex-ref'),
     inSvgText: context.inSvgText || (element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)),
     outsideBody,
     ...(undrawnIn === undefined ? {} : { undrawnIn }),
+    ...(carriesClaim ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),
   };
   for (const child of elementChildren(element.children)) judgeUnseenMarks(child, inner, findings);
 }
