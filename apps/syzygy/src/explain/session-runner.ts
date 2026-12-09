@@ -190,11 +190,20 @@ export async function runAttempt(
   await run.recordAttempt(entry);
   if (!entry.resultTaken || intake === undefined) {
     await run.discard(input.attempt);
+    // A login the provider did not accept, or the tool could not renew, stops the run and says so: never folded into a generic
+    // tool error, so a stale login is told apart from a confinement failure (syzygy-x0j4.28).
+    const authentication = ended.report.authentication;
+    if (authentication !== undefined) return { blocked: `${input.noun} to ${provider} ended ${entry.end}: ${authentication}. ${RELOGIN}` };
     if (entry.end === 'provider-refused') return { blocked: `the provider ${provider} refused ${input.noun}` };
     return { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
   }
   return { kept: intake.kept };
 }
+
+/** What the operator does about an authentication failure. The namespace leaves HOME read-only, so a login the tool renews
+ * inside a session cannot be saved; the tool's stored login is renewed outside any run. */
+export const RELOGIN = "If the session tool's stored login has gone stale, log in to the tool again, outside any run, and start a"
+  + " new run: the namespace a session runs in leaves the tool's home read-only, so the tool cannot save a login it renews";
 
 /** The author step: one attempt, on the launcher given, recorded whatever its end. */
 export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void): SessionStep {

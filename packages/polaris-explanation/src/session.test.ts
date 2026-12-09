@@ -139,6 +139,25 @@ describe('the session tool\'s final result', () => {
     expect(readToolResult(JSON.stringify(result)).end).toBe(end);
   });
 
+  // A login the provider did not accept, or the tool could not renew, is named plainly beside the end, in the command's words
+  // (syzygy-x0j4.28): never folded into a bare tool error. The tool's text is matched, never copied.
+  const NOT_ACCEPTED = "the provider answered HTTP 401: it did not accept the session tool's login";
+  const NOT_RENEWED = "the session tool's result reports an authentication failure: its login was not accepted, or could not be renewed";
+  it.each([
+    ['an HTTP 401', { ...SUCCESS, is_error: true, api_error_status: 401 }, 'provider-refused', NOT_ACCEPTED],
+    ['an expired OAuth token', { ...SUCCESS, is_error: true, result: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' }, 'tool-error', NOT_RENEWED],
+    ['an invalid key', { ...SUCCESS, is_error: true, result: 'Invalid API key \u00b7 Please run /login' }, 'tool-error', NOT_RENEWED],
+    ['a refresh that failed', { ...SUCCESS, subtype: 'error_during_execution', is_error: true, result: 'Failed to refresh access token' }, 'tool-error', NOT_RENEWED],
+    ['an HTTP 403', { ...SUCCESS, is_error: true, api_error_status: 403 }, 'provider-refused', undefined],
+    ['another error', { ...SUCCESS, is_error: true, result: 'Request timed out' }, 'tool-error', undefined],
+    ['an error with no text', { ...SUCCESS, is_error: true }, 'tool-error', undefined],
+    ['a completed session that mentions a login', { ...SUCCESS, result: 'The page explains how to /login with an API key.' }, 'completed', undefined],
+  ])('names an authentication failure on %s', (_name, result, end, authentication) => {
+    const report = readToolResult(JSON.stringify(result));
+    expect([report.end, report.authentication]).toEqual([end, authentication]);
+    expect(JSON.stringify(report)).not.toContain('Please');
+  });
+
   it.each([
     ['nothing printed', undefined, 'tool-error', 'the session tool exited without printing a result'],
     ['only whitespace', ' \n', 'tool-error', 'the session tool exited without printing a result'],

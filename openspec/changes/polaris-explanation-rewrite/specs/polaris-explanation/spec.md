@@ -1,9 +1,19 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.4, adopted by agent adoption A-463**
+> **Version 0.2.6, adopted by agent adoption A-465**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.4`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.4 changes one reader note and one
+> with the tag `polaris-explanation-v0.2.6`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.6 changes PEX-REQ-005 and one row
+> of PEX-REQ-051's stop table, and no scenario: every session runs in a
+> namespace in which every path is read-only but its working directory
+> and its temporary directory, so the session tool's bookkeeping under the
+> operator's home directory is refused rather than excepted; a namespace
+> that cannot be set up or does not confine a write, and a session tool
+> whose login was not accepted or could not be renewed, stop the run
+> *evidence or access blocked* (syzygy-x0j4.28; `SEMANTIC-DELTA-0.2.6.md`).
+> 0.2.5, adopted by A-461 with the tag `polaris-explanation-v0.2.5`, is
+> recorded in `SEMANTIC-DELTA-0.2.5.md`. 0.2.4, adopted by A-463 with the
+> tag `polaris-explanation-v0.2.4`, changes one reader note and one
 > open question, and no requirement or scenario: the design profile is
 > version 3, after version 2's trial (syzygy-x0j4.26; the "Design
 > profile" note and U-4; `SEMANTIC-DELTA-0.2.4.md`). 0.2.3, adopted by
@@ -529,12 +539,16 @@ capability SHALL NOT create, change or delete anything in the subject
 repository or its remotes. Every file the capability's processes create
 SHALL be under the output directory the operator names, the sessions'
 working directories and the session tool's temporary files included.
-The one exception is a session tool's own bookkeeping, which the tool
-keeps under the operator's home directory and which holds nothing of a
-session's content: the run record names it with each attempt's launch,
-and a session is started only on a version of the tool whose
-confinement to its working directory was proven, with the options the
-session is started with, and recorded. The capability SHALL refuse to
+Every process of a session tool SHALL run in a namespace in which every
+path is read-only but the session's working directory and its temporary
+directory, so the bookkeeping the tool would keep under the operator's
+home directory is refused, not written; the run record names the
+namespace and the tool's state with each attempt's launch. A session is
+started only when that namespace was set up and a check in it, before
+the attempt, wrote inside those two directories and failed to write
+beside them, and only on a version of the tool whose confinement to its
+working directory was proven, with the options the session is started
+with and in that namespace, and recorded. The capability SHALL refuse to
 start, creating nothing, WHEN that directory exists and is not empty, or lies
 inside the working tree or the git directory of any repository. Inside
 is decided on the resolved real path of the directory, or of its nearest
@@ -1524,7 +1538,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; or the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |

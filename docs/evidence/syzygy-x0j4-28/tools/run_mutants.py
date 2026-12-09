@@ -2,8 +2,8 @@
 """Rule-6 mutants for syzygy-x0j4.28: the real session runs inside a bubblewrap namespace, and fails closed without one. One
 mutant per falsifier of the namespace's flags (what is writable, the process tree, the session, user namespaces, its lifetime),
 of the check before each attempt (bwrap missing, refusing, idle or not confining; the check's scratch directory), of the gate's
-namespace digest, and of the start itself (unwrapped, or without a preflight), each observed through the real launcher's
-integration file.
+namespace digest, of the start itself (unwrapped, or without a preflight), each observed through the real launcher's
+integration file; and of the plain report of an authentication failure, through that file and the result reader's unit file.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
@@ -32,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[4]
 
 TRUNNER = ("integration", "apps/syzygy/src/explain/session-runner.test.ts")
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
+SESSION = "packages/polaris-explanation/src/session.ts"
+TSESSION = ("unit", "packages/polaris-explanation/src/session.test.ts")
 
 MUTANTS = [
     # The namespace's flags.
@@ -79,6 +81,13 @@ MUTANTS = [
     # The gate.
     ("G1-namespace-not-compared", "PEX-REQ-005", "a proven version runs in a namespace other than the one proven", RUNNER,
      "  if (entry.namespace !== namespace) {", "  if (false) {", TRUNNER),
+    # An authentication failure is reported plainly (the lead's condition 2 on the read-only HOME).
+    ("A1-login-folded-into-tool-error", "PEX-REQ-051", "a stale login stops nothing and reads as a bare tool error", RUNNER,
+     "    if (authentication !== undefined) return {", "    if (false) return {", TRUNNER),
+    ("A2-login-text-not-read", "PEX-REQ-051", "an errored result naming an expired login is not told apart", SESSION,
+     "  if (value['is_error'] === true && typeof text === 'string' && AUTHENTICATION_TEXT.test(text)) {", "  if (false) {", TSESSION),
+    ("A3-http-401-not-named", "PEX-REQ-051", "a provider's HTTP 401 is a bare refusal, its login not named", SESSION,
+     "  if (value['api_error_status'] === 401) {", "  if (false) {", TSESSION),
 ]
 
 

@@ -85,6 +85,11 @@ process.stdin.on('end', () => {
       writeFileSync('out/refused.json', JSON.stringify(refused));
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
+  } else if (mode === 'login-expired') {
+    // A tool whose stored login the provider no longer accepts and which cannot renew it (syzygy-x0j4.28): an errored result, as
+    // the tool prints one, naming the expired token; no HTTP status.
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'success', is_error: true, result: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' })))});
+    process.exit(1);
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
@@ -517,6 +522,20 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {
     const { out, record } = await run('max-turns');
     expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['turn-limit', false]]);
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+  });
+
+  it('stops the run, saying plainly that the tool\'s login was not accepted or renewed, when its result reports that (syzygy-x0j4.28)', async () => {
+    const { out, record } = await run('login-expired');
+    // Recorded as the tool error it is, and the run stopped for want of access with the reason named, never a bare tool error:
+    // the operator can tell a stale login from a write the namespace refused.
+    expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['tool-error', false]]);
+    const stop = record['stop'] as Record<string, unknown>;
+    expect(stop['reason']).toBe('evidence or access blocked');
+    expect(stop['detail']).toBe("the author attempt to fixture-provider ended tool-error: the session tool's result reports an authentication failure: its"
+      + " login was not accepted, or could not be renewed. If the session tool's stored login has gone stale, log in to the tool"
+      + " again, outside any run, and start a new run: the namespace a session runs in leaves the tool's home read-only, so the"
+      + ' tool cannot save a login it renews');
     expect(existsSync(join(out, 'candidates'))).toBe(false);
   });
 
