@@ -27,6 +27,17 @@ export function standInLayout(target: CaptureTarget): string {
   const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
   return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [{ text: `stand-in layout of ${view} at ${target.viewport}`, depth: 1, box: [8, 8, 300, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' }] })}\n`;
 }
+/** The checker's stand-in layout capture of `target` with a drawing in view: an `svg` element and its label within a figure the
+ * shell reads as one, so a visual score may rest on it (syzygy-x0j4.33). */
+export function standInDrawingLayout(target: CaptureTarget): string {
+  const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
+  return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [
+    { element: 'figure', markedFigure: true, depth: 2, box: [0, 0, 400, 300], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+    { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' },
+    { text: 'start', depth: 6, box: [16, 40, 30, 16], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+  ] })}\n`;
+}
+
 /** A declaration whose one provider takes every class a coach packet holds. */
 export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 

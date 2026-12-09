@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
-import { runCoached, type CoachedRun } from './coach-fixtures.testkit.js';
+import { runCoached, standInCapturer, standInDrawingLayout, type CoachedRun } from './coach-fixtures.testkit.js';
 
 const GOOD_REF = 'data-pex-ref="src/main.py#L1"';
 const BAD_REF = 'data-pex-ref="src/main.py#L9"';
@@ -104,6 +104,8 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     const value = wellFormed();
     const fours = Object.fromEntries(Object.keys(value['dimensions'] as object).map((name) => [name, { score: 4 }]));
     const run = await runCoached({
+      // Every capture shows a drawing in view, so the visual score rests on one (syzygy-x0j4.33).
+      capture: standInCapturer([], (request) => request.targets.map((target) => ({ target, text: standInDrawingLayout(target) }))),
       candidate: variant(0),
       // A score above 0 on visual explanation rests on a capture the coach was handed: the opening's, at desktop width.
       coach: asText({ ...value, scope: { ...ROUTE_SCOPE, captures: ['pages/index.html#pex-opening-1'] }, dimensions: fours, relationships: [{ relationship: 'the script reaches print', disposition: 'missing' }] }),

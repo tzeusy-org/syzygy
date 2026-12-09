@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stopRunRecord, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
 import { CANDIDATE, SETTINGS, asText, fixtureRepair, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
-import { runCoached } from './coach-fixtures.testkit.js';
+import { runCoached, standInCapturer, standInDrawingLayout } from './coach-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { sha256Hex } from './fixtures.testkit.js';
 
@@ -243,7 +243,7 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
   const PAGES = ['index.html', 'evidence.html', 'pages/index.html', 'pages/journey.html'];
   const bytes = (value: unknown): Uint8Array => new TextEncoder().encode(asText(value));
   const intake = (candidate: string, value: unknown) => ({
-    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, figures: ['pages/journey.html#flow'], settings: SETTINGS, captures: ['pages/journey.html#flow'], returned: { bytes: bytes(value) },
+    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, figures: ['pages/journey.html#flow'], settings: SETTINGS, captures: ['pages/journey.html#flow'], drawings: [], returned: { bytes: bytes(value) },
   });
   const scored = (visual: unknown, relationships: unknown[]): Record<string, unknown> => ({
     format: 'polaris-explanation/assessment/1',
@@ -350,6 +350,8 @@ describe('PEX-REQ-040: through the loop, a repair that deletes a scored figure c
 
   it('records the repaired candidate\'s assessment invalid, its relationship Unknown, and keeps the first by the assessed step', async () => {
     const run = await runCoached({
+      // Every capture shows a drawing in view, so the visual score rests on one (syzygy-x0j4.33).
+      capture: standInCapturer([], (request) => request.targets.map((target) => ({ target, text: standInDrawingLayout(target) }))),
       candidate: WITH_FIGURE,
       coach: assessed({ score: 3 }, { relationship: RELATIONSHIP, disposition: 'drawn', figure: 'pages/notes.html#flow' }, 1),
       repair: CANDIDATE,

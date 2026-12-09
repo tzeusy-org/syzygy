@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { CaptureTarget } from '@syzygy/polaris-explanation';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
 import { page } from './publication-fixtures.testkit.js';
@@ -108,7 +109,11 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     const checks = JSON.parse(start.texts['checks.json']!) as Record<string, unknown>;
     const candidate = (run.record['candidates'] as { identity: string; trustFailures: unknown }[])[0]!;
     expect(checks['candidate']).toBe(candidate.identity);
-    expect(checks['results']).toEqual((run.record['checks'] as { candidate: string }[]).map(({ candidate: _c, ...rest }) => rest));
+    // Every check recorded before the coach started; the shell pages' link checks are recorded at the stop, after the coach
+    // (syzygy-x0j4.21).
+    const beforeStop = (run.record['checks'] as { candidate: string; subject: string }[]).filter((check) => !/^(?:source|disclosure)\.html: /u.test(check.subject));
+    expect((run.record['checks'] as unknown[]).length - beforeStop.length).toBe(2);
+    expect(checks['results']).toEqual(beforeStop.map(({ candidate: _c, ...rest }) => rest));
     expect(checks['trustFailures']).toEqual(candidate.trustFailures);
     expect(Object.keys(checks)).toEqual(['candidate', 'results', 'trustFailures']);
   });
@@ -212,11 +217,11 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
   it('spends the count on the route\'s figure stops first, then the opening', async () => {
     const run = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, keep: KEEP });
     expect(run.captures.map((request) => request.views)).toEqual([[
-      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop',
+      'pages/journey.html#pex-figure-1 desktop', 'pages/journey.html#pex-figure-2 desktop', 'pages/index.html#pex-opening-1 desktop',
     ]]);
     const many = await runCoached({ coach: asText(wellFormed()), candidate: WITH_FIGURES, recipe: { captures: 5 } });
     expect(many.captures.map((request) => request.views)).toEqual([[
-      'pages/journey.html#pex-text-1 desktop', 'pages/journey.html#pex-text-2 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow',
+      'pages/journey.html#pex-figure-1 desktop', 'pages/journey.html#pex-figure-2 desktop', 'pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow',
     ]]);
   });
 
@@ -406,9 +411,67 @@ describe('an assessment rests only on captures the coach was handed (#1217 revie
     expect(reasonsOf(run)).toEqual([UNHANDED]);
   });
 
-  it('records it as given when the capture it names was handed over', async () => {
+  // A capture of the opening shows no figure, even handed over (design profile version 3 on, syzygy-x0j4.33).
+  it('records the assessment as invalid when the capture it names was handed over but shows no figure', async () => {
     const run = await runCoached({ coach: naming() });
+    expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
+  });
+});
+
+/** The reason for a visual score above 0 whose handed captures show no figure, each named by its position and kind. */
+const FIGURELESS = (kinds: string): string => `"visual explanation" is scored above 0, but no capture its scope names shows a figure (${kinds}): a score above 0 rests on a capture of a figure's own view, and without one the dimension is unobserved`;
+
+describe('a visual score above 0 rests on a handed capture that shows a figure (syzygy-x0j4.33)', () => {
+  /** The checker's stand-in layout of `target` with a drawing in view: an `svg` element and its label, within a figure the
+   * shell reads as one (`markedFigure`) unless `marked` is false. */
+  const drawingLayout = (target: CaptureTarget, marked = true): string => {
+    const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
+    return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [
+      { element: 'figure', ...(marked ? { markedFigure: true } : {}), depth: 2, box: [0, 0, 400, 300], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+      { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' },
+      { text: 'start', depth: 6, box: [16, 40, 30, 16], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+    ] })}\n`;
+  };
+  /** The stand-in assessment of WITH_FIGURES, naming `view` in its scope and scoring visual explanation on it. */
+  const naming = (view: string): string => {
+    const value = wellFormed();
+    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: [view] };
+    (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 3, why: 'the first figure' };
+    return asText(value);
+  };
+  const FIGURE = 'pages/journey.html#pex-figure-1';
+  const OPENING = 'pages/index.html#pex-opening-1';
+  const reasonsOf = (run: Awaited<ReturnType<typeof runCoached>>): unknown => (run.record['assessments'] as { valid: boolean; reasons?: string[] }[]).map((entry) => entry.reasons ?? entry.valid);
+
+  it('captures a figure with a text equivalent at the figure\'s own anchor, and records a score resting on that capture as given (syzygy-x0j4.34)', async () => {
+    const run = await runCoached({ coach: naming(FIGURE), candidate: WITH_FIGURES });
+    // The figure's capture is scrolled to its anchor, pex-figure-1, never to its text equivalent's pex-text-1 below the drawing.
+    expect(run.captures.map((request) => request.views[0])).toEqual([`${FIGURE} desktop`]);
     expect(reasonsOf(run)).toEqual([true]);
+  });
+
+  it('records it as given when the capture it names holds a marked figure\'s drawing in view, though its fragment names no figure', async () => {
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-opening-1' ? drawingLayout(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES, capture });
+    expect(reasonsOf(run)).toEqual([true]);
+  });
+
+  it('records it as invalid when the capture it names holds a drawing outside any marked figure: a drawing on the opening is no figure\'s (#1236 N1)', async () => {
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-opening-1' ? drawingLayout(target, false) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES, capture });
+    expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
+  });
+
+  it('records it as invalid when the capture it names holds no drawing and names no figure: a capture of the opening', async () => {
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES });
+    expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
+  });
+
+  it('counts no drawing in a capture the screen withheld', async () => {
+    const leaky = (target: CaptureTarget): string => drawingLayout(target).replace('"start"', `"${PLANTED_ASSIGNMENT}"`);
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-opening-1' ? leaky(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(OPENING), candidate: WITH_FIGURES, capture });
+    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach', VISUAL_WITHOUT_CAPTURE]]);
   });
 });
 
@@ -471,13 +534,13 @@ describe('a coach attempt with no usable result, and a stand-in that records no 
 });
 
 describe('the shipped recipe carries the coach half (task 2.6)', () => {
-  it('names design profile version 3 by the digest of the file the specification names', () => {
+  it('names design profile version 4 by the digest of the file the specification names', () => {
     const shipped = new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url);
     const reference = JSON.parse(readFileSync(new URL('profile.json', shipped), 'utf8')) as Record<string, unknown>;
     const profile = readFileSync(new URL('../../../../docs/polaris-explanation/DESIGN-PROFILE.md', import.meta.url));
-    expect(reference).toEqual({ format: 'polaris-explanation/profile-reference/1', version: 3, file: 'DESIGN-PROFILE.md', sha256: sha256Hex(profile) });
+    expect(reference).toEqual({ format: 'polaris-explanation/profile-reference/1', version: 4, file: 'DESIGN-PROFILE.md', sha256: sha256Hex(profile) });
     // The file is the version the reference names (A change to an anchor is a new version: syzygy-x0j4.5.2 part 3).
-    expect(profile.toString('utf8').split('\n', 1)[0]).toBe('# Polaris explanation — design profile, version 3');
+    expect(profile.toString('utf8').split('\n', 1)[0]).toBe('# Polaris explanation — design profile, version 4');
     expect(readFileSync(new URL('coach.md', shipped), 'utf8')).toContain('"format": "polaris-explanation/assessment/1"');
     expect(writeCoachRecipe).toBeTypeOf('function');
   });

@@ -1,0 +1,83 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html", "evidence.html", "index.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order, not a capture (none was handed over). pages/index.html opens with a resolving `declares` block quoting the package's one-line purpose (src/requests/__init__.py#L10), then the quickstart promise of automatic decoding. The h1 narrows the site to how a response body becomes text, and 'The four parts' lists content, encoding, apparent_encoding and text, ending in a link 'Start the journey'. It falls short of 4 because the audience (someone who reads r.text) is a marked inference placed third, and the quoted purpose is the whole library's, not the decoding topic's."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "I attempted tasks 1, 2, 3, 4 and 5 from the pages alone. pages/journey.html runs input (step 1, bytes read once) to outcome (step 4, decode with errors replaced). Each step says what happens, with conditions: the consumed-body RuntimeError, header charset rules with the text/json defaults, and guess only when encoding is None. The branches are told: the LookupError retry in step 4, streaming and JSON on notes.html. Unknowns sit where they are met: step 2 says where Response.encoding is first set, and notes.html says which detection library is installed. Not 4: step 1 never says that the RuntimeError applies only while the content is still unread, so it reads against the 'later access returns the stored value' block just before it; the step-2 hand-off to Response.encoding is Unknown, so the chain from header to encoding is not closed; and the LookupError fallback is not in the text equivalent."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "Read in text and markup, no capture. Outline: index (h1, 'The four parts'), journey (h1, figure, 'Step 1' to 'Step 4'), notes (h1, 'Streaming with iter_content', 'JSON', 'Not known'). Headings read as an outline of the argument, each page opens with its point, and the figure with its caption and gap statement sits before the steps. I checked the cap against the opening and each journey step. Each limiting condition I compared sits in its own block as a data-pex-condition (for example step 3's 'For a body that is not empty', and step 1's 'unless streaming has already consumed the body'). The one near miss is step 1's RuntimeError block, whose limiter ('_content is False', models.py line 1038) is outside its cited lines 1040-1041, so it is not the cap. Not 4: step 3's 'The guess is kept in a local variable' leans on the neighbouring block for when a guess happens, and the journey intro paragraph is marked framing yet states a fact."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening ends with a link to journey.html#step-1. Steps 1, 2 and 3 each end in a 'Next:' link and step 4, the last, links to notes.html#branches, so the cap does not apply. Notes links back to the journey. Every page carries the contents link and the same three-page nav. I followed pages/index.html's [evidence: ...] link to evidence.html#pex-ref-1: it shows the cited text at the pinned commit and links back to the citing page (as 'index.html', page-level), and the checks record every link as passed. Not 4: the nav does not mark the current page, the way back from evidence lands on the page's cite anchor with no named claim, and the contents list repeats the same location twice (ref-1 and ref-2, ref-3 and ref-4), which makes the route longer."
+    },
+    "visual explanation": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No layout capture was handed over (captures.json: no headless browser was found), and the figure draws a required relationship. Its markup and text equivalent do not contradict the page: the yes branch skips the guess, the no branch goes to apparent_encoding, and decode with errors replaced matches models.py 1066-1089. So the 0 cases do not apply, and I may not score above 0 from markup alone. Read from markup only, pages/journey.html#figure-decode has a caption saying what to notice, a text equivalent that gives the order, and labelled yes and no branches. Its six edges (five lines and one polyline) carry no data-pex-edge and no data-pex-ref, which is a trust failure below."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No desktop or narrow capture was handed over, so contrast and reflow are not measured. What I read: the keyboard checks passed, since all contents stops are links whose targets exist; lang is set; headings run h1 then h2 without skips; navs are labelled; the svg has role=img and an aria-label; yes/no are text, not colour; and shell.css gives links a visible focus outline. site.css sets no focus style, so focus on the author pages depends on browser defaults."
+    }
+  },
+  "relationships": [
+    { "relationship": "Response.text chooses between the response's own encoding and a guess from the bytes, then decodes with errors replaced", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "streaming with iter_content(decode_unicode=True) hands back undecoded bytes when encoding is None and decodes incrementally otherwise", "disposition": "missing" },
+    { "relationship": "a Content-Type header becomes Response.encoding, with the charset, text and JSON defaults, and the encoding then feeds Response.text", "disposition": "missing" },
+    { "relationship": "the detection library falls back from chardet to charset_normalizer to utf-8 when neither imports", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "Six shapes in the drawing draw edges or transitions but are not marked data-pex-edge and carry no data-pex-ref on themselves or a surrounding g: the line from 'Response.content (bytes)' to 'encoding set?'; the line labelled 'no' from 'encoding set?' to 'apparent_encoding (guess)'; the polyline labelled 'yes' that runs around the right side to the decode box; the line from 'apparent_encoding (guess)' to 'decode, errors replaced'; and the line from 'decode, errors replaced' to 'Response.text (str)'. The capability reads no edge in this figure, so none of them has an evidence reference."
+    },
+    {
+      "class": "statement-kind",
+      "subject": "pages/journey.html#journey",
+      "detail": "The first paragraph under the h1, marked data-pex-framing, says 'Reading r.text starts from the body's bytes and ends with a str.' and 'The figure shows the one choice on the way: whose encoding is used.' Those are facts about the subject, so the block should carry a kind and a reference."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "conventions.md, Figures: every SVG element that draws an edge, a condition or a transition carries data-pex-edge and an evidence reference; profile dimension 5, edges carry references",
+      "evidence": "The figure's five <line> elements and one <polyline> have only x/y/stroke attributes. None has data-pex-edge, and none sits in a g with data-pex-ref. Only the rect shapes carry data-pex-ref, for example models.py#L1074 on 'encoding set?'.",
+      "consequence": "A reader cannot follow any arrow, such as the 'yes' branch that skips the guess, to the lines that justify it. The capability cannot check the figure's edges, so the figure cannot rise above 2 on visual explanation.",
+      "change": "Each arrow is marked as an edge and cites the lines that support it. The 'no' arrow cites models.py lines 1074-1075, the 'yes' arrow cites the same test, and the decode arrows cite lines 1078-1079 and 1089.",
+      "check": "In pages/journey.html every line and polyline in the figure's svg has data-pex-edge and a data-pex-ref, on itself or a wrapping g, and the checks list a reference result for each."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "profile dimension 5: a flow or branch understood better from a figure is drawn; dimension 2: branches stated where a reader meets them",
+      "evidence": "The streaming branch (encoding None means chunks come back as undecoded bytes, otherwise incremental decoding with replacement) is three prose paragraphs on notes.html under 'Streaming with iter_content'. The journey figure's gap statement only says it 'leaves out ... streaming with iter_content, which the notes page covers'.",
+      "consequence": "A reader following the journey's one drawn branch cannot see how streaming differs without reading a second page. They can also miss that streaming never guesses, unlike Response.text.",
+      "change": "The notes page shows the streaming branch as a figure with its own caption and text equivalent, and its edges cite utils.py 599-610. The journey's step 1 or 3 names the branch where the reader first meets it.",
+      "check": "pages/notes.html holds a data-pex-figure under #streaming whose text equivalent states both outcomes (undecoded bytes, incremental decode) and the encoding-is-None condition."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#step-1",
+      "criterion": "profile dimension 2: each step says what happens and what it hands to the next; dimension 3: a qualification sits with its statement; conventions.md, Kinds of statement: framing states nothing about the subject",
+      "evidence": "Step 1 has the block 'After that first read, every later access returns the same stored value.' and then 'If the body was already consumed by streaming, reading content raises a RuntimeError', with no word that the error comes only while the content is still unread. The intro paragraph under the h1 (marked framing) states 'Reading r.text starts from the body's bytes and ends with a str.'",
+      "consequence": "A reader meeting the two blocks in turn cannot tell when a second access returns the stored bytes and when it raises, so the 'read once' rule looks contradictory. The journey's first sentence is a claim with no reference.",
+      "change": "Step 1 states in one place that a second read returns the stored bytes, and that the error is raised only when streaming consumed the body before content was first read. The intro paragraph becomes a referenced statement of its kind, or says nothing about the subject.",
+      "check": "The RuntimeError block in step 1 carries the condition that content has not yet been stored, and the journey's intro paragraph is not marked data-pex-framing while it states a fact."
+    }
+  ],
+  "question": null
+}

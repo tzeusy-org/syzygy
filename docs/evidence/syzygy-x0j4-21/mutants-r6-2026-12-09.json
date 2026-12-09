@@ -1,0 +1,122 @@
+{
+  "title": "syzygy-x0j4.21 and syzygy-x0j4.30 rule-6 mutants: the milestone-1 falsifiers that fail when their clause is dropped, and the hidden text routes publication refuses",
+  "bead": [
+    "syzygy-x0j4.21",
+    "syzygy-x0j4.30"
+  ],
+  "commit": "a2505adc0da07e0e40d362fba54e6aaf3cf01bf9",
+  "subject": [
+    "apps/syzygy/src/explain/git-source.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/git-source.ts": "37114b1229879cad318e10adbcefaa9fd7474ef7790f3511cc8051e71acf117b"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-21/tools/run_mutants.py",
+  "toolSha256": "9fd3ea7edc9775075f4f894e8be086006c51616762fa880297705681d11a45ad",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-001.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 14,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-001.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 14,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "F1-lazy-fetch",
+      "requirement": "PEX-REQ-001",
+      "falsifier": "both guards against a fetch gone: a blob only the promisor holds is fetched (each guard alone is held by the other, so they are removed together)",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "37114b1229879cad318e10adbcefaa9fd7474ef7790f3511cc8051e71acf117b",
+      "fragments": [
+        {
+          "old": "    GIT_NO_LAZY_FETCH: '1',\n",
+          "new": ""
+        },
+        {
+          "old": "'-c', 'protocol.allow=never', ",
+          "new": ""
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) stops blocked on a blob only its promisor holds: the promisor is never contacted, and the blob is still not in the clone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F2-no-ceiling",
+      "requirement": "PEX-REQ-001, PEX-REQ-005",
+      "falsifier": "git looks above the named path and the repository it finds is not checked to be that path, so a directory inside a clone pins the enclosing repository (each guard alone is held by the other, so they are removed together)",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "37114b1229879cad318e10adbcefaa9fd7474ef7790f3511cc8051e71acf117b",
+      "fragments": [
+        {
+          "old": "    GIT_CEILING_DIRECTORIES: ceilingOf(clone),\n",
+          "new": ""
+        },
+        {
+          "old": "  if (other !== undefined) return",
+          "new": "  if (false) return"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone is not a clone: the run stops blocked rather than pinning the enclosing repository",
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone, under a parent whose name holds a colon, is not a clone either"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F4-not-the-clone-unchecked",
+      "requirement": "PEX-REQ-001, #1235 N1",
+      "falsifier": "the repository git finds is not checked to be the path named, so under a parent whose name holds a colon (no ceiling) the enclosing repository is pinned",
+      "file": "apps/syzygy/src/explain/git-source.ts",
+      "subjectSha256": "37114b1229879cad318e10adbcefaa9fd7474ef7790f3511cc8051e71acf117b",
+      "fragments": [
+        {
+          "old": "  if (other !== undefined) return",
+          "new": "  if (false) return"
+        }
+      ],
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-001.test.ts",
+      "exitCode": 1,
+      "total": 14,
+      "failedTests": [
+        "PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21) a directory inside a clone, under a parent whose name holds a colon, is not a clone either"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 3,
+  "survived": 0,
+  "of": 3,
+  "only": [
+    "F1-lazy-fetch",
+    "F2-no-ceiling",
+    "F4-not-the-clone-unchecked"
+  ]
+}

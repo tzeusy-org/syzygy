@@ -207,8 +207,9 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
   });
 
   it('checks every link the crawler finds, the shell\'s included, and fails none the crawler resolves', () => {
-    // The source and disclosure pages are written when the run stops, after publication checked the site's links.
-    const crawled = crawl(run.site).filter((link) => !link.page.startsWith('source.html') && !link.page.startsWith('disclosure.html'));
+    // The source and disclosure pages are written when the run stops, after publication checked the site's links: their links
+    // are checked and recorded at the stop (syzygy-x0j4.21), so every link the crawler finds has a recorded result.
+    const crawled = crawl(run.site);
     const recorded = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link');
     expect(recorded.length).toBe(crawled.length);
     expect(recorded.filter((check) => check['result'] === 'passed').length).toBe(crawled.filter((link) => link.verdict === 'resolves').length);
@@ -216,7 +217,11 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     expect(recorded.filter((check) => check['result'] === 'external').length).toBe(1);
     expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(0);
     // Ten, each of the four pages publication writes links to the disclosure page (PEX-REQ-004), and the evidence page links
-    // back to the contents (x0j4.24).
-    expect(crawled.length).toBe(15);
+    // back to the contents (x0j4.24); and the source and disclosure pages' one link each, to the disclosure page.
+    expect(crawled.length).toBe(17);
+    expect(recorded.filter((check) => /^(?:source|disclosure)\.html: /u.test(String(check['subject']))).map((check) => [check['subject'], check['result'], check['detail']])).toEqual([
+      ['disclosure.html: disclosure.html', 'passed', 'the link reaches disclosure.html'],
+      ['source.html: disclosure.html', 'passed', 'the link reaches disclosure.html'],
+    ]);
   });
 });

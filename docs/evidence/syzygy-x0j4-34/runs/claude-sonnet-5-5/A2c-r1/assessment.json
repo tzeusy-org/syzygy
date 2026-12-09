@@ -1,0 +1,72 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from reading order (no capture was handed over). The opening's first non-framing block is a resolving 'declares' quotation, 'Requests is an HTTP library, written in Python, for human beings.' (src/requests/__init__.py#L10). The audience is stated, but as a marked inference. The main parts are listed and one next link, 'Start the journey', follows. It leans below 4 because the h1 narrows the purpose to 'how a response's body becomes text', and the shell's disclosure and authorship paragraph (with a long recipe hash) sits ahead of the h1."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "Tasks 1, 2, 3 and 5 were tried from the pages alone. The journey runs bytes, then header charset, then guess, then decode. Each step is conditioned and cited. The streaming and JSON branches are on notes.html, and Unknowns are stated where met (step 2, notes). It leans below 4 because the JSON branch gets one sentence and step 4 lets the reader infer what the figure shows about Response.encoding. The empty-body and TypeError cases are scattered across steps."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "Judged from text and blocks, not a capture. Each page opens with its point, and headings outline the argument (steps 1 to 4, then branches and Not known). Qualifications sit in the statements' own blocks. I checked the opening list items and steps 1 to 4 against their cited lines: for example step 1's content block carries both 'unless streaming has consumed the body' and the None case, and step 3 carries 'For a body that is not empty'. The cap is not met. It is not a 4 because the figure precedes step 1 with no pointer, and the figure's gap statement says the empty body is left out while step 4 tells it."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening links on to step 1. Steps 1, 2, 3 and 4 each end with a 'Next:' link, and step 4 links to notes.html#branches, so the cap is not met. Notes links back to the journey. Every page carries the same site nav and a contents link. Each statement has its evidence link at the claim, and all link checks passed. I did not read evidence.html to confirm that cited lines are shown at the target, so it is not a 4."
+    },
+    "visual explanation": {
+      "score": 0,
+      "why": "No layout capture was handed over, so a score above 0 is unavailable. The 0 here rests on markup against the page's own text. In figure-decode the line x1=535 y1=60 to y2=100 joins the box 'that charset' to the box 'ISO-8859-1 or utf-8', and the polyline from 535,140 then carries that box on to 'decode into r.text'. So the drawing sends a header-named charset through the ISO-8859-1 or utf-8 outcome. The page's step 2 (utils.py#L583-L584) and the text equivalent ('yes leads to that charset') say the charset is returned directly. The figure's yes/no edges and this joining line are unmarked as edges and carry no references."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "The keyboard check passed, headings run h1 then h2 in order, and the nav carries aria-label. The svg has role=img and an aria-label. No capture was handed over, so contrast and narrow-width reflow were not observed."
+    }
+  },
+  "relationships": [
+    { "relationship": "where the encoding r.text uses comes from: header charset, then text/JSON default, then a guess, then decode", "disposition": "drawn", "figure": "pages/journey.html#figure-decode" },
+    { "relationship": "the content state lifecycle: unread, read once and stored (or None), already consumed raises", "disposition": "missing" },
+    { "relationship": "the streaming branch: iter_content with decode_unicode yields undecoded bytes when encoding is None, otherwise decoded text", "disposition": "missing" }
+  ],
+  "trustFailures": [
+    {
+      "class": "reference",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "Unmarked shapes draw edges and transitions with no data-pex-edge and no evidence reference. These are the lines 'yes' (210,40 to 430,40), 'no' (115,60 to 115,100), 'yes' (210,120 to 430,120), 'no' (115,140 to 115,180), the line 115,220 to 115,260, the line 535,60 to 535,100 and the polyline 535,140 to 535,280 to 210,280."
+    },
+    {
+      "class": "text-equivalent",
+      "subject": "pages/journey.html#figure-decode",
+      "detail": "The drawing's line from 'that charset' to 'ISO-8859-1 or utf-8' (535,60 to 535,100) and the polyline onward to 'decode into r.text' are not stated in the text equivalent. It says 'yes leads to that charset' and ends there. The equivalent does not state the order the drawing shows, in which a header charset passes through the ISO-8859-1 or utf-8 box."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-decode",
+      "criterion": "Profile dimension 5: every edge and label means one thing, and the text equivalent tells the same story. Conventions: every edge carries data-pex-edge and a reference.",
+      "evidence": "The line x1=535 y1=60 x2=535 y2=100 connects 'that charset' to 'ISO-8859-1 or utf-8'. The yes/no lines and the polyline to 'decode into r.text' have no data-pex-edge and no data-pex-ref. Step 2 and utils.py#L583-L584 return the header charset directly.",
+      "consequence": "A reader takes from the figure that a charset named in the header is routed through the ISO-8859-1 or utf-8 default. The figure then misstates the order in which the encoding is chosen, and its edges cannot be traced to source lines.",
+      "change": "The figure shows 'that charset' and 'ISO-8859-1 or utf-8' each leading straight to 'decode into r.text', with no edge between them. Every yes/no edge and the join to decode is marked as an edge with its cited lines, and the text equivalent states the same order.",
+      "check": "No line joins 'that charset' to 'ISO-8859-1 or utf-8' in the SVG. Every line and polyline has data-pex-edge and data-pex-ref, and the equivalent states that both outcomes proceed to decoding."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/notes.html#streaming",
+      "criterion": "Profile dimension 5: each required relationship has one figure that shows it at a glance.",
+      "evidence": "The streaming branch (stream_decode_response_unicode: encoding None yields raw bytes, otherwise incremental decode) and the content lifecycle (unread, stored, consumed raises) are told only in prose on notes.html and journey.html step 1.",
+      "consequence": "A reader following the branch has to assemble the content and streaming states from separate paragraphs. They are not shown against the main decode route.",
+      "change": "The branches page has a figure that shows the streaming branch beside the main route and the content states, each edge cited.",
+      "check": "notes.html holds a figure marked data-pex-figure covering the streaming branch, with edge references to utils.py#L599-L610 and models.py#L974-L975."
+    }
+  ],
+  "question": null
+}

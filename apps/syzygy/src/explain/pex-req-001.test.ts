@@ -3,12 +3,15 @@
 // Observable: the run record's commit, admitted list and exclusion list; the site's statement of the commit and the exclusion
 // counts. Expected values come from git and from the checker's own digests, and the digests of the fixture's bytes are written
 // here as literals (AC-2). The screening decision is a stand-in for the seam: the detector itself is task 1.2's (PEX-REQ-002).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { tempDir } from '@syzygy/test-kit';
 import {
-  PLANTED_MARKER, checkerGit, checkerGitBytes, dependencies, filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, standInPolicy,
-  withholdPlanted, writeDeclaration, writeRecipe,
+  FIRST_COMMIT_FILES, PLANTED_MARKER, checkerGit, checkerGitBytes, dependencies, filesUnder, makeRepository, readJson, runExplain,
+  scratchWithSubject, sha256Hex, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
 
 const README_FIRST = '44d21243f32b4646d2f0548f1678808fd5dae2a3de788a562e52e09413b74050';
@@ -121,5 +124,95 @@ describe('PEX-REQ-001: what a run did not establish is Unknown, and an empty adm
     expect(record['admitted']).toEqual([]);
     expect((record['excluded'] as unknown[]).length).toBe(3);
     expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '3', 'unclassifiable-excluded': '0', 'redacted-span': '0' });
+  });
+});
+
+describe('PEX-REQ-001: the run reads the clone it is named and fetches nothing (syzygy-x0j4.21)', () => {
+  /** A partial clone of `origin` that holds no blob: every blob is left at its promisor remote, whose upload-pack writes a marker
+   * whenever anything contacts it, then serves as git's own would. */
+  function partialClone(): { scratch: string; subject: string; contacted: string; missing: string } {
+    const scratch = tempDir('pex-001-promisor-');
+    const origin = join(scratch, 'origin');
+    makeRepository(origin, FIRST_COMMIT_FILES);
+    checkerGit(origin, 'config', 'uploadpack.allowFilter', 'true');
+    checkerGit(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const subject = join(scratch, 'subject');
+    checkerGit(scratch, 'clone', '-q', '--no-local', '--filter=blob:none', '--no-checkout', pathToFileURL(origin).href, subject);
+    const contacted = join(scratch, 'promisor-contacted');
+    const uploadPack = join(scratch, 'upload-pack.sh');
+    writeFileSync(uploadPack, `#!/bin/sh\necho contacted >> '${contacted}'\nexec git-upload-pack "$@"\n`, { mode: 0o755 });
+    checkerGit(subject, 'config', 'remote.origin.uploadpack', uploadPack);
+    const missing = checkerGit(subject, 'rev-parse', 'HEAD:README.md');
+    return { scratch, subject, contacted, missing };
+  }
+  const held = (subject: string, oid: string): boolean => {
+    try {
+      execFileSync('git', ['-C', subject, 'cat-file', '-e', oid], { env: { PATH: process.env['PATH'] ?? '', GIT_NO_LAZY_FETCH: '1' }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('the trap is armed: a plain git read of the missing blob contacts the promisor and fetches it', () => {
+    const { subject, contacted, missing } = partialClone();
+    expect(held(subject, missing)).toBe(false);
+    expect(checkerGit(subject, 'cat-file', '-p', missing)).toBe('fixture subject, first commit');
+    expect(existsSync(contacted)).toBe(true);
+    expect(held(subject, missing)).toBe(true);
+  });
+
+  it('stops blocked on a blob only its promisor holds: the promisor is never contacted, and the blob is still not in the clone', async () => {
+    const { scratch, subject, contacted, missing } = partialClone();
+    const out = join(scratch, 'out');
+    const result = await runExplain(
+      ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+      dependencies(standInPolicy(POLICY, withholdPlanted)),
+    );
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['stop'] as Record<string, unknown>)['reason']).toBe('evidence or access blocked');
+    expect(Object.keys(record['admitted'] as object)).toEqual(['unknown']);
+    expect(existsSync(contacted)).toBe(false);
+    expect(held(subject, missing)).toBe(false);
+  });
+
+  it('a directory inside a clone is not a clone: the run stops blocked rather than pinning the enclosing repository', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const result = await runExplain(
+      ['--repo', join(subject, 'src'), '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+      dependencies(standInPolicy(POLICY, withholdPlanted)),
+    );
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['stop'] as Record<string, unknown>)['reason']).toBe('evidence or access blocked');
+    expect(Object.keys((record['subject'] as Record<string, unknown>)['commit'] as object)).toEqual(['unknown']);
+    expect(Object.keys(record['admitted'] as object)).toEqual(['unknown']);
+    // The enclosing repository's files are in no output.
+    expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes('fixture subject, '))).toEqual([]);
+  });
+
+  // git splits GIT_CEILING_DIRECTORIES at ':', so under a parent named a:b the ceiling does not hold; the run still checks that the
+  // repository git found is the path named (the #1235 review N1).
+  it('a directory inside a clone, under a parent whose name holds a colon, is not a clone either', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const inner = join(subject, 'a:b', 'plain');
+    mkdirSync(inner, { recursive: true });
+    const out = join(scratch, 'out');
+    const result = await runExplain(
+      ['--repo', inner, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+      dependencies(standInPolicy(POLICY, withholdPlanted)),
+    );
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: 'the path named is not a clone: git finds no repository whose top is that path' });
+    expect(Object.keys((record['subject'] as Record<string, unknown>)['commit'] as object)).toEqual(['unknown']);
+    expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes('fixture subject, '))).toEqual([]);
+  });
+
+  it('the clone itself, named by its own path, is still read', async () => {
+    const { subject, record } = await run('HEAD~1');
+    expect((record['subject'] as Record<string, unknown>)['commit']).toBe(checkerGit(subject, 'rev-parse', 'HEAD~1^{commit}'));
   });
 });

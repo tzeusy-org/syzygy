@@ -704,7 +704,7 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
     const line = (asked.printed.trim().split('\n')[0] ?? '').slice(0, 80);
     if (asked.code !== 0 || line !== namespace.version) {
       return { refused: `the namespace a session runs in (${namespace.command}) is not the one its proofs ran in: ${namespace.command} --version`
-        + ` printed ${JSON.stringify(line)}, not ${JSON.stringify(namespace.version)}: no session was started` };
+        + ` printed ${shownNamespaceVersion(line, namespace.version)}, not ${JSON.stringify(namespace.version)}: no session was started` };
     }
   }
   const root = path.join(output, NAMESPACE_CHECK);
@@ -740,6 +740,17 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
   }
 }
 
+/** What a stop says bwrap printed for its version: the line is the program's own output and is not screened, so only the
+ * program's name as the proofs recorded it and the leading number are printed, and a line that does not begin so is named by a
+ * fixed text (the #1235 review N7). */
+export function shownNamespaceVersion(line: string, proven: string): string {
+  const name = `${proven.split(' ')[0] ?? ''} `;
+  const rest = line.startsWith(name) ? line.slice(name.length) : undefined;
+  const leading = rest === undefined ? undefined : /^\d+\.\d+\.\d+/u.exec(rest)?.[0];
+  if (leading === undefined) return 'a version line not recognised';
+  return `${JSON.stringify(`${name}${leading}`)}${rest === leading ? '' : ' followed by other characters'}`;
+}
+
 /** Why an attempt may not start on `tool` at the version it printed: Unknown, or one not proven to confine a session. */
 export function unprovenVersion(tool: AgentTool, version: string | Unknown): string | undefined {
   const proven = Object.keys(tool.proven).sort();
@@ -750,7 +761,13 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
   // not that version (review N1).
   const number = /^(\d+\.\d+\.\d+)(?: |$)/u.exec(version)?.[1];
   const entry = number !== undefined && Object.hasOwn(tool.proven, number) ? tool.proven[number] : undefined;
-  if (entry === undefined) return `the session tool ${tool.command} reports version ${version}, which is not a version its confinement was proven at: ${remedy}`;
+  if (entry === undefined) {
+    // The line is the tool's own output and is not screened, so only its leading number is printed, and a line with none is named
+    // by a fixed text (syzygy-x0j4.21).
+    const leading = /^\d+\.\d+\.\d+/u.exec(version)?.[0];
+    const shown = leading === undefined ? 'a version line not recognised' : `version ${leading}${leading === number ? '' : ' followed by other characters'}`;
+    return `the session tool ${tool.command} reports ${shown}, which is not a version its confinement was proven at: ${remedy}`;
+  }
   const options = optionsDigest(tool);
   if (entry.options !== options) {
     return `the session tool ${tool.command} at version ${number} would be started with options (sha256 ${options}) other than the ones its`

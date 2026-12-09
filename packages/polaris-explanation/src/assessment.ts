@@ -126,6 +126,10 @@ export interface AssessmentIntake {
   /** The views of the captures handed to the coach, as `captures.json` names them (`viewName`): those made and not withheld by
    * screening. A scope may name no other capture, so no score rests on a capture the coach was never given (VIS-2). */
   readonly captures: readonly string[];
+  /** The views whose layout capture holds a drawing in view, an `svg` element (`holdsDrawing`). Only those also in `captures`
+   * count: with a handed capture whose view names a figure's fragment (`figures`), they are the captures that show a figure
+   * (design profile version 3 on). */
+  readonly drawings: readonly string[];
   readonly returned: ReturnedAssessment;
 }
 
@@ -149,8 +153,8 @@ const isNullReason = (value: unknown): value is NullReason => NULL_REASONS.some(
 interface Judged {
   readonly reasons: string[];
   scope?: InspectedScope;
-  /** How many of the captures the scope names were handed to the coach, when its captures are a list of text; else unset. */
-  handedCaptures?: number;
+  /** The captures the scope names, when they are a list of text; else unset. */
+  namedCaptures?: readonly string[];
   dimensions?: DimensionValue[];
   relationships?: RelationshipDisposition[];
   trustFailures?: ReportedTrustFailure[];
@@ -181,7 +185,7 @@ function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number
     if (!pages.has(page)) judged.reasons.push(`its scope's page ${at + 1} is not a page of the candidate`);
   });
   if (shots.length > captures) judged.reasons.push(`its scope names ${shots.length} captures, more than the ${captures} the recipe allows`);
-  judged.handedCaptures = (shots as string[]).filter((shot) => handed.has(shot)).length;
+  judged.namedCaptures = shots as string[];
   (shots as string[]).forEach((shot, at) => {
     if (!handed.has(shot)) judged.reasons.push(`its scope's capture ${at + 1} is not a capture handed to the coach`);
     if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its scope's capture ${at + 1} is not on a page in its scope`);
@@ -317,17 +321,28 @@ function judgeRepairs(value: unknown, most: number, scope: InspectedScope | unde
   if (judged.reasons.length === before) judged.repairs = listed;
 }
 
-/** A visual explanation score above 0 rests on a layout capture handed to the coach and named in the scope (PEX-REQ-041: a
- * dimension the assessment did not look at is unobserved, never scored; `design.md`, "Captures and the inspected scope"). With
- * none, the drawing was never seen, so the score has no evidence under it (VIS-2): the assessment is invalid. A 0 needs no
- * capture, since the design profile lets the markup alone show that no required relationship is drawn or that a figure
- * contradicts its page. The score itself is the coach's figure and is not quoted. */
-function judgeVisualCapture(judged: Judged): void {
-  if (judged.dimensions === undefined || judged.handedCaptures === undefined || judged.handedCaptures > 0) return;
+/** A visual explanation score above 0 rests on a layout capture handed to the coach, named in the scope, that shows a figure
+ * (PEX-REQ-041: a dimension the assessment did not look at is unobserved, never scored; `design.md`, "Captures and the inspected
+ * scope"). A capture shows a figure when its view names a figure's fragment or its elements hold a drawing; one of the opening, or
+ * of a page with its figure out of view, does not (design profile version 3 on, syzygy-x0j4.33). With none, the drawing was never
+ * seen, so the score has no evidence under it (VIS-2): the assessment is invalid. A 0 needs no capture, since the design profile
+ * lets the markup alone show that no required relationship is drawn or that a figure contradicts its page. The reason names each
+ * capture by its position in the scope and its kind, never the coach's words or score. */
+function judgeVisualCapture(judged: Judged, intake: AssessmentIntake): void {
+  if (judged.dimensions === undefined || judged.namedCaptures === undefined) return;
   const visual = judged.dimensions.find((value) => value.dimension === VISUAL_DIMENSION);
-  if (visual !== undefined && visual.score !== null && visual.score > 0) {
+  if (visual === undefined || visual.score === null || visual.score === 0) return;
+  const handed = new Set(intake.captures);
+  const figures = new Set(intake.figures);
+  const drawings = new Set(intake.drawings);
+  const given = judged.namedCaptures.map((view, at) => ({ view, at })).filter(({ view }) => handed.has(view));
+  if (given.length === 0) {
     judged.reasons.push(`${quoted(VISUAL_DIMENSION)} is scored above 0, but its scope names no capture handed to the coach: a score above 0 rests on a layout capture, and without one the dimension is unobserved`);
+    return;
   }
+  if (given.some(({ view }) => figures.has(view) || drawings.has(view))) return;
+  const kinds = given.map(({ view, at }) => `capture ${at + 1} is of ${view.includes('#') ? 'a fragment that names no figure' : 'a whole page'} and holds no drawing in view`);
+  judged.reasons.push(`${quoted(VISUAL_DIMENSION)} is scored above 0, but no capture its scope names shows a figure (${kinds.join('; ')}): a score above 0 rests on a capture of a figure's own view, and without one the dimension is unobserved`);
 }
 
 /** The rules across assessments of one run (PEX-REQ-040): a dimension an earlier valid assessment scored is not then
@@ -440,7 +455,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     if (question === null || isText(question)) judged.question = question;
     else judged.reasons.push('its question is neither null nor text');
   }
-  judgeVisualCapture(judged);
+  judgeVisualCapture(judged, intake);
   judgeNotApplicable(record, judged);
   return judged;
 }

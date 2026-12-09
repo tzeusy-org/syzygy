@@ -315,3 +315,43 @@ describe('PEX-REQ-003: the result reader opens only a regular file, never throug
     expect(await readBounded(join(scratch, 'page.html'), 9)).toBeInstanceOf(Uint8Array);
   });
 });
+
+describe('PEX-REQ-003: the destinations seen at the boundary are the checker\'s, compared with its own declaration (syzygy-x0j4.21)', () => {
+  /** The boundary: one stand-in destination per name, each counting the attempts that reached it. A destination's identity is
+   * the boundary's own key, held in the launcher it made; the oracle is the checker's parse of the declaration file it wrote,
+   * never a string the test hands the capability. */
+  function boundary(standIn: string) {
+    const reached = new Map<string, string[]>();
+    const launcherTo = (destination: string): SessionLauncher => {
+      const inner = standInLauncher(standIn);
+      return {
+        provider: destination,
+        origin: 'author-session',
+        async launch(request) {
+          reached.set(destination, [...(reached.get(destination) ?? []), request.attempt]);
+          return inner.launch(request);
+        },
+      };
+    };
+    return { reached, launcherTo };
+  }
+
+  it.each([
+    ['a declared destination', 'fixture-provider', ['fixture-provider']],
+    ['a destination the run did not declare', 'undeclared-destination', []],
+  ])('%s: what reaches the boundary is declared for the run, and nothing else is reached', async (_case, destination, expected) => {
+    const { scratch, out, args } = authorFixture();
+    const standIn = writeStandIn(scratch, { 'index.html': '<!DOCTYPE html><html><head><title>t</title></head><body><p>fixture page</p></body></html>\n' });
+    const declarationFile = args[args.indexOf('--declaration') + 1]!;
+    const declared = new Set((JSON.parse(readFileSync(declarationFile, 'utf8')) as { providers: { name: string }[] }).providers.map((provider) => provider.name));
+    const { reached, launcherTo } = boundary(standIn);
+    expect((await runExplain(args, declaredDependencies(authorStep(launcherTo(destination))))).status).toBe(0);
+    // Every destination the boundary saw is one the checker declared; the undeclared one was reached by nothing.
+    expect([...reached.keys()].filter((seen) => !declared.has(seen))).toEqual([]);
+    expect([...reached.keys()]).toEqual(expected);
+    // Each reached destination has exactly one send record, made sent, before its attempt; a refused one is recorded refused.
+    const sends = readJson(join(out, 'run-record.json'))['sends'] as { provider: string; outcome: string }[];
+    expect(sends.map((send) => [send.provider, send.outcome])).toEqual([[destination, expected.length === 1 ? 'sent' : 'refused']]);
+    if (expected.length === 0) expect(markerHolders(out)).toEqual([]);
+  });
+});
