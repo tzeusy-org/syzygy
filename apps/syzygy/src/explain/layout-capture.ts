@@ -21,6 +21,9 @@ export type LayoutEntry =
   | {
     readonly element: string;
     readonly id?: string;
+    /** The element carries `data-pex-figure`: the shell reads it as a figure (`publication.ts`), so an `svg` within it is a
+     * figure's drawing (syzygy-x0j4.34, after the #1236 review's N1). */
+    readonly markedFigure?: true;
     readonly depth: number;
     readonly box: readonly [number, number, number, number];
     readonly fontSize: string;
@@ -100,12 +103,18 @@ export function layoutCapture(target: CaptureTarget, snapshot: Record<string, un
     const name = text(names[node]);
     const pairs = attributes[node] ?? [];
     let id: string | undefined;
-    for (let pair = 0; pair + 1 < pairs.length; pair += 2) if (text(pairs[pair]) === 'id') id = text(pairs[pair + 1]);
+    let markedFigure = false;
+    for (let pair = 0; pair + 1 < pairs.length; pair += 2) {
+      const attribute = text(pairs[pair]);
+      if (attribute === 'id') id = text(pairs[pair + 1]);
+      if (attribute === 'data-pex-figure') markedFigure = true;
+    }
     // An SVG element's name keeps its case; an HTML element's comes upper case and is shown lower case.
     const svg = name !== name.toUpperCase();
     entries.push({
       element: svg ? name : name.toLowerCase(),
       ...(id === undefined ? {} : { id }),
+      ...(markedFigure && !svg ? { markedFigure: true as const } : {}),
       ...base,
       ...(background !== undefined && background !== TRANSPARENT ? { background } : {}),
       ...(svg && fill !== undefined ? { fill } : {}),

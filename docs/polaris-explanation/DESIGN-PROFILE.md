@@ -1,4 +1,4 @@
-# Polaris explanation — design profile, version 3
+# Polaris explanation — design profile, version 4
 
 **Working guidance, never authority.** This page tells an author session
 what a good explanation looks like and tells a coach what each score
@@ -11,21 +11,12 @@ that version in its identity (PEX-REQ-052). A change to an anchor is a new
 version.
 
 `[Observed]` Version 1 was written on 2026-12-08 from the owner's design
-bar and tried the same day on the M2-B calibration set (syzygy-x0j4.5.2,
-`docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`). Its
-anchors did not separate three planted defects from the adequate case:
-a missing figure, a figure contradicting its own text, and a journey
-step with no way on (the specification's U-4). Version 2 changed those
-anchors and was tried on five of the same cases
-(`docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`).
-The result was mixed: it separated the missing figure and the
-contradicting figure, but not a qualification lost from a journey step,
-and its navigation cap also fired on the adequate case, at an evidence
-entry the shell writes and no author can change. Version 3, below,
-answers those two and tightens visual explanation; "What changed from
-version 2" at the end says how. It is tried on the same cases, unchanged,
-in syzygy-x0j4.26; a trial on those cases is calibration, never
-confirmation.
+bar. Each version since answers what the trial of the version before it
+found, and "What changed from version 3" at the end says how this one
+does. What each version's trial found, on which cases and with how many
+runs, is in the specification's open question U-4 and the records it
+names, never here: this page holds the anchors. A trial on calibration
+cases is calibration, never confirmation.
 
 ## Where it comes from
 
@@ -117,15 +108,23 @@ skip what they do not need?
 
 **Cap.** When a statement on the primary reading route, in the opening
 or a journey step and outside a figure, reads in its own block as
-holding more widely than its cited lines say, because a condition that
-limits it is missing from that block or stands outside it (in another
-step, in a link's words, in a heading or on another page), the score is
+holding more widely than its cited lines say, because a condition those
+lines hold, and that limits it, is missing from that block, the score is
 at most 2, whatever else holds: a reader who reads that block alone
-takes away a rule that is not true. Name the statement and the condition
-in the `why`. Two neighbours are not this cap: a figure's text
-equivalent that leaves out a condition is scored under visual
-explanation, and an Unknown stated on another page under explanation
-and useful depth.
+takes away a rule that is not true. A condition stated anywhere but the
+statement's own block is missing from it: in another block of the same
+step, even the next one, in another step, in a link's words, in a heading or on another
+page. Name the statement and the condition in the `why`.
+
+The cap reads the statement's cited lines and nothing wider. A branch
+those lines do not hold is not this cap, even where the source has it
+just beside them; whether a reader needs that branch told is explanation
+and useful depth. So an author meets the cap in one of two ways: write
+the condition into the statement's block, or cite only the lines the
+statement describes and tell the branch as a statement of its own. Two
+neighbours are not this cap either: a figure's text equivalent that
+leaves out a condition is scored under visual explanation, and an
+Unknown stated on another page under explanation and useful depth.
 
 **Evidence a coach needs:** the heading outline of every inspected page;
 two inspected pages read in full, text and markup. A layout capture, where
@@ -214,7 +213,36 @@ measured values or a capture; otherwise say what was not observed.
   freely inside the anchors, and consistency within one site is what
   dimensions 4 and 5 ask for.
 
-## What changed from version 2
+## What changed from version 3
+
+Each change answers the trial of version 3 or the review of that trial
+(the open question U-4 names the records).
+
+- **Information structure, the cap's reach.** Version 3's cap fired on
+  every case of its trial at one shared statement, which left out a
+  branch its cited lines hold, so the trial could not tell a planted lost
+  condition from an adequate page. It also left open how far the cap
+  reaches. Version 4 settles both: the cap reads only the
+  statement's cited lines, and a branch outside them is explanation and
+  useful depth's to judge; and a condition anywhere but the statement's
+  own block is missing from it, another block of the same step
+  included. That is the block PEX-REQ-034 and the coach's
+  `qualification` trust failure read, so the cap and that trust failure
+  answer one question. It also says how an author meets the cap.
+- **The opening note.** Version 3's said where its trial was to run, and
+  went stale when the trial ran. Version 4's sends a reader to U-4 for
+  every trial's result.
+
+Nothing else changed: the other anchors, the evidence each dimension
+needs and how a coach uses this page are as in version 3. The coach
+instructions that go with version 4 say of a capture what this page's
+visual explanation evidence says: a capture of the opening, or of a page
+with the figure out of view, does not show the figure. Version 3's note
+that the assessment intake did not check which capture a score rests on
+is retired with it: the intake now refuses a visual explanation score
+above 0 when no capture the scope names shows a figure (syzygy-x0j4.33).
+
+## What changed from version 2 to version 3
 
 Each change answers an item of version 2's trial that did not hold, or a
 defect the review of that trial found in version 2's own words
@@ -247,17 +275,16 @@ of #1222).
   another required relationship met neither 0 nor 2. Version 3 reads "at
   least one required relationship is drawn".
 - **Visual explanation, which capture.** Version 2 asked for "a capture
-  of at least one figure", and the assessment intake accepts any handed
+  of at least one figure", and the assessment intake accepted any handed
   capture the scope names, one of the opening included. Version 3 says
   that only a capture showing the figure's own view supports a score
-  above 0. The intake does not yet check that a named capture shows a
-  figure.
+  above 0.
 - **The opening note.** It said version 2's trial was still to come; it
-  now says what that trial found.
+  then said what that trial found.
 
-Nothing else changed: the other anchors, the evidence for orientation,
-explanation, navigation and accessible use, and how a coach uses this
-page are as in version 2.
+Nothing else changed in version 3: the other anchors, the evidence for
+orientation, explanation, navigation and accessible use, and how a coach
+uses this page were as in version 2.
 
 ## What changed from version 1 to version 2
 

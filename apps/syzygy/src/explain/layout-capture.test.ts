@@ -9,6 +9,8 @@ interface Node {
   readonly type: 1 | 3 | 9;
   readonly name: string;
   readonly id?: string;
+  /** Its other attributes, as name and value pairs. */
+  readonly attributes?: readonly (readonly [string, string])[];
   /** Laid out: its box in the page and its styles in `LAYOUT_STYLES` order, and its text when it is a text node. */
   readonly layout?: { readonly box: readonly number[]; readonly styles: readonly string[]; readonly text?: string };
 }
@@ -30,7 +32,7 @@ function snapshotOf(nodes: readonly Node[], scroll: readonly [number, number] = 
         parentIndex: nodes.map((node) => node.parent),
         nodeType: nodes.map((node) => node.type),
         nodeName: nodes.map((node) => at(node.name)),
-        attributes: nodes.map((node) => (node.id === undefined ? [] : [at('id'), at(node.id)])),
+        attributes: nodes.map((node) => [...(node.id === undefined ? [] : [at('id'), at(node.id)]), ...(node.attributes ?? []).flatMap(([name, value]) => [at(name), at(value)])]),
       },
       layout: {
         nodeIndex: laidOut.map(({ index }) => index),
@@ -79,6 +81,19 @@ describe('the layout capture of a view', () => {
         { element: 'rect', depth: 2, box: [8, 120, 100, 50], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(238, 238, 238)', stroke: 'rgb(51, 51, 51)' },
       ],
     }, null, 1)}\n`);
+  });
+
+  it('marks an element the shell reads as a figure, one carrying data-pex-figure, and no other (syzygy-x0j4.34, #1236 N1)', () => {
+    const page: Node[] = [
+      ...PAGE.slice(0, 4),
+      { parent: 3, type: 1, name: 'FIGURE', id: 'flow', attributes: [['data-pex-figure', '']], layout: { box: [8, 10, 400, 300], styles: style({}) } },
+      { parent: 4, type: 1, name: 'svg', attributes: [['data-pex-figure', '']], layout: { box: [8, 10, 200, 100], styles: style({}) } },
+      { parent: 3, type: 1, name: 'FIGURE', attributes: [['data-pex-framing', '']], layout: { box: [8, 320, 400, 100], styles: style({}) } },
+    ];
+    const capture = JSON.parse(layoutCapture({ page: 'pages/journey.html', fragment: 'pex-figure-1', viewport: 'desktop' }, snapshotOf(page))) as { elements: Record<string, unknown>[] };
+    expect(capture.elements.map((entry) => [entry['element'], entry['markedFigure'] ?? null])).toEqual([
+      ['body', null], ['figure', true], ['svg', null], ['figure', null],
+    ]);
   });
 
   it('says how many visible entries it left out past its limit, and holds no more than the limit', () => {

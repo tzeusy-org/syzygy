@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.7, adopted by agent adoption A-467
-> (2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.8, adopted by agent adoption A-472
+> (2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -246,6 +246,14 @@ destination but the declared provider (CC-SEC-2).
   step 3, but caps every case, A1 and A2 included, at an unplanted lost
   condition all the cases share in step 1
   (`docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`).
+  Version 4 (0.2.8, syzygy-x0j4.34) bounds that cap by a statement's
+  cited lines and counts a condition in any other block, the next block
+  of the same step included, as missing. Tried on corrected cases that
+  keep their conditions, two runs each, as calibration: V4-D3c holds
+  (D3c 2 and 2, the adequate cases 3 in every run), and a branch outside
+  the cited lines does not cap (Bout). V4-Bsib does not hold: a
+  condition told only in the next block was not capped in either run
+  (`docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per
