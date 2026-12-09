@@ -7,9 +7,9 @@
 // - The recipe holds the shipped closed list and settings of the checker's own, naming the six dimensions.
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { dependencies, readJson, runExplain, scratchWithSubject, standInPolicy, writeDeclaration } from './fixtures.testkit.js';
+import { dependencies, readJson, runExplain, scratchWithFiles, scratchWithSubject, standInPolicy, writeDeclaration } from './fixtures.testkit.js';
 import { openRunRecord, type RunRecord } from '@syzygy/polaris-explanation';
-import { SHIPPED_CONSTRUCTS, page, type PublishedRun } from './publication-fixtures.testkit.js';
+import { SHIPPED_CONSTRUCTS, page, type FixtureSubject, type PublishedRun } from './publication-fixtures.testkit.js';
 
 /** The checker's six dimension names, in its settings' order. */
 export const DIMENSION_NAMES = [
@@ -64,13 +64,14 @@ export const CANDIDATE: Readonly<Record<string, string>> = {
   ].join('\n')),
 };
 
-/** Runs the command on the fixture subject with `CANDIDATE` as the stand-in author's result and `coach`, when given, as the
- * stand-in coach's `out/assessment.json`. With `coach` null the stand-in holds a `coach/` directory with an empty `out/`. */
+/** Runs the command on the fixture subject (or `options.subject`, every file admitted but `secrets/planted.env`) with
+ * `CANDIDATE` as the stand-in author's result and `coach`, when given, as the stand-in coach's `out/assessment.json`. With `coach`
+ * null the stand-in holds a `coach/` directory with an empty `out/`. */
 export async function runAssessed(
   coach: string | Uint8Array | null | undefined,
-  options: { readonly repairsPerRound?: number; readonly candidate?: Readonly<Record<string, string>> } = {},
+  options: { readonly repairsPerRound?: number; readonly candidate?: Readonly<Record<string, string>>; readonly subject?: FixtureSubject } = {},
 ): Promise<PublishedRun> {
-  const { scratch, subject } = scratchWithSubject();
+  const { scratch, subject } = options.subject === undefined ? scratchWithSubject() : scratchWithFiles(options.subject.first, options.subject.later);
   const out = join(scratch, 'out');
   const recipe = writeAssessingRecipe(scratch, options.repairsPerRound);
   const standIn = join(scratch, 'stand-in');
