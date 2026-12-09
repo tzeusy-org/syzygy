@@ -632,15 +632,32 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(textEquivalent(published)).toEqual([['pages/a.html#pex-check-1', 'failed', detail], ['pages/a.html#pex-check-2', 'failed', detail]]);
     expect(published.trustFailures.filter((failure) => failure.class === 'text-equivalent').map((failure) => failure.subject)).toEqual(['pages/a.html#pex-check-1', 'pages/a.html#pex-check-2']);
     expect(published.route.map((stop) => [stop.kind, stop.href, stop.label])).toEqual([
-      ['figure', 'pages/a.html#pex-check-1', 'Drawing 1 of a.html, outside a marked figure (no text equivalent: check failed)'],
-      ['figure', 'pages/a.html#pex-check-2', 'Drawing 2 of a.html, outside a marked figure (no text equivalent: check failed)'],
+      ['figure', 'pages/a.html#pex-drawing-1', 'Drawing 1 of a.html, outside a marked figure (no text equivalent: check failed)'],
+      ['figure', 'pages/a.html#pex-drawing-2', 'Drawing 2 of a.html, outside a marked figure (no text equivalent: check failed)'],
     ]);
-    expect(published.files['pages/a.html']).toContain('<text>Send</text></svg><span data-pex-shell="failed-check" data-pex-check="text-equivalent" id="pex-check-1"> Check failed: the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent.</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span> as drawn.</p>');
+    expect(published.files['pages/a.html']).toContain('<p data-pex-framing="">The flow: <span data-pex-shell="anchor" id="pex-drawing-1"></span><svg xmlns="http://www.w3.org/2000/svg"><text>Send</text></svg><span data-pex-shell="failed-check" data-pex-check="text-equivalent" id="pex-check-1"> Check failed: the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent.</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span> as drawn.</p>');
   });
 
   it('puts the evidence route of a drawing outside a marked figure on the route after the drawing\'s stop (x0j4.17 item 1)', () => {
     const published = one('<p data-pex-framing="">See <svg xmlns="http://www.w3.org/2000/svg"><text data-pex-ref="src/a.py#L1">Send</text></svg>.</p>');
-    expect(published.route.map((stop) => [stop.kind, stop.href])).toEqual([['figure', 'pages/a.html#pex-check-1'], ['evidence', 'evidence.html#pex-ref-1']]);
+    expect(published.route.map((stop) => [stop.kind, stop.href])).toEqual([['figure', 'pages/a.html#pex-drawing-1'], ['evidence', 'evidence.html#pex-ref-1']]);
+  });
+
+  it('puts the route stop of a drawing outside a marked figure before the drawing, its failed marks after it (syzygy-x0j4.38)', () => {
+    // A view scrolled to the stop has the drawing below it in view; the failed checks' marks, which the run record names as
+    // subjects, stay after the drawing, the stray edge's among them.
+    const published = one('<p data-pex-framing="">See <svg xmlns="http://www.w3.org/2000/svg"><line data-pex-edge="" data-pex-ref="src/a.py#L1"/><text>Send</text></svg>.</p>');
+    const text = published.files['pages/a.html']!;
+    const stop = published.route.find((one) => one.kind === 'figure')!;
+    expect(stop.href).toBe('pages/a.html#pex-drawing-1');
+    const at = (id: string) => text.indexOf(`id="${id}"`);
+    const drawing = text.indexOf('<svg');
+    expect([at('pex-drawing-1') >= 0, at('pex-drawing-1') < drawing]).toEqual([true, true]);
+    expect([at('pex-check-1') > drawing, at('pex-check-2') > drawing]).toEqual([true, true]);
+    expect(published.checks.filter((check) => check.result === 'failed' && check.subject.startsWith('pages/')).map((check) => [check.check, check.subject])).toEqual([
+      ['text-equivalent', 'pages/a.html#pex-check-1'],
+      ['reference', 'pages/a.html#pex-check-2'],
+    ]);
   });
 
   it('reads every drawing of a figure for its labels, not its first alone (x0j4.17 item 2)', () => {
