@@ -47,6 +47,7 @@ import {
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
+import { realDirectory } from './held-read.js';
 import { OUT_LIMIT_REASON, measureOut } from './publish-step.js';
 
 /** What a launcher is asked to run: one attempt, in its built working directory. */
@@ -133,7 +134,10 @@ export async function runAttempt(
     // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
     if (launched.report.end === 'completed') {
       try {
-        if ((await measureOut(path.join(directory, 'out'))).over) unread = OUT_LIMIT_REASON;
+        // Measured where the run made it: the output directory's real path joined with work/<attempt>/out, so an out/ (or a
+        // working directory) the attempt replaced with a link is not measured (x0j4.32).
+        const real = path.join(await realDirectory(run.output), 'work', input.attempt, 'out');
+        if ((await measureOut(path.join(directory, 'out'), real)).over) unread = OUT_LIMIT_REASON;
       } catch (cause) {
         unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
       }

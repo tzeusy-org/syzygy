@@ -15,7 +15,7 @@
 // in `out/` or beside it, stays unscreened in the output directory; an attempt that ended without a result has its whole
 // directory removed unread (`discard`). The session runner (`session-runner.ts`, tasks 1.17 and 1.18) starts every stand-in or
 // real attempt through `send`, the only place that hands a start the working directory's path.
-import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
@@ -41,7 +41,8 @@ import {
   type WorkingEntry,
 } from '@syzygy/polaris-explanation';
 import { readDeclarationFile } from './command.js';
-import { OUT_LIMITS, readBounded, realDirectory, type SeenFile } from './publish-step.js';
+import { ELSEWHERE, readBounded, realDirectory, walkHeld, type SeenFile } from './held-read.js';
+import { OUT_LIMITS } from './publish-step.js';
 
 const ATTEMPT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -100,29 +101,37 @@ export interface RunState {
   readonly recipe: readonly RecipeFile[] | undefined;
 }
 
-/** Every entry under `root`, by path relative to it with `/` separators: regular files with their digest, anything else as other.
- * Given `seen`, it records each regular file's device and inode as the walk's `lstat` saw them, and where it must be (`seen.real`
- * joined with the same path), by the same path. */
+/** Every entry under `root`, whose real path must be `real`, by path relative to it with `/` separators: regular files with
+ * their digest, anything else as other. The walk holds every directory where it meant it (`walkHeld`), so a directory swapped
+ * for a link is one entry, other, never listed (syzygy-x0j4.32); a root that is not where it must be throws (`ELSEWHERE`).
+ * Hashing reads each file as `readBounded` does, up to the size the walk's `lstat` saw, and only the file that `lstat` saw where
+ * it saw it; one that cannot be read so is other (syzygy-x0j4.32). Given `seen`, it records what a later read of each regular
+ * file must find, by the same path. */
 async function entriesUnder(
   root: string,
+  real: string,
   digests = true,
-  seen?: { readonly real: string; readonly files: Map<string, SeenFile> },
+  seen?: Map<string, SeenFile>,
 ): Promise<WorkingEntry[]> {
   const found: WorkingEntry[] = [];
-  const walk = async (directory: string): Promise<void> => {
-    for (const name of (await readdir(directory)).sort()) {
-      const full = path.join(directory, name);
-      const relative = path.relative(root, full).split(path.sep).join('/');
-      const stats = await lstat(full);
-      if (stats.isDirectory()) await walk(full);
-      else if (stats.isFile()) {
-        seen?.files.set(relative, { dev: stats.dev, ino: stats.ino, real: path.join(seen.real, ...relative.split('/')) });
-        found.push({ path: relative, kind: 'file', sha256: digests ? digest(await readFile(full)) : '' });
+  const walked = await walkHeld(root, real, async (entry) => {
+    if (entry.kind === 'unseen') throw entry.cause;
+    if (entry.kind === 'directory') return;
+    if (entry.kind === 'file') {
+      seen?.set(entry.path, entry.seen);
+      if (!digests) {
+        found.push({ path: entry.path, kind: 'file', sha256: '' });
+        return;
       }
-      else found.push({ path: relative, kind: 'other', sha256: '' });
+      const bytes = await readBounded(entry.at, entry.stats.size, entry.seen);
+      if (bytes instanceof Uint8Array) {
+        found.push({ path: entry.path, kind: 'file', sha256: digest(bytes) });
+        return;
+      }
     }
-  };
-  await walk(root);
+    found.push({ path: entry.path, kind: 'other', sha256: '' });
+  });
+  if (walked !== 'walked') throw Object.assign(new Error(`${root} is not a directory where the run made it`), { code: walked === 'absent' ? 'ENOENT' : ELSEWHERE });
   return found;
 }
 
@@ -258,7 +267,8 @@ export function openPreparedRun(state: RunState): PreparedRun {
         declaration,
         withdrawn,
         provider,
-        entries: await entriesUnder(directory).catch(() => [{ path: '(the working directory)', kind: 'other' as const, sha256: '' }]),
+        entries: await entriesUnder(directory, path.join(await realDirectory(state.out), 'work', attempt))
+          .catch(() => [{ path: '(the working directory)', kind: 'other' as const, sha256: '' }]),
         admitted: record.admitted,
         built: built.get(attempt) ?? [],
       });
@@ -285,10 +295,12 @@ export function openPreparedRun(state: RunState): PreparedRun {
       const redactions: GeneratedRedaction[] = [];
       let left: number = OUT_LIMITS.bytes;
       try {
-        // The walk's anchor is the working directory's real path, taken once, joined with out/: the attempt may replace out/ or
-        // any directory under it, but not the directory the run made for it (x0j4.22, the #1226 review's S2).
-        const seen = { real: path.join(await realDirectory(directory), 'out'), files: new Map<string, SeenFile>() };
-        for (const entry of await entriesUnder(returned, false, seen)) {
+        // The walk's anchor is where the run made the attempt's out/: the output directory's real path (the operator's, taken as
+        // given) joined with work/<attempt>/out, never the real path of the working directory as it stands, which the attempt
+        // could have replaced with a link (x0j4.32; x0j4.22, the #1226 review's S2). Every directory under it, out/ included, is
+        // held where the walk meant it, so one swapped for a link is never listed.
+        const seen = new Map<string, SeenFile>();
+        for (const entry of await entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), false, seen)) {
           const name = screenText(entry.path);
           // Read only within what is left of the result's byte limit, and only the first files up to its count: a file past
           // either (the step measured out/ before taking it, but a process that left its group may still write) is withheld
@@ -300,7 +312,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
           const unread: UnreadReason | undefined = entry.kind !== 'file'
             ? 'not-a-regular-file'
             : kept.length >= OUT_LIMITS.files ? 'past-the-file-limit' : undefined;
-          const read = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left, seen.files.get(entry.path)) : undefined;
+          const read = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left, seen.get(entry.path)) : undefined;
           const bytes = read instanceof Uint8Array ? read : undefined;
           if (bytes === undefined) {
             redactions.push({
