@@ -1,12 +1,20 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.2, adopted by agent adoption A-458**
+> **Version 0.2.3, adopted by agent adoption A-459**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.2`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.2 amends one requirement and one
-> reader note, and no scenario: PEX-REQ-012's check reads labels only, a
-> drawing outside a block marked as a figure is a figure without an
-> equivalent, and whether an equivalent states the figure's order,
+> with the tag `polaris-explanation-v0.2.3`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.3 changes PEX-REQ-005, two rows of
+> PEX-REQ-051's stop table and the "Output directory" note, and adds no
+> requirement or scenario: a session tool's own bookkeeping under the
+> operator's home directory is the one place a file may be created
+> outside the output directory, a session starts only on a tool version
+> whose confinement was proven with the options it is started with, and a
+> site file nobody published stops the run *recipe defect*
+> (syzygy-x0j4.19; `SEMANTIC-DELTA-0.2.3.md`). 0.2.2, adopted by A-458
+> with the tag `polaris-explanation-v0.2.2`, amended one requirement and
+> one reader note, and no scenario: PEX-REQ-012's check reads labels
+> only, a drawing outside a block marked as a figure is a figure without
+> an equivalent, and whether an equivalent states the figure's order,
 > conditions and outcomes is the coach's judgment, a trust failure the
 > coach reports (PEX-REQ-012 and the "Trust failure" note, (c);
 > `SEMANTIC-DELTA-0.2.2.md`). 0.2.1, adopted by A-456 with the tag
@@ -14,9 +22,9 @@
 > question, and no requirement or scenario: the design profile is
 > version 2, after the calibration of syzygy-x0j4.5.2 found that version
 > 1's anchors did not separate three planted defects (the "Design
-> profile" note and U-4). 0.2.0, adopted by A-444 with the tag
-> `polaris-explanation-v0.2.0`, is the first adopted version of this
-> capability, and the number is the owner's target of 2026-12-08.
+> profile" note and U-4). 0.2.0, adopted by A-444 with
+> the tag `polaris-explanation-v0.2.0`, is the first adopted version of
+> this capability, and the number is the owner's target of 2026-12-08.
 > [`FUNNEL-SUMMARY.md`](../../FUNNEL-SUMMARY.md) answers each gate this
 > version went through, and
 > `docs/reviews/syzygy-x0j4/PEX-SPEC-R2-DISPOSITION.md` records its one
@@ -138,9 +146,10 @@ Reader notes, binding on how this file is read:
   The published site, the manifest, the run record and every session's
   working directory are under it; the capability's own processes create
   no file anywhere else. A session tool's own state (its transcript, its
-  settings) is that tool's and not the run's output; the run record names
-  where the tool keeps it, or Unknown. The output directory is derived
-  output and is never authority.
+  settings, its bookkeeping) is that tool's and not the run's output; the
+  run record names where the tool keeps it, or Unknown. The tool's
+  temporary files are under the output directory (PEX-REQ-005). The
+  output directory is derived output and is never authority.
 - **Fixed forms and required sentences.** The fixed forms (no declared
   purpose; no branch or limit identified) and the required sentences (the
   disclosure, the note beside the first mark, the authorship statement)
@@ -515,8 +524,14 @@ and no instruction the capability gives a session SHALL ask for that. The
 capability SHALL NOT create, change or delete anything in the subject
 repository or its remotes. Every file the capability's processes create
 SHALL be under the output directory the operator names, the sessions'
-working directories included. The capability SHALL refuse to start,
-creating nothing, WHEN that directory exists and is not empty, or lies
+working directories and the session tool's temporary files included.
+The one exception is a session tool's own bookkeeping, which the tool
+keeps under the operator's home directory and which holds nothing of a
+session's content: the run record names it with each attempt's launch,
+and a session is started only on a version of the tool whose
+confinement to its working directory was proven, with the options the
+session is started with, and recorded. The capability SHALL refuse to
+start, creating nothing, WHEN that directory exists and is not empty, or lies
 inside the working tree or the git directory of any repository. Inside
 is decided on the resolved real path of the directory, or of its nearest
 existing ancestor: it is inside WHEN that path or any ancestor of it
@@ -1505,9 +1520,9 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; or a provider refused or could not be reached |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
-| *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; or a check on the kept candidate is recorded as not run |
+| *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
 | *plateau* | The loop ended and the kept candidate is not ready |
 

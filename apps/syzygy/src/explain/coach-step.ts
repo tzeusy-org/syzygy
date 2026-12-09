@@ -8,7 +8,7 @@
 // screen as it is sent (PEX-REQ-002): its name and its body, a match withheld whole and recorded. Each attempt is started only
 // through `send` and taken back only through the screened intake (`session-runner.ts`). A step that ends without a result is
 // charged, not tried again, and its result is an invalid assessment, or no answer (PEX-REQ-050).
-import { lstat, mkdir, readFile, readdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import {
   ANSWER_FILE,
@@ -50,6 +50,7 @@ import type { Capturer } from './capture.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
 import { readBounded } from './publish-step.js';
 import { runAttempt, type SessionLauncher } from './session-runner.js';
+import { siteRegularFiles } from './site-audit.js';
 
 /** The most bytes of an `assessment.json` or an `answer.md` read; a longer one is not read. */
 export const ASSESSMENT_LIMIT = 1024 * 1024;
@@ -94,14 +95,9 @@ async function readProfile(recipe: readonly RecipeFile[], profiles: string | und
   return { reference, bytes };
 }
 
-/** Every regular file of the published site, by its path under `site/`. */
+/** Every regular file of the published site, by its path under `site/`, read through real directories only (review S1). */
 async function siteFiles(site: string): Promise<FileToBuild[]> {
-  const found: FileToBuild[] = [];
-  const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
-  for (const name of names) {
-    if ((await lstat(path.join(site, name))).isFile()) found.push({ path: `${SITE_DIRECTORY}/${name}`, bytes: await readFile(path.join(site, name)) });
-  }
-  return found;
+  return (await siteRegularFiles(site)).map(({ name, bytes }) => ({ path: `${SITE_DIRECTORY}/${name}`, bytes }));
 }
 
 /** The captures of the packet: the views the route names, each with its file, or why there is none. */
