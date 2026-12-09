@@ -4,7 +4,8 @@
 //
 // Oracle: the assessment names the candidate's identity, which the checker recomputes from the candidate's files, and the two
 // pages it inspected; the stop it leads to claims only that scope. A part outside the scope (a page, a capture, a drawn figure
-// or a repair) makes the assessment invalid. The repair round of the requirement's case needs two candidates in one run, and the
+// or a repair) makes the assessment invalid, and so does a visual explanation score above 0 when the scope names no capture
+// handed to the coach: the drawing was not looked at (syzygy-x0j4.29). The repair round of the requirement's case needs two candidates in one run, and the
 // loop that makes the second arrives with task 3 (`tasks.md`), so that part is taken in by the core over a record holding both
 // candidates: the second candidate's identity differs and the record shows its six dimensions as unobserved; nothing attaches
 // the first assessment's scores to it. The denominator is every candidate and assessment of the record.
@@ -27,6 +28,10 @@ function checkerIdentity(commit: string, recipe: string, files: Readonly<Record<
 }
 
 const reasonsOf = (record: Record<string, unknown>): unknown => (record['assessments'] as Record<string, unknown>[])[0]!['reasons'];
+/** The reason for a visual score above 0 that rests on no capture handed over (syzygy-x0j4.29). It names the dimension and the
+ * kind of defect, never the score or the coach's words. */
+const VISUAL_WITHOUT_CAPTURE = '"visual explanation" is scored above 0, but its scope names no capture handed to the coach: a score above 0 rests on a layout capture, and without one the dimension is unobserved';
+const visual = (value: Record<string, unknown>, entry: unknown): void => { (value['dimensions'] as Record<string, unknown>)['visual explanation'] = entry; };
 
 describe('PEX-REQ-041: an assessment names what it inspected and belongs to one candidate', () => {
   it('names the inspected candidate, recomputed by the checker, and the two pages inspected; the stop claims only that scope', async () => {
@@ -87,7 +92,30 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
         consequence: 'a reader learns nothing there', change: 'say what the notes are for', check: 'the notes name a purpose',
       }];
     }, ['repair 1 applies to a place that is not on a page in its scope']],
+    // A visual score above 0 with no capture: the drawing it rests on is outside what the coach saw (syzygy-x0j4.29, VIS-2).
+    ['a visual explanation score above 0 with no capture', (value) => {
+      value['scope'] = TWO_PAGES;
+      visual(value, { score: 3, why: 'the figure reads well' });
+    }, [VISUAL_WITHOUT_CAPTURE]],
   ];
+
+  // A 0 needs no capture: the markup alone can show that no required relationship is drawn, or that a figure contradicts its
+  // page (design profile version 2). Null, unobserved, is what no capture otherwise leaves.
+  const withoutCapture: readonly (readonly [string, unknown])[] = [
+    ['a visual explanation score of 0', { score: 0, why: 'no page draws a required relationship' }],
+    ['visual explanation unobserved', { score: null, reason: 'unobserved', why: 'no capture was handed over' }],
+  ];
+  for (const [name, entry] of withoutCapture) {
+    it(`records an assessment with ${name} and no capture as given`, async () => {
+      const value = wellFormed();
+      value['scope'] = TWO_PAGES;
+      visual(value, entry);
+      const run = await runAssessed(asText(value));
+      const assessment = (run.record['assessments'] as Record<string, unknown>[])[0]!;
+      expect([assessment['valid'], assessment['reasons']]).toEqual([true, undefined]);
+      expect((assessment['dimensions'] as Record<string, unknown>[]).find((value) => value['dimension'] === 'visual explanation')).toEqual({ dimension: 'visual explanation', ...(entry as object) });
+    });
+  }
 
   for (const [name, change, reasons] of outside) {
     it(`records an assessment naming ${name} as invalid`, async () => {
