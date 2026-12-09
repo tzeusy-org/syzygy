@@ -1,0 +1,108 @@
+{
+ "format": "syzygy-x0j4.38/recipe-bytes/1",
+ "note": "Each file's sha256 at each commit, read from git. 'reachesCoach' is the coach's packet: coach.md, reader-tasks.md, conventions.md and the pinned profile. 'comparedWithShipped' lists, for each trialed commit, the files whose bytes differ from the shipped ones, and those of them a coach reads.",
+ "commits": {
+  "v4 trial (syzygy-x0j4.34), recipe version 8": "3f0c79e3ca005754afa83dcad950d3f1b5c3fb0c",
+  "separating arm, version 4's bytes, recipe version 8": "10843e098fe41e9503c0929488c340dfcb3ea5ba",
+  "v5 trial, recipe version 10 as trialed": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+  "shipped recipe version 10": "bc86bb7c4ab63082e200457ec4e4a0c09a78cd4f"
+ },
+ "reachesCoach": [
+  "docs/polaris-explanation/DESIGN-PROFILE.md",
+  "packages/polaris-explanation/recipe/coach.md",
+  "packages/polaris-explanation/recipe/conventions.md",
+  "packages/polaris-explanation/recipe/reader-tasks.md"
+ ],
+ "sha256": {
+  "v4 trial (syzygy-x0j4.34), recipe version 8": {
+   "packages/polaris-explanation/recipe/coach.md": "809a8f31c62ac61a8361ca379b0dfefa9b3b57902e66b52733027bda53ea0617",
+   "packages/polaris-explanation/recipe/reader-tasks.md": "b462e3eb32e8e857c011602a92c68d7961263a0675fa5c8fb2a339c85e1b8cfd",
+   "packages/polaris-explanation/recipe/conventions.md": "65a50c8dd53f988f2f11064f142aabe68b5faa34dc6859dbb98643bdba88db29",
+   "packages/polaris-explanation/recipe/author.md": "3116c6d885535733fd78883108dc4104c175853b4ba18947db603905d718ebb6",
+   "packages/polaris-explanation/recipe/repair.md": "721d217af9b5352bf29ca57a2a3ebb0bcbfa1351740132d120f429abaab65d84",
+   "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07",
+   "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+   "packages/polaris-explanation/recipe/profile.json": "7fde994933489895ed7f16fde5e700ab83bcb65415320cf3308886d4f3781ec1",
+   "docs/polaris-explanation/DESIGN-PROFILE.md": "6b2857d1859c52f14c8dd05a1a6b12e2da11677cb59eba80c812982e991df195"
+  },
+  "separating arm, version 4's bytes, recipe version 8": {
+   "packages/polaris-explanation/recipe/coach.md": "809a8f31c62ac61a8361ca379b0dfefa9b3b57902e66b52733027bda53ea0617",
+   "packages/polaris-explanation/recipe/reader-tasks.md": "b462e3eb32e8e857c011602a92c68d7961263a0675fa5c8fb2a339c85e1b8cfd",
+   "packages/polaris-explanation/recipe/conventions.md": "65a50c8dd53f988f2f11064f142aabe68b5faa34dc6859dbb98643bdba88db29",
+   "packages/polaris-explanation/recipe/author.md": "3116c6d885535733fd78883108dc4104c175853b4ba18947db603905d718ebb6",
+   "packages/polaris-explanation/recipe/repair.md": "721d217af9b5352bf29ca57a2a3ebb0bcbfa1351740132d120f429abaab65d84",
+   "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07",
+   "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+   "packages/polaris-explanation/recipe/profile.json": "7fde994933489895ed7f16fde5e700ab83bcb65415320cf3308886d4f3781ec1",
+   "docs/polaris-explanation/DESIGN-PROFILE.md": "6b2857d1859c52f14c8dd05a1a6b12e2da11677cb59eba80c812982e991df195"
+  },
+  "v5 trial, recipe version 10 as trialed": {
+   "packages/polaris-explanation/recipe/coach.md": "8aab223da709478a830464f5de6fcc9b5904d07a4f9117200e9b6c29ae0fdae4",
+   "packages/polaris-explanation/recipe/reader-tasks.md": "bc0c2ed2c346547f981d4833044aac47b68e3e8b930cd40c3fec8422ff4b7601",
+   "packages/polaris-explanation/recipe/conventions.md": "2bee022084e7c5ddb993ac2d00b3d313fd56d35cbab7d9208b16f7d8ac421db3",
+   "packages/polaris-explanation/recipe/author.md": "9ec159852d659a952c5f649fa4ee4449c1a264a726dfa6fe045573e02a781c00",
+   "packages/polaris-explanation/recipe/repair.md": "314bad003b445e3a08ee4930fa98ee46efaaba248b9e6630a16502c9a22c1bf0",
+   "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07",
+   "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+   "packages/polaris-explanation/recipe/profile.json": "bedfc087d580859683ba9ccdc75a09f20ecc48d2dddec2a9efd6dd26e80a3c6e",
+   "docs/polaris-explanation/DESIGN-PROFILE.md": "81d3b5a9fcc1dc1a2e8938a4201d4f56a2f1837d294716fea5575f413e6e206d"
+  },
+  "shipped recipe version 10": {
+   "packages/polaris-explanation/recipe/coach.md": "4ad1d2579117f3d561f60a3cdde534723d7b8f3da66fcf6fa85e4f66cf61fa80",
+   "packages/polaris-explanation/recipe/reader-tasks.md": "bc0c2ed2c346547f981d4833044aac47b68e3e8b930cd40c3fec8422ff4b7601",
+   "packages/polaris-explanation/recipe/conventions.md": "2393c27517bfce8b8908afa8673afa0474bec02bad92c4118a21f2745fc43394",
+   "packages/polaris-explanation/recipe/author.md": "9ec159852d659a952c5f649fa4ee4449c1a264a726dfa6fe045573e02a781c00",
+   "packages/polaris-explanation/recipe/repair.md": "314bad003b445e3a08ee4930fa98ee46efaaba248b9e6630a16502c9a22c1bf0",
+   "packages/polaris-explanation/recipe/constructs.json": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22",
+   "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+   "packages/polaris-explanation/recipe/profile.json": "7fde994933489895ed7f16fde5e700ab83bcb65415320cf3308886d4f3781ec1",
+   "docs/polaris-explanation/DESIGN-PROFILE.md": "6b2857d1859c52f14c8dd05a1a6b12e2da11677cb59eba80c812982e991df195"
+  }
+ },
+ "comparedWithShipped": {
+  "v4 trial (syzygy-x0j4.34), recipe version 8": {
+   "differ": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "packages/polaris-explanation/recipe/author.md",
+    "packages/polaris-explanation/recipe/repair.md",
+    "packages/polaris-explanation/recipe/constructs.json"
+   ],
+   "differReachingCoach": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/conventions.md"
+   ]
+  },
+  "separating arm, version 4's bytes, recipe version 8": {
+   "differ": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "packages/polaris-explanation/recipe/author.md",
+    "packages/polaris-explanation/recipe/repair.md",
+    "packages/polaris-explanation/recipe/constructs.json"
+   ],
+   "differReachingCoach": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/conventions.md"
+   ]
+  },
+  "v5 trial, recipe version 10 as trialed": {
+   "differ": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "packages/polaris-explanation/recipe/constructs.json",
+    "packages/polaris-explanation/recipe/profile.json",
+    "docs/polaris-explanation/DESIGN-PROFILE.md"
+   ],
+   "differReachingCoach": [
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "docs/polaris-explanation/DESIGN-PROFILE.md"
+   ]
+  }
+ }
+}

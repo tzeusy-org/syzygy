@@ -65,9 +65,21 @@ Recipe version 10 (over A-473's version 9) changes no anchor:
 - `constructs.json`'s note names the title and aria refusals recipe version 9 made (#1237), which its note did not.
 - Every instruction heading says recipe version 10.
 
-The trialed recipe version 10 (at `d9e702e82`) and the shipped one differ: the trialed one carried version 5's profile,
-pin and cap bullet, and neither #1237's conventions sentence nor the constructs note. The record names the trialed
-bytes by digest; nothing shipped claims a trial.
+What a coach reads under the shipped recipe was not trialed as a whole by either arm. A coach is handed `coach.md`,
+`reader-tasks.md` and `conventions.md` (`COACH_RECIPE_FILES` in `packages/polaris-explanation/src/coach.ts`) and the
+pinned profile; `constructs.json`, `author.md`, `repair.md`, `settings.json` and `profile.json` do not reach it.
+`docs/evidence/syzygy-x0j4-38/recipe-bytes.json` holds every file's sha256 at each trial's commit and at the shipped
+one, written by `tools/compare_recipe_bytes.py` from git:
+
+- Against the separating arm and version 4's own trial (recipe version 8, identical bytes): the profile is the same;
+  three coach-facing files differ. `coach.md` gains the capture account's `markedFigure` and `leftOut` lines;
+  `conventions.md` gains recipe version 9's title and aria refusal paragraph (#1237); all three headings say version 10.
+- Against version 5's trial (recipe version 10 as trialed): `reader-tasks.md` is the same; the profile and `coach.md`'s
+  cap bullet are version 4's, not version 5's, and `conventions.md` carries #1237's paragraph, which the trialed one did
+  not.
+
+Neither difference against version 4's trial touches the cap or the sibling-block rule the arms measured; that they move
+no coach's score is [Inferred], not measured. Nothing shipped claims a trial.
 
 ## Behaviour changes beside the specification (implementation, adopted in the same row)
 
