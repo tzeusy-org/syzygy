@@ -821,6 +821,40 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     expect(stop['detail']).toBe(detail(executable));
   });
 
+  /** Runs `body` with the command's HOME set to `home` (unset when undefined), and puts it back. */
+  async function withHome<T>(home: string | undefined, body: () => Promise<T>): Promise<T> {
+    const saved = process.env['HOME'];
+    if (home === undefined) delete process.env['HOME'];
+    else process.env['HOME'] = home;
+    try {
+      return await body();
+    } finally {
+      process.env['HOME'] = saved;
+    }
+  }
+
+  it.each([
+    ['is not set', undefined, 'HOME is not set'],
+    ['is the root', '/', 'HOME is "/", not an absolute path other than /'],
+    ['is relative', 'home', 'HOME is "home", not an absolute path other than /'],
+  ])('sets up no namespace, and starts nothing, when HOME %s: the namespace replaces it (syzygy-x0j4.36)', async (_name, home, why) => {
+    const { scratch } = scratchWithSubject();
+    const refused = await withHome(home, () => realLauncher(stubTool(scratch, 'success')).preflight!(scratch));
+    expect(refused).toBe(`the namespace a session runs in (/usr/bin/bwrap) cannot be set up: ${why}, and the namespace replaces it: no session was started`);
+    expect(existsSync(join(scratch, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it('starts nothing when HOME changes to the root between a passed preflight and the start (syzygy-x0j4.36)', async () => {
+    const { scratch } = scratchWithSubject();
+    const launcher = realLauncher(stubTool(scratch, 'success'));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    const launched = await withHome('/', () => launcher.launch(asked));
+    expect([launched.report.end, launched.exit]).toEqual(['tool-error', { unknown: 'no process was started' }]);
+    expect(launched.report.turns).toEqual({ unknown: 'HOME is not an absolute path other than /, and the namespace replaces it: no process was started' });
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
+  });
+
   it('starts nothing, and removes nothing, when something stands where the namespace check goes', async () => {
     const { scratch } = scratchWithSubject();
     mkdirSync(join(scratch, 'namespace-check.tmp'));

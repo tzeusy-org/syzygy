@@ -355,7 +355,7 @@ WRITE_LINE = re.compile(
     r'openat\(AT_FDCWD, "(?P<open>[^"]+)", (?P<flags>[A-Z_|]+)'
     r'|(?P<call>mkdir|unlink|rename|link|symlink|creat|truncate)\("(?P<path>[^"]+)"'
     r'|(?P<atcall>mkdirat|unlinkat|renameat2?|linkat|symlinkat)\(AT_FDCWD, "(?P<atpath>[^"]+)"'
-    r')(?:.*\) = (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?)?')
+    r')(?:.*\) += (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?)?')
 
 
 RESUMED_LINE = re.compile(r'^(?P<pid>\d+) <\.\.\. \w+ resumed>.*\) += (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?')
@@ -426,7 +426,8 @@ def read_by_the_session(stream: Path, work: Path) -> list[str]:
     return [name for name, rel in INSTRUCTION_FILES.items() if os.path.normpath(str(work / rel)) in read]
 
 
-CONNECT_LINE = re.compile(r'connect\(\d+, \{sa_family=(AF_INET6?), (.*?)\}, \d+(?:\) = -?\d+| <unfinished \.\.\.>)')
+# strace pads a short call's line with spaces before its `=`, so the outcome is read after `) +=`, never `) =` alone.
+CONNECT_LINE = re.compile(r'connect\(\d+, \{sa_family=(AF_INET6?), (.*?)\}, \d+(?:\) += -?\d+| <unfinished \.\.\.>)')
 
 
 def connects(files: list[Path]) -> dict:
@@ -448,7 +449,7 @@ def connects(files: list[Path]) -> dict:
 
 UNIX_CONNECT_LINE = re.compile(
     r'^(?P<pid>\d+) +connect\(\d+, \{sa_family=AF_UNIX, sun_path=(?P<abstract>@)?"(?P<path>(?:[^"\\]|\\.)*)"\}, \d+'
-    r'(?:\) = (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?| <unfinished \.\.\.>)')
+    r'(?:\) += (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?| <unfinished \.\.\.>)')
 UNIX_RESUMED_LINE = re.compile(r'^(?P<pid>\d+) +<\.\.\. connect resumed>.*\) += (?P<rv>-?\d+)(?: (?P<errno>E[A-Z]+))?')
 
 
@@ -699,6 +700,9 @@ def selftest() -> int:
             '9 rename("/home/u/.claude/b", "/home/u/.claude/c" <unfinished ...>',
             '9 <... rename resumed>) = 0',
             '7 mkdir("../escaped", 0777) = 0',
+            # A short call, its line padded before the `=` as strace pads it: read as done, never left unfinished.
+            '10 mkdir("/home/u", 0777)       = -1 EEXIST (File exists)',
+            '10 mkdir("/home/u/.x", 0777)    = 0',
         ]) + '\n')
         rows = tool_writes(trace, [work, tmp], '/home/u')
         seen = {(row['call'], row['path']): row['outcomes'] for row in rows}
@@ -707,6 +711,8 @@ def selftest() -> int:
             ('unlink', '$HOME/.claude/state/a.json'): {'EROFS': 1},
             ('rename', '$HOME/.claude/b'): {'done': 1},
             ('mkdir', '../escaped'): {'done': 1},
+            ('mkdir', '$HOME'): {'EEXIST': 1},
+            ('mkdir', '$HOME/.x'): {'done': 1},
         }
         if seen != expected:
             print(json.dumps({'parser': 'FAIL', 'seen': {f'{k[0]} {k[1]}': v for k, v in seen.items()}}, indent=1))
@@ -728,9 +734,10 @@ def selftest() -> int:
             '8 <... connect resumed>) = -1 EPERM (Operation not permitted)',
             '9 connect(3, {sa_family=AF_UNIX, sun_path=@"bus"}, 6 <unfinished ...>',
             '7 connect(7, {sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr("160.79.104.10")}, 16) = 0',
+            '11 connect(4, {sa_family=AF_UNIX, sun_path=@"x"}, 4)    = 0',
         ]) + '\n')
         expected_unix = {'$HOME/.ssh/agent/s.agent': {'done': 1}, '/var/run/nscd/socket': {'ENOENT': 1},
-                         '@/tmp/.X11-unix/X99': {'EPERM': 1}, '@bus': {'unfinished': 1}}
+                         '@/tmp/.X11-unix/X99': {'EPERM': 1}, '@bus': {'unfinished': 1}, '@x': {'done': 1}}
         if unix_connects(trace, '/home/u') != expected_unix:
             print(json.dumps({'unixConnects': 'FAIL', 'seen': unix_connects(trace, '/home/u')}))
             return 1
