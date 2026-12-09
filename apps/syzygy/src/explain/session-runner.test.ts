@@ -477,7 +477,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
     const viewNamespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound, true)));
     const at = (bead: string, version: string): string => `docs/evidence/${bead}/confinement-2026-12-09/${version}/CONFINEMENT-RECORD.json`;
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
+      '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339').replace('2026-12-09/', '2026-12-09-r2/'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
       '2.1.340': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.340'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.340') } },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;

@@ -628,8 +628,17 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    // 2.1.339's proof is syzygy-x0j4.10's re-run in the same namespace: the first record's P1 and P2 probes ran 2.1.340 (its note,
+    // NOTE-2026-12-09-P1-P2-RAN-2.1.340.md). Each `view` is the proof in the namespace of an author attempt given the author's
+    // view (polaris-explanation 0.2.10, A-475).
+    '2.1.339': {
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    },
+    '2.1.340': {
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    },
   },
 };
 
