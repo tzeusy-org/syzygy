@@ -18,7 +18,7 @@ import {
   PLANTED_ASSIGNMENT, declaredDependencies, directoryFiles, policyFileBytes, writeSessionRecipe, writeStandIn, type PreparedRun, type Start,
 } from './sessions.testkit.js';
 import { authorStep, standInLauncher, type SessionLauncher } from './session-runner.js';
-import { readBounded } from './publish-step.js';
+import { readBounded } from './held-read.js';
 
 /** Synthetic markers, never secrets: one in a file no rule classifies, one in a file the detectors exclude. */
 const UNCLASSIFIABLE_MARKER = 'PEX_SYNTHETIC_UNCLASSIFIABLE_c41e';

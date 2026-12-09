@@ -13,6 +13,13 @@
 //   to keep every file there; that it keeps none elsewhere is not proven by this module].
 // - Offline: every host resolves nowhere and every proxy is a closed port, and each page has its network emulated offline. Each
 //   page is opened from a `file://` URL under the site directory and nothing else; script is disabled before it loads.
+// - The browser reads no file itself (syzygy-x0j4.31): every request a page makes, the page's own included, is paused before it
+//   is sent (`Fetch.enable`, every address) and answered by the command with the bytes of a file publication or the command wrote
+//   in the site (`CaptureRequest.files`), read through directories held where the site's path means them (`readHeld`), and only
+//   when they are still the bytes written, by digest: the stop's audit of the site (`site-audit.ts`), made per file at the moment
+//   the file is handed over. Anything else is refused, and a view that asked for anything refused, or whose page loaded anything
+//   the command did not answer, is Unknown, saying what: a page or a stylesheet swapped, or a link planted in the site, after it
+//   was written, is never rendered.
 // - Each view is one navigation at its viewport (`VIEWPORTS`), scrolled to its fragment by the browser, and one DOM snapshot of
 //   the laid-out page (`DOMSnapshot.captureSnapshot`, which needs no page script), read into the view's layout capture. A view
 //   that cannot be captured is Unknown with why; the browser that cannot be started makes every view Unknown.
@@ -27,18 +34,23 @@
 // is built, as every file of the packet is (PEX-REQ-002); a capture the screen withholds is recorded by digest, and the coach is
 // told it was not handed over.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, realpath, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { VIEWPORTS, unknownBecause, type CaptureTarget, type Unknown } from '@syzygy/polaris-explanation';
+import { readHeld } from './held-read.js';
 import { LAYOUT_STYLES, layoutCapture } from './layout-capture.js';
 
-/** What the command asks for: the views, the published site directory they are on, and a scratch directory inside the output
- * directory that the capturer may create and must leave removed. */
+/** What the command asks for: the views, the published site directory they are on, the files publication and the command wrote
+ * there with the digest of each (by path under the site, `/` between segments; the only files a capture may hand the browser, and
+ * only while each holds those bytes), and a scratch directory inside the output directory that the capturer may create and must
+ * leave removed. */
 export interface CaptureRequest {
   readonly site: string;
   readonly targets: readonly CaptureTarget[];
+  readonly files: Readonly<Record<string, string>>;
   readonly scratch: string;
 }
 
@@ -105,6 +117,7 @@ interface Reply {
   readonly id?: number;
   readonly method?: string;
   readonly sessionId?: string;
+  readonly params?: Record<string, unknown>;
   readonly result?: Record<string, unknown>;
   readonly error?: { readonly message?: string };
 }
@@ -168,6 +181,12 @@ class Pipe {
     });
   }
 
+  /** Calls `listener` with every event until the answer is called. */
+  on(listener: (reply: Reply) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   /** Resolves at the first event named `method` in `sessionId`, or rejects after the command bound. */
   event(method: string, sessionId: string): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -195,31 +214,89 @@ function underSite(site: string, page: string): string | undefined {
   return file.startsWith(`${path.resolve(site)}${path.sep}`) ? file : undefined;
 }
 
-/** Whether `file` is a regular file, not a link, whose real path lies under the site's real path: a page linked from the site
- * to elsewhere, or reached through a linked directory, is not opened (#1217 review N2). */
-async function regularUnderSite(site: string, file: string): Promise<boolean> {
-  try {
-    if (!(await lstat(file)).isFile()) return false;
-    return (await realpath(file)).startsWith(`${await realpath(site)}${path.sep}`);
-  } catch {
-    return false;
-  }
+/** The most bytes of one file of the site the browser is handed. */
+const SITE_FILE_LIMIT = 32 * 1024 * 1024;
+
+/** The media type a file of the site is answered with, by its name's ending, as the browser would take it from a file. */
+function mediaType(name: string): string {
+  const ending = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  if (ending === 'html' || ending === 'htm') return 'text/html';
+  if (ending === 'css') return 'text/css';
+  if (ending === 'svg') return 'image/svg+xml';
+  return 'application/octet-stream';
 }
 
-/** One view: a fresh page, offline and with script disabled, at the view's viewport, opened at its fragment; its layout capture. */
-async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Promise<string> {
-  const file = underSite(site, target.page);
+/** What the browser is answered for one request: the bytes of a file written in the site, as they were written, or why not. */
+async function siteBytes(request: CaptureRequest, real: string, address: string): Promise<{ readonly name: string; readonly bytes: Uint8Array } | { readonly refused: string }> {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return { refused: 'an address that does not parse' };
+  }
+  if (url.protocol !== 'file:') return { refused: `an address that is not a file of the site (${url.protocol})` };
+  url.hash = '';
+  url.search = '';
+  let name: string;
+  try {
+    name = path.relative(path.resolve(request.site), fileURLToPath(url)).split(path.sep).join('/');
+  } catch {
+    return { refused: 'an address that is not a file of the site' };
+  }
+  if (underSite(request.site, name) === undefined) return { refused: 'an address outside the site' };
+  const written = Object.hasOwn(request.files, name) ? request.files[name] : undefined;
+  if (written === undefined) return { refused: `${name}, which neither publication nor the command wrote` };
+  const bytes = await readHeld(request.site, real, name, SITE_FILE_LIMIT).catch(() => 'not-a-file' as const);
+  if (!(bytes instanceof Uint8Array)) return { refused: `${name}, which is no longer a regular file where it was written` };
+  if (createHash('sha256').update(bytes).digest('hex') !== written) return { refused: `${name}, whose bytes are not those written` };
+  return { name, bytes };
+}
+
+/** One view: a fresh page, offline and with script disabled, at the view's viewport, opened at its fragment, every file it loads
+ * answered by the command from the files written in the site (the head of this file); its layout capture. */
+async function captureView(pipe: Pipe, request: CaptureRequest, real: string, target: CaptureTarget): Promise<string> {
+  const file = underSite(request.site, target.page);
   if (file === undefined) throw new Error(`${target.page} is not a path under the site`);
-  if (!(await regularUnderSite(site, file))) throw new Error(`${target.page} is not a regular file under the site`);
+  if (!Object.hasOwn(request.files, target.page)) throw new Error(`${target.page} is not a page publication or the command wrote`);
   const url = pathToFileURL(file);
   if (target.fragment !== null) url.hash = target.fragment;
   const created = await pipe.send('Target.createTarget', { url: 'about:blank' });
   const targetId = String(created['targetId']);
+  // What the page asked for and was refused, and every request the browser reported sending against every one the command
+  // answered: a request it sent without pausing it was answered by the browser itself, from a file the command never checked.
+  const refused: string[] = [];
+  const sent = new Set<string>();
+  const answered = new Set<string>();
+  // Each paused request's answer, as it is being made: all are settled before a refusal is looked for (the #1228 review's N1).
+  const handled: Promise<unknown>[] = [];
+  let stop: (() => void) | undefined;
   try {
     const attached = await pipe.send('Target.attachToTarget', { targetId, flatten: true });
     const sessionId = String(attached['sessionId']);
+    stop = pipe.on((reply) => {
+      if (reply.sessionId !== sessionId) return;
+      const params = reply.params ?? {};
+      if (reply.method === 'Network.requestWillBeSent') sent.add(String(params['requestId']));
+      if (reply.method !== 'Fetch.requestPaused') return;
+      const requestId = String(params['requestId']);
+      answered.add(String(params['networkId']));
+      const address = String((params['request'] as { readonly url?: unknown } | undefined)?.url);
+      handled.push(siteBytes(request, real, address).then((found) => {
+        if ('refused' in found) {
+          refused.push(found.refused);
+          return pipe.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, sessionId);
+        }
+        return pipe.send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: mediaType(found.name) }],
+          body: Buffer.from(found.bytes).toString('base64'),
+        }, sessionId);
+      }).catch(() => undefined));
+    });
     await pipe.send('Network.enable', {}, sessionId);
     await pipe.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId);
+    await pipe.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] }, sessionId);
     await pipe.send('Emulation.setScriptExecutionDisabled', { value: true }, sessionId);
     const viewport = VIEWPORTS[target.viewport];
     await pipe.send('Emulation.setDeviceMetricsOverride', { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false }, sessionId);
@@ -228,11 +305,19 @@ async function captureView(pipe: Pipe, site: string, target: CaptureTarget): Pro
     // Awaited below only when the navigation started; a refused navigation leaves it to time out unobserved.
     loaded.catch(() => undefined);
     const navigated = await pipe.send('Page.navigate', { url: url.href }, sessionId);
-    if (typeof navigated['errorText'] === 'string' && navigated['errorText'] !== '') throw new Error(`the page did not open: ${navigated['errorText']}`);
-    await loaded;
-    const snapshot = await pipe.send('DOMSnapshot.captureSnapshot', { computedStyles: [...LAYOUT_STYLES] }, sessionId);
-    return layoutCapture(target, snapshot);
+    const failed = typeof navigated['errorText'] === 'string' && navigated['errorText'] !== '' ? navigated['errorText'] : undefined;
+    if (failed === undefined) await loaded;
+    const snapshot = failed === undefined ? await pipe.send('DOMSnapshot.captureSnapshot', { computedStyles: [...LAYOUT_STYLES] }, sessionId) : undefined;
+    // No request paused after this is answered; every one paused so far has its refusal, if any, recorded before one is looked for.
+    stop();
+    stop = undefined;
+    await Promise.allSettled(handled);
+    if (refused.length > 0) throw new Error(`the page asked for what the command does not hand the browser: ${[...new Set(refused)].join('; ')}`);
+    if (failed !== undefined) throw new Error(`the page did not open: ${failed}`);
+    if ([...sent].some((id) => !answered.has(id))) throw new Error('the browser loaded what the command did not hand it');
+    return layoutCapture(target, snapshot!);
   } finally {
+    stop?.();
     await pipe.send('Target.closeTarget', { targetId }).catch(() => undefined);
   }
 }
@@ -261,6 +346,14 @@ export function browserCapturer(executable: string | undefined, options: { reado
     const socket = Buffer.byteLength(path.join(directories.temporary, 'org.chromium.Chromium.XXXXXX', 'SingletonSocket'));
     if (socket > SOCKET_PATH_LIMIT) {
       return unknownBecause(`the output directory's path is too long for the headless browser's socket (${socket} bytes; at most ${SOCKET_PATH_LIMIT})`);
+    }
+    // Where the site must be: the output directory's real path (the operator's, taken as given) joined with the site's name, so
+    // a site swapped for a link hands the browser nothing.
+    let real: string;
+    try {
+      real = path.join(await realpath(path.dirname(request.site)), path.basename(request.site));
+    } catch (cause) {
+      return unknownBecause(`the site's output directory cannot be found (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`);
     }
     await mkdir(request.scratch);
     for (const directory of Object.values(directories)) await mkdir(directory, { mode: 0o700 });
@@ -312,7 +405,7 @@ export function browserCapturer(executable: string | undefined, options: { reado
         let timer: NodeJS.Timeout | undefined;
         const bound = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), deadline - Date.now()); });
         try {
-          const view = captureView(pipe, request.site, target);
+          const view = captureView(pipe, request, real, target);
           // A view abandoned at the bound may still settle; its outcome is not wanted.
           view.catch(() => undefined);
           const text = await Promise.race([view, bound]);

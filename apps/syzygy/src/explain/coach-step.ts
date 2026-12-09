@@ -48,7 +48,7 @@ import {
 import { decodeUtf8, sha256 as digest } from '@syzygy/support';
 import type { Capturer } from './capture.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
-import { readBounded } from './publish-step.js';
+import { readBounded } from './held-read.js';
 import { runAttempt, type SessionLauncher } from './session-runner.js';
 import { siteRegularFiles } from './site-audit.js';
 
@@ -63,7 +63,15 @@ export interface CoachInput {
   /** The escalation attempt's launcher, when it is not the coach's (a step `--live` names); the coach's otherwise. */
   readonly escalationLauncher?: SessionLauncher;
   readonly out: string;
-  readonly published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[] };
+  /** The published candidate, its pages, and every file publication and the command wrote under `site/`, by its path there,
+   * with the digest of the bytes written: the only files a capture may hand the browser (syzygy-x0j4.31). */
+  readonly published: {
+    readonly candidate: string;
+    readonly pages: readonly string[];
+    /** Every figure publication holds, by each path a coach may name it by (syzygy-x0j4.6.1). */
+    readonly figures: readonly string[];
+    readonly site: Readonly<Record<string, string>>;
+  };
   readonly recipe: readonly RecipeFile[] | undefined;
   /** The directory the recipe's `profile.json` names its file in, or undefined when the command was given none. */
   readonly profiles: string | undefined;
@@ -109,7 +117,10 @@ async function makeCaptures(input: CoachInput, count: number): Promise<{ readonl
   // Short, because the browser's socket lies under it (`capture.ts`).
   const scratch = path.join(input.out, 'work', 'cap');
   await mkdir(path.dirname(scratch), { recursive: true });
-  const captured = await input.capture({ site: path.join(input.out, 'site'), targets, scratch });
+  // The browser is handed only files publication and the command wrote, each read again where it was written and checked against
+  // the digest of what was written, at the moment it is handed over: the stop's audit of the site, made per file when it matters
+  // (syzygy-x0j4.31, `capture.ts`).
+  const captured = await input.capture({ site: path.join(input.out, 'site'), targets, files: input.published.site, scratch });
   if ('unknown' in captured) return { outcomes: captured, files: [] };
   const files: FileToBuild[] = [];
   const outcomes = captured.map((entry, at): CaptureOutcome => {
