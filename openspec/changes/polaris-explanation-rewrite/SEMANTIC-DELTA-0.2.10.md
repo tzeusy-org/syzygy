@@ -2,15 +2,17 @@
 
 **Artifact(s):**         `openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md`
 **Stable IDs affected:**  PEX-REQ-003 (its required behavior, case, oracle and falsifier); PEX-REQ-004 (its second paragraph); PEX-REQ-005 (one sentence); PEX-REQ-051 (one row of its stop table); O-4; the "Sessions" reader note; U-7; Q-1 and the questions preamble. No scenario is added, retired or changed.
-**Change class:**         Normative. An author attempt is given a read-only, unscreened view of the pinned commit's tracked files, which 0.2.8 gave no session. The class is a reviewable claim.
+**Change class:**         Normative. An author attempt is given a read-only, unscreened view of the pinned commit's tracked files, which 0.2.9 gave no session. The class is a reviewable claim.
 **Author:**               the agent session for syzygy-x0j4.10
 **Date:**                 2026-12-09
 
 Adopted by agent adoption A-475 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`). The lead creates the tag
-`polaris-explanation-v0.2.10` on the merge commit on main. Predecessor: 0.2.8, adopted by A-472, tag
-`polaris-explanation-v0.2.8` (`SEMANTIC-DELTA-0.2.8.md`). This change neither touches nor restates what 0.2.8
-changed (the "Design profile" note and U-4). Every quotation under "Current meaning and proposed meaning" is taken by
-script from the 0.2.8 bytes at `10843e098` and from this change's bytes, never transcribed.
+`polaris-explanation-v0.2.10` on the merge commit on main. Predecessor: 0.2.9, adopted by A-474, tag
+`polaris-explanation-v0.2.9` (`SEMANTIC-DELTA-0.2.9.md`). This change was drafted on 0.2.8 (A-472) and re-based on
+0.2.9 when main moved to `a20bd16f9`; 0.2.9 changed U-4 alone, which no clause below touches. This change neither
+touches nor restates what 0.2.9 and 0.2.8 changed (U-4, and the "Design profile" note). Every quotation under "Current
+meaning and proposed meaning" is taken by script from the 0.2.9 bytes at `a20bd16f9` and from this change's bytes,
+never transcribed.
 
 ## The decision
 
@@ -41,7 +43,7 @@ The view is narrower than doctrine's exception allows. That is an agent's choice
 
 ## Current meaning and proposed meaning
 
-PEX-REQ-003, the paragraph on what a session receives, at 0.2.8:
+PEX-REQ-003, the paragraph on what a session receives, at 0.2.9:
 
 > A session receives repository content only as a working directory the
 > capability builds, which holds nothing of the subject but content that
@@ -92,7 +94,7 @@ At 0.2.10:
 > generated content (PEX-REQ-002), and a reference into a file outside the
 > admitted set still fails (PEX-REQ-020).
 
-PEX-REQ-003, the sentence on undetermined classes, at 0.2.8:
+PEX-REQ-003, the sentence on undetermined classes, at 0.2.9:
 
 > transmitted to any other destination, and nothing SHALL be transmitted
 > whose content class cannot be determined. Every transmission the
@@ -103,7 +105,7 @@ At 0.2.10:
 > below, nothing SHALL be transmitted whose content class cannot be
 > determined. Every transmission the
 
-PEX-REQ-003's case, at 0.2.8:
+PEX-REQ-003's case, at 0.2.9:
 
 > - **Case**: the scope is every network transmission by the run's
 >   processes. The counterexample is one transmission carrying subject
@@ -128,7 +130,7 @@ At 0.2.10:
 >   first send; a fifth gives its author the view on a clone that holds
 >   one untracked file.
 
-PEX-REQ-003's oracle, at 0.2.8:
+PEX-REQ-003's oracle, at 0.2.9:
 
 > - **Oracle**: every destination observed is a declared provider; every
 >   session attempt the checker's stand-ins saw start has exactly one send
@@ -163,7 +165,7 @@ At 0.2.10:
 >   site names the declared provider. Bounded by five runs' transmissions
 >   and working directories.
 
-PEX-REQ-003's falsifier, at 0.2.8:
+PEX-REQ-003's falsifier, at 0.2.9:
 
 >   or a started session attempt with no record; a record holding payload
 >   content or a class outside the seven; a send after a withdrawal, or a
@@ -181,7 +183,7 @@ At 0.2.10:
 >   the pinned commit, a git directory, or an untracked file, or given to a
 >   coach or an escalation; a site that names no provider.
 
-PEX-REQ-004, its second paragraph, at 0.2.8:
+PEX-REQ-004, its second paragraph, at 0.2.9:
 
 > This requirement binds the disclosure. It grants no read, and it does not
 > say that such a read is permitted: that is decided by doctrine (SEC-5 and
@@ -202,7 +204,7 @@ At 0.2.10:
 > configuration, not what the session did, decides the statement, so the
 > configured fixtures below may use a stand-in author.
 
-PEX-REQ-005, its namespace sentence, at 0.2.8:
+PEX-REQ-005, its namespace sentence, at 0.2.9:
 
 > Every process of a session tool SHALL run in a namespace in which every
 > path is read-only but the session's working directory and its temporary
@@ -216,7 +218,7 @@ At 0.2.10:
 > directory, and the author's view inside that working directory is
 > read-only too, so the bookkeeping the tool would keep under the operator's
 
-PEX-REQ-051's stop table, the *evidence or access blocked* row, at 0.2.8:
+PEX-REQ-051's stop table, the *evidence or access blocked* row, at 0.2.9:
 
 > | *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; or the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005) |
 
@@ -224,7 +226,7 @@ At 0.2.10:
 
 > | *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or the pinned tree held a symbolic link (PEX-REQ-003) |
 
-Scope, O-4, at 0.2.8:
+Scope, O-4, at 0.2.9:
 
 > | O-4 | Send repository content only to a provider declared for the run, give a session only content that passed that check, and record each send |
 
@@ -232,7 +234,7 @@ At 0.2.10:
 
 > | O-4 | Send repository content only to a provider declared for the run, give a session only content that passed that check, but for an author attempt's read-only view of the pinned commit, and record each send |
 
-The "Sessions" reader note, its sentence on where a session reads, at 0.2.8:
+The "Sessions" reader note, its sentence on where a session reads, at 0.2.9:
 
 >   reads the subject only from the *working directory* the capability
 >   builds for it (PEX-REQ-003). A *session attempt* is one start of a
@@ -244,7 +246,7 @@ At 0.2.10:
 >   *author's view*, the pinned commit's tracked files, read-only and
 >   unscreened (PEX-REQ-003). A *session attempt* is one start of a
 
-U-7, at 0.2.8:
+U-7, at 0.2.9:
 
 > | U-7 | Whether a page could paraphrase an excluded file under a configuration this version does not define. As specified, a session reads only its working directory, which holds no excluded content (PEX-REQ-003), so nothing derived from one can reach a page. If a later version configures an unscreened read, no check here would see a paraphrase | The owner's answer to Q-1, then a specification change that adds the check or accepts the residual |
 
@@ -252,7 +254,7 @@ At 0.2.10:
 
 > | U-7 | Whether a page paraphrases a file outside the admitted set. The author's view (PEX-REQ-003) holds the excluded files, so something derived from one can reach a page. Every page is screened as before (PEX-REQ-002), which withholds what the policy matches, a quotation from an excluded file included; no check here sees a paraphrase the policy does not match. A secret restated in a page in any form still breaks PEX-REQ-002 and SEC-5: this residual is stated, not accepted | A check that compares each page with the excluded items it may derive from without keeping them, then a specification change; accepting the residual instead is the owner's (SEC-5) |
 
-The questions preamble, at 0.2.8:
+The questions preamble, at 0.2.9:
 
 > Recorded under CC-SPEC-6. Q-1 is the owner's and the owner has answered
 > it; no requirement settles it, and this version, which gives no session
@@ -264,7 +266,7 @@ At 0.2.10:
 > it; no requirement settles it, and since 0.2.10 PEX-REQ-003 uses the
 > answer to give an author attempt the author's view. Q-2 and Q-3 are agents' readings and are settled in this
 
-Q-1, at 0.2.8:
+Q-1, at 0.2.9:
 
 > | Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | PEX-REQ-004 binds the disclosure wherever such a read occurs and grants no read. PEX-REQ-003 gives no other session access to the clone and says who decides. Every requirement is met by a run in which no session reads the unscreened clone, and this version specifies no other kind for a session started on a provider, whether the subject is public or not |
 
@@ -291,7 +293,7 @@ versions' notes.
 - PEX-REQ-001: the view is the pinned commit, checked before and after each author attempt.
 - Every non-goal; NG-9 still holds, since nothing new leaves the machine (the declared provider is the only
   destination, and D11 already names this read).
-- What 0.2.8 (A-472) changed: the "Design profile" note and U-4.
+- What 0.2.9 (A-474) and 0.2.8 (A-472) changed: U-4, and the "Design profile" note.
 
 ## One contract row
 
@@ -379,7 +381,7 @@ Introduced: *author's view* (PEX-REQ-003; the "Sessions" note). Retired: none.
 
 ## Downstream impact
 
-**Method.** Two sweeps over the 12,694 paths tracked in this change's worktree at `10843e098`, read with this change's edits, for the literals `unscreened clone`, `raw clone`, `Q-1`, `OWNER-RULING-POLARIS-AUTHOR-RAW-READ`, `gives no session`, `no session is given`, `polaris-explanation 0.2.8`, `` `polaris-explanation` 0.2.8 ``, `version 0.2.8`, `A-472` and `RFC6-27` (case-sensitive, fixed strings). `git grep -l -I -F` found 244 files and a Python read of each tracked file testing `in` found 246. The two it adds are binaries that `-I` skips, `docs/evidence/syzygy-bpyt-43/execution/attempt-and-driver-raw.json.gz` and `docs/evidence/syzygy-bpyt-73/raw/proof-objects.tar.gz`. 107 hits are under `docs/evidence/` and `docs/reviews/`, and are records, not edited. Of the rest, the following do not depend on this change; each was read path by path:
+**Method.** Two sweeps over the 12,816 paths tracked in this change's worktree at `c2e91d3b8` (main at `a20bd16f9` merged), read with this change's edits, for the literals `unscreened clone`, `raw clone`, `Q-1`, `OWNER-RULING-POLARIS-AUTHOR-RAW-READ`, `gives no session`, `no session is given`, `polaris-explanation 0.2.9`, `` `polaris-explanation` 0.2.9 ``, `version 0.2.9`, `A-474` and `RFC6-27` (case-sensitive, fixed strings). `git grep -l -I -F` found 258 files and a Python read of each tracked file testing `in` found 260. The two it adds are binaries that `-I` skips, `docs/evidence/syzygy-bpyt-43/execution/attempt-and-driver-raw.json.gz` and `docs/evidence/syzygy-bpyt-73/raw/proof-objects.tar.gz`. 119 hits are under `docs/evidence/` and `docs/reviews/`, and are records, not edited. (The same sweep with the 0.2.8 literals and `A-472`, at `10843e098` before the re-base, found 244 and 246.) Of the rest, the following do not depend on this change; each was read path by path:
 
 - the archived Polaris v1 tree;
 - the doctrine and its restatements of D11 (`security.md`, the craft policy `security-and-secrets.md`, `docs/BOUNDARY-REGISTER.md` and its inputs, the decision log, the owner's answers);
@@ -403,11 +405,11 @@ The dependents are in the table.
 | `packages/polaris-explanation/src/disclosure.ts`, `run-record.ts`, `apps/syzygy/src/explain/command.ts`, `live-steps.test.ts` | Comments and a refusal that said no input gives a real session the clone; changed by task 1.19, in this change |
 | `publication.test.ts`, `screening.test.ts`, `pex-req-004.test.ts` | Fixtures of the "gave none" statement, which a run under `--admitted-only` still records; unchanged |
 | The code of task 1.19 (`apps/syzygy/src/explain/`: `git-source.ts`, `session-runner.ts`, `egress.ts`, `command.ts`; `packages/polaris-explanation/`: `egress.ts`, `session.ts`, `working-directory.ts`, the recipe at version 11) | Added in this change |
-| `SEMANTIC-DELTA-0.2.1.md` to `SEMANTIC-DELTA-0.2.8.md`, the M1-F evidence, `docs/reviews/` | History, not edited |
+| `SEMANTIC-DELTA-0.2.1.md` to `SEMANTIC-DELTA-0.2.9.md`, the M1-F evidence, `docs/reviews/` | History, not edited |
 
 ## Migration / supersession plan
 
-The specification, design, implementation and adoption land in one change, the merge of the syzygy-x0j4.10 PR. 0.2.8
+The specification, design, implementation and adoption land in one change, the merge of the syzygy-x0j4.10 PR. 0.2.9
 stays reachable at its tag. No digest-bound artifact is touched. Task 1.19 is the implementation, in the same change:
 the bind, the clone checks, `--admitted-only`, the send record's flag, recipe version 11, the author's namespace proven
 for 2.1.339 and 2.1.340, and the fifth fixture. A repair attempt is an author attempt and is given the view the same
