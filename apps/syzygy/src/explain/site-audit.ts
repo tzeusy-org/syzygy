@@ -1,11 +1,10 @@
 // The stop's audit of the site (syzygy-x0j4.19). A session is confined to its working directory by the session tool's options
 // alone, proven per tool version; this is the check that does not rest on them: at the stop, `site/` may hold only what
 // publication and the command wrote there, as they wrote it, and anything else is left out of the manifest and the record and
-// stops the run *recipe defect* (PEX-REQ-051).
+// stops the run *recipe defect* (PEX-REQ-051), as the core's `decideStop` decides from what the audit finds.
 import { createHash } from 'node:crypto';
 import { lstat, mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
-import type { StopReason } from '@syzygy/polaris-explanation';
 import { readBounded, realDirectory, walkHeld } from './held-read.js';
 
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -119,14 +118,4 @@ export async function auditSite(
   if (walked !== 'walked') foreign.add('.');
   for (const name of Object.keys(written)) if (!Object.hasOwn(pages, name)) foreign.add(name);
   return { pages, foreign: [...foreign].sort() };
-}
-
-/** The stop once the site's audit is in: unchanged when the site holds only what was written; else *recipe defect* naming the
- * paths, unless a stop the table ranks above it (PEX-REQ-051) already applies, whose detail then names them too. */
-export function auditedStop(stop: { readonly reason: StopReason; readonly detail: string }, foreign: readonly string[]): { readonly reason: StopReason; readonly detail: string } {
-  if (foreign.length === 0) return stop;
-  const found = `the site holds what neither publication nor the command wrote there, or not as written, left out of the`
-    + ` manifest and the record: ${foreign.join(', ')}`;
-  if (stop.reason === 'evidence or access blocked' || stop.reason === 'budget exhausted') return { reason: stop.reason, detail: `${stop.detail}; ${found}` };
-  return { reason: 'recipe defect', detail: found };
 }
