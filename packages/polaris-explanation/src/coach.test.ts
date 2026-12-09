@@ -10,6 +10,7 @@ import {
   coachChecks,
   earlierRelationships,
   escalationOwed,
+  holdsDrawing,
   readProfileReference,
   recordEscalation,
   viewName,
@@ -26,6 +27,24 @@ const ROUTE: RouteStop[] = [
   { kind: 'text-equivalent', href: 'pages/flow.html#pex-text-2', label: 'Figure two (text equivalent)' },
   { kind: 'journey', href: 'pages/journey.html#pex-journey-2', label: 'Journey, step two' },
 ];
+
+describe('holdsDrawing: a layout capture holds a drawing in view when one of its elements is an svg element (syzygy-x0j4.33)', () => {
+  const capture = (elements: unknown, format = 'polaris-explanation/layout-capture/1'): string => `${JSON.stringify({ format, view: 'pages/journey.html#pex-text-1', elements })}\n`;
+  const SVG = { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' };
+  const TEXT = { text: 'One box labelled start.', depth: 5, box: [8, 100, 200, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' };
+  it.each([
+    ['an svg element among its elements', capture([TEXT, SVG]), true],
+    ['text and HTML elements only', capture([TEXT, { element: 'figure', id: 'flow', depth: 2, box: [0, 0, 400, 300], fontSize: '16px', color: 'rgb(0, 0, 0)' }]), false],
+    ['an svg shape but no svg element', capture([{ element: 'rect', depth: 5, box: [8, 8, 40, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' }]), false],
+    ['a run of text that reads svg', capture([{ ...TEXT, text: 'svg' }]), false],
+    ['another format', capture([SVG], 'polaris-explanation/other/1'), false],
+    ['elements that are not a list', capture({ 0: SVG }), false],
+    ['text that is not JSON', 'svg', false],
+    ['a withheld marker', '[withheld: it matched the secret-detection policy]\n', false],
+  ])('%s', (_name, text, expected) => {
+    expect(holdsDrawing(text)).toBe(expected);
+  });
+});
 
 const views = (route: readonly RouteStop[], count: number): string[] => captureTargets(route, count).map((target) => `${viewName(target)} ${target.viewport}`);
 

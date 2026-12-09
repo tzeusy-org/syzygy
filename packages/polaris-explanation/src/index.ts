@@ -23,7 +23,7 @@ export {
 export {
   ANSWER_FILE, CAPTURES_DIRECTORY, CAPTURES_FILE, LAYOUT_CAPTURE_FORMAT, CHECKS_FILE, COACH_ATTEMPT, COACH_INSTRUCTIONS, COACH_RECIPE_FILES, CONVENTIONS,
   ESCALATION_ATTEMPT, PROFILE_FILE, PROFILE_REFERENCE, PROFILE_REFERENCE_FORMAT, READER_TASKS, RELATIONSHIPS_FILE, SITE_DIRECTORY, VIEWPORTS,
-  captureTargets, capturesList, coachChecks, coachHandover, earlierRelationships, escalationHandover, escalationOwed, readProfileReference,
+  captureTargets, capturesList, coachChecks, coachHandover, earlierRelationships, escalationHandover, escalationOwed, holdsDrawing, readProfileReference,
   recordEscalation, viewName,
 } from './coach.js';
 export type { CaptureOutcome, CaptureTarget, EscalationRecord, ProfileReference, ViewportName } from './coach.js';

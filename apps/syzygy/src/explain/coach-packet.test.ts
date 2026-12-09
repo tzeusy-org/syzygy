@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { CaptureTarget } from '@syzygy/polaris-explanation';
 import { CANDIDATE, asText, wellFormed } from './assessment-fixtures.testkit.js';
 import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
 import { page } from './publication-fixtures.testkit.js';
@@ -402,9 +403,50 @@ describe('an assessment rests only on captures the coach was handed (#1217 revie
     expect(reasonsOf(run)).toEqual([UNHANDED]);
   });
 
-  it('records it as given when the capture it names was handed over', async () => {
+  // A capture of the opening shows no figure, even handed over (design profile version 3 on, syzygy-x0j4.33).
+  it('records the assessment as invalid when the capture it names was handed over but shows no figure', async () => {
     const run = await runCoached({ coach: naming() });
+    expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
+  });
+});
+
+/** The reason for a visual score above 0 whose handed captures show no figure, each named by its position and kind. */
+const FIGURELESS = (kinds: string): string => `"visual explanation" is scored above 0, but no capture its scope names shows a figure (${kinds}): a score above 0 rests on a capture of a figure's own view, and without one the dimension is unobserved`;
+
+describe('a visual score above 0 rests on a handed capture that shows a figure (syzygy-x0j4.33)', () => {
+  /** The checker's stand-in layout of `target` with the figure's drawing in view: an `svg` element and its label. */
+  const drawingLayout = (target: CaptureTarget): string => {
+    const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
+    return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [
+      { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' },
+      { text: 'start', depth: 6, box: [16, 40, 30, 16], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+    ] })}\n`;
+  };
+  /** The stand-in assessment of WITH_FIGURES, naming the first figure's text-equivalent view and scoring visual explanation on it. */
+  const naming = (): string => {
+    const value = wellFormed();
+    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: ['pages/journey.html#pex-text-1'] };
+    (value['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: 3, why: 'the first figure' };
+    return asText(value);
+  };
+  const reasonsOf = (run: Awaited<ReturnType<typeof runCoached>>): unknown => (run.record['assessments'] as { valid: boolean; reasons?: string[] }[]).map((entry) => entry.reasons ?? entry.valid);
+
+  it('records it as given when the capture it names holds the figure\'s drawing in view', async () => {
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-text-1' ? drawingLayout(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES, capture });
     expect(reasonsOf(run)).toEqual([true]);
+  });
+
+  it('records it as invalid when the capture it names holds no drawing: the figure is out of its view', async () => {
+    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES });
+    expect(reasonsOf(run)).toEqual([[FIGURELESS('capture 1 is of a fragment that names no figure and holds no drawing in view')]]);
+  });
+
+  it('counts no drawing in a capture the screen withheld', async () => {
+    const leaky = (target: CaptureTarget): string => drawingLayout(target).replace('"start"', `"${PLANTED_ASSIGNMENT}"`);
+    const capture = standInCapturer([], (request) => request.targets.map((target) => ({ target, text: target.fragment === 'pex-text-1' ? leaky(target) : standInLayout(target) })));
+    const run = await runCoached({ coach: naming(), candidate: WITH_FIGURES, capture });
+    expect(reasonsOf(run)).toEqual([['its scope\'s capture 1 is not a capture handed to the coach', VISUAL_WITHOUT_CAPTURE]]);
   });
 });
 

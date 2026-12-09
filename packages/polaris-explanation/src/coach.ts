@@ -122,6 +122,21 @@ export function captureTargets(route: readonly RouteStop[], count: number): Capt
   return targets;
 }
 
+/** Whether a layout capture holds a drawing in view: an entry of its `elements` that is an `svg` element. Every entry is a
+ * visible element or run of text in the captured viewport (`layout-capture.ts`), so a drawing scrolled out of view is not among
+ * them. A text that is not a layout capture holds none. With a view naming a figure's fragment, this is how a capture shows a
+ * figure (design profile version 3 on; syzygy-x0j4.33). */
+export function holdsDrawing(capture: string): boolean {
+  let value: unknown;
+  try {
+    value = JSON.parse(capture);
+  } catch {
+    return false;
+  }
+  if (!isRecord(value) || value['format'] !== LAYOUT_CAPTURE_FORMAT || !Array.isArray(value['elements'])) return false;
+  return value['elements'].some((entry) => isRecord(entry) && entry['element'] === 'svg');
+}
+
 /** A view as an assessment's scope names a capture: the site path, with its fragment when it has one. */
 export const viewName = (target: CaptureTarget): string => (target.fragment === null ? target.page : `${target.page}#${target.fragment}`);
 

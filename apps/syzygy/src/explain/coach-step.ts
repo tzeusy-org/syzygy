@@ -33,6 +33,7 @@ import {
   earlierRelationships,
   escalationHandover,
   escalationOwed,
+  holdsDrawing,
   readProfileReference,
   readStepSettings,
   recordEscalation,
@@ -192,6 +193,10 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   const withheld = new Set(input.current().redactions.filter((entry) => entry.attempt === COACH_ATTEMPT).map((entry) => entry.file));
   const handed = 'unknown' in captures.outcomes ? []
     : captures.outcomes.flatMap((outcome) => ('file' in outcome && !withheld.has(outcome.file) ? [viewName(outcome.target)] : []));
+  // The views whose capture holds a drawing in view (syzygy-x0j4.33); intake counts only those also handed.
+  const captureText = new Map(captures.files.map((file) => [file.path, new TextDecoder().decode(file.bytes)]));
+  const drawings = 'unknown' in captures.outcomes ? []
+    : captures.outcomes.flatMap((outcome) => ('file' in outcome && holdsDrawing(captureText.get(outcome.file) ?? '') ? [viewName(outcome.target)] : []));
   const taken = takeInAssessment(input.current(), {
     candidate,
     attempt: COACH_ATTEMPT,
@@ -200,6 +205,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     figures: input.published.figures,
     settings,
     captures: handed,
+    drawings,
     returned,
   });
   if ('fault' in taken) throw new Error(taken.fault);
