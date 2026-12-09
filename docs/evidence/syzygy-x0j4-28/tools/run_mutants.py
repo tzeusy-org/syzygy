@@ -88,6 +88,15 @@ MUTANTS = [
      "  if (value['is_error'] === true && typeof text === 'string' && AUTHENTICATION_TEXT.test(text)) {", "  if (false) {", TSESSION),
     ("A3-http-401-not-named", "PEX-REQ-051", "a provider's HTTP 401 is a bare refusal, its login not named", SESSION,
      "  if (value['api_error_status'] === 401) {", "  if (false) {", TSESSION),
+    # The #1229 review's corrections: its R2, R3 and R4, and the bwrap version check (N6).
+    ("R2-start-does-not-spend-the-check", "PEX-REQ-005", "one passed preflight allows a second start", RUNNER,
+     "      checked = undefined;\n      const options = tool.options(", "      const options = tool.options(", TRUNNER),
+    ("R3-refused-preflight-keeps-the-last-pass", "PEX-REQ-005", "a start after a refused preflight uses an earlier pass", RUNNER,
+     "    async preflight(output) {\n      checked = undefined;\n", "    async preflight(output) {\n", TRUNNER),
+    ("R4-credential-term-dropped", "PEX-REQ-051", "a login problem named only as credentials reads as a bare tool error", SESSION,
+     "|token (?:has )?expired|credential/iu", "|token (?:has )?expired/iu", TSESSION),
+    ("V1-bwrap-version-not-compared", "PEX-REQ-005", "a bubblewrap other than the one the proofs ran sets up the namespace", RUNNER,
+     "    if (asked.code !== 0 || line !== namespace.version) {", "    if (false) {", TRUNNER),
 ]
 
 

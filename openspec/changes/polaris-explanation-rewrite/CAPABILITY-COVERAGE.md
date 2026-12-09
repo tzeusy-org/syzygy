@@ -6,8 +6,7 @@
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
 > changed no obligation. 0.2.3 (A-459) changed PEX-REQ-005 and two
 > stop-table rows and no obligation. 0.2.4 (A-463) changed the
-> design profile's version and no obligation. 0.2.5 is A-461's
-> (`SEMANTIC-DELTA-0.2.5.md`). 0.2.6 (A-465) changed PEX-REQ-005
+> design profile's version and no obligation. 0.2.6 (A-465) changed PEX-REQ-005
 > and one stop-table row and no obligation.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in

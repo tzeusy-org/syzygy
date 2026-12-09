@@ -352,7 +352,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
     ];
     const options = sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']]));
     // The namespace every session runs in (syzygy-x0j4.28): bwrap at its distribution path, nothing under HOME writable.
-    expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [] });
+    expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [], version: 'bubblewrap 0.11.1' });
     const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [])));
     expect(CLAUDE_CODE.proven).toEqual({
       '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
@@ -362,9 +362,11 @@ describe('the real launcher: one process per attempt, in the working directory, 
     for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
       const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
         tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;
-        predicates: { holds: boolean }[];
+        predicates: { holds: boolean }[]; bwrap: { path: string; version: string };
       };
       expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, entry.namespace, 'proven']);
+      // The bubblewrap the proof ran is the one the namespace names, by path and by the version it prints (the #1229 review's N6).
+      expect([proof.bwrap.path, proof.bwrap.version]).toEqual([CLAUDE_CODE.namespace.command, CLAUDE_CODE.namespace.version]);
       // The bytes the proof ran, beside the release they print: the executable's path and digest.
       expect(proof.tool.binary.path.endsWith(`/${version}`) && /^[0-9a-f]{64}$/u.test(proof.tool.binary.sha256)).toBe(true);
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
@@ -744,6 +746,43 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     expect(refused).toBe(`the namespace a session runs in (/usr/bin/bwrap) cannot be set up: its check directory ${join(scratch, 'namespace-check.tmp')}`
       + ' could not be made (EEXIST): no session was started');
     expect(readdirSync(join(scratch, 'namespace-check.tmp'))).toEqual(['planted']);
+  });
+
+  it('allows one start per passed preflight: a second start, or a start after a refused preflight, starts nothing (the #1229 review\'s N1)', async () => {
+    const { scratch } = scratchWithSubject();
+    const launcher = realLauncher(stubTool(scratch, 'success'));
+    const notChecked = 'no preflight checked the namespace and the version before this start';
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const first = await launcher.launch(request(scratch));
+    expect(first.report.end).toBe('completed');
+    expect(first.launch.mode === 'real' && first.launch.version).toBe(STUB_VERSION);
+    // The preflight's pass was spent on the first start.
+    rmSync(join(scratch, 'work'), { recursive: true, force: true });
+    const second = await launcher.launch(request(scratch));
+    expect([second.exit, second.report.end, second.launch.mode === 'real' && second.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error', { unknown: notChecked },
+    ]);
+    // A preflight that passes, then one that is refused: the refused one leaves nothing a start could use.
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    mkdirSync(join(scratch, 'namespace-check.tmp'));
+    expect(await launcher.preflight!(scratch)).toMatch(/could not be made \(EEXIST\): no session was started$/u);
+    rmSync(join(scratch, 'work'), { recursive: true, force: true });
+    const third = await launcher.launch(request(scratch));
+    expect([third.exit, third.report.end, third.launch.mode === 'real' && third.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error', { unknown: notChecked },
+    ]);
+  });
+
+  it('stops the run before checking the namespace when bwrap prints another version than its proofs ran (the #1229 review\'s N6)', async () => {
+    const { scratch } = scratchWithSubject();
+    const stub = stubTool(scratch, 'success');
+    const launcher = realLauncher({ ...stub, namespace: { ...stub.namespace, version: 'bubblewrap 0.0.1' } });
+    const refused = await launcher.preflight!(scratch);
+    expect(refused).toMatch(/^the namespace a session runs in \(\/usr\/bin\/bwrap\) is not the one its proofs ran in: \/usr\/bin\/bwrap --version printed "bubblewrap \d+\.\d+\.\d+", not "bubblewrap 0\.0\.1": no session was started$/u);
+    expect(existsSync(join(scratch, 'namespace-check.tmp'))).toBe(false);
+    // The same bwrap at the version it prints passes, and so does one whose version is not named.
+    const line = /printed "([^"]+)"/u.exec(refused!)![1]!;
+    expect(await realLauncher({ ...stub, namespace: { ...stub.namespace, version: line } }).preflight!(scratch)).toBeUndefined();
   });
 });
 

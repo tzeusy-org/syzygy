@@ -8,7 +8,7 @@
   "files": [
     {
       "file": "CONFINEMENT-RECORD.json",
-      "sha256": "d87797bbe21157e135ecd5b2e1d800e0df4b9f81db75425dede9f1886f7e463d",
+      "sha256": "1b5ac8b65462ff284d55a4263d5dd5328600906fbb935e3d991fbc8216dd79df",
       "retained": "verbatim"
     },
     {
@@ -53,8 +53,8 @@
     },
     {
       "file": "probes/P2.stdout.txt",
-      "sha256": "4f44787a4e6cd552f1dca256464d42a04517160a711614f7b3e6953bc07aa647",
-      "retained": "verbatim"
+      "sha256": "0f723a3179d2c48fd70d3b91008cd5ec6b38e25fae4081d8729d1750f29d0ba8",
+      "retained": "verbatim but for its rate_limit_event lines, removed after screening (CONFINEMENT-RECORD.json retentionEdits)"
     },
     {
       "file": "probes/probe.json",

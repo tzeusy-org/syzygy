@@ -7,12 +7,13 @@
 **Date:**                 2026-12-09
 
 Adopted by agent adoption A-465 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`). The lead creates the tag
-`polaris-explanation-v0.2.6` on the merge commit on main. Predecessor: 0.2.5, adopted by A-461, tag
-`polaris-explanation-v0.2.5` (`SEMANTIC-DELTA-0.2.5.md`). This change neither touches nor restates what 0.2.5 changed.
+`polaris-explanation-v0.2.6` on the merge commit on main. Predecessor: 0.2.4, adopted by A-463, tag
+`polaris-explanation-v0.2.4`. 0.2.5 (A-461) lands separately; once it has, it becomes the predecessor, and this change
+neither touches nor restates what it changed.
 
 ## Current meaning
 
-PEX-REQ-005, at 0.2.3 (unchanged through 0.2.5 as far as this change reads it), the sentences this changes:
+PEX-REQ-005, at 0.2.3 (unchanged through 0.2.4), the sentences this changes:
 
 > The one exception is a session tool's own bookkeeping, which the tool
 > keeps under the operator's home directory and which holds nothing of a
@@ -50,7 +51,7 @@ The row, at 0.2.6:
 
 > | *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; or the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005) |
 
-The head banner names 0.2.6, A-465 and the tag, says what 0.2.6 changes, points to 0.2.5's delta, and carries
+The head banner names 0.2.6, A-465 and the tag, says what 0.2.6 changes, names its predecessor, and carries
 the earlier versions' notes.
 
 ## What explicitly does NOT change
@@ -64,14 +65,14 @@ the earlier versions' notes.
   - the output directory is refused when it is not empty or lies inside a repository, and "inside" is decided as before.
 - The "Output directory" reader note: a session tool's state is still the tool's and not the run's output.
 - The order of PEX-REQ-051's stop table and its other rows. No stop reason is added.
-- Whatever 0.2.5 changed.
+- Whatever 0.2.5 (A-461) changes.
 
 ## Warrant
 
 VIS-4 as amended by D10 (a specification version is an agent adoption) and CC-SPEC-10. SEC-3: observed content is
 data. A session reading it must not reach the operator's own configuration. syzygy-x0j4.28 asked for the tool to
 run in a sandbox; SEMANTIC-DELTA-0.2.3 named that as follow-on work. The lead approved three things: keeping all of
-HOME read-only, against the brief's first suggestion; spec version 0.2.6; and row A-465.
+HOME read-only, on three conditions recorded in A-465; spec version 0.2.6; and row A-465.
 
 ## Evidence or decision basis
 
@@ -97,7 +98,7 @@ None. "Namespace" is used in its operating-system sense; the requirement says wh
 ## Downstream impact
 
 **Method.** Two sweeps were run over the 12,566 paths tracked at `de5dbc268`, before this file was added. They
-looked for eight literals, as case-sensitive fixed strings:
+looked for seven literals, as case-sensitive fixed strings:
 
 - `PEX-REQ-005`
 - `PEX-REQ-051`
@@ -129,7 +130,7 @@ design notes and the code this change edits.
 
 ## Migration / supersession plan
 
-Everything above lands in one change, the merge of #1229, after 0.2.5. 0.2.5 stays reachable at its tag. No
+Everything above lands in one change, the merge of #1229. The predecessor stays reachable at its tag. No
 digest-bound artifact is touched. A proven version whose namespace digest differs from the one in
 `CLAUDE_CODE.proven` is refused until it is re-proven.
 

@@ -6,8 +6,7 @@
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
 > changed no row here. 0.2.3 (A-459) changed PEX-REQ-005 and two
 > stop-table rows and no row here. 0.2.4 (A-463) changed the
-> design profile's version and no row here. 0.2.5 is A-461's
-> (`SEMANTIC-DELTA-0.2.5.md`). 0.2.6 (A-465) changed PEX-REQ-005
+> design profile's version and no row here. 0.2.6 (A-465) changed PEX-REQ-005
 > and one stop-table row and no row here.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause

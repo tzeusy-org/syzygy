@@ -328,6 +328,9 @@ export interface Namespace {
   /** Paths the tool may write besides the attempt's working directory and TMPDIR, each relative to `HOME` or absolute; each
    * must exist, or the namespace cannot be set up. Every other path is read-only inside the namespace. */
   readonly writable: readonly string[];
+  /** The first line `<command> --version` must print, as the tool's proofs recorded it; absent, the version is not checked. A
+   * bubblewrap that prints another stops the run before its namespace is checked (the #1229 review's N6). */
+  readonly version?: string;
 }
 
 /** Where a namespace is set up: the attempt's working directory, its temporary directory and the process's `HOME`. */
@@ -346,8 +349,10 @@ export const NAMESPACE_PLACES: NamespacePlaces = { directory: '<working director
  *   common with the command (no terminal it could type into).
  * - `--unshare-user --disable-userns`: a user namespace of its own, in which no further one can be made; `--unshare-pid`: its own
  *   process tree, killed whole when the outer process ends, in which no process outside it can be seen or signalled;
- *   `--unshare-ipc --unshare-uts --unshare-cgroup-try`: its own IPC, host name and cgroup view. The network is shared: the
- *   session reaches its provider.
+ *   `--unshare-ipc --unshare-uts --unshare-cgroup-try`: its own System V IPC and POSIX message queues, host name and cgroup view.
+ *   The network is shared: the session reaches its provider. So are sockets: a read-only bind does not stop `connect()`, so a
+ *   process inside can reach any pathname unix socket on the file system, any abstract socket and any loopback port its user
+ *   can (the #1229 review's S1; closing them changes the namespace and needs both re-proofs: syzygy-x0j4.36).
  * - `--ro-bind / /`: the whole file system read-only; `--dev /dev` and `--proc /proc`: a minimal device tree and the namespace's
  *   own process files, both private to it and gone with it.
  * - `--bind`: writable, each at its own path, in this order: the tool's state paths, the temporary directory, the working
@@ -447,7 +452,8 @@ export const CLAUDE_CODE: AgentTool = {
   versionOptions: ['--version'],
   // Bubblewrap 0.11.1 at its distribution path; nothing under HOME is writable, the tool's login and settings included
   // (syzygy-x0j4.28's decision, recorded in docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json).
-  namespace: { command: '/usr/bin/bwrap', writable: [] },
+  // The version is the one both proofs ran (`bwrap` in each CONFINEMENT-RECORD.json).
+  namespace: { command: '/usr/bin/bwrap', writable: [], version: 'bubblewrap 0.11.1' },
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
@@ -548,6 +554,16 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
   const cannot = (why: string): { readonly refused: string } => ({ refused: `the namespace a session runs in (${namespace.command}) cannot be set up: ${why}: no session was started` });
   const home = environment['HOME'];
   if (home === undefined && namespace.writable.some((entry) => !path.isAbsolute(entry))) return cannot('it names state under HOME, and HOME is not set');
+  if (namespace.version !== undefined) {
+    // The bubblewrap the proofs ran, by the line it prints; asked of bwrap alone, which runs no process of the tool.
+    const asked = await runToEnd(namespace.command, ['--version'], environment);
+    if (asked.fault !== undefined) return cannot(`it could not be started (${asked.fault})`);
+    const line = (asked.printed.trim().split('\n')[0] ?? '').slice(0, 80);
+    if (asked.code !== 0 || line !== namespace.version) {
+      return { refused: `the namespace a session runs in (${namespace.command}) is not the one its proofs ran in: ${namespace.command} --version`
+        + ` printed ${JSON.stringify(line)}, not ${JSON.stringify(namespace.version)}: no session was started` };
+    }
+  }
   const root = path.join(output, NAMESPACE_CHECK);
   try {
     await mkdir(root);

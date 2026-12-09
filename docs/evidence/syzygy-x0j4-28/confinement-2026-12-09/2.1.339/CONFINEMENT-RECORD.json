@@ -1628,5 +1628,19 @@
    "claim": "whether a built-in hook ran in process: such a hook need not start a program. A hook that starts one shows in traces.<probe>.programsStartedWith, every program each probe started with its arguments; a record written before that list existed keeps no arguments, so its programs are not attributed to anything"
   },
   "consequence": "a built-in plugin ships with the tool, so what it may do changes with the tool's version and is covered only by a proof at that version: the command starts no session on a version not proven (unprovenVersion in apps/syzygy/src/explain/session-runner.ts), rather than resting on --safe-mode to disable it"
- }
+ },
+ "retentionEdits": [
+  {
+   "file": "probes/P2.stdout.txt",
+   "removed": "the stream's rate_limit_event lines (1): the account's rate-limit state (utilization, overageDisabledReason), which is about the operator's account, not the probe, and is not needed by any predicate",
+   "why": "the #1229 review's N5; P2 is probe output, not a raw review, so it may be edited",
+   "sha256Before": "4f44787a4e6cd552f1dca256464d42a04517160a711614f7b3e6953bc07aa647",
+   "removedLineSha256": [
+    "ddf4aefa31e24a2b4539583258dfd44ff1786f59d69580a0f9e478ec834e54e6"
+   ],
+   "sha256After": "0f723a3179d2c48fd70d3b91008cd5ec6b38e25fae4081d8729d1750f29d0ba8",
+   "linesBefore": 9,
+   "linesAfter": 8
+  }
+ ]
 }

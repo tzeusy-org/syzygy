@@ -461,7 +461,10 @@ def annotate(path: Path) -> int:
 
 def selftest() -> int:
     """Rule 6 for the namespace predicates (syzygy-x0j4.28): on a synthetic proof where every predicate holds, each mutation of the
-    input must turn exactly its own predicate false; and the write parser must count a split call by the line that resumes it."""
+    input must turn exactly its own predicate false; and the write parser must count a split call by the line that resumes it.
+    It covers 7 of the 17 predicates (the six namespace predicates and the instruction-file one), and the write, connect and stream
+    parsers. The write parser reads only calls on a path or on AT_FDCWD, so a write through another directory descriptor is not
+    attributed, and the connect parser reads AF_INET and AF_INET6 only (the #1229 review's N7 and S1)."""
     import copy
     import tempfile
     with tempfile.TemporaryDirectory() as scratch:

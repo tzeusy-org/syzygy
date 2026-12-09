@@ -10,7 +10,7 @@
    "realLauncher"
   ]
  },
- "decidedBy": "agent (syzygy-x0j4.28 worker), the read-only HOME approved by the lead on three conditions; an agent decision recorded by AGENT-ADOPTIONS.md row A-465, not an owner act",
+ "decidedBy": "agent (syzygy-x0j4.28 worker); all of HOME read-only, approved by the lead on three conditions; an agent decision recorded by AGENT-ADOPTIONS.md row A-465, not an owner act",
  "writable": [
   {
    "path": "the attempt's working directory (work/<attempt>/ under the output directory)",
@@ -22,7 +22,7 @@
   },
   {
    "path": "a private /dev (--dev) and the namespace's own /proc (--proc)",
-   "why": "a minimal device tree (null, zero, random, urandom, tty, a shm directory) the tool needs; both exist only inside the namespace and are gone with it, so a write there reaches nothing outside"
+   "why": "/dev is a private tmpfs with a minimal device tree (null, zero, random, urandom, tty) and a /dev/shm directory in it, both writable by the session; /proc is the namespace's own. Both exist only inside the namespace and are gone with it, so a write there reaches nothing outside (the #1229 review's N9)"
   }
  ],
  "readOnly": [
@@ -33,12 +33,16 @@
   {
    "path": "$HOME, $HOME/.claude and $HOME/.claude.json included",
    "why": "see notWritable"
+  },
+  {
+   "path": "/run/credentials (systemd's credentials directory)",
+   "why": "bound read-only with the rest of /; its mode (d---------, root) keeps it unreadable by the operator's user, inside the namespace as outside [Observed: ls -ld, 2026-12-09] (the #1229 review's N9)"
   }
  ],
  "notWritable": [
   {
    "path": "$HOME/.claude (the tool's login, settings, hooks, CLAUDE.md, plugins and its bookkeeping)",
-   "decision": "read-only, against the brief's suggestion that the tool's own state under ~/.claude stay writable; the lead approved it on three conditions (the credentials file is neither read nor touched to test a refresh; an authentication or refresh failure is reported plainly; the escape-route reasoning is in A-465's why)",
+   "decision": "read-only, approved by the lead on three conditions (the credentials file is neither read nor touched to test a refresh; an authentication or refresh failure is reported plainly; the escape-route reasoning is in A-465's why)",
    "why": "a writable $HOME/.claude would let a session that escaped its options write settings.json hooks or a CLAUDE.md that the operator's own, unconfined sessions later load: the widest route out of the namespace on this host, and the one the wrap exists to close",
    "seen": {
     "label": "Observed",
@@ -70,7 +74,7 @@
   },
   {
    "flag": "--unshare-ipc --unshare-uts --unshare-cgroup-try",
-   "why": "its own IPC, host name and cgroup view: nothing shared with the host's processes that the session needs"
+   "why": "its own System V IPC and POSIX message queues, host name and cgroup view. This does not close sockets: a read-only bind does not stop connect(), so pathname unix sockets on the file system, abstract sockets and loopback ports stay reachable (notCovered, the #1229 review's S1)"
   },
   {
    "flag": "network shared (no --unshare-net)",
@@ -99,12 +103,34 @@
  ],
  "bwrapExecutable": {
   "path": "/usr/bin/bwrap",
-  "why": "the distribution's bwrap, by absolute path, never from PATH: the AppArmor profile that lets it make a user namespace attaches to that path (APPARMOR-CHECK-2026-12-09.json)"
+  "why": "the distribution's bwrap, by absolute path, never from PATH: the AppArmor profile that lets it make a user namespace attaches to that path (APPARMOR-CHECK-2026-12-09.json)",
+  "version": {
+   "line": "bubblewrap 0.11.1",
+   "enforced": "CLAUDE_CODE.namespace.version: before each attempt the launcher asks `/usr/bin/bwrap --version` and stops the run evidence or access blocked when its first line differs from the line both proofs recorded (`bwrap.version` in each CONFINEMENT-RECORD.json); not part of the namespace digest, so no re-proof was needed (the #1229 review's N6). The executable's sha256 is recorded in each proof, not enforced"
+  }
  },
  "appArmor": {
   "record": "docs/evidence/syzygy-x0j4-28/APPARMOR-CHECK-2026-12-09.json",
   "tool": "docs/evidence/syzygy-x0j4-28/tools/check_apparmor.py",
   "label": "Observed",
   "claim": "bwrap is not blocked as the Chrome sandbox is (syzygy-iqx2): kernel.apparmor_restrict_unprivileged_userns is 1, but the shipped bwrap-userns-restrict profile attaches to /usr/bin/bwrap and allows a user namespace; the check's namespace ran stacked under it (bwrap//&unpriv_bwrap, enforce) with no capability and no new privileges, wrote inside its bound directory and was refused beside it"
- }
+ },
+ "notCovered": [
+  {
+   "label": "Observed",
+   "claim": "sockets stay reachable from inside the namespace: the #1229 review's probe connected to a pathname unix socket, an abstract socket and a loopback TCP port. Listeners the operator's user owns include ssh-agent under ~/.ssh/agent, the orca daemon under ~/.config/orca, other Claude sessions under /tmp/cc-socks, the X server :99, and systemd bus abstract sockets. --unshare-ipc covers System V IPC and POSIX message queues only. Closing these (a network namespace with a provider route, a filtered /tmp and $HOME/.ssh, $HOME/.config) changes the namespace digest and needs both re-proofs: syzygy-x0j4.36"
+  },
+  {
+   "label": "Inferred",
+   "claim": "the risk: a session that got past its options could ask an unconfined process to act for it (an ssh-agent to sign, another session or the orca daemon to run something, a desktop bus service), outside the namespace's write confinement. The proof's tool options limit the session to the file tools; no such connect was seen in either proof"
+  },
+  {
+   "label": "Observed",
+   "claim": "the re-proof's connect parser (`connects` in reprove_session_tool.py, and real_mode_proof.parse_trace before it) reads AF_INET and AF_INET6 connects only, so its TCP predicate says nothing about unix or abstract sockets"
+  },
+  {
+   "label": "Observed",
+   "claim": "the re-proof tool's --selftest mutates 7 of its 17 predicates (the six namespace predicates and the instruction-file one) and the write, connect and stream parsers; the other 10 predicates were checked by syzygy-x0j4.19's run and are unchanged. Its write parser (tool_writes) reads only calls on a path or on AT_FDCWD; a write through another directory descriptor (openat(<fd>, ...)) is not attributed (the #1229 review's N7)"
+  }
+ ]
 }

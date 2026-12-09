@@ -11,8 +11,8 @@
 > that cannot be set up or does not confine a write, and a session tool
 > whose login was not accepted or could not be renewed, stop the run
 > *evidence or access blocked* (syzygy-x0j4.28; `SEMANTIC-DELTA-0.2.6.md`).
-> 0.2.5, adopted by A-461 with the tag `polaris-explanation-v0.2.5`, is
-> recorded in `SEMANTIC-DELTA-0.2.5.md`. 0.2.4, adopted by A-463 with the
+> Its predecessor here is 0.2.4; 0.2.5 (A-461) lands separately, and this
+> banner names it once it has. 0.2.4, adopted by A-463 with the
 > tag `polaris-explanation-v0.2.4`, changes one reader note and one
 > open question, and no requirement or scenario: the design profile is
 > version 3, after version 2's trial (syzygy-x0j4.26; the "Design
