@@ -140,9 +140,7 @@ under `docs/reviews/syzygy-x0j4` (records and raw reviews: history, not edited),
 (this change's mutants runner and record), `docs/polaris-explanation/DESIGN-PROFILE.md` (cites PEX-REQ-040's refusal of an
 assessment, unchanged), and eight under the change directory, dispositioned below; `FUNNEL-SUMMARY.md` and the earlier
 deltas are history. A second sweep at the same commit, for the replaced wording ("entry page's first block", "neither kind
-nor framing", "listed as missing") outside `openspec/changes/archive/`, `docs/reviews/`, `docs/evidence/` and
-`.syzygy/governance/contracts/candidates/three-surface-poc-governedby-reference-amendment/` (an archived capability's
-wording quoted in impact records), finds it once: A-461's own reason column, which quotes it as the predecessor's
+nor framing", "listed as missing") outside `openspec/changes/archive/`, `docs/reviews/` and `docs/evidence/`, finds it once: A-461's own reason column, which quotes it as the predecessor's
 wording. The spec's remaining "relationship is missing" (PEX-REQ-051's scenario) is a relationship the kept candidate's valid
 assessment judged missing, which is unchanged.
 
