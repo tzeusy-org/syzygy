@@ -146,6 +146,20 @@ jobs:
       - name: install (npm ci)
         run: npm ci
 
+      # The session runner's real launcher runs its stub tool inside bubblewrap, as it runs the session tool
+      # (syzygy-x0j4.28). Install it rather than rely on the runner image. Where the image restricts unprivileged user
+      # namespaces to AppArmor profiles and no profile lets bwrap make one, lift that restriction on this throwaway runner;
+      # then start the namespace once with the launcher's flags, or fail here, named.
+      - name: install bubblewrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          if ! bwrap --unshare-user --ro-bind / / true; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          /usr/bin/bwrap --die-with-parent --new-session --unshare-user --disable-userns --unshare-pid --unshare-ipc \
+            --unshare-uts --unshare-cgroup-try --ro-bind / / --dev /dev --proc /proc -- true
+
       # Pull requests run the tests their change can reach (syzygy-qu5j): scripts/select_ci_tests.mjs prints what it
       # chose and why before any test runs, and a change it cannot bound (manifests, lockfile, test or type
       # configuration, this workflow, the selector) chooses every file. Merge-group runs skip this step and run the
