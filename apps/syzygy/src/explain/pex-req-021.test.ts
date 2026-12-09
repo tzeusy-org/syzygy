@@ -147,7 +147,7 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
       .filter((check) => check['check'] === 'link' && String(check['subject']).startsWith('pages/spelled.html'))
       .map((check) => check['result']);
     // The shell's link to the disclosure page and back to the contents, then the three outside links.
-    expect(checks).toEqual(['passed', 'passed', 'not-run', 'not-run', 'not-run']);
+    expect(checks).toEqual(['passed', 'passed', 'external', 'external', 'external']);
     const main = [...walk(readHtml(readText(join(spelled.site, 'pages', 'spelled.html'))))].find((element) => element.tag === 'p' && element.attributes['data-pex-framing'] !== undefined)!;
     const elements = main.children.filter((child): child is CheckerElement => typeof child !== 'string');
     expect(elements.filter((element) => element.tag === 'a').map((link) => elements[elements.indexOf(link) + 1]?.attributes['data-pex-shell'])).toEqual(['external', 'external', 'external']);
@@ -212,7 +212,9 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     const recorded = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'link');
     expect(recorded.length).toBe(crawled.length);
     expect(recorded.filter((check) => check['result'] === 'passed').length).toBe(crawled.filter((link) => link.verdict === 'resolves').length);
-    expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(1);
+    // The external link is recorded `external`, never as a check that did not run (syzygy-x0j4.20 item 12).
+    expect(recorded.filter((check) => check['result'] === 'external').length).toBe(1);
+    expect(recorded.filter((check) => check['result'] === 'not-run').length).toBe(0);
     // Ten, each of the four pages publication writes links to the disclosure page (PEX-REQ-004), and the evidence page links
     // back to the contents (x0j4.24).
     expect(crawled.length).toBe(15);

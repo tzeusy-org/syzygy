@@ -3,7 +3,7 @@
 // results are shaped like the installed tool's JSON result (fields observed on 2026-12-08, version 2.1.339).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chargeAttempt, processReport, readSettings, readToolResult, readToolStream, recordAttempt, type ToolStream } from './session.js';
+import { chargeAttempt, processReport, readSettings, readStepSettings, readToolResult, readToolStream, recordAttempt, type ToolStream } from './session.js';
 
 /** Why a result read alone gives no turn count, as the core says it. */
 const NO_PROCESS_OUTPUT = 'the attempt ran no process whose output the command read';
@@ -97,6 +97,13 @@ describe('the recipe settings', () => {
     ['a model that is not text', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 15, model: 5 } } }), "settings.json sessions.coach.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
   ])('refuses %s', (_name, bytes, fault) => {
     expect(readSettings(bytes)).toEqual({ fault });
+  });
+
+  // syzygy-x0j4.20 item 10: a step starts only when the recipe's ceilings are in the measure the run's budget is in.
+  it('gives a step its settings only when the ceilings are in the budget\'s measure', () => {
+    expect(readStepSettings(encode(SETTINGS), 'output-tokens')).toEqual(readSettings(encode(SETTINGS)));
+    expect(readStepSettings(encode(SETTINGS), 'input-tokens')).toEqual({ fault: "settings.json gives its ceilings in output-tokens, and the run's budget is in input-tokens" });
+    expect(readStepSettings(undefined, 'output-tokens')).toEqual({ fault: 'the recipe holds no settings.json' });
   });
 });
 

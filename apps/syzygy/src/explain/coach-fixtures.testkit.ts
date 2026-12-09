@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { CaptureTarget } from '@syzygy/polaris-explanation';
 import type { Captured, Capturer } from './capture.js';
+import type { SessionStep } from './command.js';
 import { dependencies, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { CANDIDATE, writeAssessingRecipe } from './assessment-fixtures.testkit.js';
@@ -130,6 +131,10 @@ export async function runCoached(options: {
   readonly candidate?: Readonly<Record<string, string>>;
   /** `--live`'s value, and what the checker's live launcher returns for the coach and the escalation. */
   readonly live?: { readonly roles: string; readonly coach?: string; readonly answer?: string };
+  /** Arguments after the fixture's own (`--budget-measure`, for one). */
+  readonly args?: readonly string[];
+  /** The command's session step in place of the author step (`deps.sessions`). */
+  readonly sessions?: SessionStep;
 }): Promise<CoachedRun> {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
@@ -160,13 +165,14 @@ export async function runCoached(options: {
   const captures: SeenCapture[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
   const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipe, '--stand-in', standIn,
-    ...(options.live === undefined ? [] : ['--live', options.live.roles])];
+    ...(options.live === undefined ? [] : ['--live', options.live.roles]), ...(options.args ?? [])];
   const result = await runExplain(args, {
     ...base,
     now: steppingClock(),
     launcher: (directory) => (directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? []) : watchedLauncher(directory, seen, options.keep ?? [])),
     profiles,
     ...(options.capture === 'none' ? {} : { capture: options.capture ?? standInCapturer(captures) }),
+    ...(options.sessions === undefined ? {} : { sessions: options.sessions }),
   });
   return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, captures, scratch };
 }

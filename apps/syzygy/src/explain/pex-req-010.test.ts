@@ -219,8 +219,11 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(String((missing.record['stop'] as Record<string, unknown>)['detail']))
       .toMatch(/^no candidate was published: the stand-in author result \/.+\/stand-in\/author\/out cannot be read \(ENOENT\)$/u);
     const published = await runWithCandidate({ 'clean.html': CLEAN });
-    expect(String((published.record['stop'] as Record<string, unknown>)['detail']))
-      .toBe(`candidate ${String(candidateOf(published)['identity'])} was published, but no coach assessed it: no coach result was handed in with --stand-in, so no candidate has a valid assessment`);
+    // A candidate published with no coach result handed in stops for want of that input, not as a recipe defect (syzygy-x0j4.11).
+    expect(published.record['stop']).toMatchObject({
+      reason: 'evidence or access blocked',
+      detail: `candidate ${String(candidateOf(published)['identity'])} was published, and the run had no coach to assess it: no coach result was handed in with --stand-in; an assessment needs a coach, so the run could not go on`,
+    });
   });
 });
 

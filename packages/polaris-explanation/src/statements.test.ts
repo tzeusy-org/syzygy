@@ -31,7 +31,40 @@ describe('the statement reader', () => {
     expect(findings('<p data-pex-kind="unknown">Unknown.</p><p data-pex-kind="unknown">Unknown: <span data-pex-reason=""> </span></p>')).toEqual([
       ['statement-kind', 'p', 'the Unknown block states no reason'],
       ['statement-kind', 'p', 'the Unknown block states no reason'],
+      // The empty reason is also a qualification a reader cannot see (syzygy-x0j4.20 item 9).
+      ['qualification', 'span', 'the qualification (data-pex-reason) holds no character but whitespace, format characters, combining marks or blank fillers'],
     ]);
+  });
+
+  // syzygy-x0j4.20 item 9: a qualification inside its block that holds no character but whitespace, format characters,
+  // combining marks or blank fillers (empty, a no-break space, a zero-width character, or words only in a title shown on hover)
+  // is a failed qualification check; one with words passes.
+  it('fails a qualification that holds no character a reader could see as text', () => {
+    expect(findings([
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">x <span data-pex-condition="" title="only on Linux"></span></p>',
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">y <span data-pex-gap="">&#xa0;\u200b</span></p>',
+      '<p data-pex-kind="inference" data-pex-ref="a#L1">z <span data-pex-condition="">only on Linux</span></p>',
+    ].join(''))).toEqual([
+      ['qualification', 'span', 'the qualification (data-pex-condition) holds no character but whitespace, format characters, combining marks or blank fillers'],
+      ['qualification', 'span', 'the qualification (data-pex-gap) holds no character but whitespace, format characters, combining marks or blank fillers'],
+    ]);
+  });
+
+  // #1233 S2: characters that render blank though they are neither whitespace nor format characters. Each alone fails; one
+  // ordinary letter beside them passes. Text a style hides is not read here (the coach's, and the checker's browser run's).
+  it.each([
+    ['the Hangul choseong filler U+115F', '\u115F'],
+    ['the Hangul jungseong filler U+1160', '\u1160'],
+    ['the Hangul filler U+3164', '\u3164'],
+    ['the halfwidth Hangul filler U+FFA0', '\uFFA0'],
+    ['the blank braille pattern U+2800', '\u2800'],
+    ['a combining grapheme joiner U+034F alone', '\u034F'],
+    ['combining marks alone', '\u0301\u0308'],
+  ])('fails a qualification holding only %s', (_name, text) => {
+    expect(findings(`<p data-pex-kind="inference" data-pex-ref="a#L1">x <span data-pex-reason="">${text}</span></p>`)).toEqual([
+      ['qualification', 'span', 'the qualification (data-pex-reason) holds no character but whitespace, format characters, combining marks or blank fillers'],
+    ]);
+    expect(findings(`<p data-pex-kind="inference" data-pex-ref="a#L1">x <span data-pex-reason="">${text}e</span></p>`)).toEqual([]);
   });
 
   it('fails a block with both marks, and a kind the conventions do not name', () => {

@@ -20,7 +20,9 @@ describe('a start refused for its arguments creates nothing and exits 2', () => 
     ['a missing budget', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'd.json')], 'missing --budget'],
     ['every required input missing', () => [], 'missing --repo, --commit, --out, --declaration, --budget'],
     ['a budget that is not a positive number', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'd.json'), '--budget', '0'], '--budget must be a positive number; got "0"'],
-    ['a budget measure that is no measure name', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'd.json'), '--budget', '5', '--budget-measure', 'Output Tokens'], '--budget-measure must be a lowercase measure name; got "Output Tokens"'],
+    ['a budget measure that is no measure name', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'd.json'), '--budget', '5', '--budget-measure', 'Output Tokens'], '--budget-measure must be one of the usage measures the session tool reports (input-tokens, output-tokens, cache-creation-input-tokens, cache-read-input-tokens); got "Output Tokens"'],
+    // syzygy-x0j4.20 item 10: a lowercase name that is no measure the tool reports, a currency among them, is refused too.
+    ['a budget measure the session tool does not report', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'd.json'), '--budget', '5', '--budget-measure', 'usd'], '--budget-measure must be one of the usage measures the session tool reports (input-tokens, output-tokens, cache-creation-input-tokens, cache-read-input-tokens); got "usd"'],
     ['a repeated input', (s) => ['--out', join(s, 'a'), '--out', join(s, 'b')], '--out is given twice'],
     ['a positional argument', (s) => [s], 'is not an argument of explain'],
     ['a declaration inside the output directory', (s) => ['--repo', s, '--commit', 'HEAD', '--out', join(s, 'out'), '--declaration', join(s, 'out', 'd.json'), '--budget', '5'], 'must lie outside the output directory'],

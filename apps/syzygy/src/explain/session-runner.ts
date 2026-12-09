@@ -39,7 +39,7 @@ import {
   isUnknown,
   processReport,
   providersLeft,
-  readSettings,
+  readStepSettings,
   readToolResult,
   readToolStream,
   recordAttempt,
@@ -225,7 +225,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
       return { authored: { attempt: result.attempt, origin: launcher.origin } };
     };
     if (run.recipe === undefined) return answer({ noCandidate: 'the recipe could not be read, so no author attempt was started' });
-    const settings = readSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
+    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);
     if ('fault' in settings) return answer({ noCandidate: `no author attempt was started: ${settings.fault}` });
     const encoder = new TextEncoder();
     const files: FileToBuild[] = [

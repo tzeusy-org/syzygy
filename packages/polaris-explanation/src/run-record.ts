@@ -125,7 +125,9 @@ export interface RunRecord {
   readonly escalations: readonly EscalationRecord[];
   /** The captures made for each coach attempt, in the order the attempts started. */
   readonly captures: readonly CaptureRecord[];
-  readonly keptCandidate: null;
+  /** The kept candidate's identity: the first published one until the loop's comparison replaces it (PEX-REQ-051), or null
+   * while none is published. */
+  readonly keptCandidate: string | null;
   /** Each candidate's disposition of every required relationship on the run's list (PEX-REQ-032). Present once stopped. */
   readonly relationships?: readonly RelationshipRecord[];
   readonly stop?: RunStop;
