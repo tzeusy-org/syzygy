@@ -28,7 +28,7 @@ const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content"
 // on its command line, so a stray is findable from outside the namespace by its command line.
 const STUB = `
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, dirname } from 'node:path';
@@ -90,6 +90,17 @@ process.stdin.on('end', () => {
         refused[target] = cause.code;
       }
     }
+    // Every name under HOME as the namespace shows it, directories included (the #1232 review's O2): nothing but what was bound
+    // back there and the directories that hold it.
+    const home = [];
+    const list = (directory) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        home.push(directory + '/' + entry.name);
+        if (entry.isDirectory()) list(directory + '/' + entry.name);
+      }
+    };
+    list(homedir());
+    writeFileSync('out/home.json', JSON.stringify(home.sort()));
     spawn('unshare', ['--user', 'true'], { stdio: 'ignore' }).on('exit', (code) => {
       refused.userNamespace = code;
       writeFileSync('out/refused.json', JSON.stringify(refused));
@@ -764,6 +775,14 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       // What the stub saw: every write refused, and no user namespace made.
       const refused = JSON.parse(readFileSync(join(out, 'candidates/author-1/refused.json'), 'utf8')) as Record<string, unknown>;
       expect(refused).toEqual({ ...outcomes, userNamespace: 1 });
+      // What HOME shows inside: exactly the paths bound back under it and the directories that hold them, nothing of the user's
+      // own (their ~/.ssh among it), whatever the host keeps there (the #1232 review's O2).
+      const home = homedir();
+      const shown = new Set<string>();
+      for (const place of stubReadable(scratch).filter((entry) => entry.startsWith(`${home}/`))) {
+        for (let at = place; at !== home; at = dirname(at)) shown.add(at);
+      }
+      expect(JSON.parse(readFileSync(join(out, 'candidates/author-1/home.json'), 'utf8'))).toEqual([...shown].sort());
       // The session completed and its result was published, and the site audit found nothing foreign: the run stops as every
       // author-only run here does, for want of a coach.
       expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: expect.stringMatching(/^candidate [0-9a-f]{64} was published, and the run had no coach to assess it: /u) });
