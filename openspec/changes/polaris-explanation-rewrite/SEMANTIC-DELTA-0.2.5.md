@@ -128,20 +128,23 @@ None. "Opening" and "primary reading route" are the specification's own terms.
 
 ## Downstream impact
 
-**Method.** Run over the 12,528 paths tracked at the branch's merge of main at 0.2.4 (`95538c5df`), with this change's
-spec edits in the working tree, for eight literals: `PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`,
-``polaris-explanation` 0.2.4``, `polaris-explanation 0.2.4`, `polaris-explanation-v0.2.4` and `recipe version 5`
-(case-sensitive, fixed strings), by `git grep -l -I -F` and by a Python read of each tracked file that holds no NUL in its
-first 8,000 bytes. The two agree on every literal: 17, 14, 24, 25, 0, 1, 4 and 2 files, 40 in their union. By place: one
-in `.syzygy` (the adoption log: earlier rows, history), seven under `apps/syzygy/src` and thirteen under
-`packages/polaris-explanation/src` (this change's code and tests, or citations whose meaning is unchanged), four under
-`docs/evidence/syzygy-x0j4-5-1` and four under `docs/reviews/syzygy-x0j4` (records and raw reviews: history, not edited),
-one under `docs/evidence/syzygy-x0j4-6-1` (this change's mutants runner), `docs/polaris-explanation/DESIGN-PROFILE.md`
-(cites PEX-REQ-040's refusal of an assessment, unchanged), and nine under the change directory, dispositioned below.
-`FUNNEL-SUMMARY.md` and the earlier deltas are history. A second sweep, for the replaced wording ("entry page's first
-block", "neither kind nor framing", "listed as missing") outside the archive, reviews and evidence, finds it only in this
-delta's quotations; the spec's remaining "relationship is missing" (PEX-REQ-051's scenario) is a relationship the kept
-candidate's valid assessment judged missing, which is unchanged.
+**Method.** Run at commit `35e4be69d7824593b4c1794c717fbb2daf88a1f6` (the branch after the #1230 review's fixes; main
+`1a3a6db0d` merged), over the 12,534 paths that commit tracks less this delta itself, so 12,533, for eight literals:
+`PEX-REQ-030`, `PEX-REQ-031`, `PEX-REQ-032`, `PEX-REQ-040`, ``polaris-explanation` 0.2.4``, `polaris-explanation 0.2.4`,
+`polaris-explanation-v0.2.4` and `recipe version 5` (case-sensitive, fixed strings), by `git grep -l -I -F <literal>
+<commit> -- ':!<this delta>'` and by a Python read of each blob at that commit that holds no NUL in its first 8,000 bytes.
+The two agree on every literal: 18, 15, 25, 25, 0, 1, 3 and 1 files, 40 in their union. By place: one in `.syzygy` (the
+adoption log: A-461 and earlier rows), seven under `apps/syzygy/src` and thirteen under `packages/polaris-explanation/src`
+(this change's code and tests, or citations whose meaning is unchanged), four under `docs/evidence/syzygy-x0j4-5-1` and four
+under `docs/reviews/syzygy-x0j4` (records and raw reviews: history, not edited), two under `docs/evidence/syzygy-x0j4-6-1`
+(this change's mutants runner and record), `docs/polaris-explanation/DESIGN-PROFILE.md` (cites PEX-REQ-040's refusal of an
+assessment, unchanged), and eight under the change directory, dispositioned below; `FUNNEL-SUMMARY.md` and the earlier
+deltas are history. A second sweep at the same commit, for the replaced wording ("entry page's first block", "neither kind
+nor framing", "listed as missing") outside `openspec/changes/archive/`, `docs/reviews/`, `docs/evidence/` and
+`.syzygy/governance/contracts/candidates/three-surface-poc-governedby-reference-amendment/` (an archived capability's
+wording quoted in impact records), finds it once: A-461's own reason column, which quotes it as the predecessor's
+wording. The spec's remaining "relationship is missing" (PEX-REQ-051's scenario) is a relationship the kept candidate's valid
+assessment judged missing, which is unchanged.
 
 | Dependent | Disposition |
 |---|---|
