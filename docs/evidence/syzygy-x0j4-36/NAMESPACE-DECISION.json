@@ -219,7 +219,7 @@
    "decided": "not here: whether this residual is acceptable is the owner's"
   }
  ],
- "ci": "node-ci.yml's integration job fails, named, on a runner kernel without Landlock ABI 6, since every session start would refuse there; whether GitHub's ubuntu-latest kernel has it is [Unknown] until the job runs",
+ "ci": "node-ci.yml's integration job fails, named, on a runner kernel without Landlock ABI 6, since every session start would refuse there. [Observed] On #1232's first run (job 148109678132, 2026-12-09) the runner printed `kernel 7.0.0-1020-azure, Landlock ABI 8`, and session-runner.test.ts passed 50 of 50 there",
  "notCovered": [
   {
    "label": "Unknown",
