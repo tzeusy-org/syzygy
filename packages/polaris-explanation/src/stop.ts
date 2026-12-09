@@ -1,11 +1,24 @@
-// The stop of a run with no loop. Of the five stop reasons (`vocabulary.ts`), the first that applies is recorded: a run blocked
-// at preparation (a declaration, policy, subject or commit it could not read) stops *evidence or access blocked*, and so does a
-// run that published a candidate and had no coach to assess it (no session launcher, or a stand-in with no coach result): it
-// could not go on for want of that input, which is not a defect of its recipe (syzygy-x0j4.11; PEX-REQ-051's table). A run
-// that published nothing, or whose coach step could start no attempt because the recipe or its settings could not be read,
-// stops *recipe defect* (`design.md`, "A run's states", row 3).
+// The stop of a run (PEX-REQ-051's table; `design.md`, "A run's states"). `decideStop` is the one place a stop reason is decided:
+// it reads the five rows in the table's order and records the first that applies, so a run stops with exactly one reason.
+//
+//   1. *evidence or access blocked*: the run could not go on for want of an input. A run blocked at preparation (a declaration,
+//      policy, subject or commit it could not read) or at a send, and a run that published a candidate and had no coach to
+//      assess it (no session launcher, or a stand-in with no coach result): that is not a defect of its recipe
+//      (syzygy-x0j4.11).
+//   2. *budget exhausted*: a step did not start because its ceiling did not fit in what remained, or the attempts charged so far
+//      passed the budget (PEX-REQ-050; `loop.ts`). The second is read from the record itself, so an overrun the caller did not
+//      report still stops the run here.
+//   3. *recipe defect*: the site holds a file neither publication nor the command wrote there, or not as written; no candidate
+//      was published; the kept candidate has no valid assessment (its coach step started no attempt because the recipe or its
+//      settings could not be read, or its assessment is invalid); a check on it is recorded as not run; or the shell's own
+//      check failed.
+//   4. and 5. *ready within inspected scope* or *plateau*, by the conditions `stopAfterAssessment` names.
+//
+// A site file nobody wrote never hides a reason that ranks above *recipe defect*: rows 1 and 2 keep their reason, and their
+// detail names the paths too.
 import type { RunRecord } from './run-record.js';
 import { RELATIONSHIP_NOT_ASSESSED, candidateRelationships } from './relationships.js';
+import { overrun } from './loop.js';
 import { isUnknown, type StopReason } from './vocabulary.js';
 
 export interface StopDecision {
@@ -84,4 +97,42 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
     return { reason: 'ready within inspected scope', detail: `${ended}; candidate ${candidate} meets each condition within the inspected scope (${assessment.scope.pages.join(', ')}), which is not a statement that the explanation is complete, correct or verified` };
   }
   return { reason: 'plateau', detail: `${ended}; candidate ${candidate} is not ready: ${unmet.join('; ')}` };
+}
+
+/** What the command knows of a run at its stop that the record does not say: why it was blocked; why a step did not start for
+ * want of budget; why the published candidate had no coach, or no coach attempt; why nothing was published; and what the site
+ * audit found that neither publication nor the command wrote there. */
+export interface StopInputs {
+  readonly blocked?: string;
+  readonly exhausted?: string;
+  readonly noCoach?: string;
+  readonly unassessed?: string;
+  readonly unpublished?: string;
+  readonly foreign?: readonly string[];
+}
+
+/** The detail that names what the site audit found. */
+const foreignFound = (foreign: readonly string[]): string =>
+  `the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: ${foreign.join(', ')}`;
+
+/** The one stop reason of a run: the first row of PEX-REQ-051's table that applies, over the record as it stands at the stop
+ * and what the command knows beside it. The kept candidate is the record's (`keptCandidate`). */
+export function decideStop(record: RunRecord, inputs: StopInputs): StopDecision {
+  const foreign = inputs.foreign ?? [];
+  const naming = (stop: StopDecision): StopDecision => (foreign.length === 0 ? stop : { reason: stop.reason, detail: `${stop.detail}; ${foreignFound(foreign)}` });
+  const kept = record.keptCandidate ?? undefined;
+  // Row 1.
+  if (inputs.blocked !== undefined) return naming(stopWithoutLoop(inputs.blocked));
+  if (kept !== undefined && inputs.noCoach !== undefined) return naming(stopWithoutLoop(undefined, { candidate: kept, noCoach: inputs.noCoach }));
+  // Row 2.
+  const passed = overrun(record.configuration.budget, record.attempts);
+  const exhausted = inputs.exhausted ?? (passed !== undefined && 'exhausted' in passed ? passed.exhausted : undefined);
+  if (exhausted !== undefined) return naming({ reason: 'budget exhausted', detail: exhausted });
+  // Row 3, and then rows 4 and 5.
+  if (foreign.length > 0) return { reason: 'recipe defect', detail: foreignFound(foreign) };
+  if (kept === undefined) return stopWithoutLoop(undefined, inputs.unpublished === undefined ? undefined : { unpublished: inputs.unpublished });
+  if (!record.assessments.some((entry) => entry.candidate === kept)) {
+    return stopWithoutLoop(undefined, { candidate: kept, ...(inputs.unassessed === undefined ? {} : { unassessed: inputs.unassessed }) });
+  }
+  return stopAfterAssessment(record, kept);
 }

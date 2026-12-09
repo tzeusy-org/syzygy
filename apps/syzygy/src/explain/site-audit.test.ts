@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, wri
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
-import { auditSite, auditedStop, realDirectoryUnder, siteRegularFiles } from './site-audit.js';
+import { auditSite, realDirectoryUnder, siteRegularFiles } from './site-audit.js';
 
 const sha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 const SHELL = ['source.html', 'disclosure.html'];
@@ -157,22 +157,5 @@ describe('a real directory under the output directory', () => {
     expect(await realDirectoryUnder(root, join(root, 'absent'))).toBe(false);
     expect(await realDirectoryUnder(root, join(root, '..'), true)).toBe(false);
     expect(await realDirectoryUnder(root, root)).toBe(true);
-  });
-});
-
-describe('the stop once the audit is in', () => {
-  const FOUND = 'the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: a.html, b.html';
-
-  it('leaves the stop as it is when nothing is foreign', () => {
-    const stop = { reason: 'ready within inspected scope' as const, detail: 'ready' };
-    expect(auditedStop(stop, [])).toBe(stop);
-  });
-
-  it.each(['ready within inspected scope', 'plateau', 'recipe defect'] as const)('turns %s into recipe defect naming the paths', (reason) => {
-    expect(auditedStop({ reason, detail: 'before' }, ['a.html', 'b.html'])).toEqual({ reason: 'recipe defect', detail: FOUND });
-  });
-
-  it.each(['evidence or access blocked', 'budget exhausted'] as const)('keeps %s, which ranks above, and names the paths in its detail', (reason) => {
-    expect(auditedStop({ reason, detail: 'before' }, ['a.html', 'b.html'])).toEqual({ reason, detail: `before; ${FOUND}` });
   });
 });

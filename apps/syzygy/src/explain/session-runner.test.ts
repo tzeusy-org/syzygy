@@ -1012,8 +1012,8 @@ function writingAfter(write: (out: string, scratch: string) => void, scratch: st
 
 describe('the stop\'s audit of the site: a write that reached it from outside publication (syzygy-x0j4.19)', () => {
   // These runs have an author and no coach, so their stop is *evidence or access blocked* (syzygy-x0j4.11), which ranks above
-  // *recipe defect* in PEX-REQ-051's table: the audit keeps it and names the paths in its detail (`auditedStop`; the turn to
-  // *recipe defect* below it is pinned in site-audit.test.ts).
+  // *recipe defect* in PEX-REQ-051's table: the audit keeps it and names the paths in its detail (`decideStop`; the turn to
+  // *recipe defect* below it is pinned in packages/polaris-explanation/src/stop.test.ts).
   const COACHLESS = 'evidence or access blocked';
   const coachless = (record: Record<string, unknown>): string => {
     const candidate = (record['candidates'] as { identity: string }[])[0]?.identity ?? '';
