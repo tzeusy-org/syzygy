@@ -1,7 +1,7 @@
 {
   "title": "syzygy-x0j4.20 and syzygy-x0j4.11 rule-6 mutants: the code changes of polaris-explanation 0.2.7",
   "bead": "syzygy-x0j4.20, syzygy-x0j4.11",
-  "commit": "b42e5ac0b9530976d8f1dd7ab0923ef0a7a0610e",
+  "commit": "8914db1eae9e587d87731e80218f3d21724e9c4d",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/session-runner.ts",
@@ -15,12 +15,12 @@
   ],
   "subjectSha256": {
     "apps/syzygy/src/explain/command.ts": "3a6542420a6f616328259d62fca3dc601e1766009d9ef55c2a071a534d63dc9e",
-    "apps/syzygy/src/explain/session-runner.ts": "c058703fbfe481a00b244731a6295d662e8b5df07178f52264e650e0cf76729c",
+    "apps/syzygy/src/explain/session-runner.ts": "49c2930c56cf7f4f48786c6a50ba50e3a556a6a8389ca51a5651ea76a0dd767d",
     "packages/polaris-explanation/recipe/coach.md": "e7feb8ae4c0da9681c5356a04c28cafc6bdf11671c67c6e8fbe3f3a80edad8a5",
     "packages/polaris-explanation/src/assessment.ts": "c54992378df676f9267a249001dc7f317dfc20d9ba6566d4e26e81d409167aba",
     "packages/polaris-explanation/src/coach.ts": "1978018f3f7216fd79134f474412cb959b859d3b1ab0a6233df91f0ef165ab9d",
     "packages/polaris-explanation/src/publication.ts": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
-    "packages/polaris-explanation/src/session.ts": "a64b8dd0dd689a98e2fe0f55fdf69c62873b8dbb9ba33e220fc377c6c646117a",
+    "packages/polaris-explanation/src/session.ts": "d046f95d59d6320698c997eb43095b3a48237a9c6edfd2f4c0d59ae4f582e865",
     "packages/polaris-explanation/src/statements.ts": "3924b774aab9f6ca0892bed9d73b8494d05c8e47c748db78732a77fa355a2acc",
     "packages/polaris-explanation/src/stop.ts": "4208458d108a3e625943d7a0d3a3c4c15291ae28e907de3eea0fd2d67cadff61"
   },
@@ -251,7 +251,7 @@
       "requirement": "PEX-REQ-050",
       "falsifier": "a step starts with ceilings in another measure than the budget's",
       "file": "packages/polaris-explanation/src/session.ts",
-      "subjectSha256": "a64b8dd0dd689a98e2fe0f55fdf69c62873b8dbb9ba33e220fc377c6c646117a",
+      "subjectSha256": "d046f95d59d6320698c997eb43095b3a48237a9c6edfd2f4c0d59ae4f582e865",
       "old": "  if (settings.ceilings.measure !== budgetMeasure) {",
       "new": "  if (false) {",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/session.test.ts",
@@ -268,7 +268,7 @@
       "requirement": "PEX-REQ-050",
       "falsifier": "the author step starts under a budget in another measure than its ceiling",
       "file": "apps/syzygy/src/explain/session-runner.ts",
-      "subjectSha256": "c058703fbfe481a00b244731a6295d662e8b5df07178f52264e650e0cf76729c",
+      "subjectSha256": "49c2930c56cf7f4f48786c6a50ba50e3a556a6a8389ca51a5651ea76a0dd767d",
       "old": "run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);",
       "new": "run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');",
       "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
