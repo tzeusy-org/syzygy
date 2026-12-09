@@ -884,7 +884,9 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     ['another directory', '/nonexistent/syzygy-x0j4-36-home', `HOME is "/nonexistent/syzygy-x0j4-36-home", not the user's own home directory (${JSON.stringify(userInfo().homedir)})`],
   ])('starts nothing when HOME changes to %s between a passed preflight and the start (syzygy-x0j4.36)', async (_name, home, why) => {
     const { scratch } = scratchWithSubject();
-    const launcher = realLauncher(stubTool(scratch, 'success'));
+    // Proven as built, so the preflight passes on what the namespace does, and a mutant of the namespace fails this test only for
+    // what the start does with HOME, never for a changed digest.
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
     expect(await launcher.preflight!(scratch)).toBeUndefined();
     const asked = request(scratch);
     const launched = await withHome(home, () => launcher.launch(asked));
