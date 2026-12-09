@@ -146,6 +146,8 @@ const isNullReason = (value: unknown): value is NullReason => NULL_REASONS.some(
 interface Judged {
   readonly reasons: string[];
   scope?: InspectedScope;
+  /** How many of the captures the scope names were handed to the coach, when its captures are a list of text; else unset. */
+  handedCaptures?: number;
   dimensions?: DimensionValue[];
   relationships?: RelationshipDisposition[];
   trustFailures?: ReportedTrustFailure[];
@@ -176,6 +178,7 @@ function judgeScope(value: unknown, pages: ReadonlySet<string>, captures: number
     if (!pages.has(page)) judged.reasons.push(`its scope's page ${at + 1} is not a page of the candidate`);
   });
   if (shots.length > captures) judged.reasons.push(`its scope names ${shots.length} captures, more than the ${captures} the recipe allows`);
+  judged.handedCaptures = (shots as string[]).filter((shot) => handed.has(shot)).length;
   (shots as string[]).forEach((shot, at) => {
     if (!handed.has(shot)) judged.reasons.push(`its scope's capture ${at + 1} is not a capture handed to the coach`);
     if (!scopePages.includes(pageOf(shot))) judged.reasons.push(`its scope's capture ${at + 1} is not on a page in its scope`);
@@ -307,6 +310,19 @@ function judgeRepairs(value: unknown, most: number, scope: InspectedScope | unde
   if (judged.reasons.length === before) judged.repairs = listed;
 }
 
+/** A visual explanation score above 0 rests on a layout capture handed to the coach and named in the scope (PEX-REQ-041: a
+ * dimension the assessment did not look at is unobserved, never scored; `design.md`, "Captures and the inspected scope"). With
+ * none, the drawing was never seen, so the score has no evidence under it (VIS-2): the assessment is invalid. A 0 needs no
+ * capture, since the design profile lets the markup alone show that no required relationship is drawn or that a figure
+ * contradicts its page. The score itself is the coach's figure and is not quoted. */
+function judgeVisualCapture(judged: Judged): void {
+  if (judged.dimensions === undefined || judged.handedCaptures === undefined || judged.handedCaptures > 0) return;
+  const visual = judged.dimensions.find((value) => value.dimension === VISUAL_DIMENSION);
+  if (visual !== undefined && visual.score !== null && visual.score > 0) {
+    judged.reasons.push(`${quoted(VISUAL_DIMENSION)} is scored above 0, but its scope names no capture handed to the coach: a score above 0 rests on a layout capture, and without one the dimension is unobserved`);
+  }
+}
+
 /** The rules across assessments of one run (PEX-REQ-040): a dimension an earlier valid assessment scored is not then
  * not-applicable, and visual explanation is not not-applicable while the run lists a required relationship. */
 function judgeNotApplicable(record: RunRecord, judged: Judged): void {
@@ -417,6 +433,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
     if (question === null || isText(question)) judged.question = question;
     else judged.reasons.push('its question is neither null nor text');
   }
+  judgeVisualCapture(judged);
   judgeNotApplicable(record, judged);
   return judged;
 }

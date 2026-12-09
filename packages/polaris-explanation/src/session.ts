@@ -4,7 +4,7 @@
 // attempt's entry in the run record. It starts nothing and reads no clock.
 //
 // An attempt ends one of six ways. `completed`: the tool reported a result that is not an error. `turn-limit`: the tool stopped
-// itself at the recipe's turn limit. `wall-clock-limit`: the command ended the process at the recipe's wall-clock limit (a
+// itself at the recipe's turn limit, or the command ended the process when a model turn past it began. `wall-clock-limit`: the command ended the process at the recipe's wall-clock limit (a
 // stalled session, or one waiting on an expired login). `provider-refused`: the tool reported that its provider refused the
 // request (an HTTP 401 or 403 from the provider). `tool-error`: the tool reported an error, or exited with no result.
 // `unreadable-result`: the process exited and what it printed is not the tool's result. Only `completed` hands its `out/` to
@@ -35,7 +35,8 @@ export type AttemptEnd = (typeof ATTEMPT_ENDS)[number];
 export interface SessionLimits {
   /** The command ends the process this many seconds after it started. */
   readonly wallClockSeconds: number;
-  /** The tool is told to stop after this many turns. */
+  /** The most model turns the session may take, a turn being one response of the tool's model. The tool is told to stop there
+   * (it makes no model request past it), and the command ends the process if a turn past it begins. */
   readonly maxTurns: number;
   /** The model the session tool is asked to use, when the settings name one; the tool's own default otherwise. What the tool
    * reports it used is recorded beside it (`models`), never replaced by it. */
@@ -153,12 +154,19 @@ export interface ToolReport {
   readonly models: readonly string[] | Unknown;
   /** Each measure as reported, or Unknown with the reason. */
   readonly usage: Readonly<Record<UsageMeasure, number | Unknown>>;
+  /** The model turns the session took, as the command counted them from the tool's stream; Unknown when there was no stream to
+   * count from. Never the tool's own `num_turns`, which counts something other than the turns the turn limit bounds. */
   readonly turns: number | Unknown;
   /** The tool's own figure in US dollars, which the tool works out from counts: Inferred, never a reported count. */
   readonly costUsd: { readonly value: number; readonly label: 'Inferred'; readonly how: string } | Unknown;
 }
 
 const unreported = (field: string): Unknown => unknownBecause(`the session tool's result reported no ${field}`);
+
+/** Why a result read alone gives no turn count. Observed on the tool's version 2.1.339 (`docs/evidence/syzygy-x0j4-25/`): a
+ * completed session's `num_turns` was its tool results plus one, and a session stopped at `--max-turns <n>` reported n + 1. */
+const RESULT_TURNS_UNKNOWN = "the session tool's result does not count model turns: its num_turns counts something else, and"
+  + ' only the stream the command reads shows each turn';
 
 /** No report at all: every figure Unknown with the reason, and the attempt ended as given. */
 export function unreportedAttempt(end: AttemptEnd, why: string): ToolReport {
@@ -210,13 +218,12 @@ export function readToolResult(text: string | undefined): ToolReport {
     put(usage, measure, isCount(figure, 0) ? figure : unreported(`usage.${entry(USAGE_FIELDS, measure)}`));
   }
   const modelUsage = isPlainObject(value['modelUsage']) ? Object.keys(value['modelUsage']).sort() : [];
-  const turns = value['num_turns'];
   const cost = value['total_cost_usd'];
   return {
     end,
     models: modelUsage.length > 0 ? modelUsage : unreported('model (modelUsage)'),
     usage,
-    turns: isCount(turns, 0) ? turns : unreported('num_turns'),
+    turns: unknownBecause(RESULT_TURNS_UNKNOWN),
     costUsd: typeof cost === 'number' && cost >= 0
       ? { value: cost, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" }
       : unreported('total_cost_usd'),
@@ -268,21 +275,91 @@ export interface AttemptRecord {
   readonly models: readonly string[] | Unknown;
   readonly usage: Readonly<Record<UsageMeasure, number | Unknown>>;
   readonly turns: number | Unknown;
+  /** The bytes the process printed on standard output, as the command read them; Unknown for an attempt with no process. */
+  readonly outputBytes: number | Unknown;
   readonly costUsd: ToolReport['costUsd'];
   readonly charged: Charge;
   /** Whether the attempt's `out/` was taken into the run: only a completed attempt's is. */
   readonly resultTaken: boolean;
 }
 
-/** What a real process reported: when the command ended it at the wall clock, that end and nothing read; otherwise its printed
- * result as read. */
-export function processReport(input: { readonly stoppedByWallClock: boolean; readonly wallClockSeconds: number; readonly result: string | undefined }): ToolReport {
-  return input.stoppedByWallClock
-    ? unreportedAttempt('wall-clock-limit', `the command ended the process at the wall-clock limit of ${input.wallClockSeconds} seconds, before it reported a result`)
-    : readToolResult(input.result);
+/** How the command ended a real process before it reported a result, if it did: at the wall clock, or when a model turn past
+ * the turn limit began. */
+export type CommandStop = 'wall-clock-limit' | 'turn-limit' | undefined;
+
+/** What a real process reported: when the command ended it, that end and nothing read; otherwise its printed result as read.
+ * Either way the turns are the ones the command counted from the stream, when it read one. */
+export function processReport(input: {
+  readonly stopped: CommandStop;
+  readonly limits: SessionLimits;
+  readonly stream: ToolStream;
+  /** Why the output could not be read, when it ran past a bound: the result is not read, the turns counted before it are kept. */
+  readonly overflow?: string;
+}): ToolReport {
+  const { stopped, limits, stream, overflow } = input;
+  const report = overflow !== undefined
+    ? unreportedAttempt('unreadable-result', overflow)
+    : stopped === 'wall-clock-limit'
+    ? unreportedAttempt('wall-clock-limit', `the command ended the process at the wall-clock limit of ${limits.wallClockSeconds} seconds, before it reported a result`)
+    : stopped === 'turn-limit'
+      ? unreportedAttempt('turn-limit', `the command ended the process when model turn ${limits.maxTurns + 1} began, past the turn limit of ${limits.maxTurns}, before it reported a result`)
+      : readToolResult(stream.result);
+  return stream.events > 0 ? { ...report, turns: stream.turns } : report;
+}
+
+/** The session tool's stream (`--output-format stream-json`), read one line at a time as the process prints it: one JSON event
+ * per line, the model's messages among them and the tool's result last. */
+export interface ToolStream {
+  /** Reads one line, without its line feed, and answers the model turns counted so far. */
+  line(text: string): number;
+  /** The model turns begun so far: one per distinct message of the tool's model, a message that names no id counted alone. */
+  readonly turns: number;
+  /** How many lines were events of the tool's stream. */
+  readonly events: number;
+  /** What to read as the tool's result: its last result event; else the last line it printed, so the reading says why that is
+   * no result; else nothing. */
+  readonly result: string | undefined;
+}
+
+export function readToolStream(): ToolStream {
+  const messages = new Set<string>();
+  let unnamed = 0;
+  let events = 0;
+  let result: string | undefined;
+  let last: string | undefined;
+  return {
+    line(text) {
+      if (text.trim() !== '') {
+        last = text;
+        let value: unknown;
+        try {
+          value = JSON.parse(text);
+        } catch {
+          value = undefined;
+        }
+        if (isPlainObject(value) && typeof value['type'] === 'string') {
+          events += 1;
+          if (value['type'] === 'result') result = text;
+          if (value['type'] === 'assistant') {
+            const message = value['message'];
+            const id = isPlainObject(message) ? message['id'] : undefined;
+            if (typeof id === 'string') messages.add(id);
+            else unnamed += 1;
+          }
+        }
+      }
+      return messages.size + unnamed;
+    },
+    get turns() { return messages.size + unnamed; },
+    get events() { return events; },
+    get result() { return result ?? last; },
+  };
 }
 
 /** The attempt's entry: how it was launched and ended, the report as read, and the charge. */
+/** Why an attempt's output byte count is Unknown: no process of the attempt printed any (a stand-in's result is handed in). */
+export const NO_PROCESS_OUTPUT = 'the attempt ran no process whose output the command read';
+
 export function recordAttempt(input: {
   readonly attempt: string;
   readonly role: StepRole;
@@ -295,6 +372,8 @@ export function recordAttempt(input: {
   readonly ended: string;
   readonly exit: ProcessExit;
   readonly report: ToolReport;
+  /** The bytes a process printed on standard output; absent for an attempt with no process. */
+  readonly outputBytes?: number;
 }): AttemptRecord {
   const report = input.report;
   return {
@@ -311,6 +390,7 @@ export function recordAttempt(input: {
     models: report.models,
     usage: report.usage,
     turns: report.turns,
+    outputBytes: input.outputBytes ?? unknownBecause(NO_PROCESS_OUTPUT),
     costUsd: report.costUsd,
     charged: chargeAttempt(report, input.measure, input.ceiling),
     resultTaken: report.end === 'completed',
