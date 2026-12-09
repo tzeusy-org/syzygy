@@ -164,16 +164,21 @@ def run_tests(project: str, files: list[str]) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
+    parser.add_argument("--only", help="comma-separated mutant ids: run only these (for a subject that moved)")
     args = parser.parse_args()
+    chosen = MUTANTS if args.only is None else [mutant for mutant in MUTANTS if mutant[0] in args.only.split(",")]
+    if args.only is not None and len(chosen) != len(args.only.split(",")):
+        print("--only names a mutant this runner does not have", file=sys.stderr)
+        return 2
     if git("status", "--porcelain", "--untracked-files=no") != "":
         print("the tracked tree is not clean; commit first", file=sys.stderr)
         return 2
     commit = git("rev-parse", "HEAD")
-    subjects = sorted({mutant[3] for mutant in MUTANTS})
+    subjects = sorted({mutant[3] for mutant in chosen})
     subject_digests = {path: sha256((ROOT / path).read_bytes()) for path in subjects}
 
     selections: dict[str, list[str]] = {}
-    for _id, _req, _fal, _file, _fragments, (project, test) in MUTANTS:
+    for _id, _req, _fal, _file, _fragments, (project, test) in chosen:
         selections.setdefault(project, [])
         if test not in selections[project]:
             selections[project].append(test)
@@ -190,7 +195,7 @@ def main() -> int:
     green = all(entry["exitCode"] == 0 and entry["failed"] == [] and entry["total"] > 0 for entry in unmutated)
 
     records = []
-    for mutant_id, requirement, falsifier, file, fragments, (project, test) in MUTANTS:
+    for mutant_id, requirement, falsifier, file, fragments, (project, test) in chosen:
         target = ROOT / file
         original = target.read_bytes()
         mutated = original.decode("utf-8")
@@ -230,6 +235,7 @@ def main() -> int:
         "killed": sum(1 for entry in records if entry["outcome"] == "killed"),
         "survived": sum(1 for entry in records if entry["outcome"] == "survived"),
         "of": len(records),
+        "only": None if args.only is None else args.only.split(","),
     }
     Path(args.out).write_text(json.dumps(record, indent=2) + "\n")
     print(f"{record['killed']} killed, {record['survived']} survived, of {record['of']}; unmutated green {green}, identical {identical}")
