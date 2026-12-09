@@ -1,12 +1,16 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.3, adopted by agent adoption A-459**
+> **Version 0.2.4, adopted by agent adoption A-463**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.3`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.3 changes PEX-REQ-005, two rows of
-> PEX-REQ-051's stop table and the "Output directory" note, and adds no
-> requirement or scenario: a session tool's own bookkeeping under the
-> operator's home directory is the one place a file may be created
+> with the tag `polaris-explanation-v0.2.4`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.4 changes one reader note and one
+> open question, and no requirement or scenario: the design profile is
+> version 3, after version 2's trial (syzygy-x0j4.26; the "Design
+> profile" note and U-4; `SEMANTIC-DELTA-0.2.4.md`). 0.2.3, adopted by
+> A-459 with the tag `polaris-explanation-v0.2.3`, changed PEX-REQ-005,
+> two rows of PEX-REQ-051's stop table and the "Output directory" note,
+> and added no requirement or scenario: a session tool's own bookkeeping
+> under the operator's home directory is the one place a file may be created
 > outside the output directory, a session starts only on a tool version
 > whose confinement was proven with the options it is started with, and a
 > site file nobody published stops the run *recipe defect*
@@ -134,7 +138,7 @@ Reader notes, binding on how this file is read:
   markup conventions an authored page uses to say what a block is. Those
   conventions are kept in one named place in the recipe and are counted
   there.
-- **Design profile.** The recipe's design profile is version 2,
+- **Design profile.** The recipe's design profile is version 3,
   `docs/polaris-explanation/DESIGN-PROFILE.md`: for each of the six
   dimensions of PEX-REQ-040, what a score of 0, 2 and 4 looks like and
   what a coach has to have inspected to give one. It is working guidance
@@ -1739,7 +1743,7 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | U-1 | Whether a later version should read a governed subject's declared intent from its governed plane, with adoption status (NG-12) | A later adoption that amends PEX-REQ-033 in place |
 | U-2 | Whether an authored statement is *right*, including whether a cited line is in truth a statement of purpose. No oracle here decides it: a resolving reference shows the cited text exists (PEX-REQ-022) | The evaluation protocol's reader tasks (NG-1) |
 | U-3 | Whether the author left out a qualification, a journey step, a branch or a required relationship the coach also missed, and whether a block marked framing states a fact. No check compares a block's kind with what its cited source is, so a work record cited under *implementation* is caught only by the coach | The same; the coach's list is a judgment, recorded as one |
-| U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json` and `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`; version 3 (syzygy-x0j4.26) decides both; a changed profile is a new version and a new recipe identity |
+| U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair. Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, one run each, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case: the cases share a journey step whose cited lines state a condition the step leaves out, so the planted lost condition is not separated. Two readings stand, and one trial on these cases cannot tell them apart: the cases share a real defect, or the cap reaches too far (any omitted branch of a cited range caps the page). Five of the six coaches also filed that omission as a qualification trust failure, which by itself keeps a candidate from *ready within inspected scope* (PEX-REQ-051). Every trial so far is calibration on those cases, never confirmation | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`; syzygy-x0j4.34 decides between the two readings of the information-structure cap; a changed profile is a new version and a new recipe identity |
 | U-5 | Which coach is good enough, the real cost ratio, whether the loop improves reader outcomes, whether the recipe transfers, and how accessible a generated site is beyond PEX-REQ-013's route | The calibration set and the milestones in `tasks.md` |
 | U-6 | Whether an operator needs explanations kept under version control. This version keeps them out of every repository (NG-13) | An operator's recorded need, then a specification change |
 | U-7 | Whether a page could paraphrase an excluded file under a configuration this version does not define. As specified, a session reads only its working directory, which holds no excluded content (PEX-REQ-003), so nothing derived from one can reach a page. If a later version configures an unscreened read, no check here would see a paraphrase | The owner's answer to Q-1, then a specification change that adds the check or accepts the residual |

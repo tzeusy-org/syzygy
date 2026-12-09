@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.3, adopted by agent adoption A-459
-> (2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.4, adopted by agent adoption A-463
+> (2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -233,7 +233,14 @@ destination but the declared provider (CC-SEC-2).
   evidence stops, which syzygy-x0j4.24 moved to the end of the route but
   left on it, so a candidate with two or more references has a capped
   stop its author cannot repair. Version 3 (syzygy-x0j4.26) must decide
-  both.
+  both. Version 3 (0.2.4) names the navigation cap's stops, the opening
+  and the journey's steps, and adds an information-structure cap for a
+  lost condition. Tried on six of the same cases, as calibration and
+  never confirmation: V3-D5 holds (D5 capped, A1 not), and D1 and D2
+  still separate. V3-D3 does not: the new cap caps D3 at its planted
+  step 3, but caps every case, A1 and A2 included, at an unplanted lost
+  condition all the cases share in step 1
+  (`docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per

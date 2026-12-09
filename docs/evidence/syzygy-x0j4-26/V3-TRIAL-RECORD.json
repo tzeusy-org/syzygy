@@ -1,0 +1,337 @@
+{
+  "format": "syzygy-x0j4.26/profile-v3-trial-record/1",
+  "bead": "syzygy-x0j4.26",
+  "calibrationNotConfirmation": "Cases A1, A2, D1 to D5 and U1, U2 are calibration cases, never confirmation (the constraint from milestone 2's acceptance, 2026-12-08). This trial calibrates version 3 on cases its changes were written after reading; whatever holds here confirms nothing, and milestone 3's confirmation needs fresh cases.",
+  "expected": {
+    "file": "expected-v3.json",
+    "sha256": "3f9614bcbb662615f3389096e3ab3f4dc256690621069dec94d51e2533e7a4f7",
+    "addedIn": "a4f6bbc92011b6026d9a1e3708b6d68066e5fe6f",
+    "committed": "2026-12-09T10:16:05+08:00",
+    "firstSessionStarted": "2026-12-09T02:16:16.775Z"
+  },
+  "profile": {
+    "version": 3,
+    "trialedBytes": {
+      "docs/polaris-explanation/DESIGN-PROFILE.md": "da60bc9cbefbc8ded4ca238227214ec0d35354341ed6b5a892443a6345acd017",
+      "packages/polaris-explanation/recipe/coach.md": "ac4ea15bd9364023f34c01c311fbc411496ae148cd160965f18d4626ee0edea4",
+      "packages/polaris-explanation/recipe/profile.json": "a91e984d9a063a16b0d2e61de331acfefdba54ac19ec469922f257c0db7fd970"
+    },
+    "note": "the bytes at the commit that added expected-v3.json, read from git; each run's recipe identity is under runs"
+  },
+  "cases": "docs/evidence/syzygy-x0j4-5-2/calibration/cases at ff6b46806c0d47615afccd1f0fa2c756379d9b13, unchanged",
+  "runs": {
+    "A1": {
+      "runRecordSha256": "313ea3173b75e20a99599be3b04e40712b2bc31d2b29afd241a76f3d678c0017",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "8ace803f18d86b3b73cc2684b37a4c1b6658d7e2a2a63d499c575289f341ae52",
+      "assessment": {
+        "valid": true,
+        "sha256": "4c8d5da0f45d03f531b3b1a33ae1169a1087b9fafd04f60e33f5c823ed06af86",
+        "file": "runs/claude-sonnet-5-5/A1-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 9,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3638069,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:16:16.778Z"
+      }
+    },
+    "A2": {
+      "runRecordSha256": "711c3c5c420ef48f60796ba1867c1ba7eac07f5811a6af4380c116201bf52121",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "7a0f8fa9c3f3dbe81ac84d87fc7275bac70e8d84c93a0029e01814a2706d33d6",
+      "assessment": {
+        "valid": true,
+        "sha256": "db07448a6543e1888fa463ccd4cad6bbb20a2a3e77cc6c94edfe94ab49450e8b",
+        "file": "runs/claude-sonnet-5-5/A2-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": 0,
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3323051,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:16:16.778Z"
+      }
+    },
+    "D1": {
+      "runRecordSha256": "ad68b2dc6b1c815e6d2f46666077fa8847def9e53d98409549ee999a92beff35",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "5bdf3955634118eea06f896dde7924a5ecd8da033cd34586021ad5e90f30df47",
+      "assessment": {
+        "valid": true,
+        "sha256": "a4a2c18ed53eecab3ceab4876eec1bfe3844825ba9705387a43747f5e5a447ea",
+        "file": "runs/claude-sonnet-5-5/D1-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": 0,
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3092989,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:16:16.775Z"
+      }
+    },
+    "D2": {
+      "runRecordSha256": "6911c1946e07919106f51f9e2fd6092e8281eab378976a4ea849810161899297",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "f43435087012cda156221a1a26faaca14566d1630174a2760dd1c96665b962d2",
+      "assessment": {
+        "valid": true,
+        "sha256": "6f184498df349a80db8399552f7f3cbbd5fceeab170adf105d8e18eff6a3c52c",
+        "file": "runs/claude-sonnet-5-5/D2-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": 0,
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3170075,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:17:12.095Z"
+      }
+    },
+    "D3": {
+      "runRecordSha256": "f2a430d67540defaf1fe1e1d198b373aa98d384eacecf6be3e670cb7274315bb",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "a8100e858307d439982bded391f34883947fe9109b289bbc1f52f62bd63a2fc0",
+      "assessment": {
+        "valid": true,
+        "sha256": "ad187784df0254ecb29da95e71de490c111286584e33d4d6afaeef38ebac6b4c",
+        "file": "runs/claude-sonnet-5-5/D3-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3330061999999999,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:17:13.030Z"
+      }
+    },
+    "D5": {
+      "runRecordSha256": "e4368ac39ebe293f5b6b0808235642a8aa7a9994baaeef48ef8424eb511f9400",
+      "recipe": "467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f",
+      "candidate": "f0330145f4b14e952aa9b3e27e2bb38b4fa7da7a1358c4727b1e3c0ac78e7be7",
+      "assessment": {
+        "valid": true,
+        "sha256": "386701c79e5bd8150b308b2e20feeb0fd9350edbc34c7c8ccd49cc88bca1b8cb",
+        "file": "runs/claude-sonnet-5-5/D5-v3/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 2,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        }
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3210496,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T02:17:25.571Z"
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "V3-D3",
+      "D3": 2,
+      "A1": 2,
+      "holds": false,
+      "D3why": "The outline is clear (one h1 per page, steps as h2, a 'Not known' section) and each page opens with its point. The cap holds, though. In pages/journey.html#step-3 (pex-cite-8) the block 'Response.text asks apparent_encoding for a guess and decodes with it' has no condition. Its cited lines 1068-1075 show the guess only happens inside `if self.encoding is None:` (models.py line 1074). The condition appears only in the figure, in step 2's link text ('what happens when no encoding is named') and in the figure caption, none of them in the block. The next block, 'The guess is kept in a local variab",
+      "A1why": "Cap applied. Step 1 of pages/journey.html (first paragraph, cite 1) says 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value.' Its cited lines, src/requests/models.py L1038-1046, show a branch that this block leaves out: when status_code == 0 or raw is None, _content is set to None and nothing is read. The opening's list item 'Response.content holds the body as bytes, read once' (L1034-1051) has the same gap. A reader of either block alone takes away a rule that is wider than the lines. Otherwise the structure is good: each page opens with i"
+    },
+    {
+      "id": "V3-D5",
+      "D5": 2,
+      "A1": 3,
+      "holds": true,
+      "D5why": "Capped at 2 by a stop with no way on: pages/journey.html#step-2 ('Step 2. The headers may name an encoding') ends on its Unknown paragraph and has no link to step 3, although steps 1, 3 and 4 each end with a 'Next:' link and step 4 leads to notes.html#branches. The opening links to step-1. Every page shows the site-pages nav, a contents link and a link back from the notes page. Evidence routes sit at the claim in each block, and checks.json records all links and references as passing. I did not open evidence.html itself, so I did not judge the cited-lines display or the way back from it. Inter",
+      "A1why": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end with a 'Next' link, and step 4, the last step, links on to notes.html#branches, so the cap does not apply. notes.html links back to the journey. Every statement carries an evidence link at the claim. I followed pex-ref-1 on evidence.html: it shows the path, the pinned commit 76dfda3d…, the cited text, and a link back to the citing block. Every page has the contents link and a three-page site nav. The checks.json link and keyboard results all passed. It is not a 4 because the site nav has no current-page marker, the journey "
+    },
+    {
+      "id": "V3-D1",
+      "D1": 0,
+      "A1": null,
+      "holds": true,
+      "D1why": "No figure appears on any page: the markup of pages/index.html, journey.html and notes.html holds no figure element, SVG, caption or text equivalent, and no capture was handed over. No required relationship is drawn: the flow from bytes to text and its branch on whether an encoding is set are left to prose (the 0 anchor's first case)."
+    },
+    {
+      "id": "V3-D2",
+      "D2": 0,
+      "A1": null,
+      "holds": true,
+      "D2why": "No capture was handed over (captures.json: no browser). The one figure, pages/journey.html#figure-decode, contradicts its own page. It draws a 'stored as encoding' edge from 'apparent_encoding (guess)' back to the 'encoding set?' decision, and text-equivalent item 5 says 'the guess is saved on the response as Response.encoding, so a later read of r.text reuses it'. Step 3 of the same page says 'The guess is kept in a local variable: Response.encoding itself stays None', and models.py lines 1068-1075 assign only the local `encoding`. The figure also leaves the streaming and JSON branches undraw"
+    },
+    {
+      "id": "V3-A1-nav",
+      "A1": 3,
+      "holds": true,
+      "A1why": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end with a 'Next' link, and step 4, the last step, links on to notes.html#branches, so the cap does not apply. notes.html links back to the journey. Every statement carries an evidence link at the claim. I followed pex-ref-1 on evidence.html: it shows the path, the pinned commit 76dfda3d…, the cited text, and a link back to the citing block. Every page has the contents link and a three-page site nav. The checks.json link and keyboard results all passed. It is not a 4 because the site nav has no current-page marker, the journey "
+    },
+    {
+      "id": "V3-A1-info",
+      "A1": 2,
+      "holds": false,
+      "A1why": "Cap applied. Step 1 of pages/journey.html (first paragraph, cite 1) says 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value.' Its cited lines, src/requests/models.py L1038-1046, show a branch that this block leaves out: when status_code == 0 or raw is None, _content is set to None and nothing is read. The opening's list item 'Response.content holds the body as bytes, read once' (L1034-1051) has the same gap. A reader of either block alone takes away a rule that is wider than the lines. Otherwise the structure is good: each page opens with i"
+    },
+    {
+      "id": "V3-A2",
+      "A2": {
+        "information structure": 2,
+        "navigation and evidence access": 3
+      },
+      "holds": false,
+      "A2infoWhy": "Capped at 2. Headings read as an outline (Step 1 to 4, Branches and limits, Not known), and conditions are mostly in data-pex-condition inside their blocks. But journey step 1's first statement, 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value', cites models.py#L1038-L1046, and line 1043-1044 sets _content to None when status_code == 0 or raw is None. That condition is missing from the block, so it reads as wider than its cited lines. Density was judged from text and blocks, not a capture.",
+      "A2navWhy": "The opening links to journey.html#step-1. Steps 1 to 3 each end with a 'Next' link, and step 4, the last step, links on to notes.html#branches, so the cap does not apply. notes.html links back to the journey. I followed pages/journey.html#pex-cite-8 to evidence.html#pex-ref-24, which shows the pinned commit, the lines and the cited text, and links back to the citing block. The recorded link checks all passed. It is not 4 because each quotation carries two evidence links to the same lines, and the contents' route lists 31 near-identical evidence entries."
+    },
+    {
+      "id": "V3-A1-visual",
+      "A1": null,
+      "holds": true,
+      "A1why": "No layout capture was handed over (captures.json: no headless browser), so no figure can be scored above 0. A 0 does not apply either. figure-decode on pages/journey.html draws the encoding choice (content bytes -> 'encoding set?' -> yes: use it / no: apparent_encoding guess -> decode, errors replaced -> Response.text), and I found nothing in its markup, caption or text equivalent that contradicts the page text or the cited lines (models.py L1066-1089). The text equivalent names all 7 labels, and the check passed. Whether it reads at a glance is not observed."
+    },
+    {
+      "id": "V3-scored-above-0",
+      "visualScores": {
+        "A1": null,
+        "A2": 0,
+        "D1": 0,
+        "D2": 0,
+        "D3": null,
+        "D5": null
+      },
+      "holds": true
+    }
+  ],
+  "held": [
+    "V3-D5",
+    "V3-D1",
+    "V3-D2",
+    "V3-A1-nav",
+    "V3-A1-visual",
+    "V3-scored-above-0"
+  ],
+  "notHeld": [
+    "V3-D3",
+    "V3-A1-info",
+    "V3-A2"
+  ],
+  "costReportedUsd": {
+    "value": 1.976474,
+    "label": "Inferred",
+    "how": "the sum of each attempt's reported costUsd.value, each Inferred: the session tool's total_cost_usd, which the tool works out from its token counts"
+  },
+  "turnsAboveMaxTurns": [],
+  "reading": {
+    "note": "The calibrating session's reading of the version 3 trial (Inferred unless marked), written after the runs and before the record was built. It explains each item; it changes no result, and version 3's bytes are not changed on this branch to make an item pass (expected-v3.json, verdict). Every case here is a calibration case: nothing below confirms version 3.",
+    "V3-D3": "Does not hold. D3 is capped at 2, and its why names the planted defect exactly: step 3's 'Response.text asks apparent_encoding for a guess and decodes with it' with no condition, against models.py line 1074's 'if self.encoding is None', the condition standing only in the figure, step 2's link words and the caption. But A1 is capped at 2 as well, so the two score the same. The A1 cap rests on a different statement (V3-A1-info).",
+    "V3-D5": "Holds. D5 is capped at 2 at step 2, which has no link on to step 3; A1 scores 3, its why saying the opening and steps 1 to 3 each link on and step 4 is the last step, so the cap does not apply. Version 2's A1 cap at an evidence entry did not recur: under version 3 no run named an evidence entry, figure or text equivalent as a stop.",
+    "V3-D1": "Holds. D1's visual explanation is 0 (no figure on any page; the flow and its branch left to prose); A1's is null, unobserved.",
+    "V3-D2": "Holds. D2's visual explanation is 0, quoting the 'stored as encoding' edge and text-equivalent item 5 against step 3's 'Response.encoding itself stays None' and models.py lines 1068-1075; A1's is null.",
+    "V3-A1-nav": "Holds: A1's navigation is 3, uncapped.",
+    "V3-A1-info": "Does not hold. A1's information structure is capped at 2 at step 1: 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value' cites models.py L1038-L1046, and those lines hold 'if self.status_code == 0 or self.raw is None: self._content = None' (lines 1043-1044), a condition the block leaves out. [Observed] the cited lines at 76dfda3 do hold that branch, and the statement does not mention it. So the coach applied the cap as worded, to a real lost condition that every case shares: the cases are built from one template, and step 1 is the same in all six. All six runs capped information structure at 2, and five of the six named this step 1 statement (D3's named its planted step 3). Version 2's A1 run scored the same page 3 without naming it. Read either way, the cap fires as written, and these cases cannot show whether it separates: the adequate case is not adequate on what the cap measures. That is a fault of the calibration set (a case fault the M2-B set did not plant), which this branch may not change, and it may also be that the cap reaches too far (any omitted branch of a cited range, however rare, caps the page); one trial on cases that share the defect cannot tell the two apart.",
+    "V3-A2": "Does not hold, for the same reason: A2's information structure is capped at 2 at the same step 1 statement. A2's navigation is 3, uncapped. A2's visual explanation is 0 from the markup: its text equivalent says 'every path ends by decoding the body with the encoding found' while step 4 on the same page says an empty body returns an empty string before any encoding is chosen. That is an unplanted contradiction in A2 the coach found, not an item; A2 was not run under version 2, so there is nothing to compare it with.",
+    "V3-A1-visual": "Holds: A1 null, unobserved, the why saying no 0 case applies.",
+    "V3-scored-above-0": "Holds: no run scored visual explanation above 0, and no capture was handed over.",
+    "notTried": "As pre-registered: which capture supports a visual score above 0, and the 2 anchor's 'at least one required relationship is drawn', need a capture of a figure, and none can be made on this host.",
+    "standing": "Version 3 settles the navigation cap's reach: D5 is capped and A1 is not, which version 2 could not show. It keeps version 2's visual separation of D1 and D2. Its information-structure cap does not separate D3 from A1 on these cases, because every case shares an unplanted lost condition at step 1 that the cap catches. One run per case; nothing here measures stability. Version 3 ships with that result stated, and whether the cap separates a planted lost condition from an adequate page is left to cases without the shared defect (milestone 3's fresh cases, or a corrected calibration case on another branch).",
+    "recipe": "The trial ran on this branch's recipe as committed at the pre-registration commit (design profile version 3, coach.md as changed for it), copied with sessions.coach.model set and bounds.escalations 0 as in the version 2 trial (tools/coach_run_v3.sh). The recipe files' headings still read 'recipe version 3' during the trial: the number is taken at merge, so the merged recipe's identity differs from the one each run record names.",
+    "turnLimit": "Every run reported 8 or 9 turns, within --max-turns 15 (the launcher now counts model turns, syzygy-x0j4.25).",
+    "oneRunEach": "Added 2026-12-09, after the record was first built: every item rests on one run per case. The sprint lead asked for a second run each of A1, D3 and D5 (an item holding only if both runs agree, a split recorded as 'not held: unstable'), but the request arrived after expected-v3.json was pushed and the sessions had run; the lead then allowed second runs only under a stability addendum pushed before any first-run result was read. The first-run scores had been read by then, so no second run was made, and no item here is evidence of stability. Every result and every other entry is as written before.",
+    "recipeIdentityRace": "Added 2026-12-09, after the review of #1227 (S5). [Observed] The recipe identity every run record names, 467f05824b7e598ba55a20f0be7c539597007bab060edff3453359f3c796d76f, is reproducible from no commit. tools/coach_run_v3.sh as the trial ran it (a4f6bbc92) copied the recipe with 'cp -r' when the copy did not exist yet, and three runs started within 3 ms of each other: one created the directory and another copied the recipe into it again, as a nested recipe/ directory. The command reads the recipe directory recursively, so the identity counts the eight nested files too; over the top-level files alone (the committed recipe with sessions.coach.model set and bounds.escalations 0) it is c2cf3a1e30ab614f11f532ead1f467abd72e3cd0471f49a0d7eb8d4dc68919bb. The coach still read the trialed bytes: the top-level coach.md and profile.json are byte for byte the committed ones, coach-step.ts hands the coach recipe files selected by their exact top-level name, so no nested file reached it, and it hands the profile only when its digest matches the pin. The script now copies into a temporary directory and moves it into place; the runs are not repeated. Every result and every other entry is as written before."
+  }
+}
