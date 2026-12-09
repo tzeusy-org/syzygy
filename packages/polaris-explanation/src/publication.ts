@@ -838,6 +838,9 @@ export function publish(input: PublicationInput): Publication {
       withheldBodies.set(item.file, item);
     } else {
       trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: ${withheldBecause(item)}; ${digestOf(item)}` });
+      // The contents list it by the marker that stands for its name, so the site shows the withholding as well as the record
+      // (PEX-REQ-002 as 0.2.7 settles it; syzygy-x0j4.20 item 1).
+      withheld.push({ path: item.file, notice: null });
     }
   }
   const isMarker = (bytes: Uint8Array): boolean => decodeUtf8(bytes) === WITHHELD_MARKER;
