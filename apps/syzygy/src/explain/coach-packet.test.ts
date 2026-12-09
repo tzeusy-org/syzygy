@@ -155,6 +155,8 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
       instant: '2026-12-08T00:00:04.000Z', outcome: 'not-sent',
       // A stand-in coach transmits nothing, and its send record says so (x0j4.15).
       reason: 'stand-in mode: a recorded result stood in for the session, so nothing was transmitted',
+      // The coach is never given the author's view (PEX-REQ-003).
+      authorView: false,
     }]);
     const attempts = run.record['attempts'] as { attempt: string; role: string; started: string; end: string; charged: unknown; resultTaken: boolean }[];
     expect(attempts.map(({ attempt, role, started, end, charged, resultTaken }) => ({ attempt, role, started, end, charged, resultTaken }))).toEqual([

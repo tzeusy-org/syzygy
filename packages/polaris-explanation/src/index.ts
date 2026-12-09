@@ -63,7 +63,7 @@ export { classifyPath } from './classification.js';
 export type { ClassificationRules } from './classification.js';
 export { WITHHELD_MARKER, screenGenerated, screenGeneratedBytes, sourceScreen } from './screening.js';
 export type { DeclaredPolicy, GeneratedScreening, SecretDetector } from './screening.js';
-export { SOURCE_DIRECTORY, STAND_IN_NOT_SENT, decideSend, providersLeft, withdrawnBetween } from './egress.js';
+export { SOURCE_DIRECTORY, STAND_IN_NOT_SENT, VIEW_DIRECTORY, decideSend, providersLeft, withdrawnBetween } from './egress.js';
 export type { BuiltFile, SendDecision, SendOutcomeKind, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
 export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';

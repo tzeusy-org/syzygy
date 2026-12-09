@@ -16,6 +16,7 @@ import { sha256 } from '@syzygy/support';
 import type { RecipeFile } from './recipe-identity.js';
 import type { AdmittedFile } from './source-preparation.js';
 import { authorHandover, HANDOVER_FILE, type AttemptRecord } from './session.js';
+import type { SendRecord } from './egress.js';
 import { isUnknown, type Unknown } from './vocabulary.js';
 
 /** The directory under a working directory that an attempt writes its result in, the only place its result is read from. */
@@ -65,11 +66,13 @@ function ancestors(paths: Iterable<string>): Set<string> {
   return found;
 }
 
-/** What the run builds for an author attempt besides `source/` and `out/`: each recipe file under `recipe/`, and the hand-over. */
-export function authorExpectation(attempt: string, recipe: readonly RecipeFile[]): readonly BuiltExpectation[] {
+/** What the run builds for an author attempt besides `source/` and `out/`: each recipe file under `recipe/`, and the hand-over,
+ * which says so when the attempt was given the author's view (`view`). The view itself is in no file the run builds: it is bound
+ * in only inside the attempt's namespace, so it is in neither listing. */
+export function authorExpectation(attempt: string, recipe: readonly RecipeFile[], view = false): readonly BuiltExpectation[] {
   return [
     ...recipe.map((file) => ({ path: `recipe/${file.path}`, sha256: sha256(file.bytes) })),
-    { path: HANDOVER_FILE, sha256: sha256(authorHandover(attempt)) },
+    { path: HANDOVER_FILE, sha256: sha256(authorHandover(attempt, view)) },
   ];
 }
 
@@ -159,11 +162,13 @@ export function attemptDirectoryFindings(
 }
 
 /** The findings about every attempt's working directory in a run: every attempt's against what the run recorded it built, and an
- * author attempt's record of that against the recipe as the checker reads it. */
+ * author attempt's record of that against the recipe as the checker reads it, with the hand-over of the author's view when the
+ * attempt's send record says it carried the view. */
 export function workingDirectoryFindings(
-  record: { readonly admitted: readonly AdmittedFile[] | Unknown; readonly attempts: readonly AttemptRecord[] },
+  record: { readonly admitted: readonly AdmittedFile[] | Unknown; readonly attempts: readonly AttemptRecord[]; readonly sends?: readonly SendRecord[] },
   recipe: readonly RecipeFile[],
 ): readonly string[] {
+  const viewed = new Set((record.sends ?? []).filter((send) => send.authorView).map((send) => send.attempt));
   return record.attempts.flatMap((attempt) =>
-    attemptDirectoryFindings(attempt, record.admitted, attempt.role === 'author' ? authorExpectation(attempt.attempt, recipe) : undefined));
+    attemptDirectoryFindings(attempt, record.admitted, attempt.role === 'author' ? authorExpectation(attempt.attempt, recipe, viewed.has(attempt.attempt)) : undefined));
 }

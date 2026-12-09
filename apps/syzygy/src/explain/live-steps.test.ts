@@ -109,3 +109,30 @@ describe('--live author is refused beside a stand-in whose author reads the unsc
   });
 });
 
+
+describe('--admitted-only is refused beside a stand-in author that reads the unscreened clone (polaris-explanation 0.2.10)', () => {
+  const start = async (flag: boolean, extra: readonly string[]) => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn, { recursive: true });
+    writeFileSync(join(standIn, 'configuration.json'), `${JSON.stringify({ authorReadsUnscreenedClone: flag })}\n`);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, '{"providers":[]}\n'), '--budget', '10',
+      '--stand-in', standIn, '--admitted-only', ...extra];
+    return { out, result: await runExplain(args, dependencies(() => loadDeclaredPolicy())) };
+  };
+
+  it('refused when the stand-in author, not live, is configured as reading it: the flag would say otherwise', async () => {
+    const { out, result } = await start(true, []);
+    expect(result.status).toBe(2);
+    expect(result.stderr.split('\n')[0]).toBe('syzygy explain: refused to start: --admitted-only is refused beside a stand-in whose configuration says its author reads the unscreened clone: the stand-in author is not live, and its configuration says otherwise');
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('not refused for that reason beside a stand-in author that reads only the admitted set, or beside a live author', async () => {
+    for (const [flag, extra] of [[false, []], [false, ['--live', 'author']]] as const) {
+      const { result } = await start(flag, extra);
+      expect(result.stderr).not.toContain('--admitted-only is refused');
+    }
+  });
+});

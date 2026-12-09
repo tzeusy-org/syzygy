@@ -228,6 +228,7 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
   const profile = fileURLToPath(new URL('../../../../docs/polaris-explanation/DESIGN-PROFILE.md', import.meta.url));
   const instructions = (): Record<string, string> => ({
     'author hand-over': authorHandover('author-1'),
+    "author hand-over with the author's view": authorHandover('author-1', true),
     'coach hand-over': coachHandover({
       attempt: 'coach-1', pages: ['index.html'], dimensions: ['orientation'], profile: { unknown: 'fixture' }, captures: { unknown: 'fixture' }, captureCount: 0, repairsPerRound: 3,
     }),
@@ -240,9 +241,9 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
 
   it('sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject', () => {
     const swept = instructions();
-    // The denominator: four hand-overs, the shipped recipe's instruction files and the design profile the coach is handed.
+    // The denominator: five hand-overs (the author's with and without the view), the shipped recipe's instruction files and the design profile the coach is handed.
     expect(Object.keys(swept)).toEqual([
-      'author hand-over', 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
+      'author hand-over', "author hand-over with the author's view", 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
       'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md', 'profile.md (DESIGN-PROFILE.md)',
     ]);
     // Every source has sentences to sweep: an empty one would pass by having nothing to say.

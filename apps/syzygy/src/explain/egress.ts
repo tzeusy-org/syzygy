@@ -25,6 +25,7 @@ import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   SOURCE_DIRECTORY,
+  VIEW_DIRECTORY,
   decideSend,
   isUnknown,
   providersLeft,
@@ -87,8 +88,10 @@ export interface PreparedRun {
   workingDirectory(attempt: string, files?: readonly FileToBuild[]): Promise<void>;
   /** The one choke point: checks the attempt's working directory against the declaration, records the send, then starts the
    * attempt. `transmits` is false when a recorded stand-in result takes the session's place: the send is then recorded
-   * `not-sent`, since nothing reaches the provider. */
-  send(attempt: string, provider: string, start: (directory: string) => Promise<void>, transmits?: boolean): Promise<SendOutcome>;
+   * `not-sent`, since nothing reaches the provider. `view` is true when the attempt is also given PEX-REQ-003's author's view: the
+   * record says so, beside the classes of the directory as listed (the view is bound in only inside the attempt's namespace, so the
+   * listing never holds it). */
+  send(attempt: string, provider: string, start: (directory: string) => Promise<void>, transmits?: boolean, view?: boolean): Promise<SendOutcome>;
   /** Takes the attempt's `out/` in, screened; `unreadable`, with why, when its `out/` is not where the run made it (an attempt
    * that replaced its working directory, or `out/`, after the measurement): nothing of it is read or kept (x0j4.32). */
   intake(attempt: string): Promise<IntakeOutcome | { readonly unreadable: string }>;
@@ -325,8 +328,8 @@ export function openPreparedRun(state: RunState): PreparedRun {
       const made: BuiltFile[] = [];
       const redactions: GeneratedRedaction[] = [];
       for (const file of files) {
-        if (!safeRelative(file.path) || file.path.startsWith(SOURCE_DIRECTORY) || file.path.startsWith('out/')) {
-          throw new Error(`a built file must lie under the working directory, outside source/ and out/; got ${JSON.stringify(file.path)}`);
+        if (!safeRelative(file.path) || file.path.startsWith(SOURCE_DIRECTORY) || file.path.startsWith('out/') || file.path.split('/')[0] === VIEW_DIRECTORY) {
+          throw new Error(`a built file must lie under the working directory, outside source/, out/ and ${VIEW_DIRECTORY}/; got ${JSON.stringify(file.path)}`);
         }
         const name = screenText(file.path);
         if (name.kind !== 'clean') {
@@ -346,7 +349,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
       await recordRedactions(redactions);
     },
 
-    async send(attempt, provider, start, transmits = true) {
+    async send(attempt, provider, start, transmits = true, view = false) {
       const directory = directoryOf(attempt);
       const reading = await readDeclarationFile(state.declarationFile);
       // The instant is read after the declaration, so a withdrawal is never dated before the reading that saw it.
@@ -371,15 +374,15 @@ export function openPreparedRun(state: RunState): PreparedRun {
         built: built.get(attempt) ?? [],
       });
       if (!decision.permit) {
-        await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'refused', reason: decision.reason }] });
+        await state.write({ ...record, sends: [...record.sends, { attempt, provider, classes: decision.classes, instant, outcome: 'refused', reason: decision.reason, authorView: view }] });
         const left = providersLeft(declaration, withdrawn);
         return left.length === 0 ? { blocked: `no declared provider is left to send to: ${decision.reason}` } : { refused: decision.reason };
       }
       // The send record, written before the attempt starts: no attempt starts without it. A stand-in transmits nothing, and its
       // record says so.
       const sent = transmits
-        ? { attempt, provider, classes: decision.classes, instant, outcome: 'sent' as const }
-        : { attempt, provider, classes: decision.classes, instant, outcome: 'not-sent' as const, reason: STAND_IN_NOT_SENT };
+        ? { attempt, provider, classes: decision.classes, instant, outcome: 'sent' as const, authorView: view }
+        : { attempt, provider, classes: decision.classes, instant, outcome: 'not-sent' as const, reason: STAND_IN_NOT_SENT, authorView: view };
       await state.write({ ...record, sends: [...record.sends, sent] });
       await start(directory);
       return { sent: true };

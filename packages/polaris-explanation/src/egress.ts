@@ -26,6 +26,10 @@ export interface BuiltFile {
 /** Where the admitted set sits in a working directory. */
 export const SOURCE_DIRECTORY = 'source/';
 
+/** Where an author attempt given PEX-REQ-003's author's view finds it in its working directory: the pinned commit's tracked files,
+ * bound read-only by the session's namespace and never written into the directory by the run (polaris-explanation 0.2.10). */
+export const VIEW_DIRECTORY = 'subject';
+
 export type SendDecision =
   | { readonly permit: true; readonly classes: readonly ContentClass[] }
   | { readonly permit: false; readonly reason: string; readonly classes: readonly ContentClass[] };
@@ -112,6 +116,9 @@ export interface SendRecord {
   readonly instant: string;
   readonly outcome: SendOutcomeKind;
   readonly reason?: string;
+  /** Whether the attempt also carries PEX-REQ-003's author's view, the pinned commit's tracked files bound read-only in its working
+   * directory, whose content classes are not determined (D11); `classes` are those of the rest of the directory. */
+  readonly authorView: boolean;
 }
 
 /** A provider the operator withdrew from the declaration, and the instant the command saw it. */
