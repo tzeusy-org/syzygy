@@ -28,21 +28,23 @@ decides between the two readings of the information-structure cap".
 
 The "Design profile" reader note, at 0.2.8: the same sentence naming version 4. Its other sentences are unchanged.
 
-U-4, at 0.2.8: its first three sentences, through version 3's description, are kept, except that the two readings and
-the qualification sentence are replaced by what version 4's trial settled:
+U-4, at 0.2.8: its first two sentences, through version 2's trial, are kept word for word. Its third sentence, on version
+3's trial, keeps its opening and has its tail reworded. At 0.2.7 it read:
 
-> Version 4 bounds that cap by the statement's cited lines and counts a condition in any other block, the next block
-> of the same step included, as missing from the statement's. Tried on corrected cases that keep their conditions, two
-> runs each, its cap separates the planted lost condition (2 in both runs, against 3 in every run of the three adequate
-> cases) and does not fire on a branch outside a statement's cited lines; so version 3's cap on every case came from an
-> omission the cases shared, not from a cap that reaches too far. Its sibling-block rule did not move the coach: a
-> condition told only in the next block of the same step was not capped in either run. No run of an adequate case filed
-> a qualification trust failure, where five of six version 3 runs had. Every trial so far is calibration on those
-> cases, never confirmation
+> Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, one run each, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case: the cases share a journey step whose cited lines state a condition the step leaves out, so the planted lost condition is not separated.
 
-Its route column adds `docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json` and reads: whether the sibling-block rule is
-kept, reworded or dropped needs a further profile version and its trial (a follow-on of syzygy-x0j4.34), and
-milestone 3's confirmation needs fresh cases; a changed profile is a new version and a new recipe identity.
+At 0.2.8 it reads:
+
+> Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, one run each, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case, at a journey step whose cited lines hold a condition all six leave out.
+
+The rest of U-4's description, the two readings and the qualification sentence, is replaced by what version 4's trial
+found, worded as consistent with one reading, not as settling it (the #1236 review's S1):
+
+> Version 4 bounds that cap by the statement's cited lines and counts a condition in any other block, the next block of the same step included, as missing from the statement's. Tried on corrected cases that keep their conditions, two runs each, its cap separates the planted lost condition (2 in both runs, against 3 in every run of the three adequate cases) and does not fire on a branch outside a statement's cited lines. That is consistent with version 3's cap on every case having come from an omission the cases shared rather than from a cap that reaches too far, and the basis for that reading is version 3's own runs, five of six of which named the cited lines' `status_code == 0` branch as the lost condition, and a hand check finding no lost condition in the adequate cases under version 4's cap; the trial does not establish it, because version 4 changed both the cases and the cap's wording and no arm separates the two. Its sibling-block rule did not move the coach: a condition told only in the next block of the same step was not capped in either run, so this coach may leave a step-1 omission of that kind uncapped whatever the cases correct. No run of an adequate case filed a qualification trust failure, where five of six version 3 runs had. Every trial so far is calibration on those cases, never confirmation
+
+Its route column reads:
+
+> `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`, `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json`; an arm that separates the corrected cases from the reworded cap, and whether the sibling-block rule is kept, reworded or dropped, need a further profile version and its trial (syzygy-x0j4.38), and milestone 3's confirmation needs fresh cases; a changed profile is a new version and a new recipe identity
 
 The head banner names 0.2.8, A-472 and the tag, and says what 0.2.8 changes.
 
@@ -65,7 +67,18 @@ The head banner names 0.2.8, A-472 and the tag, and says what 0.2.8 changes.
 the opening, or of a page with the figure out of view, does not show the figure, even when the scope names it. The
 recipe's instruction headings say recipe version 8.
 
-## A behaviour change beside the profile (implementation, adopted in the same row)
+## Behaviour changes beside the profile (implementation, adopted in the same row)
+
+**A behaviour change beside the profile: which drawing a capture shows.** Since the #1236 review (N1), a layout capture
+marks an element carrying `data-pex-figure` (`markedFigure`, `apps/syzygy/src/explain/layout-capture.ts`), and the
+intake counts an `svg` in a capture's view as a figure's drawing only within such an element (`holdsDrawing`,
+`packages/polaris-explanation/src/coach.ts`). Before it, any `svg` in view counted, so a capture of the opening with a
+drawing in view was taken as showing a figure, which `coach.md` and the profile say it does not. The trialed texts are
+not edited: they already say "the figure's drawing", and no trial capture existed for either reading to rest on. A
+coach is not told of the new `markedFigure` field in `coach.md`'s format list, which is trialed; naming it there is for
+the next recipe version (syzygy-x0j4.38).
+
+**A behaviour change beside the profile: where a figure is captured.**
 
 `captureTargets` (`packages/polaris-explanation/src/coach.ts`) captured a figure that has a text equivalent at the text
 equivalent's anchor, `pages/<name>#pex-text-<n>`, which sits below the drawing; at the capture viewport the drawing could
@@ -90,10 +103,10 @@ there. Rows: `coach.test.ts` (captureTargets) and `coach-packet.test.ts` (the st
   beside the first block's statement rather than lost from it; or it reads the first block's claim as not made wider by
   a branch that raises instead of reading. Two agreeing runs cannot tell them apart.
 - The shell. The reading route still lists a figure with a text equivalent at its `#pex-text-N` stop; only the coach
-  step's capture of that figure moves (below).
+  step's capture of that figure moves ("Behaviour changes beside the profile", above).
 - Any trialed byte or trial result. The trial's sessions named no browser, so every capture outcome is unknown and
   neither the intake rule nor the capture target was exercised by real captures (`reading.json`, captures, which also
-  corrects the pre-registration's "cannot be" to "was not"). The capture-target change below landed after the trial
+  corrects the pre-registration's "cannot be" to "was not"). The capture-target change ("Behaviour changes beside the profile", above) landed after the trial
   (`4de7295d0`) and touches no recipe file, so the recipe identity the runs name is unchanged.
 
 ## Warrant
@@ -116,8 +129,15 @@ readings of the information-structure cap".
 - `docs/evidence/syzygy-x0j4-34/tools/make_cases_v4.py`: the five cases, built from A1 and A2 at
   `ff6b46806c0d47615afccd1f0fa2c756379d9b13` with each correction and planted defect named.
 - Rule-6 records: `docs/evidence/syzygy-x0j4-34/mutants-profile-pin.json` (the version 4 pin, 3 of 3 killed at
-  `3f0c79e3c`) and `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09.json` (the intake rule, 10 of 10 killed at
-  `073026363`).
+  `3f0c79e3c`); `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09.json` (the intake rule, 10 of 10 killed at
+  `073026363`) and `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09-r2.json` (the intake rule with the marked figure and
+  the scope's position, 17 of 17 killed at `1a534d33938bdf26d114be2e69a4fc7717a855e8`, after the #1236 review's N1, N3
+  and N4); `docs/evidence/syzygy-x0j4-34/mutants-capture-target.json` (the capture target, 4 of 4 killed at
+  `4de7295d0`).
+- The basis for reading version 4's result as consistent with a shared omission: five of version 3's six runs named the
+  cited lines' `status_code == 0` branch in their information-structure reasons
+  (`docs/evidence/syzygy-x0j4-26/runs/`), and `hand-check.json` above. The trial itself cannot separate the corrected
+  cases from the reworded cap; that arm is on syzygy-x0j4.38.
 - `docs/evidence/syzygy-x0j4-26/` (version 3's trial and reading).
 
 All are tracked in this repository.
