@@ -8,7 +8,7 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `5d078286b3c7864d0401361c302ae147624d8d9428e0de35dc0addf33acd6c46` — 24 requirement(s), 29 distinct authorities.
+> Source: `spec.md` sha256 `8f5de7aaefe1e1b5c99b74a61fb9a623cfeec9afd45007bdc6b1f9cd81e481fb` — 24 requirement(s), 29 distinct authorities.
 
 ## doctrine (8)
 
