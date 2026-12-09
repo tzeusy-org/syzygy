@@ -132,7 +132,9 @@ readings of the information-structure cap".
   `3f0c79e3c`); `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09.json` (the intake rule, 10 of 10 killed at
   `073026363`) and `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09-r2.json` (the intake rule with the marked figure and
   the scope's position, 17 of 17 killed at `1a534d33938bdf26d114be2e69a4fc7717a855e8`, after the #1236 review's N1, N3
-  and N4); `docs/evidence/syzygy-x0j4-34/mutants-capture-target.json` (the capture target, 4 of 4 killed at
+  and N4), and `docs/evidence/syzygy-x0j4-33/mutants-2026-12-09-r3.json` (the same 17, all killed at
+  `1200cd7a1f59c7b7f28347569bf97c63f836770e`, which rewrote the marked-figure walk without a computed index for the core's
+  purity guard); `docs/evidence/syzygy-x0j4-34/mutants-capture-target.json` (the capture target, 4 of 4 killed at
   `4de7295d0`).
 - The basis for reading version 4's result as consistent with a shared omission: five of version 3's six runs named the
   cited lines' `status_code == 0` branch in their information-structure reasons
