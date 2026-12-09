@@ -16,9 +16,11 @@ import { isArgvFault, readArgv, type ArgvSpec } from './argv.js';
 // export each spec and pin it once.
 
 const DAEMON: ArgvSpec = { valued: ['--root', '--state-dir', '--port'], stopAt: ['--help', '-h'], dashValue: 'take', repeat: 'last', positionals: false };
-/** `syzygy explain` (polaris-explanation 0.2.0, `design.md`, "The command"): every value refused when it starts with `-`, a repeat refused. */
+/** `syzygy explain` (polaris-explanation 0.2.0, `design.md`, "The command"): every value refused when it starts with `-`, a repeat refused;
+ * `--admitted-only` a flag since 0.2.10 (the author's view, syzygy-x0j4.10). */
 const EXPLAIN: ArgvSpec = {
   valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in', '--live'],
+  booleans: ['--admitted-only'],
   stopAt: ['--help', '-h'], dashValue: 'refuse', repeat: 'refuse', positionals: false,
 };
 const DOSSIER_ONE: ArgvSpec = { valued: [], dashValue: 'refuse', repeat: 'refuse', positionals: true };
@@ -72,6 +74,9 @@ describe('readArgv under the explain policy: no positionals, a dash-led value or
     [['--repo=/r'], { fault: 'unknown', arg: '--repo=/r' }],
     [['--repo', '/r', '-h', '--bogus'], { values: { '--repo': '/r' }, flags: [], positional: [], stoppedAt: '-h' }],
     [['--bogus'], { fault: 'unknown', arg: '--bogus' }],
+    [['--repo', '/r', '--admitted-only'], { values: { '--repo': '/r' }, flags: ['--admitted-only'], positional: [] }],
+    // The repeat rule binds valued options; a flag given twice reads as given once.
+    [['--admitted-only', '--admitted-only'], { values: {}, flags: ['--admitted-only'], positional: [] }],
   ])('%j reads as %j', (args, expected) => {
     expect(answer(args, EXPLAIN)).toEqual(expected);
   });
