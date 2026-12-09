@@ -13,7 +13,7 @@ Usage, from the repository root of a clean checkout at the commit to record:
     [--only <id,id,...>] [--with-b1] [--review]
 
 `--only` runs the named mutants alone. `--with-b1` adds B1's mutants (`run_mutants.py`), whose subjects B2 and the merges of
-main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, retargeted at the lines that now hold the same
+main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, and F1 and F2, whose line the review's F5 rewrote, retargeted at the lines that now hold the same
 decision (`B1_RETARGETED`). Used after a merge moved subjects, so every mutant over a moved subject is run again there.
 `--review` adds the mutants for the repairs of the review of #1239 (`REVIEW_MUTANTS`), K4 among them at the line that now
 counts a class's failures.
@@ -134,6 +134,16 @@ B1_RETARGETED = {
     "F6-author-not-fitting-falls-through": ("F6b-author-not-fitting-falls-through", "PEX-REQ-050",
         "the command publishes and assesses after the author step did not fit", COMMAND,
         "      if (ended.blocked === undefined && ended.exhausted === undefined) {", "      if (ended.blocked === undefined) {",
+        ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
+    # The review's F5 gave `stepFits` the step after: F1 and F2 at the line that now compares the ceilings with what remains.
+    "F1-charges-ignored": ("F1b-charges-ignored", "PEX-REQ-050",
+        "a step's ceiling is compared with the whole budget, not with what remains", "packages/polaris-explanation/src/loop.ts",
+        "  const remaining = budget.limit - sum.charged;\n  if (ceiling + after > remaining) {",
+        "  const remaining = budget.limit - sum.charged;\n  if (ceiling + after > budget.limit) {",
+        ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
+    "F2-exact-fit-refused": ("F2b-exact-fit-refused", "PEX-REQ-050",
+        "a step whose ceiling equals what remains is not started", "packages/polaris-explanation/src/loop.ts",
+        "  if (ceiling + after > remaining) {", "  if (ceiling + after >= remaining) {",
         ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
     "S6-no-coach-below-budget": ("S6b-no-coach-below-budget", "PEX-REQ-051",
         "a run with no coach and a step that did not fit stops budget exhausted", STOP,
