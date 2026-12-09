@@ -295,9 +295,13 @@ versions' notes.
 
 ## One contract row
 
-RFC6-27, "Excluded is a rendered state", says: "Nothing derived from excluded content appears in any surface, drawer,
-or endpoint". Review R2 did not uphold reading that limb as N/A for this capability. Since 0.2.0 it has been a
-covered row: a session reads only a working directory that holds none. That stays true for the coach, the escalation
+RFC6-27, "Excluded is a rendered state", says in full: "Content excluded by the secret-detection policy renders as
+*excluded* with a count, never as absent (SEC-5; unclassifiable fails closed). Nothing derived from excluded content
+appears in any surface, drawer, or endpoint — a secret in a query answer is a trust-floor violation, identical in
+gravity to one in a tooltip." Its first sentence is unchanged here: excluded files still render as excluded, with a
+count (PEX-REQ-002, PEX-REQ-020). Its second sentence is the limb this change touches. Review R2 did not uphold reading
+that limb as N/A for this capability. Since 0.2.0 it has been a covered row: a session reads only a working directory
+that holds none. That stays true for the coach, the escalation
 and an author under `--admitted-only`. It is not true for an author given the view. An account of what an excluded
 file does is derived from it, and saying what those files do is the point of the view. So the row is split.
 
@@ -319,10 +323,13 @@ weakening SEC-5 ("lets a secret be … rendered") should take it to the owner; t
   side. An author who quotes or restates credential-handling code is screened by the same detector, which can withhold
   a whole page. `author.md` tells the author to quote only `source/`, which narrows that risk without removing it.
 - U-7's residual: no check sees a paraphrase the policy does not match. This change states it and does not accept it.
-- On psf/requests, seven test private keys and certificates under `tests/certs/` are tracked files. Under this
-  configuration they reach the declared provider. D11's words cover that, as extended to this author by the ruling: "a
-  secret in the clone (tracked, untracked or ignored files, and git metadata alike) may reach the provider". It is
-  named here so that the owner sees it, not as a new question.
+- On psf/requests, seven test private keys and certificates under `tests/certs/` are tracked files:
+  `tests/certs/expired/ca/ca-private.key`, `tests/certs/expired/server/server.key`,
+  `tests/certs/expired/server/server.pem`, `tests/certs/mtls/client/client.key`, `tests/certs/mtls/client/client.pem`,
+  `tests/certs/valid/server/server.key` and `tests/certs/valid/server/server.pem`. Under this configuration they reach
+  the declared provider. D11's sentence covers that, as extended to this author by the ruling: "The owner accepts that a
+  secret in the clone (tracked, untracked or ignored files, and git metadata alike) may reach the provider this way".
+  It is named here so that the owner sees it, not as a new question.
 
 ## Warrant
 
@@ -362,6 +369,9 @@ read is permitted, never required (`--admitted-only`).
   because the policy withholds the transport files.
 - `docs/evidence/syzygy-x0j4-36/` and `docs/evidence/syzygy-x0j4-28/`: the namespace and its proofs, which task 1.19
   extends with the author's namespace (`design.md`, "The author's view").
+- `docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json`, for 2.1.339 and 2.1.340:
+  each version re-proven in the author's namespace by `reprove_session_tool.py --view`, with the four predicates it adds.
+- `docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json`: the rule-6 record for task 1.19's code.
 
 ## Terms introduced / retired
 
@@ -390,17 +400,19 @@ The dependents are in the table.
 | `proposal.md`, `FUNNEL-SUMMARY.md` | The sentences that said no session reads the clone are marked at the sentence, dated, not rewritten |
 | `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.10 and A-475 |
 | `AGENT-ADOPTIONS.md` | Row A-475; earlier rows are history |
-| `packages/polaris-explanation/src/disclosure.ts`, `run-record.ts`, `publication.test.ts`, `screening.test.ts`, `apps/syzygy/src/explain/command.ts`, `pex-req-004.test.ts`, `live-steps.test.ts` | Comments and a refusal that say no input gives a real session the clone. Still true of the code until task 1.19 lands; changed there |
+| `packages/polaris-explanation/src/disclosure.ts`, `run-record.ts`, `apps/syzygy/src/explain/command.ts`, `live-steps.test.ts` | Comments and a refusal that said no input gives a real session the clone; changed by task 1.19, in this change |
+| `publication.test.ts`, `screening.test.ts`, `pex-req-004.test.ts` | Fixtures of the "gave none" statement, which a run under `--admitted-only` still records; unchanged |
+| The code of task 1.19 (`apps/syzygy/src/explain/`: `git-source.ts`, `session-runner.ts`, `egress.ts`, `command.ts`; `packages/polaris-explanation/`: `egress.ts`, `session.ts`, `working-directory.ts`, the recipe at version 11) | Added in this change |
 | `SEMANTIC-DELTA-0.2.1.md` to `SEMANTIC-DELTA-0.2.8.md`, the M1-F evidence, `docs/reviews/` | History, not edited |
 
 ## Migration / supersession plan
 
-The specification, design and adoption land in one change, the merge of the syzygy-x0j4.10 PR. 0.2.8 stays reachable at
-its tag. No digest-bound artifact is touched. Until task 1.19 lands, the command gives no session the view, and every
-run discloses that, as 0.2.8 did: it runs as 0.2.10 describes a run with `--admitted-only`, which flag it does not yet
-take. Task 1.19 is the implementation:
-the bind, the clone checks, the flag, the recipe, the namespace proofs and the fifth fixture. Milestone 3's paired run
-(M3-C, syzygy-x0j4.6.3) measures the configuration that ships, so it waits for 1.19.
+The specification, design, implementation and adoption land in one change, the merge of the syzygy-x0j4.10 PR. 0.2.8
+stays reachable at its tag. No digest-bound artifact is touched. Task 1.19 is the implementation, in the same change:
+the bind, the clone checks, `--admitted-only`, the send record's flag, recipe version 11, the author's namespace proven
+for 2.1.339 and 2.1.340, and the fifth fixture. A repair attempt is an author attempt and is given the view the same
+way; the command has no repair step yet, and the one that lands will call the same check. Milestone 3's paired run
+(M3-C, syzygy-x0j4.6.3) measures the configuration that ships, so it follows this change.
 
 ## Review
 

@@ -195,16 +195,16 @@ an author session second.
   directory at the hand-over and at the step's end, and
   `apps/syzygy/src/explain/working-directory-check-main.ts` checks it.
   The M1-F record predates the listings.
-- [ ] 1.19 The author's view (PEX-REQ-003, PEX-REQ-004, PEX-REQ-005;
+- [x] 1.19 The author's view (PEX-REQ-003, PEX-REQ-004, PEX-REQ-005;
   `design.md`, "The author's view"; A-475): the read-only bind of the
   clone at `subject/` with `.git` hidden, for author attempts only; the
   clone checks before and after each author attempt and their stop;
   `--admitted-only`; the send record's view flag; the disclosure wired
   to the run's configuration; the author's and the coach's namespaces
   each proven, 2.1.339 and 2.1.340 re-proven in the author's with the
-  three new predicates; `author.md` and `repair.md` told that
+  four new predicates; `author.md` and `repair.md` told that
   `subject/` is data and that only `source/` is quoted or cited (a new
-  recipe version); PEX-REQ-003's fifth fixture. Milestone 3's paired
+  recipe version, 11); PEX-REQ-003's fifth fixture. Milestone 3's paired
   run (M3-C) measures this configuration, so it waits for this task.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010

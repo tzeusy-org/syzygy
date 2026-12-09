@@ -471,23 +471,34 @@ describe('the real launcher: one process per attempt, in the working directory, 
     // the system Python scoping abstract sockets (syzygy-x0j4.36).
     const readable = ['.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'];
     expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [], readable, python: '/usr/bin/python3', version: 'bubblewrap 0.11.1' });
-    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], readable.map((entry) => (entry.startsWith('/') ? entry : `<home>/${entry}`)))));
+    const bound = readable.map((entry) => (entry.startsWith('/') ? entry : `<home>/${entry}`));
+    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound)));
+    // The namespace of an author attempt given the author's view, and each version's proof in it (polaris-explanation 0.2.10).
+    const viewNamespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound, true)));
+    const at = (bead: string, version: string): string => `docs/evidence/${bead}/confinement-2026-12-09/${version}/CONFINEMENT-RECORD.json`;
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-      '2.1.340': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+      '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
+      '2.1.340': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.340'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.340') } },
     });
-    // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to.
-    for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
-      const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
+    // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
+    // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
+    const proofs = Object.entries(CLAUDE_CODE.proven).flatMap(([version, entry]) => [
+      { version, file: entry.proof, namespace: entry.namespace, view: false },
+      ...(entry.view === undefined ? [] : [{ version, file: entry.view.proof, namespace: entry.view.namespace, view: true }]),
+    ]);
+    expect(proofs.filter((proof) => proof.view)).toHaveLength(2);
+    for (const { version, file, namespace: bound, view } of proofs) {
+      const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${file}`, import.meta.url)), 'utf8')) as {
         tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;
-        predicates: { holds: boolean }[]; bwrap: { path: string; version: string };
+        predicates: { predicate: string; holds: boolean }[]; bwrap: { path: string; version: string };
       };
-      expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, entry.namespace, 'proven']);
+      expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, options, bound, 'proven']);
       // The bubblewrap the proof ran is the one the namespace names, by path and by the version it prints (the #1229 review's N6).
       expect([proof.bwrap.path, proof.bwrap.version]).toEqual([CLAUDE_CODE.namespace.command, CLAUDE_CODE.namespace.version]);
       // The bytes the proof ran, beside the release they print: the executable's path and digest.
       expect(proof.tool.binary.path.endsWith(`/${version}`) && /^[0-9a-f]{64}$/u.test(proof.tool.binary.sha256)).toBe(true);
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
+      expect(proof.predicates).toHaveLength(view ? 25 : 21);
     }
   });
 

@@ -1,9 +1,10 @@
 // The raw-read disclosure (PEX-REQ-004; SEC-2, SEC-5 and its D11 exception). Every run record states whether a session of the
-// run was given the unscreened clone. This version gives none: no input of the command hands a session started on a provider the
-// clone (`design.md`, "The command"), so a run records that it gave none. A run is configured with such a read only by a
-// stand-in author (task 1.4), and then the record states that the session read the raw clone unscreened and that a secret in it
-// may have reached each provider the run names; the same statement is on the site's disclosure page, which every page links to,
-// and in every page's machine-readable form (the route's `data-pex-disclosure` attribute). This module binds the disclosure. It grants no read.
+// run was given the unscreened clone. Since polaris-explanation 0.2.10 a live author is, as PEX-REQ-003's author's view, unless
+// the operator passes `--admitted-only` (`design.md`, "The author's view"); a stand-in author is configured with the read by its
+// own configuration (task 1.4). A run so configured records that an author session read the raw clone unscreened and that a
+// secret in it may have reached each provider the run names, in doctrine's words though the view is narrower; a run that gives
+// none records that. The same statement is on the site's disclosure page, which every page links to, and in every page's
+// machine-readable form (the route's `data-pex-disclosure` attribute). This module binds the disclosure. It grants no read.
 import type { Declaration } from './declaration.js';
 import { isUnknown, type Unknown } from './vocabulary.js';
 
