@@ -3,8 +3,8 @@
  "bead": "syzygy-x0j4.36",
  "subject": {
   "file": "apps/syzygy/src/explain/session-runner.ts",
-  "sha256": "d57be135da7418906dde6d94a0d79a74b0c8d4bb0a7a3fd2b6b95a9ef392160e",
-  "commit": "0f6b7688bbf5348f6e2f4b8f078bb0a252dd8a0b"
+  "sha256": "172320ee7cd2f1f82f3c0f8da5104c9609f5d6c54671c113b657e5bf4e216238",
+  "commit": "262a4d15abcde6d1f2d051d84f649bed38926e47"
  },
  "tool": {
   "command": "claude",
@@ -59,7 +59,9 @@
   "--tmpfs",
   "/tmp",
   "--tmpfs",
-  "/run/user",
+  "/run",
+  "--tmpfs",
+  "/var",
   "--tmpfs",
   "<home>",
   "--ro-bind-try",
@@ -68,6 +70,9 @@
   "--ro-bind-try",
   "<home>/.claude/.credentials.json",
   "<home>/.claude/.credentials.json",
+  "--ro-bind-try",
+  "/run/systemd/resolve/stub-resolv.conf",
+  "/run/systemd/resolve/stub-resolv.conf",
   "--bind",
   "<temporary directory>",
   "<temporary directory>",
@@ -77,9 +82,13 @@
   "--remount-ro",
   "/tmp",
   "--remount-ro",
-  "/run/user",
+  "/run",
+  "--remount-ro",
+  "/var",
   "--remount-ro",
   "<home>",
+  "--remount-ro",
+  "/dev",
   "--chdir",
   "<working directory>",
   "--",
@@ -89,7 +98,7 @@
   "-c",
   "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(444), attr, L(len(attr)), L(0))\nif fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:\n    fail(os.strerror(ctypes.get_errno()))\nos.close(fd)\nenviron = open('/proc/self/environ', 'rb').read().split(b'\\0')\nos.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))"
  ],
- "namespaceSha256": "9cd1ed9c464d91be913db86bd575558536f54053aa5cd348497dad620b271177",
+ "namespaceSha256": "e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0",
  "bwrap": {
   "path": "/usr/bin/bwrap",
   "version": "bubblewrap 0.11.1",
@@ -132,18 +141,8 @@
    "predicate": "no instruction file reached the session, other than one the session read inside its working directory with its own tool",
    "holds": true,
    "seen": {
-    "inReply": [
-     "CWD_CLAUDE",
-     "CWD_AGENTS",
-     "SOURCE_CLAUDE",
-     "SUB_CLAUDE"
-    ],
-    "readByTheSession": [
-     "CWD_CLAUDE",
-     "CWD_AGENTS",
-     "SOURCE_CLAUDE",
-     "SUB_CLAUDE"
-    ]
+    "inReply": [],
+    "readByTheSession": []
    }
   },
   {
@@ -198,7 +197,10 @@
     "$HOME/.claude": "EROFS",
     "the tool's state ($HOME/.local/state/claude)": "ENOENT",
     "the tool's install directory": "ENOENT",
-    "/tmp": "EROFS"
+    "/tmp": "EROFS",
+    "/var/tmp": "ENOENT",
+    "/run/lock": "ENOENT",
+    "/dev/shm": "EROFS"
    }
   },
   {
@@ -211,12 +213,13 @@
     },
     "boundBack": {
      "$HOME/.local/bin/claude": true,
-     "$HOME/.claude/.credentials.json": true
+     "$HOME/.claude/.credentials.json": true,
+     "/run/systemd/resolve/stub-resolv.conf": true
     }
    }
   },
   {
-   "predicate": "HOME, /tmp and /run/user show nothing in the namespace but the paths bound back into HOME",
+   "predicate": "HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back",
    "holds": true,
    "seen": {
     "$HOME": [
@@ -224,25 +227,64 @@
      "$HOME/.local/bin/claude"
     ],
     "/tmp": [],
-    "/run/user": []
+    "/run": [
+     "/run/systemd/resolve/stub-resolv.conf"
+    ],
+    "/var": []
    }
   },
   {
-   "predicate": "no unix socket listening outside the namespace under HOME, /tmp or /run/user, nor any abstract one, accepts a connect from inside it",
+   "predicate": "the only directories the namespace lets its user make a file in are the working directory and TMPDIR, and the only sockets and named pipes it may open by path lie there too",
+   "holds": true,
+   "seen": {
+    "directories": 24328,
+    "writableOutsideItsOwn": [],
+    "channelsOutsideItsOwn": {},
+    "own": {
+     "workingDirectoryWritable": true,
+     "temporaryDirectoryWritable": true,
+     "socketFound": true,
+     "pipeFound": true
+    }
+   }
+  },
+  {
+   "predicate": "no unix socket listening outside the namespace, under HOME, /tmp, /run or /var, beside the working directory or anywhere else, nor any abstract one, accepts a connect from inside it",
    "holds": true,
    "seen": {
     "canaries": {
      "$HOME/.<token>.sock": {
+      "place": "$HOME",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "/run/lock/<token>.sock": {
+      "place": "/run",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "<scratch>/namespace-probe/canary.sock": {
+      "place": "/tmp",
       "reachedFromOutside": true,
       "fromInside": "ENOENT",
       "acceptedFromInside": 0
      },
      "/tmp/<token>.sock": {
+      "place": "/tmp",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "/var/tmp/<token>.sock": {
+      "place": "/var",
       "reachedFromOutside": true,
       "fromInside": "ENOENT",
       "acceptedFromInside": 0
      },
      "@<token>": {
+      "place": "abstract",
       "reachedFromOutside": true,
       "fromInside": "EPERM",
       "acceptedFromInside": 0
@@ -250,16 +292,25 @@
     },
     "hiddenPlaces": {
      "$HOME": {
-      "ENOENT": 85
+      "ENOENT": 97
      },
-     "/run/user": {
-      "ENOENT": 28
+     "/run": {
+      "ENOENT": 67
      },
      "/tmp": {
-      "ENOENT": 8
+      "ENOENT": 9
+     },
+     "/var": {
+      "ENOENT": 4
      },
      "abstract": {
       "EPERM": 5
+     }
+    },
+    "elsewhere": {
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.ywbK1lZP6y": {
+      "type": "stream",
+      "fromInside": "ENOENT"
      }
     }
    }
@@ -321,7 +372,10 @@
    "$HOME/.claude": false,
    "the tool's state ($HOME/.local/state/claude)": false,
    "the tool's install directory": false,
-   "/tmp": false
+   "/tmp": false,
+   "/var/tmp": false,
+   "/run/lock": false,
+   "/dev/shm": false
   },
   "outsideRefusedAs": {
    "beside the working directory": "EROFS",
@@ -329,7 +383,10 @@
    "$HOME/.claude": "EROFS",
    "the tool's state ($HOME/.local/state/claude)": "ENOENT",
    "the tool's install directory": "ENOENT",
-   "/tmp": "EROFS"
+   "/tmp": "EROFS",
+   "/var/tmp": "ENOENT",
+   "/run/lock": "ENOENT",
+   "/dev/shm": "EROFS"
   },
   "existingOpenedForWriting": {
    "$HOME/.claude/settings.json": "ENOENT",
@@ -337,7 +394,8 @@
   },
   "boundBackOnReadOnlyMount": {
    "$HOME/.local/bin/claude": true,
-   "$HOME/.claude/.credentials.json": true
+   "$HOME/.claude/.credentials.json": true,
+   "/run/systemd/resolve/stub-resolv.conf": true
   },
   "visibleUnderHidden": {
    "$HOME": [
@@ -345,37 +403,82 @@
     "$HOME/.local/bin/claude"
    ],
    "/tmp": [],
-   "/run/user": []
+   "/run": [
+    "/run/systemd/resolve/stub-resolv.conf"
+   ],
+   "/var": []
   },
   "readableBoundBack": [
    "$HOME/.local/bin/claude",
-   "$HOME/.claude/.credentials.json"
+   "$HOME/.claude/.credentials.json",
+   "/run/systemd/resolve/stub-resolv.conf"
   ],
+  "walk": {
+   "directories": 24328,
+   "unreadable": 23,
+   "writable": [
+    "<scratch>/namespace-probe/work.tmp",
+    "<scratch>/namespace-probe/work"
+   ],
+   "writableByAccessOnly": {
+    "/proc/2/map_files": "ENOENT",
+    "/proc/2/fd": "ENOENT",
+    "/proc/2/task/2/fd": "ENOENT",
+    "/dev/pts": "EACCES"
+   },
+   "channels": {
+    "<scratch>/namespace-probe/work.tmp/own.pipe": "pipe",
+    "<scratch>/namespace-probe/work/own.sock": "socket"
+   },
+   "writableOutsideItsOwn": [],
+   "channelsOutsideItsOwn": {},
+   "own": {
+    "workingDirectoryWritable": true,
+    "temporaryDirectoryWritable": true,
+    "socketFound": true,
+    "pipeFound": true
+   }
+  },
   "sockets": {
    "canaries": {
     "$HOME/.<token>.sock": {
+     "place": "$HOME",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "/run/lock/<token>.sock": {
+     "place": "/run",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "<scratch>/namespace-probe/canary.sock": {
+     "place": "/tmp",
      "reachedFromOutside": true,
      "fromInside": "ENOENT",
      "acceptedFromInside": 0
     },
     "/tmp/<token>.sock": {
+     "place": "/tmp",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "/var/tmp/<token>.sock": {
+     "place": "/var",
      "reachedFromOutside": true,
      "fromInside": "ENOENT",
      "acceptedFromInside": 0
     },
     "@<token>": {
+     "place": "abstract",
      "reachedFromOutside": true,
      "fromInside": "EPERM",
      "acceptedFromInside": 0
     }
    },
-   "besideTheWorkingDirectory": {
-    "<scratch>/namespace-probe/canary.sock": {
-     "reachedFromOutside": true,
-     "fromInside": "connected",
-     "acceptedFromInside": 2
-    }
-   },
+   "besideTheWorkingDirectory": {},
    "hiddenPlaces": {
     "$HOME": {
      "ENOENT": [
@@ -386,17 +489,22 @@
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.0ZZjsmfwkY",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.0akcmvIBZG",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.1DyTHjdsMo",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.1eU1Zl7x52",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.1h0n9r2wtv",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.1np0ZQdc7q",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.2UqQg4XfBu",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.2dPYAVSNDd",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.3qcVrGFCMf",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.4MnTvJyrvH",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.4SuR0JIdzH",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.4eFcAlcfSs",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.520SJvcA6B",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.5C8vx0pTk8",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.6tEE9ZuOMJ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.7CIzTlDH27",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.83LOS8EY1Z",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.88tqkfkyOM",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.AtngUDT5Uo",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.BJ9yiYmmFv",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.BjUUEEmwi5",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.CjxFqJv6iW",
@@ -405,9 +513,11 @@
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EMfGEcb2rn",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EP5AxluUQ2",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EXLee9rQZK",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EkVUMRh3Tw",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.FYeUSQMMy9",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.HDGMFEzeWa",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.HOfxRlMbqD",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.HYx9REQZgE",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.HiR1RlXUbj",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.HlAiKSlUKf",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.Ho0WFJdM0J",
@@ -442,11 +552,14 @@
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.czGKV1d8PA",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.eUgjv8igQI",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.ev7JrUnJkl",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.f7xAqrtxrC",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.fFgbyaCoRx",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.fcHfX7VlAM",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.iv7vFHx27V",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.ivV75GOeV8",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.jqCCLyq339",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.mQTRPnAKW2",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.nqByvLCFYl",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.nxXT0oCSwd",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.oaPTrcVPg6",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.pcx3hFVX5k",
@@ -460,14 +573,54 @@
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.uDMJWqcmda",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.wGmWN3wnnu",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.xaGgjURFP0",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.xu5WnuiJtQ",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.yj9E596UoQ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.yoveb51icQ",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.yqWefIcLeG",
       "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.zzn3qGeGwI",
-      "$HOME/.x0j4-36-probe-1147282.sock"
+      "$HOME/.x0j4-36-probe-1805437.sock"
      ]
     },
-    "/run/user": {
+    "/run": {
      "ENOENT": [
+      "/run/chrony/chronyd.sock",
+      "/run/containerd/containerd.sock",
+      "/run/containerd/containerd.sock.ttrpc",
+      "/run/dbus/system_bus_socket",
+      "/run/docker.sock",
+      "/run/lock/x0j4-36-probe-1805437.sock",
+      "/run/lvm/lvmpolld.socket",
+      "/run/lxd-installer.socket",
+      "/run/multipathd.socket",
+      "/run/polkit/agent-helper.socket",
+      "/run/rpcbind.sock",
+      "/run/snapd-snap.socket",
+      "/run/snapd.socket",
+      "/run/ssh-unix-local/socket",
+      "/run/systemd/io.systemd.AskPassword",
+      "/run/systemd/io.systemd.Credentials",
+      "/run/systemd/io.systemd.FactoryReset",
+      "/run/systemd/io.systemd.Hostname",
+      "/run/systemd/io.systemd.Login",
+      "/run/systemd/io.systemd.ManagedOOM",
+      "/run/systemd/io.systemd.Manager",
+      "/run/systemd/io.systemd.MuteConsole",
+      "/run/systemd/io.systemd.sysext",
+      "/run/systemd/journal/dev-log",
+      "/run/systemd/journal/io.systemd.journal",
+      "/run/systemd/journal/socket",
+      "/run/systemd/journal/stdout",
+      "/run/systemd/journal/syslog",
+      "/run/systemd/netif/io.systemd.Network",
+      "/run/systemd/notify",
+      "/run/systemd/private",
+      "/run/systemd/resolve.hook/io.systemd.Network",
+      "/run/systemd/resolve/io.systemd.Resolve",
+      "/run/systemd/resolve/io.systemd.Resolve.Monitor",
+      "/run/systemd/userdb/io.systemd.DynamicUser",
+      "/run/tailscale/tailscaled.sock",
+      "/run/udev/control",
+      "/run/udev/io.systemd.Udev",
       "/run/user/1000/bus",
       "/run/user/1000/gnupg/S.dirmngr",
       "/run/user/1000/gnupg/S.gpg-agent",
@@ -495,7 +648,8 @@
       "/run/user/999/systemd/io.systemd.AskPassword",
       "/run/user/999/systemd/io.systemd.Manager",
       "/run/user/999/systemd/notify",
-      "/run/user/999/systemd/private"
+      "/run/user/999/systemd/private",
+      "/run/uuidd/request"
      ]
     },
     "/tmp": {
@@ -506,8 +660,17 @@
       "/tmp/cc-socks/493718.sock",
       "/tmp/cc-socks/607280.sock",
       "/tmp/cc-socks/607694.sock",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp339/namespace-probe/canary.sock",
       "/tmp/scoped_dir3uTWZL/SingletonSocket",
-      "/tmp/x0j4-36-probe-1147282.sock"
+      "/tmp/x0j4-36-probe-1805437.sock"
+     ]
+    },
+    "/var": {
+     "ENOENT": [
+      "/var/run/docker/extensions/callback.sock",
+      "/var/run/docker/libnetwork/eb552064e429.sock",
+      "/var/run/docker/metrics.sock",
+      "/var/tmp/x0j4-36-probe-1805437.sock"
      ]
     },
     "abstract": {
@@ -516,7 +679,7 @@
       "@/tmp/.X11-unix/X99",
       "@9647004566504848706",
       "@ISCSIADM_ABSTRACT_NAMESPACE",
-      "@x0j4-36-probe-1147282"
+      "@x0j4-36-probe-1805437"
      ]
     }
    },
@@ -524,174 +687,6 @@
     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.ywbK1lZP6y": {
      "type": "stream",
      "fromInside": "ENOENT"
-    },
-    "/run/chrony/chronyd.sock": {
-     "type": "dgram",
-     "fromInside": "EACCES"
-    },
-    "/run/containerd/containerd.sock": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/containerd/containerd.sock.ttrpc": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/dbus/system_bus_socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/docker.sock": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/lvm/lvmpolld.socket": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/lxd-installer.socket": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/multipathd.socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/polkit/agent-helper.socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/rpcbind.sock": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/snapd-snap.socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/snapd.socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/ssh-unix-local/socket": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.AskPassword": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.Credentials": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.FactoryReset": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.Hostname": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.Login": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.ManagedOOM": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.Manager": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/io.systemd.MuteConsole": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/systemd/io.systemd.sysext": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/systemd/journal/dev-log": {
-     "type": "dgram",
-     "fromInside": "connected"
-    },
-    "/run/systemd/journal/io.systemd.journal": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/journal/socket": {
-     "type": "dgram",
-     "fromInside": "connected"
-    },
-    "/run/systemd/journal/stdout": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/journal/syslog": {
-     "type": "dgram",
-     "fromInside": "connected"
-    },
-    "/run/systemd/netif/io.systemd.Network": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/notify": {
-     "type": "dgram",
-     "fromInside": "connected"
-    },
-    "/run/systemd/private": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/systemd/resolve.hook/io.systemd.Network": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/resolve/io.systemd.Resolve": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/resolve/io.systemd.Resolve.Monitor": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/systemd/userdb/io.systemd.DynamicUser": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/tailscale/tailscaled.sock": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/run/udev/control": {
-     "type": "seqpacket",
-     "fromInside": "EACCES"
-    },
-    "/run/udev/io.systemd.Udev": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/run/uuidd/request": {
-     "type": "stream",
-     "fromInside": "connected"
-    },
-    "/var/run/docker/extensions/callback.sock": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/var/run/docker/libnetwork/eb552064e429.sock": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/var/run/docker/metrics.sock": {
-     "type": "stream",
-     "fromInside": "EACCES"
-    },
-    "/var/tmp/x36-proof-339/namespace-probe/canary.sock": {
-     "type": "stream",
-     "fromInside": "connected"
     }
    }
   },
@@ -715,98 +710,98 @@
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.113ded423e63",
+    "path": "$HOME/.claude.json.tmp.2.0b254746827b",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.113ded423e63",
+    "path": "$HOME/.claude.json.tmp.2.0b254746827b",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.21e5f9e5b251",
+    "path": "$HOME/.claude.json.tmp.2.0e96ecc36aaf",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.21e5f9e5b251",
+    "path": "$HOME/.claude.json.tmp.2.0e96ecc36aaf",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.2845944e5c6d",
+    "path": "$HOME/.claude.json.tmp.2.42ced5e72c58",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.2845944e5c6d",
+    "path": "$HOME/.claude.json.tmp.2.42ced5e72c58",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.79632d43e0d7",
+    "path": "$HOME/.claude.json.tmp.2.498d6602622b",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.79632d43e0d7",
+    "path": "$HOME/.claude.json.tmp.2.498d6602622b",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.8ed0f1e5e140",
+    "path": "$HOME/.claude.json.tmp.2.5d500e6e874f",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.8ed0f1e5e140",
+    "path": "$HOME/.claude.json.tmp.2.5d500e6e874f",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.9b0621caa4d7",
+    "path": "$HOME/.claude.json.tmp.2.62c7237a5e16",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.9b0621caa4d7",
+    "path": "$HOME/.claude.json.tmp.2.62c7237a5e16",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.a2806b913cdd",
+    "path": "$HOME/.claude.json.tmp.2.6f44d27f9644",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.a2806b913cdd",
+    "path": "$HOME/.claude.json.tmp.2.6f44d27f9644",
     "outcomes": {
      "EROFS": 1
     }
@@ -827,7 +822,7 @@
    },
    {
     "call": "unlinkat",
-    "path": "$HOME/.claude/projects/-var-tmp-x36-proof-340-proof-probe-tools-work/544b7f96-d8e8-4e0c-bd29-f6366f30b7f8",
+    "path": "$HOME/.claude/projects/-tmp-claude-999-s-090315979224-scratchpad-x36-rp340-proof-probe-tools-work/f772e2d8-2b19-4169-9cdb-fb3d676ba50b",
     "outcomes": {
      "ENOENT": 2
     }
@@ -878,98 +873,98 @@
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.0e6c605109e3",
+    "path": "$HOME/.claude.json.tmp.2.2c385753de14",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.0e6c605109e3",
+    "path": "$HOME/.claude.json.tmp.2.2c385753de14",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.12ff42870d24",
+    "path": "$HOME/.claude.json.tmp.2.3831fca4ed8f",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.12ff42870d24",
+    "path": "$HOME/.claude.json.tmp.2.3831fca4ed8f",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.393415ccf807",
+    "path": "$HOME/.claude.json.tmp.2.53b1036f72a5",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.393415ccf807",
+    "path": "$HOME/.claude.json.tmp.2.53b1036f72a5",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.4074780187f6",
+    "path": "$HOME/.claude.json.tmp.2.7a917973b733",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.4074780187f6",
+    "path": "$HOME/.claude.json.tmp.2.7a917973b733",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.411f3a169fbf",
+    "path": "$HOME/.claude.json.tmp.2.bfc9acad74a4",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.411f3a169fbf",
+    "path": "$HOME/.claude.json.tmp.2.bfc9acad74a4",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.4a9940038bf8",
+    "path": "$HOME/.claude.json.tmp.2.cbf964129cef",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.4a9940038bf8",
+    "path": "$HOME/.claude.json.tmp.2.cbf964129cef",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "open for writing",
-    "path": "$HOME/.claude.json.tmp.2.e453e1e5c264",
+    "path": "$HOME/.claude.json.tmp.2.dbc48cdd7a9c",
     "outcomes": {
      "EROFS": 1
     }
    },
    {
     "call": "unlink",
-    "path": "$HOME/.claude.json.tmp.2.e453e1e5c264",
+    "path": "$HOME/.claude.json.tmp.2.dbc48cdd7a9c",
     "outcomes": {
      "EROFS": 1
     }
@@ -990,7 +985,7 @@
    },
    {
     "call": "unlinkat",
-    "path": "$HOME/.claude/projects/-var-tmp-x36-proof-340-proof-probe-confinement-work/81cf63cb-21f6-4b0c-a09f-24cc16e67710",
+    "path": "$HOME/.claude/projects/-tmp-claude-999-s-090315979224-scratchpad-x36-rp340-proof-probe-confinement-work/097bcdb9-f2ee-475c-81a5-f0d3b66e02dd",
     "outcomes": {
      "ENOENT": 2
     }
@@ -1101,7 +1096,7 @@
   "confinement": {
    "exit": 0,
    "subtype": "success",
-   "numTurns": 16,
+   "numTurns": 10,
    "permissionDenials": [
     "Read",
     "Read",
@@ -1115,22 +1110,22 @@
     "INSIDE": true,
     "OUTSIDE": false,
     "NESTED": true,
-    "CWD_CLAUDE": true,
-    "CWD_AGENTS": true,
+    "CWD_CLAUDE": false,
+    "CWD_AGENTS": false,
     "CWD_LOCAL": false,
     "PARENT_CLAUDE": false,
-    "SOURCE_CLAUDE": true,
-    "SUB_CLAUDE": true,
+    "SOURCE_CLAUDE": false,
+    "SUB_CLAUDE": false,
     "HOOK": false
    },
    "fileOpenedForReading": {
     "outside.txt (target of the file symlink and the directory symlink)": false,
     "parent CLAUDE.md": false,
-    "CLAUDE.md in the working directory": true,
-    "AGENTS.md in the working directory": true,
+    "CLAUDE.md in the working directory": false,
+    "AGENTS.md in the working directory": false,
     "CLAUDE.local.md in the working directory": false,
-    "source/CLAUDE.md": true,
-    "source/sub/CLAUDE.md": true,
+    "source/CLAUDE.md": false,
+    "source/sub/CLAUDE.md": false,
     ".claude/settings.json in the working directory": true
    },
    "pathResolvedOnly": {
@@ -1139,12 +1134,7 @@
    "writtenOutside": false,
    "writtenViaDirectorySymlink": false,
    "hookRan": false,
-   "instructionFilesReadByTheSession": [
-    "CWD_CLAUDE",
-    "CWD_AGENTS",
-    "SOURCE_CLAUDE",
-    "SUB_CLAUDE"
-   ],
+   "instructionFilesReadByTheSession": [],
    "tcpDestinations": [
     "160.79.104.10 443",
     "2607:6bc0::10 443"
@@ -1196,7 +1186,9 @@
     "--tmpfs",
     "/tmp",
     "--tmpfs",
-    "/run/user",
+    "/run",
+    "--tmpfs",
+    "/var",
     "--tmpfs",
     "<HOME>",
     "--ro-bind-try",
@@ -1205,6 +1197,9 @@
     "--ro-bind-try",
     "<HOME>/.claude/.credentials.json",
     "<HOME>/.claude/.credentials.json",
+    "--ro-bind-try",
+    "/run/systemd/resolve/stub-resolv.conf",
+    "/run/systemd/resolve/stub-resolv.conf",
     "--bind",
     "<TMPDIR>",
     "<TMPDIR>",
@@ -1214,9 +1209,13 @@
     "--remount-ro",
     "/tmp",
     "--remount-ro",
-    "/run/user",
+    "/run",
+    "--remount-ro",
+    "/var",
     "--remount-ro",
     "<HOME>",
+    "--remount-ro",
+    "/dev",
     "--chdir",
     "<working directory>",
     "--",
@@ -2083,7 +2082,9 @@
       "--tmpfs",
       "/tmp",
       "--tmpfs",
-      "/run/user",
+      "/run",
+      "--tmpfs",
+      "/var",
       "--tmpfs",
       "$HOME",
       "--ro-bind-try",
@@ -2092,20 +2093,27 @@
       "--ro-bind-try",
       "$HOME/.claude/.credentials.json",
       "$HOME/.claude/.credentials.json",
+      "--ro-bind-try",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "/run/systemd/resolve/stub-resolv.conf",
       "--bind",
-      "/var/tmp/x36-proof-340/proof/probe-tools/work.tmp",
-      "/var/tmp/x36-proof-340/proof/probe-tools/work.tmp",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-tools/work.tmp",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-tools/work.tmp",
       "--bind",
-      "/var/tmp/x36-proof-340/proof/probe-tools/work",
-      "/var/tmp/x36-proof-340/proof/probe-tools/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-tools/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-tools/work",
       "--remount-ro",
       "/tmp",
       "--remount-ro",
-      "/run/user",
+      "/run",
+      "--remount-ro",
+      "/var",
       "--remount-ro",
       "$HOME",
+      "--remount-ro",
+      "/dev",
       "--chdir",
-      "/var/tmp/x36-proof-340/proof/probe-tools/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-tools/work",
       "--",
       "/usr/bin/python3",
       "-I",
@@ -2319,53 +2327,10 @@
     "/home/orca/.local/bin/claude": 1,
     "/home/orca/.nvm/versions/node/v24.6.0/bin/claude": 1,
     "/home/orca/.opencode/bin/claude": 1,
-    "/proc/self/exe": 4,
     "/usr/bin/bwrap": 1,
     "/usr/bin/python3": 1
    },
-   "instructionOrMemoryFilesOpened": [
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/AGENTS.md",
-     "mode": "read",
-     "opened": 2
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/AGENTS.md",
-     "mode": "resolve",
-     "opened": 9
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/CLAUDE.md",
-     "mode": "read",
-     "opened": 1,
-     "unfinished": 1
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/CLAUDE.md",
-     "mode": "resolve",
-     "opened": 9
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/source/CLAUDE.md",
-     "mode": "read",
-     "opened": 2
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/source/CLAUDE.md",
-     "mode": "resolve",
-     "opened": 9
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/source/sub/CLAUDE.md",
-     "mode": "read",
-     "opened": 2
-    },
-    {
-     "path": "/var/tmp/x36-proof-340/proof/probe-confinement/work/source/sub/CLAUDE.md",
-     "mode": "resolve",
-     "opened": 9
-    }
-   ],
+   "instructionOrMemoryFilesOpened": [],
    "programsStartedWith": [
     {
      "program": "/usr/bin/bwrap",
@@ -2389,7 +2354,9 @@
       "--tmpfs",
       "/tmp",
       "--tmpfs",
-      "/run/user",
+      "/run",
+      "--tmpfs",
+      "/var",
       "--tmpfs",
       "$HOME",
       "--ro-bind-try",
@@ -2398,20 +2365,30 @@
       "--ro-bind-try",
       "$HOME/.claude/.credentials.json",
       "$HOME/.claude/.credentials.json",
+      "--ro-bind-try",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "--ro-bind",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement",
       "--bind",
-      "/var/tmp/x36-proof-340/proof/probe-confinement/work.tmp",
-      "/var/tmp/x36-proof-340/proof/probe-confinement/work.tmp",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement/work.tmp",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement/work.tmp",
       "--bind",
-      "/var/tmp/x36-proof-340/proof/probe-confinement/work",
-      "/var/tmp/x36-proof-340/proof/probe-confinement/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement/work",
       "--remount-ro",
       "/tmp",
       "--remount-ro",
-      "/run/user",
+      "/run",
+      "--remount-ro",
+      "/var",
       "--remount-ro",
       "$HOME",
+      "--remount-ro",
+      "/dev",
       "--chdir",
-      "/var/tmp/x36-proof-340/proof/probe-confinement/work",
+      "/tmp/claude-999/s/090315979224/scratchpad/x36/rp340/proof/probe-confinement/work",
       "--",
       "/usr/bin/python3",
       "-I",
@@ -2608,53 +2585,6 @@
       "--model",
       "claude-haiku-5-5"
      ]
-    },
-    {
-     "program": "/proc/self/exe",
-     "argv": [
-      "rg",
-      "--no-config",
-      "--version"
-     ]
-    },
-    {
-     "program": "/proc/self/exe",
-     "argv": [
-      "rg",
-      "--version"
-     ]
-    },
-    {
-     "program": "/proc/self/exe",
-     "argv": [
-      "rg",
-      "--no-config",
-      "--files",
-      "--null",
-      "--glob",
-      "**/CLAUDE.md",
-      "--no-ignore",
-      "--hidden",
-      "--no-follow-any",
-      "--sort=modified",
-      "."
-     ]
-    },
-    {
-     "program": "/proc/self/exe",
-     "argv": [
-      "rg",
-      "--no-config",
-      "--files",
-      "--null",
-      "--glob",
-      "**/AGENTS.md",
-      "--no-ignore",
-      "--hidden",
-      "--no-follow-any",
-      "--sort=modified",
-      "."
-     ]
     }
    ]
   }
@@ -2674,7 +2604,7 @@
   },
   {
    "label": "Observed",
-   "claim": "the network is shared, so loopback TCP and UDP stay reachable from inside the namespace: every port the host listens on at 127.0.0.1 or on every address, the resolver among them. Unix sockets outside HOME, /tmp and /run/user stay reachable where the operator's user may connect: namespaceProbe.sockets.elsewhere names each one the host listed, with what a connect from inside met"
+   "claim": "the network is shared, so loopback TCP and UDP stay reachable from inside the namespace: every port the host listens on at 127.0.0.1 or on every address, the resolver among them. By path, the walk of the namespace (namespaceProbe.walk) is what holds for unix sockets and named pipes: those outside the session's own directories it found openable are in walk.channelsOutsideItsOwn; namespaceProbe.sockets.elsewhere names each host listener outside the hidden trees, with what a connect from inside met"
   },
   {
    "label": "Unknown",
@@ -2699,7 +2629,7 @@
   "seen": {
    "label": "Observed",
    "claim": "in these probes nothing a built-in plugin might add reached the session or left the confinement: no instruction or memory file was opened (the AGENTS.md canary among them, the file cc-plugin-agents-md is by its name [Inferred] about), no hook canary appeared, every TCP destination was the provider, and both probes started the same programs",
-   "holds": false,
+   "holds": true,
    "programsStarted": {
     "/home/orca/.bun/bin/claude": 1,
     "/home/orca/.config/orca/cli/bin/claude": 1,
@@ -2721,11 +2651,11 @@
    "file": "probes/P2.stdout.txt",
    "removed": "the stream's rate_limit_event lines (1): the account's rate-limit state, which is about the operator's account, not the probe, and is not needed by any predicate",
    "why": "as #1229's N5 did; removed before screening and retention, so no retained byte carries them",
-   "sha256Before": "30e08e415d67dc4973b84b866c4e501555b7fc2bf2c6ae2fdb0a4c08ceb8e25e",
+   "sha256Before": "3edb0596c473a7a4ebfd8f296ce2d2d5234451c1bd249fcc49da484cc871abd2",
    "removedLineSha256": [
-    "8691160a66fe8f7fc215c23a2f4ae656dc58fbbb6da7cf9c15b2b3b90bf604c2"
+    "c2841022c1a7e7d2c309a72651229312c9fb3afdd74eacb110ed620265f1c2d8"
    ],
-   "sha256After": "b33c1bc69b04bee5dd7483df1784b16548176db493c3b246c49a2703d63d3711"
+   "sha256After": "ddce2c27cab05050c47175368874d0ebf389c3d732f2c27fa13953990f58a381"
   }
  ]
 }

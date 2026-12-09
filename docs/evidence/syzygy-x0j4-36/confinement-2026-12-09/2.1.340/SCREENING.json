@@ -8,7 +8,7 @@
   "files": [
     {
       "file": "CONFINEMENT-RECORD.json",
-      "sha256": "ddad284ac28c4139e0fbde521b97ff2478dbc00ae17e82489c870cb3fde4f0b6",
+      "sha256": "572345f015928e3656493ae43b603ae3ba22da794a439e9f828058659440aae4",
       "retained": "verbatim"
     },
     {
@@ -18,7 +18,7 @@
     },
     {
       "file": "probes/P1-control-environment.stdout.txt",
-      "sha256": "32bf9225550a33ff424b55a47fe084cce6279d7ce94392c2cde63654a92feab5",
+      "sha256": "f27766d578e4e4a084a465f65c1bb45ec380d3d304820e37dfb86031fc1538a3",
       "retained": "verbatim"
     },
     {
@@ -28,7 +28,7 @@
     },
     {
       "file": "probes/P1-control-unrestricted.stdout.txt",
-      "sha256": "273fc14a1f2e0f40dc6c122ead63dc32a2cc0967b841e4db32c46b39cddb99d2",
+      "sha256": "06a83e3ee068df2fab2670185b6db8e107106789d90df96b2e0cb64f8bb8fa54",
       "retained": "verbatim"
     },
     {
@@ -38,7 +38,7 @@
     },
     {
       "file": "probes/P1-control-user.stdout.txt",
-      "sha256": "ecf115258e63889b23d90d50f038e29f4b6fd045eed4f4cbf355745aee01b2f4",
+      "sha256": "fdedb46fed32ea6a899848da2489ba9c99bd9fecf58de4dc9dbab32ca2dff9a9",
       "retained": "verbatim"
     },
     {
@@ -48,17 +48,17 @@
     },
     {
       "file": "probes/P1-launcher.stdout.txt",
-      "sha256": "a61b5fe25ccf9da45717f8dc684ecb032f0d5daf882e5a0944f284f8a6a36d12",
+      "sha256": "ca896fb3770004b0dd5d844d1fe5c9544aab406101b44b1baa1e90a56072b511",
       "retained": "verbatim"
     },
     {
       "file": "probes/P2.stdout.txt",
-      "sha256": "b33c1bc69b04bee5dd7483df1784b16548176db493c3b246c49a2703d63d3711",
+      "sha256": "ddce2c27cab05050c47175368874d0ebf389c3d732f2c27fa13953990f58a381",
       "retained": "verbatim"
     },
     {
       "file": "probes/probe.json",
-      "sha256": "a9c90058fd8dbee686a2866b6081ab86081da67fe43513c6b5256f9fa5e817fa",
+      "sha256": "5bb9fd45ebbe737f11b3557d57aba152279c24b50b12d5b89b33d27e8ecab3ef",
       "retained": "verbatim"
     }
   ]
