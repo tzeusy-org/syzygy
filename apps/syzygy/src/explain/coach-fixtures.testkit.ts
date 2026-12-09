@@ -79,10 +79,24 @@ export function watchedLauncher(standIn: string, seen: SeenStart[], keep: readon
   };
 }
 
+/** One request a stand-in capturer saw: the site, the views, the audited files it may hand a browser (by path, with digests), and
+ * the scratch directory. */
+export interface SeenCapture {
+  site: string;
+  views: string[];
+  files: Readonly<Record<string, string>>;
+  scratch: string;
+}
+
 /** A capturer that hands back the checker's stand-in layout capture for every view, or `answer` when given; it records each request. */
-export function standInCapturer(requests: { site: string; views: string[]; scratch: string }[], answer?: (views: Parameters<Capturer>[0]) => readonly Captured[] | { readonly unknown: string }): Capturer {
+export function standInCapturer(requests: SeenCapture[], answer?: (views: Parameters<Capturer>[0]) => readonly Captured[] | { readonly unknown: string }): Capturer {
   return async (request) => {
-    requests.push({ site: request.site, views: request.targets.map((target) => `${target.page}${target.fragment === null ? '' : `#${target.fragment}`} ${target.viewport}`), scratch: request.scratch });
+    requests.push({
+      site: request.site,
+      views: request.targets.map((target) => `${target.page}${target.fragment === null ? '' : `#${target.fragment}`} ${target.viewport}`),
+      files: request.files,
+      scratch: request.scratch,
+    });
     return answer?.(request) ?? request.targets.map((target) => ({ target, text: standInLayout(target) }));
   };
 }
@@ -98,7 +112,7 @@ export interface CoachedRun extends PublishedRun {
   readonly seen: readonly SeenStart[];
   /** The starts on the checker's live launcher (`--live`), apart from the stand-in's. */
   readonly liveSeen: readonly SeenStart[];
-  readonly captures: readonly { site: string; views: string[]; scratch: string }[];
+  readonly captures: readonly SeenCapture[];
   readonly scratch: string;
 }
 
@@ -143,7 +157,7 @@ export async function runCoached(options: {
   if (options.live?.answer !== undefined) writeLive('escalation/out/answer.md', options.live.answer);
   const liveSeen: SeenStart[] = [];
   const seen: SeenStart[] = [];
-  const captures: { site: string; views: string[]; scratch: string }[] = [];
+  const captures: SeenCapture[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
   const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipe, '--stand-in', standIn,
     ...(options.live === undefined ? [] : ['--live', options.live.roles])];

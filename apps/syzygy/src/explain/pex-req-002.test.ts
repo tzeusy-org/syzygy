@@ -397,6 +397,7 @@ describe('PEX-REQ-002: an item of a result that intake does not read is withheld
         for (let index = 0; index <= 1000; index += 1) writeFileSync(join(directory, 'out', `n${String(index).padStart(4, '0')}.txt`), 'x\n');
       });
       const intake = await run.intake('author-1');
+      if ('unreadable' in intake) throw new Error(intake.unreadable);
       expect(intake.kept).toHaveLength(1000);
       expect(intake.withheld).toBe(1);
       return undefined;

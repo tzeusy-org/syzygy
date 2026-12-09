@@ -65,7 +65,8 @@ import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
-import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded, realDirectory } from './publish-step.js';
+import { readBounded, realDirectory } from './held-read.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
 import { auditSite, auditedStop, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
@@ -514,7 +515,7 @@ type Published =
  * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked, or why
  * no coach attempt was started, or nothing. */
 async function assess(
-  published: { readonly candidate: string; readonly pages: readonly string[] },
+  published: { readonly candidate: string; readonly pages: readonly string[]; readonly site: Readonly<Record<string, string>> },
   launcher: SessionLauncher | undefined,
   escalationLauncher: SessionLauncher | undefined,
   run: PreparedRun | undefined,
@@ -530,8 +531,9 @@ async function assess(
       return { unassessed: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
     }
     // The coach's packet is built from site/: the shell pages go in first, so it holds every page a link points to (x0j4.23).
-    await writeShellPages(path.join(out, 'site'), current());
-    return coachStep({ run, launcher, escalationLauncher, out, published, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
+    // The shell pages' digests join publication's, so a capture is made only from what the two wrote (syzygy-x0j4.31).
+    const shell = await writeShellPages(path.join(out, 'site'), current());
+    return coachStep({ run, launcher, escalationLauncher, out, published: { ...published, site: { ...published.site, ...shell } }, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
   if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
   return { unassessed: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };
