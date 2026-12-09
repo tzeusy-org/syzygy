@@ -8,7 +8,9 @@
 // git would trust only through the operator's `safe.directory` is then refused, and the run stops blocked: that is fail-closed.
 // git looks for the repository at the named path and never above it (`GIT_CEILING_DIRECTORIES` is the path's real parent), so a
 // directory that is not itself a clone, inside another repository's working tree, is no subject: the run stops blocked rather
-// than pinning the enclosing repository (syzygy-x0j4.21).
+// than pinning the enclosing repository (syzygy-x0j4.21). git splits that variable at `:`, so a parent whose path holds one is no
+// ceiling: the repository git found is therefore also checked to be the named path itself, its working tree's top or, bare, its git
+// directory (the #1235 review N1).
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import * as path from 'node:path';
@@ -83,9 +85,33 @@ export interface GitFault {
 
 export type Resolution = { readonly commit: string } | GitFault;
 
+/** The real path of what `rev-parse` prints for `option`, or undefined when it prints none. */
+async function gitPath(clone: string, option: string): Promise<string | undefined> {
+  const result = await runGit(clone, ['rev-parse', option]);
+  const printed = result.stdout.toString('utf8').replace(/\n$/u, '');
+  if (result.code !== 0 || printed === '') return undefined;
+  try {
+    return realpathSync(printed);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the repository git finds at `clone` is `clone` itself: its working tree's top, or its git directory. */
+async function isTheClone(clone: string): Promise<boolean> {
+  let named: string;
+  try {
+    named = realpathSync(clone);
+  } catch {
+    return false;
+  }
+  return (await gitPath(clone, '--show-toplevel')) === named || (await gitPath(clone, '--absolute-git-dir')) === named;
+}
+
 /** The one commit `revision` names in the clone, or why it names none. */
 export async function resolvePin(clone: string, revision: string): Promise<Resolution> {
   if (revision === '' || revision.startsWith('-')) return { fault: `the revision ${JSON.stringify(revision)} is not a revision` };
+  if (!(await isTheClone(clone))) return { fault: 'the path named is not a clone: git finds no repository whose top is that path' };
   const result = await runGit(clone, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`]);
   const commit = result.stdout.toString('utf8').trim();
   if (result.code !== 0 || !COMMIT_ID.test(commit)) {

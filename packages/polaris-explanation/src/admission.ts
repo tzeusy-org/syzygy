@@ -274,6 +274,9 @@ const CLAIM_MARKS: readonly string[] = [
 /** The SVG elements a browser does not render as text: a drawing's name and description, read only as a tooltip or by a screen
  * reader. */
 const SVG_UNRENDERED: ReadonlySet<string> = new Set(['title', 'desc']);
+/** The SVG containers a browser does not draw where they stand: definitions, and a marker, drawn only where a line names it (the
+ * #1235 review S1). */
+const SVG_UNDRAWN: ReadonlySet<string> = new Set(['defs', 'marker']);
 
 interface UnseenContext {
   /** Inside an element that carries an evidence reference or a quotation: its text is cited. */
@@ -284,6 +287,8 @@ interface UnseenContext {
   readonly inSvgText: boolean;
   /** In `<html>` or `<head>`, outside `<body>`, where the shell places no mark. */
   readonly outsideBody: boolean;
+  /** The SVG `<defs>` or `<marker>` this element is inside, if any. */
+  readonly undrawnIn?: string;
 }
 
 /** Text a reader is claimed to read and does not see, and marks no check reads (syzygy-x0j4.21, syzygy-x0j4.30). Refused whole:
@@ -294,7 +299,9 @@ interface UnseenContext {
  * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element or inside an SVG text: a browser
  *   does not render it, so the cited statement or label would be claimed and unseen;
  * - a `title` attribute on an element carrying a claim's mark, or on any element inside a statement's block: its words are seen
- *   only on hover (conventions.md, "Qualifications").
+ *   only on hover (conventions.md, "Qualifications");
+ * - any mark on an SVG `<defs>` or `<marker>` or inside one, and any SVG text inside one: a browser draws neither where it
+ *   stands, so a cited statement or a label there would be claimed and unseen (the #1235 review S1).
  * A plain `<title>` naming a drawing that no reference cites, and a `title` attribute outside every claim, are admitted. */
 function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings: Finding[]): void {
   const where = `<${element.name}>`;
@@ -308,12 +315,18 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings
   if (has('data-pex-quote') && !has('data-pex-ref')) {
     findings.push({ class: 'unlisted-construct', detail: `a quotation (data-pex-quote) on ${where} with no evidence reference of its own, so no check compares it with any source` });
   }
+  const undrawn = element.namespace === 'svg' && SVG_UNDRAWN.has(element.name) ? element.name : undefined;
+  const undrawnIn = undrawn ?? context.undrawnIn;
+  const pexMarks = element.attributes.filter((attribute) => attribute.name.startsWith('data-pex-')).map((attribute) => attribute.name);
   const unrendered = element.namespace === 'svg' && SVG_UNRENDERED.has(element.name);
-  if (unrendered) {
-    const marks = element.attributes.filter((attribute) => attribute.name.startsWith('data-pex-')).map((attribute) => attribute.name);
+  if (undrawnIn !== undefined && pexMarks.length > 0) {
+    findings.push({ class: 'unlisted-construct', detail: `the mark ${pexMarks.join(', ')} on ${undrawn !== undefined ? `an SVG ${where}` : `${where} inside an SVG <${undrawnIn}>`}, which a browser does not draw where it stands` });
+  } else if (context.undrawnIn !== undefined && element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)) {
+    findings.push({ class: 'unlisted-construct', detail: `an SVG ${where} inside an SVG <${context.undrawnIn}>, which a browser does not draw where it stands` });
+  } else if (unrendered) {
     const worded = /\S/u.test(textOf(element.children));
-    if (marks.length > 0) {
-      findings.push({ class: 'unlisted-construct', detail: `the mark ${marks.join(', ')} on an SVG ${where}, which a browser does not render` });
+    if (pexMarks.length > 0) {
+      findings.push({ class: 'unlisted-construct', detail: `the mark ${pexMarks.join(', ')} on an SVG ${where}, which a browser does not render` });
     } else if (worded && (context.cited || context.inSvgText)) {
       const why = context.cited ? 'inside an element that carries an evidence reference' : 'inside an SVG text, whose label the checks read';
       findings.push({ class: 'unlisted-construct', detail: `text in an SVG ${where} ${why}: a browser does not render it, so it would be claimed and unseen` });
@@ -328,6 +341,7 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings
     claim: context.claim || has('data-pex-kind') || has('data-pex-ref'),
     inSvgText: context.inSvgText || (element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)),
     outsideBody,
+    ...(undrawnIn === undefined ? {} : { undrawnIn }),
   };
   for (const child of elementChildren(element.children)) judgeUnseenMarks(child, inner, findings);
 }

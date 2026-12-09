@@ -232,6 +232,7 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
 const UNSEEN_MARKERS = {
   svgTitle: 'PEX_FIXTURE_SVG_TITLE_8a1', svgDesc: 'PEX_FIXTURE_SVG_DESC_8a2', citedTitle: 'PEX_FIXTURE_CITED_TITLE_8a3', labelTitle: 'PEX_FIXTURE_LABEL_TITLE_8a4',
   claimTitle: 'PEX_FIXTURE_CLAIM_TITLE_8a5', innerTitle: 'PEX_FIXTURE_INNER_TITLE_8a6', quote: 'PEX_FIXTURE_LONE_QUOTE_8a7', body: 'PEX_FIXTURE_BODY_REF_8a8',
+  defs: 'PEX_FIXTURE_DEFS_TEXT_8a9', marker: 'PEX_FIXTURE_MARKER_TEXT_8b0',
 };
 const drawing = (inner: string): string => `<figure data-pex-figure="" data-pex-kind="implementation"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">${inner}<text x="1" y="20" data-pex-ref="src/main.py#L1">Read</text></svg><div data-pex-text-equivalent=""><p>Read.</p></div></figure>`;
 const UNSEEN = {
@@ -242,6 +243,9 @@ const UNSEEN = {
   'title-on-claim.html': page('Title on a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1" title="${UNSEEN_MARKERS.claimTitle}">It prints one line.</p></main>`),
   'title-in-claim.html': page('Title in a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints <span title="${UNSEEN_MARKERS.innerTitle}">one line</span>.</p></main>`),
   'lone-quote.html': page('Lone quote', `<main><p data-pex-kind="declares" data-pex-ref="README.md#L1">It says <q data-pex-quote="">${UNSEEN_MARKERS.quote}</q>.</p></main>`),
+  // The #1235 review S1: SVG definitions and a marker are not drawn where they stand.
+  'svg-defs-cited.html': page('SVG definitions cited', `<main>${drawing(`<defs><text data-pex-ref="src/main.py#L1">${UNSEEN_MARKERS.defs}</text></defs>`)}</main>`),
+  'svg-marker-text.html': page('SVG marker text', `<main>${drawing(`<defs><marker id="m"><text>${UNSEEN_MARKERS.marker}</text></marker></defs>`)}</main>`),
   'body-ref.html': page('Body reference', `<main><p data-pex-framing="">${UNSEEN_MARKERS.body}</p></main>`).replace('<body>', '<body data-pex-ref="src/main.py#L1">'),
   // Admitted: a plain title naming a drawing no reference cites, and a title attribute on framing.
   'plain-title.html': page('Plain title', '<main><figure data-pex-figure="" data-pex-kind="implementation"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><title>A drawing</title><text x="1" y="20">Read</text></svg><div data-pex-text-equivalent=""><p>Read.</p></div></figure><p data-pex-framing="" title="About this page">Framing.</p></main>'),
@@ -257,7 +261,9 @@ describe('PEX-REQ-010: text a reader would not see, and marks no check reads, ar
     expect((candidateOf(run)['refused'] as Record<string, unknown>[]).map((file) => [file['path'], file['found']])).toEqual([
       ['body-ref.html', ['unlisted-construct: the mark data-pex-ref on <body>, which cites no block, so no check reads it']],
       ['lone-quote.html', ['unlisted-construct: a quotation (data-pex-quote) on <q> with no evidence reference of its own, so no check compares it with any source']],
+      ['svg-defs-cited.html', ['unlisted-construct: the mark data-pex-ref on <text> inside an SVG <defs>, which a browser does not draw where it stands']],
       ['svg-desc-marked.html', ['unlisted-construct: the mark data-pex-edge on an SVG <desc>, which a browser does not render']],
+      ['svg-marker-text.html', ['unlisted-construct: an SVG <text> inside an SVG <marker>, which a browser does not draw where it stands']],
       ['svg-title-cited.html', ['unlisted-construct: text in an SVG <title> inside an element that carries an evidence reference: a browser does not render it, so it would be claimed and unseen']],
       ['svg-title-in-label.html', ['unlisted-construct: text in an SVG <title> inside an SVG text, whose label the checks read: a browser does not render it, so it would be claimed and unseen']],
       ['svg-title-marked.html', ['unlisted-construct: the mark data-pex-ref on an SVG <title>, which a browser does not render']],

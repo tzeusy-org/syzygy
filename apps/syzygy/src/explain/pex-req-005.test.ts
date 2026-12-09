@@ -220,10 +220,12 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
    * commands, source as a whole word (EXECUTE). The negation rule: such a sentence is allowed only when, case-folded, it holds
    * one of no, not, never, nothing, none, cannot as a whole word, or a word ending n't (NEGATED). A negation anywhere in the
    * sentence allows it, so the first test also lists every sentence EXECUTE matches, negated or not, and pins that list: a
-   * new sentence naming execution fails it whatever it says. The denominator is the nine sources the first test names. */
+   * new sentence naming execution fails it whatever it says. The denominator is the ten sources the first test names. */
   const EXECUTE = /\b(?:run|execute|build|compile|install|import|invoke|launch|start)\b(?:\s+\S+){0,3}?\s+(?:the\s+|its\s+|their\s+)?(?:subject|project|code|tests?|test suite|scripts?|hooks?|package|build|program|application|binary|commands?|source)\b/iu;
   const NEGATED = /\b(?:no|not|never|nothing|none|cannot)\b|n't\b/iu;
   const shipped = fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url));
+  // The design profile the recipe's profile.json names, handed to the coach as profile.md (the #1235 review N3).
+  const profile = fileURLToPath(new URL('../../../../docs/polaris-explanation/DESIGN-PROFILE.md', import.meta.url));
   const instructions = (): Record<string, string> => ({
     'author hand-over': authorHandover('author-1'),
     'coach hand-over': coachHandover({
@@ -232,15 +234,16 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
     'escalation hand-over': escalationHandover('escalation-1', 'Which page explains the journey?', ['index.html']),
     'pairwise hand-over': pairwiseHandover('pairwise-1'),
     ...Object.fromEntries(readdirSync(shipped).filter((name) => name.endsWith('.md')).sort().map((name) => [`recipe/${name}`, readFileSync(join(shipped, name), 'utf8')])),
+    'profile.md (DESIGN-PROFILE.md)': readFileSync(profile, 'utf8'),
   });
   const asking = (text: string): string[] => text.split(/(?<=[.!?])\s+/u).map((sentence) => sentence.replace(/\s+/gu, ' ')).filter((sentence) => EXECUTE.test(sentence) && !NEGATED.test(sentence));
 
   it('sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject', () => {
     const swept = instructions();
-    // The denominator: four hand-overs and the shipped recipe's instruction files.
+    // The denominator: four hand-overs, the shipped recipe's instruction files and the design profile the coach is handed.
     expect(Object.keys(swept)).toEqual([
       'author hand-over', 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
-      'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md',
+      'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md', 'profile.md (DESIGN-PROFILE.md)',
     ]);
     // Every source has sentences to sweep: an empty one would pass by having nothing to say.
     for (const [name, text] of Object.entries(swept)) expect([name, text.split(/(?<=[.!?])\s+/u).length > 1]).toEqual([name, true]);

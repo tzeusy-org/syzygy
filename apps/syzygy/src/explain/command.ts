@@ -61,6 +61,7 @@ import {
   STEP_ROLES,
   USAGE_MEASURES,
   checkLinks,
+  type LinkResult,
   type RecordedCheck,
   type StepRole,
 } from '@syzygy/polaris-explanation';
@@ -741,13 +742,18 @@ function shellLinkChecks(record: RunRecord, shell: Readonly<Record<string, strin
   const texts = shellPageTexts(record);
   const files: Record<string, string> = {};
   for (const name of Object.keys(shell)) if (Object.hasOwn(texts, name)) files[name] = texts[name]!;
-  return checkLinks(files, site.filter((name) => !Object.hasOwn(files, name))).map((link): RecordedCheck => ({
+  return checkLinks(files, site.filter((name) => !Object.hasOwn(files, name))).map((link) => shellLinkCheck(candidate, link));
+}
+
+/** One shell page's link as the record keeps it: resolved, external, or failed with why. */
+export function shellLinkCheck(candidate: string, link: LinkResult): RecordedCheck {
+  return {
     candidate,
     check: 'link',
     subject: `${link.page}: ${link.href}`,
     result: link.result === 'resolves' ? 'passed' : link.result === 'external' ? 'external' : 'failed',
     detail: link.result === 'fails' ? `the link to ${link.href} does not resolve: ${link.detail}` : link.detail,
-  }));
+  };
 }
 
 /** Writes one page of the site whole: into a new file of its own (`wx`, so no link or file standing there is written through),

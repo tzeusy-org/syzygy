@@ -4,7 +4,7 @@
 // counts. Expected values come from git and from the checker's own digests, and the digests of the fixture's bytes are written
 // here as literals (AC-2). The screening decision is a stand-in for the seam: the detector itself is task 1.2's (PEX-REQ-002).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -190,6 +190,24 @@ describe('PEX-REQ-001: the run reads the clone it is named and fetches nothing (
     expect(Object.keys((record['subject'] as Record<string, unknown>)['commit'] as object)).toEqual(['unknown']);
     expect(Object.keys(record['admitted'] as object)).toEqual(['unknown']);
     // The enclosing repository's files are in no output.
+    expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes('fixture subject, '))).toEqual([]);
+  });
+
+  // git splits GIT_CEILING_DIRECTORIES at ':', so under a parent named a:b the ceiling does not hold; the run still checks that the
+  // repository git found is the path named (the #1235 review N1).
+  it('a directory inside a clone, under a parent whose name holds a colon, is not a clone either', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const inner = join(subject, 'a:b', 'plain');
+    mkdirSync(inner, { recursive: true });
+    const out = join(scratch, 'out');
+    const result = await runExplain(
+      ['--repo', inner, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+      dependencies(standInPolicy(POLICY, withholdPlanted)),
+    );
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: 'the path named is not a clone: git finds no repository whose top is that path' });
+    expect(Object.keys((record['subject'] as Record<string, unknown>)['commit'] as object)).toEqual(['unknown']);
     expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes('fixture subject, '))).toEqual([]);
   });
 

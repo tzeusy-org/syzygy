@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, shownNamespaceVersion, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -971,6 +971,29 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     // The same bwrap at the version it prints passes, and so does one whose version is not named.
     const line = /printed "([^"]+)"/u.exec(refused!)![1]!;
     expect(await realLauncher({ ...stub, namespace: { ...stub.namespace, version: line } }).preflight!(scratch)).toBeUndefined();
+  });
+
+  // bwrap's version line is its own output and is not screened: a stop prints only its name and leading number, or a fixed text
+  // (the #1235 review N7).
+  it.each([
+    ['a longer first line', 'bubblewrap 0.0.2 planted-line-text', '"bubblewrap 0.0.2" followed by other characters'],
+    ['a line of another program', 'planted-line-text 0.0.2', 'a version line not recognised'],
+    ['a line with no number', 'bubblewrap planted-line-text', 'a version line not recognised'],
+  ])('names a bwrap that prints %s by its leading version only, never the line', async (_name, printed, shown) => {
+    const { scratch } = scratchWithSubject();
+    const bwrap = join(scratch, 'version-bwrap');
+    writeFileSync(bwrap, `#!${process.execPath}\nprocess.stdout.write(${JSON.stringify(`${printed}\n`)});\n`);
+    chmodSync(bwrap, 0o755);
+    const stub = stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, bwrap);
+    const refused = await realLauncher({ ...stub, namespace: { ...stub.namespace, version: 'bubblewrap 0.0.1' } }).preflight!(scratch);
+    expect(refused).toBe(`the namespace a session runs in (${bwrap}) is not the one its proofs ran in: ${bwrap} --version printed ${shown},`
+      + ' not "bubblewrap 0.0.1": no session was started');
+    expect(refused).not.toContain('planted-line-text');
+  });
+
+  it('names a bwrap version line exactly when it is one name and one number', () => {
+    expect(shownNamespaceVersion('bubblewrap 0.9.0', 'bubblewrap 0.11.1')).toBe('"bubblewrap 0.9.0"');
+    expect(shownNamespaceVersion('', 'bubblewrap 0.11.1')).toBe('a version line not recognised');
   });
 });
 
