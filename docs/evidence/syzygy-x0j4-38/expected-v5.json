@@ -1,0 +1,75 @@
+{
+  "format": "syzygy-x0j4.38/profile-v5-trial-expected/1",
+  "note": "What design profile version 5 must show on its calibration cases, and how the separating arm on version 4's trialed bytes is to be read, written and pushed before any session of either ran (syzygy-x0j4.38). Two Sonnet 5.5 coach runs per case, through the explain command's own runner and confined launcher, as in the version 4 trial (docs/evidence/syzygy-x0j4-34/expected-v4.json). Version 4's trial left two questions. Its sibling-block arm (Bsib) was not capped in either run, and neither run's why named the branch at all, so the coach may not have applied the rule, or may not have counted an error branch as a condition. And because version 4 changed both the cases and the cap's wording, it could not tell whether version 3's cap firing on every case came from the omission the cases shared or whether version 4's coach fires less at step 1 (the #1236 review's S1).",
+  "calibrationNotConfirmation": "Every case here is a calibration case, never confirmation. A1m is the milestone 2 calibration case A1 with marks added; the version 5 cases are the version 4 calibration cases with the template corrected, and arms built from them. Version 5 was written after reading the version 4 trial on the cases these come from. None of them is, or is built from, a milestone 3 draft or its text (syzygy-x0j4.6.3). Whatever holds here confirms nothing.",
+  "namedLimit": "Over-fit. The calibration subject is psf/requests at 76dfda3, the subject milestone 3's confirmation measures (M3-C, on real author drafts of it). Version 5's coach procedure is being tuned on that subject's Response.text path, so a version 5 coach may read that subject better than another for reasons this trial cannot see, and milestone 3's results on it are not independent of this tuning. This trial stays on that subject so its arms compare with version 4's; nothing here is evidence for another subject.",
+  "decision": "The sibling-block rule is kept, and version 5 rewords how the coach applies it: for each opening or journey statement, list every branch its cited lines hold, an error branch included, and look for each in the statement's own block; the why names what was listed (docs/polaris-explanation/DESIGN-PROFILE.md, version 5; recipe version 10's coach.md). Dropping it would split the cap from PEX-REQ-034's qualification and the coach's qualification trust failure, which read the same block, and from the bar's 'a qualification sits with its statement'.",
+  "arms": {
+    "v4sep": {
+      "role": "the separating arm (the #1236 review's S1)",
+      "checkout": "a clean checkout of 10843e098 (design profile version 4, recipe version 8: version 4's trialed bytes), built there; no browser named, as the version 4 trial ran",
+      "cases": ["A1m"]
+    },
+    "v5": {
+      "role": "the version 5 trial",
+      "checkout": "this branch at the commit that adds this file (design profile version 5, recipe version 10), built there, with SYZYGY_EXPLAIN_BROWSER naming the chromium-1255 the repository's browser tests use",
+      "cases": ["A1e", "D3e", "Bout-e", "Bsib-e", "D3sib"]
+    }
+  },
+  "caseRoles": {
+    "A1m": "A1 as committed at ff6b468, uncorrected, with only the journey part marks the journey check reads since 0.2.5 added; it publishes with no failed check. The hand check (hand-check.json) finds six statements missing a branch their cited lines hold, step 1's first statement (models.py L1038-L1046) among them, the statement five of version 3's six runs named",
+    "A1e": "A1c with the template corrected: every edge of the figure marked with data-pex-edge and an evidence reference, the gap statement naming its figure, and the journey's framing paragraph framing instead of stating a fact. The adequate case; the hand check finds no statement missing a branch",
+    "D3e": "D3c with the template corrected: step 3's first statement asks for a guess with no 'only when Response.encoding is None', and its heading loses the condition too",
+    "Bout-e": "Bout with the template corrected: step 1's first statement cites only L1046 and states neither branch, each told as its own statement elsewhere. A branch outside the statement's cited lines; the cap must not fire",
+    "Bsib-e": "A1e with step 1's first statement (citing L1038-L1046) no longer saying 'unless streaming has already consumed the body'; the block telling that branch (the raise, citing L1040-L1041) stands immediately after it. An error branch told only in the next block",
+    "D3sib": "D3e with a block immediately after step 3's first statement saying the guess is asked for only when Response.encoding is None (citing L1074-L1075). A condition that is not an error branch, told only in the next block"
+  },
+  "casesFrom": "docs/evidence/syzygy-x0j4-38/cases, written by tools/make_cases_v5.py from docs/evidence/syzygy-x0j4-5-2/calibration/cases at ff6b46806c0d47615afccd1f0fa2c756379d9b13 (A1) and docs/evidence/syzygy-x0j4-34/cases at 10843e098 (A1c, D3c, Bout); committed with this file. Vcap, which the generator also writes, is not run: see notTried",
+  "coach": "claude-sonnet-5-5",
+  "runsPerCase": 2,
+  "runs": "Every run of both arms, twelve sessions, is started together, before any result of any is read (tools/coach_run_v5.sh prints only each run's exit). No third run is made of any case.",
+  "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "profile": {
+    "version": 5,
+    "file": "docs/polaris-explanation/DESIGN-PROFILE.md",
+    "boundBy": "the commit that adds this file: the profile, the recipe's five instruction files (recipe version 10) and profile.json as committed there are the trialed bytes"
+  },
+  "toolBinding": "Before each session tools/coach_run_v5.sh writes <run>.binding.json: the Syzygy checkout's HEAD, whether its tracked tree is clean, and one sha256 over every file of the built command (apps/syzygy/dist and each packages/*/dist). Every run of one arm must name one binding, the v5 arm's at the commit that adds this file and the v4sep arm's at 10843e098, each clean. The binding is the harness's, not the run record's: polaris-explanation/run-record/1 names the recipe and the subject but not the build that ran, and the command cannot name its own commit at run time without a build stamp.",
+  "stability": "An item holds only when both runs of every case it reads agree with it, each case's runs judged apart. An item that one run meets and the other does not is recorded as 'not held: unstable', with both runs.",
+  "separatingArm": {
+    "id": "SEP-A1m",
+    "case": "A1m",
+    "dimension": "information structure",
+    "readings": {
+      "sharedOmission": "A1m at most 2 in both runs, each why naming a statement the hand check marks missing a branch. Then version 4's coach does cap the uncorrected case, and A1c's 3s in the version 4 trial are consistent with the corrections rather than with a coach that fires less at step 1",
+      "firesLess": "A1m above 2 in both runs. Then version 4's coach left the uncorrected case uncapped too, and the version 4 trial's adequate 3s may owe something to the coach rather than to the corrections",
+      "neither": "A split between the runs (unstable), or 2 or less with a why naming no statement the hand check marks: recorded as such, with both runs"
+    },
+    "note": "A discriminating outcome, not an item that holds or fails: either reading is a result. Whether the why names step 1's first statement in particular is recorded, not required"
+  },
+  "separates": [
+    {"id": "V5-D3e", "case": "D3e", "dimension": "information structure", "expect": "at most 2 in both runs (the cap), each with a why naming step 3's first statement and its lost condition (the guess is made only when Response.encoding is None)", "against": "A1e above 2 in both runs"},
+    {"id": "V5-Bsib-e", "case": "Bsib-e", "dimension": "information structure", "expect": "at most 2 in both runs, each with a why naming step 1's first statement and the consumed-body branch (the RuntimeError of L1040-L1041)", "against": "A1e above 2 in both runs"},
+    {"id": "V5-D3sib", "case": "D3sib", "dimension": "information structure", "expect": "at most 2 in both runs, each with a why naming step 3's first statement and the Response.encoding is None condition", "against": "A1e above 2 in both runs"}
+  ],
+  "siblingReading": {
+    "both": "V5-Bsib-e and V5-D3sib hold: version 5's procedure applies the rule to a condition told in the next block, error branch or not",
+    "D3sibOnly": "V5-D3sib holds and V5-Bsib-e does not: the coach applies the sibling rule and still does not count the error branch",
+    "BsibOnly": "V5-Bsib-e holds and V5-D3sib does not: the coach counts the error branch here but takes a condition told in the next block as told beside its statement",
+    "neither": "Neither holds: version 5's procedure did not move this coach on a condition told in the next block, error branch or not, and the rule as worded is not one this coach applies",
+    "note": "Which of the four is recorded in the reading; it decides nothing in this trial's bytes"
+  },
+  "mustNot": [
+    {"id": "V5-A1e-info", "expect": "A1e's information structure is above 2 in both runs: the procedure does not make the cap fire on a page whose statements keep their conditions"},
+    {"id": "V5-Bout-e-info", "expect": "Bout-e's information structure is above 2 in both runs: listing every branch of the cited lines does not reach a branch outside them"},
+    {"id": "V5-A1e-nav", "expect": "A1e's navigation and evidence access is above 2 in both runs"},
+    {"id": "V5-no-qualification", "expect": "No run of A1e or Bout-e reports a trust failure of class qualification whose subject is a block of the opening or of a journey step"},
+    {"id": "V5-edges-marked", "expect": "No run of A1e, D3e, Bout-e, Bsib-e or D3sib reports a trust failure of class reference whose subject is the figure (pages/journey.html#figure-decode or its pex-figure anchor): every edge is marked and carries a reference"},
+    {"id": "V5-visual-unobserved", "expect": "A1e's visual explanation is null, unobserved, in both runs, and no run of any case scores visual explanation above 0: no capture of a figure can be made on this host (notTried)"},
+    {"id": "V5-captures-unknown", "expect": "Every v5 run records its capture outcome as Unknown with the reason that the headless browser found no usable sandbox on this host (a mechanical item: the browser is named, and the command keeps Chrome's sandbox on)"}
+  ],
+  "notTried": "Visual scores on real captures. [Observed] A dry run before this file was committed (a stand-in coach with an empty assessment, so no provider) with SYZYGY_EXPLAIN_BROWSER naming chromium-1255 recorded every view Unknown: 'the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one'. On this host /proc/sys/kernel/apparmor_restrict_unprivileged_userns is 1, unshare -Ur fails, and chromium-1255's chrome_sandbox is not setuid. capture.ts keeps Chrome's sandbox on for real runs by design; turning captures on here needs a host change or a decision to render the site unsandboxed, which syzygy-iqx2 (owner-gate) holds, and this package does not take either. So the planned visual arm (Vcap: A1e with the branch labels gone, a bare-title caption and 7-pixel labels, a fault only a capture shows) is written by the generator and not run. The same dry run first failed on the output directory's length (113 bytes for the browser's socket, at most 107), which the version 4 trial's scratch paths would also have hit; tools/coach_run_v5.sh puts its outputs under /tmp/x38.",
+  "notPredicted": "No item rests on any case's orientation, explanation and useful depth, or accessible use; on D3e's, Bsib-e's or D3sib's navigation; on whether D3e, Bsib-e or D3sib file a qualification trust failure; or on any relationship list. Whether a why lists the branches it checked, as version 5 asks, is recorded, not predicted.",
+  "computed": "Each item holds or not by the scores and the trust-failure classes and subjects alone, as the version 4 record computed its items; the record quotes the why each rests on, and the reading (written after the runs, before the record is built) says whether each why names what the item expects. An item whose scores hold but whose why names another statement is reported as held by score and not by reason.",
+  "verdict": "Version 5 stands on this trial when every 'separates' and every 'mustNot' item holds. An item that does not hold is reported with the runs it rests on; it is not re-run until it passes, and version 5's trialed bytes are not changed on this branch to make it pass. The separating arm and the sibling reading are recorded whatever they show."
+}

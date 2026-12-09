@@ -21,7 +21,8 @@
 //   file whose name reads as a page but is not one publication admits is a refused page too, named in the contents, since the
 //   site has no place at that name for a notice.
 // - The checks: each figure's text equivalent names every label its drawings show, all of them (PEX-REQ-012); a drawing outside
-//   a figure marked `data-pex-figure` is a figure with no text equivalent, a failed check at the drawing (syzygy-x0j4.17). The
+//   a figure marked `data-pex-figure` is a figure with no text equivalent, a failed check marked after the drawing (syzygy-x0j4.17),
+//   whose route stop is an anchor before it, so a view of the stop holds the drawing (syzygy-x0j4.38). The
 //   check reads labels, not order: whether an equivalent states the figure's order, conditions and outcomes no parse decides
 //   here. Every local resource a
 //   published page loads exists in the site, and every stop the navigation lists exists where it points (PEX-REQ-013). The
@@ -572,7 +573,11 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       const failed = failedMark('text-equivalent', detail);
       insertions.push({ at: element.close!.end, text: failed.mark });
       checks.push({ check: 'text-equivalent', subject: failed.subject, result: 'failed', detail });
-      route.push({ kind: 'figure', href: failed.subject, label: `Drawing ${counters.drawing} of ${name}, outside a marked figure (no text equivalent: check failed)` });
+      // The route's stop is an anchor before the drawing, not the failed mark after it: a view scrolled to the mark puts the
+      // drawing above the viewport, so a capture of the stop would not show it (syzygy-x0j4.38, the #1236 review's S1 carry).
+      const drawingId = `pex-drawing-${counters.drawing}`;
+      insertions.push({ at: element.open.start, text: anchor(drawingId) });
+      route.push({ kind: 'figure', href: `${site}#${drawingId}`, label: `Drawing ${counters.drawing} of ${name}, outside a marked figure (no text equivalent: check failed)` });
       // An edge marked outside a marked figure: no figure's edge check reads it, so its reference check fails where it stands,
       // after the drawing (x0j4.6.1 review N3).
       const strays = [...elementsOf(element.children)].filter((inner) => inner.namespace === 'svg' && hasAttribute(inner, 'data-pex-edge'));

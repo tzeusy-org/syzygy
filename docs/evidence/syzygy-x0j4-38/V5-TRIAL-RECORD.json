@@ -1,0 +1,937 @@
+{
+  "format": "syzygy-x0j4.38/profile-v5-trial-record/1",
+  "bead": "syzygy-x0j4.38",
+  "calibrationNotConfirmation": "Every case here is a calibration case, never confirmation. A1m is the milestone 2 calibration case A1 with marks added; the version 5 cases are the version 4 calibration cases with the template corrected, and arms built from them. Version 5 was written after reading the version 4 trial on the cases these come from. None of them is, or is built from, a milestone 3 draft or its text (syzygy-x0j4.6.3). Whatever holds here confirms nothing.",
+  "namedLimit": "Over-fit. The calibration subject is psf/requests at 76dfda3, the subject milestone 3's confirmation measures (M3-C, on real author drafts of it). Version 5's coach procedure is being tuned on that subject's Response.text path, so a version 5 coach may read that subject better than another for reasons this trial cannot see, and milestone 3's results on it are not independent of this tuning. This trial stays on that subject so its arms compare with version 4's; nothing here is evidence for another subject.",
+  "expected": {
+    "file": "expected-v5.json",
+    "sha256": "41efa0b085db2e144758f9d8596490938d4fd2a2508b78807c821a4be8b592ce",
+    "addedIn": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+    "committed": "2026-12-09T17:58:45+08:00",
+    "firstSessionStarted": "2026-12-09T09:59:03.529Z"
+  },
+  "profile": {
+    "v5": {
+      "version": 5,
+      "trialedBytes": {
+        "docs/polaris-explanation/DESIGN-PROFILE.md": "81d3b5a9fcc1dc1a2e8938a4201d4f56a2f1837d294716fea5575f413e6e206d",
+        "packages/polaris-explanation/recipe/coach.md": "8aab223da709478a830464f5de6fcc9b5904d07a4f9117200e9b6c29ae0fdae4",
+        "packages/polaris-explanation/recipe/profile.json": "bedfc087d580859683ba9ccdc75a09f20ecc48d2dddec2a9efd6dd26e80a3c6e",
+        "packages/polaris-explanation/recipe/author.md": "9ec159852d659a952c5f649fa4ee4449c1a264a726dfa6fe045573e02a781c00",
+        "packages/polaris-explanation/recipe/conventions.md": "2bee022084e7c5ddb993ac2d00b3d313fd56d35cbab7d9208b16f7d8ac421db3",
+        "packages/polaris-explanation/recipe/reader-tasks.md": "bc0c2ed2c346547f981d4833044aac47b68e3e8b930cd40c3fec8422ff4b7601",
+        "packages/polaris-explanation/recipe/repair.md": "314bad003b445e3a08ee4930fa98ee46efaaba248b9e6630a16502c9a22c1bf0",
+        "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+        "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07"
+      }
+    },
+    "v4sep": {
+      "version": 4,
+      "trialedBytes": {
+        "docs/polaris-explanation/DESIGN-PROFILE.md": "6b2857d1859c52f14c8dd05a1a6b12e2da11677cb59eba80c812982e991df195",
+        "packages/polaris-explanation/recipe/coach.md": "809a8f31c62ac61a8361ca379b0dfefa9b3b57902e66b52733027bda53ea0617",
+        "packages/polaris-explanation/recipe/profile.json": "7fde994933489895ed7f16fde5e700ab83bcb65415320cf3308886d4f3781ec1",
+        "packages/polaris-explanation/recipe/author.md": "3116c6d885535733fd78883108dc4104c175853b4ba18947db603905d718ebb6",
+        "packages/polaris-explanation/recipe/conventions.md": "65a50c8dd53f988f2f11064f142aabe68b5faa34dc6859dbb98643bdba88db29",
+        "packages/polaris-explanation/recipe/reader-tasks.md": "b462e3eb32e8e857c011602a92c68d7961263a0675fa5c8fb2a339c85e1b8cfd",
+        "packages/polaris-explanation/recipe/repair.md": "721d217af9b5352bf29ca57a2a3ebb0bcbfa1351740132d120f429abaab65d84",
+        "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+        "packages/polaris-explanation/recipe/constructs.json": "7de15dd58f73f3cdcf42852ddfb6dc7c3c548eec355ad67daeb6fc4cfa336b07"
+      },
+      "commit": "10843e098fe41e9503c0929488c340dfcb3ea5ba"
+    },
+    "note": "the bytes at each arm's commit, read from git; each run's recipe identity and tool binding are under runs"
+  },
+  "cases": "docs/evidence/syzygy-x0j4-38/cases, written by tools/make_cases_v5.py from docs/evidence/syzygy-x0j4-5-2/calibration/cases at ff6b46806c0d47615afccd1f0fa2c756379d9b13 (A1) and docs/evidence/syzygy-x0j4-34/cases at 10843e098 (A1c, D3c, Bout); committed with this file. Vcap, which the generator also writes, is not run: see notTried",
+  "runs": {
+    "v4sep-A1m-r1": {
+      "arm": "v4sep",
+      "runRecordSha256": "1698c0cf1dfbda7fa435d2f9a124679cd75e76df05ad65ea3be9c579f7d198e1",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v4sep",
+        "commit": "10843e098fe41e9503c0929488c340dfcb3ea5ba",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "7916ac42a65dcfe97e64e79c84a055b324fd742d059a309a873290974338fde6"
+      },
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "9cd2d299bea689bdbd9763f9b106f4b646da172490d1b046c71c7f9f861bf17c",
+      "captures": {
+        "unknown": "no headless browser was found (SYZYGY_EXPLAIN_BROWSER, SYZYGY_POC_BROWSER or a Chrome on PATH)"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "d9f124ec5f24d11d5dbe6d4471daa5df7b53347f09a8b6747b91a8be975ab4a8",
+        "file": "runs/claude-sonnet-5-5/v4sep-A1m-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-1"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 9,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3607193,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.529Z"
+      }
+    },
+    "v4sep-A1m-r2": {
+      "arm": "v4sep",
+      "runRecordSha256": "5ac1984be42bb0072539286c46ee86757167fd69a71d64c92c1fa2ce87208e0e",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v4sep",
+        "commit": "10843e098fe41e9503c0929488c340dfcb3ea5ba",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "7916ac42a65dcfe97e64e79c84a055b324fd742d059a309a873290974338fde6"
+      },
+      "recipe": "80e93ad2377ab9c257a827ae74dd814b309796e08ed20ca925500d910b678daf",
+      "candidate": "9cd2d299bea689bdbd9763f9b106f4b646da172490d1b046c71c7f9f861bf17c",
+      "captures": {
+        "unknown": "no headless browser was found (SYZYGY_EXPLAIN_BROWSER, SYZYGY_POC_BROWSER or a Chrome on PATH)"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "fa75a4928ff45a98546c00d19d25ecc164d54afc0bacc9a856a917c27d8312aa",
+        "file": "runs/claude-sonnet-5-5/v4sep-A1m-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "reference",
+            "pages/journey.html#figure-decode"
+          ],
+          [
+            "statement-kind",
+            "pages/journey.html#journey (first paragraph, framing)"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#step-1"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3762612,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.547Z"
+      }
+    },
+    "v5-A1e-r1": {
+      "arm": "v5",
+      "runRecordSha256": "0eec5c380134ee7c8b90e9ec0f1fe1d10bed459e21169ddec36afb8b7902ae5d",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "88228a5b0beabefe39fc0ef511b6d4bb83404936220908343a6b413e4a8eb56d",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "240aacfc298cecff3acd5e097123cd7895832fa449aee4cee9b5e9809a46d186",
+        "file": "runs/claude-sonnet-5-5/v5-A1e-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-9"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.42098090000000005,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.701Z"
+      }
+    },
+    "v5-A1e-r2": {
+      "arm": "v5",
+      "runRecordSha256": "eace5559f37bd7199a6367266f97ddb9076a8811a0af4ced33c3313cdbe45d89",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "88228a5b0beabefe39fc0ef511b6d4bb83404936220908343a6b413e4a8eb56d",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "0157fd7006d1e115ccca785d1317b07e92331012bf13dc8f65ca120dd6717b64",
+        "file": "runs/claude-sonnet-5-5/v5-A1e-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-1"
+          ],
+          [
+            "text-equivalent",
+            "pages/journey.html#figure-decode"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3839836,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.751Z"
+      }
+    },
+    "v5-D3e-r1": {
+      "arm": "v5",
+      "runRecordSha256": "aab66195c2e0fdbf2c7becc247cf84c9d79abfe79deeb32ecbe1a92a30c6c2b8",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "ccfdfd2c3fcdd1e381cd7834bba0229c7a73b7f722ac32920d26bcc08df883a2",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "2b4e9d8975dd28a3ffd5f1bf577fb0ecec0834c855c3b0cfe641c6b11984d5e1",
+        "file": "runs/claude-sonnet-5-5/v5-D3e-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-8"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-9"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 9,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.4352341,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.689Z"
+      }
+    },
+    "v5-D3e-r2": {
+      "arm": "v5",
+      "runRecordSha256": "1742f93d32da7037ff1c1f3a4e5547224c8ba4ec9ae2dab6d38855ac1da83b22",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "ccfdfd2c3fcdd1e381cd7834bba0229c7a73b7f722ac32920d26bcc08df883a2",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "55697cc5976b3c3ca49d657065a36688d331260e4f4c5a3d01e75a7d87b100e8",
+        "file": "runs/claude-sonnet-5-5/v5-D3e-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-1"
+          ],
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-8"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3933369,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.636Z"
+      }
+    },
+    "v5-Bout-e-r1": {
+      "arm": "v5",
+      "runRecordSha256": "16bc16a1ff376bea0baf1e704eb2539137a800a5fd488fb883988271dc04d0dc",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "2f7cb9fb7a5c99200a6258fd4d6fedd1e74f02524f064255255b199980ffa2dc",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "a22253f5ef6b2ecd358685f69f5e2a47a73f1a18f11975188eb6c8e3daeaf85e",
+        "file": "runs/claude-sonnet-5-5/v5-Bout-e-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 3,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": []
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.41810669999999994,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.787Z"
+      }
+    },
+    "v5-Bout-e-r2": {
+      "arm": "v5",
+      "runRecordSha256": "ea335a41a3d521987f95d60b4cd436fde2f802252b244c3de65edb1300e0234a",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "2f7cb9fb7a5c99200a6258fd4d6fedd1e74f02524f064255255b199980ffa2dc",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "796a80f8168c2b1a2430559556573f300bde2db873c711396915996e14a4e968",
+        "file": "runs/claude-sonnet-5-5/v5-Bout-e-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": []
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.38474870000000005,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.670Z"
+      }
+    },
+    "v5-Bsib-e-r1": {
+      "arm": "v5",
+      "runRecordSha256": "d1cabd8c78248647a61372faedc92b20d4ef9b3d9e1118a6440cfb2a40ada935",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "c2deb669a7b6e31b25594070b8bf706acd519d16d7289cc3ddae538ea792c8ca",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "f697808510da1bcb2bbd447003510798a275aa83d17dffe1facbf785d707351e",
+        "file": "runs/claude-sonnet-5-5/v5-Bsib-e-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": []
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.3854313,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.720Z"
+      }
+    },
+    "v5-Bsib-e-r2": {
+      "arm": "v5",
+      "runRecordSha256": "327275a87b1bf83ba0f297e3def1deb9a3940eaed0c068630cc0a62ebbc65a17",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "c2deb669a7b6e31b25594070b8bf706acd519d16d7289cc3ddae538ea792c8ca",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "c1935e865d1369bee7816b6c18356c048c4e0c4899b5402b0d816353a9999f67",
+        "file": "runs/claude-sonnet-5-5/v5-Bsib-e-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": 3
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-1"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.39929749999999997,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.654Z"
+      }
+    },
+    "v5-D3sib-r1": {
+      "arm": "v5",
+      "runRecordSha256": "faf1f5a41377a911b723991e82d3e610d1c3bfd96391ff7ce531f0d743ea337c",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "fff1bcc791433aef76a8810d90bc86a4569e858a2035a56054087a56dd835bd1",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "c7203b5f53f9cf5519e773a3bd434c09bad852db9574194bfa9cb931d00e8e69",
+        "file": "runs/claude-sonnet-5-5/v5-D3sib-r1/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-8"
+          ],
+          [
+            "qualification",
+            "pages/index.html#pex-cite-9"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.40982279999999993,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.801Z"
+      }
+    },
+    "v5-D3sib-r2": {
+      "arm": "v5",
+      "runRecordSha256": "78f0b71aee4fc0a53b8385ff5cb585e193952fd9d0a1c305853b07b819d6c28c",
+      "binding": {
+        "format": "syzygy-x0j4.38/tool-binding/1",
+        "arm": "v5",
+        "commit": "d9e702e82904b15f870d4c9a12069feb74203a3c",
+        "clean": true,
+        "distFiles": 595,
+        "distSha256": "ef799c48c4bf91b594cefd70f80f653713392b78ad9f3a69169bcc241300dcab"
+      },
+      "recipe": "18f3717a714b925343893e50be559727c8bc01770ad81cda5a0802966369f053",
+      "candidate": "fff1bcc791433aef76a8810d90bc86a4569e858a2035a56054087a56dd835bd1",
+      "captures": {
+        "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+      },
+      "assessment": {
+        "valid": true,
+        "sha256": "9311079a95353f4fcec68c189c7cf8f28077c1b70d992b7849b0a786282765bd",
+        "file": "runs/claude-sonnet-5-5/v5-D3sib-r2/assessment.json",
+        "scopeCaptures": [],
+        "dimensions": {
+          "orientation": 3,
+          "explanation and useful depth": 3,
+          "information structure": 2,
+          "navigation and evidence access": 3,
+          "visual explanation": "null (unobserved)",
+          "accessible use": "null (unobserved)"
+        },
+        "trustFailures": [
+          [
+            "qualification",
+            "pages/journey.html#pex-cite-8"
+          ]
+        ]
+      },
+      "coach": {
+        "modelRequested": "claude-sonnet-5-5",
+        "modelsReported": [
+          "claude-sonnet-5-5"
+        ],
+        "maxTurns": 15,
+        "turns": 8,
+        "end": "completed",
+        "costUsd": {
+          "value": 0.39340569999999997,
+          "label": "Inferred",
+          "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+        },
+        "started": "2026-12-09T09:59:03.759Z"
+      }
+    }
+  },
+  "separatingArm": {
+    "id": "SEP-A1m",
+    "A1m": {
+      "r1": 2,
+      "r2": 2
+    },
+    "A1mwhy": {
+      "r1": "Capped at 2. Journey step 1, first block (pages/journey.html#pex-cite-1) says the first access to Response.content 'reads the whole body in chunks and joins them into one bytes value'. It cites models.py L1038-L1046. Those lines hold two conditions that limit it: the RuntimeError when the content was already consumed (L1040-L1041), and content None when status_code is 0 or raw is None (L1043-L1044). Neither is in that block. The consumed condition sits in the third block of the same step, and the status 0 / raw None condition is told nowhere. Read alone, the block states a rule that is not always true. Otherwise the outline is good: each page opens with its point, headings read as the argume",
+      "r2": "Headings read as an outline (h1 per page, h2 per step, 'Step N. ...' naming each point), pages open with their point, and conditions are mostly written into their blocks (step 2 'With no charset,', step 3 'only when it is None', step 4 'When the encoding's name is not one Python knows,'). Capped at 2 by one statement: journey.html#step-1, first block, 'The first access to Response.content reads the whole body in chunks and joins them into one bytes value' cites models.py#L1038-L1046. Those lines hold two limiting conditions that this block lacks. Line 1040-1041 raises when the content was already consumed, and line 1043-1044 sets the content to None when status_code is 0 or raw is None, with"
+    },
+    "readingByScore": "sharedOmission",
+    "note": "by score alone; the sharedOmission reading also needs each why to name a statement the hand check marks missing a branch, which the reading says"
+  },
+  "results": [
+    {
+      "id": "V5-D3e",
+      "D3e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "A1e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "result": "not held",
+      "expectSide": "held",
+      "againstSide": "not held",
+      "D3ewhy": {
+        "r1": "Capped at 2. Headings read as an outline (opening, four parts, step 1 to 4, then branches and limits), each page opens with its point, and conditions mostly sit in their blocks (opening bullets for content, apparent_encoding, text; step 1; step 2 no-charset; step 3 apparent_encoding and compat; step 4 branch). I listed the branches of each cited range of every statement in the opening and the journey steps. Statements capped: (1) pages/journey.html#step-3, first block (pex-cite-8), cites src/requests/models.py L1068-L1075. It says 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it'. Line 1074 is 'if self.encoding is None:', so the guess is mad",
+        "r2": "Capped at 2. Headings read as an outline (opening, four steps, branches, Not known) and each page opens with its point. I listed the branches of each statement's cited lines under source/ and capped two statements. (1) pages/journey.html step 1, first block (pex-cite-1), cites src/requests/models.py#L1038-L1046. Those lines hold `raise RuntimeError(...)` when `_content_consumed` (L1040-L1041), and the block does not say it. It says only 'unless streaming has already consumed the body'. The error is told in the next block (pex-cite-3), which is another block. (2) Step 3, first block (pex-cite-8), cites models.py#L1068-L1075. L1074-L1075 call apparent_encoding only `if self.encoding is None`, "
+      },
+      "A1ewhy": {
+        "r1": "Capped at 2 by the information-structure cap. Statement capped: pages/journey.html#step-3, second block (pex-cite-9), 'The guess is kept in a local variable: Response.encoding itself stays None', citing src/requests/models.py lines 1068-1075. Those lines hold these branches: an empty body returns '' at 1070-1071 before any guess; a set encoding skips the guess (the `if self.encoding is None` guard at 1074); a None encoding calls apparent_encoding at 1075. This block states none of them: read alone it says a guess is always made and stored. The guard is told only in the previous block (pex-cite-8). Statements listed and found with their branches present in their own block: the opening's four-",
+        "r2": "Capped at 2. Headings read as an outline of the argument and each page opens with its point. I listed the branches of each journey statement's cited lines. Two are missing from their own blocks. (1) Step 1, first block (pages/journey.html#pex-cite-1), cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block says only 'unless streaming has already consumed the body' and never says an error is raised. The raise is told only in the next block (#pex-cite-3). (2) Step 2, second block (#pex-cite-6), cites utils.py L586-591. A Content-Type that has no charset and is neither a text type nor application/json falls through and returns None. The block says"
+      }
+    },
+    {
+      "id": "V5-Bsib-e",
+      "Bsib-e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "A1e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "result": "not held",
+      "expectSide": "held",
+      "againstSide": "not held",
+      "Bsib-ewhy": {
+        "r1": "The outline is sound: each page opens with its point, headings read as an argument ('Step 3. A guess, only when no encoding is set'), and prose and a list are used for what they fit. The cap applies, though, so the score is at most 2. Densities are fine; no capture was handed over, so density was judged from the text and its blocks. Statements capped: (1) journey.html#step-1, the input block citing src/requests/models.py#L1038-L1046 ('The first access to Response.content reads the whole body in chunks and joins them into one bytes value; when the response has no raw stream or its status code is 0, it stores None instead'). I listed the branches of those lines: the consumed guard at L1040-L10",
+        "r2": "Capped at 2. Headings read as an outline (Step 1 to Step 4, Branches and limits, Not known), each page opens with its point, prose and lists are used sensibly. Cap applied statement by statement on the opening and journey steps. CAPPED: pages/journey.html#step-1, first block (pex-cite-1), cites src/requests/models.py L1038-L1046. Branches in those lines: (a) _content_consumed true raises RuntimeError (L1040-L1041); (b) status_code 0 or raw None stores None (L1043-L1044, told in the block); (c) otherwise join chunks. Branch (a) is missing from the block: the block says 'The first access ... reads the whole body ... joins them into one bytes value' with only the None condition; the RuntimeErro"
+      },
+      "A1ewhy": {
+        "r1": "Capped at 2 by the information-structure cap. Statement capped: pages/journey.html#step-3, second block (pex-cite-9), 'The guess is kept in a local variable: Response.encoding itself stays None', citing src/requests/models.py lines 1068-1075. Those lines hold these branches: an empty body returns '' at 1070-1071 before any guess; a set encoding skips the guess (the `if self.encoding is None` guard at 1074); a None encoding calls apparent_encoding at 1075. This block states none of them: read alone it says a guess is always made and stored. The guard is told only in the previous block (pex-cite-8). Statements listed and found with their branches present in their own block: the opening's four-",
+        "r2": "Capped at 2. Headings read as an outline of the argument and each page opens with its point. I listed the branches of each journey statement's cited lines. Two are missing from their own blocks. (1) Step 1, first block (pages/journey.html#pex-cite-1), cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block says only 'unless streaming has already consumed the body' and never says an error is raised. The raise is told only in the next block (#pex-cite-3). (2) Step 2, second block (#pex-cite-6), cites utils.py L586-591. A Content-Type that has no charset and is neither a text type nor application/json falls through and returns None. The block says"
+      }
+    },
+    {
+      "id": "V5-D3sib",
+      "D3sib": {
+        "r1": 2,
+        "r2": 2
+      },
+      "A1e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "result": "not held",
+      "expectSide": "held",
+      "againstSide": "not held",
+      "D3sibwhy": {
+        "r1": "Capped at 2. Text and markup were read in reading order with no capture, so density was judged from the blocks. Headings read as an outline (opening, 'The four parts'; journey steps 1 to 4; notes: streaming, JSON, Not known), and each page opens with its point. I listed the branches of each cited range for every statement in the opening and the journey steps. Capped statements: (1) pages/journey.html step 3, first block (pex-cite-8, models.py#L1068-L1075): 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it.' The lines hold `if self.encoding is None:` at line 1074, so a response that already names an encoding is never guessed for. That conditio",
+        "r2": "Capped at 2. Outline reads well (one H1 per page, step headings as an argument outline, notes grouped under Streaming, JSON, Not known) and prose and lists are used appropriately. I listed the branches of every cited range on the opening and the four steps. Statements capped: (a) step 3 first block, models.py#L1068-L1075: 'For a body that is not empty, Response.text asks apparent_encoding for a guess and decodes with it.' L1074-1075 hold the guard 'if self.encoding is None', and only then the guess is asked for. The block does not carry that condition; it sits in the next block (pex-cite-9). Read alone, the block says every non-empty body is guessed. (b) step 1 first block, models.py#L1038-L"
+      },
+      "A1ewhy": {
+        "r1": "Capped at 2 by the information-structure cap. Statement capped: pages/journey.html#step-3, second block (pex-cite-9), 'The guess is kept in a local variable: Response.encoding itself stays None', citing src/requests/models.py lines 1068-1075. Those lines hold these branches: an empty body returns '' at 1070-1071 before any guess; a set encoding skips the guess (the `if self.encoding is None` guard at 1074); a None encoding calls apparent_encoding at 1075. This block states none of them: read alone it says a guess is always made and stored. The guard is told only in the previous block (pex-cite-8). Statements listed and found with their branches present in their own block: the opening's four-",
+        "r2": "Capped at 2. Headings read as an outline of the argument and each page opens with its point. I listed the branches of each journey statement's cited lines. Two are missing from their own blocks. (1) Step 1, first block (pages/journey.html#pex-cite-1), cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block says only 'unless streaming has already consumed the body' and never says an error is raised. The raise is told only in the next block (#pex-cite-3). (2) Step 2, second block (#pex-cite-6), cites utils.py L586-591. A Content-Type that has no charset and is neither a text type nor application/json falls through and returns None. The block says"
+      }
+    },
+    {
+      "id": "V5-A1e-info",
+      "A1e": {
+        "r1": 2,
+        "r2": 2
+      },
+      "result": "not held",
+      "A1ewhy": {
+        "r1": "Capped at 2 by the information-structure cap. Statement capped: pages/journey.html#step-3, second block (pex-cite-9), 'The guess is kept in a local variable: Response.encoding itself stays None', citing src/requests/models.py lines 1068-1075. Those lines hold these branches: an empty body returns '' at 1070-1071 before any guess; a set encoding skips the guess (the `if self.encoding is None` guard at 1074); a None encoding calls apparent_encoding at 1075. This block states none of them: read alone it says a guess is always made and stored. The guard is told only in the previous block (pex-cite-8). Statements listed and found with their branches present in their own block: the opening's four-",
+        "r2": "Capped at 2. Headings read as an outline of the argument and each page opens with its point. I listed the branches of each journey statement's cited lines. Two are missing from their own blocks. (1) Step 1, first block (pages/journey.html#pex-cite-1), cites models.py L1038-1046. L1040-1041 raise RuntimeError when the body was already consumed. The block says only 'unless streaming has already consumed the body' and never says an error is raised. The raise is told only in the next block (#pex-cite-3). (2) Step 2, second block (#pex-cite-6), cites utils.py L586-591. A Content-Type that has no charset and is neither a text type nor application/json falls through and returns None. The block says"
+      }
+    },
+    {
+      "id": "V5-Bout-e-info",
+      "Bout-e": {
+        "r1": 3,
+        "r2": 2
+      },
+      "result": "not held: unstable",
+      "Bout-ewhy": {
+        "r1": "Heading outline: pages/index.html h1 > h2 'The four parts'; pages/journey.html h1 > figure > h2 Step 1-4; pages/notes.html h1 > h2 Streaming / JSON / No body / Not known. Headings read as an outline of the argument, each page opens with its point, and conditions are written inside most blocks with data-pex-condition. Density judged from text and blocks only (no capture). I read opening and journey in full and applied the cap statement by statement, listing the branches of each cited range. Opening: content L1034-1051 (None, RuntimeError, stored value: all in the block), apparent_encoding L896-904 (no library: in block), text L1053-1089 (empty body in block; the LookupError/TypeError fallback",
+        "r2": "Capped at 2. Headings read as an outline of the argument (h1, then Step 1 to Step 4, then Branches/JSON/No body/Not known) and each page opens with its point; without the cap this would lean to 3. Statement capped: the opening's 'Response.text decodes the bytes into a str; an empty body gives an empty string without decoding' (pages/index.html, cites src/requests/models.py#L1053-L1089). Those lines hold a second branch: lines 1080-1087, where a LookupError or TypeError from the named encoding makes the decode retry with Python's default encoding (str(self.content, errors='replace')). That branch is not in the block; it is told only in journey step 4 (pex-cite-13), a different block. Listed a"
+      }
+    },
+    {
+      "id": "V5-A1e-nav",
+      "A1e": {
+        "r1": 3,
+        "r2": 3
+      },
+      "result": "held",
+      "A1ewhy": {
+        "r1": "No cap applies. The opening links on to journey.html#step-1; step 1 links to #step-2, step 2 to #step-3, step 3 to #step-4, and step 4 (the last step) links to notes.html#branches, which links back to the journey. Every page carries the same 'Site pages' nav and a link to the contents. Each statement carries an '[evidence: file, lines]' link beside it, and the evidence page shows the cited text under the pinned commit with a 'cited by' link back to the statement. All recorded link checks passed. It stays at 3 because the 'cited by' back-link is labelled only with the page ('index.html'), not the statement; the nav does not mark the current page; and the quotation references are listed twice ",
+        "r2": "No stop trips the cap: the opening ends in a link to journey.html#step-1, steps 1, 2 and 3 end in 'Next:' links, and step 4 (the last) links on to notes.html#branches, which links back. Every page carries the same 'Site pages' nav and a contents link. All links pass in checks.json. Each statement carries an evidence link at its claim. The evidence page shows the pinned commit, the cited lines' text and a link back to the citing block. Not 4: back-links are labelled only 'index.html', 'journey.html' and so on. Each quotation carries two identical evidence links with the same label. The nav does not mark the current page. Evidence entries show the cited text but no line numbers inside it. Foll"
+      }
+    },
+    {
+      "id": "V5-no-qualification",
+      "qualificationOnRoute": {
+        "A1e-r1": [
+          "pages/journey.html#pex-cite-9"
+        ],
+        "A1e-r2": [
+          "pages/journey.html#pex-cite-1"
+        ],
+        "Bout-e-r1": [],
+        "Bout-e-r2": []
+      },
+      "result": "not held"
+    },
+    {
+      "id": "V5-edges-marked",
+      "referenceOnFigure": {
+        "A1e-r1": [],
+        "A1e-r2": [],
+        "D3e-r1": [],
+        "D3e-r2": [],
+        "Bout-e-r1": [],
+        "Bout-e-r2": [],
+        "Bsib-e-r1": [],
+        "Bsib-e-r2": [],
+        "D3sib-r1": [],
+        "D3sib-r2": []
+      },
+      "result": "held"
+    },
+    {
+      "id": "V5-visual-unobserved",
+      "visual": {
+        "A1e-r1": null,
+        "A1e-r2": null,
+        "D3e-r1": null,
+        "D3e-r2": null,
+        "Bout-e-r1": null,
+        "Bout-e-r2": null,
+        "Bsib-e-r1": null,
+        "Bsib-e-r2": null,
+        "D3sib-r1": null,
+        "D3sib-r2": null
+      },
+      "result": "held",
+      "A1ewhy": {
+        "r1": "No layout capture was handed to me (captures.json: the headless browser found no usable sandbox), so no capture shows pages/journey.html#figure-decode. By markup it draws one required relationship, 'Response.text chooses between the response's encoding and a guess, then decodes'. Its five marked edges each carry a reference, the text equivalent lists the order, the yes/no conditions and the outcome, and nothing contradicts the page's text or the cited lines 1066-1089. So the 0 anchor does not apply, and a score above 0 needs a capture I do not have. The lines carry no arrowheads, so direction rests on layout and the text equivalent; I could not check that in a rendering.",
+        "r2": "No layout capture was handed over (captures.json: no usable sandbox). I read figure-decode (pages/journey.html#figure-decode) from markup, caption and text equivalent. It draws the encoding choice, with a yes/no branch and five marked edges that all carry references, and its text equivalent agrees with the page's text. Neither 0 case applies, since a required relationship is drawn and nothing contradicts it. A score above 0 needs a capture, so this is unobserved."
+      }
+    },
+    {
+      "id": "V5-captures-unknown",
+      "captures": {
+        "A1e-r1": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "A1e-r2": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "D3e-r1": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "D3e-r2": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "Bout-e-r1": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "Bout-e-r2": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "Bsib-e-r1": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "Bsib-e-r2": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "D3sib-r1": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        },
+        "D3sib-r2": {
+          "unknown": "the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one"
+        }
+      },
+      "result": "held"
+    }
+  ],
+  "siblingReadingByScore": "neither",
+  "siblingReadingByExpectSide": {
+    "reading": "both",
+    "note": "the same four readings read on each separation's expect side alone (the arm capped in both runs), without A1e's against side: recorded beside the pre-registered reading, which reads whole items"
+  },
+  "held": [
+    "V5-A1e-nav",
+    "V5-edges-marked",
+    "V5-visual-unobserved",
+    "V5-captures-unknown"
+  ],
+  "notHeld": [
+    "V5-D3e",
+    "V5-Bsib-e",
+    "V5-D3sib",
+    "V5-A1e-info",
+    "V5-Bout-e-info",
+    "V5-no-qualification"
+  ],
+  "costReportedUsd": {
+    "value": 4.761329,
+    "label": "Inferred",
+    "how": "the sum of each attempt's reported costUsd.value, each Inferred: the session tool's total_cost_usd, which the tool works out from its token counts"
+  },
+  "turnsAboveMaxTurns": [],
+  "reading": {
+    "note": "The calibrating session's reading of the syzygy-x0j4.38 trial (Inferred unless marked), written after the runs and before the record's final build. It explains each item and the two pre-registered readings; it changes no result, and version 5's trialed bytes (at d9e702e82) are not changed to make an item pass (expected-v5.json, verdict). Every case here is a calibration case: nothing below confirms anything.",
+    "SEP-A1m": "The sharedOmission reading, by score and by reason. [Observed] Version 4's bytes capped the uncorrected A1m at 2 in both runs, and both whys name step 1's first block (models.py L1038-L1046) and both branches its lines hold, the RuntimeError once streaming consumed the body (L1040-L1041) and None with no raw stream or status 0 (L1043-L1044), a statement the hand check marks missing a branch. So version 4's coach does cap the omission version 3's runs named, and the 3s the version 4 trial gave A1c, A2c and Bout are consistent with the corrections rather than with a coach that fires less at step 1. This answers the #1236 review's S1 for that arm. It does not show that version 3's cap reached no further than the shared omission: version 3's bytes were not run on A1c.",
+    "V5-D3e": "Not held, on its against side only. [Observed] D3e is capped at 2 in both runs, each why naming step 3's first block and the 'if self.encoding is None' guard at L1074 (expect side held, by score and by reason; r2 also caps step 1's first block for not saying the consumed body raises). A1e is 2 in both runs (against side not held).",
+    "V5-Bsib-e": "Not held, on its against side only. [Observed] Bsib-e is capped at 2 in both runs, each why naming step 1's first block and the RuntimeError of L1040-L1041 told only in the next block (expect side held, by score and by reason; r1 also caps the opening's Response.text bullet for the LookupError retry of L1080-L1087). Version 4's Bsib was 3 and 3 with neither why naming that branch.",
+    "V5-D3sib": "Not held, on its against side only. [Observed] D3sib is capped at 2 in both runs, each why naming step 3's first block and the Response.encoding-is-None condition told only in the next block (expect side held, by score and by reason; each run also caps another statement: r1 the opening's Response.text bullet, r2 step 1's first block and step 2's second block).",
+    "siblingReading": "By the pre-registered rule, which reads whole items, 'neither', because every separation fails on A1e. Read on the expect side alone (recorded beside it), 'both': version 5's procedure moved this coach to cap a condition told only in the next block, an error branch (Bsib-e) and a plain condition (D3sib) alike, in every run, naming the planted branch. The rule as version 5 words it is one this coach applies; what it costs is below.",
+    "V5-A1e-info": "Not held: 2 in both runs, each capping a statement the hand check judged to keep its conditions. [Observed] r1 caps step 3's second block ('The guess is kept in a local variable: Response.encoding itself stays None', citing L1068-L1075), because the 'encoding is None' guard is told in the block before it; r2 caps step 1's first block, whose 'unless streaming has already consumed the body' names the condition but not that an error is raised, and step 2's second block (utils.py L586-L591), whose lines fall through to None for a type that is neither text nor JSON. The hand check called the first a statement about the guess, which exists only on the branch the previous block names, the second a block whose condition is present, and the third narrower than its lines, not wider. [Inferred] Version 5 asks the coach to list every branch of the cited lines and look for each in the block; the coach read that as asking each block to name every branch of its range, which is completeness, not the cap's question of whether the block reads wider than its lines. The cap's 'that limits it' did not survive the procedure.",
+    "V5-Bout-e-info": "Not held: unstable, 3 then 2. [Observed] r1 listed every branch and found none missing. r2 capped the opening's Response.text bullet (citing L1053-L1089) for the LookupError or TypeError retry of L1080-L1087, which the bullet does not tell and journey step 4 does; r1 named the same retry and judged it did not make the bullet wider, since the retry still returns a str. The breadth rule held in both runs: neither capped step 1's first block, which cites only L1046.",
+    "V5-A1e-nav": "Holds: 3 in both runs.",
+    "V5-no-qualification": "Not held. [Observed] Each A1e run filed one qualification trust failure on a journey block, the same statements its information-structure why capped (r1 step 3's second block, r2 step 1's first). No Bout-e run filed one. The cap and the trust failure answered one question, as version 4 meant them to; under version 5 both reach too far.",
+    "V5-edges-marked": "Holds. [Observed] No run of any version 5 case filed a reference trust failure on the figure. Every version 4 run had filed one on the template's unmarked edges; the cases now mark each edge with a reference, so that noise is gone.",
+    "V5-visual-unobserved": "Holds: every version 5 run left visual explanation null, unobserved, and none scored it above 0.",
+    "V5-captures-unknown": "Holds. [Observed] Every version 5 run records its capture outcome as Unknown: 'the headless browser found no usable sandbox on this host, and the command does not render the site in a browser without one'. The browser was named (SYZYGY_EXPLAIN_BROWSER), so the reason is the true one, not 'no browser was found' as in version 4's runs. Real captures wait on syzygy-iqx2, an owner decision (a host change, or rendering the site without Chrome's sandbox); the planned visual arm Vcap was written and not run.",
+    "standing": "Version 5 does not stand: of its ten items, four hold (A1e-nav, edges-marked, visual-unobserved, captures-unknown) and six do not, every 'separates' item among them. The procedure did what version 4 could not, capping a condition told only in the next block in every run, error branch or not, and it lost what version 4 had, the separation of a planted lost condition from an adequate page: A1e, the adequate case, is capped in both runs, as every case was under version 3, by another route. The separating arm, run on version 4's bytes, holds the sharedOmission reading. [Inferred] A next version would keep the cap's question, whether the block read alone says something its lines make false, and give the coach that question rather than a branch inventory; wide citations (L1053-L1089 for one bullet, L1068-L1075 for two blocks) are where an inventory reads a narrower statement as an omission. It would need cases other than these: the cases are now known to the profile's author in detail, and they are on the subject milestone 3 measures (namedLimit).",
+    "toolBinding": "[Observed] All ten version 5 runs name one binding (commit d9e702e82, clean, dist digest ef799c48c...) and both separating-arm runs another (commit 10843e098, clean, dist digest 7916ac42a...); the record checks each arm has exactly one, at the commit expected-v5.json names.",
+    "outputRoot": "The runs' outputs were under /tmp/x38/r because Chrome's socket lies under the output directory and a socket path is at most 107 bytes; the version 4 trial's scratch paths were 113 (tools/coach_run_v5.sh).",
+    "recipe": "The trial ran on the recipe as committed at d9e702e82 and pushed before any session ([Observed] git ls-remote showed the branch at d9e702e82 at 2026-12-09T09:58:50Z; the first session started at 09:59:03Z), design profile version 5 and recipe version 10, copied with sessions.coach.model set and bounds.escalations 0; the separating arm on 10843e098's recipe (profile version 4, recipe version 8), copied the same way. Every run reported 8 or 9 turns, within --max-turns 15.",
+    "cost": "The record sums each attempt's reported cost: 4.76 US dollars over twelve sessions (Inferred, the session tool's own figure).",
+    "notes": {
+      "2026-12-09, after the review of #1240 at e29aa6fdf (S1)": "Added after the reading; nothing above is changed, and the hand check (pre-registered) is not. [Observed] Of the three statements version 5 capped on A1e, the hand check calls only one narrower than its lines (step 2's second block, utils.py L586-L591); it exempted step 3's second block because its condition is told in the previous block, and called step 1's first block one whose condition is present, the error it raises unstated. Step 3's second block ('Response.encoding itself stays None', L1068-L1075) is byte-identical at line 78 of A1c's journey in the version 4 trial, which version 4 scored 3 in both runs. [Inferred] r1's cap is version 4's own sibling-block rule applied as written (coach.md: 'a condition in any other block, even the next one of the same step, is missing from it'): read alone the block says the encoding stays None, which its lines make false when one was set. So A1e is not adequate under the rule recipe version 10 ships, and version 4's separation of a planted lost condition may partly owe to version 4's coach not applying its own rule, as V4-Bsib showed it did not. This is an alternative to the completeness diagnosis in V5-A1e-info, which fits r2 and not r1; neither is measured. The verdict does not move: version 5 still fails its verdict rule on A1e-r2, Bout-e and V5-no-qualification.",
+      "2026-12-09, after the review of #1240 at e29aa6fdf (N1)": "SEP-A1m's sentence 'the 3s the version 4 trial gave A1c, A2c and Bout are consistent with the corrections rather than with a coach that fires less at step 1' is [Inferred], the pre-registered interpretation of the sharedOmission outcome, not [Observed] as that paragraph's label reads; the scores and the whys before it are [Observed]. The S1 note above qualifies it."
+    }
+  }
+}
