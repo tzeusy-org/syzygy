@@ -1,0 +1,335 @@
+{
+  "title": "syzygy-x0j4.22 rule-6 mutants: reflective names and foreign targets in the keyed helpers, the result readers' file identity, and inherited names in the link check and admission (the #1215 review S1 to S3)",
+  "bead": "syzygy-x0j4.22",
+  "commit": "50f3be1c28928abc7ca6fa301e6251e968638eb1",
+  "subject": [
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/egress.ts",
+    "apps/syzygy/src/explain/publish-step.ts",
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/keyed.ts",
+    "packages/polaris-explanation/src/links.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/command.ts": "bd05ed698a591cad08e4a39741c0f08d0dca8f1cf5386255a498e5806da479ad",
+    "apps/syzygy/src/explain/egress.ts": "2b3eec5d565d6ec0e925d40e3be4e2d6b703fdbfd9704fa887e1aa5592eef8cc",
+    "apps/syzygy/src/explain/publish-step.ts": "0544723abed2e1c79daba10d1e76e655468bb8128b035914916633193993bb02",
+    "packages/polaris-explanation/src/admission.ts": "a6e49bfa83d2f2d47a9c73f496ed22cfb49aba4f53afa40010befb37417133d4",
+    "packages/polaris-explanation/src/keyed.ts": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+    "packages/polaris-explanation/src/links.ts": "1298a1fcef65650eae18985d40c1e7c40e6818c13e0a740c9a4458c98e029108"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-22/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/read-identity.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 12,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/keyed.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 29,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/read-identity.test.ts",
+        "apps/syzygy/src/explain/pex-req-021.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 12,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/keyed.test.ts",
+        "packages/polaris-explanation/src/placement-guard.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 29,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "K1-own-reads-reflective",
+      "requirement": "S1",
+      "falsifier": "own() returns what a record holds under a reflective name (String's prototype)",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  return !reflective(key) && Object.hasOwn(record, key) ? record[key] : undefined;",
+      "new": "  return Object.hasOwn(record, key) ? record[key] : undefined;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed reads by a reflective name: nothing, whatever the value owns (x0j4.22, the #1215 review S1) own() finds nothing under a reflective name, on a function, a prototype or a record that owns one"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K2-entry-reads-reflective",
+      "requirement": "S1",
+      "falsifier": "entry() returns a table's member under a reflective name",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  if (reflective(key) || !Object.hasOwn(table, key)) throw",
+      "new": "  if (!Object.hasOwn(table, key)) throw",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed reads by a reflective name: nothing, whatever the value owns (x0j4.22, the #1215 review S1) entry() throws for a reflective name even where the table owns it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K3-put-writes-reflective",
+      "requirement": "S1",
+      "falsifier": "put() writes under a reflective name",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  if (reflective(key)) throw new Error(`no member may be written",
+      "new": "  if (false) throw new Error(`no member may be written",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed writes: an own data property on a plain record, never a setter, the prototype or a global put() refuses a reflective name, and writes nothing (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K4-put-any-prototype",
+      "requirement": "S1",
+      "falsifier": "put() writes on an instance of a class (a Map, a list)",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor')) throw",
+      "new": "  if (Object.hasOwn(record, 'constructor')) throw",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed writes: an own data property on a plain record, never a setter, the prototype or a global put() refuses a record that is not plain: a global, a prototype, an instance, a list; and writes nothing (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K5-put-builtin-prototype",
+      "requirement": "S1",
+      "falsifier": "put() writes on a built-in prototype (String.prototype, Object.prototype)",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  if ((prototype !== PLAIN && prototype !== null) || Object.hasOwn(record, 'constructor')) throw",
+      "new": "  if (prototype !== PLAIN && prototype !== null) throw",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed writes: an own data property on a plain record, never a setter, the prototype or a global put() refuses a record that is not plain: a global, a prototype, an instance, a list; and writes nothing (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "K6-list-drops-prototype",
+      "requirement": "S1",
+      "falsifier": "the reflective list no longer names prototype",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "  'constructor', 'prototype', '__proto__',",
+      "new": "  'constructor', '__proto__',",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/keyed.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "keyed reads by a reflective name: nothing, whatever the value owns (x0j4.22, the #1215 review S1) entry() throws for a reflective name even where the table owns it",
+        "keyed reads by a reflective name: nothing, whatever the value owns (x0j4.22, the #1215 review S1) own() finds nothing under a reflective name, on a function, a prototype or a record that owns one",
+        "keyed writes: an own data property on a plain record, never a setter, the prototype or a global put() refuses a reflective name, and writes nothing (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G1-literal-reflective-call",
+      "requirement": "S1",
+      "falsifier": "a core module calls own() with the literal key constructor",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "1298a1fcef65650eae18985d40c1e7c40e6818c13e0a740c9a4458c98e029108",
+      "old": "import { own } from './keyed.js';\n",
+      "new": "import { own } from './keyed.js';\nexport const leak = (record: Record<string, unknown>): unknown => own(record, 'constructor');\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone reads no reflective member, and no member by a key not written as a literal outside its reviewed sites"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G2-prototype-read-elsewhere",
+      "requirement": "S1",
+      "falsifier": "a core module other than keyed.ts reads a prototype",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "1298a1fcef65650eae18985d40c1e7c40e6818c13e0a740c9a4458c98e029108",
+      "old": "import { own } from './keyed.js';\n",
+      "new": "import { own } from './keyed.js';\nexport const leak = (value: object): unknown => Object.getPrototypeOf(value);\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone uses a module-bound global only in its module (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G3-keyed-edited",
+      "requirement": "S1",
+      "falsifier": "keyed.ts changes without the guard's digest changing",
+      "file": "packages/polaris-explanation/src/keyed.ts",
+      "subjectSha256": "dc9dfd09e9d8697e0e634c8a7a9edecbeaf836406d2b5478e918611d2ef3bb71",
+      "old": "/** The prototype of a plain object, read from a new one rather than named. */",
+      "new": "/** The prototype of a plain object. */",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/placement-guard.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "the core is pure and imports @syzygy/support alone pins keyed.ts by its digest, so a change to it is a reviewed edit of this file (x0j4.22)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R1-identity-unchecked",
+      "requirement": "S2",
+      "falsifier": "readBounded reads a file other than the one the walk saw",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "0544723abed2e1c79daba10d1e76e655468bb8128b035914916633193993bb02",
+      "old": "    if (seen !== undefined && (opened.dev !== seen.dev || opened.ino !== seen.ino)) return 'not-a-file';\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) an attempt's out/ at intake: the file is withheld unread, as a file that is not regular, and nothing outside is read",
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) the stand-in author's result: a file under a swapped directory is a fault, and nothing outside is read",
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) the stand-in coach's assessment: under a swapped directory it is not read, and nothing outside is taken in",
+        "readBounded: the file opened must be the one the walk saw (x0j4.22, review S2) reads through a directory swapped for a link when given nothing to compare, and refuses the file when given what lstat saw"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R2-author-passes-nothing",
+      "requirement": "S2",
+      "falsifier": "the stand-in author's result reader passes no identity",
+      "file": "apps/syzygy/src/explain/publish-step.ts",
+      "subjectSha256": "0544723abed2e1c79daba10d1e76e655468bb8128b035914916633193993bb02",
+      "old": "await readBounded(path.join(directory, entry), left, stats);",
+      "new": "await readBounded(path.join(directory, entry), left);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) the stand-in author's result: a file under a swapped directory is a fault, and nothing outside is read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R3-intake-passes-nothing",
+      "requirement": "S2",
+      "falsifier": "the intake of an attempt's out/ passes no identity",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "2b3eec5d565d6ec0e925d40e3be4e2d6b703fdbfd9704fa887e1aa5592eef8cc",
+      "old": "left, seen.get(entry.path)) : undefined;",
+      "new": "left) : undefined;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) an attempt's out/ at intake: the file is withheld unread, as a file that is not regular, and nothing outside is read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "R4-coach-passes-nothing",
+      "requirement": "S2",
+      "falsifier": "the stand-in coach's assessment reader passes no identity",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "bd05ed698a591cad08e4a39741c0f08d0dca8f1cf5386255a498e5806da479ad",
+      "old": "readBounded(file, ASSESSMENT_LIMIT, stats);",
+      "new": "readBounded(file, ASSESSMENT_LIMIT);",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 4,
+      "failedTests": [
+        "each reader that walks passes what it saw, so a swapped directory is not read through (x0j4.22, review S2) the stand-in coach's assessment: under a swapped directory it is not read, and nothing outside is taken in"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1-link-plain-index",
+      "requirement": "S3",
+      "falsifier": "the link check looks a target up by plain index, as before #1215",
+      "file": "packages/polaris-explanation/src/links.ts",
+      "subjectSha256": "1298a1fcef65650eae18985d40c1e7c40e6818c13e0a740c9a4458c98e029108",
+      "old": "own(files, target) === undefined",
+      "new": "files[target] === undefined",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve fails a link to a name every object inherits, which the site does not hold (the #1215 review S3)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-parent-plain-index",
+      "requirement": "S3",
+      "falsifier": "admission looks an element's required parent up by plain index, as before #1215",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "a6e49bfa83d2f2d47a9c73f496ed22cfb49aba4f53afa40010befb37417133d4",
+      "old": "own(REQUIRED_PARENT, child.name)",
+      "new": "(REQUIRED_PARENT as Record<string, ReadonlySet<string>>)[child.name]",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-021.test.ts",
+      "exitCode": 1,
+      "total": 8,
+      "failedTests": [
+        "PEX-REQ-021: internal links and fragments resolve refuses a page with an element named like an inherited member, and publishes the rest (the #1215 review S3)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 15,
+  "survived": 0,
+  "of": 15
+}
