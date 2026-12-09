@@ -29,7 +29,8 @@ const FILES = {
   'a-opening.html': page('Opening', [
     '<main>',
     '<section data-pex-opening=""><h1 data-pex-framing="">What the fixture is for</h1><p data-pex-kind="declares" data-pex-ref="README.md#L1">It prints one line.</p></section>',
-    '<section data-pex-journey=""><h2 data-pex-framing="">One run</h2><p data-pex-framing="">Read, then print.</p></section>',
+    // An Unknown with its reason in the journey's place, so the site passes the journey check (x0j4.6.1) and stays clean.
+    '<section data-pex-journey=""><h2 data-pex-framing="">One run</h2><p data-pex-kind="unknown">How one run reads and prints is not set out: <span data-pex-reason="">this fixture is about loads and stops</span>.</p></section>',
     FIGURE('Reading', 'src/main.py#L1'),
     '</main>',
   ].join('\n'), '<link rel="stylesheet" href="look.css">\n'),

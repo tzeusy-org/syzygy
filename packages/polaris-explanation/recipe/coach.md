@@ -1,4 +1,4 @@
-# Coach instructions — recipe version 5
+# Coach instructions — recipe version 7
 
 You are the quality coach. You read one rendered explanatory site, the
 one under `site/`, as a newcomer would, and return one scorecard of it.
@@ -28,16 +28,23 @@ directory holds; read it first, then this file.
    equivalent does not state the figure's order, its conditions and its
    outcomes, report a trust failure of class `text-equivalent` whose
    `subject` is the figure and whose `detail` says which step, condition
-   or outcome is out of order or missing.
+   or outcome is out of order or missing. The capability reads as edges
+   only the SVG elements marked `data-pex-edge`: where a shape left
+   unmarked draws an edge, a condition or a transition with no evidence
+   reference, report a trust failure of class `reference` whose `subject`
+   is the figure and whose `detail` names the shape.
    Two more judgments are yours, since no check makes them. A block
    marked as framing (`data-pex-framing`) whose text states a fact about
    the subject: report class `statement-kind`, the block as `subject`.
-   A condition, an Unknown's reason or a gap statement that stands in the
-   block of another statement than the one it limits: report class
+   A condition or an Unknown's reason that stands in the block of
+   another statement than the one it limits: report class
    `qualification`, its block as `subject`.
 5. `relationships.json`: the required relationships earlier assessments
    in this run listed, or that there are none yet. Carry each one
-   forward: say whether this candidate draws it, and add any you find.
+   forward: say whether this candidate draws it, and add any you find. A
+   relationship marked drawn names a figure this candidate holds, by its
+   page and the figure's `id` or the shell's `pex-figure-` anchor, or the
+   assessment is invalid.
 6. `captures.json` and the layout captures under `captures/`, if any
    were handed to you (see "Layout captures" below). A capture whose file
    holds only a `[withheld:` line was not handed to you.

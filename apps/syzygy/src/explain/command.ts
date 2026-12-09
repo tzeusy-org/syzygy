@@ -511,6 +511,8 @@ type Published =
   | {
     readonly candidate: string;
     readonly pages: readonly string[];
+    /** Every figure publication holds, by each path a coach may name it by (syzygy-x0j4.6.1). */
+    readonly figures: readonly string[];
     /** Every file publication wrote under `site/`, by its path there, with the digest of the bytes it wrote (syzygy-x0j4.19). */
     readonly site: Readonly<Record<string, string>>;
     readonly unassessed?: string;
@@ -525,7 +527,7 @@ type Published =
  * run had no coach at all (`noCoach`: no launcher, or a stand-in with no coach result); why the coach step started no attempt
  * (`unassessed`: the recipe or its settings could not be read); or nothing. */
 async function assess(
-  published: { readonly candidate: string; readonly pages: readonly string[]; readonly site: Readonly<Record<string, string>> },
+  published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[]; readonly site: Readonly<Record<string, string>> },
   launcher: SessionLauncher | undefined,
   escalationLauncher: SessionLauncher | undefined,
   run: PreparedRun | undefined,
@@ -559,7 +561,7 @@ export const STAND_IN_COACH_DIRECTORY = 'coach';
  * (PEX-REQ-002) before anything of it is judged or recorded, and a withheld one is an invalid assessment. */
 async function assessStandIn(
   standIn: string,
-  published: { readonly candidate: string; readonly pages: readonly string[] },
+  published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[] },
   recipe: readonly RecipeFile[] | undefined,
   policy: DeclaredPolicy | undefined,
   write: (next: RunRecord) => Promise<void>,
@@ -607,6 +609,7 @@ async function assessStandIn(
     attempt: STAND_IN_COACH,
     origin: 'stand-in',
     pages: published.pages,
+    figures: published.figures,
     settings: readSettings(recipe?.find((entry) => entry.path === SETTINGS_FILE)?.bytes),
     // A coach result handed in with --stand-in, with no coach attempt, was handed no capture.
     captures: [],
@@ -680,7 +683,7 @@ async function publishAuthored(
   const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
   const site: Record<string, string> = {};
   for (const [name, text] of Object.entries(publication.files)) site[name] = digest(Buffer.from(text, 'utf8'));
-  return { candidate: publication.candidate, pages, site };
+  return { candidate: publication.candidate, pages, figures: publication.figures, site };
 }
 
 /** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is

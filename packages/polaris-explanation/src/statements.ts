@@ -51,6 +51,10 @@ export interface Disagreement {
 export interface Statements {
   /** Every block with one recognised kind, in document order. */
   readonly kinds: readonly MarkedBlock[];
+  /** Every marked block, of a kind or framing, in document order. */
+  readonly blocks: readonly ElementNode[];
+  /** For each marked block, the elements that belong to it: itself and every element inside it but a block marked inside it. */
+  readonly owns: ReadonlyMap<ElementNode, readonly ElementNode[]>;
   /** Both sides of each complete marked disagreement. */
   readonly disagreements: readonly Disagreement[];
   readonly findings: readonly StatementFinding[];
@@ -198,10 +202,21 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
     const inBlock = [...ancestors(element)].some((at) => isMarked(at) || (isHtml(at) && BLOCK_ELEMENTS.has(at.name)));
     if (!inBlock) {
       findings.push({ check: 'qualification', element, after: true, detail: `the qualification (${mark}) stands outside the block of any statement or figure` });
-    } else if (!SEEN_TEXT.test(textOf(element))) {
+      continue;
+    }
+    if (!SEEN_TEXT.test(textOf(element))) {
       // A qualification a reader sees only on hover (a title) or not at all is not shown in its block (syzygy-x0j4.20 item 9).
       findings.push({ check: 'qualification', element, after: false, detail: `the qualification (${mark}) holds no text a reader sees without interaction` });
     }
+    // A gap statement that names a figure (PEX-REQ-032) stands inside that figure's block; the mark goes where it stands.
+    const gap = attributeOf(element, 'data-pex-gap');
+    if (gap === undefined || gap === '') continue;
+    const figure = byId.get(gap);
+    if (figure === undefined || !isHtml(figure) || figure.name !== 'figure' || !has(figure, 'data-pex-figure')) {
+      findings.push({ check: 'qualification', element, after: false, detail: `the gap statement speaks of ${JSON.stringify(gap)}, which is no figure marked data-pex-figure on this page` });
+    } else if (![...ancestors(element)].includes(figure)) {
+      findings.push({ check: 'qualification', element, after: false, detail: `the gap statement speaks of the figure ${JSON.stringify(gap)} but stands outside its block` });
+    }
   }
-  return { kinds, disagreements, findings };
+  return { kinds, blocks: marked, owns: holds, disagreements, findings };
 }

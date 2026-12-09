@@ -1,4 +1,4 @@
-# Author instructions — recipe version 5
+# Author instructions — recipe version 7
 
 You are writing an explanatory static website about one software project,
 for a software engineer who has never seen it. The project's files are
@@ -25,7 +25,11 @@ only what the run's publication and checks need, which is the markup in
    for a library, one call from the caller's line to the value returned;
    for a service, one request from arrival to response. Give each step its
    own block, in order, each with the file and lines it happens in. Mark
-   the element that holds the journey with `data-pex-journey`.
+   the element that holds the journey with `data-pex-journey`, and its
+   input, steps, outcome and the branches or limits after it as
+   `conventions.md` says ("The reading route"); where the subject states
+   no purpose, or you identify no branch or limit, write the hand-over's
+   fixed sentence instead of a guess.
 3. **What changes under named conditions.** For the journey's branches
    that matter to a newcomer (a failure, a timeout, a retry, a redirect,
    a default that surprises), say what happens and where. A table of
@@ -35,7 +39,10 @@ only what the run's publication and checks need, which is the markup in
    the states something moves through, which branch is taken when. Each
    figure follows `conventions.md`: inline SVG with every label an SVG
    `<text>`, a one-line caption, and a text equivalent that names every
-   label and states the order, the conditions and the outcomes.
+   label and states the order, the conditions and the outcomes. Mark
+   every edge with `data-pex-edge` and its evidence reference; leave out
+   an edge the source does not support, and say so in a gap statement
+   inside the figure.
 5. **A sources page.** List the files the site cites and what each holds.
 
 Split the site into a few pages by question (the baseline's split was

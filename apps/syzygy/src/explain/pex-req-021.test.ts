@@ -110,6 +110,9 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     ]);
     const failures = ((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[]);
     expect(failures.map((failure) => [failure['class'], failure['subject']])).toEqual([
+      // The fixture marks no opening and no journey (x0j4.6.1).
+      ['opening-or-journey', 'index.html#pex-check-opening'],
+      ['opening-or-journey', 'index.html#pex-check-journey'],
       ['link', 'pages/start.html#pex-link-1'],
       ['link', 'pages/start.html#pex-link-2'],
     ]);

@@ -9,10 +9,12 @@
 // a result, or that is handed a stand-in author's result, publishes it and records the candidate and its check results
 // (syzygy-x0j4.4.3, tasks 1.6 to 1.9). A coach's assessment of that candidate, handed in with `--stand-in`, is taken in valid or
 // invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Rounds and the usage totals arrive with the steps that make them
-// (milestone 3 of `tasks.md`).
+// (milestone 3 of `tasks.md`). A stopped record says, for every candidate, the disposition of each required relationship on the
+// run's list (PEX-REQ-032, `relationships.ts`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
 import type { EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
+import { relationshipRecords, type RelationshipRecord } from './relationships.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
@@ -114,6 +116,8 @@ export interface RunRecord {
   /** The kept candidate's identity: the first published one until the loop's comparison replaces it (PEX-REQ-051), or null
    * while none is published. */
   readonly keptCandidate: string | null;
+  /** Each candidate's disposition of every required relationship on the run's list (PEX-REQ-032). Present once stopped. */
+  readonly relationships?: readonly RelationshipRecord[];
   readonly stop?: RunStop;
   /** Path under the output directory to SHA-256, for the manifest and every file under `site/`. Present once stopped. */
   readonly files?: Readonly<Record<string, string>>;
@@ -153,9 +157,11 @@ export function openRunRecord(input: {
   };
 }
 
-/** The record stopped: the one stop reason and the digest of every file the run published. */
+/** The record stopped: each candidate's relationship dispositions, the one stop reason and the digest of every file the run
+ * published. */
 export function stopRunRecord(record: RunRecord, stop: RunStop, files: Readonly<Record<string, string>>): RunRecord {
-  return { ...record, state: 'stopped', stop, files };
+  const relationships = relationshipRecords(record.candidates.map((candidate) => candidate.identity), record.assessments);
+  return { ...record, state: 'stopped', relationships, stop, files };
 }
 
 /** An Unknown left in a record that stopped says the run stopped first, and why. */
@@ -202,6 +208,7 @@ export function serializeRunRecord(record: RunRecord): string {
     assessments: record.assessments,
     escalations: record.escalations,
     keptCandidate: record.keptCandidate,
+    ...(record.relationships === undefined ? {} : { relationships: record.relationships }),
     ...(record.stop === undefined ? {} : { stop: record.stop }),
     ...(record.files === undefined ? {} : { files: record.files }),
   };

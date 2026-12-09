@@ -5,7 +5,8 @@
 // that published nothing, or whose coach step could start no attempt because the recipe or its settings could not be read,
 // stops *recipe defect* (`design.md`, "A run's states", row 3).
 import type { RunRecord } from './run-record.js';
-import type { StopReason } from './vocabulary.js';
+import { RELATIONSHIP_NOT_ASSESSED, candidateRelationships } from './relationships.js';
+import { isUnknown, type StopReason } from './vocabulary.js';
 
 export interface StopDecision {
   readonly reason: StopReason;
@@ -69,9 +70,9 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
   if (failed.length > 0) unmet.push(`${failed.length === 1 ? 'a check on the candidate failed' : `${failed.length} checks on the candidate failed`} (${failed.map((check) => `${check.check} on ${check.subject}`).join(', ')})`);
   const outside = [...new Set(published.route.map((stop) => stop.href.split('#')[0] ?? ''))].filter((page) => !assessment.scope.pages.includes(page));
   if (outside.length > 0) unmet.push(`the inspected scope leaves out ${outside.length === 1 ? 'a page' : 'pages'} of the primary reading route (${outside.join(', ')})`);
-  const drawn = new Set(assessment.relationships.filter((entry) => entry.disposition === 'drawn').map((entry) => entry.relationship));
-  const listed = [...new Set(assessments.filter((entry) => entry.valid).flatMap((entry) => (entry.valid ? entry.relationships.map((one) => one.relationship) : [])))];
-  const missing = listed.filter((relationship) => !drawn.has(relationship));
+  // A relationship that is missing, or Unknown for this candidate, is not drawn (PEX-REQ-032, `relationships.ts`).
+  const dispositions = candidateRelationships(assessments, candidate);
+  const missing = isUnknown(dispositions) ? [] : dispositions.filter((entry) => entry.disposition !== 'drawn').map((entry) => (entry.disposition === 'missing' ? entry.relationship : `${entry.relationship}, Unknown: ${RELATIONSHIP_NOT_ASSESSED}`));
   if (missing.length > 0) unmet.push(`${missing.length === 1 ? 'a required relationship is' : `${missing.length} required relationships are`} not drawn (${missing.join('; ')})`);
   const found = published.trustFailures.length;
   const reported = assessment.trustFailures.length;

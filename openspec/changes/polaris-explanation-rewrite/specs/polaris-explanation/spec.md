@@ -1,10 +1,39 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.4, adopted by agent adoption A-463**
+> **Version 0.2.7, adopted by agent adoption A-467**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.4`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.4 changes one reader note and one
-> open question, and no requirement or scenario: the design profile is
+> with the tag `polaris-explanation-v0.2.7`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.7 amends thirteen requirements, two
+> scenarios and four reader notes, and adds or retires none: it settles the
+> clauses milestone 1 had to guess at, each to the code's reading or to
+> changed code. Generated content is withheld whole, never redacted by span;
+> a payload carries every class it holds; the whitespace, line, check-mark,
+> qualification and budget-measure rules are stated; an outside link's check
+> is *external*; and a published candidate with no coach to assess it stops
+> *evidence or access blocked* (syzygy-x0j4.20, syzygy-x0j4.11;
+> `SEMANTIC-DELTA-0.2.7.md`). 0.2.6, adopted by A-465 with the tag
+> `polaris-explanation-v0.2.6`, changed PEX-REQ-005 and one row
+> of PEX-REQ-051's stop table, and no scenario: every session runs in a
+> namespace in which every path is read-only but its working directory
+> and its temporary directory, so the session tool's bookkeeping under the
+> operator's home directory is refused rather than excepted; a namespace
+> that cannot be set up or does not confine a write, and a session tool
+> whose login was not accepted or could not be renewed, stop the run
+> *evidence or access blocked* (syzygy-x0j4.28; `SEMANTIC-DELTA-0.2.6.md`).
+> 0.2.5, adopted by A-461 with the tag `polaris-explanation-v0.2.5`,
+> amended four requirements, one
+> scenario and one reader note, and added no requirement or scenario: the
+> opening check reads the opening's first block that is not framing, a
+> journey's input, steps, outcome and branch or limit each carry a kind,
+> the branch or limit where a reader reaches it, an edge a check reads is
+> one the conventions mark and an unmarked one is the coach's judgment,
+> and a
+> relationship an invalid assessment did not judge is Unknown, not
+> missing (PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-040's second
+> scenario and the "Trust failure" note, (a); syzygy-x0j4.6.1;
+> `SEMANTIC-DELTA-0.2.5.md`). 0.2.4, adopted by A-463 with the tag
+> `polaris-explanation-v0.2.4`, changed one reader note and one open
+> question, and no requirement or scenario: the design profile is
 > version 3, after version 2's trial (syzygy-x0j4.26; the "Design
 > profile" note and U-4; `SEMANTIC-DELTA-0.2.4.md`). 0.2.3, adopted by
 > A-459 with the tag `polaris-explanation-v0.2.3`, changed PEX-REQ-005,
@@ -191,8 +220,9 @@ Reader notes, binding on how this file is read:
   exists, the list is Unknown, not empty.
 - **Trust failure.** One of these results, recorded for a candidate, and
   nothing else: (a) an evidence reference that fails, or an edge,
-  condition or transition of a figure that carries none (PEX-REQ-020,
-  PEX-REQ-032); (b) an internal link or fragment that does not resolve
+  condition or transition of a figure that carries none, as the
+  conventions mark it or, for one left unmarked, as the coach judges it
+  (PEX-REQ-020, PEX-REQ-032); (b) an internal link or fragment that does not resolve
   (PEX-REQ-021); (c) a figure with no text equivalent, one whose equivalent
   lacks a label the figure shows, or, as the coach judges it, one whose
   equivalent does not state the figure's order, conditions and outcomes
@@ -551,12 +581,16 @@ capability SHALL NOT create, change or delete anything in the subject
 repository or its remotes. Every file the capability's processes create
 SHALL be under the output directory the operator names, the sessions'
 working directories and the session tool's temporary files included.
-The one exception is a session tool's own bookkeeping, which the tool
-keeps under the operator's home directory and which holds nothing of a
-session's content: the run record names it with each attempt's launch,
-and a session is started only on a version of the tool whose
-confinement to its working directory was proven, with the options the
-session is started with, and recorded. The capability SHALL refuse to
+Every process of a session tool SHALL run in a namespace in which every
+path is read-only but the session's working directory and its temporary
+directory, so the bookkeeping the tool would keep under the operator's
+home directory is refused, not written; the run record names the
+namespace and the tool's state with each attempt's launch. A session is
+started only when that namespace was set up and a check in it, before
+the attempt, wrote inside those two directories and failed to write
+beside them, and only on a version of the tool whose confinement to its
+working directory was proven, with the options the session is started
+with and in that namespace, and recorded. The capability SHALL refuse to
 start, creating nothing, WHEN that directory exists and is not empty, or lies
 inside the working tree or the git directory of any repository. Inside
 is decided on the resolved real path of the directory, or of its nearest
@@ -1030,7 +1064,9 @@ warrants:
 Group: The reader contract. Form: **state projection/query**.
 
 **Required behavior.** WHEN a reader opens the site's entry page, the
-first block SHALL be one of two things: a block of kind *declares*
+first block of the opening that is not framing, the opening being the
+first stop of the primary reading route that the entry page lists, SHALL
+be one of two things: a block of kind *declares*
 carrying at least one resolving evidence reference; or the fixed form
 that says the subject declares no purpose in the admitted set. An opening
 that is neither is a failed check, marked at the opening. A purpose the
@@ -1042,7 +1078,8 @@ purpose is not decided by any check (U-2).
   block is of kind *declares* with a resolving reference; one whose first
   block states a purpose with no reference; one whose first block is the
   fixed no-declared-purpose form.
-- **Observable**: the entry page's first block; the check results.
+- **Observable**: the opening's first block that is not framing; the
+  check results.
 - **Oracle**: the first and third candidates pass the opening check; the
   second is recorded as a failed check and carries a mark in the opening
   block. Bounded by three fixtures.
@@ -1082,13 +1119,14 @@ Group: The reader contract. Form: **state projection/query**.
 
 **Required behavior.** WHEN a reader follows the primary reading route
 from the opening, the site SHALL present one journey: a named starting
-input, a named outcome, and at least two ordered steps between them, each
-step a block that carries a kind. After the journey the site SHALL hold
-at least one block marked as a branch or a limit of it, or the fixed form
-saying the author identified none. Where the author gives no journey, the
-site SHALL hold in its place a block of kind *Unknown* with its reason. A
-site with neither, or a journey step with neither kind nor framing mark,
-is a failed journey check.
+input, a named outcome, and at least two ordered steps between them,
+each of them a block that carries a kind. After the journey, where that
+reader reaches it, the site SHALL hold at least one block that carries a
+kind marked as a branch or a limit of it, or the fixed form saying the
+author identified none. Where the author gives no journey, the site
+SHALL hold in its place a block of kind *Unknown* with its reason. A site
+with neither, or an input, step, outcome, branch or limit that carries no
+kind (a framing block carries none), is a failed journey check.
 
 - **Case**: a checker publishes three fixture candidates: one holding a
   journey of three steps and one limit; one holding an Unknown block in
@@ -1131,8 +1169,13 @@ Group: The reader contract. Form: **invariant**.
 the run record SHALL say whether the kept candidate draws it, naming the
 figure, or that it is missing, or, where no valid assessment of the kept
 candidate judged it, Unknown with the reason *not assessed for this
-candidate*. A relationship that is Unknown is not drawn. Every edge, condition and transition a
-figure shows SHALL carry an evidence reference. The capability never
+candidate*. A relationship that is Unknown is not drawn. Every edge,
+condition and transition a figure shows SHALL carry an evidence
+reference. An edge, condition or transition is an element the conventions
+mark as one, and the capability's check reads those. Whether a shape the
+author left unmarked draws one is the coach's judgment: one that does is a
+trust failure of class *reference* that the coach reports, naming the
+figure, and no check of the capability's decides it. The capability never
 removes one: an edge published with no reference, or with a failing one,
 is kept, marked at the figure as PEX-REQ-022 requires, and is a trust
 failure. Leaving an unsupported edge out is the author's act, and the
@@ -1355,7 +1398,8 @@ the coach is not asked again for that candidate.
 - **WHEN** a repaired candidate removes a figure for a required
   relationship and the coach marks visual explanation *not-applicable*
 - **THEN** that assessment is recorded as invalid, and the relationship is
-  listed as missing
+  not recorded as drawn for that candidate: it is Unknown, *not assessed
+  for this candidate*
 
 ```yaml
 warrants:
@@ -1584,7 +1628,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; or the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |

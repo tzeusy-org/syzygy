@@ -5,7 +5,8 @@
     "globalAttributes": [
       "id", "class", "lang", "title", "aria-label", "aria-labelledby", "aria-describedby",
       "data-pex-figure", "data-pex-text-equivalent", "data-pex-ref", "data-pex-opening", "data-pex-journey",
-      "data-pex-kind", "data-pex-framing", "data-pex-quote", "data-pex-reason", "data-pex-condition", "data-pex-gap", "data-pex-disagrees"
+      "data-pex-kind", "data-pex-framing", "data-pex-quote", "data-pex-reason", "data-pex-condition", "data-pex-gap", "data-pex-disagrees",
+      "data-pex-input", "data-pex-step", "data-pex-outcome", "data-pex-branch", "data-pex-limit"
     ],
     "elements": {
       "html": [], "head": [], "title": [], "body": [],
@@ -26,7 +27,7 @@
   "svg": {
     "globalAttributes": [
       "id", "class", "transform", "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
-      "font-size", "font-family", "font-weight", "marker-start", "marker-mid", "marker-end", "data-pex-ref"
+      "font-size", "font-family", "font-weight", "marker-start", "marker-mid", "marker-end", "data-pex-ref", "data-pex-edge"
     ],
     "elements": {
       "svg": ["xmlns", "viewBox", "width", "height", "role", "aria-labelledby", "aria-label", "preserveAspectRatio"],

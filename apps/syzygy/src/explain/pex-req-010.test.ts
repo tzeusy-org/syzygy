@@ -69,6 +69,8 @@ const COVERAGE_HTML = page('Every HTML construct', [
   '<article><section data-pex-opening=""><h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6></section>',
   '<section data-pex-journey=""><p lang="en">Text with <em>em</em>, <strong>strong</strong>, <b>b</b>, <i>i</i>, <small>small</small>, <sub>sub</sub>, <sup>sup</sup>, <mark>mark</mark>, <code>code</code>, <kbd>kbd</kbd>, <samp>samp</samp>, <var>var</var>, <abbr title="abbreviation">abbr</abbr>, <dfn>dfn</dfn>, <cite>cite</cite>, <q>q</q> and <span data-pex-ref="README.md#L1">span</span>.<br>After a break.</p></section>',
   '<hr>',
+  // The journey's input, step, outcome, branch and limit marks (syzygy-x0j4.6.1).
+  '<section><p data-pex-kind="implementation" data-pex-input="" data-pex-ref="src/main.py#L1">Input.</p><p data-pex-kind="implementation" data-pex-step="" data-pex-ref="src/main.py#L1">Step.</p><p data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="src/main.py#L1">Outcome.</p><p data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/main.py#L1">Branch.</p><p data-pex-kind="implementation" data-pex-limit="" data-pex-ref="src/main.py#L1">Limit.</p></section>',
   // The kind, quotation, qualification and disagreement marks (syzygy-x0j4.4.4), so the coverage holds every listed attribute.
   '<section><p id="said" data-pex-kind="declares" data-pex-disagrees="done">It says <q data-pex-ref="README.md#L1" data-pex-quote="">fixture subject, first commit</q> <em data-pex-condition="">at the first commit</em>.</p><p id="done" data-pex-kind="implementation" data-pex-ref="src/main.py#L1" data-pex-disagrees="said">It prints.</p><p data-pex-framing="">Framing.</p><p data-pex-kind="unknown">Unknown. <span data-pex-reason="">No source says.</span></p></section>',
   '<pre>pre</pre><blockquote><p>quote</p></blockquote>',
@@ -90,7 +92,8 @@ const COVERAGE_SVG = page('Every SVG construct', [
   '<rect x="1" y="1" width="20" height="10" rx="1" ry="1"></rect>',
   '<circle cx="40" cy="10" r="5"></circle>',
   '<ellipse cx="60" cy="10" rx="6" ry="3"></ellipse>',
-  '<line x1="70" y1="10" x2="90" y2="10" marker-start="url(#arrow)" marker-mid="url(#arrow)" marker-end="url(#arrow)"></line>',
+  // A marked edge, with its reference (syzygy-x0j4.6.1).
+  '<line x1="70" y1="10" x2="90" y2="10" marker-start="url(#arrow)" marker-mid="url(#arrow)" marker-end="url(#arrow)" data-pex-edge="" data-pex-ref="src/main.py#L1"></line>',
   '<polyline points="0,20 10,30 20,20"></polyline>',
   '<polygon points="30,20 40,30 50,20"></polygon>',
   '</g>',
@@ -265,7 +268,8 @@ describe('PEX-REQ-010: the audit\'s cases are refused, each a refused page (syzy
   });
 
   it('publishes a table opening with its anchor in the first cell, and every published file passes the list', () => {
-    expect(readText(join(run.site, 'pages', 'table-opening.html'))).toContain('<table data-pex-opening=""><tr data-pex-framing=""><td><span data-pex-shell="anchor" id="pex-opening-1"></span>The opening, in a table.</td>');
+    // The opening holds no block of a kind, so its check fails, marked at the end of the same cell (x0j4.6.1).
+    expect(readText(join(run.site, 'pages', 'table-opening.html'))).toContain('<table data-pex-opening=""><tr data-pex-framing=""><td><span data-pex-shell="anchor" id="pex-opening-1"></span>The opening, in a table.<span data-pex-shell="failed-check" data-pex-check="opening" id="pex-check-1">');
     const shell = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs');
     expect(shell.filter((check) => check['result'] !== 'passed')).toEqual([]);
     expect(shell.map((check) => check['subject'])).toContain('pages/table-opening.html');

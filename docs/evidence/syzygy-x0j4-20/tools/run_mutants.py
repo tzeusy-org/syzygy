@@ -77,8 +77,8 @@ MUTANTS = [
      "    keptCandidate: current().keptCandidate,", T052),
     # Item 9: the qualification text check gone; a zero-width character read as text.
     ("Q1-empty-qualification-passes", "PEX-REQ-034", "a qualification with no text a reader sees passes the check", STATEMENTS,
-     "    } else if (!SEEN_TEXT.test(textOf(element))) {",
-     "    } else if (false) {", TSTATEMENTS),
+     "    if (!SEEN_TEXT.test(textOf(element))) {",
+     "    if (false) {", TSTATEMENTS),
     ("Q2-format-character-seen", "PEX-REQ-034", "a qualification holding only a zero-width character passes the check", STATEMENTS,
      "const SEEN_TEXT = /[^\\s\\p{Cf}]/u;",
      "const SEEN_TEXT = /[^\\s]/u;", TSTATEMENTS),
