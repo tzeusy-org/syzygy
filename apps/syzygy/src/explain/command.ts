@@ -37,12 +37,11 @@ import {
   renderSourcePage,
   serializeRunRecord,
   stopRunRecord,
-  stopWithoutLoop,
+  decideStop,
   ASSESSMENT_FILE,
   NOT_ASSESSED,
   SETTINGS_FILE,
   readSettings,
-  stopAfterAssessment,
   takeInAssessment,
   unobservedDimensions,
   unknownBecause,
@@ -69,7 +68,7 @@ import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { readBounded, realDirectory } from './held-read.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
-import { auditSite, auditedStop, realDirectoryUnder } from './site-audit.js';
+import { auditSite, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
@@ -91,6 +90,8 @@ export type PolicyLoad = { readonly screen: SourceScreen; readonly policy?: Decl
  * publishes, and where that result came from; or nothing. */
 export type SessionStep = (run: PreparedRun) => Promise<{
   readonly blocked?: string;
+  /** Why the run's budget ended it (PEX-REQ-050): a step it could not take, or an attempt that passed it. */
+  readonly exhausted?: string;
   readonly unpublished?: string;
   readonly authored?: { readonly attempt: string; readonly origin: CandidateOrigin };
 } | undefined>;
@@ -371,6 +372,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     await write(record);
     const prepared = await prepare(inputs, deps, write, () => record, io);
     let blocked = prepared.blocked;
+    let exhausted: string | undefined;
     let answered: Awaited<ReturnType<SessionStep>>;
     // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
     const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
@@ -394,8 +396,9 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       if (run !== undefined && step !== undefined) {
         answered = await step(run);
         blocked = answered?.blocked;
+        exhausted = answered?.exhausted;
       }
-      if (blocked === undefined) {
+      if (blocked === undefined && exhausted === undefined) {
         if (answered?.unpublished !== undefined) published = { unpublished: answered.unpublished };
         else if (answered?.authored !== undefined) {
           // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
@@ -407,6 +410,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
         if (published !== undefined && 'candidate' in published) {
           const assessed = await assess(published, launcherFor('coach'), launcherFor('escalation'), run, inputs.standIn, prepared, deps, out, write, () => record);
           if ('blocked' in assessed) blocked = assessed.blocked;
+          else if ('exhausted' in assessed) exhausted = assessed.exhausted;
           else if ('unassessed' in assessed) published = { ...published, unassessed: assessed.unassessed };
           else if ('noCoach' in assessed) published = { ...published, noCoach: assessed.noCoach };
         }
@@ -416,7 +420,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       // it ends, and this removes any a step left between its send and its intake, and any capture's scratch directory.
       await rm(path.join(out, 'work'), { recursive: true, force: true });
     }
-    return await finish(out, recordFile, blocked, published, deps, () => record, write, io);
+    return await finish(out, recordFile, { blocked, exhausted }, published, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return 1;
@@ -537,7 +541,7 @@ async function assess(
   out: string,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
-): Promise<{ readonly blocked: string } | { readonly unassessed: string } | { readonly noCoach: string } | Record<string, never>> {
+): Promise<{ readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | { readonly noCoach: string } | Record<string, never>> {
   if (launcher !== undefined && run !== undefined) {
     if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
       return { noCoach: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
@@ -751,20 +755,24 @@ const SHELL_PAGES: readonly string[] = [SOURCE_PAGE, DISCLOSURE_PAGE];
 async function finish(
   out: string,
   recordFile: string,
-  blocked: string | undefined,
+  ended: { readonly blocked: string | undefined; readonly exhausted: string | undefined },
   published: Published | undefined,
   deps: ExplainDependencies,
   current: () => RunRecord,
   write: (next: RunRecord) => Promise<void>,
   io: ExplainIo,
 ): Promise<number> {
-  const assessed = published !== undefined && 'candidate' in published && blocked === undefined
-    && current().assessments.some((entry) => entry.candidate === published.candidate);
-  const stop = assessed ? stopAfterAssessment(current(), (published as { readonly candidate: string }).candidate) : stopWithoutLoop(blocked, published);
   const site = path.join(out, 'site');
-  // The shell pages are written from the record closed under the stop; the audit may change the stop, and the pages say it.
+  // The shell pages are written from the record closed under the stop, which the audit's findings are an input to.
   const audited = await auditSite(site, published !== undefined && 'site' in published ? published.site : {}, SHELL_PAGES);
-  const final = auditedStop(stop, audited.foreign);
+  // The one stop reason: the first row of PEX-REQ-051's table that applies (`decideStop`).
+  const final = decideStop(current(), {
+    ...(ended.blocked === undefined ? {} : { blocked: ended.blocked }),
+    ...(ended.exhausted === undefined ? {} : { exhausted: ended.exhausted }),
+    ...(published === undefined ? {} : 'unpublished' in published ? { unpublished: published.unpublished }
+      : { ...(published.noCoach === undefined ? {} : { noCoach: published.noCoach }), ...(published.unassessed === undefined ? {} : { unassessed: published.unassessed }) }),
+    foreign: audited.foreign,
+  });
   const closed = closeUnreached(current(), final.reason);
   const shell = await writeShellPages(site, closed);
   const pages: Record<string, string> = { ...audited.pages, ...shell };

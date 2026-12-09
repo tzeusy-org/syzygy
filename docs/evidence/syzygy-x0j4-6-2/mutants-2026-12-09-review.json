@@ -1,0 +1,481 @@
+{
+  "title": "syzygy-x0j4.6.2 B1 rule-6 mutants: the budget before every step, the overrun, the stop decider and the usage totals",
+  "bead": "syzygy-x0j4.6.2",
+  "commit": "35bb59d341946c5ed5084406d48a1b701f7526ec",
+  "subject": [
+    "apps/syzygy/src/explain/coach-step.ts",
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/session-runner.ts",
+    "packages/polaris-explanation/src/loop.ts",
+    "packages/polaris-explanation/src/run-record.ts",
+    "packages/polaris-explanation/src/stop.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/coach-step.ts": "97f664ffeb2d7d5dd9470f58d98b69302159807569991acd9787277c17585ae0",
+    "apps/syzygy/src/explain/command.ts": "f6406334ba8c48b26c92457b644c10accc1731087bf3f6434fb8b98b7e7b1dcf",
+    "apps/syzygy/src/explain/session-runner.ts": "a5d5a701e590fc1b95afe7b12b3e2e6c1a8356e08b2277dfadcdb6649201cc10",
+    "packages/polaris-explanation/src/loop.ts": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+    "packages/polaris-explanation/src/run-record.ts": "7b3e93cfbdf6368588b4ddad6dec1881822be38151e00ae5ac0b1e3addcf0753",
+    "packages/polaris-explanation/src/stop.ts": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-6-2/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-050.test.ts",
+        "apps/syzygy/src/explain/pex-req-052.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 35,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/loop.test.ts",
+        "packages/polaris-explanation/src/stop.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 38,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-050.test.ts",
+        "apps/syzygy/src/explain/pex-req-052.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 35,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/loop.test.ts",
+        "packages/polaris-explanation/src/stop.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 38,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "F1-charges-ignored",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a step's ceiling is compared with the whole budget, not with what remains",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "  const remaining = budget.limit - sum.charged;\n  if (ceiling > remaining) {",
+      "new": "  const remaining = budget.limit - sum.charged;\n  if (ceiling > budget.limit) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage missing, so charged at its ceiling, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage reported, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F2-exact-fit-refused",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a step whose ceiling equals what remains is not started",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "  if (ceiling > remaining) {",
+      "new": "  if (ceiling >= remaining) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits starts every step whose ceiling fits exactly in what remains"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F3-no-check-before-a-step",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "the runner starts a step whatever the budget",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a5d5a701e590fc1b95afe7b12b3e2e6c1a8356e08b2277dfadcdb6649201cc10",
+      "old": "  const fits = withinBudget(run, input.settings, input.role);\n  if (fits !== undefined) return fits;",
+      "new": "  const fits = withinBudget(run, input.settings, input.role);\n  if (false) return fits;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits starts no step at all when the first one's ceiling is more than the whole budget: no send, no attempt"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F7-captures-before-the-budget",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a coach that does not fit still has its captures made and recorded",
+      "file": "apps/syzygy/src/explain/coach-step.ts",
+      "subjectSha256": "97f664ffeb2d7d5dd9470f58d98b69302159807569991acd9787277c17585ae0",
+      "old": "  const fits = withinBudget(input.run, settings, 'coach');\n  if (fits !== undefined) return fits;\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage missing, so charged at its ceiling, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage reported, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F4-coach-not-fitting-ignored",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a coach step that does not fit reads as no assessment, not budget exhausted",
+      "file": "apps/syzygy/src/explain/coach-step.ts",
+      "subjectSha256": "97f664ffeb2d7d5dd9470f58d98b69302159807569991acd9787277c17585ae0",
+      "old": "  if (fits !== undefined) return fits;",
+      "new": "  if (fits !== undefined) return {};",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage missing, so charged at its ceiling, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits does not start the coach when the first draft, its usage reported, leaves less than the coach's ceiling: budget exhausted, ranked above recipe defect"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F5-escalation-not-fitting-ignored",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "an escalation that does not fit is passed over and the run stops by the later rows",
+      "file": "apps/syzygy/src/explain/coach-step.ts",
+      "subjectSha256": "97f664ffeb2d7d5dd9470f58d98b69302159807569991acd9787277c17585ae0",
+      "old": "  if ('exhausted' in asked) return { exhausted: asked.exhausted };",
+      "new": "  if ('exhausted' in asked) return {};",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "F6-author-not-fitting-falls-through",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "the command publishes and assesses after the author step did not fit",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "f6406334ba8c48b26c92457b644c10accc1731087bf3f6434fb8b98b7e7b1dcf",
+      "old": "      if (blocked === undefined && exhausted === undefined) {",
+      "new": "      if (blocked === undefined) {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits starts no step at all when the first one's ceiling is more than the whole budget: no send, no attempt",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits stops at once when the author reports more than its step's ceiling and passes the budget: the overrun recorded, nothing published"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O1-at-budget-is-over",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a run at exactly its budget reads as past it",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "  if (sum.charged <= budget.limit) return undefined;",
+      "new": "  if (sum.charged < budget.limit) return undefined;",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits starts every step whose ceiling fits exactly in what remains"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O2-overrun-result-taken",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "what an attempt that passed the budget returned is taken in and published",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a5d5a701e590fc1b95afe7b12b3e2e6c1a8356e08b2277dfadcdb6649201cc10",
+      "old": "  return passedBudget(run) ?? { kept: intake.kept };",
+      "new": "  return { kept: intake.kept };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits stops at once when the author reports more than its step's ceiling and passes the budget: the overrun recorded, nothing published",
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits uses nothing further from a coach attempt that passed the budget, and starts no further step"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O3-overrun-failure-recorded",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a failed attempt that passed the budget still yields an invalid assessment",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "a5d5a701e590fc1b95afe7b12b3e2e6c1a8356e08b2277dfadcdb6649201cc10",
+      "old": "    return passedBudget(run) ?? { noResult:",
+      "new": "    return { noResult:",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits records nothing from a coach attempt that failed and passed the budget, not even an invalid assessment"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "O4-remaining-negative",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the spend shows a negative remainder once the budget is passed",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "        remaining: sum.charged > budget.limit ? 0 : budget.limit - sum.charged,",
+      "new": "        remaining: budget.limit - sum.charged,",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-050.test.ts",
+      "exitCode": 1,
+      "total": 24,
+      "failedTests": [
+        "PEX-REQ-050: the budget is fixed before the first send, and a step starts only when its ceiling fits stops at once when the author reports more than its step's ceiling and passes the budget: the overrun recorded, nothing published"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G1-budget-measure-unguarded",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a budget in a name that is no usage measure is charged against",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "  if (!isUsageMeasure(measure)) {\n    return { refused:",
+      "new": "  if (false) {\n    return { refused:",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/loop.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "stepFits: a step starts only when its ceiling fits in what remains of the budget (PEX-REQ-050) subtracts nothing from a budget in a name that is no usage measure",
+        "usageTotals: every measure apart, each total saying what it covers, Unknown never shown as zero (PEX-REQ-052) gives the spend as Unknown with why when the charges cannot be summed"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "G2-charge-measure-unguarded",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a charge in another measure is added to the budget's sum",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "    if (attempt.charged.measure !== measure) {",
+      "new": "    if (false) {",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/loop.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "overrun: an attempt whose charge takes the run past its budget ends the run (PEX-REQ-050) refuses to sum charges in another measure rather than call the run within budget",
+        "stepFits: a step starts only when its ceiling fits in what remains of the budget (PEX-REQ-050) adds no charge made in another measure than the budget's"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S1-overrun-backstop-gone",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "an overrun the record shows is missed when no input names it",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  const exhausted = inputs.exhausted ?? (passed !== undefined && 'exhausted' in passed ? passed.exhausted : undefined);",
+      "new": "  const exhausted = inputs.exhausted;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) an overrun the record shows, though no input says so",
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) over budget and nothing published: budget exhausted"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S2-budget-above-blocked",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a blocked run over budget stops budget exhausted",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  if (inputs.blocked !== undefined) return naming(stopWithoutLoop(inputs.blocked));",
+      "new": "  if (inputs.blocked !== undefined && overrun(record.configuration.budget, record.attempts) === undefined) return naming(stopWithoutLoop(inputs.blocked));",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) blocked and over budget: blocked"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S6-no-coach-below-budget",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a run with no coach and a step that did not fit stops budget exhausted",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  if (kept !== undefined && inputs.noCoach !== undefined) return",
+      "new": "  if (kept !== undefined && inputs.noCoach !== undefined && inputs.exhausted === undefined) return",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) no coach to assess a published candidate, and a step that did not fit: blocked"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S3-defect-above-budget",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a run over budget that published nothing stops recipe defect",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  if (exhausted !== undefined) return naming(",
+      "new": "  if (exhausted !== undefined && kept !== undefined) return naming(",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside an exhausted budget: budget exhausted, naming the paths",
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) over budget and nothing published: budget exhausted"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S4-foreign-not-named",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a foreign site file beside a blocked or exhausted run goes unnamed",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  const naming = (stop: StopDecision): StopDecision => (foreign.length === 0 ? stop :",
+      "new": "  const naming = (stop: StopDecision): StopDecision => (true ? stop :",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside a blocked run: blocked, naming the paths",
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside an exhausted budget: budget exhausted, naming the paths"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "S5-foreign-not-a-defect",
+      "requirement": "PEX-REQ-051",
+      "falsifier": "a foreign site file beside a ready candidate stops ready",
+      "file": "packages/polaris-explanation/src/stop.ts",
+      "subjectSha256": "f299ed6314daf84cc4d9c868d894cf2bac3514704d9cb2f502b9e6803fd20555",
+      "old": "  if (foreign.length > 0) return { reason: 'recipe defect'",
+      "new": "  if (false) return { reason: 'recipe defect'",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/stop.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside a plateau candidate",
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside a ready candidate: recipe defect",
+        "decideStop: one stop reason, the first row of the table that applies (PEX-REQ-051) a site file nobody wrote beside an invalid assessment"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T1-always-complete",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "a total over two of three attempts reads as complete",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "covers, of, complete: covers === of };",
+      "new": "covers, of, complete: true };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-052.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-052: every attempt's usage totalled, each measure apart, saying what each total covers totals each measure over two of three attempts, not complete, the dollars apart and Inferred, and the spend in full"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T2-unknown-as-zero",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "a measure no attempt reported totals zero",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "amount: covers === 0 && of > 0 ? noneReported(measure, of) : total,",
+      "new": "amount: total,",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/loop.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "usageTotals: every measure apart, each total saying what it covers, Unknown never shown as zero (PEX-REQ-052) gives Unknown with why, never zero, for a measure no attempt reported"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T3-cost-unreported-as-zero",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "a run whose attempts reported no cost totals zero dollars",
+      "file": "packages/polaris-explanation/src/loop.ts",
+      "subjectSha256": "6f770e01d11c050c0b7a9509d8c45a465631928f9c4f1279604c9c4522876dc4",
+      "old": "      value: costCovers === 0 && of > 0 ? noneReported('a cost in US dollars', of) : cost,",
+      "new": "      value: cost,",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/loop.test.ts",
+      "exitCode": 1,
+      "total": 18,
+      "failedTests": [
+        "usageTotals: every measure apart, each total saying what it covers, Unknown never shown as zero (PEX-REQ-052) gives Unknown with why, never zero, for a measure no attempt reported"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "T4-totals-not-recorded",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "the closed record carries no usage totals",
+      "file": "packages/polaris-explanation/src/run-record.ts",
+      "subjectSha256": "7b3e93cfbdf6368588b4ddad6dec1881822be38151e00ae5ac0b1e3addcf0753",
+      "old": "relationships, usage: usageTotals(record.configuration.budget, record.attempts), stop, files };",
+      "new": "relationships, stop, files };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-052.test.ts",
+      "exitCode": 1,
+      "total": 11,
+      "failedTests": [
+        "PEX-REQ-052: every attempt's usage totalled, each measure apart, saying what each total covers says a run that started no attempt used nothing, over none of none: an observed absence, not an Unknown",
+        "PEX-REQ-052: every attempt's usage totalled, each measure apart, saying what each total covers totals each measure over two of three attempts, not complete, the dollars apart and Inferred, and the spend in full"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 23,
+  "survived": 0,
+  "of": 23
+}

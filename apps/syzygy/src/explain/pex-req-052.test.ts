@@ -4,7 +4,9 @@
 //
 // Observable: the run record; the published files; the last line the command prints. What this file does not exercise, and
 // why, is in docs/evidence/syzygy-x0j4-4-1/ and docs/evidence/syzygy-x0j4-4-5/: the author attempt's entry is recorded here
-// (task 1.17, through the stand-in launcher), while the usage totals and their coverage arrive with the loop (task 3.5).
+// (task 1.17, through the stand-in launcher). The usage totals (task 3.5, syzygy-x0j4.6.2): one per measure, each saying how many
+// attempts it covers out of how many, never complete when one is Unknown, the tool's dollar figures apart and labelled Inferred,
+// and the spend against the budget; every attempt's provider is the one its send record names.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -15,6 +17,8 @@ import {
 } from './fixtures.testkit.js';
 import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
 import { standInLauncher } from './session-runner.js';
+import { asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { runCoached } from './coach-fixtures.testkit.js';
 
 const RECIPE_IDENTITY = '37fbb9c1756e3ddb588d78b3761ce494bec6c5eea7cfbc9aad10f63c7585a4d5';
 
@@ -174,5 +178,68 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       costUsd: why,
       charged: { measure: 'output-tokens', amount: 1000, basis: 'ceiling' },
     })]);
+  });
+});
+
+describe('PEX-REQ-052: every attempt\'s usage totalled, each measure apart, saying what each total covers', () => {
+  // Three attempts: an author that reports usage, a coach whose usage report is absent, and an escalation that fails after its
+  // provider reported usage. The figures are the checker's stand-in values.
+  const AUTHOR = toolResult({ total_cost_usd: 0.25, usage: { input_tokens: 12, output_tokens: 640, cache_creation_input_tokens: 2048, cache_read_input_tokens: 4096 } });
+  const FAILED = toolResult({
+    subtype: 'error_during_execution', is_error: true, total_cost_usd: 0.125,
+    usage: { input_tokens: 5, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 7 },
+  });
+  const coached = () => runCoached({
+    coach: asText({ ...wellFormed(), question: 'Does src/main.py print once per run, or once per call?' }),
+    answer: 'Once per run.\n',
+    results: { author: AUTHOR, escalation: FAILED },
+  });
+
+  it('lists all three attempts, the failed one with its usage and the absent one Unknown with why, never zero', async () => {
+    const run = await coached();
+    expect((run.record['attempts'] as { attempt: string; end: string; usage: unknown; charged: unknown }[]).map(({ attempt, end, usage, charged }) => ({ attempt, end, usage, charged }))).toEqual([
+      { attempt: 'author-1', end: 'completed', usage: { 'input-tokens': 12, 'output-tokens': 640, 'cache-creation-input-tokens': 2048, 'cache-read-input-tokens': 4096 }, charged: { measure: 'output-tokens', amount: 640, basis: 'reported' } },
+      { attempt: 'coach-1', end: 'completed', usage: {
+        'input-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
+        'output-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
+        'cache-creation-input-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
+        'cache-read-input-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
+      }, charged: { measure: 'output-tokens', amount: 100, basis: 'ceiling' } },
+      { attempt: 'escalation-1', end: 'tool-error', usage: { 'input-tokens': 5, 'output-tokens': 30, 'cache-creation-input-tokens': 0, 'cache-read-input-tokens': 7 }, charged: { measure: 'output-tokens', amount: 30, basis: 'reported' } },
+    ]);
+  });
+
+  it('totals each measure over two of three attempts, not complete, the dollars apart and Inferred, and the spend in full', async () => {
+    const run = await coached();
+    expect(run.record['usage']).toEqual({
+      attempts: 3,
+      measures: [
+        { measure: 'input-tokens', amount: 17, covers: 2, of: 3, complete: false },
+        { measure: 'output-tokens', amount: 670, covers: 2, of: 3, complete: false },
+        { measure: 'cache-creation-input-tokens', amount: 2048, covers: 2, of: 3, complete: false },
+        { measure: 'cache-read-input-tokens', amount: 4103, covers: 2, of: 3, complete: false },
+      ],
+      costUsd: {
+        value: 0.375, covers: 2, of: 3, complete: false, label: 'Inferred',
+        how: "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts",
+      },
+      spend: { measure: 'output-tokens', budget: 100000, charged: 770, chargedAtCeiling: 1, remaining: 99230, overrun: null },
+    });
+  });
+
+  it('records for each attempt the provider its send record names', async () => {
+    const run = await coached();
+    const sends = run.record['sends'] as { attempt: string; provider: string }[];
+    const attempts = run.record['attempts'] as { attempt: string; provider: string }[];
+    expect(attempts.map((attempt) => [attempt.attempt, attempt.provider])).toEqual([
+      ['author-1', 'fixture-provider'], ['coach-1', 'fixture-provider'], ['escalation-1', 'fixture-provider'],
+    ]);
+    expect(attempts.map((attempt) => sends.filter((send) => send.attempt === attempt.attempt).map((send) => send.provider)))
+      .toEqual(attempts.map((attempt) => [attempt.provider]));
+  });
+
+  it('says a run that started no attempt used nothing, over none of none: an observed absence, not an Unknown', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '10' });
+    expect((run.record['usage'] as { attempts: number; measures: unknown[] }).measures[1]).toEqual({ measure: 'output-tokens', amount: 0, covers: 0, of: 0, complete: true });
   });
 });
