@@ -128,10 +128,14 @@ export function captureTargets(route: readonly RouteStop[], count: number): Capt
   return targets;
 }
 
-/** Whether a layout capture holds a drawing in view: an entry of its `elements` that is an `svg` element. Every entry is a
- * visible element or run of text in the captured viewport (`layout-capture.ts`), so a drawing scrolled out of view is not among
- * them. A text that is not a layout capture holds none. With a view naming a figure's fragment, this is how a capture shows a
- * figure (design profile version 3 on; syzygy-x0j4.33). */
+/** Whether a layout capture holds a figure's drawing in view: an `svg` entry of its `elements` that stands within an entry
+ * marked as a figure (`markedFigure`, an element carrying `data-pex-figure`, which the shell reads as a figure). Within means
+ * both: the `svg` follows the figure in document order, deeper than it, with no entry between them as shallow as the figure
+ * (so it is the figure's descendant), and its box lies inside the figure's, to the pixel the capture rounds to. Every entry is
+ * a visible element or run of text in the captured viewport (`layout-capture.ts`), so a drawing scrolled out of view is not
+ * among them, and an `svg` outside a marked figure (on the opening, say) is not a figure's drawing. A text that is not a
+ * layout capture holds none. With a view naming a figure's fragment, this is how a capture shows a figure (design profile
+ * version 3 on; syzygy-x0j4.33; the marked figure since the #1236 review's N1, syzygy-x0j4.34). */
 export function holdsDrawing(capture: string): boolean {
   let value: unknown;
   try {
@@ -140,7 +144,29 @@ export function holdsDrawing(capture: string): boolean {
     return false;
   }
   if (!isRecord(value) || value['format'] !== LAYOUT_CAPTURE_FORMAT || !Array.isArray(value['elements'])) return false;
-  return value['elements'].some((entry) => isRecord(entry) && entry['element'] === 'svg');
+  const entries: unknown[] = value['elements'];
+  const placed = (entry: unknown): { depth: number; box: [number, number, number, number] } | undefined => {
+    if (!isRecord(entry) || typeof entry['depth'] !== 'number' || !Array.isArray(entry['box']) || entry['box'].length !== 4) return undefined;
+    const box = entry['box'];
+    return box.every((n) => typeof n === 'number') ? { depth: entry['depth'], box: box as [number, number, number, number] } : undefined;
+  };
+  const inside = (inner: readonly number[], outer: readonly number[]): boolean => {
+    const [x, y, w, h] = inner as [number, number, number, number];
+    const [fx, fy, fw, fh] = outer as [number, number, number, number];
+    return x >= fx - 1 && y >= fy - 1 && x + w <= fx + fw + 1 && y + h <= fy + fh + 1;
+  };
+  for (let at = 0; at < entries.length; at += 1) {
+    const figure = entries[at];
+    const where = placed(figure);
+    if (!isRecord(figure) || figure['markedFigure'] !== true || where === undefined) continue;
+    for (let next = at + 1; next < entries.length; next += 1) {
+      const entry = entries[next];
+      const there = placed(entry);
+      if (there === undefined || there.depth <= where.depth) break;
+      if (isRecord(entry) && entry['element'] === 'svg' && inside(there.box, where.box)) return true;
+    }
+  }
+  return false;
 }
 
 /** A view as an assessment's scope names a capture: the site path, with its fragment when it has one. */

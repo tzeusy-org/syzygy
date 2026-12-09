@@ -28,17 +28,28 @@ const ROUTE: RouteStop[] = [
   { kind: 'journey', href: 'pages/journey.html#pex-journey-2', label: 'Journey, step two' },
 ];
 
-describe('holdsDrawing: a layout capture holds a drawing in view when one of its elements is an svg element (syzygy-x0j4.33)', () => {
-  const capture = (elements: unknown, format = 'polaris-explanation/layout-capture/1'): string => `${JSON.stringify({ format, view: 'pages/journey.html#pex-text-1', elements })}\n`;
-  const SVG = { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' };
-  const TEXT = { text: 'One box labelled start.', depth: 5, box: [8, 100, 200, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' };
+describe('holdsDrawing: a layout capture holds a figure\'s drawing in view when an svg element stands within a marked figure (syzygy-x0j4.33; #1236 N1)', () => {
+  const capture = (elements: unknown, format = 'polaris-explanation/layout-capture/1'): string => `${JSON.stringify({ format, view: 'pages/journey.html#pex-figure-1', elements })}\n`;
+  const INK = { fontSize: '16px', color: 'rgb(0, 0, 0)' };
+  const FIGURE = { element: 'figure', markedFigure: true, depth: 2, box: [0, 0, 400, 300], ...INK };
+  const UNMARKED = { element: 'figure', id: 'flow', depth: 2, box: [0, 0, 400, 300], ...INK };
+  const SVG = { element: 'svg', depth: 4, box: [8, 8, 160, 80], ...INK, fill: 'rgb(0, 0, 0)' };
+  const TEXT = { text: 'One box labelled start.', depth: 5, box: [8, 100, 200, 20], ...INK };
+  const BODY = { element: 'body', depth: 0, box: [0, 0, 1280, 2000], ...INK };
   it.each([
-    ['an svg element among its elements', capture([TEXT, SVG]), true],
-    ['text and HTML elements only', capture([TEXT, { element: 'figure', id: 'flow', depth: 2, box: [0, 0, 400, 300], fontSize: '16px', color: 'rgb(0, 0, 0)' }]), false],
-    ['an svg shape but no svg element', capture([{ element: 'rect', depth: 5, box: [8, 8, 40, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' }]), false],
-    ['a run of text that reads svg', capture([{ ...TEXT, text: 'svg' }]), false],
-    ['another format', capture([SVG], 'polaris-explanation/other/1'), false],
-    ['elements that are not a list', capture({ 0: SVG }), false],
+    ['an svg element within a marked figure', capture([BODY, FIGURE, SVG, TEXT]), true],
+    ['an svg within a marked figure, its box past the figure\'s by the pixel the capture rounds to', capture([FIGURE, { ...SVG, box: [-1, -1, 402, 302] }]), true],
+    ['an svg with no marked figure: on the opening, say', capture([BODY, TEXT, SVG]), false],
+    ['an svg within a figure that is not marked', capture([UNMARKED, SVG]), false],
+    ['an svg after the marked figure, no deeper than it', capture([FIGURE, { ...SVG, depth: 2 }]), false],
+    ['an svg after an entry as shallow as the figure: no longer within it', capture([FIGURE, { ...TEXT, depth: 2 }, SVG]), false],
+    ['an svg deeper than the figure, its box outside the figure\'s', capture([FIGURE, { ...SVG, box: [8, 310, 160, 80] }]), false],
+    ['an svg before the marked figure', capture([SVG, FIGURE]), false],
+    ['a marked figure with no drawing', capture([FIGURE, TEXT]), false],
+    ['an svg shape but no svg element', capture([FIGURE, { ...SVG, element: 'rect' }]), false],
+    ['a run of text that reads svg', capture([FIGURE, { ...TEXT, text: 'svg' }]), false],
+    ['another format', capture([FIGURE, SVG], 'polaris-explanation/other/1'), false],
+    ['elements that are not a list', capture({ 0: FIGURE, 1: SVG }), false],
     ['text that is not JSON', 'svg', false],
     ['a withheld marker', '[withheld: it matched the secret-detection policy]\n', false],
   ])('%s', (_name, text, expected) => {

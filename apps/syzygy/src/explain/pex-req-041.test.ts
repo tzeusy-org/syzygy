@@ -204,6 +204,9 @@ describe('PEX-REQ-041: a visual explanation score above 0 rests on a handed capt
     ['a drawing only in a capture that was not handed over', 3, [OPENING, TEXT], [OPENING], [TEXT], [
       'its scope\'s capture 2 is not a capture handed to the coach', FIGURELESS(`capture 1 ${NO_DRAWING}`),
     ]],
+    ['a capture of the opening named second, after one that was not handed over: its position is the scope\'s', 3, [TEXT, OPENING], [OPENING], [], [
+      'its scope\'s capture 1 is not a capture handed to the coach', FIGURELESS(`capture 2 ${NO_DRAWING}`),
+    ]],
     ['a score of 0 on a capture of the opening alone', 0, [OPENING], [OPENING], [], true],
   ];
   for (const [name, score, named, handed, drawings, expected] of rows) {

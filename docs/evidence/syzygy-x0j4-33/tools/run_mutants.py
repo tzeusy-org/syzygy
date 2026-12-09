@@ -3,6 +3,9 @@
 view names a figure's fragment, or its layout capture holds an svg element in view). One mutant per predicate of the intake's
 rule (`judgeVisualCapture`), of the layout-capture reader (`holdsDrawing`) and of the coach step's wiring, each observed through
 the test file that pins it: the PEX-REQ-041 conformance rows, the coach-packet integration rows, the unit rows of holdsDrawing.
+Since the #1236 review (N1, N3, N4): a drawing counts only within an element the layout capture marks as a figure
+(`markedFigure`, from `data-pex-figure`), so the layout capture's marking has its own mutants (L1, L2, against its unit
+rows), and R1 pins that a reason numbers a capture by its place in the scope.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
 outcome and restores the file byte for byte. A mutant whose run reports zero tests counts as survived. The unmutated selection
@@ -37,6 +40,8 @@ STEP = "apps/syzygy/src/explain/coach-step.ts"
 CONFORMANCE = ("integration", "apps/syzygy/src/explain/pex-req-041.test.ts")
 PACKET = ("integration", "apps/syzygy/src/explain/coach-packet.test.ts")
 UNIT = ("unit", "packages/polaris-explanation/src/coach.test.ts")
+LAYOUT_FILE = "apps/syzygy/src/explain/layout-capture.ts"
+LAYOUT = ("unit", "apps/syzygy/src/explain/layout-capture.test.ts")
 SHOWN = "  if (given.some(({ view }) => figures.has(view) || drawings.has(view))) return;"
 
 MUTANTS = [
@@ -52,10 +57,24 @@ MUTANTS = [
      "if (visual === undefined || visual.score === null || visual.score === 0) return;", "if (visual === undefined || visual.score === null) return;", CONFORMANCE),
     ("V6-kind-swapped", "PEX-REQ-041", "the reason calls a fragment's capture a whole page's, and the reverse", ASSESSMENT,
      "view.includes('#') ? 'a fragment", "!view.includes('#') ? 'a fragment", CONFORMANCE),
-    ("D1-any-element-a-drawing", "PEX-REQ-041", "any element of a layout capture counts as a drawing", COACH,
+    ("D1-any-element-a-drawing", "PEX-REQ-041", "any element within a marked figure counts as a drawing", COACH,
      "isRecord(entry) && entry['element'] === 'svg'", "isRecord(entry) && entry['element'] !== undefined", UNIT),
     ("D2-format-unchecked", "PEX-REQ-041", "a text of another format is read as a layout capture", COACH,
      "!isRecord(value) || value['format'] !== LAYOUT_CAPTURE_FORMAT || !Array.isArray(value['elements'])", "!isRecord(value) || !Array.isArray(value['elements'])", UNIT),
+    ("R1-position-of-handed", "PEX-REQ-041", "the reason numbers a capture by its place among the handed captures, not the scope's (#1236 N3)", ASSESSMENT,
+     "given.map(({ view, at }) => `capture ${at + 1}", "given.map(({ view }, at) => `capture ${at + 1}", CONFORMANCE),
+    ("D3-unmarked-figure-counts", "PEX-REQ-041", "an svg within any figure element counts, marked or not (#1236 N1)", COACH,
+     "figure['markedFigure'] !== true", "figure['element'] !== 'figure'", UNIT),
+    ("D4-figure-run-unbounded", "PEX-REQ-041", "an svg anywhere after a marked figure counts, past the figure's end (#1236 N1)", COACH,
+     "if (there === undefined || there.depth <= where.depth) break;", "if (there === undefined) break;", UNIT),
+    ("D5-box-unchecked", "PEX-REQ-041", "an svg below a marked figure counts whatever its box (#1236 N1)", COACH,
+     "entry['element'] === 'svg' && inside(there.box, where.box)", "entry['element'] === 'svg'", UNIT),
+    ("D6-rounding-strict", "PEX-REQ-041", "a box past the figure's by the capture's rounding falls outside it (#1236 N1)", COACH,
+     "return x >= fx - 1 && y >= fy - 1 && x + w <= fx + fw + 1 && y + h <= fy + fh + 1;", "return x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh;", UNIT),
+    ("L1-marked-figure-unrecorded", "PEX-REQ-041", "the layout capture does not record which element carries data-pex-figure (#1236 N1)", LAYOUT_FILE,
+     "      if (attribute === 'data-pex-figure') markedFigure = true;\n", "", LAYOUT),
+    ("L2-svg-marked", "PEX-REQ-041", "an svg element carrying data-pex-figure is recorded as a marked figure (#1236 N1)", LAYOUT_FILE,
+     "markedFigure && !svg ?", "markedFigure ?", LAYOUT),
     ("C1-drawings-not-passed", "PEX-REQ-041", "the coach step hands intake no drawing, so no capture of a text equivalent ever shows its figure", STEP,
      "    drawings,\n", "    drawings: [],\n", PACKET),
     ("C2-every-capture-a-drawing", "PEX-REQ-041", "the coach step counts every capture it made as holding a drawing", STEP,
