@@ -12,7 +12,7 @@
 // byte-identical. A twin of the trap, driven by the checker's own git, shows the trap is armed.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -59,18 +59,19 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
     ['a path that does not exist yet inside a bare repository', 'bare.git/explain-out'],
     ['a symbolic link outside both that resolves into it', 'link-into-governed'],
     ['an existing directory outside both that holds one file', 'holds-one-file'],
-    // A `.git` that is a file, as a linked worktree's and a submodule's are (syzygy-x0j4.21).
-    ["inside a linked worktree, whose .git is a file", 'linked-worktree/explain-out'],
-    ["inside a directory whose .git file points at a submodule's git directory", 'submodule-like/explain-out'],
-    // A path more than one level deep that does not exist: judged on its nearest existing ancestor (syzygy-x0j4.21).
-    ["three levels below the second repository's working tree, none of them existing", 'governed/a/b/c'],
-    ['two levels below a directory outside every repository, neither existing', 'outside/a/b'],
-  ])('%s: a non-zero exit names the directory, and the scratch area is unchanged', async (_case, relative) => {
+    // A `.git` that is a file, as a linked worktree's and a submodule's are, and a path more than one level deep that does not
+    // exist, judged on its nearest existing ancestor: each refused for the reason named (syzygy-x0j4.21).
+    ["inside a linked worktree, whose .git is a file", 'linked-worktree/explain-out', 'inside the repository at {scratch}/linked-worktree;'],
+    ["inside a directory whose .git file points at a submodule's git directory", 'submodule-like/explain-out', 'inside the repository at {scratch}/submodule-like;'],
+    ["three levels below the second repository's working tree, none of them existing", 'governed/a/b/c', 'inside the repository at {scratch}/governed;'],
+    ['two levels below a directory outside every repository, neither existing', 'outside/a/b', 'does not exist and neither does its parent {scratch}/outside/a'],
+  ])('%s: a non-zero exit names the directory, and the scratch area is unchanged', async (_case, relative, reason?: string) => {
     const out = join(scratch, relative);
     const before = listing(scratch);
     const result = await runExplain(args(out), dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted)));
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(out);
+    if (reason !== undefined) expect(result.stderr).toContain(reason.replace('{scratch}', realpathSync(scratch)));
     expect(result.stdout).toBe('');
     expect(listing(scratch)).toEqual(before);
   });
