@@ -1,4 +1,4 @@
-# Author instructions — recipe version 8
+# Author instructions — recipe version 9
 
 You are writing an explanatory static website about one software project,
 for a software engineer who has never seen it. The project's files are

@@ -1,0 +1,378 @@
+{
+  "title": "syzygy-x0j4.37 rule-6 mutants: an announced name on or inside a claim is refused, and a marked figure's drawing keeps its name",
+  "bead": [
+    "syzygy-x0j4.37"
+  ],
+  "commit": "55845bfc1db6a1e39083f552b96e897d533ae4d3",
+  "subject": [
+    "packages/polaris-explanation/src/admission.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/admission.ts": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-37/tools/run_mutants.py",
+  "toolSha256": "4c3c26b1187a8bc8bd792616e5a8dae5328963d6d4edeea6f14f1d6078cca779",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 20,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 168,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 20,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 168,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "A1-no-rule-e2e",
+      "requirement": "PEX-REQ-010, PEX-REQ-020",
+      "falsifier": "no announced name is judged: every one on or inside a claim is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "  if (carriesClaim || context.markedBy !== undefined) {\n",
+          "new": "  if (false) {\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A1-no-rule-core",
+      "requirement": "PEX-REQ-010, PEX-REQ-020",
+      "falsifier": "no announced name is judged: every one on or inside a claim is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "  if (carriesClaim || context.markedBy !== undefined) {\n",
+          "new": "  if (false) {\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "admission refuses by class refuses an SVG aria-label in a cited paragraph inside a figure",
+        "admission refuses by class refuses an SVG aria-label inside a cited paragraph",
+        "admission refuses by class refuses an SVG aria-label on a cited drawing in a figure",
+        "admission refuses by class refuses an aria-describedby inside a figure's text equivalent",
+        "admission refuses by class refuses an aria-label inside a cited statement",
+        "admission refuses by class refuses an aria-label on a marked figure",
+        "admission refuses by class refuses an aria-label on a statement",
+        "admission refuses by class refuses an aria-labelledby on a qualification",
+        "the publication checks the 2026-12-08 audit found escaping (syzygy-x0j4.17, syzygy-x0j4.18) refuses an announced name on or inside a claim, naming the attribute and where it stands, and admits a figure's drawing name and one outside every claim (syzygy-x0j4.37)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A2-on-claim-admitted",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an announced name on the element carrying the claim's mark is admitted; only one inside it is judged",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "  if (carriesClaim || context.markedBy !== undefined) {\n",
+          "new": "  if (context.markedBy !== undefined) {\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A3-inside-claim-admitted",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "an announced name inside a claim is admitted; only one on the claim's own element is judged",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "  if (carriesClaim || context.markedBy !== undefined) {\n",
+          "new": "  if (carriesClaim) {\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A4-labelledby-admitted",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "aria-labelledby is not judged",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "const ANNOUNCED_NAMES: readonly string[] = ['aria-label', 'aria-labelledby', 'aria-describedby'];",
+          "new": "const ANNOUNCED_NAMES: readonly string[] = ['aria-label', 'aria-describedby'];"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A5-describedby-admitted",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "aria-describedby is not judged",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "const ANNOUNCED_NAMES: readonly string[] = ['aria-label', 'aria-labelledby', 'aria-describedby'];",
+          "new": "const ANNOUNCED_NAMES: readonly string[] = ['aria-label', 'aria-labelledby'];"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A6-any-svg-named",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "any SVG drawing inside a claim keeps its name, not only a marked figure's",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    const drawing = !carriesClaim && context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';\n",
+          "new": "    const drawing = element.namespace === 'svg' && element.name === 'svg';\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A7-cited-drawing-named",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a drawing that itself carries a claim's mark keeps its name inside a figure",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    const drawing = !carriesClaim && context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';\n",
+          "new": "    const drawing = context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "admission refuses by class refuses an SVG aria-label on a cited drawing in a figure"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A8-figure-drawing-refused-e2e",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a marked figure's drawing loses its name: its aria-label is refused",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    const drawing = !carriesClaim && context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';\n",
+          "new": "    const drawing = false;\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record admits the clean page and every coverage fixture",
+        "PEX-REQ-010: refusal is visible, in the site and the run record names each refused file and its class in the run record, one refused fixture per class",
+        "PEX-REQ-010: what a browser does with the published site uses, across the admitted coverage fixtures, every construct the list admits from an author",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A8-figure-drawing-refused-core",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a marked figure's drawing loses its name: its aria-label is refused",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    const drawing = !carriesClaim && context.markedBy === 'figure' && element.namespace === 'svg' && element.name === 'svg';\n",
+          "new": "    const drawing = false;\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "the publication checks the 2026-12-08 audit found escaping (syzygy-x0j4.17, syzygy-x0j4.18) refuses an announced name on or inside a claim, naming the attribute and where it stands, and admits a figure's drawing name and one outside every claim (syzygy-x0j4.37)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A9-outer-figure-wins",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a figure around a cited paragraph decides, so a drawing named inside that paragraph is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    ...(carriesClaim ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n",
+          "new": "    ...(carriesClaim && context.markedBy === undefined ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "admission refuses by class refuses an SVG aria-label in a cited paragraph inside a figure"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A10-every-claim-a-figure",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "every claim-bearing block counts as a figure, so a drawing named in a cited paragraph is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    ...(carriesClaim ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n",
+          "new": "    ...(carriesClaim ? { markedBy: 'figure' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n"
+        }
+      ],
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 20,
+      "failedTests": [
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) records each refused page as a trust failure, and publishes a marked figure's drawing with its name",
+        "PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37) refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A11-figure-labelledby-refused",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "a marked figure's drawing named by aria-labelledby (its own title) is refused",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelledby']);",
+          "new": "const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label']);"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "the publication checks the 2026-12-08 audit found escaping (syzygy-x0j4.17, syzygy-x0j4.18) refuses an announced name on or inside a claim, naming the attribute and where it stands, and admits a figure's drawing name and one outside every claim (syzygy-x0j4.37)"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "A12-statement-marks-only",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "only a kind or a reference opens a claim's block, so an announced name in an unkinded figure's text equivalent is admitted",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "b0f28961f8f6c83070827dafbb76cc5c75ee0e767ccc286a0f8240ef8f59030b",
+      "fragments": [
+        {
+          "old": "    ...(carriesClaim ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n",
+          "new": "    ...(has('data-pex-kind') || has('data-pex-ref') ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),\n"
+        }
+      ],
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 168,
+      "failedTests": [
+        "admission refuses by class refuses an aria-describedby inside a figure's text equivalent"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 14,
+  "survived": 0,
+  "of": 14,
+  "only": null
+}

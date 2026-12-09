@@ -285,6 +285,51 @@ describe('PEX-REQ-010: text a reader would not see, and marks no check reads, ar
   });
 });
 
+// Words a screen reader announces and a sighted reader does not see there (syzygy-x0j4.37, from the #1235 review N5): an announced
+// name on or inside a claim. Each refused page holds its marker in the announced words, which must reach no published file.
+const ANNOUNCED_MARKERS = {
+  onClaim: 'PEX_FIXTURE_ARIA_ON_CLAIM_9c1', inClaim: 'PEX_FIXTURE_ARIA_IN_CLAIM_9c2', svgInCited: 'PEX_FIXTURE_ARIA_SVG_CITED_9c3',
+  labelledby: 'PEX_FIXTURE_ARIA_LABELLEDBY_9c4', describedby: 'PEX_FIXTURE_ARIA_DESCRIBEDBY_9c5',
+};
+const ANNOUNCED = {
+  'aria-on-claim.html': page('Announced name on a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1" aria-label="${ANNOUNCED_MARKERS.onClaim}">It prints one line.</p></main>`),
+  'aria-in-claim.html': page('Announced name in a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints <span aria-label="${ANNOUNCED_MARKERS.inClaim}">one line</span>.</p></main>`),
+  'aria-svg-in-cited.html': page('Drawing name in a cited paragraph', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" role="img" aria-label="${ANNOUNCED_MARKERS.svgInCited}"><rect x="1" y="1" width="10" height="10"></rect></svg>.</p></main>`),
+  'aria-labelledby-in-claim.html': page('Labelled by elsewhere', `<main><p data-pex-framing="" id="far">${ANNOUNCED_MARKERS.labelledby}</p><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints <a href="#far" aria-labelledby="far">one line</a>.</p></main>`),
+  'aria-describedby-on-claim.html': page('Described by elsewhere', `<main><p data-pex-framing="" id="far">${ANNOUNCED_MARKERS.describedby}</p><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1" aria-describedby="far">It prints one line.</p></main>`),
+  // Admitted: a marked figure's drawing named for a screen reader, and a framing section named by its heading.
+  'figure-drawing-name.html': page('Figure drawing name', `<main><section data-pex-framing="" aria-labelledby="s"><h2 id="s">One run</h2><figure data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/main.py#L1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" role="img" aria-label="Read, then print"><text x="1" y="20">Read</text></svg><figcaption>Read, then print</figcaption><div data-pex-text-equivalent=""><p>Read.</p></div></figure></section></main>`),
+};
+const ANNOUNCED_REFUSED = Object.keys(ANNOUNCED).filter((file) => file !== 'figure-drawing-name.html').sort();
+
+describe('PEX-REQ-010: words a screen reader announces and a sighted reader does not see, on or inside a claim, are refused (syzygy-x0j4.37)', () => {
+  let run: PublishedRun;
+  beforeAll(async () => {
+    run = await runWithCandidate(ANNOUNCED);
+  });
+
+  it('refuses an aria-label, aria-labelledby or aria-describedby on or inside a statement, and a drawing named inside a cited paragraph', () => {
+    const said = (attribute: string, where: string, how: string): string => `unlisted-construct: the attribute ${attribute} on ${where} ${how}, whose words a screen reader announces and a sighted reader does not see there`;
+    expect((candidateOf(run)['refused'] as Record<string, unknown>[]).map((file) => [file['path'], file['found']])).toEqual([
+      ['aria-describedby-on-claim.html', [said('aria-describedby', '<p>', 'carrying a claim\'s mark')]],
+      ['aria-in-claim.html', [said('aria-label', '<span>', 'inside a claim\'s block')]],
+      ['aria-labelledby-in-claim.html', [said('aria-labelledby', '<a>', 'inside a claim\'s block')]],
+      ['aria-on-claim.html', [said('aria-label', '<p>', 'carrying a claim\'s mark')]],
+      ['aria-svg-in-cited.html', [said('aria-label', '<svg>', 'inside a claim\'s block')]],
+    ]);
+    for (const name of ANNOUNCED_REFUSED) expect(readText(join(run.site, 'pages', name)), name).toContain('<h1>This page was refused at publication</h1>');
+    const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
+    for (const marker of Object.values(ANNOUNCED_MARKERS)) expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file), marker).toEqual([]);
+  });
+
+  it('records each refused page as a trust failure, and publishes a marked figure\'s drawing with its name', () => {
+    expect((candidateOf(run)['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject'])).toEqual(
+      ANNOUNCED_REFUSED.map((file) => `pages/${file}`),
+    );
+    expect(readText(join(run.site, 'pages', 'figure-drawing-name.html'))).toContain('role="img" aria-label="Read, then print"');
+  });
+});
+
 // The 2026-12-08 audit (syzygy-x0j4.18): what publication used to publish, or refuse with no trust failure.
 const AUDIT_MARKERS = { title: 'PEX_FIXTURE_BODY_TITLE_7d1', charset: 'PEX_FIXTURE_NO_CHARSET_7d2', table: 'PEX_FIXTURE_EMPTY_TABLE_7d3', nested: 'PEX_FIXTURE_NESTED_FIGURE_7d4' };
 const AUDIT = {
