@@ -15,7 +15,7 @@ import { HANDOVER_FILE, SETTINGS_FILE, readSettings } from '@syzygy/polaris-expl
 import { decodeUtf8, isRecord } from '@syzygy/support';
 import type { SessionStep } from './command.js';
 import type { FileToBuild, PreparedRun } from './egress.js';
-import { readBounded } from './publish-step.js';
+import { readBounded } from './held-read.js';
 import { runAttempt, type SessionLauncher } from './session-runner.js';
 
 export const PAIRWISE_FORMAT = 'syzygy-calibration/pairwise/1';

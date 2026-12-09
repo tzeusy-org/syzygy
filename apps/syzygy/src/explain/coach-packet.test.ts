@@ -181,8 +181,19 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
     expect(run.captures).toEqual([{
       site: join(run.out, 'site'),
       views: ['pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow'],
+      files: expect.any(Object) as unknown,
       scratch: join(run.out, 'work', 'cap'),
     }]);
+    // The capturer may hand a browser only what was written in the site before the captures: every file publication and the
+    // command wrote there, each with the digest of the bytes written (syzygy-x0j4.31).
+    const files = run.captures[0]!.files;
+    expect(Object.keys(files).sort()).toEqual([
+      'disclosure.html', 'evidence.html', 'index.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html', 'shell.css', 'source.html',
+    ]);
+    // The shell pages are written again at the stop; every other file stands as written, so its digest is the one handed over.
+    for (const name of Object.keys(files).filter((entry) => entry !== 'source.html' && entry !== 'disclosure.html')) {
+      expect([name, files[name]]).toEqual([name, sha256Hex(readFileSync(join(run.out, 'site', ...name.split('/'))))]);
+    }
     const start = coachStart(run)!;
     expect([start.texts['captures/1.json'], start.texts['captures/2.json']]).toEqual([
       '{"format":"polaris-explanation/layout-capture/1","view":"pages/index.html#pex-opening-1","elements":[{"text":"stand-in layout of pages/index.html#pex-opening-1 at desktop","depth":1,"box":[8,8,300,20],"fontSize":"16px","color":"rgb(0, 0, 0)"}]}\n',

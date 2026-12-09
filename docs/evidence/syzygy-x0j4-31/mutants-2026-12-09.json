@@ -1,0 +1,255 @@
+{
+  "title": "syzygy-x0j4.31 and syzygy-x0j4.32 rule-6 mutants: the capture hands the browser only files written in the site, as written; walks hold each directory where they meant it, anchored where the run made the working directory; the send hashes the file the walk saw",
+  "bead": [
+    "syzygy-x0j4.31",
+    "syzygy-x0j4.32"
+  ],
+  "commit": "cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962",
+  "subject": [
+    "apps/syzygy/src/explain/capture.ts",
+    "apps/syzygy/src/explain/command.ts",
+    "apps/syzygy/src/explain/egress.ts",
+    "apps/syzygy/src/explain/held-read.ts",
+    "apps/syzygy/src/explain/session-runner.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/capture.ts": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+    "apps/syzygy/src/explain/command.ts": "8a4968b95b28978ee90f3fbdfd3896501518fba8a7766ae4cef39e668769c0f7",
+    "apps/syzygy/src/explain/egress.ts": "716212993d33419d14010422540ef105b5a8f9d5e29b386c09baa4fc77a9ec76",
+    "apps/syzygy/src/explain/held-read.ts": "cdaf794646533514d6572bfe8d1180534fb1ba04727ddb036dbbc785b087e8f2",
+    "apps/syzygy/src/explain/session-runner.ts": "514b8c2f61d3846313c692a3157dc1eb2552790d34ccfc19d7045a04fb5ef1a1"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-31/tools/run_mutants.py",
+  "toolSha256": "076fc362e13c94f70517dcd044ccd7c4e320227bc198cc420cf6d5618e7b19c1",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/capture.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 9,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/read-identity.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 38,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/capture.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 9,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/read-identity.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 38,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "C1-browser-reads-files",
+      "requirement": "x0j4.31",
+      "falsifier": "the browser's requests are not paused, so it reads every file itself, by path",
+      "file": "apps/syzygy/src/explain/capture.ts",
+      "subjectSha256": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+      "old": "    await pipe.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] }, sessionId);\n",
+      "new": "",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/capture.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses a page whose bytes changed after it was written",
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses a stylesheet swapped for a link after it was written, and a page swapped for a link",
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses every file under a directory swapped for a link after it was written, even one holding the very bytes written",
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) renders a written page with its written stylesheet, and refuses whatever else a page asks for, naming it",
+        "the capturer, on a headless Chrome makes one layout capture per view at its viewport, scrolled to its fragment, with script disabled, and names each view it could not make"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "C2-unwritten-served",
+      "requirement": "x0j4.31",
+      "falsifier": "a file under the site that nobody wrote is handed over as it stands",
+      "file": "apps/syzygy/src/explain/capture.ts",
+      "subjectSha256": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+      "old": "  const written = Object.hasOwn(request.files, name) ? request.files[name] : undefined;",
+      "new": "  const written = Object.hasOwn(request.files, name) ? request.files[name] : createHash('sha256').update(await (await import('node:fs/promises')).readFile(path.join(request.site, ...name.split('/'))).catch(() => '')).digest('hex');",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/capture.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) renders a written page with its written stylesheet, and refuses whatever else a page asks for, naming it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "C3-digest-unchecked",
+      "requirement": "x0j4.31",
+      "falsifier": "a written file is handed over whatever its bytes now are",
+      "file": "apps/syzygy/src/explain/capture.ts",
+      "subjectSha256": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+      "old": "  if (createHash('sha256').update(bytes).digest('hex') !== written) return { refused: `${name}, whose bytes are not those written` };\n",
+      "new": "",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/capture.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses a page whose bytes changed after it was written"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "C4-read-by-path",
+      "requirement": "x0j4.31",
+      "falsifier": "a written file is read by its path, following any link on the way",
+      "file": "apps/syzygy/src/explain/capture.ts",
+      "subjectSha256": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+      "old": "await readHeld(request.site, real, name, SITE_FILE_LIMIT).catch(",
+      "new": "await (await import('node:fs/promises')).readFile(path.join(request.site, ...name.split('/'))).then((read) => new Uint8Array(read)).catch(",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/capture.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses a stylesheet swapped for a link after it was written, and a page swapped for a link",
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) refuses every file under a directory swapped for a link after it was written, even one holding the very bytes written"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "C5-browser-served-accepted",
+      "requirement": "x0j4.31",
+      "falsifier": "a view whose page loaded what the command did not answer is captured anyway",
+      "file": "apps/syzygy/src/explain/capture.ts",
+      "subjectSha256": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+      "old": "    if ([...sent].some((id) => !answered.has(id))) throw new Error('the browser loaded what the command did not hand it');\n",
+      "new": "",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/capture.test.ts",
+      "exitCode": 1,
+      "total": 9,
+      "failedTests": [
+        "the capturer hands the browser only the files written in the site, as written, so nothing outside the output directory is rendered (PEX-REQ-005; syzygy-x0j4.31) renders a written page with its written stylesheet, and refuses whatever else a page asks for, naming it"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "P1-shell-digests-dropped",
+      "requirement": "x0j4.31",
+      "falsifier": "the capturer is handed publication's files without the shell pages the command wrote",
+      "file": "apps/syzygy/src/explain/command.ts",
+      "subjectSha256": "8a4968b95b28978ee90f3fbdfd3896501518fba8a7766ae4cef39e668769c0f7",
+      "old": "published: { ...published, site: { ...published.site, ...shell } }, recipe",
+      "new": "published, recipe",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 22,
+      "failedTests": [
+        "captures: at most the recipe's count of layout captures, made from the published site and screened as text asks for the opening at both viewports when the route holds no figure, and hands each layout capture as it was made"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "W1-held-path-unchecked",
+      "requirement": "x0j4.32 item 1",
+      "falsifier": "a walk holds a directory wherever its open lands, a link followed",
+      "file": "apps/syzygy/src/explain/held-read.ts",
+      "subjectSha256": "cdaf794646533514d6572bfe8d1180534fb1ba04727ddb036dbbc785b087e8f2",
+      "old": "  if ((await openedAt(handle.fd)) === real) return { handle, real };",
+      "new": "  return { handle, real };",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "a walk holds each directory where it saw it, so one swapped for a link after its lstat is never listed (syzygy-x0j4.32, item 1) an attempt's out/ at intake: the swapped directory is withheld unread, named alone; no name under it is listed",
+        "a walk holds each directory where it saw it, so one swapped for a link after its lstat is never listed (syzygy-x0j4.32, item 1) an attempt's out/ when it is measured: the swapped directory is one entry, so nothing under it is counted",
+        "a walk holds each directory where it saw it, so one swapped for a link after its lstat is never listed (syzygy-x0j4.32, item 1) the site's audit and the coach's copy of the site: a swapped directory is foreign, named alone, and nothing under it is read",
+        "a walk holds each directory where it saw it, so one swapped for a link after its lstat is never listed (syzygy-x0j4.32, item 1) the stand-in author's result: the swapped directory is a fault, named alone; no name under it is listed",
+        "an attempt's walks are anchored where the run made its working directory, never where it stands (syzygy-x0j4.32, item 3) a working directory the attempt replaced with a link is not measured: the attempt ends unreadable-result, and nothing is read",
+        "an attempt's walks are anchored where the run made its working directory, never where it stands (syzygy-x0j4.32, item 3) one replaced after it was measured is not taken in: the command stops, and nothing outside is read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "W2-intake-anchor-as-it-stands",
+      "requirement": "x0j4.32 item 3",
+      "falsifier": "intake anchors at the real path of the working directory as it stands",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "716212993d33419d14010422540ef105b5a8f9d5e29b386c09baa4fc77a9ec76",
+      "old": "entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), false, seen)",
+      "new": "entriesUnder(returned, path.join(await realDirectory(directory), 'out'), false, seen)",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "an attempt's walks are anchored where the run made its working directory, never where it stands (syzygy-x0j4.32, item 3) one replaced after it was measured is not taken in: the command stops, and nothing outside is read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "W3-measure-anchor-as-it-stands",
+      "requirement": "x0j4.32 item 3",
+      "falsifier": "the measurement anchors at the real path of the working directory as it stands",
+      "file": "apps/syzygy/src/explain/session-runner.ts",
+      "subjectSha256": "514b8c2f61d3846313c692a3157dc1eb2552790d34ccfc19d7045a04fb5ef1a1",
+      "old": "path.join(await realDirectory(run.output), 'work', input.attempt, 'out')",
+      "new": "path.join(await realDirectory(directory), 'out')",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "an attempt's walks are anchored where the run made its working directory, never where it stands (syzygy-x0j4.32, item 3) a working directory the attempt replaced with a link is not measured: the attempt ends unreadable-result, and nothing is read"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "W4-send-hash-read-whole",
+      "requirement": "x0j4.32 item 4",
+      "falsifier": "the send's hashing reads with readFile, as before",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "716212993d33419d14010422540ef105b5a8f9d5e29b386c09baa4fc77a9ec76",
+      "old": "      const bytes = await readBounded(entry.at, entry.stats.size, entry.seen);",
+      "new": "      const bytes = new Uint8Array(await (await import('node:fs/promises')).readFile(entry.at));",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/read-identity.test.ts",
+      "exitCode": 1,
+      "total": 16,
+      "failedTests": [
+        "the send's entries are hashed from the file the walk saw, where it saw it (syzygy-x0j4.32, item 4) a source/ directory swapped for a link to identical bytes after the walk saw a file in it: the file is other, and the send is refused"
+      ],
+      "outcome": "killed",
+      "restored": true
+    }
+  ],
+  "killed": 10,
+  "survived": 0,
+  "of": 10
+}
