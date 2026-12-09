@@ -167,4 +167,13 @@ describe("the checker over a run's files: the record, and the recipe read from i
       'author-1: the hand-over held recipe/settings.json (file, 823 bytes, sha256 fda486010760e32c2269e6e1ffdfd2275f52194aa63c2aebb8155935cc077723), which is neither admitted nor one the run builds',
     ]);
   });
+
+  it('names each attempt of a record written before the listings, never reading it as clean', async () => {
+    const { out, scratch } = await authorRun((directory) => writeAt(directory, 'out/index.html', '<p>handed back</p>\n'));
+    const record = readJson(join(out, 'run-record.json'));
+    for (const entry of record['attempts'] as Record<string, unknown>[]) delete entry['workingDirectory'];
+    const older = join(scratch, 'older-record.json');
+    writeFileSync(older, JSON.stringify(record));
+    expect(await checkWorkingDirectories(older)).toEqual(['author-1: the run record holds no listing of its working directory (a record written before syzygy-x0j4.14)']);
+  });
 });

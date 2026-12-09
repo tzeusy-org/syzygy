@@ -2,7 +2,7 @@
 // directory, listed by the checker, holds no file outside the admitted set and the recipe"). It reads a run record and the recipe
 // directory itself, never through the command, confirms the recipe it read is the one the record names by identity, and answers
 // the core's findings over every attempt's listings (`working-directory.ts`). No finding means every listed working directory held
-// what it should have; a listing the record holds as Unknown is a finding.
+// what it should have; a listing the record holds as Unknown is a finding, and so is an attempt whose record holds none.
 import { readFile, readdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { recipeIdentity, workingDirectoryFindings, type RecipeFile, type RunRecord } from '@syzygy/polaris-explanation';
@@ -29,5 +29,10 @@ export async function checkWorkingDirectories(recordFile: string, recipeDirector
   if (typeof recorded !== 'string') findings.push(`the run record names no recipe identity (${recorded.unknown}), so the recipe read cannot be confirmed as the run's`);
   else if (identity !== recorded) findings.push(`the recipe read from ${directory} (identity ${typeof identity === 'string' ? identity : `Unknown: ${identity.unknown}`}) is not the one the run used (identity ${recorded})`);
   if (record.attempts.length === 0) findings.push('the run record holds no session attempt, so no working directory was listed');
-  return [...findings, ...workingDirectoryFindings(record, recipe)];
+  // A record written before the listings were (syzygy-x0j4.14) holds none: each such attempt is a finding, never read as clean.
+  const listed = record.attempts.filter((attempt) => attempt.workingDirectory !== undefined);
+  for (const attempt of record.attempts) {
+    if (attempt.workingDirectory === undefined) findings.push(`${attempt.attempt}: the run record holds no listing of its working directory (a record written before syzygy-x0j4.14)`);
+  }
+  return [...findings, ...workingDirectoryFindings({ admitted: record.admitted, attempts: listed }, recipe)];
 }

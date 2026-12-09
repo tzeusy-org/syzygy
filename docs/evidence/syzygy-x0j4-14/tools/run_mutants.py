@@ -92,6 +92,8 @@ MUTANTS = [
      "    if (!atEnd.some((entry) => entry.path === OUT_DIRECTORY && entry.kind === 'directory')) say(", "    if (false) say(", CORE),
     ("M1-recipe-unconfirmed", "x0j4.14", "the checker over a run's files does not confirm the recipe it read is the run's", CHECK,
      "  else if (identity !== recorded) findings.push(", "  else if (false) findings.push(", LISTED),
+    ("M2-older-record-clean", "x0j4.14", "an attempt whose record holds no listing (a record written before them) reads as clean", CHECK,
+     "    if (attempt.workingDirectory === undefined) findings.push(", "    if (false) findings.push(", LISTED),
     # x0j4.35: the capture outcomes.
     ("C1-captures-unrecorded", "x0j4.35", "the capture outcomes are not kept in the record", COACH,
      "  await input.run.recordCaptures({ attempt: COACH_ATTEMPT, candidate, outcomes: captures.outcomes });\n", "", PACKET),
