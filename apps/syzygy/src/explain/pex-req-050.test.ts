@@ -295,6 +295,17 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     });
   });
 
+  it('records nothing from a coach attempt that failed and passed the budget, not even an invalid assessment', async () => {
+    const failed = toolResult({ subtype: 'error_during_execution', is_error: true, usage: { input_tokens: 3, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } });
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '1200', results: { coach: failed } });
+    expect((run.record['attempts'] as { attempt: string; end: string }[]).map(({ attempt, end }) => [attempt, end])).toEqual([['author-1', 'completed'], ['coach-1', 'tool-error']]);
+    expect(run.record['assessments']).toEqual([]);
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the run passed its budget: 1500 output-tokens charged against a budget of 1200 output-tokens, an overrun of 300, after attempt coach-1',
+    });
+  });
+
   it('charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded', async () => {
     const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1150' });
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
