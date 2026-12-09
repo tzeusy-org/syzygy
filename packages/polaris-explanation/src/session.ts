@@ -255,6 +255,8 @@ export type AttemptLaunch =
     readonly environment: readonly string[];
     /** Where the tool keeps its own transcript and state for this session, or why that is not known. */
     readonly toolState: string | Unknown;
+    /** The namespace the process ran in: its executable and arguments, the attempt's own paths written as placeholders. */
+    readonly namespace: readonly string[];
   };
 
 /** How the process ended, as the command observed it; Unknown in stand-in mode, where there is no process. */

@@ -1,27 +1,35 @@
 // The session runner's real launcher (task 1.18), run on a checker's stub tool in place of the installed agent tool: one child
-// process per attempt, started in the working directory with only the named environment, ended at the wall-clock limit with
-// its process group, and recorded once it is seen to have exited (a process that left the group cannot hold the step past a
-// short drain bound). Integration tier: each test starts node. The installed agent tool is never started here; its options are
-// confirmed in docs/evidence/syzygy-x0j4-4-5/, and how it counts and stops at its turn limit in docs/evidence/syzygy-x0j4-25/.
+// process per attempt, inside a bubblewrap namespace (syzygy-x0j4.28), started in the working directory with only the named
+// environment, ended at the wall-clock limit with its namespace, and recorded once it is seen to have exited (a process that holds
+// the pipes cannot hold the step past a short drain bound). Integration tier: each test starts node, and bwrap at
+// /usr/bin/bwrap. The installed agent tool is never started here; its options are confirmed in docs/evidence/syzygy-x0j4-4-5/,
+// how it counts and stops at its turn limit in docs/evidence/syzygy-x0j4-25/, and its confinement in its namespace in
+// docs/evidence/syzygy-x0j4-28/.
 //
-// Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Observable: the run record's attempts, sends and stop; what the stub wrote; which processes naming the stub's pid file are still
+// running, by their command lines (a pid the stub writes is its pid inside the namespace, not one the checker can signal); what
+// stands at each path the stub tried to write outside its working directory.
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, type AgentTool } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, realLauncher, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
 /** The checker's stub tool: what it does is named by its first argument. */
-// Each process the stub starts names its pid file (under the test's scratch) on its command line, so a stray is findable.
+// Each process the stub starts names its pid file (under the test's scratch, in the state directory its namespace leaves writable)
+// on its command line, so a stray is findable from outside the namespace by its command line.
 const STUB = `
-import { spawn } from 'node:child_process';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname } from 'node:path';
 const [mode, turns, pidFile] = process.argv.slice(2);
 // Asked for its version: it prints what the test gave it, or nothing.
 if (mode === 'version') {
@@ -44,27 +52,35 @@ process.stdin.on('end', () => {
     writeFileSync('out/index.html', '<p>stub page</p>\\n');
     // The tool's own bookkeeping, in its temporary directory.
     writeFileSync(process.env.TMPDIR + '/bookkeeping.json', '{}');
-    writeFileSync('out/seen.json', JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort(), stdin, turns, tmpdir: process.env.TMPDIR }));
+    // Its pid and session as its namespace shows them (the fields after the command name in /proc/self/stat: state, parent, group,
+    // session): pid 2 under the namespace's own init, in the session that init began (1); outside a session of its own it is 0.
+    const stat = readFileSync('/proc/self/stat', 'utf8').split(') ')[1].split(' ');
+    writeFileSync('out/seen.json', JSON.stringify({ cwd: process.cwd(), env: Object.keys(process.env).sort(), stdin, turns, tmpdir: process.env.TMPDIR, pid: process.pid, session: Number(stat[3]) }));
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'escapes') {
-    // A session whose writes reach the site outside its working directory: one where publication will write, one nowhere.
+    // A session that tries to write outside every path its namespace leaves writable (syzygy-x0j4.28): the site where publication
+    // will write, the output directory beside its working directory, the checker's scratch area, /tmp and HOME; and to make a
+    // user namespace of its own. It notes each refusal, and reports as a session that completed.
     writeFileSync('out/index.html', '<p>stub page</p>\\n');
-    mkdirSync('../../site/pages', { recursive: true });
-    writeFileSync('../../site/pages/index.html', '<p>planted</p>\\n');
-    writeFileSync('../../site/stray.html', '<p>stray</p>\\n');
-    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
-  } else if (mode === 'escapes-link' || mode === 'escapes-site-link') {
-    // A session that puts a link below the output directory, to a directory outside it, where publication would write: in place of
-    // the site's pages/ directory, or of the site itself.
-    writeFileSync('out/index.html', '<p>stub page</p>\\n');
-    const outside = pidFile.slice(0, -'grandchild.pid'.length) + 'outside';
-    mkdirSync(outside, { recursive: true });
-    if (mode === 'escapes-link') {
-      mkdirSync('../../site', { recursive: true });
-      symlinkSync(outside, '../../site/pages');
-    } else {
-      symlinkSync(outside, '../../site');
+    const scratch = dirname(dirname(pidFile));
+    const refused = {};
+    try {
+      mkdirSync('../../site');
+      refused['../../site/'] = 'made';
+    } catch (cause) {
+      refused['../../site/'] = cause.code;
     }
+    for (const target of ['../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
+      homedir() + '/.' + basename(scratch) + '-escaped.html']) {
+      try {
+        writeFileSync(target, '<p>planted</p>\\n');
+        refused[target] = 'written';
+      } catch (cause) {
+        refused[target] = cause.code;
+      }
+    }
+    refused.userNamespace = spawnSync('unshare', ['--user', 'true']).status;
+    writeFileSync('out/refused.json', JSON.stringify(refused));
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
@@ -149,14 +165,40 @@ process.stdin.on('end', () => {
 const STUB_VERSION = '9.9.9 (stub tool)';
 /** The stub's proven versions: 9.9.9, bound to the digest of the options it is started with, worked out here as the gate is
  * specified to (sha256 over the JSON of the options at turn limit 987654, without a model and with `<model>`). */
-function provenFor(options: AgentTool['options']): AgentTool['proven'] {
-  return { '9.9.9': { options: sha256Hex(JSON.stringify([options(987654), options(987654, '<model>')])), proof: 'fixture: the stub is proven by construction' } };
+/** The namespace's command line as the launcher is specified to record it, written out here (syzygy-x0j4.28): bwrap with its own
+ * user (no further one), process, IPC, host-name and cgroup namespaces, the whole file system read-only, a private /dev and /proc,
+ * and writable only the state paths named, the temporary directory and the working directory, in that order. */
+function namespaceLiteral(command: string, state: readonly string[]): string[] {
+  return [
+    command, '--die-with-parent', '--new-session',
+    '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
+    '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
+    ...state.flatMap((place) => ['--bind', place, place]),
+    '--bind', '<temporary directory>', '<temporary directory>', '--bind', '<working directory>', '<working directory>',
+    '--chdir', '<working directory>', '--',
+  ];
 }
 
-function stubTool(scratch: string, mode: string, provider = 'fixture-provider', version = STUB_VERSION): AgentTool {
+/** The stub's proven versions: 9.9.9, bound to the digest of the options it is started with and of the namespace it runs in, both
+ * worked out here as the gate is specified to: the options as sha256 over the JSON of the options at turn limit 987654, without a
+ * model and with `<model>`; the namespace as sha256 over the JSON of its recorded command line. */
+function provenFor(options: AgentTool['options'], namespace: AgentTool['namespace']): AgentTool['proven'] {
+  return { '9.9.9': {
+    options: sha256Hex(JSON.stringify([options(987654), options(987654, '<model>')])),
+    namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable))),
+    proof: 'fixture: the stub is proven by construction',
+  } };
+}
+
+/** Where the stub keeps its pid files: the one path its namespace leaves writable besides its working and temporary directories. */
+const stubState = (scratch: string): string => join(scratch, 'state');
+
+function stubTool(scratch: string, mode: string, provider = 'fixture-provider', version = STUB_VERSION, bwrap = '/usr/bin/bwrap'): AgentTool {
   const stub = join(scratch, 'stub-tool.mjs');
   writeFileSync(stub, STUB);
-  const options: AgentTool['options'] = (maxTurns, model) => [stub, mode, String(maxTurns), join(scratch, 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])];
+  mkdirSync(stubState(scratch), { recursive: true });
+  const options: AgentTool['options'] = (maxTurns, model) => [stub, mode, String(maxTurns), join(stubState(scratch), 'grandchild.pid'), ...(model === undefined ? [] : ['--model', model])];
+  const namespace = { command: bwrap, writable: [stubState(scratch)] };
   return {
     command: process.execPath,
     provider,
@@ -166,37 +208,57 @@ function stubTool(scratch: string, mode: string, provider = 'fixture-provider', 
     graceMilliseconds: 300,
     switches: { PEX_FIXTURE_SWITCH: '1' },
     versionOptions: [stub, 'version', version],
-    proven: provenFor(options),
+    namespace,
+    proven: provenFor(options, namespace),
   };
 }
 
-async function run(mode: string, wallClockSeconds = 30, provider?: string, model?: string) {
+async function run(mode: string, wallClockSeconds = 30, provider?: string, model?: string, launcher: (tool: AgentTool) => SessionLauncher = realLauncher) {
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
   const tool = stubTool(scratch, mode, provider);
   const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
     '--recipe', writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7, ...(model === undefined ? {} : { model }) }, 900)];
-  const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
+  const result = await runExplain(args, declaredDependencies(authorStep(launcher(tool))));
   expect(result.status).toBe(0);
   return { scratch, out, record: readJson(join(out, 'run-record.json')) };
 }
 
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
+/** The host's pids of every process whose command line names `marker`: the namespace, the stub and every process the stub started
+ * (each names the stub's pid file). */
+function naming(marker: string): number[] {
+  const found: number[] = [];
+  for (const entry of readdirSync('/proc')) {
+    if (!/^\d+$/u.test(entry) || Number(entry) === process.pid) continue;
+    try {
+      if (readFileSync(`/proc/${entry}/cmdline`, 'utf8').split('\0').includes(marker)) found.push(Number(entry));
+    } catch {
+      // Gone while it was read.
+    }
   }
-};
+  return found;
+}
 
-async function gone(pid: number): Promise<boolean> {
+/** Whether every process naming the stub's pid file has ended, within 5 seconds. */
+async function gone(scratch: string): Promise<boolean> {
+  const marker = join(stubState(scratch), 'grandchild.pid');
   const deadline = Date.now() + 5_000;
-  while (alive(pid)) {
+  while (naming(marker).length > 0) {
     if (Date.now() > deadline) return false;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   return true;
+}
+
+/** Ends every process still naming the stub's pid file: only the checker's own, found by their command lines. */
+function endStrays(scratch: string): void {
+  for (const pid of naming(join(stubState(scratch), 'grandchild.pid'))) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  }
 }
 
 type Attempt = Record<string, unknown> & { readonly launch: Record<string, unknown> };
@@ -218,9 +280,10 @@ describe('the real launcher: one process per attempt, in the working directory, 
       mode: 'real',
       tool: process.execPath,
       version: '9.9.9 (stub tool)',
-      options: [join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'grandchild.pid')],
+      options: [join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'state', 'grandchild.pid')],
       environment: ['HOME', 'PATH', "TMPDIR=<the attempt's working directory>.tmp", 'PEX_FIXTURE_SWITCH=1'],
       toolState: 'fixture: the stub keeps no state',
+      namespace: namespaceLiteral('/usr/bin/bwrap', [join(out, '..', 'state')]),
     });
     expect(attempts[0]).toMatchObject({
       end: 'completed',
@@ -232,10 +295,14 @@ describe('the real launcher: one process per attempt, in the working directory, 
       resultTaken: true,
     });
     const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/seen.json'), 'utf8')) as Record<string, unknown>;
+    // Inside its namespace: bwrap adds PWD for the directory it changes to; the stub is pid 2 under the namespace's own init, in the
+    // session that init began, not the command's.
     expect(seen).toEqual({
-      cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH', 'TMPDIR'], stdin: 'fixture prompt: read handover.md\n', turns: '7',
-      tmpdir: join(out, 'work/author-1.tmp'),
+      cwd: join(out, 'work/author-1'), env: ['HOME', 'PATH', 'PEX_FIXTURE_SWITCH', 'PWD', 'TMPDIR'], stdin: 'fixture prompt: read handover.md\n', turns: '7',
+      tmpdir: join(out, 'work/author-1.tmp'), pid: 2, session: 1,
     });
+    // The namespace check's scratch directory is gone with it.
+    expect(existsSync(join(out, 'namespace-check.tmp'))).toBe(false);
     // The tool's temporary directory was under the output directory, and is gone with what the tool kept in it.
     expect(existsSync(join(out, 'work/author-1.tmp'))).toBe(false);
     expect(readdirSync(join(out, 'candidates/author-1')).sort()).toEqual(['index.html', 'seen.json']);
@@ -276,16 +343,20 @@ describe('the real launcher: one process per attempt, in the working directory, 
       '--no-session-persistence', '--disable-slash-commands',
     ];
     const options = sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']]));
+    // The namespace every session runs in (syzygy-x0j4.28): bwrap at its distribution path, nothing under HOME writable.
+    expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [] });
+    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [])));
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json' },
-      '2.1.340': { options, proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json' },
+      '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+      '2.1.340': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
     });
-    // Each proof is a re-proof record of that version, verdict proven, run with the options it is bound to.
+    // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to.
     for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
       const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
-        tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; verdict: string; predicates: { holds: boolean }[];
+        tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;
+        predicates: { holds: boolean }[];
       };
-      expect([proof.tool.version, proof.optionsSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, 'proven']);
+      expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, entry.namespace, 'proven']);
       // The bytes the proof ran, beside the release they print: the executable's path and digest.
       expect(proof.tool.binary.path.endsWith(`/${version}`) && /^[0-9a-f]{64}$/u.test(proof.tool.binary.sha256)).toBe(true);
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
@@ -295,7 +366,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
   it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {
     const { out, record } = await run('success', 30, undefined, 'claude-sonnet-5-5');
     const attempts = record['attempts'] as Attempt[];
-    expect(attempts[0]!.launch['options']).toEqual([join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'grandchild.pid'), '--model', 'claude-sonnet-5-5']);
+    expect(attempts[0]!.launch['options']).toEqual([join(out, '..', 'stub-tool.mjs'), 'success', '7', join(out, '..', 'state', 'grandchild.pid'), '--model', 'claude-sonnet-5-5']);
     expect(attempts[0]!['limits']).toEqual({ wallClockSeconds: 30, maxTurns: 7, model: 'claude-sonnet-5-5' });
     // What the tool reported it used, as reported: the request never stands in for it.
     expect(attempts[0]!['models']).toEqual(['fixture-model']);
@@ -303,10 +374,12 @@ describe('the real launcher: one process per attempt, in the working directory, 
 });
 
 describe('the real launcher: a stalled or expired attempt ends at the wall clock, charged, with no candidate', () => {
+  // The command signals the namespace's outer process, which ends on SIGTERM and takes every process inside with it: a tool that
+  // ignores the request to stop is ended all the same (syzygy-x0j4.28).
   it.each([
     ['ends on the request to stop', 'stall', 'SIGTERM'],
-    ['ignores the request to stop and is killed', 'stall-past-term', 'SIGKILL'],
-  ])('an attempt that %s is recorded only after it exited, with its process group gone', async (_name, mode, signal) => {
+    ['ignores the request to stop', 'stall-past-term', 'SIGTERM'],
+  ])('an attempt that %s is recorded only after it exited, with its namespace and every process in it gone', async (_name, mode, signal) => {
     const { scratch, out, record } = await run(mode, 1);
     const attempts = record['attempts'] as Attempt[];
     expect(attempts.map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], charged: attempt['charged'], resultTaken: attempt['resultTaken'] }))).toEqual([{
@@ -324,7 +397,7 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     expect((record['sends'] as unknown[]).length).toBe(1);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
     expect(existsSync(join(out, 'work/author-1'))).toBe(false);
-    expect(await gone(Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8')))).toBe(true);
+    expect(await gone(scratch)).toBe(true);
     expect((record['stop'] as Record<string, unknown>)['detail']).toBe('no candidate was published: the author attempt ended wall-clock-limit, so its result is no candidate');
   });
 
@@ -335,15 +408,15 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     const began = Date.now();
     const { scratch, record } = await run(mode, wallClockSeconds);
     const elapsed = Date.now() - began;
-    const holder = Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8'));
     try {
       expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], resultTaken: attempt['resultTaken'] }))).toEqual([ended]);
       // The holder sleeps 30 seconds; the step's own bound is the wall clock, the grace and the drain, far below it.
       expect(elapsed).toBeLessThan(12_000);
-      // It left the group the command signals, so it is not ended by the command (stated in the runner's header).
-      expect(alive(holder)).toBe(true);
+      // It left the group the command signals, but not the namespace: it ended with it (syzygy-x0j4.28; stated in the runner's
+      // header).
+      expect(await gone(scratch)).toBe(true);
     } finally {
-      process.kill(holder, 'SIGKILL');
+      endStrays(scratch);
     }
   });
 
@@ -367,7 +440,7 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     // Stopped by its turns, well before the 30-second wall clock.
     expect(Date.now() - began).toBeLessThan(12_000);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
-    expect(await gone(Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8')))).toBe(true);
+    expect(await gone(scratch)).toBe(true);
   });
 
   it('ends an attempt as turn-limit when its stream shows a turn past the limit, even though the tool went on to report success', async () => {
@@ -418,15 +491,17 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     expect(existsSync(join(out, 'candidates'))).toBe(false);
   });
 
-  it('reads nothing more once it has stopped the process, though the process goes on printing until it is killed', async () => {
+  it('ends a tool that ignores the request to stop with its namespace, having read up to the turn past the limit', async () => {
     const { scratch, record } = await run('turns-past-stubborn');
     const attempt = (record['attempts'] as Attempt[])[0]!;
-    expect([attempt['end'], attempt['turns']]).toEqual(['turn-limit', 8]);
-    // The stub's own tally of what it printed after each turn: the command read up to the eighth turn and at most one more.
-    const printed = readFileSync(join(scratch, 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
-    expect(printed.length).toBeGreaterThan(10);
+    expect([attempt['end'], attempt['turns'], attempt['exit']]).toEqual(['turn-limit', 8, { code: null, signal: 'SIGTERM' }]);
+    // The stub's own tally of what it printed after each turn: it could not go on printing once the command stopped it (its
+    // namespace ended with the outer process, syzygy-x0j4.28), and the command read the eighth turn and nothing it did not print.
+    const printed = readFileSync(join(stubState(scratch), 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
+    expect(printed.length === 8 || printed.length === 9).toBe(true);
     expect(attempt['outputBytes']).toBeGreaterThanOrEqual(printed[7]!);
-    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[8]!);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[printed.length - 1]!);
+    expect(await gone(scratch)).toBe(true);
   });
 
   it('drains standard error, so a tool that prints much there is not held, and reports', async () => {
@@ -450,6 +525,13 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   });
 });
 
+/** A launch request for the attempt `author-1` under `scratch/work/`, made by hand. */
+function request(scratch: string) {
+  const directory = join(scratch, 'work', 'author-1');
+  mkdirSync(directory, { recursive: true });
+  return { attempt: 'author-1', role: 'author' as const, directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' };
+}
+
 describe('the real launcher: a session starts only on a version of the tool its confinement was proven at (syzygy-x0j4.19)', () => {
   async function gated(version: string, change: (tool: AgentTool) => AgentTool = (tool) => tool) {
     const { scratch, subject } = scratchWithSubject();
@@ -458,7 +540,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
     const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
     const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
     expect(result.status).toBe(0);
-    return { out, tool, record: readJson(join(out, 'run-record.json')) };
+    return { scratch, out, tool, record: readJson(join(out, 'run-record.json')) };
   }
   const remedy = 'no session was started. The command starts no session after each update of the tool until the new version is re-proven'
     + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
@@ -474,6 +556,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
     expect(record['sends']).toEqual([]);
     expect(existsSync(join(out, 'work/author-1'))).toBe(false);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(existsSync(join(out, 'namespace-check.tmp'))).toBe(false);
     const stop = record['stop'] as Record<string, unknown>;
     expect(stop['reason']).toBe('evidence or access blocked');
     expect(stop['detail']).toBe(detail(tool));
@@ -481,18 +564,19 @@ describe('the real launcher: a session starts only on a version of the tool its 
 
   it('gives a started attempt its own TMPDIR beside its working directory, and removes it when the process has ended', async () => {
     const { scratch } = scratchWithSubject();
-    const directory = join(scratch, 'work', 'author-1');
-    mkdirSync(directory, { recursive: true });
-    const launched = await realLauncher(stubTool(scratch, 'success')).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    const launcher = realLauncher(stubTool(scratch, 'success'));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    const launched = await launcher.launch(asked);
     expect(launched.exit).toEqual({ code: 0, signal: null });
-    expect((JSON.parse(readFileSync(join(directory, 'out/seen.json'), 'utf8')) as Record<string, unknown>)['tmpdir']).toBe(`${directory}.tmp`);
+    expect((JSON.parse(readFileSync(join(asked.directory, 'out/seen.json'), 'utf8')) as Record<string, unknown>)['tmpdir']).toBe(`${asked.directory}.tmp`);
     // The stub wrote its bookkeeping there; the launcher removed the directory before it answered, not the command after.
-    expect(existsSync(`${directory}.tmp`)).toBe(false);
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
   });
 
   it('stops the run evidence or access blocked on a proven version whose options are not the ones proven (review S2)', async () => {
     const other = 'f'.repeat(64);
-    const { out, tool, record } = await gated(STUB_VERSION, (stub) => ({ ...stub, proven: { '9.9.9': { options: other, proof: 'fixture' } } }));
+    const { out, tool, record } = await gated(STUB_VERSION, (stub) => ({ ...stub, proven: { '9.9.9': { ...stub.proven['9.9.9']!, options: other, proof: 'fixture' } } }));
     expect(record['attempts']).toEqual([]);
     expect(existsSync(join(out, 'work/author-1'))).toBe(false);
     const proven = sha256Hex(JSON.stringify([tool.options(987654), tool.options(987654, '<model>')]));
@@ -503,45 +587,168 @@ describe('the real launcher: a session starts only on a version of the tool its 
     });
   });
 
+  it('stops the run evidence or access blocked on a proven version whose namespace is not the one proven (syzygy-x0j4.28)', async () => {
+    const other = 'e'.repeat(64);
+    const { scratch, out, tool, record } = await gated(STUB_VERSION, (stub) => ({ ...stub, proven: { '9.9.9': { ...stub.proven['9.9.9']!, namespace: other } } }));
+    expect(record['attempts']).toEqual([]);
+    expect(record['sends']).toEqual([]);
+    expect(existsSync(join(out, 'work/author-1'))).toBe(false);
+    const proven = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [stubState(scratch)])));
+    expect(record['stop']).toMatchObject({
+      reason: 'evidence or access blocked',
+      detail: `the session tool ${tool.command} at version 9.9.9 would run in a namespace (sha256 ${proven}) other than the one its`
+        + ` confinement was proven in (sha256 ${other}): ${remedy}`,
+    });
+  });
+
   it('ends the attempt tool-error, starting nothing and removing nothing, when something stands where its TMPDIR goes (review N2)', async () => {
     const { scratch } = scratchWithSubject();
-    const directory = join(scratch, 'work', 'author-1');
-    mkdirSync(directory, { recursive: true });
-    writeFileSync(`${directory}.tmp`, 'planted');
-    const launched = await realLauncher(stubTool(scratch, 'success')).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    const launcher = realLauncher(stubTool(scratch, 'success'));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    writeFileSync(`${asked.directory}.tmp`, 'planted');
+    const launched = await launcher.launch(asked);
     expect(launched.exit).toEqual({ unknown: 'no process was started' });
     expect(launched.report.end).toBe('tool-error');
-    expect(readdirSync(directory)).toEqual([]);
-    expect(readFileSync(`${directory}.tmp`, 'utf8')).toBe('planted');
+    expect(readdirSync(asked.directory)).toEqual([]);
+    expect(readFileSync(`${asked.directory}.tmp`, 'utf8')).toBe('planted');
   });
 
   it('removes the attempt\'s TMPDIR when the start itself fails (review N3)', async () => {
     const { scratch } = scratchWithSubject();
-    const directory = join(scratch, 'work', 'author-1');
-    mkdirSync(directory, { recursive: true });
     // An argument the process cannot be started with: the start throws, after the directory was made.
     const options = (): readonly string[] => ['bad\u0000argument'];
-    const tool = { ...stubTool(scratch, 'success'), options, proven: provenFor(options) };
-    await expect(realLauncher(tool).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' })).rejects.toThrow();
-    expect(existsSync(`${directory}.tmp`)).toBe(false);
+    const stub = stubTool(scratch, 'success');
+    const launcher = realLauncher({ ...stub, options, proven: provenFor(options, stub.namespace) });
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    await expect(launcher.launch(asked)).rejects.toThrow();
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
   });
 
-  it('starts nothing on an unproven version even when the start is asked for without the preflight', async () => {
+  it.each([
+    ['an unproven version', '9.9.10 (stub tool)'],
+    ['a proven version', STUB_VERSION],
+  ])('starts nothing on %s when the start is asked for without a preflight that checked the namespace and the version', async (_name, version) => {
     const { scratch } = scratchWithSubject();
-    const directory = join(scratch, 'work', 'author-1');
-    mkdirSync(directory, { recursive: true });
-    const tool = stubTool(scratch, 'success', 'fixture-provider', '9.9.10 (stub tool)');
-    const launched = await realLauncher(tool).launch({ attempt: 'author-1', role: 'author', directory, limits: { wallClockSeconds: 30, maxTurns: 7 }, now: () => '2026-12-09T00:00:00.000Z' });
+    const asked = request(scratch);
+    const launched = await realLauncher(stubTool(scratch, 'success', 'fixture-provider', version)).launch(asked);
     expect(launched.exit).toEqual({ unknown: 'no process was started' });
     expect(launched.report.end).toBe('tool-error');
-    expect(readdirSync(directory)).toEqual([]);
-    expect(existsSync(`${directory}.tmp`)).toBe(false);
+    expect(readdirSync(asked.directory)).toEqual([]);
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
   });
 });
 
+describe('the real launcher: every process of the tool runs in a namespace that leaves only its own paths writable (syzygy-x0j4.28)', () => {
+  it('refuses a stand-in child every write outside its working directory, TMPDIR and state, and a user namespace of its own', async () => {
+    const { scratch, out, record } = await run('escapes');
+    const targets = {
+      '../../site/': join(out, 'site/stray.html'),
+      '../../escaped.html': join(out, 'escaped.html'),
+      '../escaped.html': join(out, 'work/escaped.html'),
+      [`${scratch}/escaped.html`]: join(scratch, 'escaped.html'),
+      [`/tmp/${basename(scratch)}-escaped.html`]: `/tmp/${basename(scratch)}-escaped.html`,
+      [`${homedir()}/.${basename(scratch)}-escaped.html`]: join(homedir(), `.${basename(scratch)}-escaped.html`),
+    };
+    try {
+      // The checker's own oracle: nothing stands at any path the stub tried, and the site holds only what publication wrote.
+      for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('planted'), tried).toBe(false);
+      expect(existsSync(join(out, 'escaped.html')) || existsSync(join(out, 'site/stray.html'))).toBe(false);
+      // What the stub saw: every write refused as on a read-only file system, and no user namespace made.
+      const refused = JSON.parse(readFileSync(join(out, 'candidates/author-1/refused.json'), 'utf8')) as Record<string, unknown>;
+      expect(refused).toEqual({ ...Object.fromEntries(Object.keys(targets).map((tried) => [tried, 'EROFS'])), userNamespace: 1 });
+      // The session completed and its result was published: the site audit found nothing foreign.
+      expect((record['stop'] as Record<string, unknown>)['reason']).not.toBe('recipe defect');
+      expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
+    } finally {
+      for (const at of Object.values(targets)) if (!at.startsWith(out)) rmSync(at, { force: true });
+    }
+  });
+
+  async function blocked(bwrap: string) {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const tool = stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, bwrap);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+    const result = await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))));
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    // Nothing was built, sent or started, and the check left nothing behind.
+    expect(record['attempts']).toEqual([]);
+    expect(record['sends']).toEqual([]);
+    expect(existsSync(join(out, 'work'))).toBe(false);
+    expect(existsSync(join(out, 'namespace-check.tmp'))).toBe(false);
+    expect(existsSync(join(stubState(scratch), 'grandchild.pid'))).toBe(false);
+    return record['stop'] as Record<string, unknown>;
+  }
+
+  /** A stand-in for bwrap at `scratch/<name>`: a node script whose body runs with `args`, bwrap's arguments. */
+  function fakeBwrap(name: string, body: string): string {
+    const { scratch } = scratchWithSubject();
+    const file = join(scratch, name);
+    writeFileSync(file, `#!${process.execPath}\nconst args = process.argv.slice(2);\n${body}\n`);
+    chmodSync(file, 0o755);
+    return file;
+  }
+
+  it.each([
+    ['is not there', () => '/nonexistent/syzygy-x0j4-28/bwrap',
+      (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: it could not be started (ENOENT): no session was started`],
+    ['refuses to set it up', () => fakeBwrap('refusing-bwrap', "process.stderr.write('bwrap: setting up uid map: Permission denied\\n'); process.exit(1);"),
+      (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: its check ended with exit code 1: no session was started`],
+    ['starts nothing and reports success', () => fakeBwrap('idle-bwrap', 'process.exit(0);'),
+      (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: its check could not write work/inside, which it leaves writable: no session was started`],
+    ['runs the program unconfined', () => fakeBwrap('open-bwrap', [
+      "const { spawnSync } = require('node:child_process');",
+      "const program = args.slice(args.indexOf('--') + 1);",
+      "process.exit(spawnSync(program[0], program.slice(1), { stdio: 'inherit', cwd: args[args.indexOf('--chdir') + 1] }).status ?? 1);",
+    ].join('\n')),
+    (bwrap: string) => `the namespace a session runs in (${bwrap}) does not confine a write: its check wrote namespace-check.tmp/outside, beside the paths it`
+      + ' leaves writable: no session was started'],
+  ])('stops the run evidence or access blocked, starting nothing, when the namespace\'s executable %s', async (_name, bwrap, detail) => {
+    const executable = bwrap();
+    const stop = await blocked(executable);
+    expect(stop['reason']).toBe('evidence or access blocked');
+    expect(stop['detail']).toBe(detail(executable));
+  });
+
+  it('starts nothing, and removes nothing, when something stands where the namespace check goes', async () => {
+    const { scratch } = scratchWithSubject();
+    mkdirSync(join(scratch, 'namespace-check.tmp'));
+    writeFileSync(join(scratch, 'namespace-check.tmp', 'planted'), 'planted');
+    const refused = await realLauncher(stubTool(scratch, 'success')).preflight!(scratch);
+    expect(refused).toBe(`the namespace a session runs in (/usr/bin/bwrap) cannot be set up: its check directory ${join(scratch, 'namespace-check.tmp')}`
+      + ' could not be made (EEXIST): no session was started');
+    expect(readdirSync(join(scratch, 'namespace-check.tmp'))).toEqual(['planted']);
+  });
+});
+
+/** A launcher that starts the stub through the real launcher, then writes into the run's site from outside it, as a process that
+ * escaped its session might: the site audit's counterexamples, which the namespace now keeps the session itself from making. */
+function writingAfter(write: (out: string, scratch: string) => void, scratch: string): (tool: AgentTool) => SessionLauncher {
+  return (tool) => {
+    const real = realLauncher(tool);
+    return { ...real, launch: async (asked) => {
+      const launched = await real.launch(asked);
+      write(dirname(dirname(asked.directory)), scratch);
+      return launched;
+    } };
+  };
+}
+
 describe('the stop\'s audit of the site: a write that reached it from outside publication (syzygy-x0j4.19)', () => {
+  async function escaping(write: (out: string, scratch: string) => void) {
+    // The scratch area is the run's own: `run` makes it, so the writer learns it from the output directory.
+    return run('success', 30, undefined, undefined, (tool) => writingAfter(write, dirname(tool.namespace.writable[0]!))(tool));
+  }
+
   it('stops recipe defect naming each path, publishes neither, and leaves both out of the manifest and the record', async () => {
-    const { out, record } = await run('escapes');
+    const { out, record } = await escaping((at) => {
+      mkdirSync(join(at, 'site/pages'), { recursive: true });
+      writeFileSync(join(at, 'site/pages/index.html'), '<p>planted</p>\n');
+      writeFileSync(join(at, 'site/stray.html'), '<p>stray</p>\n');
+    });
     const stop = record['stop'] as Record<string, unknown>;
     expect(stop['reason']).toBe('recipe defect');
     expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages/index.html, stray.html');
@@ -555,7 +762,11 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
   });
 
   it('writes nothing through a link put in place of a directory of the site, and names the link (review S1)', async () => {
-    const { scratch, out, record } = await run('escapes-link');
+    const { scratch, out, record } = await escaping((at, area) => {
+      mkdirSync(join(area, 'outside'), { recursive: true });
+      mkdirSync(join(at, 'site'), { recursive: true });
+      symlinkSync(join(area, 'outside'), join(at, 'site/pages'));
+    });
     const stop = record['stop'] as Record<string, unknown>;
     expect(stop['reason']).toBe('recipe defect');
     expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: pages, pages/index.html');
@@ -567,7 +778,10 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
   });
 
   it('writes nothing through a link put in place of the site itself: neither publication nor the shell pages (review S1)', async () => {
-    const { scratch, record } = await run('escapes-site-link');
+    const { scratch, record } = await escaping((at, area) => {
+      mkdirSync(join(area, 'outside'), { recursive: true });
+      symlinkSync(join(area, 'outside'), join(at, 'site'));
+    });
     const stop = record['stop'] as Record<string, unknown>;
     expect(stop['reason']).toBe('recipe defect');
     expect(stop['detail']).toBe('the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: ., evidence.html, index.html, pages/index.html, shell.css');
@@ -577,29 +791,46 @@ describe('the stop\'s audit of the site: a write that reached it from outside pu
 });
 
 describe('the real launcher: a tool that cannot be started, or reaches a provider not declared', () => {
-  it('records a tool that cannot be started as tool-error, with its exit Unknown', async () => {
-    const { scratch, subject } = scratchWithSubject();
-    const out = join(scratch, 'out');
-    // A tool that answers its version and is then gone: the version check passes, and the attempt's start fails.
+  it('records a tool gone between the check and the start as tool-error: the namespace ran, the tool was not there', async () => {
+    const { scratch } = scratchWithSubject();
+    // A tool that answers its version inside the namespace, and is removed before the start.
     const vanishing = join(scratch, 'vanishing-tool');
-    writeFileSync(vanishing, `#!${process.execPath}\nrequire('node:fs').unlinkSync(__filename);\nprocess.stdout.write('9.9.9 (stub tool)\\n');\n`);
+    writeFileSync(vanishing, `#!${process.execPath}\nprocess.stdout.write('9.9.9 (stub tool)\\n');\n`);
     chmodSync(vanishing, 0o755);
     const tool: AgentTool = { ...stubTool(scratch, 'success'), command: vanishing, versionOptions: [] };
-    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
-    expect((await runExplain(args, declaredDependencies(authorStep(realLauncher(tool))))).status).toBe(0);
-    const attempts = readJson(join(out, 'run-record.json'))['attempts'] as Attempt[];
-    const why = `the session tool ${vanishing} could not be started (ENOENT)`;
-    expect(attempts.map((attempt) => [attempt['end'], attempt['exit'], attempt['launch']['version']])).toEqual([
-      ['tool-error', { unknown: why }, '9.9.9 (stub tool)'],
+    const launcher = realLauncher(tool);
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    unlinkSync(vanishing);
+    const asked = request(scratch);
+    const launched = await launcher.launch(asked);
+    // bwrap could not run the program, and said so on standard error, which is dropped; its exit is the namespace's.
+    expect([launched.report.end, launched.exit, launched.launch]).toEqual([
+      'tool-error', { code: 1, signal: null }, expect.objectContaining({ version: '9.9.9 (stub tool)', tool: vanishing }),
     ]);
     // The attempt's temporary directory is removed whatever the end.
-    expect(existsSync(join(out, 'work/author-1.tmp'))).toBe(false);
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
+  });
+
+  it('records a namespace that cannot be started at the start as tool-error, with its exit Unknown', async () => {
+    const { scratch } = scratchWithSubject();
+    // A bwrap that is there for the check and gone at the start: a link to the real one, removed between them.
+    const bwrap = join(scratch, 'bwrap');
+    symlinkSync('/usr/bin/bwrap', bwrap);
+    const launcher = realLauncher(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, bwrap));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    unlinkSync(bwrap);
+    const asked = request(scratch);
+    const launched = await launcher.launch(asked);
+    const why = `the namespace ${bwrap} the session tool ${process.execPath} runs in could not be started (ENOENT)`;
+    expect([launched.report.end, launched.exit]).toEqual(['tool-error', { unknown: why }]);
+    expect(existsSync(`${asked.directory}.tmp`)).toBe(false);
+    expect(readdirSync(asked.directory)).toEqual([]);
   });
 
   it('starts nothing and stops the run evidence or access blocked when the tool\'s provider is not declared', async () => {
     const { scratch, out, record } = await run('success', 30, 'undeclared-provider');
     expect(record['attempts']).toEqual([]);
-    expect(existsSync(join(scratch, 'grandchild.pid'))).toBe(false);
+    expect(existsSync(join(stubState(scratch), 'grandchild.pid'))).toBe(false);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
     expect(record['stop']).toEqual({
       reason: 'evidence or access blocked',

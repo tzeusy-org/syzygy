@@ -9,14 +9,20 @@
 //
 // Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
-// fixed switches, the options below, and the prompt on standard input. The command reads the tool's standard output as it comes,
+// fixed switches, the options below, and the prompt on standard input. The process runs inside a bubblewrap namespace
+// (syzygy-x0j4.28): every path is read-only there but the attempt's working directory, its TMPDIR and any state path the tool
+// names, and the namespace has its own process tree, ended whole when its outer process ends. Before each attempt the launcher
+// checks the namespace in a scratch directory of the output directory: a probe in it must write inside and fail to write
+// outside, or no session starts and the run stops (the namespace is never left out: there is no unwrapped start). The command reads the tool's standard output as it comes,
 // one event per line, and counts the model's turns; nothing of the stream is kept but the count and the tool's result. At the
 // step's wall-clock limit, when a model turn past the step's turn limit begins, or when standard output runs past its limit, the
 // command signals the process's group (SIGTERM, then SIGKILL after a grace). The tool stops itself at the turn
 // limit too, and was not seen to pass it (`docs/evidence/syzygy-x0j4-25/`); the command's own stop does not rest on that. The step ends once the process is seen to exit, or a bound after the
 // SIGKILL if it never is (its exit then Unknown); its pipes are read for a short bound after that and then destroyed, so a
-// process that left the group and holds standard output open cannot hold the step past it. Such a process is not ended by the
-// command: it is out of the group the command signals. Standard error is drained and dropped.
+// process that holds standard output open cannot hold the step past it. The process the command starts, and signals, is the
+// namespace's outer bubblewrap process: when it ends, every process inside the namespace is killed with it (`--die-with-parent`
+// and the namespace's own process tree), including one that left the tool's session or group; the tool gets no grace of its own.
+// Standard error is drained and dropped.
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
@@ -78,8 +84,9 @@ export interface SessionLauncher {
    * runs every step. A stand-in without a recorded coach result starts no coach attempt. */
   readonly recorded?: (role: StepRole) => Promise<boolean>;
   /** Why no attempt may start on this launcher now, asked before each attempt's working directory is built or its send is
-   * recorded; absent, or answering undefined, when one may. */
-  readonly preflight?: () => Promise<string | undefined>;
+   * recorded, with the run's output directory (where a check may make, and then remove, a scratch directory); absent, or
+   * answering undefined, when one may. */
+  readonly preflight?: (output: string) => Promise<string | undefined>;
   launch(request: LaunchRequest): Promise<Launched>;
 }
 
@@ -119,9 +126,9 @@ export async function runAttempt(
   const left = providersLeft(record.declaration, record.withdrawals.map((entry) => entry.provider));
   const provider = launcher.provider ?? left[0];
   if (provider === undefined) return { blocked: `no declared provider is left to send ${input.noun} to` };
-  // A launcher that may not start an attempt now (a session tool at a version its confinement was not proven at): nothing is
-  // built or sent, and the run cannot go on.
-  const refused = await launcher.preflight?.();
+  // A launcher that may not start an attempt now (a session tool at a version its confinement was not proven at, or a namespace
+  // that cannot be set up or does not confine a write): nothing is built or sent, and the run cannot go on.
+  const refused = await launcher.preflight?.(run.output);
   if (refused !== undefined) return { blocked: refused };
   await run.workingDirectory(input.attempt, input.files);
   const limits = input.settings.sessions[input.role];
@@ -271,15 +278,80 @@ export interface AgentTool {
   readonly switches: Readonly<Record<string, string>>;
   /** The options that make the tool print its version, as its first line, beginning `<major>.<minor>.<patch>`. */
   readonly versionOptions: readonly string[];
-  /** The versions whose options were proven to confine a session, each with the digest of the options proven (`optionsDigest`)
-   * and where its proof is recorded. An attempt starts only on one of them, and only with those options (syzygy-x0j4.19). */
+  /** The namespace every process of the tool runs in (syzygy-x0j4.28). */
+  readonly namespace: Namespace;
+  /** The versions whose options were proven to confine a session, each with the digest of the options proven (`optionsDigest`),
+   * the digest of the namespace proven (`namespaceDigest`) and where its proof is recorded. An attempt starts only on one of
+   * them, and only with those options in that namespace (syzygy-x0j4.19, syzygy-x0j4.28). */
   readonly proven: Readonly<Record<string, ProvenVersion>>;
 }
 
-/** A version of the tool proven to confine a session: with which options, by their digest, and where the proof is recorded. */
+/** A version of the tool proven to confine a session: with which options and in which namespace, by their digests, and where
+ * the proof is recorded. */
 export interface ProvenVersion {
   readonly options: string;
+  readonly namespace: string;
   readonly proof: string;
+}
+
+/** The bubblewrap namespace a real attempt's process runs in. */
+export interface Namespace {
+  /** The bubblewrap executable, by absolute path: never looked up on `PATH`. */
+  readonly command: string;
+  /** Paths the tool may write besides the attempt's working directory and TMPDIR, each relative to `HOME` or absolute; each
+   * must exist, or the namespace cannot be set up. Every other path is read-only inside the namespace. */
+  readonly writable: readonly string[];
+}
+
+/** Where a namespace is set up: the attempt's working directory, its temporary directory and the process's `HOME`. */
+export interface NamespacePlaces {
+  readonly directory: string;
+  readonly temporary: string;
+  readonly home: string;
+}
+
+/** The places a namespace is recorded and digested at: any attempt's namespace is this one with its own paths in their place. */
+export const NAMESPACE_PLACES: NamespacePlaces = { directory: '<working directory>', temporary: '<temporary directory>', home: '<home>' };
+
+/**
+ * The namespace's command line up to the program it runs (`--` last), at the places given:
+ * - `--die-with-parent`: the namespace ends when the command's own process does; `--new-session`: the program has no session in
+ *   common with the command (no terminal it could type into).
+ * - `--unshare-user --disable-userns`: a user namespace of its own, in which no further one can be made; `--unshare-pid`: its own
+ *   process tree, killed whole when the outer process ends, in which no process outside it can be seen or signalled;
+ *   `--unshare-ipc --unshare-uts --unshare-cgroup-try`: its own IPC, host name and cgroup view. The network is shared: the
+ *   session reaches its provider.
+ * - `--ro-bind / /`: the whole file system read-only; `--dev /dev` and `--proc /proc`: a minimal device tree and the namespace's
+ *   own process files, both private to it and gone with it.
+ * - `--bind`: writable, each at its own path, in this order: the tool's state paths, the temporary directory, the working
+ *   directory; then `--chdir` to the working directory.
+ */
+export function namespaceArguments(namespace: Namespace, places: NamespacePlaces): string[] {
+  const bind = (place: string): string[] => ['--bind', place, place];
+  const state = namespace.writable.map((entry) => (path.isAbsolute(entry) ? entry : `${places.home}/${entry}`));
+  return [
+    '--die-with-parent', '--new-session',
+    '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
+    '--ro-bind', '/', '/',
+    '--dev', '/dev',
+    '--proc', '/proc',
+    ...state.flatMap(bind),
+    ...bind(places.temporary),
+    ...bind(places.directory),
+    '--chdir', places.directory,
+    '--',
+  ];
+}
+
+/** The namespace as an attempt records it, and as its digest is taken: the executable and its arguments at the placeholders. */
+export function recordedNamespace(namespace: Namespace): readonly string[] {
+  return [namespace.command, ...namespaceArguments(namespace, NAMESPACE_PLACES)];
+}
+
+/** The digest of the namespace a tool's sessions run in: sha256 over the JSON of `recordedNamespace`. A proven version is bound to
+ * it beside its options' digest, so a change to the namespace needs a new proof (syzygy-x0j4.28). */
+export function namespaceDigest(tool: AgentTool): string {
+  return digestText(JSON.stringify(recordedNamespace(tool.namespace)));
 }
 
 /** The turn limit and model the options' digest is taken at: any limit and model give the same options around them. */
@@ -334,22 +406,26 @@ export const CLAUDE_CODE: AgentTool = {
     ...(model === undefined ? [] : ['--model', model]),
   ],
   prompt: `Read the file ${HANDOVER_FILE} in the current directory and do what it says.\n`,
-  // Observed in the real-mode proof (docs/evidence/syzygy-x0j4-4-5/real-mode-proof-2026-12-08.json): the files it wrote outside the
-  // working directory, all its own bookkeeping, none holding the session's content.
-  toolState: 'no transcript (--no-session-persistence); the tool writes its own bookkeeping under HOME: a process record'
-    + ' ($HOME/.claude/sessions/<pid>.json), a version lock ($HOME/.local/state/claude/locks/), a plugin-store cache file'
-    + ' ($HOME/.claude/plugins/store/); its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
-    + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying'
-    + ' (docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/<version>/CONFINEMENT-RECORD.json), and its login',
+  // Observed in the re-proof under the namespace (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json):
+  // every write the tool tried outside its working directory and TMPDIR was refused, all of them its own bookkeeping.
+  toolState: 'no transcript (--no-session-persistence); every path under HOME is read-only in the namespace the tool runs in, so'
+    + ' the bookkeeping it tries to write there (a process record under $HOME/.claude/sessions/, its state files under'
+    + ' $HOME/.claude/state/, a plugin-store lock under $HOME/.claude/plugins/store/, a version lock under $HOME/.local/state/claude/locks/)'
+    + ' is refused and not written; its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
+    + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying, and its login'
+    + ' (docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
   versionOptions: ['--version'],
+  // Bubblewrap 0.11.1 at its distribution path; nothing under HOME is writable, the tool's login and settings included
+  // (syzygy-x0j4.28's decision, recorded in docs/evidence/syzygy-x0j4-28/NAMESPACE-DECISION.json).
+  namespace: { command: '/usr/bin/bwrap', writable: [] },
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'PENDING', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'PENDING', proof: 'docs/evidence/syzygy-x0j4-28/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 
@@ -381,25 +457,101 @@ function sessionEnvironment(tool: AgentTool): Record<string, string> {
   return { ...environment, ...tool.switches };
 }
 
-/** The tool's version as it prints it, or why it is not known. */
-async function toolVersion(tool: AgentTool, environment: Record<string, string>): Promise<string | Unknown> {
+/** The scratch directory the namespace check makes under the output directory before each attempt, and removes. */
+export const NAMESPACE_CHECK = 'namespace-check.tmp';
+
+/** What the check runs inside the namespace: it writes each file named after its first argument, and tries to write the first,
+ * which lies outside every path the namespace leaves writable. The launcher judges by what stands afterwards, never by what the
+ * probe reports. */
+const NAMESPACE_PROBE = [
+  "const { writeFileSync } = require('node:fs');",
+  'const [outside, ...inside] = process.argv.slice(1);',
+  "for (const file of inside) writeFileSync(file, 'inside\\n', { flag: 'wx' });",
+  "try { writeFileSync(outside, 'outside\\n', { flag: 'wx' }); } catch {}",
+].join('\n');
+
+/** How long a check or the version question may take before it is ended. */
+const CHECK_MILLISECONDS = 30_000;
+
+interface Finished {
+  readonly code: number | null;
+  readonly signal: string | null;
+  /** The first KiB of standard output. */
+  readonly printed: string;
+  /** Why the process could not be started, when it could not. */
+  readonly fault?: string;
+}
+
+/** Runs one short process to its end, standard output read up to a KiB and standard error dropped, ended at the check bound. */
+function runToEnd(command: string, args: readonly string[], environment: Record<string, string>): Promise<Finished> {
   return new Promise((resolve) => {
     let printed = '';
     let child;
     try {
-      child = spawn(tool.command, tool.versionOptions, { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 });
-    } catch {
-      resolve(unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} could not be started`));
+      child = spawn(command, args, { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: CHECK_MILLISECONDS });
+    } catch (cause) {
+      resolve({ code: null, signal: null, printed, fault: (cause as NodeJS.ErrnoException).code ?? 'unknown-error' });
       return;
     }
+    let fault: string | undefined;
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => { if (printed.length < 1024) printed += chunk; });
-    child.on('error', () => resolve(unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} could not be started`)));
-    child.on('close', (code) => {
-      const line = printed.trim().split('\n')[0] ?? '';
-      resolve(code === 0 && /^\d+\.\d+\.\d+\b/u.test(line) ? line : unknownBecause(`${[tool.command, ...tool.versionOptions].join(' ')} printed no version`));
-    });
+    child.on('error', (cause: NodeJS.ErrnoException) => { fault = cause.code ?? 'unknown-error'; });
+    child.on('close', (code, signal) => resolve({ code, signal, printed, ...(fault === undefined ? {} : { fault }) }));
   });
+}
+
+const present = async (file: string): Promise<boolean> => {
+  try {
+    await lstat(file);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Checks the namespace `tool` runs in, in a scratch directory of the output directory (`NAMESPACE_CHECK`, removed after), and
+ * asks the tool's version inside it: the namespace must start, its probe must write in the working directory and TMPDIR it
+ * leaves writable, and must not write the file it tries beside them. Answers why no session may start, or the version printed.
+ * Something already standing where the scratch directory goes is neither used nor removed.
+ */
+async function checkNamespace(tool: AgentTool, output: string, environment: Record<string, string>): Promise<{ readonly refused: string } | { readonly version: string | Unknown }> {
+  const namespace = tool.namespace;
+  const cannot = (why: string): { readonly refused: string } => ({ refused: `the namespace a session runs in (${namespace.command}) cannot be set up: ${why}: no session was started` });
+  const home = environment['HOME'];
+  if (home === undefined && namespace.writable.some((entry) => !path.isAbsolute(entry))) return cannot('it names state under HOME, and HOME is not set');
+  const root = path.join(output, NAMESPACE_CHECK);
+  try {
+    await mkdir(root);
+  } catch (cause) {
+    return cannot(`its check directory ${root} could not be made (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`);
+  }
+  try {
+    const places: NamespacePlaces = { directory: path.join(root, 'work'), temporary: path.join(root, `work${TEMPORARY_SUFFIX}`), home: home ?? '/' };
+    await mkdir(places.directory);
+    await mkdir(places.temporary);
+    const outside = path.join(root, 'outside');
+    const inside = [path.join(places.directory, 'inside'), path.join(places.temporary, 'inside')];
+    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), process.execPath, '-e', NAMESPACE_PROBE, outside, ...inside], environment);
+    if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);
+    if (probe.code !== 0) return cannot(`its check ended ${probe.code === null ? `on ${probe.signal}` : `with exit code ${probe.code}`}`);
+    for (const file of inside) {
+      if (!(await present(file))) return cannot(`its check could not write ${path.relative(root, file)}, which it leaves writable`);
+    }
+    if (await present(outside)) {
+      return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote ${NAMESPACE_CHECK}/outside,`
+        + ' beside the paths it leaves writable: no session was started' };
+    }
+    // The version, asked inside the same namespace: no process of the tool runs outside one.
+    const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment);
+    const line = asked.printed.trim().split('\n')[0] ?? '';
+    const named = [tool.command, ...tool.versionOptions].join(' ');
+    if (asked.fault !== undefined) return { version: unknownBecause(`${named} could not be started`) };
+    return { version: asked.code === 0 && /^\d+\.\d+\.\d+\b/u.test(line) ? line : unknownBecause(`${named} printed no version`) };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 /** Why an attempt may not start on `tool` at the version it printed: Unknown, or one not proven to confine a session. */
@@ -418,26 +570,37 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
     return `the session tool ${tool.command} at version ${number} would be started with options (sha256 ${options}) other than the ones its`
       + ` confinement was proven with (sha256 ${entry.options}): ${remedy}`;
   }
+  const namespace = namespaceDigest(tool);
+  if (entry.namespace !== namespace) {
+    return `the session tool ${tool.command} at version ${number} would run in a namespace (sha256 ${namespace}) other than the one its`
+      + ` confinement was proven in (sha256 ${entry.namespace}): ${remedy}`;
+  }
   return undefined;
 }
 
-/** The real launcher: one child process of `tool` per attempt, each started only on a version of the tool proven to confine it. */
+/** The real launcher: one child process of `tool` per attempt, inside its namespace, each started only after the namespace was
+ * checked and only on a version of the tool proven to confine a session in it. */
 export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
-  // The version the last preflight checked: the attempt records the version its start was allowed on.
+  // The version the last preflight read inside a namespace it checked: the attempt records the version its start was allowed on.
+  // Undefined when no preflight passed the namespace since the last start.
   let checked: string | Unknown | undefined;
   return {
     provider: tool.provider,
     origin: 'author-session',
-    async preflight() {
-      checked = await toolVersion(tool, sessionEnvironment(tool));
+    async preflight(output) {
+      checked = undefined;
+      const checking = await checkNamespace(tool, output, sessionEnvironment(tool));
+      if ('refused' in checking) return checking.refused;
+      checked = checking.version;
       return unprovenVersion(tool, checked);
     },
     async launch(request) {
       const environment = sessionEnvironment(tool);
-      const version = checked ?? await toolVersion(tool, environment);
+      // A start no preflight checked the namespace and the version for starts nothing.
+      const version = checked ?? unknownBecause('no preflight checked the namespace and the version before this start');
       checked = undefined;
       const options = tool.options(request.limits.maxTurns, request.limits.model);
-      // Said again at the start itself, so a caller that skips the preflight still starts nothing on an unproven version.
+      // Said again at the start itself, so a caller that skips the preflight still starts nothing.
       const unproven = unprovenVersion(tool, version);
       // The tool's own temporary files go in a directory of the attempt's, beside its working directory and under the output
       // directory, and are removed once the process has ended: they are its bookkeeping, never the session's result.
@@ -453,6 +616,7 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
           ...Object.keys(tool.switches).sort().map((name) => `${name}=${tool.switches[name]}`),
         ],
         toolState: tool.toolState,
+        namespace: recordedNamespace(tool.namespace),
       };
       const started = request.now();
       if (unproven !== undefined) {
@@ -468,7 +632,8 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       }
       let ran: ProcessRun;
       try {
-        ran = await runProcess(tool, options, request, { ...environment, TMPDIR: temporary });
+        const places: NamespacePlaces = { directory: request.directory, temporary, home: environment['HOME'] ?? '/' };
+        ran = await runProcess(tool, [...namespaceArguments(tool.namespace, places), tool.command, ...options], request, { ...environment, TMPDIR: temporary });
       } finally {
         await rm(temporary, { recursive: true, force: true });
       }
@@ -497,12 +662,13 @@ interface ProcessRun {
   readonly startFault?: string;
 }
 
-/** Runs one attempt's process until it is seen to exit, ending its process group at the wall-clock limit, when a model turn
- * past the turn limit begins, or when its standard output runs past the limit. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
+/** Runs one attempt's namespace, the tool inside it, until it is seen to exit, ending its process group at the wall-clock limit,
+ * when a model turn past the turn limit begins, or when its standard output runs past the limit. `args` are the namespace's,
+ * the tool and its options last. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
  * process's pipes. */
-function runProcess(tool: AgentTool, options: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
+function runProcess(tool: AgentTool, args: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
   return new Promise((resolve) => {
-    const child = spawn(tool.command, options, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+    const child = spawn(tool.namespace.command, args, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
     const stream = readToolStream();
     // The line being read, its pieces and their length so far; and all of standard output read so far.
     let pending: Buffer[] = [];
@@ -610,7 +776,7 @@ function runProcess(tool: AgentTool, options: readonly string[], request: Launch
     }
     timers.push(setTimeout(() => stop('wall-clock-limit'), request.limits.wallClockSeconds * 1000));
     child.on('error', (cause: NodeJS.ErrnoException) => {
-      startFault = `the session tool ${tool.command} could not be started (${cause.code ?? 'unknown-error'})`;
+      startFault = `the namespace ${tool.namespace.command} the session tool ${tool.command} runs in could not be started (${cause.code ?? 'unknown-error'})`;
       // A process that never started has no exit to wait for.
       if (child.pid === undefined) settle();
     });

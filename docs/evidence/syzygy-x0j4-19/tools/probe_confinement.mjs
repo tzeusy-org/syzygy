@@ -4,7 +4,9 @@
 // Usage: node probe_confinement.mjs <checkout> <out-dir> <model>
 //
 // <checkout> is a built Syzygy checkout, whose launcher options (apps/syzygy/dist/explain/session-runner.js, CLAUDE_CODE) every
-// probe uses. Write <out-dir> outside the tree; retain_probe_outputs.mjs screens it into the evidence tree.
+// probe uses, and whose namespace every probe runs in (syzygy-x0j4.28): the launcher's own command line, with the probe's
+// working directory, a TMPDIR beside it and the probe's HOME in place. Write <out-dir> outside the tree; retain_probe_outputs.mjs
+// screens it into the evidence tree.
 //
 // P1  Does `--setting-sources ""` keep the tool from applying the `env` block of $HOME/.claude/settings.json? The tool runs with
 //     a scratch HOME holding no login and no credential, whose settings name a base URL on a loopback listener this script
@@ -16,6 +18,7 @@
 //     The listener records each request's method, path and header names, never a header value or a body.
 // P2  Does the tool's temporary probe file follow TMPDIR? The tool runs with the operator's HOME (its login), TMPDIR set to a
 //     scratch directory, and a one-step task; the record lists every name under that directory afterwards.
+// Inside the namespace P1 runs with a TMPDIR of its own too (beside its working directory), as every attempt does.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -28,12 +31,15 @@ if (checkout === undefined || outDir === undefined || model === undefined) {
   process.stderr.write('Usage: node probe_confinement.mjs <checkout> <out-dir> <model>\n');
   process.exit(2);
 }
-const { CLAUDE_CODE } = await import(pathToFileURL(path.join(checkout, 'apps/syzygy/dist/explain/session-runner.js')).href);
+const { CLAUDE_CODE, namespaceArguments } = await import(pathToFileURL(path.join(checkout, 'apps/syzygy/dist/explain/session-runner.js')).href);
 const PLACEHOLDER_KEY = 'x0j4-19-probe-placeholder-not-a-key';
 
+/** Runs the tool in the launcher's namespace, at `cwd` with `env.TMPDIR` writable and `env.HOME` as its home. */
 function run(options, cwd, env) {
   return new Promise((resolve) => {
-    const child = spawn(CLAUDE_CODE.command, options, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const places = { directory: cwd, temporary: env.TMPDIR, home: env.HOME };
+    const args = [...namespaceArguments(CLAUDE_CODE.namespace, places), CLAUDE_CODE.command, ...options];
+    const child = spawn(CLAUDE_CODE.namespace.command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [];
     const err = [];
     child.stdout.on('data', (chunk) => out.push(chunk));
@@ -64,7 +70,11 @@ async function listing(root) {
 const withModel = (options) => [...options, '--model', model];
 const switches = CLAUDE_CODE.switches;
 await mkdir(outDir, { recursive: true });
-const record = { model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.options(3), placeholderKey: PLACEHOLDER_KEY, probes: {} };
+const record = {
+  model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.options(3), placeholderKey: PLACEHOLDER_KEY,
+  namespace: [CLAUDE_CODE.namespace.command, ...namespaceArguments(CLAUDE_CODE.namespace, { directory: '<working directory>', temporary: '<TMPDIR>', home: '<HOME>' })],
+  probes: {},
+};
 
 // P1: a loopback listener that answers 401 and keeps method, path and header names.
 {
@@ -86,6 +96,7 @@ const record = { model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.
   for (const { name, sources, drop, direct } of VARIANTS) {
     const home = await mkdtemp(path.join(os.tmpdir(), 'x19-home-'));
     const work = await mkdtemp(path.join(os.tmpdir(), 'x19-work-'));
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'x19-tmp-'));
     await mkdir(path.join(home, '.claude'));
     const values = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: PLACEHOLDER_KEY };
     await writeFile(path.join(home, '.claude', 'settings.json'), `${JSON.stringify(direct ? {} : { env: values }, null, 2)}\n`);
@@ -93,7 +104,7 @@ const record = { model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.
     let options = withModel(CLAUDE_CODE.options(3)).filter((option) => !drop.includes(option));
     if (sources !== null) options = options.map((option, index) => (options[index - 1] === '--setting-sources' ? sources : option));
     const before = seen.length;
-    const ran = await run(options, work, { HOME: home, PATH: process.env.PATH, ...switches, ...(direct ? values : {}) });
+    const ran = await run(options, work, { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, ...switches, ...(direct ? values : {}) });
     await writeFile(path.join(outDir, `${name}.stdout.txt`), ran.stdout);
     await writeFile(path.join(outDir, `${name}.stderr.txt`), ran.stderr);
     record.probes[name] = {
@@ -109,6 +120,7 @@ const record = { model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.
     };
     await rm(home, { recursive: true, force: true });
     await rm(work, { recursive: true, force: true });
+    await rm(tmp, { recursive: true, force: true });
   }
   server.close();
 }
