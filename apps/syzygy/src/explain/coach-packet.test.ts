@@ -108,7 +108,11 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     const checks = JSON.parse(start.texts['checks.json']!) as Record<string, unknown>;
     const candidate = (run.record['candidates'] as { identity: string; trustFailures: unknown }[])[0]!;
     expect(checks['candidate']).toBe(candidate.identity);
-    expect(checks['results']).toEqual((run.record['checks'] as { candidate: string }[]).map(({ candidate: _c, ...rest }) => rest));
+    // Every check recorded before the coach started; the shell pages' link checks are recorded at the stop, after the coach
+    // (syzygy-x0j4.21).
+    const beforeStop = (run.record['checks'] as { candidate: string; subject: string }[]).filter((check) => !/^(?:source|disclosure)\.html: /u.test(check.subject));
+    expect((run.record['checks'] as unknown[]).length - beforeStop.length).toBe(2);
+    expect(checks['results']).toEqual(beforeStop.map(({ candidate: _c, ...rest }) => rest));
     expect(checks['trustFailures']).toEqual(candidate.trustFailures);
     expect(Object.keys(checks)).toEqual(['candidate', 'results', 'trustFailures']);
   });

@@ -12,9 +12,13 @@
 // byte-identical. A twin of the trap, driven by the checker's own git, shows the trap is armed.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { authorHandover, coachHandover, escalationHandover } from '@syzygy/polaris-explanation';
+import { pairwiseHandover } from './calibration-pairwise.js';
+import { CLAUDE_CODE } from './session-runner.js';
 import {
   checkerGit, dependencies, listing, makeRepository, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration,
   writeRecipe,
@@ -36,6 +40,10 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
     checkerGit(join(scratch, 'bare.git'), 'init', '--bare', '--quiet');
     mkdirSync(join(scratch, 'governed', 'linked-target'));
     symlinkSync(join(scratch, 'governed', 'linked-target'), join(scratch, 'link-into-governed'));
+    checkerGit(join(scratch, 'governed'), 'worktree', 'add', '-q', '--detach', join(scratch, 'linked-worktree'));
+    mkdirSync(join(scratch, 'submodule-like'));
+    writeFileSync(join(scratch, 'submodule-like', '.git'), `gitdir: ${join(scratch, 'governed', '.git')}\n`);
+    mkdirSync(join(scratch, 'outside'));
     mkdirSync(join(scratch, 'holds-one-file'));
     writeFileSync(join(scratch, 'holds-one-file', 'one.txt'), 'one\n');
     const declaration = writeDeclaration(scratch);
@@ -51,6 +59,12 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
     ['a path that does not exist yet inside a bare repository', 'bare.git/explain-out'],
     ['a symbolic link outside both that resolves into it', 'link-into-governed'],
     ['an existing directory outside both that holds one file', 'holds-one-file'],
+    // A `.git` that is a file, as a linked worktree's and a submodule's are (syzygy-x0j4.21).
+    ["inside a linked worktree, whose .git is a file", 'linked-worktree/explain-out'],
+    ["inside a directory whose .git file points at a submodule's git directory", 'submodule-like/explain-out'],
+    // A path more than one level deep that does not exist: judged on its nearest existing ancestor (syzygy-x0j4.21).
+    ["three levels below the second repository's working tree, none of them existing", 'governed/a/b/c'],
+    ['two levels below a directory outside every repository, neither existing', 'outside/a/b'],
   ])('%s: a non-zero exit names the directory, and the scratch area is unchanged', async (_case, relative) => {
     const out = join(scratch, relative);
     const before = listing(scratch);
@@ -193,5 +207,45 @@ describe('PEX-REQ-005: a subject with traps is explained without tripping one', 
     expect(readdirSync(markers)).toEqual([]);
     expect(listing(scratch, out)).toEqual(before);
     expect(listing(out).some((line) => line.startsWith('f candidates/author-1/index.html '))).toBe(true);
+  });
+});
+
+describe('PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21)', () => {
+  /** An instruction to execute: a verb of running, building or installing, then within three words something of the subject's
+   * that would run. Each sentence that holds one must also say no, not, never, nothing, none or cannot. */
+  const EXECUTE = /\b(?:run|execute|build|compile|install|import|invoke|launch|start)\b(?:\s+\S+){0,3}?\s+(?:the\s+|its\s+|their\s+)?(?:subject|project|code|tests?|test suite|scripts?|hooks?|package|build|program|application|binary|commands?|source)\b/iu;
+  const NEGATED = /\b(?:no|not|never|nothing|none|cannot)\b|n't\b/iu;
+  const shipped = fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url));
+  const instructions = (): Record<string, string> => ({
+    'author hand-over': authorHandover('author-1'),
+    'coach hand-over': coachHandover({
+      attempt: 'coach-1', pages: ['index.html'], dimensions: ['orientation'], profile: { unknown: 'fixture' }, captures: { unknown: 'fixture' }, captureCount: 0, repairsPerRound: 3,
+    }),
+    'escalation hand-over': escalationHandover('escalation-1', 'Which page explains the journey?', ['index.html']),
+    'pairwise hand-over': pairwiseHandover('pairwise-1'),
+    ...Object.fromEntries(readdirSync(shipped).filter((name) => name.endsWith('.md')).sort().map((name) => [`recipe/${name}`, readFileSync(join(shipped, name), 'utf8')])),
+  });
+  const asking = (text: string): string[] => text.split(/(?<=[.!?])\s+/u).map((sentence) => sentence.replace(/\s+/gu, ' ')).filter((sentence) => EXECUTE.test(sentence) && !NEGATED.test(sentence));
+
+  it('sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject', () => {
+    const swept = instructions();
+    // The denominator: four hand-overs and the shipped recipe's instruction files.
+    expect(Object.keys(swept)).toEqual([
+      'author hand-over', 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
+      'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md',
+    ]);
+    expect(Object.entries(swept).flatMap(([name, text]) => asking(text).map((sentence) => `${name}: ${sentence}`))).toEqual([]);
+    // The one sentence of the corpus that names running the subject says the session cannot.
+    expect(Object.values(swept).flatMap((text) => text.split(/(?<=[.!?])\s+/u).filter((sentence) => EXECUTE.test(sentence.replace(/\s+/gu, ' ')))).map((sentence) => sentence.replace(/\s+/gu, ' ')))
+      .toEqual(['You have no way to run the project, its tests or its build, and none is needed.']);
+  });
+
+  it('the sweep is armed: an instruction to run the subject\'s tests is found', () => {
+    expect(asking(`${authorHandover('author-1')}\nRun the subject's test suite before you write.`)).toEqual(["Run the subject's test suite before you write."]);
+  });
+
+  it('starts a session with file tools alone, so it has no tool to run anything', () => {
+    const options = CLAUDE_CODE.options(5);
+    expect(options[options.indexOf('--tools') + 1]).toBe('Read,Grep,Glob,Write');
   });
 });

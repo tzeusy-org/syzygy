@@ -4,9 +4,33 @@
 // offline, and what the page does while it loads is captured: each request it sends, each load that fails and each script the
 // browser parses. The site is read from `file://` URLs only.
 import { pathToFileURL } from 'node:url';
-import type { BrowserPage } from '../../../three-surface-poc/src/cdp-browser.js';
+import { describe, it } from 'vitest';
+import { findBrowserExecutable, type BrowserPage } from '../../../three-surface-poc/src/cdp-browser.js';
 
 export { findBrowserExecutable, launchBrowser, type Browser, type BrowserPage } from '../../../three-surface-poc/src/cdp-browser.js';
+
+/** The browser a requirement's rows run on, or undefined with none installed (`SYZYGY_POC_BROWSER` unset and none on `PATH`).
+ * With none, the rows are skipped loudly, never passed: a skipped row named for the reason stands in the run's report, and the
+ * reason is written to standard error. On CI (`CI=true`) a missing browser is a failed row instead, as the workflow's own
+ * browser prerequisite fails closed (syzygy-x0j4.21). Call it once at a test module's top level. */
+export function browserForRows(requirement: string): string | undefined {
+  const executable = findBrowserExecutable();
+  if (executable !== undefined) return executable;
+  const reason = `${requirement}: the browser rows did not run: no Chrome or Chromium was found (set SYZYGY_POC_BROWSER to one); they are not passed`;
+  if (process.env['CI'] === 'true') {
+    describe(reason, () => {
+      it('has a browser to run on (CI fails closed)', () => {
+        throw new Error(reason);
+      });
+    });
+  } else {
+    process.stderr.write(`${reason}\n`);
+    describe.skip(reason, () => {
+      it('needs a browser', () => {});
+    });
+  }
+  return undefined;
+}
 
 export interface PageLoad {
   /** Every URL the page requested while it loaded. */

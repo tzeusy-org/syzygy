@@ -248,6 +248,7 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     if (writer === 'authored' && element.name === 'a') judgeLink(element, findings);
   }
   judgeImpliedEnds(parts[1]!, [], fault);
+  if (writer === 'authored') judgeUnseenMarks(html, { cited: false, claim: false, inSvgText: false, outsideBody: true }, findings);
   const seen = new Set<string>();
   for (const element of elementsOf(html.children)) {
     const id = attributeOf(element, 'id');
@@ -261,6 +262,74 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
       if (said.includes(foldWords(words))) findings.push({ class: 'reserved-for-shell', detail: `text that reads as the shell's: ${JSON.stringify(words)}` });
     }
   }
+}
+
+/** Marks a claim carries: every `data-pex-` mark of the conventions but framing. A `title` attribute on an element carrying one
+ * is refused. */
+const CLAIM_MARKS: readonly string[] = [
+  'data-pex-kind', 'data-pex-ref', 'data-pex-quote', 'data-pex-condition', 'data-pex-reason', 'data-pex-gap', 'data-pex-disagrees',
+  'data-pex-figure', 'data-pex-text-equivalent', 'data-pex-opening', 'data-pex-journey', 'data-pex-edge', 'data-pex-input',
+  'data-pex-step', 'data-pex-outcome', 'data-pex-branch', 'data-pex-limit',
+];
+/** The SVG elements a browser does not render as text: a drawing's name and description, read only as a tooltip or by a screen
+ * reader. */
+const SVG_UNRENDERED: ReadonlySet<string> = new Set(['title', 'desc']);
+
+interface UnseenContext {
+  /** Inside an element that carries an evidence reference or a quotation: its text is cited. */
+  readonly cited: boolean;
+  /** Inside an element that carries a kind or an evidence reference: a statement's block. */
+  readonly claim: boolean;
+  /** Inside an SVG text, whose label the checks read. */
+  readonly inSvgText: boolean;
+  /** In `<html>` or `<head>`, outside `<body>`, where the shell places no mark. */
+  readonly outsideBody: boolean;
+}
+
+/** Text a reader is claimed to read and does not see, and marks no check reads (syzygy-x0j4.21, syzygy-x0j4.30). Refused whole:
+ * - an evidence reference or a quotation on `<html>`, `<head>`, `<body>` or anything in the head, which cites no block, so no
+ *   check resolved it;
+ * - a quotation (`data-pex-quote`) on an element that carries no evidence reference of its own: the conventions quote on the
+ *   element that carries both, and no check would compare the quotation with any source;
+ * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element or inside an SVG text: a browser
+ *   does not render it, so the cited statement or label would be claimed and unseen;
+ * - a `title` attribute on an element carrying a claim's mark, or on any element inside a statement's block: its words are seen
+ *   only on hover (conventions.md, "Qualifications").
+ * A plain `<title>` naming a drawing that no reference cites, and a `title` attribute outside every claim, are admitted. */
+function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings: Finding[]): void {
+  const where = `<${element.name}>`;
+  const has = (name: string): boolean => attributeOf(element, name) !== undefined;
+  const outsideBody = context.outsideBody && element.name !== 'body';
+  if ((context.outsideBody || element.name === 'body') && element.namespace === 'html') {
+    for (const mark of ['data-pex-ref', 'data-pex-quote']) {
+      if (has(mark)) findings.push({ class: 'unlisted-construct', detail: `the mark ${mark} on ${where}, which cites no block, so no check reads it` });
+    }
+  }
+  if (has('data-pex-quote') && !has('data-pex-ref')) {
+    findings.push({ class: 'unlisted-construct', detail: `a quotation (data-pex-quote) on ${where} with no evidence reference of its own, so no check compares it with any source` });
+  }
+  const unrendered = element.namespace === 'svg' && SVG_UNRENDERED.has(element.name);
+  if (unrendered) {
+    const marks = element.attributes.filter((attribute) => attribute.name.startsWith('data-pex-')).map((attribute) => attribute.name);
+    const worded = /\S/u.test(textOf(element.children));
+    if (marks.length > 0) {
+      findings.push({ class: 'unlisted-construct', detail: `the mark ${marks.join(', ')} on an SVG ${where}, which a browser does not render` });
+    } else if (worded && (context.cited || context.inSvgText)) {
+      const why = context.cited ? 'inside an element that carries an evidence reference' : 'inside an SVG text, whose label the checks read';
+      findings.push({ class: 'unlisted-construct', detail: `text in an SVG ${where} ${why}: a browser does not render it, so it would be claimed and unseen` });
+    }
+  }
+  const carriesClaim = CLAIM_MARKS.some(has);
+  if (has('title') && (carriesClaim || context.claim)) {
+    findings.push({ class: 'unlisted-construct', detail: `a title attribute on ${where} ${carriesClaim ? 'carrying a claim\'s mark' : 'inside a statement\'s block'}, whose words a reader sees only on hover` });
+  }
+  const inner: UnseenContext = {
+    cited: context.cited || has('data-pex-ref') || has('data-pex-quote'),
+    claim: context.claim || has('data-pex-kind') || has('data-pex-ref'),
+    inSvgText: context.inSvgText || (element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)),
+    outsideBody,
+  };
+  for (const child of elementChildren(element.children)) judgeUnseenMarks(child, inner, findings);
 }
 
 /** Text as the shell-words check compares it (#1205 recheck): case folded, a hyphen or dash read as a space, every run of

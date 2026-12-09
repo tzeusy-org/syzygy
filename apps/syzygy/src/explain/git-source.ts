@@ -6,7 +6,12 @@
 // the operator's own git settings cannot change what is read; and with no lazy fetch from a promisor remote, every transport
 // refused, replace refs ignored and fsmonitor off, so the command fetches nothing and reads the commit's own objects. A clone
 // git would trust only through the operator's `safe.directory` is then refused, and the run stops blocked: that is fail-closed.
+// git looks for the repository at the named path and never above it (`GIT_CEILING_DIRECTORIES` is the path's real parent), so a
+// directory that is not itself a clone, inside another repository's working tree, is no subject: the run stops blocked rather
+// than pinning the enclosing repository (syzygy-x0j4.21).
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import * as path from 'node:path';
 import { decodeUtf8 } from '@syzygy/support';
 import type { SourceFile } from '@syzygy/polaris-explanation';
 
@@ -18,11 +23,22 @@ interface GitResult {
   readonly stderr: string;
 }
 
-function gitEnvironment(): NodeJS.ProcessEnv {
+/** The directory git may not look above for the repository: the clone's real parent, or its parent as given when the path does
+ * not resolve (git then finds no repository there either). */
+function ceilingOf(clone: string): string {
+  try {
+    return path.dirname(realpathSync(clone));
+  } catch {
+    return path.dirname(path.resolve(clone));
+  }
+}
+
+function gitEnvironment(clone: string): NodeJS.ProcessEnv {
   const inherited = process.env['PATH'];
   return {
     ...(inherited === undefined ? {} : { PATH: inherited }),
     LC_ALL: 'C',
+    GIT_CEILING_DIRECTORIES: ceilingOf(clone),
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_NO_LAZY_FETCH: '1',
@@ -35,7 +51,7 @@ function gitEnvironment(): NodeJS.ProcessEnv {
 function runGit(clone: string, args: readonly string[], input?: string): Promise<GitResult> {
   return new Promise((resolve, reject) => {
     const child = spawn('git', ['--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'protocol.allow=never', '-C', clone, ...args], {
-      env: gitEnvironment(),
+      env: gitEnvironment(clone),
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
     const out: Buffer[] = [];
@@ -139,7 +155,13 @@ export async function readPinnedTree(clone: string, commit: string): Promise<Tre
   if (blobs.length > 0) {
     const batch = await runGit(clone, ['cat-file', '--batch'], `${blobs.join('\n')}\n`);
     if (batch.code !== 0) return { fault: `the blobs of ${commit} cannot be read`, detail: batch.stderr };
-    objects = parseBatch(batch.stdout);
+    // A blob the clone does not hold (a partial clone's, left at its promisor remote) is printed `missing` and never fetched: the
+    // run stops blocked, as for any blob it cannot read (syzygy-x0j4.21).
+    try {
+      objects = parseBatch(batch.stdout);
+    } catch (cause) {
+      return { fault: `the blobs of ${commit} cannot be read from the clone's own objects`, detail: cause instanceof Error ? cause.message : String(cause) };
+    }
   }
   const files: SourceFile[] = [];
   for (const entry of entries) {

@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SHIPPED_CONSTRUCTS, page, readText, runWithCandidate, type PublishedRun } from './publication-fixtures.testkit.js';
 import { filesUnder } from './fixtures.testkit.js';
-import { findBrowserExecutable, launchBrowser, openCaptured, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
+import { browserForRows, launchBrowser, openCaptured, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
 
 /** Synthetic markers, one per refused fixture: none may occur in any published file. */
 const MARKERS = {
@@ -227,6 +227,58 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
   });
 });
 
+// Hidden text routes (syzygy-x0j4.30, from the #1224 review N1) and marks no check reads (syzygy-x0j4.21, PEX-REQ-020): text a
+// reader is claimed to read and does not see. Each refused page holds a marker that must reach no published file.
+const UNSEEN_MARKERS = {
+  svgTitle: 'PEX_FIXTURE_SVG_TITLE_8a1', svgDesc: 'PEX_FIXTURE_SVG_DESC_8a2', citedTitle: 'PEX_FIXTURE_CITED_TITLE_8a3', labelTitle: 'PEX_FIXTURE_LABEL_TITLE_8a4',
+  claimTitle: 'PEX_FIXTURE_CLAIM_TITLE_8a5', innerTitle: 'PEX_FIXTURE_INNER_TITLE_8a6', quote: 'PEX_FIXTURE_LONE_QUOTE_8a7', body: 'PEX_FIXTURE_BODY_REF_8a8',
+};
+const drawing = (inner: string): string => `<figure data-pex-figure="" data-pex-kind="implementation"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">${inner}<text x="1" y="20" data-pex-ref="src/main.py#L1">Read</text></svg><div data-pex-text-equivalent=""><p>Read.</p></div></figure>`;
+const UNSEEN = {
+  'svg-title-marked.html': page('SVG title marked', `<main>${drawing(`<title data-pex-ref="src/main.py#L1">${UNSEEN_MARKERS.svgTitle}</title>`)}</main>`),
+  'svg-desc-marked.html': page('SVG desc marked', `<main>${drawing(`<desc data-pex-edge="">${UNSEEN_MARKERS.svgDesc}</desc>`)}</main>`),
+  'svg-title-cited.html': page('SVG title cited', `<main>${drawing(`<g data-pex-ref="src/main.py#L1"><title>${UNSEEN_MARKERS.citedTitle}</title><rect x="1" y="1" width="10" height="10"></rect></g>`)}</main>`),
+  'svg-title-in-label.html': page('SVG title in a label', `<main>${drawing(`<text x="60" y="20">Print<title>${UNSEEN_MARKERS.labelTitle}</title></text>`)}</main>`),
+  'title-on-claim.html': page('Title on a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1" title="${UNSEEN_MARKERS.claimTitle}">It prints one line.</p></main>`),
+  'title-in-claim.html': page('Title in a claim', `<main><p data-pex-kind="implementation" data-pex-ref="src/main.py#L1">It prints <span title="${UNSEEN_MARKERS.innerTitle}">one line</span>.</p></main>`),
+  'lone-quote.html': page('Lone quote', `<main><p data-pex-kind="declares" data-pex-ref="README.md#L1">It says <q data-pex-quote="">${UNSEEN_MARKERS.quote}</q>.</p></main>`),
+  'body-ref.html': page('Body reference', `<main><p data-pex-framing="">${UNSEEN_MARKERS.body}</p></main>`).replace('<body>', '<body data-pex-ref="src/main.py#L1">'),
+  // Admitted: a plain title naming a drawing no reference cites, and a title attribute on framing.
+  'plain-title.html': page('Plain title', '<main><figure data-pex-figure="" data-pex-kind="implementation"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><title>A drawing</title><text x="1" y="20">Read</text></svg><div data-pex-text-equivalent=""><p>Read.</p></div></figure><p data-pex-framing="" title="About this page">Framing.</p></main>'),
+};
+
+describe('PEX-REQ-010: text a reader would not see, and marks no check reads, are refused, each a refused page (syzygy-x0j4.30, syzygy-x0j4.21)', () => {
+  let run: PublishedRun;
+  beforeAll(async () => {
+    run = await runWithCandidate(UNSEEN);
+  });
+
+  it('refuses a marked or cited SVG title or desc, one inside a label, a title attribute on or inside a claim, a lone quotation and a reference on the body', () => {
+    expect((candidateOf(run)['refused'] as Record<string, unknown>[]).map((file) => [file['path'], file['found']])).toEqual([
+      ['body-ref.html', ['unlisted-construct: the mark data-pex-ref on <body>, which cites no block, so no check reads it']],
+      ['lone-quote.html', ['unlisted-construct: a quotation (data-pex-quote) on <q> with no evidence reference of its own, so no check compares it with any source']],
+      ['svg-desc-marked.html', ['unlisted-construct: the mark data-pex-edge on an SVG <desc>, which a browser does not render']],
+      ['svg-title-cited.html', ['unlisted-construct: text in an SVG <title> inside an element that carries an evidence reference: a browser does not render it, so it would be claimed and unseen']],
+      ['svg-title-in-label.html', ['unlisted-construct: text in an SVG <title> inside an SVG text, whose label the checks read: a browser does not render it, so it would be claimed and unseen']],
+      ['svg-title-marked.html', ['unlisted-construct: the mark data-pex-ref on an SVG <title>, which a browser does not render']],
+      ['title-in-claim.html', ['unlisted-construct: a title attribute on <span> inside a statement\'s block, whose words a reader sees only on hover']],
+      ['title-on-claim.html', ['unlisted-construct: a title attribute on <p> carrying a claim\'s mark, whose words a reader sees only on hover']],
+    ]);
+    for (const name of Object.keys(UNSEEN).filter((file) => file !== 'plain-title.html')) {
+      expect(readText(join(run.site, 'pages', name)), name).toContain('<h1>This page was refused at publication</h1>');
+    }
+    const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
+    for (const marker of Object.values(UNSEEN_MARKERS)) expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file), marker).toEqual([]);
+  });
+
+  it('records each refused page as a trust failure, and admits a plain title of an uncited drawing and a title on framing', () => {
+    expect((candidateOf(run)['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject'])).toEqual(
+      Object.keys(UNSEEN).filter((file) => file !== 'plain-title.html').sort().map((file) => `pages/${file}`),
+    );
+    expect(readText(join(run.site, 'pages', 'plain-title.html'))).toContain('<title>A drawing</title>');
+  });
+});
+
 // The 2026-12-08 audit (syzygy-x0j4.18): what publication used to publish, or refuse with no trust failure.
 const AUDIT_MARKERS = { title: 'PEX_FIXTURE_BODY_TITLE_7d1', charset: 'PEX_FIXTURE_NO_CHARSET_7d2', table: 'PEX_FIXTURE_EMPTY_TABLE_7d3', nested: 'PEX_FIXTURE_NESTED_FIGURE_7d4' };
 const AUDIT = {
@@ -276,7 +328,7 @@ describe('PEX-REQ-010: the audit\'s cases are refused, each a refused page (syzy
   });
 });
 
-const executable = findBrowserExecutable();
+const executable = browserForRows('PEX-REQ-010');
 
 describe.skipIf(executable === undefined)('PEX-REQ-010: what a browser does with the published site', () => {
   let browser: Browser;
