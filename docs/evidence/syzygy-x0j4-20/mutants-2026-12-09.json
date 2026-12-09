@@ -1,8 +1,10 @@
 {
   "title": "syzygy-x0j4.20 and syzygy-x0j4.11 rule-6 mutants: the code changes of polaris-explanation 0.2.7",
   "bead": "syzygy-x0j4.20, syzygy-x0j4.11",
-  "commit": "8914db1eae9e587d87731e80218f3d21724e9c4d",
+  "commit": "1cbe4544e8a555ddbac143ef0154c71a1937d311",
   "subject": [
+    "apps/syzygy/src/explain/calibration-pairwise.ts",
+    "apps/syzygy/src/explain/coach-step.ts",
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/session-runner.ts",
     "packages/polaris-explanation/recipe/coach.md",
@@ -14,14 +16,16 @@
     "packages/polaris-explanation/src/stop.ts"
   ],
   "subjectSha256": {
+    "apps/syzygy/src/explain/calibration-pairwise.ts": "da0fd5072fc17fde2a8286f3d2d3ba8201ceafe1b18997cb9c4ec0f3a797be21",
+    "apps/syzygy/src/explain/coach-step.ts": "4c79cd23a2a7560e63d750696ad14e59356b31b73394e0e7dfa14064984265ad",
     "apps/syzygy/src/explain/command.ts": "3a6542420a6f616328259d62fca3dc601e1766009d9ef55c2a071a534d63dc9e",
     "apps/syzygy/src/explain/session-runner.ts": "49c2930c56cf7f4f48786c6a50ba50e3a556a6a8389ca51a5651ea76a0dd767d",
-    "packages/polaris-explanation/recipe/coach.md": "e7feb8ae4c0da9681c5356a04c28cafc6bdf11671c67c6e8fbe3f3a80edad8a5",
+    "packages/polaris-explanation/recipe/coach.md": "bd9770ed8692d34ca2d3ab8dfd437f454a674a825b965fc6722dab6625d5e60c",
     "packages/polaris-explanation/src/assessment.ts": "c54992378df676f9267a249001dc7f317dfc20d9ba6566d4e26e81d409167aba",
     "packages/polaris-explanation/src/coach.ts": "1978018f3f7216fd79134f474412cb959b859d3b1ab0a6233df91f0ef165ab9d",
     "packages/polaris-explanation/src/publication.ts": "ed7b879ade60679af31813e230cfccddcd510823af72b945083e41aa5deebdf7",
     "packages/polaris-explanation/src/session.ts": "d046f95d59d6320698c997eb43095b3a48237a9c6edfd2f4c0d59ae4f582e865",
-    "packages/polaris-explanation/src/statements.ts": "3924b774aab9f6ca0892bed9d73b8494d05c8e47c748db78732a77fa355a2acc",
+    "packages/polaris-explanation/src/statements.ts": "de5616ea8999387692bb2427058db7202f9c2a7e6ce1b5bc86f8c302f8989a46",
     "packages/polaris-explanation/src/stop.ts": "4208458d108a3e625943d7a0d3a3c4c15291ae28e907de3eea0fd2d67cadff61"
   },
   "tool": "docs/evidence/syzygy-x0j4-20/tools/run_mutants.py",
@@ -36,11 +40,13 @@
         "apps/syzygy/src/explain/pex-req-041.test.ts",
         "apps/syzygy/src/explain/session-runner.test.ts",
         "apps/syzygy/src/explain/pex-req-052.test.ts",
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/calibration-pairwise.test.ts",
         "apps/syzygy/src/explain/pex-req-050.test.ts",
         "apps/syzygy/src/explain/pex-req-002.test.ts"
       ],
       "exitCode": 0,
-      "total": 105,
+      "total": 151,
       "failed": []
     },
     {
@@ -49,12 +55,12 @@
       "files": [
         "packages/polaris-explanation/src/core.test.ts",
         "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/coach.test.ts",
         "apps/syzygy/src/explain/command.test.ts",
-        "packages/polaris-explanation/src/session.test.ts",
-        "packages/polaris-explanation/src/coach.test.ts"
+        "packages/polaris-explanation/src/session.test.ts"
       ],
       "exitCode": 0,
-      "total": 129,
+      "total": 137,
       "failed": []
     },
     {
@@ -65,11 +71,13 @@
         "apps/syzygy/src/explain/pex-req-041.test.ts",
         "apps/syzygy/src/explain/session-runner.test.ts",
         "apps/syzygy/src/explain/pex-req-052.test.ts",
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/calibration-pairwise.test.ts",
         "apps/syzygy/src/explain/pex-req-050.test.ts",
         "apps/syzygy/src/explain/pex-req-002.test.ts"
       ],
       "exitCode": 0,
-      "total": 105,
+      "total": 151,
       "failed": []
     },
     {
@@ -78,12 +86,12 @@
       "files": [
         "packages/polaris-explanation/src/core.test.ts",
         "packages/polaris-explanation/src/statements.test.ts",
+        "packages/polaris-explanation/src/coach.test.ts",
         "apps/syzygy/src/explain/command.test.ts",
-        "packages/polaris-explanation/src/session.test.ts",
-        "packages/polaris-explanation/src/coach.test.ts"
+        "packages/polaris-explanation/src/session.test.ts"
       ],
       "exitCode": 0,
-      "total": 129,
+      "total": 137,
       "failed": []
     }
   ],
@@ -199,14 +207,21 @@
       "requirement": "PEX-REQ-034",
       "falsifier": "a qualification with no text a reader sees passes the check",
       "file": "packages/polaris-explanation/src/statements.ts",
-      "subjectSha256": "3924b774aab9f6ca0892bed9d73b8494d05c8e47c748db78732a77fa355a2acc",
+      "subjectSha256": "de5616ea8999387692bb2427058db7202f9c2a7e6ce1b5bc86f8c302f8989a46",
       "old": "    if (!SEEN_TEXT.test(textOf(element))) {",
       "new": "    if (false) {",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 17,
       "failedTests": [
-        "the statement reader fails a qualification that holds no text a reader sees without interaction",
+        "the statement reader fails a qualification holding only a combining grapheme joiner U+034F alone",
+        "the statement reader fails a qualification holding only combining marks alone",
+        "the statement reader fails a qualification holding only the Hangul choseong filler U+115F",
+        "the statement reader fails a qualification holding only the Hangul filler U+3164",
+        "the statement reader fails a qualification holding only the Hangul jungseong filler U+1160",
+        "the statement reader fails a qualification holding only the blank braille pattern U+2800",
+        "the statement reader fails a qualification holding only the halfwidth Hangul filler U+FFA0",
+        "the statement reader fails a qualification that holds no character a reader could see as text",
         "the statement reader fails an Unknown with no reason, or with an empty one"
       ],
       "outcome": "killed",
@@ -217,14 +232,70 @@
       "requirement": "PEX-REQ-034",
       "falsifier": "a qualification holding only a zero-width character passes the check",
       "file": "packages/polaris-explanation/src/statements.ts",
-      "subjectSha256": "3924b774aab9f6ca0892bed9d73b8494d05c8e47c748db78732a77fa355a2acc",
-      "old": "const SEEN_TEXT = /[^\\s\\p{Cf}]/u;",
-      "new": "const SEEN_TEXT = /[^\\s]/u;",
+      "subjectSha256": "de5616ea8999387692bb2427058db7202f9c2a7e6ce1b5bc86f8c302f8989a46",
+      "old": "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+      "new": "const SEEN_TEXT = /[^\\s\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
       "exitCode": 1,
-      "total": 10,
+      "total": 17,
       "failedTests": [
-        "the statement reader fails a qualification that holds no text a reader sees without interaction"
+        "the statement reader fails a qualification that holds no character a reader could see as text"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "Q3-blank-fillers-seen",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification holding only a Hangul filler or the blank braille pattern passes",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "de5616ea8999387692bb2427058db7202f9c2a7e6ce1b5bc86f8c302f8989a46",
+      "old": "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+      "new": "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}]/u;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the statement reader fails a qualification holding only the Hangul choseong filler U+115F",
+        "the statement reader fails a qualification holding only the Hangul filler U+3164",
+        "the statement reader fails a qualification holding only the Hangul jungseong filler U+1160",
+        "the statement reader fails a qualification holding only the blank braille pattern U+2800",
+        "the statement reader fails a qualification holding only the halfwidth Hangul filler U+FFA0"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "Q4-combining-only-seen",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "a qualification holding only combining marks passes",
+      "file": "packages/polaris-explanation/src/statements.ts",
+      "subjectSha256": "de5616ea8999387692bb2427058db7202f9c2a7e6ce1b5bc86f8c302f8989a46",
+      "old": "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+      "new": "const SEEN_TEXT = /[^\\s\\p{Cf}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/statements.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "the statement reader fails a qualification holding only a combining grapheme joiner U+034F alone",
+        "the statement reader fails a qualification holding only combining marks alone"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "Q5-coach-not-told-styles",
+      "requirement": "PEX-REQ-034",
+      "falsifier": "the coach is not told a qualification hidden by style is its to report",
+      "file": "packages/polaris-explanation/recipe/coach.md",
+      "subjectSha256": "bd9770ed8692d34ca2d3ab8dfd437f454a674a825b965fc6722dab6625d5e60c",
+      "old": "   A qualification whose text a style hides (no display, no\n   visibility, a colour or size that cannot be read): report class\n   `qualification`, its block as `subject`. The check reads characters,\n   not styles.\n",
+      "new": "",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
+      "exitCode": 1,
+      "total": 23,
+      "failedTests": [
+        "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) leaves a qualification hidden by style to the coach (#1233 S2)"
       ],
       "outcome": "killed",
       "restored": true
@@ -259,6 +330,40 @@
       "total": 63,
       "failedTests": [
         "the recipe settings gives a step its settings only when the ceilings are in the budget's measure"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "B4-coach-step-unchecked",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a coach attempt starts with ceilings in another measure than the budget's",
+      "file": "apps/syzygy/src/explain/coach-step.ts",
+      "subjectSha256": "4c79cd23a2a7560e63d750696ad14e59356b31b73394e0e7dfa14064984265ad",
+      "old": "  const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);",
+      "new": "  const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 33,
+      "failedTests": [
+        "the coach step checks its own ceilings against the run's budget measure (PEX-REQ-050; #1233 N1) starts no coach attempt when the recipe's ceilings are in another measure, even when the author step did not check"
+      ],
+      "outcome": "killed",
+      "restored": true
+    },
+    {
+      "id": "B5-pairwise-step-unchecked",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "a pairwise attempt starts with ceilings in another measure than the budget's",
+      "file": "apps/syzygy/src/explain/calibration-pairwise.ts",
+      "subjectSha256": "da0fd5072fc17fde2a8286f3d2d3ba8201ceafe1b18997cb9c4ec0f3a797be21",
+      "old": "    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);",
+      "new": "    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/calibration-pairwise.test.ts",
+      "exitCode": 1,
+      "total": 13,
+      "failedTests": [
+        "the pairwise step, through the command's own runner starts no attempt when the recipe's ceilings are in another measure than the run's budget (PEX-REQ-050; #1233 S1)"
       ],
       "outcome": "killed",
       "restored": true
@@ -307,7 +412,7 @@
       "new": "    results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => ({ ...check, result: check.result === 'external' ? 'not-run' : check.result })),\n    trustFailures: published?.trustFailures ?? [],",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
       "exitCode": 1,
-      "total": 22,
+      "total": 23,
       "failedTests": [
         "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) copies the result into the coach's checks.json and the repair hand-over as recorded"
       ],
@@ -324,7 +429,7 @@
       "new": "      results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => ({ ...check, result: check.result === 'external' ? 'not-run' : check.result })),",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
       "exitCode": 1,
-      "total": 22,
+      "total": 23,
       "failedTests": [
         "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) copies the result into the coach's checks.json and the repair hand-over as recorded"
       ],
@@ -336,12 +441,12 @@
       "requirement": "PEX-REQ-021",
       "falsifier": "the coach is not told what an external result means",
       "file": "packages/polaris-explanation/recipe/coach.md",
-      "subjectSha256": "e7feb8ae4c0da9681c5356a04c28cafc6bdf11671c67c6e8fbe3f3a80edad8a5",
+      "subjectSha256": "bd9770ed8692d34ca2d3ab8dfd437f454a674a825b965fc6722dab6625d5e60c",
       "old": "   Each result is `passed`, `failed`, `not-run` (the check could not\n   run) or `external` (a link outside the site, marked as external and\n   neither fetched nor resolved; not a check not run).\n",
       "new": "",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts",
       "exitCode": 1,
-      "total": 22,
+      "total": 23,
       "failedTests": [
         "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) tells the coach what each result means"
       ],
@@ -349,7 +454,7 @@
       "restored": true
     }
   ],
-  "killed": 15,
+  "killed": 20,
   "survived": 0,
-  "of": 15
+  "of": 20
 }
