@@ -340,7 +340,7 @@ export const CLAUDE_CODE: AgentTool = {
     + ' ($HOME/.claude/sessions/<pid>.json), a version lock ($HOME/.local/state/claude/locks/), a plugin-store cache file'
     + ' ($HOME/.claude/plugins/store/); its temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when'
     + ' the process ends; it reads $HOME/.claude/settings.json, whose env block these options keep from applying'
-    + ' (docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json), and its login',
+    + ' (docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/<version>/CONFINEMENT-RECORD.json), and its login',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
@@ -348,7 +348,8 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json' },
+    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json' },
+    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json' },
   },
 };
 

@@ -519,9 +519,9 @@ The one exception is a session tool's own bookkeeping, which the tool
 keeps under the operator's home directory and which holds nothing of a
 session's content: the run record names it with each attempt's launch,
 and a session is started only on a version of the tool whose
-confinement to its working directory was proven and recorded. The
-capability SHALL refuse to start,
-creating nothing, WHEN that directory exists and is not empty, or lies
+confinement to its working directory was proven, with the options the
+session is started with, and recorded. The capability SHALL refuse to
+start, creating nothing, WHEN that directory exists and is not empty, or lies
 inside the working tree or the git directory of any repository. Inside
 is decided on the resolved real path of the directory, or of its nearest
 existing ancestor: it is inside WHEN that path or any ancestor of it
@@ -1504,7 +1504,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; or the session tool is at a version whose confinement was not proven (PEX-REQ-005) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; or the session tool is at a version, or would be started with options, whose confinement was not proven (PEX-REQ-005) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |

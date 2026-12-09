@@ -7,6 +7,7 @@
 // Observable: the run record's attempts, sends and stop; what the stub wrote; whether the stub's own child is still alive.
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
@@ -267,19 +268,26 @@ describe('the real launcher: one process per attempt, in the working directory, 
     ]);
     // A model named in the settings is asked for with --model, last; with none named, the option is absent (above).
     expect(CLAUDE_CODE.options(15, 'claude-sonnet-5-5')).toEqual([...CLAUDE_CODE.options(15), '--model', 'claude-sonnet-5-5']);
-    // The one proven version is bound to these options, by the digest worked out here from the literal list: a change to the
+    // Each proven version is bound to these options, by the digest worked out here from the literal list: a change to the
     // options fails here until the version is re-proven with them (review S2).
     const literal = (turns: string): string[] => [
       '-p', '--restricted', '--tools', 'Read,Grep,Glob,Write', '--safe-mode', '--strict-mcp-config', '--setting-sources', '',
       '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', turns, '--output-format', 'stream-json', '--verbose',
       '--no-session-persistence', '--disable-slash-commands',
     ];
+    const options = sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']]));
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': {
-        options: sha256Hex(JSON.stringify([literal('987654'), [...literal('987654'), '--model', '<model>']])),
-        proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09/CONFINEMENT-RECORD.json',
-      },
+      '2.1.339': { options, proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json' },
+      '2.1.340': { options, proof: 'docs/evidence/syzygy-x0j4-19/confinement-2026-12-09-r2/2.1.340/CONFINEMENT-RECORD.json' },
     });
+    // Each proof is a re-proof record of that version, verdict proven, run with the options it is bound to.
+    for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
+      const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
+        tool: { version: string }; optionsSha256: string; verdict: string; predicates: { holds: boolean }[];
+      };
+      expect([proof.tool.version, proof.optionsSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, 'proven']);
+      expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
+    }
   });
 
   it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {
