@@ -53,8 +53,12 @@ MUTANTS = [
     ("F7-captures-before-the-budget", "PEX-REQ-050", "a coach that does not fit still has its captures made and recorded", COACH_STEP,
      "  const fits = withinBudget(input.run, settings, 'coach');\n  if (fits !== undefined) return fits;\n",
      "", T050),
+    # Since the #1234 review's S1 the coach step asks the budget before its captures, so this is where a coach that does not fit
+    # is told. (The first record's F4 mutated `if ('exhausted' in ended) return { exhausted: ended.exhausted };` after the
+    # attempt; that line is now reached only by an overrun, where the step returns before intake either way and decideStop's
+    # backstop reads the same overrun from the record, so that mutant is equivalent and is not run.)
     ("F4-coach-not-fitting-ignored", "PEX-REQ-050", "a coach step that does not fit reads as no assessment, not budget exhausted", COACH_STEP,
-     "  if ('exhausted' in ended) return { exhausted: ended.exhausted };", "  if ('exhausted' in ended) return {};", T050),
+     "  if (fits !== undefined) return fits;", "  if (fits !== undefined) return {};", T050),
     ("F5-escalation-not-fitting-ignored", "PEX-REQ-050", "an escalation that does not fit is passed over and the run stops by the later rows", COACH_STEP,
      "  if ('exhausted' in asked) return { exhausted: asked.exhausted };", "  if ('exhausted' in asked) return {};", T050),
     ("F6-author-not-fitting-falls-through", "PEX-REQ-050", "the command publishes and assesses after the author step did not fit", COMMAND,
