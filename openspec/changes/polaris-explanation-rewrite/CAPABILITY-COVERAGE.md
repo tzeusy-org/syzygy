@@ -1,8 +1,9 @@
 # Capability coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.1**, adopted
+> **Travels with the specification it covers, version 0.2.N**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
-> (A-456) changed the design profile's version and no obligation.
+> (A-456) and 0.2.N (A-NNN) each changed the design profile's version and
+> no obligation.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit
