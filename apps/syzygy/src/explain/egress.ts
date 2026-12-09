@@ -15,6 +15,11 @@
 // in `out/` or beside it, stays unscreened in the output directory; an attempt that ended without a result has its whole
 // directory removed unread (`discard`). The session runner (`session-runner.ts`, tasks 1.17 and 1.18) starts every stand-in or
 // real attempt through `send`, the only place that hands a start the working directory's path.
+//
+// The walk `send` judges is also kept as the attempt's hand-over listing, and `listing` lists the directory again at the step's
+// end, before intake removes it (syzygy-x0j4.14): paths, kinds, sizes and digests, every path screened as generated text, so
+// the run record shows what each session was given and what stood beside its `out/` when it ended. Beside them it keeps what the
+// run built into the directory, by path and digest, so the checker holds every role's hand-over to it.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -28,17 +33,22 @@ import {
   withdrawnBetween,
   WITHHELD_MARKER,
   type BuiltFile,
+  type CaptureOutcome,
+  type CaptureRecord,
   type ContentClass,
   type Declaration,
   type DeclaredPolicy,
   type AttemptRecord,
   type GeneratedRedaction,
   type GeneratedScreening,
+  type ListedEntry,
   type RecipeFile,
   type RunRecord,
   type Unknown,
   type UnreadReason,
+  type WorkingDirectoryRecord,
   type WorkingEntry,
+  type WorkingListing,
 } from '@syzygy/polaris-explanation';
 import { readDeclarationFile } from './command.js';
 import { ELSEWHERE, readBounded, realDirectory, walkHeld, type SeenFile } from './held-read.js';
@@ -60,6 +70,9 @@ export const BUILT_CLASS: ContentClass = 'derived-composites';
 
 export type SendOutcome = { readonly sent: true } | { readonly refused: string } | { readonly blocked: string };
 
+/** How a listing of a working directory came out: its entries as found, unscreened, or why it is not whole. */
+type Listed = { readonly entries: readonly ListedEntry[] } | { readonly unlisted: string };
+
 export interface IntakeOutcome {
   /** The kept files under `candidates/<attempt>/`, by path relative to it. */
   readonly kept: readonly string[];
@@ -80,6 +93,10 @@ export interface PreparedRun {
   intake(attempt: string): Promise<IntakeOutcome | { readonly unreadable: string }>;
   /** Removes what an attempt that ended without a result wrote under its `out/`, unread: its result is no candidate. */
   discard(attempt: string): Promise<void>;
+  /** What the run built into the attempt's working directory, and the directory as listed when its send was recorded and as it
+   * stands now, both screened; called once the attempt's process has ended and before intake or discard removes the directory
+   * (syzygy-x0j4.14). */
+  listing(attempt: string): Promise<WorkingDirectoryRecord>;
   /** The recipe's files, as read for the identity the record names; absent when the recipe could not be read. */
   readonly recipe: readonly RecipeFile[] | undefined;
   /** The run's clock. */
@@ -88,6 +105,9 @@ export interface PreparedRun {
   record(): RunRecord;
   /** Appends one session attempt's entry to the run record. */
   recordAttempt(entry: AttemptRecord): Promise<void>;
+  /** Appends the captures made for a coach attempt to the run record, each page, fragment and reason screened as generated text
+   * (syzygy-x0j4.35). */
+  recordCaptures(entry: CaptureRecord): Promise<void>;
 }
 
 export interface RunState {
@@ -103,39 +123,61 @@ export interface RunState {
   readonly recipe: readonly RecipeFile[] | undefined;
 }
 
-/** Every entry under `root`, whose real path must be `real`, by path relative to it with `/` separators: regular files with
- * their digest, anything else as other. The walk holds every directory where it meant it (`walkHeld`), so a directory swapped
- * for a link is one entry, other, never listed (syzygy-x0j4.32); a root that is not where it must be throws (`ELSEWHERE`).
- * Hashing reads each file as `readBounded` does, up to the size the walk's `lstat` saw, and only the file that `lstat` saw where
- * it saw it; one that cannot be read so is other (syzygy-x0j4.32). Given `seen`, it records what a later read of each regular
- * file must find, by the same path. */
-async function entriesUnder(
-  root: string,
-  real: string,
-  digests = true,
-  seen?: Map<string, SeenFile>,
-): Promise<WorkingEntry[]> {
+/** Every entry under `root`, whose real path must be `real`, by path relative to it with `/` separators: regular files, and
+ * anything else but a directory as other, none of them read. The walk holds every directory where it meant it (`walkHeld`), so a
+ * directory swapped for a link is one entry, other, never listed (syzygy-x0j4.32); a root that is not where it must be throws
+ * (`ELSEWHERE`). It records in `seen` what a later read of each regular file must find, by the same path. */
+async function entriesUnder(root: string, real: string, seen: Map<string, SeenFile>): Promise<WorkingEntry[]> {
   const found: WorkingEntry[] = [];
   const walked = await walkHeld(root, real, async (entry) => {
     if (entry.kind === 'unseen') throw entry.cause;
     if (entry.kind === 'directory') return;
-    if (entry.kind === 'file') {
-      seen?.set(entry.path, entry.seen);
-      if (!digests) {
-        found.push({ path: entry.path, kind: 'file', sha256: '' });
-        return;
-      }
-      const bytes = await readBounded(entry.at, entry.stats.size, entry.seen);
-      if (bytes instanceof Uint8Array) {
-        found.push({ path: entry.path, kind: 'file', sha256: digest(bytes) });
-        return;
-      }
-    }
-    found.push({ path: entry.path, kind: 'other', sha256: '' });
+    if (entry.kind === 'file') seen.set(entry.path, entry.seen);
+    found.push({ path: entry.path, kind: entry.kind, sha256: '' });
   });
   if (walked !== 'walked') throw Object.assign(new Error(`${root} is not a directory where the run made it`), { code: walked === 'absent' ? 'ENOENT' : ELSEWHERE });
   return found;
 }
+
+/** Every entry under `root`, whose real path must be `real`, directories included, by path relative to it with `/` separators,
+ * each regular file with its size and digest. The walk holds every directory where it meant it (`walkHeld`), so a directory
+ * swapped for a link is one entry, other, never listed (syzygy-x0j4.32). Hashing reads each file as `readBounded` does, up to the
+ * size the walk's `lstat` saw, and only the file that `lstat` saw where it saw it; one that cannot be read so is other. With `bound`, a walk that finds more entries, or files
+ * of more bytes, stops unread past it and the listing is not whole. */
+async function listingUnder(root: string, real: string, bound?: { readonly entries: number; readonly bytes: number }): Promise<Listed> {
+  const entries: ListedEntry[] = [];
+  let bytes = 0;
+  let walked;
+  try {
+    walked = await walkHeld(root, real, async (entry) => {
+      if (entry.kind === 'unseen') throw entry.cause;
+      if (bound !== undefined && entries.length >= bound.entries) return true;
+      if (entry.kind === 'file') {
+        bytes += entry.stats.size;
+        if (bound !== undefined && bytes > bound.bytes) return true;
+        const read = await readBounded(entry.at, entry.stats.size, entry.seen);
+        entries.push(read instanceof Uint8Array
+          ? { path: entry.path, kind: 'file', size: read.length, sha256: digest(read) }
+          : { path: entry.path, kind: 'other' });
+        return false;
+      }
+      entries.push({ path: entry.path, kind: entry.kind });
+      return false;
+    });
+  } catch (cause) {
+    return { unlisted: `it could not be listed (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
+  }
+  if (walked === 'absent') return { unlisted: 'it was gone' };
+  if (walked === 'elsewhere') return { unlisted: 'it is not a directory where the run made it' };
+  if (walked === 'stopped') {
+    return { unlisted: `it held more than ${bound!.entries} entries, or files of more than ${bound!.bytes} bytes, so it was not listed whole` };
+  }
+  return { entries };
+}
+
+/** The egress check's view of a listing: every entry but the directories, a file by its digest. */
+const workingEntries = (entries: readonly ListedEntry[]): WorkingEntry[] =>
+  entries.filter((entry) => entry.kind !== 'directory').map((entry) => ({ path: entry.path, kind: entry.kind === 'file' ? 'file' : 'other', sha256: entry.sha256 ?? '' }));
 
 const safeRelative = (relative: string): boolean =>
   relative.length > 0 && !relative.includes('\\') && relative.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
@@ -177,6 +219,8 @@ export function screenGeneratedFiles(
 /** Opens the session step's view of a prepared run. */
 export function openPreparedRun(state: RunState): PreparedRun {
   const built = new Map<string, BuiltFile[]>();
+  /** Each attempt's working directory as listed when its send was judged and recorded. */
+  const handedOver = new Map<string, Listed>();
   let lastSeen: Declaration | Unknown = state.current().declaration;
   const withdrawn: string[] = [];
 
@@ -191,6 +235,16 @@ export function openPreparedRun(state: RunState): PreparedRun {
   const recordedName = (name: string): string => {
     const screened = screenText(name);
     return screened.kind === 'withheld' ? WITHHELD_MARKER : screened.text;
+  };
+
+  /** A listing as the record keeps it: every path screened as generated text, a withheld one recorded as the marker (under
+   * `out/` when it stood there: `out` is the run's own name, never the session's), flagged; or Unknown with why. */
+  const recordedListing = (listed: Listed, when: string): WorkingListing | Unknown => {
+    if ('unlisted' in listed) return { unknown: `the working directory was not listed ${when}: ${listed.unlisted}` };
+    return listed.entries.map((entry) => {
+      if (screenText(entry.path).kind === 'clean') return entry;
+      return { ...entry, path: entry.path.startsWith('out/') ? `out/${WITHHELD_MARKER}` : WITHHELD_MARKER, nameWithheld: true as const };
+    });
   };
 
   const directoryOf = (attempt: string): string => {
@@ -209,8 +263,43 @@ export function openPreparedRun(state: RunState): PreparedRun {
       await state.write({ ...record, attempts: [...record.attempts, entry] });
     },
 
+    async recordCaptures(entry) {
+      const screened = (outcome: CaptureOutcome): CaptureOutcome => {
+        const target = {
+          ...outcome.target,
+          page: recordedName(outcome.target.page),
+          fragment: outcome.target.fragment === null ? null : recordedName(outcome.target.fragment),
+        };
+        return 'file' in outcome ? { target, file: recordedName(outcome.file) } : { target, unknown: recordedName(outcome.unknown) };
+      };
+      const outcomes = 'unknown' in entry.outcomes ? { unknown: recordedName(entry.outcomes.unknown) } : entry.outcomes.map(screened);
+      const record = state.current();
+      await state.write({ ...record, captures: [...record.captures, { attempt: entry.attempt, candidate: entry.candidate, outcomes }] });
+    },
+
     async discard(attempt) {
       await rm(directoryOf(attempt), { recursive: true, force: true });
+    },
+
+    async listing(attempt) {
+      const directory = directoryOf(attempt);
+      const before = handedOver.get(attempt) ?? { unlisted: 'no send of the attempt was judged' };
+      // What the session may add is bounded as its result is: beyond what it was handed, no more entries or bytes than `out/`
+      // may hold. Past that the directory is not hashed whole, and the listing says so.
+      const given = 'entries' in before ? before.entries : [];
+      const bound = {
+        entries: given.length + OUT_LIMITS.files,
+        bytes: given.reduce((sum, entry) => sum + (entry.size ?? 0), 0) + OUT_LIMITS.bytes,
+      };
+      const after = await listingUnder(directory, path.join(await realDirectory(state.out), 'work', attempt), bound);
+      // What the run built is kept by path and digest only. Every path in it passed the generated-text screen when the run built
+      // the file (a name the screen withheld was never built), and the digest is of the bytes the run wrote.
+      const made = built.get(attempt);
+      return {
+        built: made === undefined ? { unknown: 'the run built no working directory for the attempt' } : made.map((file) => ({ path: file.path, sha256: file.sha256 })),
+        handedOver: recordedListing(before, 'at the hand-over'),
+        atEnd: recordedListing(after, "at the step's end"),
+      };
     },
 
     async workingDirectory(attempt, files = []) {
@@ -265,12 +354,14 @@ export function openPreparedRun(state: RunState): PreparedRun {
       if (newlyWithdrawn.length > 0) {
         record = { ...record, withdrawals: [...record.withdrawals, ...newlyWithdrawn.map((name) => ({ provider: name, instant }))] };
       }
+      // The walk the check judges is the hand-over listing the attempt's record keeps.
+      const listed = await listingUnder(directory, path.join(await realDirectory(state.out), 'work', attempt));
+      handedOver.set(attempt, listed);
       const decision = decideSend({
         declaration,
         withdrawn,
         provider,
-        entries: await entriesUnder(directory, path.join(await realDirectory(state.out), 'work', attempt))
-          .catch(() => [{ path: '(the working directory)', kind: 'other' as const, sha256: '' }]),
+        entries: 'entries' in listed ? workingEntries(listed.entries) : [{ path: '(the working directory)', kind: 'other' as const, sha256: '' }],
         admitted: record.admitted,
         built: built.get(attempt) ?? [],
       });
@@ -304,7 +395,7 @@ export function openPreparedRun(state: RunState): PreparedRun {
         const seen = new Map<string, SeenFile>();
         let entries: WorkingEntry[];
         try {
-          entries = await entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), false, seen);
+          entries = await entriesUnder(returned, path.join(await realDirectory(state.out), 'work', attempt, 'out'), seen);
         } catch (cause) {
           if ((cause as NodeJS.ErrnoException).code !== ELSEWHERE) throw cause;
           return { unreadable: 'its out/ is not where the run made it' };

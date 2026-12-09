@@ -184,6 +184,11 @@ an author session second.
   by screening, the run stopped "recipe defect" for want of a coach
   (syzygy-x0j4.11). Milestone 1's acceptance is decided item by item in
   `docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json`.
+  The working-directory listing the acceptance below asks for is done by
+  syzygy-x0j4.14 (#1231): each attempt's record lists its working
+  directory at the hand-over and at the step's end, and
+  `apps/syzygy/src/explain/working-directory-check-main.ts` checks it.
+  The M1-F record predates the listings.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

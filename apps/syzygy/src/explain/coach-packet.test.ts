@@ -6,14 +6,15 @@
 //
 // Observable: each attempt's working directory as the checker's launcher saw it at its start (file names, digests, the text of
 // the files it keeps), the capturer's requests, and the run record's sends, attempts, redactions, assessments and stop.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, wellFormed } from './assessment-fixtures.testkit.js';
 import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
 import { page } from './publication-fixtures.testkit.js';
-import { sha256Hex } from './fixtures.testkit.js';
+import { readJson, sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
+import { checkWorkingDirectories } from './working-directory-check.js';
 
 const MARKER = '[withheld: this content matched the secret-detection policy]';
 const DIMENSIONS = ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'];
@@ -269,6 +270,109 @@ describe('captures: at most the recipe\'s count of layout captures, made from th
       '  - `pages/index.html#pex-opening-1` at the desktop viewport: no capture (the view could not be captured: the page did not open)',
       CAPTURE_LINES[1]!,
     ]));
+  });
+});
+
+/** The coach attempt's entry in the run record. */
+const coachEntry = (run: Awaited<ReturnType<typeof runCoached>>): Record<string, unknown> =>
+  (run.record['attempts'] as Record<string, unknown>[]).find((entry) => entry['attempt'] === 'coach-1')!;
+
+describe("the coach's packet and its captures are kept in the run record (syzygy-x0j4.35)", () => {
+  it('records the packet as handed over, path by path with sizes and digests, equal to what the coach was seen to hold at its start', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), keep: KEEP });
+    const start = coachStart(run)!;
+    const handedOver = (coachEntry(run)['workingDirectory'] as { handedOver: { path: string; kind: string; size?: number; sha256?: string }[] }).handedOver;
+    // Every file, by path and digest, is the one the checker's launcher saw; nothing more and nothing less.
+    expect(Object.fromEntries(handedOver.filter((entry) => entry.kind === 'file').map((entry) => [entry.path, entry.sha256]))).toEqual(start.files);
+    // The directories are the ones those files lie under, and an empty out/.
+    expect(handedOver.filter((entry) => entry.kind === 'directory').map((entry) => entry.path)).toEqual([
+      'captures', 'out', 'recipe', 'site', 'site/pages', 'source', 'source/src',
+    ]);
+    // Sizes, never content: the profile as the checker wrote it, and the stand-in layout of the first view.
+    expect(handedOver.find((entry) => entry.path === 'profile.md')).toEqual({ path: 'profile.md', kind: 'file', size: 93, sha256: sha256Hex(FIXTURE_PROFILE) });
+    expect(handedOver.find((entry) => entry.path === 'captures/1.json')?.size).toBe(245);
+  });
+
+  it("records each view's outcome: the file it was handed as, or why there is none", async () => {
+    const partial = standInCapturer([], (request) => request.targets.map((target, at) => (at === 0 ? { target, unknown: 'the view could not be captured: the page did not open' } : { target, text: standInLayout(target) })));
+    const run = await runCoached({ coach: asText(wellFormed()), capture: partial, keep: KEEP });
+    expect(run.record['captures']).toEqual([{
+      attempt: 'coach-1',
+      candidate: (run.record['candidates'] as { identity: string }[])[0]!.identity,
+      outcomes: [
+        { target: { page: 'pages/index.html', fragment: 'pex-opening-1', viewport: 'desktop' }, unknown: 'the view could not be captured: the page did not open' },
+        { target: { page: 'pages/index.html', fragment: 'pex-opening-1', viewport: 'narrow' }, file: 'captures/2.json' },
+      ],
+    }]);
+  });
+
+  it('records the whole list as Unknown with why when no capture was made, and an empty list when none was asked for', async () => {
+    const none = await runCoached({ coach: asText(wellFormed()), capture: 'none', keep: KEEP });
+    expect((none.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([{ unknown: 'the command was given no way to make captures' }]);
+    const zero = await runCoached({ coach: asText(wellFormed()), recipe: { captures: 0 }, keep: KEEP });
+    expect((zero.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([[]]);
+  });
+
+  it('screens what it records of a capture: a reason the policy matches is the withheld marker, and its value is in no record', async () => {
+    const leaky = standInCapturer([], (request) => request.targets.map((target, at) => (at === 0 ? { target, unknown: `the view could not be captured: ${PLANTED_ASSIGNMENT}` } : { target, text: standInLayout(target) })));
+    const run = await runCoached({ coach: asText(wellFormed()), capture: leaky, keep: KEEP });
+    expect((run.record['captures'] as { outcomes: { unknown?: string }[] }[])[0]!.outcomes[0]!.unknown).toBe(MARKER);
+    expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
+    // The same for the reason no capture at all was made.
+    const none = await runCoached({ coach: asText(wellFormed()), capture: standInCapturer([], () => ({ unknown: `no browser: ${PLANTED_ASSIGNMENT}` })), keep: KEEP });
+    expect((none.record['captures'] as { outcomes: unknown }[]).map((entry) => entry.outcomes)).toEqual([{ unknown: MARKER }]);
+    expect(readFileSync(join(none.out, 'run-record.json'), 'utf8')).not.toContain(PLANTED_ASSIGNMENT);
+  });
+});
+
+describe("the checker holds every role's hand-over to what the run recorded it built (the #1231 review's S1)", () => {
+  /** A coached run whose coach asks a question, so that author, coach and escalation attempts each have a working directory. */
+  const asked = async () => runCoached({ coach: asText({ ...wellFormed(), question: 'Which file sets the encoding?' }), answer: 'Only source/src/main.py.\n', keep: KEEP });
+  type Listed = { path: string; kind: string; size?: number; sha256?: string };
+  type Attempt = { attempt: string; workingDirectory: { built: { path: string; sha256: string }[]; handedOver: Listed[]; atEnd: Listed[] } };
+  const attemptsOf = (record: Record<string, unknown>): Attempt[] => record['attempts'] as Attempt[];
+
+  it("records what the run built for each attempt, equal by path and digest to the files its hand-over held beside source/", async () => {
+    const run = await asked();
+    expect(attemptsOf(run.record).map((entry) => entry.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
+    for (const entry of attemptsOf(run.record)) {
+      const beside = entry.workingDirectory.handedOver.filter((listed) => listed.kind === 'file' && !listed.path.startsWith('source/'));
+      expect(entry.workingDirectory.built.map((file) => [file.path, file.sha256]).sort()).toEqual(beside.map((listed) => [listed.path, listed.sha256]).sort());
+      expect(entry.workingDirectory.built.length).toBeGreaterThan(1);
+    }
+    expect(await checkWorkingDirectories(join(run.out, 'run-record.json'))).toEqual([]);
+  });
+
+  it.each(['coach-1', 'escalation-1'])('names a stray file and an empty directory under source/ in the hand-over of %s', async (name) => {
+    const run = await asked();
+    const record = readJson(join(run.out, 'run-record.json'));
+    const target = attemptsOf(record).find((entry) => entry.attempt === name)!;
+    const planted: Listed[] = [
+      { path: 'source/empty', kind: 'directory' },
+      { path: 'stray-secret-copy.env', kind: 'file', size: 5, sha256: 'e'.repeat(64) },
+    ];
+    // Planted in both listings, so the end is as handed over and only the hand-over's findings are made.
+    target.workingDirectory.handedOver.push(...planted);
+    target.workingDirectory.atEnd.push(...planted);
+    const planting = join(run.out, 'planted-record.json');
+    writeFileSync(planting, JSON.stringify(record));
+    expect(await checkWorkingDirectories(planting)).toEqual([
+      `${name}: the hand-over held stray-secret-copy.env (file, 5 bytes, sha256 ${'e'.repeat(64)}), which is neither admitted nor one the run builds`,
+      `${name}: the hand-over held the directory source/empty, which the run does not build`,
+    ]);
+  });
+
+  it.each(['author-1', 'coach-1', 'escalation-1'])('names a record that holds no account of what the run built for %s, never reading it as clean', async (name) => {
+    const run = await asked();
+    const record = readJson(join(run.out, 'run-record.json'));
+    const target = attemptsOf(record).find((entry) => entry.attempt === name)!;
+    delete (target.workingDirectory as Partial<Attempt['workingDirectory']>).built;
+    const older = join(run.out, 'older-record.json');
+    writeFileSync(older, JSON.stringify(record));
+    const role = name.replace(/-1$/u, '');
+    expect(await checkWorkingDirectories(older)).toEqual([
+      `${name}: what the run built for the ${role} is Unknown (the run record holds no account of what the run built), so the hand-over's files outside source/ and out/ cannot be checked`,
+    ]);
   });
 });
 

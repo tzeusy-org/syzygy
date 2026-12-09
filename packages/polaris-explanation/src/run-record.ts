@@ -12,7 +12,7 @@
 // (milestone 3 of `tasks.md`). A stopped record says, for every candidate, the disposition of each required relationship on the
 // run's list (PEX-REQ-032, `relationships.ts`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
-import type { EscalationRecord } from './coach.js';
+import type { CaptureOutcome, EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
 import { relationshipRecords, type RelationshipRecord } from './relationships.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
@@ -81,6 +81,16 @@ export interface RecordedCheck extends CheckResult {
   readonly candidate: string;
 }
 
+/** The captures made for one coach attempt (syzygy-x0j4.35): each view the candidate's route named, with the file it was handed
+ * to the coach as, or Unknown with why there is none (a view a capture check refused among them); or the whole list Unknown, with
+ * why no capture was made. Kept here because the attempt's working directory, which held them, is removed after intake. Every
+ * page, fragment and reason passed the run's generated-text screen (PEX-REQ-002). */
+export interface CaptureRecord {
+  readonly attempt: string;
+  readonly candidate: string;
+  readonly outcomes: readonly CaptureOutcome[] | Unknown;
+}
+
 export interface RunStop {
   readonly reason: StopReason;
   readonly detail: string;
@@ -113,6 +123,8 @@ export interface RunRecord {
   readonly assessments: readonly AssessmentRecord[];
   /** The run's escalation, at most one: the question a valid assessment named and the answer as kept (PEX-REQ-050). */
   readonly escalations: readonly EscalationRecord[];
+  /** The captures made for each coach attempt, in the order the attempts started. */
+  readonly captures: readonly CaptureRecord[];
   /** The kept candidate's identity: the first published one until the loop's comparison replaces it (PEX-REQ-051), or null
    * while none is published. */
   readonly keptCandidate: string | null;
@@ -153,6 +165,7 @@ export function openRunRecord(input: {
     checks: [],
     assessments: [],
     escalations: [],
+    captures: [],
     keptCandidate: null,
   };
 }
@@ -207,6 +220,7 @@ export function serializeRunRecord(record: RunRecord): string {
     checks: record.checks,
     assessments: record.assessments,
     escalations: record.escalations,
+    captures: record.captures,
     keptCandidate: record.keptCandidate,
     ...(record.relationships === undefined ? {} : { relationships: record.relationships }),
     ...(record.stop === undefined ? {} : { stop: record.stop }),
