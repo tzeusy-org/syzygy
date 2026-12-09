@@ -10,7 +10,7 @@ export type { Declaration, DeclarationReading, DeclaredProvider } from './declar
 export { recipeIdentity } from './recipe-identity.js';
 export type { RecipeFile } from './recipe-identity.js';
 export { RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
-export type { CandidateOrigin, CandidateRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
+export type { CandidateOrigin, CandidateRecord, CaptureRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
 export { stopAfterAssessment, stopWithoutLoop } from './stop.js';
 export { NO_LIST, RELATIONSHIP_NOT_ASSESSED, candidateRelationships, relationshipRecords, requiredRelationships } from './relationships.js';
 export type { CandidateRelationship, RelationshipRecord } from './relationships.js';
@@ -63,6 +63,8 @@ export { SOURCE_DIRECTORY, STAND_IN_NOT_SENT, decideSend, providersLeft, withdra
 export type { BuiltFile, SendDecision, SendOutcomeKind, SendQuestion, SendRecord, WorkingEntry, Withdrawal } from './egress.js';
 export { DISCLOSURE_ATTRIBUTE, DISCLOSURE_PAGE, disclosureRoute, discloseRawRead, renderDisclosurePage } from './disclosure.js';
 export type { Disclosure } from './disclosure.js';
+export { OUT_DIRECTORY, attemptDirectoryFindings, authorExpectation, workingDirectoryFindings } from './working-directory.js';
+export type { BuiltExpectation, ListedEntry, WorkingDirectoryRecord, WorkingListing } from './working-directory.js';
 export {
   ATTEMPT_ENDS, HANDOVER_FILE, MODEL_NAME, SETTINGS_FILE, SETTINGS_FORMAT, STEP_ROLES, USAGE_MEASURES, authorHandover, chargeAttempt, processReport, readSettings,
   readToolResult, readToolStream, recordAttempt, unreportedAttempt,

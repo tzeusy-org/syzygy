@@ -146,6 +146,9 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
       costUsd: { value: 0.25, label: 'Inferred', how: "the session tool's total_cost_usd, which the tool works out from its token counts" },
       charged: { measure: 'output-tokens', amount: 640, basis: 'reported' },
       resultTaken: true,
+      // Its working directory as listed at the hand-over and at the step's end, pinned entry by entry in
+      // working-directory.test.ts (syzygy-x0j4.14).
+      workingDirectory: { built: expect.any(Array), handedOver: expect.any(Array), atEnd: expect.any(Array) },
     }]);
     // The kept result is published as the stand-in's; the stand-in records no coach result, so no coach attempt is started and
     // the run stops recipe defect over it.

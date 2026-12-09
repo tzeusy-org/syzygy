@@ -93,11 +93,15 @@ function swapDirectory(file: string, name: string, text: string): void {
   symlinkSync(outside, directory);
 }
 
-/** Arms the swap: when a reader opens a file whose path ends with `suffix`, the directory holding it is swapped. Once. */
-function swapAt(suffix: string, name: string, text: string): { readonly done: () => boolean } {
+/** Arms the swap: at the `nth` open of a file whose path ends with `suffix` (1 for the first), the directory holding it is
+ * swapped. Once. */
+function swapAt(suffix: string, name: string, text: string, nth = 1): { readonly done: () => boolean } {
+  let calls = 0;
   let done = false;
   swap.at = (file) => {
     if (done || !file.endsWith(suffix)) return;
+    calls += 1;
+    if (calls < nth) return;
     done = true;
     swapDirectory(file, name, text);
   };
@@ -178,18 +182,25 @@ describe('readBounded: the file opened must be the one the walk saw, where it sa
   });
 });
 
-/** Where a race swaps the directory: at the reader's open (the #1215 review's S2), or before the walk's own lstat of the file
- * (the #1226 review's S2), at the lstat call `nth` counts from the run's first lstat of that path (a measurement walks first). */
-type Arm = (suffix: string, name: string, text: string, nth: number) => { readonly done: () => boolean };
+/** Where a race swaps the directory: at the reader's open (the #1215 review's S2), at the open call `nth.open` counts from the
+ * run's first open of that path, or before the walk's own lstat of the file (the #1226 review's S2), at the lstat call
+ * `nth.lstat` counts from the run's first lstat of that path (a measurement walks first). */
+interface Nth { readonly lstat: number; readonly open: number }
+type Arm = (suffix: string, name: string, text: string, nth: Nth) => { readonly done: () => boolean };
 const ARMS: readonly [string, Arm][] = [
-  ['at the open', (suffix, name, text) => swapAt(suffix, name, text)],
-  ["before the walk's lstat of the file", (suffix, name, text, nth) => swapAtLstat(suffix, nth, name, text)],
+  ['at the open', (suffix, name, text, nth) => swapAt(suffix, name, text, nth.open)],
+  ["before the walk's lstat of the file", (suffix, name, text, nth) => swapAtLstat(suffix, nth.lstat, name, text)],
 ];
 
-/** Which lstat of the file is its walk's: the author's result and an attempt's out/ are measured (`measureOut`) before they are
- * walked, so their walk's is the second; the coach's assessment is lstat'd once. At one fewer, the swap lands before the
- * measurement and the walk sees a link; at one more, it never lands before the open: both rows then fail (measured). */
-const [NTH_AUTHOR, NTH_INTAKE, NTH_COACH] = [2, 2, 1];
+/** Which lstat and which open of the file are its reader's. The author's result is measured (`measureOut`) before it is walked,
+ * so its walk's lstat is the second, and its read is the first open. An attempt's out/ is measured, then listed with the rest of
+ * its working directory at the step's end (syzygy-x0j4.14: the listing hashes each file), then walked by intake: intake's lstat
+ * is the third and its open the second. The coach's assessment is lstat'd and opened once. At one fewer, the swap lands before
+ * the reader's walk, which then sees a link; at one more, it never lands before the open: both rows then fail (measured). */
+const NTH_AUTHOR: Nth = { lstat: 2, open: 1 };
+const NTH_INTAKE: Nth = { lstat: 3, open: 2 };
+const NTH_COACH: Nth = { lstat: 1, open: 1 };
+const NTH_LISTING: Nth = { lstat: 2, open: 1 };
 
 describe.each(ARMS)('each reader that walks passes what it saw, so a directory swapped %s is not read through (x0j4.22, review S2)', (_, arm) => {
   it("the stand-in author's result: a file under a swapped directory is a fault, and nothing outside is read", async () => {
@@ -247,6 +258,22 @@ describe.each(ARMS)('each reader that walks passes what it saw, so a directory s
       [false, ["no assessment was read: the stand-in's recorded out/assessment.json is not a regular file"]],
     ]);
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
+  });
+
+  it("an attempt's working directory as listed at the step's end: the file is listed as other, and nothing outside is hashed", async () => {
+    // The listing (syzygy-x0j4.14) walks after the measurement and before intake: its lstat of the file is the second, its open the
+    // first. The swap's directory outside is made beside d, under out/, so intake later takes it in as a file of out/: only the
+    // listing is observed here.
+    const swapped = arm('/work/author-1/out/d/page.html', 'page.html', `<p>${OUTSIDE}</p>\n`, NTH_LISTING);
+    const out = (await runIntake()).out;
+    expect(swapped.done()).toBe(true);
+    const attempts = readJson(join(out, 'run-record.json'))['attempts'] as { workingDirectory: { atEnd: { path: string }[] } }[];
+    expect(attempts[0]!.workingDirectory.atEnd.filter((entry) => entry.path.startsWith('out/'))).toEqual([
+      { path: 'out/d', kind: 'directory' },
+      { path: 'out/d/page.html', kind: 'other' },
+      { path: 'out/index.html', kind: 'file', size: 19, sha256: sha256Hex('<p>handed back</p>\n') },
+    ]);
+    expect(JSON.stringify(attempts[0]!.workingDirectory)).not.toContain(sha256Hex(`<p>${OUTSIDE}</p>\n`));
   });
 });
 
@@ -347,7 +374,7 @@ describe('a walk holds each directory where it saw it, so one swapped for a link
   });
 
   it("the stand-in author's result: the swapped directory is a fault, named alone; no name under it is listed", async () => {
-    const swapped = swapAfterLstat('/author/out/d', NTH_AUTHOR, { [OUTSIDE_NAME]: '<p>outside</p>\n' });
+    const swapped = swapAfterLstat('/author/out/d', NTH_AUTHOR.lstat, { [OUTSIDE_NAME]: '<p>outside</p>\n' });
     const run = await runAssessed(undefined, { candidate: { ...CANDIDATE, 'd/page.html': '<p>inside</p>\n' } });
     expect(swapped.done()).toBe(true);
     expect(run.record['stop']).toEqual({
@@ -359,7 +386,7 @@ describe('a walk holds each directory where it saw it, so one swapped for a link
   });
 
   it("an attempt's out/ at intake: the swapped directory is withheld unread, named alone; no name under it is listed", async () => {
-    const swapped = swapAfterLstat('/work/author-1/out/d', NTH_INTAKE, { [OUTSIDE_NAME]: '<p>outside</p>\n' });
+    const swapped = swapAfterLstat('/work/author-1/out/d', NTH_INTAKE.lstat, { [OUTSIDE_NAME]: '<p>outside</p>\n' });
     const run = await runIntake();
     expect(run.status).toBe(0);
     expect(swapped.done()).toBe(true);
