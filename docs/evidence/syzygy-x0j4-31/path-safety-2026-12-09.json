@@ -38,7 +38,7 @@
         "P1-shell-digests-dropped"
       ],
       "notClosed": [
-        "[Observed] The run record holds no capture outcome, before this change or after it: a refused view's Unknown, with what was refused, is written to the coach's captures.json and hand-over (screened, and handed to the coach), and no score may rest on a view not handed over (A-453 (4)); the working directory holding them is removed after intake, so the refusal is not kept in the output directory.",
+        "[Observed] The run record holds no capture outcome, before this change or after it: a refused view's Unknown, with what was refused, is written to the coach's captures.json and hand-over (screened, and handed to the coach), and no score may rest on a view not handed over (A-453 (4)); the working directory holding them is removed after intake, so the refusal is not kept in the output directory. Accepted for this change by the sprint lead (option (a)); durable capture outcomes in the run record go with syzygy-x0j4.35 (retaining the coach's hand-over in the run record).",
         "[Inferred] Whether a Chrome build pauses file:// requests at the Fetch domain is the browser's; on build 1255 it does [Observed]. On one that does not, every view whose page loaded is Unknown by the sent-but-not-answered check, and the browser's own read of the file stays inside the browser process, which is discarded with the capture."
       ]
     },
