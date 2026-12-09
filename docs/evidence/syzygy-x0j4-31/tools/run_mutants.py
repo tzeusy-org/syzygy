@@ -11,10 +11,12 @@ runs twice first, and both runs must agree test by test. Each run gets its own T
 from docs/evidence/syzygy-x0j4-22/tools/run_mutants.py.
 
 Usage, from the repository root of a clean checkout at the commit to record, with a browser for the e2e capture rows:
-  SYZYGY_POC_BROWSER=<chrome> TMPDIR=/tmp/m-x31 python3 docs/evidence/syzygy-x0j4-31/tools/run_mutants.py --out <record.json>
+  SYZYGY_POC_BROWSER=<chrome> TMPDIR=/tmp/m python3 docs/evidence/syzygy-x0j4-31/tools/run_mutants.py --out <record.json>
 
-It rewrites sources in place while it runs: do not edit the tree until it exits. The integration tier refuses a long TMPDIR, so
-run it with a TMPDIR of about 27 bytes or fewer; a longer one makes every run report zero tests, which reads as survived.
+It rewrites sources in place while it runs: do not edit the tree until it exits. Each run's TMPDIR is <TMPDIR>/rXXXXXXXX/XXXXXXXX.
+The integration tier refuses a long TMPDIR, and the capture rows need the browser's socket path under the test's scratch
+directory to stay within 107 bytes, so run it with a TMPDIR of 6 bytes (this record: /tmp/m): with /tmp/m-x31/x31-XXXXXXXX/
+tmpXXXXXXXX every capture row is Unknown for its socket path (117 bytes), and the unmutated e2e run is not green.
 """
 
 from __future__ import annotations
@@ -78,11 +80,11 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
 
-RUN_ROOT = Path(tempfile.mkdtemp(prefix="x31-"))
+RUN_ROOT = Path(tempfile.mkdtemp(prefix="r"))
 
 
 def run_tests(project: str, files: list[str]) -> dict:
-    tmp = Path(tempfile.mkdtemp(dir=RUN_ROOT))
+    tmp = Path(tempfile.mkdtemp(prefix="", dir=RUN_ROOT))
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "report.json"
         proc = subprocess.run(
