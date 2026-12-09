@@ -1,0 +1,130 @@
+{
+  "tool": "docs/evidence/syzygy-x0j4-22/tools/inherited_names.mjs",
+  "hrefs": [
+    "../constructor",
+    "../__proto__",
+    "../hasOwnProperty",
+    "../toString"
+  ],
+  "results": [
+    {
+      "commit": "e917fb9c6a3e790a0df2217a6b26a55b98084891",
+      "coreTree": "1f7b1cc7c1ccd7a35480d48db4a16cac5800ecb9",
+      "links": [
+        {
+          "href": "../constructor",
+          "result": "resolves",
+          "detail": "the link reaches constructor"
+        },
+        {
+          "href": "../__proto__",
+          "result": "resolves",
+          "detail": "the link reaches __proto__"
+        },
+        {
+          "href": "../hasOwnProperty",
+          "result": "resolves",
+          "detail": "the link reaches hasOwnProperty"
+        },
+        {
+          "href": "../toString",
+          "result": "resolves",
+          "detail": "the link reaches toString"
+        }
+      ],
+      "publish": {
+        "outcome": "threw",
+        "name": "TypeError",
+        "message": "parents2.has is not a function"
+      }
+    },
+    {
+      "commit": "ce3c5315b7d3b0a56bfb8f7e5dbcab2a5991fc91",
+      "coreTree": "201b9f91a270cc60434e52c3fe007d4b4560e871",
+      "links": [
+        {
+          "href": "../constructor",
+          "result": "fails",
+          "detail": "the site holds no file constructor"
+        },
+        {
+          "href": "../__proto__",
+          "result": "fails",
+          "detail": "the site holds no file __proto__"
+        },
+        {
+          "href": "../hasOwnProperty",
+          "result": "fails",
+          "detail": "the site holds no file hasOwnProperty"
+        },
+        {
+          "href": "../toString",
+          "result": "fails",
+          "detail": "the site holds no file toString"
+        }
+      ],
+      "publish": {
+        "outcome": "returned",
+        "refused": [
+          {
+            "path": "named.html",
+            "classes": [
+              "unlisted-construct"
+            ],
+            "found": [
+              "unlisted-construct: the HTML element <constructor>"
+            ]
+          }
+        ],
+        "pages": [
+          "pages/named.html",
+          "pages/plain.html"
+        ]
+      }
+    },
+    {
+      "commit": "d740ef5f7230b00bd5810b3d35593549e0703f2c",
+      "coreTree": "0232189b99fca0d35806cb7e27236d59e4985284",
+      "links": [
+        {
+          "href": "../constructor",
+          "result": "fails",
+          "detail": "the site holds no file constructor"
+        },
+        {
+          "href": "../__proto__",
+          "result": "fails",
+          "detail": "the site holds no file __proto__"
+        },
+        {
+          "href": "../hasOwnProperty",
+          "result": "fails",
+          "detail": "the site holds no file hasOwnProperty"
+        },
+        {
+          "href": "../toString",
+          "result": "fails",
+          "detail": "the site holds no file toString"
+        }
+      ],
+      "publish": {
+        "outcome": "returned",
+        "refused": [
+          {
+            "path": "named.html",
+            "classes": [
+              "unlisted-construct"
+            ],
+            "found": [
+              "unlisted-construct: the HTML element <constructor>"
+            ]
+          }
+        ],
+        "pages": [
+          "pages/named.html",
+          "pages/plain.html"
+        ]
+      }
+    }
+  ]
+}

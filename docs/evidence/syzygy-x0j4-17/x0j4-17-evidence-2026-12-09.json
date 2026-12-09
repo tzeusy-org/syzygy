@@ -1,0 +1,264 @@
+{
+  "title": "syzygy-x0j4.17, syzygy-x0j4.18 and syzygy-x0j4.27 evidence: every drawing has its text-equivalent check; a body title, an undeclared encoding and a page the shell's marks break are refused; marks land inside row groups and grouped description lists; aria-current only 'page'",
+  "bead": [
+    "syzygy-x0j4.17",
+    "syzygy-x0j4.18",
+    "syzygy-x0j4.27"
+  ],
+  "found": "the read-only audit of polaris-explanation 0.2.0 at main 604be860f (2026-12-08; x0j4.17, x0j4.18), and the READY review of PR #1220 at 54495fe93 (2026-12-08; x0j4.27, non-blocking N1 to N3); and the READY review of PR #1224 at 17f6a1431 (2026-12-09; S1, N2, N5)",
+  "specification": "openspec/changes/polaris-explanation-rewrite/ (polaris-explanation 0.2.0 amended to 0.2.2 by adoption row A-458, numbers set at merge): PEX-REQ-010, PEX-REQ-012 (amended), PEX-REQ-013, PEX-REQ-042; the glossary's trust failure (c)",
+  "commit": "716eedc3b460a8055ccd243f67ac55f40007d7c8",
+  "subject": [
+    "packages/polaris-explanation/src/publication.ts",
+    "packages/polaris-explanation/src/admission.ts",
+    "apps/syzygy/src/explain/command.ts",
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/publication.ts": "18d0939393c185233676b6d1341b4e1813b0cee1e327072537f6b223c97821fd",
+    "packages/polaris-explanation/src/admission.ts": "0b13115baa9a7dc099d3168c286444925889404f26b93082203d59475ab275a4",
+    "apps/syzygy/src/explain/command.ts": "54d8064e835b9389e6e675e7cbebc2120beb6647b8925b7485f9fd5f11dabcf7",
+    "packages/polaris-explanation/recipe/coach.md": "8200bf91e426ecf92541d0a7852dac04f21e45085f0d34a88c1a764bf8ed6a1a",
+    "packages/polaris-explanation/recipe/conventions.md": "55a1d4ecb3354570549e5c106ddc7f7164dce6e108ef88a5469003b161fe8329",
+    "openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md": "7e887ffc9e1fc644fcfe2a82d0f178434548f12655e7a5c1eff9b83cbc656ce9"
+  },
+  "testFilesSha256": {
+    "packages/polaris-explanation/src/publication.test.ts": "b8d53a7a238ed8cbe754f4852d450a40870b8da5c0804767f739706cb197ff8d",
+    "packages/polaris-explanation/src/coach.test.ts": "c051c98098a1ecee91456b6a2c64cfb28cd176957638b7d0b30fe8a366f3840f",
+    "apps/syzygy/src/explain/pex-req-010.test.ts": "ebe54adb1249c3a798a0b90a5367a6b21e4b46041ff7c8d18bfdcc59b15f478e",
+    "apps/syzygy/src/explain/pex-req-012.test.ts": "2d59a0b8572753d6579cb88e3f8c039b3d5951ecfc1e7f40c130799331937a17",
+    "apps/syzygy/src/explain/pex-req-013.test.ts": "82e8ad4edcbae4f8e4ce598463294ba0ecefc42f18372eddfe6178ed86d651cd"
+  },
+  "mutationRecord": {
+    "path": "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-review.json",
+    "earlierRecords": [
+      "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09.json (20 of 20 killed at b50e00f74, before the merge of main and x0j4.27)",
+      "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-final.json (27 of 27 killed at f5aa6c33b, before #1224's review fixes)"
+    ],
+    "commit": "716eedc3b460a8055ccd243f67ac55f40007d7c8",
+    "killed": 32,
+    "survived": 0,
+    "of": 32,
+    "unmutatedRunsGreen": true,
+    "unmutatedRunsIdentical": true
+  },
+  "falsifiersByRequirement": {
+    "PEX-REQ-012": [
+      {
+        "falsifier": "a drawing outside a marked figure published with no check",
+        "mutant": "F1-unmarked-drawing-unchecked",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, through the command",
+        "mutant": "F1b-unmarked-drawing-unchecked-command",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a marked figure's drawing also failed as unmarked",
+        "mutant": "F2-marked-drawings-flagged",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the labels of a figure's first drawing alone",
+        "mutant": "D1-first-drawing-only",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, through the command",
+        "mutant": "D1b-first-drawing-only-command",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the shipped coach instructions not asking for the order judgment",
+        "mutant": "Q1-coach-not-asked",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the shipped conventions not saying a drawing goes in a marked figure",
+        "mutant": "Q2-authors-not-told",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an SVG nested in a figure's drawing counted as a drawing of its own",
+        "mutant": "X3-nested-svg-a-second-drawing",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-013": [
+      {
+        "falsifier": "an unmarked drawing's evidence route left off the route",
+        "mutant": "F3-unmarked-evidence-off-route",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, seen landing outside the table in a browser",
+        "mutant": "A3b-row-group-anchor-browser",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a description list's grouped terms not read, so its marks stand before the group",
+        "mutant": "A4-dl-groups-unread",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, seen in a browser",
+        "mutant": "A4b-dl-groups-unread-browser",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the route left in page order once publication assembles in rounds",
+        "mutant": "A5-route-unsorted-after-merge",
+        "outcome": "killed"
+      }
+    ],
+    "PEX-REQ-010": [
+      {
+        "falsifier": "a title in the body admitted",
+        "mutant": "H1-body-title-admitted",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, through the command",
+        "mutant": "H1b-body-title-admitted-command",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page with no declared encoding admitted",
+        "mutant": "C1-no-charset-admitted",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a declaration ending at byte 1024 refused",
+        "mutant": "C2-limit-off-by-one",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the 1024 counted in characters, not bytes",
+        "mutant": "C3-counted-in-characters",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an opening or journey anchor placed as the element's first child",
+        "mutant": "A1-opening-anchor-in-table",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a text-equivalent anchor placed as a list's child",
+        "mutant": "A2-equivalent-anchor-in-list",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an anchor placed as a row group's child",
+        "mutant": "A3-row-group-anchor",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page the shell's marks break published and only logged",
+        "mutant": "L1-late-gate-off",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, through the command",
+        "mutant": "L1b-late-gate-off-command",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page refused for its marked form, whose notice says it held what is not admitted",
+        "mutant": "L2-late-notice-unmarked",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page refused for its name with no trust failure",
+        "mutant": "N1-name-refusal-no-failure",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page named in capitals not read as a page",
+        "mutant": "N2-name-case-sensitive",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "an aria-current of any value admitted",
+        "mutant": "V1-aria-current-any-value",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a marked figure inside another admitted, so the outer borrows the inner's equivalent and labels",
+        "mutant": "X4-nested-figure-admitted",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the same, through the command",
+        "mutant": "X4b-nested-figure-admitted-command",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a marked figure inside an unmarked figure refused too",
+        "mutant": "X5-unmarked-outer-figure-refused",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "the shipped conventions not saying a figure holds no marked figure",
+        "mutant": "Q3-authors-not-told-nesting",
+        "outcome": "killed"
+      },
+      {
+        "falsifier": "a page named .htm not read as a page",
+        "mutant": "N3-htm-not-a-page",
+        "outcome": "killed"
+      }
+    ]
+  },
+  "decisions": [
+    "x0j4.17 item 1, code: every outermost SVG drawing not inside a figure marked data-pex-figure is a figure with no text equivalent: a failed text-equivalent check whose mark (pex-check-N) stands right after the drawing, a route stop, and a text-equivalent trust failure; its evidence routes are on the route. Refusing such a drawing at admission was the other option; marking it keeps the page and follows the requirement's 'failed check shown at the figure'.",
+    "x0j4.17 item 2, code: the label check reads every <text> of every drawing in the figure, not the first drawing's alone.",
+    "x0j4.17 item 3, specification (the lead approved the spec route): no parse of a drawing reads its order, so PEX-REQ-012 now says the capability's check reads labels only, and whether an equivalent states order, conditions and outcomes is the coach's judgment, reported as a text-equivalent trust failure (PEX-REQ-042), so an out-of-order equivalent does not reach 'ready'. The glossary's trust failure (c) says so; coach.md asks for it; conventions.md says every drawing stands in a marked figure.",
+    "x0j4.18 item 1: admission refuses an HTML <title> in the body (unlisted-construct). An SVG <title> stays admitted.",
+    "x0j4.18 item 2: opening, journey and equivalent anchors go at the first phrasing of a table, row group or list (phrasingStart), never as a container's child. As a backstop, publication judges each published page with every shell mark placed; a page that fails is refused in place (notice, refused entry with the findings prefixed 'with the shell's marks placed:', refused-page trust failure), and the site is assembled again without it, so references and route stops are renumbered. Each round refuses at least one more page, so the rounds end.",
+    "x0j4.18 smaller: a file whose name reads as a page (.html or .htm, any case, any folder) refused for its name is a refused-page trust failure at its authored path, since the site has no place at that name for a notice; a page must declare <meta charset=\"utf-8\"> in <head>, ending within its first 1024 bytes counted in UTF-8 bytes (the HTML prescan), which conventions.md already required.",
+    "x0j4.27 N1: phrasingStart and phrasingEnd read a description list's terms through its div groups; an empty list holds the mark as written, where a browser keeps it; an empty row group's mark is foster-parented by a browser, so publication's own check refuses that page. A browser row lands four anchors inside their containers.",
+    "x0j4.27 N2: admission refuses an aria-current of any value but 'page' (the one value the recipe asks for), on an authored page and on the shell's.",
+    "x0j4.27 N3: documented, not changed: a command that faults after the coach step's first shell-page write leaves both pages beside no manifest; only the stop writes the manifest and closes the record.",
+    "Merging main e6b8c4db5 (#1220): #1220's route sort now runs inside each assembly round.",
+    "#1224 review S1: admission refuses a page holding a figure marked data-pex-figure inside another marked figure, at any depth (unlisted-construct), so neither figure is read with the other's text equivalent, labels or evidence routes. A marked figure inside an unmarked figure, and sibling figures, stay admitted. conventions.md says a figure holds no other marked figure.",
+    "#1224 review N5: an SVG nested in a figure's drawing is part of that one drawing; its labels count toward the figure's text-equivalent check (publication.test.ts pins it).",
+    "#1224 review N2: constructs.json's note names the core's refusals added here (a body title, a missing or late charset declaration, an aria-current other than 'page', a nested marked figure).",
+    "Merging main 33ad58301 (#1221, #1225): only AGENT-ADOPTIONS.md conflicted; rows kept in number order."
+  ],
+  "notChecked": [
+    "Whether a coach does report an out-of-order equivalent: the recipe asks, and the conformance tests read the shipped text; no model session ran for this change.",
+    "The 1024-byte rule follows the HTML specification's prescan; Chrome was not driven with a page whose declaration ends past it.",
+    "An empty ul or dl carrying a route mark keeps the anchor inside the list as written; the browser row covers a row group and a grouped description list, not an empty list."
+  ],
+  "recoveredFromPolarisV1Final": "nothing",
+  "gates": {
+    "commit": "716eedc3b460a8055ccd243f67ac55f40007d7c8",
+    "mergedMain": "33ad58301dee7d86009148d89a96aee7e5da658d",
+    "mutants": "32 of 32 killed; unmutated runs green and identical",
+    "checkAll": {
+      "exit": 0,
+      "ranIn": "a detached worktree at the commit, after npm ci",
+      "unitTests": 2951,
+      "integrationTests": 1144,
+      "e2eTests": "5 passed, then 168 passed and 1 skipped of 169",
+      "systemTests": "50 passed and 1 skipped of 51",
+      "battery": "89 ok, 0 failed, 89 commands",
+      "browserRowsRan": true,
+      "note": "the test:integration step's check_unit_tmpdir --selftest runs fixture files that fail on purpose; their failures in the log are the selftest's"
+    },
+    "readCensus": {
+      "unit": "files=140 misses=0 (--require-canaries)",
+      "integration": "files=77 misses=0",
+      "e2e": "files=14 misses=0",
+      "ranIn": "the same detached worktree at the commit"
+    },
+    "governance": "check_governance 22 OK, 17 WARN, 0 FAIL; dependencies --check matches (24 requirements)",
+    "afterMergingMain": {
+      "mergedMain": "45aeebe114e1850e91322f907a7eba0fa7a3cea0",
+      "note": "#1226 merged after the gates above ran; no conflict. On the merge: npm run check exit 0 (140 unit files, 2961 tests), the explain integration tests 22 files and 226 tests passed, dependencies --check matches (24 requirements). The full check:all and census were not rerun on it."
+    }
+  }
+}
