@@ -118,6 +118,17 @@ export function wellFormed(): Record<string, unknown> {
   };
 }
 
+/** One complete repair of seven parts, numbered `n`, as a coach names it. */
+export const fixtureRepair = (n: number): Record<string, string> => ({
+  task: `reader task ${n}: how one input becomes an outcome`,
+  where: 'pages/journey.html#run',
+  criterion: `criterion ${n}: each step names what it reads`,
+  evidence: `evidence ${n}: the step says only that it prints`,
+  consequence: `consequence ${n}: a reader cannot tell what is printed`,
+  change: `change ${n}: name the printed text and cite its line`,
+  check: `check ${n}: the step quotes src/main.py line 1`,
+});
+
 export const asText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 /** Settings as the core reads them, for the tests that take an assessment in directly over a record of several candidates. */

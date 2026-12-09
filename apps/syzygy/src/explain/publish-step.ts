@@ -9,8 +9,11 @@
 // same interface; until then a stand-in's files are read directly, and no working directory or send record is made, because
 // nothing is sent.
 //
-// What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and `site/` (the
-// published site). It writes nothing anywhere else.
+// What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and
+// `candidates/<identity>/site/` (the candidate's rendered site, staged: the coach is handed it from there). At the stop the command
+// writes the kept candidate's site to `site/` (`writeSiteFiles`), so a later candidate that is not kept never reaches `site/`
+// (syzygy-x0j4.6.2). It writes nothing anywhere else. A result the run already published (the same identity) is not written
+// again.
 import { writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { ELSEWHERE, elsewhere, readBounded, realDirectory, walkHeld } from './held-read.js';
@@ -93,7 +96,29 @@ function isPathConflict(cause: unknown): boolean {
   return code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR';
 }
 
-/** Publishes `authored` and writes the candidate's authored files and the site under `out`. */
+/** Where a candidate's rendered site is staged, under the output directory. */
+export const stagedSite = (out: string, candidate: string): string => path.join(out, 'candidates', candidate, 'site');
+
+/** Writes a site's files under `directory` (under `out`), each created whole (`wx`) through real directories only: a file or link
+ * already standing at a path, or a parent that is not a real directory, is left as it is, and the stop's audit names it. */
+export async function writeSiteFiles(out: string, directory: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [name, text] of Object.entries(files)) {
+    const target = path.join(directory, ...name.split('/'));
+    // A parent that is not a real directory was put there some other way: nothing is written through it, and the stop's audit
+    // names it and the page that is then missing.
+    if (!(await realDirectoryUnder(out, path.dirname(target), true))) continue;
+    try {
+      await writeFile(target, text, { flag: 'wx' });
+    } catch (cause) {
+      // Something already stands where publication writes (syzygy-x0j4.19): nothing that ran before this step writes there, so it
+      // was put there some other way. It is left as it is, and the stop's audit of the site records the path, never its bytes.
+      if (!isPathConflict(cause)) throw cause;
+    }
+  }
+}
+
+/** Publishes `authored` and writes the candidate's authored files and its staged site under `out`; when `known` holds the
+ * candidate's identity, the run published it already, and nothing is written. */
 export async function publishCandidate(input: {
   readonly out: string;
   readonly commit: string;
@@ -106,11 +131,14 @@ export async function publishCandidate(input: {
   readonly provider: string | Unknown;
   /** The run's redaction entries for the attempt whose result this is (syzygy-x0j4.13). */
   readonly withheld?: readonly WithheldItem[];
+  /** The identities the run has published already. */
+  readonly known?: readonly string[];
 }): Promise<Publication> {
   const publication = publish({
     commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, disclosure: input.disclosure,
     source: input.source, provider: input.provider, ...(input.withheld === undefined ? {} : { withheld: input.withheld }),
   });
+  if (input.known?.includes(publication.candidate) === true) return publication;
   // Every write goes through real directories under the output directory, made one level at a time and checked, and creates its
   // file (`wx`, which follows no link standing at the path): a link planted below the output directory is never written through
   // (syzygy-x0j4.19, review S1).
@@ -122,19 +150,6 @@ export async function publishCandidate(input: {
     }
     await writeFile(target, file.bytes, { flag: 'wx' });
   }
-  const site = path.join(input.out, 'site');
-  for (const [name, text] of Object.entries(publication.files)) {
-    const target = path.join(site, ...name.split('/'));
-    // A parent that is not a real directory was put there some other way: nothing is written through it, and the stop's audit
-    // names it and the page that is then missing.
-    if (!(await realDirectoryUnder(input.out, path.dirname(target), true))) continue;
-    try {
-      await writeFile(target, text, { flag: 'wx' });
-    } catch (cause) {
-      // Something already stands where publication writes (syzygy-x0j4.19): nothing that ran before this step writes there, so it
-      // was put there some other way. It is left as it is, and the stop's audit of the site records the path, never its bytes.
-      if (!isPathConflict(cause)) throw cause;
-    }
-  }
+  await writeSiteFiles(input.out, stagedSite(input.out, publication.candidate), publication.files);
   return publication;
 }

@@ -16,6 +16,10 @@ export type { StopInputs } from './stop.js';
 // The loop controller's budget and usage arithmetic (syzygy-x0j4.6.2).
 export { COST_HOW, overrun, stepFits, usageTotals } from './loop.js';
 export type { Budget, ChargedAttempt, CostTotal, MeasureTotal, Spend, StepRefusal, UsageTotals } from './loop.js';
+export {
+  CANDIDATE_DIRECTORY, LOOP_ENDS, MOST_ROUNDS, REPAIRS_FILE, compareCandidates, decideLoop, repairAttempt, repairHandover, roundCoachAttempt,
+} from './rounds.js';
+export type { ClassCount, ComparisonRecord, ComparisonStep, LoopDecision, LoopEnd, LoopRecord, RoundRecord } from './rounds.js';
 export { NO_LIST, RELATIONSHIP_NOT_ASSESSED, candidateRelationships, relationshipRecords, requiredRelationships } from './relationships.js';
 export type { CandidateRelationship, RelationshipRecord } from './relationships.js';
 // The coach's scorecard taken in, and the repair hand-over (syzygy-x0j4.5.1).

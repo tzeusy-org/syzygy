@@ -8,8 +8,8 @@
 // with how it was launched, how it ended and the usage as reported (tasks 1.17 and 1.18). A run whose author attempt hands back
 // a result, or that is handed a stand-in author's result, publishes it and records the candidate and its check results
 // (syzygy-x0j4.4.3, tasks 1.6 to 1.9). A coach's assessment of that candidate, handed in with `--stand-in`, is taken in valid or
-// invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Rounds arrive with the step that makes them (milestone 3 of
-// `tasks.md`). A stopped record totals every attempt's usage, each measure apart and saying how many attempts it covers, and
+// invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Each repair round is recorded as it goes, with the comparison
+// that decided whether its candidate was kept, and the loop's end with why (PEX-REQ-050, 051; `rounds.ts`). A stopped record totals every attempt's usage, each measure apart and saying how many attempts it covers, and
 // what the run spent against its budget (PEX-REQ-052, `loop.ts`). A stopped record says, for every candidate, the disposition of each required relationship on the
 // run's list (PEX-REQ-032, `relationships.ts`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
@@ -17,6 +17,7 @@ import type { CaptureOutcome, EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
 import { usageTotals, type UsageTotals } from './loop.js';
 import { relationshipRecords, type RelationshipRecord } from './relationships.js';
+import type { LoopRecord, RoundRecord } from './rounds.js';
 import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
@@ -130,6 +131,11 @@ export interface RunRecord {
   /** The kept candidate's identity: the first published one until the loop's comparison replaces it (PEX-REQ-051), or null
    * while none is published. */
   readonly keptCandidate: string | null;
+  /** Every repair round, in order: the kept candidate it started from, the repairs handed, its candidate and the comparison
+   * (PEX-REQ-051). */
+  readonly rounds: readonly RoundRecord[];
+  /** Why the loop ended, or null while it has not (or never ran). */
+  readonly loop: LoopRecord | null;
   /** Each candidate's disposition of every required relationship on the run's list (PEX-REQ-032). Present once stopped. */
   readonly relationships?: readonly RelationshipRecord[];
   /** Every attempt's usage totalled, each measure apart with what it covers, and the spend against the budget (PEX-REQ-052).
@@ -172,6 +178,8 @@ export function openRunRecord(input: {
     escalations: [],
     captures: [],
     keptCandidate: null,
+    rounds: [],
+    loop: null,
   };
 }
 
@@ -227,6 +235,8 @@ export function serializeRunRecord(record: RunRecord): string {
     escalations: record.escalations,
     captures: record.captures,
     keptCandidate: record.keptCandidate,
+    rounds: record.rounds,
+    loop: record.loop,
     ...(record.relationships === undefined ? {} : { relationships: record.relationships }),
     ...(record.usage === undefined ? {} : { usage: record.usage }),
     ...(record.stop === undefined ? {} : { stop: record.stop }),
