@@ -90,7 +90,7 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
 - **Next:** [Observed] the rewrite has an adopted specification and its
   first milestone built:
   [`polaris-explanation` 0.2.4](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
-  (agent adoptions A-444; for design profile version 2, A-456; for version 3, A-463; 24 requirements and 39 scenarios under a stated
+  (agent adoptions A-444; for design profile version 2, A-456; for PEX-REQ-012's amendment, A-458; for the session tool's confinement, A-459; for design profile version 3, A-463; 24 requirements and 39 scenarios under a stated
   ceiling of 24 and 40; its
   [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
   answers each gate), written from the

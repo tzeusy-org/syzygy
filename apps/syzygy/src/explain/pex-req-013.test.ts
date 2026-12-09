@@ -197,6 +197,39 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     ]);
   }, 60_000);
 
+  it('lands each shell anchor of a table, row group or grouped description list where the text has it, inside the container (#1220 review N1)', async () => {
+    const containers = await runWithCandidate({
+      'c-containers.html': page('Containers', [
+        '<main>',
+        '<table data-pex-opening=""><tbody data-pex-kind="declares" data-pex-ref="README.md#L1"><tr><td>Row one</td></tr></tbody></table>',
+        '<dl data-pex-journey=""><div><dt data-pex-kind="declares" data-pex-ref="README.md#L1">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
+        '</main>',
+      ].join('\n')),
+    });
+    const file = join(containers.site, 'pages', 'c-containers.html');
+    const landings: string[] = [];
+    for (const id of ['pex-opening-1', 'pex-cite-1', 'pex-journey-1', 'pex-cite-2']) {
+      landings.push(await withPage(async (tab) => {
+        await tab.navigate(`${pathToFileURL(file).href}#${id}`);
+        // In the browser's tree, as parsed: the element the anchor sits in, and the container and reference that hold it.
+        return tab.evaluate<string>(`(() => {
+          const target = document.getElementById(${JSON.stringify(id)});
+          if (target === null) return 'no target';
+          const holder = target.closest('tbody, dl');
+          const cited = target.closest('[data-pex-ref]');
+          const top = target.getBoundingClientRect().top;
+          return [location.hash, target.parentElement.tagName, holder === null ? 'outside' : holder.tagName, cited === null ? 'no reference' : cited.getAttribute('data-pex-ref'), top >= 0 && top < window.innerHeight ? 'in view' : 'out of view'].join(' ');
+        })()`);
+      }));
+    }
+    expect(landings).toEqual([
+      '#pex-opening-1 TD TBODY README.md#L1 in view',
+      '#pex-cite-1 TD TBODY README.md#L1 in view',
+      '#pex-journey-1 DT DL README.md#L1 in view',
+      '#pex-cite-2 DT DL README.md#L1 in view',
+    ]);
+  }, 60_000);
+
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
     const entry = join(run.site, 'index.html');
     const stops = await withPage(async (tab) => {

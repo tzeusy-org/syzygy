@@ -7,17 +7,18 @@
 **Date:**                 2026-12-09
 
 Adopted by agent adoption A-463 (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`), with the tag
-`polaris-explanation-v0.2.4` on the merge commit on main. Predecessor: 0.2.1, adopted by A-456, tag
-`polaris-explanation-v0.2.1`.
+`polaris-explanation-v0.2.4` on the merge commit on main. Predecessor: 0.2.3, adopted by A-459, tag
+`polaris-explanation-v0.2.3`. Neither 0.2.2 nor 0.2.3 changed the "Design profile" note or U-4: their text at 0.2.3 is
+byte for byte their text at 0.2.1, where 0.2.1 (A-456) last changed them.
 
 ## Current meaning
 
-The "Design profile" reader note, at 0.2.1:
+The "Design profile" reader note, at 0.2.3 (as 0.2.1 left it):
 
 > - **Design profile.** The recipe's design profile is version 2,
 >   `docs/polaris-explanation/DESIGN-PROFILE.md`: [...]
 
-U-4, at 0.2.1:
+U-4, at 0.2.3 (as 0.2.1 left it):
 
 > | U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json` and `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`; version 3 (syzygy-x0j4.26) decides both; a changed profile is a new version and a new recipe identity |
 
@@ -91,12 +92,14 @@ None.
 
 ## Downstream impact
 
-**Method.** Two sweeps over the paths tracked in this change's worktree (12,464), read with this change's edits and
-before this file was added, for the literals `U-4`, `Design profile`, `DESIGN-PROFILE`, `design profile version`,
-`profile version`, `polaris-explanation 0.2.1`, `` `polaris-explanation` 0.2.1 ``, `version 0.2.1`,
-`recipe version 3` and `A-456` (case-sensitive, fixed strings): `git grep -l -I -F`, and a Python read of each tracked
-file testing `in`. They agree, 65 files. 20 match only `profile version`, each of RFC 0005's execution profiles, the
-archived Polaris v1 or another capability (read path by path). The other 45:
+**Method.** Two sweeps over the paths tracked in this change's worktree after it merged `main` at
+`f85234fb600b72424aabaa89c236dbeb8ffd04f6` (0.2.3), 12,518 paths less this file, read with this change's edits, for the
+literals `U-4`, `Design profile`, `DESIGN-PROFILE`, `design profile version`, `profile version`,
+`polaris-explanation 0.2.3`, `` `polaris-explanation` 0.2.3 ``, `version 0.2.3`, `recipe version 4` and `A-459`
+(case-sensitive, fixed strings): `git grep -l -I -F`, and a Python read of each tracked file testing `in`. They agree,
+67 files. 32 match only `profile version`, each of RFC 0005's execution profiles, the archived Polaris v1 or another
+capability (read path by path). The other 35 are in the table. (The first sweep, before the merge, used 0.2.1's
+literals and found 65 files, 45 of them in this table's rows; the dispositions did not change.)
 
 | Dependent | Disposition |
 |---|---|
@@ -109,12 +112,12 @@ archived Polaris v1 or another capability (read path by path). The other 45:
 | `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.4 and A-463 |
 | `AGENT-ADOPTIONS.md` | Row A-463; earlier rows are history |
 | `docs/polaris-explanation/DESIGN-PROFILE.md`, `packages/polaris-explanation/recipe/profile.json`, `coach.md` | Version 3, and its pin |
-| The recipe's five instruction headings | Recipe version 5 |
+| The recipe's five instruction headings | Recipe version 5 (version 4 at 0.2.2, A-458) |
 | `coach-packet.test.ts` | Pins version 3 by digest (rule-6 record `docs/evidence/syzygy-x0j4-26/mutants-profile-pin.json`) |
 | `coach.test.ts` | Tests the pin's reader with a fixture version; unchanged |
 | `pex-req-041.test.ts` | A comment naming version 2 as the version that let a 0 stand without a capture; still true, unchanged |
-| `SEMANTIC-DELTA-0.2.1.md` | 0.2.1's delta; history, not edited |
-| Evidence under `docs/evidence/` (the M2-B calibration, version 2's trial, x0j4.29's intake rule, this trial) and `docs/reviews/` | Records of the version and recipe they ran at; history, not edited |
+| `SEMANTIC-DELTA-0.2.1.md`, `SEMANTIC-DELTA-0.2.3.md` | Earlier versions' deltas; history, not edited |
+| Evidence under `docs/evidence/` (the M2-B calibration and its evidence record, version 2's trial, x0j4.29's intake rule, this trial) and `docs/reviews/` (0.2.0's review R2) | Records of the version and recipe they ran at; history, not edited |
 
 ## Migration / supersession plan
 

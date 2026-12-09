@@ -50,6 +50,12 @@ describe('admission refuses by class', () => {
   it('admits an authored navigation that marks its own page as the current one (x0j4.24), and nothing else new on a link', () => {
     expect(classes(page('<nav aria-label="Site pages"><ul><li><a href="a.html" aria-current="page">A</a></li><li><a href="b.html">B</a></li></ul></nav>'))).toEqual([]);
     expect(classes(page('<p aria-current="page">x</p>'))).toEqual(['unlisted-construct']);
+    // Only the value the recipe asks for (#1220 review N2): no other token, no case, no address.
+    for (const value of ['true', 'step', 'Page', 'page ', 'javascript:alert(1)']) {
+      expect(judgePage(encode(page(`<p><a href="a.html" aria-current="${value}">A</a></p>`)), list).findings, value).toEqual([
+        { class: 'unlisted-construct', detail: 'an aria-current other than "page" on <a>' },
+      ]);
+    }
   });
 
   it('asks the author, in the shipped recipe, to mark each navigation list\'s own page as the current one (x0j4.24)', () => {
@@ -592,5 +598,150 @@ describe('the site-wide checks', () => {
     expect(site.checks).toEqual([
       { check: 'offline', subject: 'index.html', result: 'failed', detail: 'the page loads screened.css (withheld by secret screening before publication), gone.css, which the site does not hold' },
     ]);
+  });
+});
+
+describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j4.17, syzygy-x0j4.18)', () => {
+  const one = (body: string, path = 'a.html') => publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [{ path, bytes: encode(page(body)) }] });
+  const textEquivalent = (published: ReturnType<typeof publish>) => published.checks.filter((check) => check.check === 'text-equivalent').map((check) => [check.subject, check.result, check.detail]);
+
+  it('fails the text-equivalent check of a drawing outside a marked figure, at the drawing, as a route stop and a trust failure (x0j4.17 item 1)', () => {
+    const published = one([
+      '<p data-pex-framing="">The flow: <svg xmlns="http://www.w3.org/2000/svg"><text>Send</text></svg> as drawn.</p>',
+      '<figure data-pex-framing=""><svg xmlns="http://www.w3.org/2000/svg"><text>Done</text></svg><figcaption>Unmarked</figcaption></figure>',
+    ].join('\n'));
+    const detail = 'the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent';
+    expect(textEquivalent(published)).toEqual([['pages/a.html#pex-check-1', 'failed', detail], ['pages/a.html#pex-check-2', 'failed', detail]]);
+    expect(published.trustFailures.filter((failure) => failure.class === 'text-equivalent').map((failure) => failure.subject)).toEqual(['pages/a.html#pex-check-1', 'pages/a.html#pex-check-2']);
+    expect(published.route.map((stop) => [stop.kind, stop.href, stop.label])).toEqual([
+      ['figure', 'pages/a.html#pex-check-1', 'Drawing 1 of a.html, outside a marked figure (no text equivalent: check failed)'],
+      ['figure', 'pages/a.html#pex-check-2', 'Drawing 2 of a.html, outside a marked figure (no text equivalent: check failed)'],
+    ]);
+    expect(published.files['pages/a.html']).toContain('<text>Send</text></svg><span data-pex-shell="failed-check" data-pex-check="text-equivalent" id="pex-check-1"> Check failed: the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent.</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span> as drawn.</p>');
+  });
+
+  it('puts the evidence route of a drawing outside a marked figure on the route after the drawing\'s stop (x0j4.17 item 1)', () => {
+    const published = one('<p data-pex-framing="">See <svg xmlns="http://www.w3.org/2000/svg"><text data-pex-ref="src/a.py#L1">Send</text></svg>.</p>');
+    expect(published.route.map((stop) => [stop.kind, stop.href])).toEqual([['figure', 'pages/a.html#pex-check-1'], ['evidence', 'evidence.html#pex-ref-1']]);
+  });
+
+  it('reads every drawing of a figure for its labels, not its first alone (x0j4.17 item 2)', () => {
+    const two = '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg><svg xmlns="http://www.w3.org/2000/svg"><text>Beta</text></svg>';
+    expect(textEquivalent(one(`<figure data-pex-figure="">${two}<div data-pex-text-equivalent=""><p>Alpha only.</p></div></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'failed', 'the text equivalent does not name "Beta"'],
+    ]);
+    expect(textEquivalent(one(`<figure data-pex-figure="">${two}<div data-pex-text-equivalent=""><p>Alpha, then Beta.</p></div></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'passed', 'the text equivalent names all 2 labels of its 2 drawings'],
+    ]);
+    expect(textEquivalent(one('<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"></svg><svg xmlns="http://www.w3.org/2000/svg"></svg><div data-pex-text-equivalent=""><p>Two shapes.</p></div></figure>'))).toEqual([
+      ['pages/a.html#pex-figure-1', 'not-run', 'label check not run: no drawing of the figure has a label a parser reads as text'],
+    ]);
+  });
+
+  it('refuses a page holding a marked figure inside another, so the outer never borrows the inner\'s equivalent or labels (#1224 review S1)', () => {
+    const inner = '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg><p data-pex-text-equivalent="">Alpha.</p></figure>';
+    const nested = `<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Beta</text></svg>${inner}</figure>`;
+    expect(judgePage(encode(page(nested)), list).findings).toEqual([
+      { class: 'unlisted-construct', detail: 'a figure marked data-pex-figure inside another, where each would lend the other its text equivalent and labels' },
+    ]);
+    const published = one(nested);
+    expect(published.refused.map((file) => [file.path, file.classes])).toEqual([['a.html', ['unlisted-construct']]]);
+    expect(textEquivalent(published)).toEqual([]);
+    expect(published.route).toEqual([]);
+    // Deeper still, and with an unmarked figure between: each marked figure holding a marked one is named.
+    const deep = `<figure data-pex-figure=""><figure data-pex-framing="">${nested}</figure></figure>`;
+    expect(judgePage(encode(page(deep)), list).findings.map((finding) => finding.class)).toEqual(['unlisted-construct', 'unlisted-construct']);
+    // Siblings, and a marked figure inside an unmarked one, stay admitted.
+    expect(classes(page(`${inner}${inner}`))).toEqual([]);
+    expect(classes(page(`<figure data-pex-framing="">${inner}</figure>`))).toEqual([]);
+  });
+
+  it('reads an SVG nested in a figure\'s drawing as part of that one drawing, with its labels (#1224 review N5)', () => {
+    const drawing = '<svg xmlns="http://www.w3.org/2000/svg"><text>Outer</text><svg viewBox="0 0 10 10"><text>Inner</text></svg></svg>';
+    expect(judgePage(encode(page(drawing)), list).findings).toEqual([]);
+    expect(textEquivalent(one(`<figure data-pex-figure="">${drawing}<p data-pex-text-equivalent="">Outer holds Inner.</p></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'passed', 'the text equivalent names all 2 labels of the drawing'],
+    ]);
+    expect(textEquivalent(one(`<figure data-pex-figure="">${drawing}<p data-pex-text-equivalent="">Outer only.</p></figure>`))).toEqual([
+      ['pages/a.html#pex-figure-1', 'failed', 'the text equivalent does not name "Inner"'],
+    ]);
+  });
+
+  it('refuses an HTML title in the body, which a browser never shows, and admits one in the head (x0j4.18 item 1)', () => {
+    expect(judgePage(encode(page('<p>x</p><title>The cache is never cleared.</title>')), list).findings).toEqual([
+      { class: 'unlisted-construct', detail: 'a <title> in <body>, which a browser never shows' },
+    ]);
+    expect(classes(page('<p>x</p>'))).toEqual([]);
+    expect(classes(page('<svg xmlns="http://www.w3.org/2000/svg"><title>A drawing</title><text>x</text></svg>'))).toEqual([]);
+  });
+
+  it('places an opening, journey or equivalent anchor at the first phrasing of a table, a row group or a list, never as its child (x0j4.18 item 2)', () => {
+    const published = one([
+      '<table data-pex-opening=""><tr data-pex-framing=""><td>first</td></tr></table>',
+      '<table><tbody data-pex-journey=""><tr data-pex-framing=""><th>step</th></tr></tbody></table>',
+      '<figure data-pex-figure="" data-pex-framing=""><svg xmlns="http://www.w3.org/2000/svg"><text>A</text></svg><ul data-pex-text-equivalent=""><li>A</li></ul></figure>',
+    ].join('\n'));
+    const text = published.files['pages/a.html']!;
+    expect(text).toContain('<table data-pex-opening=""><tr data-pex-framing=""><td><span data-pex-shell="anchor" id="pex-opening-1"></span>first</td>');
+    expect(text).toContain('<tbody data-pex-journey=""><tr data-pex-framing=""><th><span data-pex-shell="anchor" id="pex-journey-1"></span>step</th>');
+    expect(text).toContain('<ul data-pex-text-equivalent=""><li><span data-pex-shell="anchor" id="pex-text-1"></span>A</li>');
+    expect(published.refused).toEqual([]);
+    expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed')).toEqual([]);
+  });
+
+  it('places a start anchor in a description list\'s first grouped term, in an empty list as written, and refuses an empty row group\'s page (#1220 review N1)', () => {
+    const published = one([
+      '<dl data-pex-opening=""><div><dt data-pex-framing="">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
+      '<ul data-pex-journey=""></ul>',
+    ].join('\n'));
+    const text = published.files['pages/a.html']!;
+    expect(text).toContain('<dl data-pex-opening=""><div><dt data-pex-framing=""><span data-pex-shell="anchor" id="pex-opening-1"></span>Term</dt>');
+    expect(text).toContain('<ul data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span></ul>');
+    expect(published.refused).toEqual([]);
+    const empty = one('<table><tbody data-pex-opening=""></tbody></table>');
+    expect(empty.refused.map((file) => [file.path, file.found])).toEqual([
+      ['a.html', ['unparseable: with the shell\'s marks placed: <tbody> holds text or an element a browser would move out of it']],
+    ]);
+  });
+
+  it('refuses in place a page the shell\'s marks would make one admission refuses, and publishes the rest without it (x0j4.18 item 2)', () => {
+    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
+      { path: 'a.html', bytes: encode(page('<table data-pex-opening=""></table><p data-pex-kind="declares" data-pex-ref="src/a.py#L1">x</p>')) },
+      { path: 'b.html', bytes: encode(page('<section data-pex-opening=""><p data-pex-kind="declares" data-pex-ref="src/b.py#L1">y</p></section>')) },
+    ] });
+    expect(published.refused).toEqual([{
+      path: 'a.html', classes: ['unparseable'], notice: 'pages/a.html',
+      found: ['unparseable: with the shell\'s marks placed: <table> holds text or an element a browser would move out of it'],
+    }]);
+    expect(published.files['pages/a.html']).toContain('The authored page <code>a.html</code> was admitted, but with the shell\'s marks placed in it the page holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable.');
+    expect(published.trustFailures.filter((failure) => failure.class === 'refused-page').map((failure) => [failure.subject, failure.detail])).toEqual([['pages/a.html', 'the page was refused: unparseable']]);
+    // The refused page leaves nothing on the route or the evidence page, and the next page's references are numbered from one.
+    expect(published.route.map((stop) => stop.href)).toEqual(['pages/b.html#pex-opening-1', 'evidence.html#pex-ref-1']);
+    expect(published.evidenceReferences.map((ref) => [ref.id, ref.page])).toEqual([['pex-ref-1', 'pages/b.html']]);
+    expect(published.checks.filter((check) => check.check === 'shell-constructs').map((check) => [check.subject, check.result])).toEqual([
+      ['evidence.html', 'passed'], ['index.html', 'passed'], ['pages/a.html', 'passed'], ['pages/b.html', 'passed'], ['shell.css', 'passed'],
+    ]);
+  });
+
+  it('records a page refused for its name as a refused page, and a file that is not a page only as refused (x0j4.18)', () => {
+    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: ['sub/x.html', 'X.HTML', 'x.htm', 'notes.txt'].map((path) => ({ path, bytes: encode(page('<p>x</p>')) })) });
+    expect(published.refused.map((file) => [file.path, file.classes, file.notice])).toEqual([
+      ['X.HTML', ['unlisted-file'], null], ['notes.txt', ['unlisted-file'], null], ['sub/x.html', ['unlisted-file'], null], ['x.htm', ['unlisted-file'], null],
+    ]);
+    expect(published.trustFailures.map((failure) => [failure.class, failure.subject, failure.detail])).toEqual(['X.HTML', 'sub/x.html', 'x.htm'].map((path) => [
+      'refused-page', path, 'the page was refused for its name, which publication does not admit, so no notice stands in its place: unlisted-file',
+    ]));
+  });
+
+  it('refuses a page that does not declare its encoding within its first 1024 bytes, counted in bytes (x0j4.18)', () => {
+    const bare = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<title>t</title>\n</head>\n<body>\n<p>caf\u00e9</p>\n</body>\n</html>\n';
+    expect(judgePage(encode(bare), list).findings).toEqual([{ class: 'unparseable', detail: 'the page does not declare its encoding: no <meta charset="utf-8"> in <head>' }]);
+    // The declaration's end at byte 1024 is admitted, at byte 1025 refused; a two-byte letter counts as two.
+    const at = (title: string): string => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<title>${title}</title>\n<meta charset="utf-8">\n</head>\n<body>\n<p>x</p>\n</body>\n</html>\n`;
+    const fixed = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<title></title>\n<meta charset="utf-8">'.length;
+    expect(classes(at('a'.repeat(1024 - fixed)))).toEqual([]);
+    expect(judgePage(encode(at('a'.repeat(1025 - fixed))), list).findings).toEqual([{ class: 'unparseable', detail: 'the page declares its encoding past its first 1024 bytes, where a browser no longer looks for it' }]);
+    expect(classes(at(`${'a'.repeat(1022 - fixed)}\u00e9`))).toEqual([]);
+    expect(classes(at(`${'a'.repeat(1023 - fixed)}\u00e9`))).toEqual(['unparseable']);
   });
 });

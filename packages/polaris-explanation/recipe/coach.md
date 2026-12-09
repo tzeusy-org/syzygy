@@ -20,6 +20,12 @@ directory holds; read it first, then this file.
 4. `checks.json`: what the capability's own checks found. Those results
    are already recorded; do not copy them into your trust failures.
    Report a trust failure only where you saw it yourself.
+   The text-equivalent check reads labels only. For each figure you
+   inspect, read its text equivalent against its drawing: if the
+   equivalent does not state the figure's order, its conditions and its
+   outcomes, report a trust failure of class `text-equivalent` whose
+   `subject` is the figure and whose `detail` says which step, condition
+   or outcome is out of order or missing.
 5. `relationships.json`: the required relationships earlier assessments
    in this run listed, or that there are none yet. Carry each one
    forward: say whether this candidate draws it, and add any you find.

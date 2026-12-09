@@ -22,7 +22,7 @@
 // last line); 2 on a refused start, which creates nothing; 1 on the command's own fault, which leaves the record incomplete.
 import { lstat, open, readFile, readdir, rename, mkdir, rm } from 'node:fs/promises';
 import * as path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   CONSTRUCTS_FILE,
@@ -67,6 +67,7 @@ import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded, realDirectory } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
+import { auditSite, auditedStop, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
 import { openPreparedRun, screenGeneratedFiles, type PreparedRun } from './egress.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
@@ -500,7 +501,13 @@ async function prepare(
 }
 
 type Published =
-  | { readonly candidate: string; readonly pages: readonly string[]; readonly unassessed?: string }
+  | {
+    readonly candidate: string;
+    readonly pages: readonly string[];
+    /** Every file publication wrote under `site/`, by its path there, with the digest of the bytes it wrote (syzygy-x0j4.19). */
+    readonly site: Readonly<Record<string, string>>;
+    readonly unassessed?: string;
+  }
   | { readonly unpublished: string };
 
 /** The published candidate's one assessment: a coach attempt on the run's launcher, when there is one and (for a stand-in) it
@@ -657,7 +664,9 @@ async function publishAuthored(
     checks: [...current().checks, ...publication.checks.map((check) => ({ candidate: publication.candidate, ...check }))],
   });
   const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
-  return { candidate: publication.candidate, pages };
+  const site: Record<string, string> = {};
+  for (const [name, text] of Object.entries(publication.files)) site[name] = digest(Buffer.from(text, 'utf8'));
+  return { candidate: publication.candidate, pages, site };
 }
 
 /** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is
@@ -672,15 +681,53 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
 
 /** The two shell pages the command writes beside publication's: the source page and the disclosure page, which every page
  * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
- * the site as it is published, every page a link points to included (syzygy-x0j4.23). */
-async function writeShellPages(site: string, record: RunRecord): Promise<void> {
-  await mkdir(site, { recursive: true });
-  await writeWhole(path.join(site, SOURCE_PAGE), renderSourcePage(record));
+ * the site as it is published, every page a link points to included (syzygy-x0j4.23). A command that faults after that first
+ * write and before the stop leaves both pages in `site/` as rendered from the record then still open, beside no manifest: they
+ * are not removed, and nothing claims the run complete, since only the stop writes the manifest and closes the record (#1220
+ * review N3). Those pages say what the record said when they were written, and the incomplete record says the run did not
+ * stop. */
+async function writeShellPages(site: string, record: RunRecord): Promise<Record<string, string>> {
+  // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
+  if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};
   // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement.
   const candidate = record.candidates[0];
   const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
-  await writeWhole(path.join(site, DISCLOSURE_PAGE), renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship));
+  const pages: Record<string, string> = {
+    [SOURCE_PAGE]: renderSourcePage(record),
+    [DISCLOSURE_PAGE]: renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship),
+  };
+  const written: Record<string, string> = {};
+  for (const [name, text] of Object.entries(pages)) {
+    if (await writeSitePage(path.join(site, name), text)) written[name] = digest(Buffer.from(text, 'utf8'));
+  }
+  return written;
 }
+
+/** Writes one page of the site whole: into a new file of its own (`wx`, so no link or file standing there is written through),
+ * renamed over the page's path, which replaces a file or link standing there. False when it cannot: something that is not a file
+ * stands at the path, and the stop's audit names it. */
+async function writeSitePage(file: string, text: string): Promise<boolean> {
+  const partial = `${file}.${randomBytes(8).toString('hex')}.partial`;
+  try {
+    const handle = await open(partial, 'wx');
+    try {
+      await handle.writeFile(text);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(partial, file);
+    return true;
+  } catch (cause) {
+    await rm(partial, { force: true });
+    const code = (cause as NodeJS.ErrnoException).code;
+    if (code === 'EISDIR' || code === 'ENOTDIR' || code === 'EEXIST' || code === 'ENOTEMPTY') return false;
+    throw cause;
+  }
+}
+
+/** The shell pages, which the stop writes again whole after the audit. */
+const SHELL_PAGES: readonly string[] = [SOURCE_PAGE, DISCLOSURE_PAGE];
 
 /** The stop: the site's source page and the manifest written, their digests and the stop recorded, the record's digest printed. */
 async function finish(
@@ -696,19 +743,18 @@ async function finish(
   const assessed = published !== undefined && 'candidate' in published && blocked === undefined
     && current().assessments.some((entry) => entry.candidate === published.candidate);
   const stop = assessed ? stopAfterAssessment(current(), (published as { readonly candidate: string }).candidate) : stopWithoutLoop(blocked, published);
-  const closed = closeUnreached(current(), stop.reason);
   const site = path.join(out, 'site');
-  await writeShellPages(site, closed);
-  const pages: Record<string, string> = {};
-  const names = (await readdir(site, { recursive: true, encoding: 'utf8' })).map((name) => name.split(path.sep).join('/')).sort();
-  for (const name of names) {
-    if ((await lstat(path.join(site, name))).isFile()) pages[name] = digest(await readFile(path.join(site, name)));
-  }
+  // The shell pages are written from the record closed under the stop; the audit may change the stop, and the pages say it.
+  const audited = await auditSite(site, published !== undefined && 'site' in published ? published.site : {}, SHELL_PAGES);
+  const final = auditedStop(stop, audited.foreign);
+  const closed = closeUnreached(current(), final.reason);
+  const shell = await writeShellPages(site, closed);
+  const pages: Record<string, string> = { ...audited.pages, ...shell };
   await writeWhole(path.join(out, 'manifest.json'), renderManifest(closed, pages));
   const files: Record<string, string> = { 'manifest.json': digest(await readFile(path.join(out, 'manifest.json'))) };
   for (const name of Object.keys(pages)) files[`site/${name}`] = pages[name]!;
-  await write(stopRunRecord(closed, { reason: stop.reason, detail: stop.detail, instant: deps.now() }, files));
+  await write(stopRunRecord(closed, { reason: final.reason, detail: final.detail, instant: deps.now() }, files));
   const recordDigest = digest(await readFile(recordFile));
-  io.stdout(`syzygy explain: stopped: ${stop.reason}\n${stop.detail}\nrun record: ${recordFile}\n${recordDigest}\n`);
+  io.stdout(`syzygy explain: stopped: ${final.reason}\n${final.detail}\nrun record: ${recordFile}\n${recordDigest}\n`);
   return 0;
 }
