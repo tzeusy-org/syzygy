@@ -1,6 +1,6 @@
 {
   "format": "polaris-explanation/constructs/1",
-  "note": "The closed list publication admits (PEX-REQ-010; design.md, 'The recipe'). Names are compared without case, as a browser reads them. A construct not named here is refused, whether or not it is harmful. The core refuses some constructs whatever this file says: script, an event-handler attribute, embedded active content, any address-bearing attribute but a@href and link@href, and any load from outside the site. 'shellOnly' names what only publication's shell writes; an authored page that uses one is refused as reserved for the shell.",
+  "note": "The closed list publication admits (PEX-REQ-010; design.md, 'The recipe'). Names are compared without case, as a browser reads them. A construct not named here is refused, whether or not it is harmful. The core refuses some constructs whatever this file says: script, an event-handler attribute, embedded active content, any address-bearing attribute but a@href and link@href, any load from outside the site, an HTML title in the body, a page with no <meta charset=\"utf-8\"> in its head or with one past its first 1024 bytes, an aria-current whose value is not \"page\" (a@aria-current is admitted with that value alone), and a figure marked data-pex-figure inside another. 'shellOnly' names what only publication's shell writes; an authored page that uses one is refused as reserved for the shell.",
   "html": {
     "globalAttributes": [
       "id", "class", "lang", "title", "aria-label", "aria-labelledby", "aria-describedby",

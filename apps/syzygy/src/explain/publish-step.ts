@@ -12,7 +12,7 @@
 // What it writes, under the output directory: `candidates/<identity>/authored/` (the authored files as read) and `site/` (the
 // published site). It writes nothing anywhere else.
 import { constants } from 'node:fs';
-import { lstat, open, readdir, writeFile } from 'node:fs/promises';
+import { lstat, open, readdir, readlink, realpath, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { realDirectoryUnder } from './site-audit.js';
 import { publish, type AdmittedSource, type AuthoredFile, type ConstructList, type Disclosure, type Publication, type Unknown, type WithheldItem } from '@syzygy/polaris-explanation';
@@ -52,11 +52,36 @@ export async function measureOut(root: string): Promise<{ readonly entries: numb
 /** Why a result past `OUT_LIMITS` is not read. */
 export const OUT_LIMIT_REASON = `its out/ holds more than ${OUT_LIMITS.files} entries or ${OUT_LIMITS.bytes} bytes`;
 
+/** Which file a walk saw: its device and inode as the walk's `lstat` saw them, and `real`, where it must be: the real path of
+ * the walk's anchor (a directory the observed process cannot replace, its links resolved once, before the walk) joined with
+ * the walk's path under it, so a path with no link in it. */
+export interface SeenFile {
+  readonly dev: number;
+  readonly ino: number;
+  readonly real: string;
+}
+
+/** The real path of `directory`, every link on the way resolved: the anchor a walk joins its relative paths to. */
+export const realDirectory = (directory: string): Promise<string> => realpath(directory);
+
+/** Where an open file is, as the kernel names it now: `/proc/self/fd/<fd>` reads as the path the file was reached by, every
+ * link on the way resolved. Linux only; where it cannot be read, nothing, and the file is refused. */
+async function openedAt(fd: number): Promise<string | undefined> {
+  return readlink(`/proc/self/fd/${fd}`).catch(() => undefined);
+}
+
 /** A file's bytes, read only up to `most`, and only when the path names a regular file when it is opened: `over` when it holds
- * more (it may have grown since it was measured), `not-a-file` when it is a link or anything else. The open neither follows a
- * link (`O_NOFOLLOW`; a regular file seen by `lstat` may be swapped for a link before the open) nor waits on a FIFO
- * (`O_NONBLOCK`), and what was opened is checked by `fstat`. */
-export async function readBounded(file: string, most: number): Promise<Uint8Array | 'over' | 'not-a-file'> {
+ * more (it may have grown since it was measured), `not-a-file` when it is a link or anything else, or not the file `seen`. The
+ * open neither follows a link in the last component (`O_NOFOLLOW`; a regular file seen by `lstat` may be swapped for a link
+ * before the open) nor waits on a FIFO (`O_NONBLOCK`), and what was opened is checked by `fstat`.
+ *
+ * `O_NOFOLLOW` does not reach a directory on the way: one a walk saw may be swapped for a link to another before the open, or
+ * before the walk's own `lstat` of the file, and both follow it. So a caller that walked to the file passes `seen`, and the
+ * file opened must be the one the walk's `lstat` saw, by device and inode (the #1215 review's S2), and must sit where the walk
+ * meant: the kernel's path for the open file must be `seen.real` (the #1226 review's S2, a swap before the child's `lstat`,
+ * where the `lstat` and the open both saw the outside file). The path is checked on the file already open, so no swap at any
+ * moment before it, of any directory between the anchor and the file, passes it (syzygy-x0j4.22). */
+export async function readBounded(file: string, most: number, seen?: SeenFile): Promise<Uint8Array | 'over' | 'not-a-file'> {
   let handle;
   try {
     handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -66,7 +91,10 @@ export async function readBounded(file: string, most: number): Promise<Uint8Arra
     throw cause;
   }
   try {
-    if (!(await handle.stat()).isFile()) return 'not-a-file';
+    const opened = await handle.stat();
+    if (!opened.isFile()) return 'not-a-file';
+    if (seen !== undefined && (opened.dev !== seen.dev || opened.ino !== seen.ino)) return 'not-a-file';
+    if (seen !== undefined && (await openedAt(handle.fd)) !== seen.real) return 'not-a-file';
     const buffer = Buffer.alloc(most + 1);
     let filled = 0;
     while (filled < buffer.length) {
@@ -86,8 +114,12 @@ export async function readBounded(file: string, most: number): Promise<Uint8Arra
 export async function readAuthorOut(directory: string): Promise<readonly AuthoredFile[] | { readonly fault: string }> {
   const files: AuthoredFile[] = [];
   let left = OUT_LIMITS.bytes;
+  // The walk's anchor: the result directory's real path, taken once, before the walk. A file is read only where the walk meant
+  // it to be under that path (x0j4.22, the #1226 review's S2).
+  let anchor: string;
   try {
     if ((await measureOut(directory)).over) return { fault: `the author result ${directory} is not read: ${OUT_LIMIT_REASON}` };
+    anchor = await realDirectory(directory);
   } catch (cause) {
     return { fault: `the stand-in author result ${directory} cannot be read (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
   }
@@ -105,7 +137,7 @@ export async function readAuthorOut(directory: string): Promise<readonly Authore
         const fault = await walk(entry);
         if (fault !== undefined) return fault;
       } else if (stats.isFile()) {
-        const bytes = await readBounded(path.join(directory, entry), left);
+        const bytes = await readBounded(path.join(directory, entry), left, { dev: stats.dev, ino: stats.ino, real: path.join(anchor, ...entry.split('/')) });
         if (bytes === 'over') return `the author result ${directory} is not read: ${OUT_LIMIT_REASON}`;
         if (bytes === 'not-a-file') return `the stand-in author result holds ${entry}, which is not a regular file`;
         left -= bytes.length;

@@ -65,7 +65,7 @@ import { isArgvFault, readArgv } from '../argv.js';
 import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
-import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded } from './publish-step.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, readBounded, realDirectory } from './publish-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
 import { auditSite, auditedStop, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
@@ -554,8 +554,12 @@ async function assessStandIn(
   current: () => RunRecord,
 ): Promise<boolean> {
   const directory = path.join(standIn, STAND_IN_COACH_DIRECTORY);
+  // The read's anchor: coach/'s real path, taken once. The assessment is read only where it sits under it, out/ by name, so an
+  // out/ swapped for a link, before the lstat below or after it, is not read through (x0j4.22, the #1226 review's S2).
+  let anchor: string;
   try {
     if (!(await lstat(directory)).isDirectory()) return false;
+    anchor = await realDirectory(directory);
   } catch {
     return false;
   }
@@ -572,7 +576,7 @@ async function assessStandIn(
   } else if (!stats.isFile()) {
     returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} is not a regular file` };
   } else {
-    const bytes = await readBounded(file, ASSESSMENT_LIMIT);
+    const bytes = await readBounded(file, ASSESSMENT_LIMIT, { dev: stats.dev, ino: stats.ino, real: path.join(anchor, 'out', ASSESSMENT_FILE) });
     if (bytes === 'over') {
       returned = { unread: `the stand-in's recorded out/${ASSESSMENT_FILE} holds more than ${ASSESSMENT_LIMIT} bytes` };
     } else if (bytes === 'not-a-file') {
@@ -677,7 +681,11 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
 
 /** The two shell pages the command writes beside publication's: the source page and the disclosure page, which every page
  * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
- * the site as it is published, every page a link points to included (syzygy-x0j4.23). */
+ * the site as it is published, every page a link points to included (syzygy-x0j4.23). A command that faults after that first
+ * write and before the stop leaves both pages in `site/` as rendered from the record then still open, beside no manifest: they
+ * are not removed, and nothing claims the run complete, since only the stop writes the manifest and closes the record (#1220
+ * review N3). Those pages say what the record said when they were written, and the incomplete record says the run did not
+ * stop. */
 async function writeShellPages(site: string, record: RunRecord): Promise<Record<string, string>> {
   // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
   if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};

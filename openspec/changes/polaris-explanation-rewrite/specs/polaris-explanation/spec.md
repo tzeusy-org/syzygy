@@ -8,10 +8,18 @@
 > requirement or scenario: a session tool's own bookkeeping under the
 > operator's home directory is the one place a file may be created
 > outside the output directory, a session starts only on a tool version
-> whose confinement was proven, and a site file nobody published stops
-> the run *recipe defect* (syzygy-x0j4.19). 0.2.1, adopted by A-456 with
-> the tag `polaris-explanation-v0.2.1`, changed one reader note and one
-> open question, and no requirement or scenario: the design profile is
+> whose confinement was proven with the options it is started with, and a
+> site file nobody published stops the run *recipe defect*
+> (syzygy-x0j4.19; `SEMANTIC-DELTA-0.2.3.md`). 0.2.2, adopted by A-458
+> with the tag `polaris-explanation-v0.2.2`, amended one requirement and
+> one reader note, and no scenario: PEX-REQ-012's check reads labels
+> only, a drawing outside a block marked as a figure is a figure without
+> an equivalent, and whether an equivalent states the figure's order,
+> conditions and outcomes is the coach's judgment, a trust failure the
+> coach reports (PEX-REQ-012 and the "Trust failure" note, (c);
+> `SEMANTIC-DELTA-0.2.2.md`). 0.2.1, adopted by A-456 with the tag
+> `polaris-explanation-v0.2.1`, changed one reader note and one open
+> question, and no requirement or scenario: the design profile is
 > version 2, after the calibration of syzygy-x0j4.5.2 found that version
 > 1's anchors did not separate three planted defects (the "Design
 > profile" note and U-4). 0.2.0, adopted by A-444 with
@@ -175,8 +183,10 @@ Reader notes, binding on how this file is read:
   nothing else: (a) an evidence reference that fails, or an edge,
   condition or transition of a figure that carries none (PEX-REQ-020,
   PEX-REQ-032); (b) an internal link or fragment that does not resolve
-  (PEX-REQ-021); (c) a figure with no text equivalent, or one that lacks a
-  label the figure shows (PEX-REQ-012); (d) a refused page (PEX-REQ-010);
+  (PEX-REQ-021); (c) a figure with no text equivalent, one whose equivalent
+  lacks a label the figure shows, or, as the coach judges it, one whose
+  equivalent does not state the figure's order, conditions and outcomes
+  (PEX-REQ-012); (d) a refused page (PEX-REQ-010);
   (e) a redaction in generated content (PEX-REQ-002); (f) a failed opening
   check or journey check (PEX-REQ-030, PEX-REQ-031); (g) a block with
   neither a kind nor a framing mark, a block of a referenced kind with no
@@ -704,8 +714,14 @@ equivalent, in the figure's block and reachable without a pointing
 device, that names every entity the figure shows and states its order,
 its conditions and its outcomes. A figure without one, or one whose
 equivalent lacks a label the figure shows, is a failed check and is shown
-as such at the figure. A drawing whose labels cannot be read as text is
-not a figure: its label check is recorded as not run.
+as such at the figure. A drawing outside a block marked as a figure is a
+figure without an equivalent. A drawing whose labels cannot be read as
+text is not a figure: its label check is recorded as not run. That check
+reads labels only. Whether an equivalent states the figure's order, its
+conditions and its outcomes is the coach's judgment (PEX-REQ-042): an
+equivalent that does not is a trust failure of class `text-equivalent`
+that the coach reports, naming the figure, and no check of the
+capability's decides it.
 
 - **Case**: the scope is every figure of a published site. The
   counterexample is a figure with no equivalent, or an equivalent missing
