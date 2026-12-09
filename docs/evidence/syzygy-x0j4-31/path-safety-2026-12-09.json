@@ -4,21 +4,21 @@
     "syzygy-x0j4.31",
     "syzygy-x0j4.32"
   ],
-  "subjectCommit": "cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962",
+  "subjectCommit": "9c015df20f6a0c7a0b6e15a55c0c954cb19a053a",
   "subjectSha256": {
-    "apps/syzygy/src/explain/held-read.ts": "cdaf794646533514d6572bfe8d1180534fb1ba04727ddb036dbbc785b087e8f2",
-    "apps/syzygy/src/explain/capture.ts": "c08365108c502059da141e18e27477fe4275ed73f3fa26948b9efa20b005456a",
+    "apps/syzygy/src/explain/held-read.ts": "4a683a41eb95b243bc16a0c14be63737b15eb9afd3d144014dc52357002791e5",
+    "apps/syzygy/src/explain/capture.ts": "759599622683743d0e4fa9cc2954f7405ae8595061dafc7faa05da2eae2da248",
     "apps/syzygy/src/explain/coach-step.ts": "75731acc57131cf49bafec71d4afc0d970fc732c5c19066e7b887cf969a66c2e",
     "apps/syzygy/src/explain/command.ts": "8a4968b95b28978ee90f3fbdfd3896501518fba8a7766ae4cef39e668769c0f7",
-    "apps/syzygy/src/explain/egress.ts": "716212993d33419d14010422540ef105b5a8f9d5e29b386c09baa4fc77a9ec76",
+    "apps/syzygy/src/explain/egress.ts": "d8d0cbf2bbfa5701223e7911a400b144de856e2b443061c5fb43e19baf061c26",
     "apps/syzygy/src/explain/publish-step.ts": "550cbe04fd38275a585f523fd8cae72d6bad5684617065926b8a7be5bcb9bbb7",
-    "apps/syzygy/src/explain/session-runner.ts": "514b8c2f61d3846313c692a3157dc1eb2552790d34ccfc19d7045a04fb5ef1a1",
+    "apps/syzygy/src/explain/session-runner.ts": "c6f378aeb7c32fc297befeeaa7c8880728e5b6264b3faf520453630358bc0058",
     "apps/syzygy/src/explain/site-audit.ts": "9365cd341a556e692eac27bfcc4c3e5b7ca7be5ad1e1d5df32e7a736ee7457a3",
-    "apps/syzygy/src/explain/capture.test.ts": "f0945898ca70e1f8691f26437ce8b3ada34046f2e6222b18b0b0f2e7407fb253",
-    "apps/syzygy/src/explain/read-identity.test.ts": "e71a0857be6bb670b6e91b50f9829d7aacb39c7731d3733678ec9d0c9676326e",
-    "apps/syzygy/src/explain/coach-packet.test.ts": "067ac70f5d802a1dc5009e83a7fe24783da13a3eac48b8e7e3f3ac30d0f17fc8"
+    "apps/syzygy/src/explain/capture.test.ts": "4719c305701cad30a91b0b85dcf275dfdbdfa6f67430f8c594b9a02faa56446c",
+    "apps/syzygy/src/explain/read-identity.test.ts": "05afcc8afe7c333827ed2ce730a00b20f73ac0b0e79f71f707075318b17e465f",
+    "apps/syzygy/src/explain/coach-packet.test.ts": "0d1d8e0f85d36ed7fdd12e6bcc229da3f0e5f268ace0863182424a40d3ba4531"
   },
-  "mutants": "docs/evidence/syzygy-x0j4-31/mutants-2026-12-09.json (10 of 10 killed at cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962; unmutated runs green True, identical True)",
+  "mutants": "docs/evidence/syzygy-x0j4-31/mutants-r2-2026-12-09.json (13 of 13 killed at 9c015df20f6a0c7a0b6e15a55c0c954cb19a053a; unmutated runs green True, identical True). The first record, docs/evidence/syzygy-x0j4-31/mutants-2026-12-09.json (10 of 10 killed at cc3de62d81cadb0aa1ed85fe9c2efa9c5be7b962), stays, bound to that commit.",
   "requirements": "Enforces PEX-REQ-005 (nothing outside the output directory is read into the run's outputs) and PEX-REQ-002 (only screened bytes are sent); no clause text changes.",
   "items": [
     {
@@ -35,7 +35,8 @@
         "C3-digest-unchecked",
         "C4-read-by-path",
         "C5-browser-served-accepted",
-        "P1-shell-digests-dropped"
+        "P1-shell-digests-dropped",
+        "R1-site-anchor-as-it-stands"
       ],
       "notClosed": [
         "[Observed] The run record holds no capture outcome, before this change or after it: a refused view's Unknown, with what was refused, is written to the coach's captures.json and hand-over (screened, and handed to the coach), and no score may rest on a view not handed over (A-453 (4)); the working directory holding them is removed after intake, so the refusal is not kept in the output directory. Accepted for this change by the sprint lead (option (a)); durable capture outcomes in the run record go with syzygy-x0j4.35 (retaining the coach's hand-over in the run record).",
@@ -75,7 +76,8 @@
       "pinnedBy": "read-identity.test.ts, 'an attempt's walks are anchored where the run made its working directory ...' (two rows)",
       "mutants": [
         "W2-intake-anchor-as-it-stands",
-        "W3-measure-anchor-as-it-stands"
+        "W3-measure-anchor-as-it-stands",
+        "N2-intake-throws"
       ],
       "notClosed": [
         "[Inferred] The send's walk is anchored the same way and has no race row: the attempt whose directory it walks has not started when its send runs.",
@@ -92,11 +94,21 @@
       "mutants": [
         "W4-send-hash-read-whole"
       ]
+    },
+    {
+      "id": "#1228 N5",
+      "what": "readBounded allocated its bound plus one byte whatever the file's size.",
+      "disposition": "closed",
+      "how": "The buffer is sized by what fstat says the file holds, never past the bound, plus one byte; a file that grew since is read on in a larger buffer up to the same bound, so what it answers is unchanged.",
+      "pinnedBy": "read-identity.test.ts, 'sizes its buffer by what fstat says, and reads on ...'",
+      "mutants": [
+        "N5-no-read-on"
+      ]
     }
   ],
   "limits": [
     "[Inferred] Linux only: a held walk and a walked read need /proc/self/fd. Elsewhere every walk's root is 'elsewhere' and every walked read is refused (fail closed), as the #1226 corrections already recorded for reads.",
     "[Inferred] A held directory renamed within the anchor after the walk holds it is still walked; what it holds is still inside the output directory, and a file read from it must sit where the walk meant it, so such a file is refused."
   ],
-  "corrections": "The #1228 review (reviewer-f, READY at 57d9e7b92, five nits): N1 the capture settles every paused request's answer before checking refusals; N2 an out/ replaced between measurement and intake ends the attempt unreadable-result rather than stopping the command; N3 a row swapping site/ whole for a link to an identical copy, mutant R1; N4 the hard-link acceptance rests on the session and the reader sharing a uid and read rights; N5 readBounded sizes its buffer by fstat and reads on a file that grew, mutant N5. N1 has no deterministic row: the refusal it guards is one made after the load event, which no fixture page makes on demand."
+  "corrections": "The #1228 review (reviewer-f, READY at 57d9e7b92, five nits): N1 the capture settles every paused request's answer before checking refusals; N2 an out/ replaced between measurement and intake ends the attempt unreadable-result rather than stopping the command; N3 a row swapping site/ whole for a link to an identical copy, mutant R1; N4 the hard-link acceptance rests on the session and the reader sharing a uid and read rights; N5 readBounded sizes its buffer by fstat and reads on a file that grew, mutant N5. N1 has no deterministic row: the refusal it guards is one made after the load event, which no fixture page makes on demand. Run first at 11f4120c6, the extended runner found W3 (the measurement anchored as it stands) surviving: with N2, intake refused the same out/ next, and the row checked only the attempt's end. The row now checks the stop's detail names the measurement (9c015df20), and W3 is killed in the record."
 }
