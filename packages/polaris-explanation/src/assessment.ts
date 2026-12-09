@@ -119,6 +119,9 @@ export interface AssessmentIntake {
   readonly origin: AssessmentOrigin;
   /** The rendered candidate's pages, by site path. */
   readonly pages: readonly string[];
+  /** The candidate's figures, by every site path a coach may name one by (`Publication.figures`): a relationship marked drawn
+   * names one of these, or the assessment is invalid (PEX-REQ-032). */
+  readonly figures: readonly string[];
   readonly settings: RecipeSettings | { readonly fault: string };
   /** The views of the captures handed to the coach, as `captures.json` names them (`viewName`): those made and not withheld by
    * screening. A scope may name no other capture, so no score rests on a capture the coach was never given (VIS-2). */
@@ -225,7 +228,7 @@ function judgeDimensions(value: unknown, names: readonly string[], judged: Judge
   if (judged.reasons.length === before) judged.dimensions = dimensions;
 }
 
-function judgeRelationships(value: unknown, scope: InspectedScope | undefined, judged: Judged): void {
+function judgeRelationships(value: unknown, scope: InspectedScope | undefined, figures: ReadonlySet<string>, judged: Judged): void {
   if (!Array.isArray(value)) {
     judged.reasons.push('its relationships are not a list');
     return;
@@ -247,6 +250,10 @@ function judgeRelationships(value: unknown, scope: InspectedScope | undefined, j
       const figure = entry['figure'];
       if (scope !== undefined && !scope.pages.includes(pageOf(figure))) {
         judged.reasons.push(`${which} names a figure that is not on a page in its scope`);
+        return;
+      }
+      if (!figures.has(figure)) {
+        judged.reasons.push(`${which} is marked drawn but names no figure the candidate holds`);
         return;
       }
       listed.push({ relationship, disposition: 'drawn', figure });
@@ -424,7 +431,7 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
   if ('format' in value && value['format'] !== ASSESSMENT_FORMAT) judged.reasons.push(`its format is not ${ASSESSMENT_FORMAT}`);
   judgeScope(value['scope'], new Set(intake.pages), settings.captures, new Set(intake.captures), judged);
   if ('dimensions' in value) judgeDimensions(value['dimensions'], settings.dimensions, judged);
-  if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, judged);
+  if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, new Set(intake.figures), judged);
   if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], judged);
   const most = settings.bounds.repairsPerRound < MOST_REPAIRS ? settings.bounds.repairsPerRound : MOST_REPAIRS;
   if ('repairs' in value) judgeRepairs(value['repairs'], most, judged.scope, judged);

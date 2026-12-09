@@ -163,3 +163,23 @@ describe('the shipped recipe gives the coach what no check decides (syzygy-x0j4.
     expect(conventions).toContain('A figure holds no other figure marked `data-pex-figure`. A page that nests one is refused, since the outer figure would be read with the inner one\'s text equivalent and labels.');
   });
 });
+
+describe('the shipped recipe gives the author and the coach the reading route and the edges (syzygy-x0j4.6.1, PEX-REQ-030 to 032)', () => {
+  const read = (name: string): string => readFileSync(new URL(`../recipe/${name}`, import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+
+  it('says how the opening and the journey are marked, and that a fixed form is written exactly', () => {
+    const conventions = read('conventions.md');
+    expect(conventions).toContain('The opening is the first element marked `data-pex-opening`, in page order. Its first block that is not framing is one of two things:');
+    expect(conventions).toContain('<p data-pex-kind="unknown"><span data-pex-reason="">The subject declares no purpose in the files admitted for this run.</span></p>');
+    expect(conventions).toContain('two or more steps: each a block of a kind (never framing) marked `data-pex-step`;');
+    expect(conventions).toContain('Each of them holds text. After the outcome, on the journey\'s page or on a page a reader reaches by links from the opening\'s page, at least one block of a kind (never framing), with text, marked `data-pex-branch` or `data-pex-limit`');
+  });
+
+  it('says every edge is marked and referenced, never removed, and that an unmarked shape is the coach\'s to judge', () => {
+    expect(read('conventions.md')).toContain('Every SVG element that draws an edge, a condition or a transition (a line, a path, an arrow) carries `data-pex-edge=""`, and an evidence reference (`data-pex-ref`) on itself or on a `<g>` around it inside the drawing.');
+    expect(read('conventions.md')).toContain('A gap statement about a figure names the figure\'s `id` (`data-pex-gap="flow"`) and stands inside that figure\'s block');
+    expect(read('author.md')).toContain('Mark every edge with `data-pex-edge` and its evidence reference; leave out an edge the source does not support, and say so in a gap statement inside the figure.');
+    expect(read('coach.md')).toContain('The capability reads as edges only the SVG elements marked `data-pex-edge`: where a shape left unmarked draws an edge, a condition or a transition with no evidence reference, report a trust failure of class `reference`');
+    expect(read('coach.md')).toContain('A relationship marked drawn names a figure this candidate holds, by its page and the figure\'s `id` or the shell\'s `pex-figure-` anchor, or the assessment is invalid.');
+  });
+});

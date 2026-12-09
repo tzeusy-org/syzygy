@@ -13,7 +13,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
+import { stopRunRecord, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
 import { SETTINGS, asText, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { sha256Hex } from './fixtures.testkit.js';
@@ -241,7 +241,7 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
   const PAGES = ['index.html', 'evidence.html', 'pages/index.html', 'pages/journey.html'];
   const bytes = (value: unknown): Uint8Array => new TextEncoder().encode(asText(value));
   const intake = (candidate: string, value: unknown) => ({
-    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, settings: SETTINGS, captures: ['pages/journey.html#flow'], returned: { bytes: bytes(value) },
+    candidate, attempt: 'stand-in-coach', origin: 'stand-in' as const, pages: PAGES, figures: ['pages/journey.html#flow'], settings: SETTINGS, captures: ['pages/journey.html#flow'], returned: { bytes: bytes(value) },
   });
   const scored = (visual: unknown, relationships: unknown[]): Record<string, unknown> => ({
     format: 'polaris-explanation/assessment/1',
@@ -281,6 +281,12 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
         { dimension: 'navigation and evidence access', score: 3 }, { dimension: 'visual explanation', score: 3 }, { dimension: 'accessible use', score: 2 },
       ],
       UNOBSERVED_SIX,
+    ]);
+    // The relationship is not recorded as drawn for the later candidate: no valid assessment of it judged the relationship, so it
+    // is Unknown, not assessed for this candidate (0.2.5). The earlier candidate keeps its figure.
+    expect(stopRunRecord(second, { reason: 'plateau', detail: 'fixture stop', instant: '2026-12-08T00:00:00.000Z' }, {}).relationships).toEqual([
+      { candidate: EARLIER, relationships: [{ relationship: 'a request becomes a retry', disposition: 'drawn', figure: 'pages/journey.html#flow' }] },
+      { candidate: LATER, relationships: [{ relationship: 'a request becomes a retry', disposition: { unknown: 'not assessed for this candidate' } }] },
     ]);
   });
 

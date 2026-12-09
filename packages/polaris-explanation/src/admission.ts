@@ -31,6 +31,7 @@ const ACTIVE = new Set(['iframe', 'frame', 'frameset', 'object', 'embed', 'apple
 const READ_AS_WRITTEN: ReadonlySet<string> = new Set([
   'id', 'data-pex-kind', 'data-pex-framing', 'data-pex-ref', 'data-pex-disagrees', 'data-pex-figure', 'data-pex-text-equivalent',
   'data-pex-opening', 'data-pex-journey', 'data-pex-condition', 'data-pex-reason', 'data-pex-gap',
+  'data-pex-input', 'data-pex-step', 'data-pex-outcome', 'data-pex-branch', 'data-pex-limit', 'data-pex-edge',
 ]);
 /** HTML's void elements, which hold no text and so can be no block of a statement. */
 const VOID: ReadonlySet<string> = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
@@ -63,7 +64,7 @@ const LOCAL_PAINT = /^url\(#[A-Za-z][A-Za-z0-9_.-]*\)$/iu;
 /** The SVG attributes that are text, names or references, never read as CSS; xmlns is compared whole below. */
 const SVG_TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
   'id', 'class', 'role', 'lang', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-pex-ref', 'data-pex-figure',
-  'data-pex-text-equivalent', 'data-pex-opening', 'data-pex-journey', 'xmlns',
+  'data-pex-text-equivalent', 'data-pex-opening', 'data-pex-journey', 'data-pex-edge', 'xmlns',
 ]);
 const SVG_PLAIN_VALUE = /^[A-Za-z0-9#%., +-]*$/u;
 const SVG_TRANSFORM = /^(?:(?:matrix|translate|scale|rotate|skewx|skewy)\([0-9eE., +-]*\)[ ,]*)+$/iu;
