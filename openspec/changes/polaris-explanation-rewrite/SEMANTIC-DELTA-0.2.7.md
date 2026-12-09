@@ -33,12 +33,12 @@ clause says what it now does.
 |---|---|---|---|
 | 1 | PEX-REQ-001, 002, 011; (e) | This describes behaviour stricter than the clause at 0.2.6 and loosens nothing: nothing 0.2.6 withheld is admitted, kept, rendered or sent. A match in generated content withholds the whole item (a file's body or its name), never a span: the declared policy grants span redaction only to a public repository's project documentation, and treats what a session writes as excluded whole (`publicSourceScope.secretRedaction.appliesTo`; `screening.ts`'s head). A withheld page has a notice in its place; every other withheld item is a line of the contents. `redacted-span` is recorded for no item. The site's per-class count is the subject's exclusions | The contents now list a file whose name was withheld, by its marker (before, only the record held it) |
 | 2 | PEX-REQ-003 | A payload is recorded with every class it holds and goes only to a provider declared for each. RFC5-14 gives a composite "the **highest** class of any content it embeds" and says the project-documentation class "adds no ordering among classes"; with no order, every class is the reading that lets no class through under another's name. The scenario's destination is a send's, since no recipe field names one | None |
-| 5 | PEX-REQ-013; route note | The capability's check is static (loads and stops read from the files, admission refusing what would hide them); the browser run is the checker's, and its failure on a candidate with no trust failure still falsifies the requirement, so the static check's known residuals (`publication.ts`'s head) stay visible as risk. The disclosure is not a route stop: the code's route never listed it, and every page carries its link first in the body | None |
+| 5 | PEX-REQ-013; route note | The capability's check is static (loads and stops read from the files, admission refusing what would hide them); the browser run is the checker's, and its failure on a candidate with no trust failure still falsifies the requirement, so the static check's known residuals (`publication.ts`'s head) stay visible as risk. The disclosure is not a route stop: the code's route never listed it, and every page carries its link first in the body. So *ready*, which needs a valid assessment whose inspected scope includes every stop of the primary reading route (PEX-REQ-051), no longer needs that scope to include `disclosure.html`. At 0.2.6 the note made the disclosure a stop, so an assessment that left it out kept the candidate from *ready*. The disclosure page is still reached from every page's first link | None |
 | 6 | PEX-REQ-020 | Whitespace is the set ECMAScript's `\s` matches, named character by character (a no-break space matches a space); lines end at a line feed, a carriage return before it dropped; the elision rules are the code's | None |
 | 7 | PEX-REQ-022 | A check mark is the mark of a failed check or of a check not run. An evidence-route link is not one; a resolving reference's route says the cited text exists and not that the statement is right, which is the report the scenario "A passing check claims only what it checked" needs | None |
 | 8 | PEX-REQ-033; notes | An inference with no reference keeps its kind and fails the check: the capability never changes what an authored block says it is (PEX-REQ-011). A block is the element the conventions mark; whether a framing block states a fact is the coach's, now with a class to report it under, (g) `statement-kind` | `coach.md` and `conventions.md` say so (recipe version 7) |
-| 9 | PEX-REQ-034 | The check reads "inside a block, and holding text a reader sees"; whether that block is the qualified statement's is the coach's (class `qualification`), except a gap statement naming a figure, which 0.2.5's check places (PEX-REQ-032) | A qualification with no text a reader sees (empty, whitespace, a zero-width character, words only in a `title`) fails the check |
-| 10 | PEX-REQ-050 | A step's ceiling is fixed in the recipe's settings, under the recipe identity recorded before the first send, and named again in the attempt's entry. The budget's measure is one the session tool reports, never a currency, and equals the ceilings' | `--budget-measure` is refused outside the four reported measures; a step whose recipe ceilings are in another measure than the budget's does not start |
+| 9 | PEX-REQ-034 | The check reads characters, not rendering: a qualification stands inside a block and holds at least one character that is not whitespace, a format character, a combining mark or a filler that renders blank (U+115F, U+1160, U+3164, U+FFA0, U+2800). Text a style hides passes the check; it is the coach's judgment (class `qualification`) and the checker's browser run's, as for PEX-REQ-013. Whether the block is the qualified statement's is the coach's too, except a gap statement naming a figure, which 0.2.5's check places (PEX-REQ-032). Residuals the check does not see: text hidden by style (no display, no visibility, a colour equal to its background, a size of zero, an off-screen position); a character outside the listed set that some font renders blank; and words a reader cannot read for other reasons (a script the reader's fonts lack). Each is the coach's to report | A qualification holding no character but the excluded ones (empty, whitespace, a zero-width or other format character, combining marks alone, a listed filler, or words only in a `title`) fails the check |
+| 10 | PEX-REQ-050 | A step's ceiling is fixed in the recipe's settings, under the recipe identity recorded before the first send, and named again in the attempt's entry. The budget's measure is one the session tool reports, never a currency, and equals the ceilings' | `--budget-measure` is refused outside the four reported measures; a step whose recipe ceilings are in another measure than the budget's does not start: the author's, the coach's and the calibration pairwise step's each check for themselves |
 | 11 | PEX-REQ-052 | The provider is the one the attempt's send record names; the models are as the tool reported them. "One mechanical check disabled" becomes a check that cannot run, which a fixture can make (PEX-REQ-012's unreadable labels). The kept candidate is the first published one, as PEX-REQ-051 already said | The run record names the kept candidate (it was always `null`) |
 | 12 | PEX-REQ-021 | An outside link's check result is *external*, neither passed nor not run, so it never makes the kept candidate's stop *recipe defect* | `publication.ts` records `external` |
 | x0j4.11 | PEX-REQ-051 | A candidate published with no coach to assess it (no session launcher for the coach, and no coach result handed in) stops *evidence or access blocked*: the run could not go on for want of an input, the row's own words. *recipe defect* stays for a coach that gave no valid assessment, and for a coach step the recipe could not start. No stop reason is added: a sixth would reopen the closed five that PEX-REQ-051's oracle counts | `stop.ts` and `command.ts` |
@@ -348,8 +348,12 @@ At 0.2.7:
 
 > appears only in a footnote, an appendix, another page, a collapsed
 > element or a hover. The capability's check reads that each qualification
-> the conventions mark stands inside a block and holds text a reader sees;
-> whether that block is the one of the statement or figure it qualifies is
+> the conventions mark stands inside a block and holds at least one
+> character that is not whitespace, a format character, a combining mark or
+> a filler that renders blank (U+115F, U+1160, U+3164, U+FFA0, U+2800). It
+> reads characters, not rendering: whether text a style hides is seen is
+> the coach's judgment and the checker's browser run's, as for PEX-REQ-013.
+> Whether that block is the one of the statement or figure it qualifies is
 > the coach's judgment, and no check decides it, except that a gap statement
 > naming a figure stands in that figure's block (PEX-REQ-032). A
 > qualification outside its block, or holding no text a reader sees, is a
@@ -364,7 +368,7 @@ At 0.2.7:
 
 > - **Falsifier**: a qualification outside its statement's block; one
 >   hidden until hover, focus or expansion; a marked qualification that
->   holds no text a reader sees and passes the check.
+>   holds no character but those the check excludes and passes it.
 
 ### Item 10 — PEX-REQ-050: the ceiling's record and the one usage measure
 
@@ -523,6 +527,8 @@ All but the bead descriptions are tracked in this repository.
   cache-creation-input-tokens, cache-read-input-tokens); got ...". A run whose budget measure differs from the recipe
   settings' ceilings now stops *recipe defect* before the step starts ("settings.json gives its ceilings in
   output-tokens, and the run's budget is in input-tokens"); at 0.2.6 it started and compared counts in two measures.
+  The author step, the coach step and the calibration pairwise step each check; a coach step that refuses leaves the
+  published candidate unassessed, which stops *recipe defect* as a coach that could not start always has.
   An operator script passing any other measure stops working, and that is the intent.
 - **Item 12: a recorded check result changes value.** An outside link's check, `result: 'not-run'` at 0.2.6, is
   `result: 'external'`. Every reader of the value, found by a sweep of the tracked tree for the literals `not-run`
@@ -546,8 +552,10 @@ All but the bead descriptions are tracked in this repository.
   with "candidate <id> was published, and the run had no coach to assess it: ...", where 0.2.6 recorded *recipe
   defect*. The milestone 1 stand-in records keep the stop they were written with.
 - **Item 11: the run record's `keptCandidate`** names the first published candidate; at 0.2.6 it was always `null`.
-- **Item 9:** a qualification with no text a reader sees (empty, whitespace, a zero-width character, words only in a
-  `title`) is now a failed check, marked where it stands, and a trust failure of class `qualification`.
+- **Item 9:** a qualification holding no character but whitespace, format characters, combining marks or the listed
+  blank fillers (U+115F, U+1160, U+3164, U+FFA0, U+2800), or words only in a `title`, is now a failed check, marked
+  where it stands, and a trust failure of class `qualification`. Text hidden by style still passes the check; the
+  coach is told it is its to report.
 - **Item 1:** the contents page now lists, by its marker, a file whose name screening withheld; before, only the record
   held it.
 
@@ -577,7 +585,7 @@ below. The sweep reads this specification's own identifiers, not RFC5-14's or RF
 | `AGENTS.md`, `PROJECT-STATUS.md` | Name 0.2.7 and A-467 |
 | `AGENT-ADOPTIONS.md` | Row A-467 |
 | `packages/polaris-explanation/recipe/*.md` | The five headings say recipe version 7. `coach.md` gives the coach the two judgments and the meaning of each check result. `conventions.md` gives the author the framing and qualification rules |
-| `publication.ts`, `stop.ts`, `statements.ts`, `session.ts`, `run-record.ts`, `index.ts`, `vocabulary.ts` (a comment), `command.ts`, `session-runner.ts`, `coach-step.ts` and their tests | The implementation of 0.2.7 (A-467) |
+| `publication.ts`, `stop.ts`, `statements.ts`, `session.ts`, `run-record.ts`, `index.ts`, `vocabulary.ts` (a comment), `command.ts`, `session-runner.ts`, `coach-step.ts`, `calibration-pairwise.ts` and their tests, with `coach-fixtures.testkit.ts` | The implementation of 0.2.7 (A-467); `calibration-pairwise.ts` and the testkit joined after the #1233 review (S1, N1); at `c93d25950` neither held a literal of the sweep, and the comment added to `calibration-pairwise.ts` now cites PEX-REQ-050 |
 | Other code under `packages/polaris-explanation/src/` and `apps/syzygy/src/explain/` that cites the requirements (`capture.ts`, `egress.ts`, `git-source.ts`, `screening-policy.ts`, `site-audit.ts`, `classification.ts`, `declaration.ts`, `disclosure.ts`, `evidence.ts`, `links.ts`, `markup.ts`, `screening.ts`, `shell-pages.ts`, `source-preparation.ts`, `assessment.ts`, `coach.ts`, the testkits and the other `pex-req-*` files) | Unchanged. Each cites an obligation 0.2.7 keeps, or already does what 0.2.7 now states (items 1, 2, 5, 6, 7, 8) |
 | `docs/polaris-explanation/DESIGN-PROFILE.md` | Unchanged. It cites PEX-REQ-013, 021, 051 and 052 for evidence the coach reads, and that evidence is still recorded |
 | `scripts/build_polaris_explanation_spec_dependencies.py` | Unchanged: it reads PEX-REQ-001 as a fixture row |

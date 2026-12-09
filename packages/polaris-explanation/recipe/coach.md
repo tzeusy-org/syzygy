@@ -39,6 +39,10 @@ directory holds; read it first, then this file.
    A condition or an Unknown's reason that stands in the block of
    another statement than the one it limits: report class
    `qualification`, its block as `subject`.
+   A qualification whose text a style hides (no display, no
+   visibility, a colour or size that cannot be read): report class
+   `qualification`, its block as `subject`. The check reads characters,
+   not styles.
 5. `relationships.json`: the required relationships earlier assessments
    in this run listed, or that there are none yet. Carry each one
    forward: say whether this candidate draws it, and add any you find. A

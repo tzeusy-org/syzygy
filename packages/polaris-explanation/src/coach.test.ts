@@ -182,6 +182,11 @@ describe('an outside link\'s result reaches the coach and the author as `externa
     ]);
   });
 
+  it('leaves a qualification hidden by style to the coach (#1233 S2)', () => {
+    const coach = readFileSync(new URL('../recipe/coach.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
+    expect(coach).toContain('A qualification whose text a style hides (no display, no visibility, a colour or size that cannot be read): report class `qualification`, its block as `subject`. The check reads characters, not styles.');
+  });
+
   it('tells the coach what each result means', () => {
     const coach = readFileSync(new URL('../recipe/coach.md', import.meta.url), 'utf8').replace(/\s+/gu, ' ');
     expect(coach).toContain('Each result is `passed`, `failed`, `not-run` (the check could not run) or `external` (a link outside the site, marked as external and neither fetched nor resolved; not a check not run).');

@@ -63,7 +63,7 @@ describe('the pairwise judgement is calibration-only: the command\'s loop cannot
 const PAGE = (title: string): string => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><p>${title}</p></body></html>\n`;
 const VALID = { format: PAIRWISE_FORMAT, tasks: [1, 2, 3, 4, 5].map((task) => ({ task, better: task === 2 ? 'first' : 'neither', why: `task ${task} reason` })) };
 
-async function runPairwise(answers: Readonly<Record<string, string | undefined>>) {
+async function runPairwise(answers: Readonly<Record<string, string | undefined>>, extra: readonly string[] = []) {
   const { scratch, subject } = scratchWithSubject();
   const site = (name: string): string => {
     const directory = join(scratch, name, 'site');
@@ -90,7 +90,7 @@ async function runPairwise(answers: Readonly<Record<string, string | undefined>>
   const out = join(scratch, 'out');
   const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration',
     writeDeclaration(scratch, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n'),
-    '--budget', '1000', '--recipe', writeCoachRecipe(scratch)];
+    '--budget', '1000', '--recipe', writeCoachRecipe(scratch), ...extra];
   const result = await runExplain(args, {
     ...dependencies(() => loadDeclaredPolicy()),
     now: steppingClock(),
@@ -141,6 +141,17 @@ describe('the pairwise step, through the command\'s own runner', () => {
         'its tasks is not a list',
       ] } },
     ]);
+  });
+
+  it('starts no attempt when the recipe\'s ceilings are in another measure than the run\'s budget (PEX-REQ-050; #1233 S1)', async () => {
+    const run = await runPairwise({ 'pairwise-1': `${JSON.stringify(VALID)}\n`, 'pairwise-2': `${JSON.stringify(VALID)}\n` }, ['--budget-measure', 'input-tokens']);
+    expect(run.seen).toEqual([]);
+    expect(run.judgements).toEqual([]);
+    expect(run.record['attempts']).toEqual([]);
+    expect(run.record['stop']).toMatchObject({
+      reason: 'recipe defect',
+      detail: 'no candidate was published: no pairwise attempt was started: settings.json gives its ceilings in output-tokens, and the run\'s budget is in input-tokens',
+    });
   });
 });
 

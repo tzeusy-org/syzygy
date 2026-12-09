@@ -20,8 +20,11 @@ const BLOCK_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', '
 // One string, so the battery's C3 sweep does not read the line-break element's name as response-compression code.
 const PHRASING = new Set('a em strong b i small sub sup mark code kbd samp var abbr dfn cite q span br'.split(' '));
 
-/** A character a reader sees: neither whitespace nor an invisible format character. A qualification needs one (PEX-REQ-034). */
-const SEEN_TEXT = /[^\s\p{Cf}]/u;
+/** A qualification needs one character that is none of: whitespace (ECMAScript's `\s`), a format character (`\p{Cf}`), a
+ * combining mark (`\p{M}`, so text of combining marks alone, U+034F among them, holds none), or a filler that renders blank: the
+ * Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, and the blank braille pattern U+2800 (PEX-REQ-034; #1233 S2). This reads
+ * characters, not rendering: text a style hides passes it, and is the coach's and the checker's browser run's to find. */
+const SEEN_TEXT = /[^\s\p{Cf}\p{M}\u115F\u1160\u3164\uFFA0\u2800]/u;
 
 /** The three marks of a qualification (PEX-REQ-034). */
 export const QUALIFICATIONS = ['data-pex-condition', 'data-pex-reason', 'data-pex-gap'] as const;
@@ -205,8 +208,9 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
       continue;
     }
     if (!SEEN_TEXT.test(textOf(element))) {
-      // A qualification a reader sees only on hover (a title) or not at all is not shown in its block (syzygy-x0j4.20 item 9).
-      findings.push({ check: 'qualification', element, after: false, detail: `the qualification (${mark}) holds no text a reader sees without interaction` });
+      // A qualification whose words are only in a title (shown on hover), or that holds no character but those SEEN_TEXT
+      // excludes, does not state its qualification in its block (syzygy-x0j4.20 item 9).
+      findings.push({ check: 'qualification', element, after: false, detail: `the qualification (${mark}) holds no character but whitespace, format characters, combining marks or blank fillers` });
     }
     // A gap statement that names a figure (PEX-REQ-032) stands inside that figure's block; the mark goes where it stands.
     const gap = attributeOf(element, 'data-pex-gap');

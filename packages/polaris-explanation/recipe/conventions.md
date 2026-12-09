@@ -188,9 +188,11 @@ anything a reader must open or hover:
   inside that figure's block; one that names a figure and stands
   anywhere else is a failed check, marked where it stands.
 
-A qualification with no block around it, or one that holds no text a
-reader sees (empty, or words only in a `title`), is a failed check
-(PEX-REQ-034), marked where it stands. The shell's own marks stand inside the block
+A qualification with no block around it, or one that holds no character
+but whitespace, format characters, combining marks or blank fillers
+(empty, or words only in a `title`), is a failed check (PEX-REQ-034),
+marked where it stands. Never hide a qualification's text by style: the
+coach reports it. The shell's own marks stand inside the block
 they are about.
 
 ## Marked disagreements

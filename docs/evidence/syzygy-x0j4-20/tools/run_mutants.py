@@ -4,7 +4,8 @@ settlement makes. An outside link's check result is `external`, not a check not 
 *evidence or access blocked*, not *recipe defect* (x0j4.11); the record names the kept candidate (item 11); a qualification
 with no text a reader sees fails its check (item 9); the budget's measure is one the session tool reports and the recipe's
 ceilings share (item 10); and the contents list a file whose name screening withheld (item 1). Three more pin item 12's readers: the coach's
-checks.json, the author's repair hand-over and the coach's instructions carry `external` as recorded. Each mutant is observed through
+checks.json, the author's repair hand-over and the coach's instructions carry `external` as recorded. The #1233 review added five: the blank fillers and combining-only
+text (S2), the coach told of styled-hidden text, and the coach's and the pairwise step's own measure checks (N1, S1). Each mutant is observed through
 the test file that states the property.
 
 Each mutant replaces one fragment (`old`, which must occur exactly once) with `new` in one file, runs the test file, records the
@@ -43,6 +44,10 @@ TSTATEMENTS = ("unit", "packages/polaris-explanation/src/statements.test.ts")
 TSESSION = ("unit", "packages/polaris-explanation/src/session.test.ts")
 TCOMMAND = ("unit", "apps/syzygy/src/explain/command.test.ts")
 TCOACH = ("unit", "packages/polaris-explanation/src/coach.test.ts")
+TPACKET = ("integration", "apps/syzygy/src/explain/coach-packet.test.ts")
+TPAIRWISE = ("integration", "apps/syzygy/src/explain/calibration-pairwise.test.ts")
+COACH_STEP = "apps/syzygy/src/explain/coach-step.ts"
+PAIRWISE = "apps/syzygy/src/explain/calibration-pairwise.ts"
 COACH = "packages/polaris-explanation/src/coach.ts"
 ASSESSMENT = "packages/polaris-explanation/src/assessment.ts"
 COACH_MD = "packages/polaris-explanation/recipe/coach.md"
@@ -80,8 +85,18 @@ MUTANTS = [
      "    if (!SEEN_TEXT.test(textOf(element))) {",
      "    if (false) {", TSTATEMENTS),
     ("Q2-format-character-seen", "PEX-REQ-034", "a qualification holding only a zero-width character passes the check", STATEMENTS,
-     "const SEEN_TEXT = /[^\\s\\p{Cf}]/u;",
-     "const SEEN_TEXT = /[^\\s]/u;", TSTATEMENTS),
+     "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+     "const SEEN_TEXT = /[^\\s\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;", TSTATEMENTS),
+    # #1233 S2: the blank fillers and combining-only text read as text again.
+    ("Q3-blank-fillers-seen", "PEX-REQ-034", "a qualification holding only a Hangul filler or the blank braille pattern passes", STATEMENTS,
+     "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+     "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}]/u;", TSTATEMENTS),
+    ("Q4-combining-only-seen", "PEX-REQ-034", "a qualification holding only combining marks passes", STATEMENTS,
+     "const SEEN_TEXT = /[^\\s\\p{Cf}\\p{M}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;",
+     "const SEEN_TEXT = /[^\\s\\p{Cf}\\u115F\\u1160\\u3164\\uFFA0\\u2800]/u;", TSTATEMENTS),
+    ("Q5-coach-not-told-styles", "PEX-REQ-034", "the coach is not told a qualification hidden by style is its to report", COACH_MD,
+     "   A qualification whose text a style hides (no display, no\n   visibility, a colour or size that cannot be read): report class\n   `qualification`, its block as `subject`. The check reads characters,\n   not styles.\n",
+     "", TCOACH),
     # Item 10: any lowercase measure name taken; the step's measure not compared; the author step not given the budget's measure.
     ("B1-any-measure-name", "PEX-REQ-050", "a budget in a measure the session tool does not report is taken", COMMAND,
      "  if (!(USAGE_MEASURES as readonly string[]).includes(measure)) {",
@@ -89,6 +104,13 @@ MUTANTS = [
     ("B2-measures-not-compared", "PEX-REQ-050", "a step starts with ceilings in another measure than the budget's", SESSION,
      "  if (settings.ceilings.measure !== budgetMeasure) {",
      "  if (false) {", TSESSION),
+    # #1233 N1 and S1: the coach step's and the pairwise step's own checks, each reached with no author step before it.
+    ("B4-coach-step-unchecked", "PEX-REQ-050", "a coach attempt starts with ceilings in another measure than the budget's", COACH_STEP,
+     "  const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);",
+     "  const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');", TPACKET),
+    ("B5-pairwise-step-unchecked", "PEX-REQ-050", "a pairwise attempt starts with ceilings in another measure than the budget's", PAIRWISE,
+     "    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);",
+     "    const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');", TPAIRWISE),
     ("B3-author-step-not-given-the-budget", "PEX-REQ-050", "the author step starts under a budget in another measure than its ceiling", RUNNER,
      "run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);",
      "run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, 'output-tokens');", T050),

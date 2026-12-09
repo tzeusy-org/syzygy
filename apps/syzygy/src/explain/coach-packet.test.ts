@@ -422,6 +422,21 @@ describe('the design profile: handed only as the recipe names it, by version and
   });
 });
 
+describe('the coach step checks its own ceilings against the run\'s budget measure (PEX-REQ-050; #1233 N1)', () => {
+  it('starts no coach attempt when the recipe\'s ceilings are in another measure, even when the author step did not check', async () => {
+    // A session step that starts nothing and publishes nothing of its own, so the stand-in author's result is published
+    // without an author step reading the settings; only the coach step's own check stands between it and a coach attempt.
+    const run = await runCoached({ coach: asText(wellFormed()), args: ['--budget-measure', 'input-tokens'], sessions: async () => undefined });
+    expect(run.seen.map((start) => start.attempt)).toEqual([]);
+    expect(run.record['assessments']).toEqual([]);
+    const candidate = (run.record['candidates'] as { identity: string }[])[0]!.identity;
+    expect(run.record['stop']).toMatchObject({
+      reason: 'recipe defect',
+      detail: `candidate ${candidate} was published, but no coach assessed it: no coach attempt was started: settings.json gives its ceilings in output-tokens, and the run's budget is in input-tokens, so no candidate has a valid assessment`,
+    });
+  });
+});
+
 describe('a coach attempt with no usable result, and a stand-in that records no coach', () => {
   it('records an invalid assessment, from the attempt, when the stand-in coach returned nothing', async () => {
     const run = await runCoached({ coach: null });

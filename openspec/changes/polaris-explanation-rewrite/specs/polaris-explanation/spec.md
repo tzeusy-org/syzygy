@@ -1315,8 +1315,12 @@ without any interaction. This covers a condition the author attaches, an
 Unknown's reason, a gap statement, and every shell mark. None of them
 appears only in a footnote, an appendix, another page, a collapsed
 element or a hover. The capability's check reads that each qualification
-the conventions mark stands inside a block and holds text a reader sees;
-whether that block is the one of the statement or figure it qualifies is
+the conventions mark stands inside a block and holds at least one
+character that is not whitespace, a format character, a combining mark or
+a filler that renders blank (U+115F, U+1160, U+3164, U+FFA0, U+2800). It
+reads characters, not rendering: whether text a style hides is seen is
+the coach's judgment and the checker's browser run's, as for PEX-REQ-013.
+Whether that block is the one of the statement or figure it qualifies is
 the coach's judgment, and no check decides it, except that a gap statement
 naming a figure stands in that figure's block (PEX-REQ-032). A
 qualification outside its block, or holding no text a reader sees, is a
@@ -1335,7 +1339,7 @@ trust failure, whether a check finds it or the coach reports it.
 - **Oracle independence**: the checker's parser and rendering.
 - **Falsifier**: a qualification outside its statement's block; one
   hidden until hover, focus or expansion; a marked qualification that
-  holds no text a reader sees and passes the check.
+  holds no character but those the check excludes and passes it.
 
 #### Scenario: A condition is read with its statement
 
