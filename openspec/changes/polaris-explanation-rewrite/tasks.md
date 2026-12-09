@@ -1,6 +1,6 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.N, adopted by agent adoption A-475
+> Tasks for `polaris-explanation` 0.2.10, adopted by agent adoption A-475
 > (2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
@@ -56,7 +56,7 @@ a provider or the network.
   capability's author session). Answered yes on 2026-12-08
   (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). No task below uses
   the answer: this version gives no session the unscreened clone.
-  *Stale since 2026-12-09 (0.2.N, A-475): PEX-REQ-003 gives an author
+  *Stale since 2026-12-09 (0.2.10, A-475): PEX-REQ-003 gives an author
   attempt the author's view, the pinned commit's tracked files
   unscreened (`design.md`, "The author's view"), and task 1.19 uses the
   answer.*
@@ -112,7 +112,7 @@ an author session second.
   a stand-in author only: no input of the command gives a session
   started on a provider the unscreened clone, for any subject. Done by
   syzygy-x0j4.4.2: the access is a field of the stand-in's recorded
-  configuration only. *Stale since 2026-12-09 (0.2.N, A-475): the
+  configuration only. *Stale since 2026-12-09 (0.2.10, A-475): the
   command gives the real author the view by default (1.19); a stand-in's
   configuration still decides the statement in stand-in mode.*
 - [x] 1.0 Create the workspace package `packages/polaris-explanation`

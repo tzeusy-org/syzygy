@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.N. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.10. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -245,7 +245,7 @@ exits. It asks no question and takes no consent.
 | `--budget <number>` and `--budget-measure <name>` | The run's budget in one usage measure the session tool reports; the default measure is output tokens |
 | `--recipe <dir>` | The recipe; the default is the one shipped in the package |
 | `--stand-in <dir>` | Recorded session results used in place of real sessions, for the checker and the conformance tests |
-| `--admitted-only` | The author is not given the author's view: every session reads the admitted set only, as before 0.2.N, and the run record and the disclosure say no session was given the unscreened clone |
+| `--admitted-only` | The author is not given the author's view: every session reads the admitted set only, as before 0.2.10, and the run record and the disclosure say no session was given the unscreened clone |
 
 The command exits 0 when a run stops with any of the five stop reasons,
 and prints the stop reason and, last, the record's digest. It exits
@@ -307,7 +307,7 @@ rests on, not which stops were inspected, and a site with many figures
 can still be *ready within inspected scope*. A candidate has one
 assessment.
 
-**The author's view.** Adopted in 0.2.N (syzygy-x0j4.10), on the
+**The author's view.** Adopted in 0.2.10 (syzygy-x0j4.10), on the
 owner's ruling and the owner's stated trade-off, quoted exactly: "I'm
 not so fussed about data controls; care a lot more about being able to
 build a functional and usable platform". The first real run (M1-F, on
@@ -452,7 +452,7 @@ relationships that need one.
 
 Nothing in this table blocks a builder. The one owner question, Q-1,
 is answered: an author session may read unscreened source
-(`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). Since 0.2.N this
+(`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`). Since 0.2.10 this
 version uses the answer: an author attempt reads the pinned commit's
 tracked files unscreened ("The author's view" above). The disclosure of
 PEX-REQ-004 and the screening of what is kept or published stay.

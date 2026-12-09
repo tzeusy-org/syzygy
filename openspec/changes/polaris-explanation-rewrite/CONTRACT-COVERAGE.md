@@ -1,6 +1,6 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.N**, adopted
+> **Travels with the specification it covers, version 0.2.10**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no row here.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -13,7 +13,7 @@
 > amended thirteen requirements and four reader notes; one row here
 > changed: RFC5-17's redacted span is N/A, as the capability redacts no span.
 > 0.2.8 (A-472) changed the design profile's version and U-4, and no row
-> here. 0.2.N (A-475) gave an author attempt the author's view, and split
+> here. 0.2.10 (A-475) gave an author attempt the author's view, and split
 > one row here: RFC6-27's derived-content limb stays covered for every
 > session but an author given the view, and is N/A for that author.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
@@ -37,7 +37,7 @@
 > seventh N/A row, RFC5-17's redacted span, was a covered row until 0.2.7
 > (A-467) settled that the capability redacts no span; no review has
 > read it either. The eighth, RFC6-27's derived-content limb for an
-> author given the view, was split from a covered row at 0.2.N (A-475),
+> author given the view, was split from a covered row at 0.2.10 (A-475),
 > and no review has read it.
 
 ## The reading every N/A rests on

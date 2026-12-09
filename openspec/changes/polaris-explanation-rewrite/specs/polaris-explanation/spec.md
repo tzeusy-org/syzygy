@@ -1,16 +1,16 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.N, adopted by agent adoption A-475**
+> **Version 0.2.10, adopted by agent adoption A-475**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.N`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.N amends PEX-REQ-003, PEX-REQ-004,
+> with the tag `polaris-explanation-v0.2.10`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.10 amends PEX-REQ-003, PEX-REQ-004,
 > PEX-REQ-005, one row of PEX-REQ-051's stop table, O-4, one reader note,
 > U-7 and Q-1, and adds or retires no requirement or scenario: an author
 > attempt, unless the operator asks otherwise, is given the *author's
 > view*, the pinned commit's tracked files read-only and unscreened, as
 > the owner's ruling on Q-1 permits; it is disclosed, and everything kept
 > or published is screened as before (syzygy-x0j4.10;
-> `SEMANTIC-DELTA-0.2.N.md`). 0.2.8, adopted by A-472 with the tag
+> `SEMANTIC-DELTA-0.2.10.md`). 0.2.8, adopted by A-472 with the tag
 > `polaris-explanation-v0.2.8`, changed one reader note and one
 > open question, and no requirement or scenario: the design profile is
 > version 4, after version 3's trial (syzygy-x0j4.34; the "Design profile"
@@ -1911,13 +1911,13 @@ Each is deliberately outside this capability (CC-SPEC-5).
 ## Questions, and whose each is
 
 Recorded under CC-SPEC-6. Q-1 is the owner's and the owner has answered
-it; no requirement settles it, and since 0.2.N PEX-REQ-003 uses the
+it; no requirement settles it, and since 0.2.10 PEX-REQ-003 uses the
 answer to give an author attempt the author's view. Q-2 and Q-3 are agents' readings and are settled in this
 version. A reviewer or the owner may reclassify any of them.
 
 | # | Question | Whose | Why no requirement settles it |
 |---|---|---|---|
-| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | The answer is the owner's, not a requirement's. PEX-REQ-003 uses it, since 0.2.N, for the author's view only: an author attempt reads the pinned commit's tracked files unscreened, and the coach and the escalation never do (D11 covers no other session). PEX-REQ-004 binds the disclosure. Giving the view is an agent adoption the owner may veto; a run with the admitted set only still meets every requirement |
+| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | The answer is the owner's, not a requirement's. PEX-REQ-003 uses it, since 0.2.10, for the author's view only: an author attempt reads the pinned commit's tracked files unscreened, and the coach and the escalation never do (D11 covers no other session). PEX-REQ-004 binds the disclosure. Giving the view is an agent adoption the owner may veto; a run with the admitted set only still meets every requirement |
 | Q-2 | Where a kept explanation lives | Agents. Settled: in the operator's output directory, outside every repository | PEX-REQ-005 and NG-13 settle it. Nothing here writes into a repository the owner does not own |
 | Q-3 | Whether an explanation is a narrative artifact of the intent surface that contract RFC 0007 governs | Agents. Settled: it is not | NG-14 says so and names what would change it |
 | Q-4 | Any change to what leaves the machine, or to the D11 exception | The owner (classes 2 and 4) | NG-9. It is a standing owner class, not a question a builder waits on: every requirement is built against egress and the exception as they stand |
