@@ -1,7 +1,8 @@
 // PEX-REQ-031 — The site gives one representative journey, with its branches and limits. A checker publishes fixture candidates:
 // a journey of three steps and one limit, on a page the opening links to; an Unknown with its reason in the journey's place; a
 // site with neither; and, for the falsifier, a journey of one step, a journey with a step marked framing, a journey with no branch
-// or limit after it and no fixed form, and a journey on a page the opening does not link to.
+// or limit after it and no fixed form, a journey whose limit is marked framing (0.2.5, #1230 S1: a branch or limit carries a
+// kind), and a journey on a page the opening does not link to.
 //
 // Oracle: in the first site exactly one section is identified as the journey; it names an input and an outcome, holds at least
 // two ordered steps each carrying a kind, is followed by a limit block, and is reachable from the opening. The second passes
@@ -71,6 +72,7 @@ const NEITHER = {
 const ONE_STEP = { 'index.html': entry(), 'journey.html': journey([STEP_2], LIMIT) };
 const FRAMED = { 'index.html': entry(), 'journey.html': journey([STEP_1, FRAMING_STEP], LIMIT) };
 const NO_LIMIT = { 'index.html': entry(), 'journey.html': journey([STEP_1, STEP_2], '<p data-pex-framing="">That is one run.</p>') };
+const FRAMED_LIMIT = { 'index.html': entry(), 'journey.html': journey([STEP_1, STEP_2], '<p data-pex-framing="" data-pex-limit="">A timeout ends the run with an error.</p>') };
 const UNLINKED = { 'index.html': entry(false), 'journey.html': journey([STEP_1, STEP_2], LIMIT) };
 
 const checksOf = (run: PublishedRun): unknown[][] => (run.record['checks'] as Record<string, unknown>[])
@@ -147,7 +149,11 @@ describe('PEX-REQ-031: the site gives one representative journey, with its branc
   });
 
   it('fails a journey with no branch or limit after it and no fixed form (falsifier)', async () => {
-    await failsAtJourney(NO_LIMIT, 'no block marked as a branch or a limit follows the journey, nor the fixed form saying the author identified none');
+    await failsAtJourney(NO_LIMIT, 'no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+  });
+
+  it('fails a journey whose limit is marked framing: a branch or limit carries a kind (falsifier)', async () => {
+    await failsAtJourney(FRAMED_LIMIT, 'no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
   });
 
   it('fails a journey on a page the opening\'s page does not link to (falsifier)', async () => {

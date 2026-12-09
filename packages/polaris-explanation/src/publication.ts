@@ -66,7 +66,7 @@
 //   failure is a trust failure of class opening-or-journey.
 // - Every SVG element of a figure marked `data-pex-edge` carries an evidence reference on itself or on a `<g>` around it; one that
 //   does not is kept as drawn, and a failed reference check is marked at the figure. Nothing is removed. An unmarked shape is the
-//   coach's to judge.
+//   coach's to judge. An edge marked in a drawing outside a marked figure is a failed reference check, marked after the drawing.
 // - Each figure is listed by the site paths a coach may name it by, so an assessment that marks a relationship drawn at a figure
 //   the candidate does not hold is invalid (`assessment.ts`).
 // No wording the shell writes calls a statement true, verified or proven, and none calls an authored statement observed.
@@ -571,6 +571,16 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       insertions.push({ at: element.close!.end, text: failed.mark });
       checks.push({ check: 'text-equivalent', subject: failed.subject, result: 'failed', detail });
       route.push({ kind: 'figure', href: failed.subject, label: `Drawing ${counters.drawing} of ${name}, outside a marked figure (no text equivalent: check failed)` });
+      // An edge marked outside a marked figure: no figure's edge check reads it, so its reference check fails where it stands,
+      // after the drawing (x0j4.6.1 review N3).
+      const strays = [...elementsOf(element.children)].filter((inner) => inner.namespace === 'svg' && hasAttribute(inner, 'data-pex-edge'));
+      strays.forEach((_edge, index) => {
+        const strayDetail = `the drawing's marked edge ${index + 1} of ${strays.length} stands outside a figure marked data-pex-figure, so no figure's edge check reads its evidence reference`;
+        const stray = failedMark('reference', strayDetail);
+        insertions.push({ at: element.close!.end, text: stray.mark });
+        checks.push({ check: 'reference', subject: stray.subject, result: 'failed', detail: strayDetail });
+        trustFailures.push({ class: 'reference', foundBy: 'check:reference', subject: stray.subject, detail: strayDetail });
+      });
       continue;
     }
     if (element.namespace !== 'html') continue;

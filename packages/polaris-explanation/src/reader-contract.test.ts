@@ -65,7 +65,8 @@ describe('checkJourney (PEX-REQ-031)', () => {
   it('passes a journey of steps with a limit after it, on the opening\'s page or one it links to', () => {
     expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}${JOURNEY}${LIMIT}`)])))
       .toEqual(['passed', 'the journey names its input and its outcome, holds 2 steps each of a kind, and is followed by a branch or limit', undefined, undefined]);
-    expect(result(checkJourney([pageOf('pages/index.html', OPENING, ['pages/flow.html']), pageOf('pages/flow.html', JOURNEY), pageOf('pages/fail.html', LIMIT)]))[0]).toBe('passed');
+    // The limit on a page the reader reaches through the journey's page (#1230 N1).
+    expect(result(checkJourney([pageOf('pages/index.html', OPENING, ['pages/flow.html']), pageOf('pages/flow.html', JOURNEY, ['pages/fail.html']), pageOf('pages/fail.html', LIMIT)]))[0]).toBe('passed');
     expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}${JOURNEY}<p data-pex-framing="">The author identified no branch or limit of this journey.</p>`)])))
       .toEqual(['passed', 'the journey names its input and its outcome, holds 2 steps each of a kind, and is followed by the fixed form saying the author identified no branch or limit', undefined, undefined]);
   });
@@ -82,15 +83,46 @@ describe('checkJourney (PEX-REQ-031)', () => {
     const one = '<div data-pex-journey=""><p data-pex-step="" data-pex-framing="">Then it is sent.</p></div>';
     expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}${one}`)]))).toEqual([
       'failed',
-      'the journey names no starting input (data-pex-input); the journey names no outcome (data-pex-outcome); the journey holds one step between its input and its outcome, where it needs two or more; a step carries no kind of statement: each step is a block of a kind, never framing; no block marked as a branch or a limit follows the journey, nor the fixed form saying the author identified none',
+      'the journey names no starting input (data-pex-input); the journey names no outcome (data-pex-outcome); the journey holds one step between its input and its outcome, where it needs two or more; a step carries no kind of statement: each step is a block of a kind, never framing; no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none',
       'pages/index.html', 'div',
     ]);
   });
 
+  it('fails an empty declared purpose (#1230 S1)', () => {
+    expect(result(checkOpening([pageOf('pages/index.html', '<p data-pex-opening="" data-pex-kind="declares" data-pex-ref="ok/README.md#L1"> </p>')])))
+      .toEqual(['failed', 'the opening\'s first block is marked as what the subject declares but holds no text', 'pages/index.html', 'p']);
+  });
+
+  it('fails an empty or framing input, step, outcome, branch or limit (#1230 S1, S2 X3, N2)', () => {
+    const detail = (markup: string): string => checkJourney([pageOf('pages/index.html', `${OPENING}${markup}`)]).detail;
+    // Empty input and outcome, each with a kind.
+    expect(detail(`${JOURNEY.replace('A call to get(url).', ' ')}${LIMIT}`)).toBe('the journey names no starting input (data-pex-input)');
+    expect(detail(`${JOURNEY.replace('A Response comes back.', '')}${LIMIT}`)).toBe('the journey names no outcome (data-pex-outcome)');
+    // Framing input and outcome, with text.
+    expect(detail(`${JOURNEY.replace('<p data-pex-kind="declares" data-pex-input=""', '<p data-pex-framing="" data-pex-input=""')}${LIMIT}`))
+      .toBe('the journey\'s input carries no kind of statement: it is a block of a kind, never framing');
+    expect(detail(`${JOURNEY.replace('<p data-pex-kind="implementation" data-pex-outcome=""', '<p data-pex-framing="" data-pex-outcome=""')}${LIMIT}`))
+      .toBe('the journey\'s outcome carries no kind of statement: it is a block of a kind, never framing');
+    // An empty step of a kind.
+    expect(detail(`${JOURNEY.replace('The session sends it.', '')}${LIMIT}`)).toBe('a step holds no text');
+    // A framing limit, and an empty limit of a kind.
+    expect(detail(`${JOURNEY}<p data-pex-framing="" data-pex-limit="">A timeout ends the call.</p>`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+    expect(detail(`${JOURNEY}${LIMIT.replace('A timeout ends the call.', '')}`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+  });
+
+  it('fails a step after the outcome, the fixed form before the journey, and a limit on a page no reader reaches (#1230 S2 X2, X4, N1)', () => {
+    const detail = (pages: ContractPage[]): string => checkJourney(pages).detail;
+    const late = '<li data-pex-step="" data-pex-kind="implementation" data-pex-ref="ok/x.py#L1">A late step.</li>';
+    expect(detail([pageOf('pages/index.html', `${OPENING}${JOURNEY.replace('</section>', `<ol data-pex-framing="">${late}</ol></section>`)}${LIMIT}`)]))
+      .toBe('a step stands after the journey\'s outcome');
+    expect(detail([pageOf('pages/index.html', `${OPENING}<p data-pex-framing="">The author identified no branch or limit of this journey.</p>${JOURNEY}`)])).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+    expect(detail([pageOf('pages/index.html', OPENING, ['pages/flow.html']), pageOf('pages/flow.html', JOURNEY), pageOf('pages/fail.html', LIMIT)])).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+  });
+
   it('fails a journey with no branch or limit after its outcome, a limit before it, steps out of order, two journeys, and an unreachable page', () => {
     const detail = (pages: ContractPage[]): string => checkJourney(pages).detail;
-    expect(detail([pageOf('pages/index.html', `${OPENING}${JOURNEY}`)])).toBe('no block marked as a branch or a limit follows the journey, nor the fixed form saying the author identified none');
-    expect(detail([pageOf('pages/index.html', `${OPENING}${LIMIT}${JOURNEY}`)])).toBe('no block marked as a branch or a limit follows the journey, nor the fixed form saying the author identified none');
+    expect(detail([pageOf('pages/index.html', `${OPENING}${JOURNEY}`)])).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+    expect(detail([pageOf('pages/index.html', `${OPENING}${LIMIT}${JOURNEY}`)])).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
     expect(detail([pageOf('pages/index.html', `${OPENING}${JOURNEY.replace('<p data-pex-kind="declares" data-pex-input=""', '<p data-pex-kind="declares" data-pex-x=""').replace('</section>', '<p data-pex-kind="declares" data-pex-input="" data-pex-ref="ok/r#L1">Late input.</p></section>')}${LIMIT}`)]))
       .toBe('a step stands before the journey\'s input');
     expect(detail([pageOf('pages/index.html', `${OPENING}${JOURNEY}${JOURNEY}${LIMIT}`)])).toBe('the site marks 2 journeys, where it gives one');

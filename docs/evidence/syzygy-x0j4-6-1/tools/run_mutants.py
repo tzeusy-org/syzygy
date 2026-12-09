@@ -38,6 +38,7 @@ T031 = ("integration", "apps/syzygy/src/explain/pex-req-031.test.ts")
 T032 = ("integration", "apps/syzygy/src/explain/pex-req-032.test.ts")
 T040 = ("integration", "apps/syzygy/src/explain/pex-req-040.test.ts")
 TREL = ("unit", "packages/polaris-explanation/src/relationships.test.ts")
+TRC = ("unit", "packages/polaris-explanation/src/reader-contract.test.ts")
 TCOACH = ("unit", "packages/polaris-explanation/src/coach.test.ts")
 
 PUBLICATION = "packages/polaris-explanation/src/publication.ts"
@@ -109,6 +110,39 @@ MUTANTS = [
      "The opening is the first element marked `data-pex-opening`, in page\norder.", "The opening is marked.", TCOACH),
     ("T5-steps-not-told", "PEX-REQ-031", "the shipped conventions not saying a step carries a kind", CONVENTIONS,
      "- two or more steps: each a block of a kind (never framing) marked\n  `data-pex-step`;", "- steps marked `data-pex-step`;", TCOACH),
+    # The #1230 review (S1, S2, N1 to N3)
+    ("S1a-empty-declares-passes", "PEX-REQ-030", "an empty declares block with a resolving reference passing the opening check", CONTRACT,
+     "    if (words(textOf(first)) === '') return failed(", "    if (false) return failed(", TRC),
+    ("S1b-empty-step-passes", "PEX-REQ-031", "an empty step of a kind passing", CONTRACT,
+     "  if (blank > 0) unmet.push(", "  if (false) unmet.push(", TRC),
+    ("S1c-framing-limit-passes", "PEX-REQ-031", "a branch or limit marked framing satisfying the journey", CONTRACT,
+     " && kindOf(candidate.element) !== undefined && !empty(candidate.element);", " && !empty(candidate.element);", TRC),
+    ("S1c2-framing-limit-passes-command", "PEX-REQ-031", "the same, through the command", CONTRACT,
+     " && kindOf(candidate.element) !== undefined && !empty(candidate.element);", " && !empty(candidate.element);", T031),
+    ("S1d-empty-limit-passes", "PEX-REQ-031", "an empty branch or limit of a kind satisfying the journey", CONTRACT,
+     " && kindOf(candidate.element) !== undefined && !empty(candidate.element);", " && kindOf(candidate.element) !== undefined;", TRC),
+    ("N2a-framing-input-passes", "PEX-REQ-031", "a framing input passing", CONTRACT,
+     "  else if (kindOf(input) === undefined) unmet.push(", "  else if (false) unmet.push(", TRC),
+    ("N2b-framing-outcome-passes", "PEX-REQ-031", "a framing outcome passing", CONTRACT,
+     "  else if (kindOf(outcome) === undefined) unmet.push(", "  else if (false) unmet.push(", TRC),
+    ("X2-step-after-outcome-passes", "PEX-REQ-031", "a step after the journey's outcome passing", CONTRACT,
+     "  if (outcome !== undefined && steps.some((step) => !before(step, outcome))) unmet.push(", "  if (false) unmet.push(", TRC),
+    ("X3a-empty-input-passes", "PEX-REQ-031", "an empty input of a kind passing", CONTRACT,
+     "  if (input === undefined || empty(input)) unmet.push(", "  if (input === undefined) unmet.push(", TRC),
+    ("X3b-empty-outcome-passes", "PEX-REQ-031", "an empty outcome of a kind passing", CONTRACT,
+     "  if (outcome === undefined || empty(outcome)) unmet.push(", "  if (outcome === undefined) unmet.push(", TRC),
+    ("X4-fixed-form-before-passes", "PEX-REQ-031", "the fixed no-branch form before the journey, on its page, passing", CONTRACT,
+     "    ? outcome === undefined || candidate.element.open.start > (outcome.close ?? outcome.open).end", "    ? true", TRC),
+    ("N1-unreached-page-passes", "PEX-REQ-031", "a limit on a page no link from the opening's page reaches satisfying the journey", CONTRACT,
+     "    : reachable.has(candidate.page.site);", "    : true;", TRC),
+    ("X1-root-reference-counts", "PEX-REQ-032", "a reference on the drawing's root counted as an edge's", PUBLICATION,
+     "(at === edge || at.name === 'g')", "true", T032),
+    ("N3-stray-edge-unchecked", "PEX-REQ-032", "an edge marked outside any marked figure left unchecked", PUBLICATION,
+     "const strays = [...elementsOf(element.children)].filter((inner) => inner.namespace === 'svg' && hasAttribute(inner, 'data-pex-edge'));",
+     "const strays: ElementNode[] = [];", T032),
+    ("T6-reach-not-told", "PEX-REQ-031", "the shipped conventions not saying where the branch or limit stands, of a kind and with text", CONVENTIONS,
+     "Each of them holds text. After the outcome, on the journey's page or on a\npage a reader reaches by links from the opening's page, at least one\nblock of a kind (never framing), with text, marked",
+     "After the outcome, on any page, at least one block marked", TCOACH),
 ]
 
 def sha256(data: bytes) -> str:
@@ -206,7 +240,7 @@ def main() -> int:
         print(f"{mutant_id}: {records[-1]['outcome']} ({len(result['failed'])} of {result['total']} failed)")
 
     record = {
-        "title": "syzygy-x0j4.6.1 rule-6 mutants: the opening and journey checks, every listed relationship's disposition, a drawn relationship naming a real figure, unreferenced edges kept and marked, and gap statements inside their figure",
+        "title": "syzygy-x0j4.6.1 rule-6 mutants: the opening and journey checks, every listed relationship's disposition, a drawn relationship naming a real figure, unreferenced edges kept and marked, and gap statements inside their figure; with the #1230 review's S1, S2 and N1 to N3",
         "bead": "syzygy-x0j4.6.1",
         "commit": commit,
         "subject": subjects,

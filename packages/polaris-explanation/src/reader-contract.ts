@@ -3,15 +3,17 @@
 // never whether a cited text is in truth a statement of purpose (U-2) or whether a step is the right one (U-3).
 //
 // - The opening is the first element marked `data-pex-opening` in reading order, the first stop of the primary reading route the
-//   entry page lists. Its first block that is not framing is either of kind *declares* with at least one evidence reference of
-//   its own that resolves, or of kind *Unknown* whose text is the fixed no-declared-purpose form. Anything else, and no opening
-//   at all, is a failed opening check.
+//   entry page lists. Its first block that is not framing is either of kind *declares*, with text and at least one evidence
+//   reference of its own that resolves, or of kind *Unknown* whose text is the fixed no-declared-purpose form. Anything else,
+//   and no opening at all, is a failed opening check.
 // - The journey is the element marked `data-pex-journey`; the site gives one. It holds a named input (`data-pex-input`), two or
-//   more steps (`data-pex-step`), each a block carrying a kind, and a named outcome (`data-pex-outcome`), in that order. After
-//   its outcome the site holds a block marked `data-pex-branch` or `data-pex-limit`, or the fixed no-branch-or-limit form. In
-//   its place the author may give a block of kind *Unknown* with its reason, and nothing else is asked of it. The journey stands
-//   on the opening's page or on a page the opening's page links to. Anything else, and no journey at all, is a failed journey
-//   check. A step marked framing fails: each step carries a kind (the stricter of PEX-REQ-031's two sentences, 0.2.5).
+//   more steps (`data-pex-step`) and a named outcome (`data-pex-outcome`), in that order, each a block that carries a kind and
+//   holds text. After its outcome, on the journey's page or on a page a reader reaches by links from the opening's page, the
+//   site holds a block marked `data-pex-branch` or `data-pex-limit` that carries a kind and holds text, or the fixed
+//   no-branch-or-limit form. In its place the author may give a block of kind *Unknown* with its reason, and nothing else is
+//   asked of it. The journey stands on the opening's page or on a page the opening's page links to. Anything else, and no
+//   journey at all, is a failed journey check. A framing input, step, outcome, branch or limit fails: each carries a kind
+//   (0.2.5; for a branch or limit, stricter than PEX-REQ-031's words, since a framing one escapes every evidence check).
 //
 // The fixed forms are the capability's, not the recipe's: the same in every run, handed to the author in its hand-over
 // (`session.ts`), and matched literally once every run of whitespace is one space and the ends are trimmed.
@@ -86,6 +88,7 @@ export function checkOpening(pages: readonly ContractPage[]): ContractResult {
   if (first === undefined) return failed('the opening holds no block of a kind, so it states no purpose and does not say that none is declared');
   const kind = kindOf(first);
   if (kind === 'declares') {
+    if (words(textOf(first)) === '') return failed('the opening\'s first block is marked as what the subject declares but holds no text');
     const references = (page.statements.owns.get(first) ?? []).filter((inner) => has(inner, 'data-pex-ref'));
     if (references.some((inner) => page.resolves(inner))) {
       return { check: 'opening', result: 'passed', detail: 'the opening\'s first block states what the subject declares, with a reference that resolves at the pinned commit' };
@@ -136,24 +139,40 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
 
   const input = inputs[0];
   const outcome = outcomes.at(-1);
-  if (input === undefined || words(textOf(input)) === '') unmet.push('the journey names no starting input (data-pex-input)');
-  if (outcome === undefined || words(textOf(outcome)) === '') unmet.push('the journey names no outcome (data-pex-outcome)');
+  const empty = (inner: ElementNode): boolean => words(textOf(inner)) === '';
+  if (input === undefined || empty(input)) unmet.push('the journey names no starting input (data-pex-input)');
+  else if (kindOf(input) === undefined) unmet.push('the journey\'s input carries no kind of statement: it is a block of a kind, never framing');
+  if (outcome === undefined || empty(outcome)) unmet.push('the journey names no outcome (data-pex-outcome)');
+  else if (kindOf(outcome) === undefined) unmet.push('the journey\'s outcome carries no kind of statement: it is a block of a kind, never framing');
   if (steps.length < 2) unmet.push(`the journey holds ${steps.length === 0 ? 'no step' : 'one step'} between its input and its outcome, where it needs two or more`);
   const kindless = steps.filter((step) => kindOf(step) === undefined).length;
   if (kindless > 0) unmet.push(`${kindless === 1 ? 'a step carries' : `${kindless} steps carry`} no kind of statement: each step is a block of a kind, never framing`);
+  const blank = steps.filter(empty).length;
+  if (blank > 0) unmet.push(`${blank === 1 ? 'a step holds' : `${blank} steps hold`} no text`);
   const before = (left: ElementNode, right: ElementNode): boolean => left.open.start < right.open.start;
   if (input !== undefined && steps.some((step) => !before(input, step))) unmet.push('a step stands before the journey\'s input');
   if (outcome !== undefined && steps.some((step) => !before(step, outcome))) unmet.push('a step stands after the journey\'s outcome');
 
-  // After the outcome: a branch or limit block, or the fixed form (on the journey's page after the outcome, or on another page).
-  const after = (candidate: { page: ContractPage; element: ElementNode }): boolean =>
-    candidate.page.site !== page.site || outcome === undefined || candidate.element.open.start > (outcome.close ?? outcome.open).end;
-  const isBlock = (candidate: { page: ContractPage; element: ElementNode }): boolean => candidate.page.statements.blocks.includes(candidate.element);
+  // After the outcome: a branch or limit block of a kind, with text, or the fixed form; on the journey's page after the outcome,
+  // or on another page a reader reaches by links from the opening's page.
+  const reachable = new Set<string>();
+  const queue = opening === undefined ? [] : [opening.page.site];
+  while (queue.length > 0) {
+    const next = queue.shift()!;
+    if (reachable.has(next)) continue;
+    reachable.add(next);
+    queue.push(...(pages.find((one) => one.site === next)?.linksTo ?? []));
+  }
+  const after = (candidate: { page: ContractPage; element: ElementNode }): boolean => candidate.page.site === page.site
+    ? outcome === undefined || candidate.element.open.start > (outcome.close ?? outcome.open).end
+    : reachable.has(candidate.page.site);
+  const isBlock = (candidate: { page: ContractPage; element: ElementNode }): boolean =>
+    candidate.page.statements.blocks.includes(candidate.element) && kindOf(candidate.element) !== undefined && !empty(candidate.element);
   const branches = [...marked(pages, 'data-pex-branch'), ...marked(pages, 'data-pex-limit')].filter((candidate) => isBlock(candidate) && after(candidate));
   const fixed = pages.flatMap((one) => one.statements.blocks.map((block) => ({ page: one, element: block })))
     .filter((candidate) => after(candidate) && words(textOf(candidate.element)) === NO_BRANCH_OR_LIMIT);
   if (branches.length === 0 && fixed.length === 0) {
-    unmet.push('no block marked as a branch or a limit follows the journey, nor the fixed form saying the author identified none');
+    unmet.push('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
   }
   if (unmet.length > 0) return failed();
   return {

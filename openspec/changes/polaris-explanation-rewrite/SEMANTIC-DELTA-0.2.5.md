@@ -1,7 +1,7 @@
 # Semantic delta 0.2.5 — PEX-REQ-030, 031, 032 and 040: where the opening starts, what a step is, which edges a check reads, and an unassessed relationship
 
 **Artifact(s):**         `openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md`
-**Stable IDs affected:**  PEX-REQ-030 (required behavior, observable); PEX-REQ-031 (required behavior, its last sentence); PEX-REQ-032 (required behavior); PEX-REQ-040 (its second scenario's THEN); the reader note "Trust failure", item (a). No other scenario, oracle, falsifier or identifier.
+**Stable IDs affected:**  PEX-REQ-030 (required behavior, observable); PEX-REQ-031 (required behavior: its first, second and last sentences); PEX-REQ-032 (required behavior); PEX-REQ-040 (its second scenario's THEN); the reader note "Trust failure", item (a). No other scenario, oracle, falsifier or identifier.
 **Change class:**         Normative. PEX-REQ-030 and PEX-REQ-031 are made exact where two readings stood; PEX-REQ-032 divides its edge obligation between the capability's check (marked edges) and the coach's judgment (unmarked shapes); PEX-REQ-040's scenario is brought into line with PEX-REQ-032's Unknown disposition. The class is a reviewable claim.
 **Author:**               worker (agent session), for syzygy-x0j4.6.1 (M3-A)
 **Date:**                 2026-12-09
@@ -26,7 +26,8 @@ PEX-REQ-031's required behavior holds two sentences about a step:
 > … at least two ordered steps between them, each step a block that carries a kind. … A site with neither, or a journey step
 > with neither kind nor framing mark, is a failed journey check.
 
-The first fails a framing step; the second does not.
+The first fails a framing step; the second does not. Its second sentence asks for "at least one block marked as a branch or a
+limit" after the journey, on any page and of any kind, framing included; and the input and outcome need only be "named".
 
 PEX-REQ-032's required behavior says:
 
@@ -56,9 +57,23 @@ PEX-REQ-030's required behavior opens:
 
 and its observable is "the opening's first block that is not framing; the check results."
 
-PEX-REQ-031's last sentence:
+PEX-REQ-031's required behavior:
 
-> A site with neither, or a journey step that carries no kind (a framing step carries none), is a failed journey check.
+> WHEN a reader follows the primary reading route from the opening, the site SHALL present one journey: a named starting
+> input, a named outcome, and at least two ordered steps between them, each of them a block that carries a kind. After the
+> journey, where that reader reaches it, the site SHALL hold at least one block that carries a kind marked as a branch or a
+> limit of it, or the fixed form saying the author identified none. Where the author gives no journey, the site SHALL hold in
+> its place a block of kind *Unknown* with its reason. A site with neither, or an input, step, outcome, branch or limit that
+> carries no kind (a framing block carries none), is a failed journey check.
+
+Three readings are made exact here, each stricter than the words it replaces. A step carries a kind, so a framing step fails
+(the stricter of the two sentences). The input and outcome carry a kind too, as each step does, so a framing input or outcome
+fails. A branch or limit carries a kind, so a framing one fails: the recipe's own example gives the limit a kind, and a framing
+limit escapes every evidence check, since no check asks a framing block for a reference (#1230 review S1, decided by the lead).
+"Where that reader reaches it" means after the outcome on the journey's page, or on a page a reader reaches by links from the
+opening's page; a branch, limit or fixed form on a page no link reaches does not count (#1230 N1). The checks also read
+"named", "states" and "a block" as holding text: an empty declares block, input, step, outcome, branch or limit fails. That is
+a reading of the existing words, not a new obligation.
 
 PEX-REQ-032, after "Every edge, condition and transition a figure shows SHALL carry an evidence reference.":
 

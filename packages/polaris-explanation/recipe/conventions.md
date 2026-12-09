@@ -91,7 +91,8 @@ A figure is one block:
 ```
 
   A shape left unmarked is not read as an edge by any check; whether it
-  draws one is the coach's judgment.
+  draws one is the coach's judgment. An edge marked in a drawing outside
+  a marked figure is a failed reference check, marked after the drawing.
 - A figure holds no other figure marked `data-pex-figure`. A page that
   nests one is refused, since the outer figure would be read with the
   inner one's text equivalent and labels.
@@ -226,8 +227,9 @@ routes of those, as the primary reading route.
 The opening is the first element marked `data-pex-opening`, in page
 order. Its first block that is not framing is one of two things:
 
-- a block of kind `declares` carrying an evidence reference of its own
-  that resolves: the subject's own statement of what it is for;
+- a block of kind `declares`, with text, carrying an evidence reference
+  of its own that resolves: the subject's own statement of what it is
+  for;
 - when the admitted files state no purpose, an Unknown block whose text
   is exactly the fixed form the hand-over gives, with that sentence as
   its reason:
@@ -251,14 +253,18 @@ The site gives one journey, in the element marked `data-pex-journey`, on
 the opening's page or on a page the opening's page links to. Inside it,
 in this order:
 
-- the starting input: a block of a kind marked `data-pex-input`;
+- the starting input: a block of a kind (never framing) marked
+  `data-pex-input`;
 - two or more steps: each a block of a kind (never framing) marked
   `data-pex-step`;
-- the outcome: a block of a kind marked `data-pex-outcome`.
+- the outcome: a block of a kind (never framing) marked
+  `data-pex-outcome`.
 
-After the outcome, on any page, at least one block marked
-`data-pex-branch` or `data-pex-limit` (what changes under a named
-condition, or where the journey stops), or, where you identified none, a
+Each of them holds text. After the outcome, on the journey's page or on a
+page a reader reaches by links from the opening's page, at least one
+block of a kind (never framing), with text, marked `data-pex-branch` or
+`data-pex-limit` (what changes under a named condition, or where the
+journey stops), or, where you identified none, a
 block whose text is exactly the fixed form the hand-over gives:
 
 ```html

@@ -6,8 +6,10 @@
 > row names the bytes it adopted. 0.2.5 amends four requirements, one
 > scenario and one reader note, and adds no requirement or scenario: the
 > opening check reads the opening's first block that is not framing, a
-> journey step carries a kind, an edge a check reads is one the
-> conventions mark and an unmarked one is the coach's judgment, and a
+> journey's input, steps, outcome and branch or limit each carry a kind,
+> the branch or limit where a reader reaches it, an edge a check reads is
+> one the conventions mark and an unmarked one is the coach's judgment,
+> and a
 > relationship an invalid assessment did not judge is Unknown, not
 > missing (PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-040's second
 > scenario and the "Trust failure" note, (a); syzygy-x0j4.6.1;
@@ -1048,13 +1050,14 @@ Group: The reader contract. Form: **state projection/query**.
 
 **Required behavior.** WHEN a reader follows the primary reading route
 from the opening, the site SHALL present one journey: a named starting
-input, a named outcome, and at least two ordered steps between them, each
-step a block that carries a kind. After the journey the site SHALL hold
-at least one block marked as a branch or a limit of it, or the fixed form
-saying the author identified none. Where the author gives no journey, the
-site SHALL hold in its place a block of kind *Unknown* with its reason. A
-site with neither, or a journey step that carries no kind (a framing step
-carries none), is a failed journey check.
+input, a named outcome, and at least two ordered steps between them,
+each of them a block that carries a kind. After the journey, where that
+reader reaches it, the site SHALL hold at least one block that carries a
+kind marked as a branch or a limit of it, or the fixed form saying the
+author identified none. Where the author gives no journey, the site
+SHALL hold in its place a block of kind *Unknown* with its reason. A site
+with neither, or an input, step, outcome, branch or limit that carries no
+kind (a framing block carries none), is a failed journey check.
 
 - **Case**: a checker publishes three fixture candidates: one holding a
   journey of three steps and one limit; one holding an Unknown block in

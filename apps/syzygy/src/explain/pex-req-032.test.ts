@@ -67,6 +67,13 @@ const GAP = 'The figure leaves out a retry from Done back to Send: no admitted f
 const FIRST = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2, EDGE_3], '') };
 const SECOND = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2], `<p data-pex-gap="flow">${GAP}</p>`) };
 const OUTSIDE = { 'index.html': ENTRY, 'flow.html': flow([EDGE_1, EDGE_2], '', `<p data-pex-framing="">Note: <span id="gap" data-pex-gap="flow">${GAP}</span></p>`) };
+/** The first candidate with a reference on the drawing's root, which is not a group around the unreferenced edge (#1230 X1). */
+const ROOT_REFERENCED = { 'index.html': ENTRY, 'flow.html': FIRST['flow.html'].replace('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60">', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" data-pex-ref="src/app.py#L1-L3">') };
+/** The second candidate with a referenced edge marked in a drawing outside any marked figure (#1230 N3). */
+const STRAY = {
+  'index.html': ENTRY,
+  'flow.html': flow([EDGE_1, EDGE_2], `<p data-pex-gap="flow">${GAP}</p>`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><text x="5" y="15">Aside</text>${EDGE_1}</svg>`),
+};
 
 /** The stand-in coach: both pages in scope, visual explanation unobserved (no capture was handed over, so no score; and with a
  * relationship listed it is not not-applicable), and the two relationships, the first drawn at `figure`. */
@@ -116,6 +123,24 @@ describe('PEX-REQ-032: a required relationship is drawn or reported missing, and
     expect(failuresOf(run, ['reference'])).toEqual([['reference', 'check:reference', 'pages/flow.html#pex-check-1', detail]]);
     const marks = [...walk(figure)].filter((element) => element.attributes['data-pex-shell'] === 'failed-check' && element.attributes['data-pex-check'] === 'reference');
     expect(marks.map((mark) => [mark.attributes['id'], textUnder(mark)])).toEqual([['pex-check-1', `Check failed: ${detail}.`]]);
+  });
+
+  it('counts a reference on the drawing\'s root as no reference of an edge inside it (falsifier, #1230 X1)', async () => {
+    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate: ROOT_REFERENCED, subject: SUBJECT });
+    const detail = 'the figure\'s marked edge 3 of 3 carries no evidence reference, on itself or on a group around it';
+    expect(failuresOf(run, ['reference']).map((failure) => failure[3])).toEqual([detail]);
+  });
+
+  it('fails an edge marked in a drawing outside any marked figure as a reference check, marked after the drawing (falsifier, #1230 N3)', async () => {
+    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate: STRAY, subject: SUBJECT });
+    const detail = 'the drawing\'s marked edge 1 of 1 stands outside a figure marked data-pex-figure, so no figure\'s edge check reads its evidence reference';
+    const failures = failuresOf(run, ['reference']);
+    expect(failures.map((failure) => [failure[0], failure[1], failure[3]])).toEqual([['reference', 'check:reference', detail]]);
+    const subject = String(failures[0]![2]);
+    expect(checksOn(run, 'reference', 'pages/flow.html').filter((entry) => entry[2] === detail)).toEqual([[subject, 'failed', detail]]);
+    const published = readText(join(run.site, 'pages', 'flow.html'));
+    const drawingEnd = published.indexOf('</svg>', published.indexOf('<text x="5" y="15">Aside</text>'));
+    expect(published.slice(drawingEnd + '</svg>'.length)).toMatch(new RegExp(`^(<[^>]+>[^<]*</[a-z]+>)*<[^>]+id="${subject.split('#')[1]}"`, 'u'));
   });
 
   it('records no trust failure for a figure whose two edges are referenced and whose gap statement is inside it', async () => {
