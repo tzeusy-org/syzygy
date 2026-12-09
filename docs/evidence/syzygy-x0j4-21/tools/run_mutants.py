@@ -60,9 +60,9 @@ MUTANTS = [
     ("F1-lazy-fetch", "PEX-REQ-001", "both guards against a fetch gone: a blob only the promisor holds is fetched (each guard alone is held by the other, so they are removed together)", GIT,
      [("    GIT_NO_LAZY_FETCH: '1',\n", ""), ("'-c', 'protocol.allow=never', ", "")], T001),
     ("F2-no-ceiling", "PEX-REQ-001, PEX-REQ-005", "git looks above the named path and the repository it finds is not checked to be that path, so a directory inside a clone pins the enclosing repository (each guard alone is held by the other, so they are removed together)", GIT,
-     [("    GIT_CEILING_DIRECTORIES: ceilingOf(clone),\n", ""), ("  if (!(await isTheClone(clone))) return", "  if (false) return")], T001),
+     [("    GIT_CEILING_DIRECTORIES: ceilingOf(clone),\n", ""), ("  if (other !== undefined) return", "  if (false) return")], T001),
     ("F4-not-the-clone-unchecked", "PEX-REQ-001, #1235 N1", "the repository git finds is not checked to be the path named, so under a parent whose name holds a colon (no ceiling) the enclosing repository is pinned", GIT,
-     [("  if (!(await isTheClone(clone))) return", "  if (false) return")], T001),
+     [("  if (other !== undefined) return", "  if (false) return")], T001),
     # PEX-REQ-002.
     ("S1-declaration-stop-no-policy", "PEX-REQ-002, PEX-REQ-052", "a run stopped by its declaration records no policy or recipe identity", COMMAND,
      [("    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });\n  } else {",

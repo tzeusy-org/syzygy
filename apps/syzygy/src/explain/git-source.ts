@@ -85,33 +85,39 @@ export interface GitFault {
 
 export type Resolution = { readonly commit: string } | GitFault;
 
-/** The real path of what `rev-parse` prints for `option`, or undefined when it prints none. */
-async function gitPath(clone: string, option: string): Promise<string | undefined> {
+/** The real path of what `rev-parse` prints for `option`, or what git said when it prints none. */
+async function gitPath(clone: string, option: string): Promise<{ readonly path?: string; readonly said: string }> {
   const result = await runGit(clone, ['rev-parse', option]);
   const printed = result.stdout.toString('utf8').replace(/\n$/u, '');
-  if (result.code !== 0 || printed === '') return undefined;
+  if (result.code !== 0 || printed === '') return { said: result.stderr };
   try {
-    return realpathSync(printed);
+    return { path: realpathSync(printed), said: result.stderr };
   } catch {
-    return undefined;
+    return { said: result.stderr };
   }
 }
 
-/** Whether the repository git finds at `clone` is `clone` itself: its working tree's top, or its git directory. */
-async function isTheClone(clone: string): Promise<boolean> {
+/** Undefined when the repository git finds at `clone` is `clone` itself (its working tree's top, or its git directory); else
+ * what git said, for the operator's terminal alone. */
+async function notTheClone(clone: string): Promise<{ readonly said: string } | undefined> {
   let named: string;
   try {
     named = realpathSync(clone);
-  } catch {
-    return false;
+  } catch (cause) {
+    return { said: `${clone}: ${(cause as NodeJS.ErrnoException).code ?? 'unreadable'}` };
   }
-  return (await gitPath(clone, '--show-toplevel')) === named || (await gitPath(clone, '--absolute-git-dir')) === named;
+  const top = await gitPath(clone, '--show-toplevel');
+  if (top.path === named) return undefined;
+  const directory = await gitPath(clone, '--absolute-git-dir');
+  if (directory.path === named) return undefined;
+  return { said: [top.said, directory.said].filter((said) => said !== '').join('') || `the repository git finds is not ${clone} itself` };
 }
 
 /** The one commit `revision` names in the clone, or why it names none. */
 export async function resolvePin(clone: string, revision: string): Promise<Resolution> {
   if (revision === '' || revision.startsWith('-')) return { fault: `the revision ${JSON.stringify(revision)} is not a revision` };
-  if (!(await isTheClone(clone))) return { fault: 'the path named is not a clone: git finds no repository whose top is that path' };
+  const other = await notTheClone(clone);
+  if (other !== undefined) return { fault: 'the path named is not a clone: git finds no repository whose top is that path', detail: other.said };
   const result = await runGit(clone, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`]);
   const commit = result.stdout.toString('utf8').trim();
   if (result.code !== 0 || !COMMIT_ID.test(commit)) {
