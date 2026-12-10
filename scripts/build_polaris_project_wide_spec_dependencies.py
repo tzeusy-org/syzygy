@@ -6,13 +6,13 @@ blocks. Qualified parent requirements are resolved against another OpenSpec
 change because this additive capability builds on the signed POC requirements.
 """
 
-import hashlib
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_capability_1_spec_dependencies as base
+from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE_NAME = "polaris-project-wide-butlers-model"
@@ -89,7 +89,7 @@ def generate(spec_text):
     requirements, errors = parse(spec_text)
     if errors:
         return None, errors
-    digest = hashlib.sha256(spec_text.encode()).hexdigest()
+    digest = sha256_text(spec_text)
     return render(requirements, digest), []
 
 

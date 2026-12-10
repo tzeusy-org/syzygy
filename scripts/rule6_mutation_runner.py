@@ -9,8 +9,11 @@ failed to load, a compile error, every test skipped) is `errored`, never killed 
 its counts (0 with a failed test, nonzero with none) or that outlives the per-mutant timeout (`timeoutSec` in a mutant or the spec,
 default 900; the whole process group is killed). The runner exits 1 after writing OUT.json if any mutant errored. A legacy `@syzygy/...`
 project name maps to the tier its test files are in (scripts/rule6_projects.py) or the run is refused. `--selftest` runs the classifier's fixtures and exits."""
-import hashlib, importlib.util, json, os, re, subprocess, sys, tempfile, datetime
-_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rule6_projects.py'))
+import importlib.util, json, os, re, subprocess, sys, tempfile, datetime
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path: sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_hex as sha
+_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(_SCRIPTS_DIR, 'rule6_projects.py'))
 projects = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(projects)
 def parse_counts(text):
     """(failed, total, skipped) from vitest's summary text; (None, None, 0) when the run printed no `Tests` line (it errored before running a test).
@@ -42,7 +45,6 @@ tree = '.'
 if '--tree' in args:
     i = args.index('--tree'); tree = args[i + 1]; del args[i:i + 2]
 spec = json.load(open(args[0]))
-sha = lambda b: hashlib.sha256(b).hexdigest()
 def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, cwd=tree)
 def failures(report):
     """Each failed test's name and first error line from vitest's JSON report; a file that failed to load is named by its path."""

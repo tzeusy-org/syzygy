@@ -535,6 +535,11 @@ def prepare_cli_scratch(
         target = base / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, target)
+    shutil.copytree(
+        ROOT / "scripts/syzygy_gov",
+        base / "scripts/syzygy_gov",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
     # The candidate-state subjects: the predecessor, rebuilt after sign-off.
     for rel, data in current_bytes().items():
         target = base / rel

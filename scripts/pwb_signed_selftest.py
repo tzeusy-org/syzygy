@@ -20,23 +20,38 @@ commit (a shallow one) refuses with exit 1 and says why, rather than passing.
 
 from __future__ import annotations
 
-import hashlib
 import pathlib
 import shutil
 import subprocess
 import sys
 import os
-import tarfile
 import tempfile
 
 HELPER = pathlib.Path(__file__).resolve()
+_SCRIPTS_DIR = str(HELPER.parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_file as sha256  # noqa: E402
+from syzygy_gov.gitio import extract_git_archive  # noqa: E402
+from syzygy_gov.selftest import init_temp_git_repo  # noqa: E402
+
 #: Set for the nested run, so a pre-adoption tree that somehow carries the
 #: record can never start a second archive inside the first.
 NESTED = "PWB_SIGNED_SELFTEST_NESTED"
+GOV_PKG = HELPER.parent / "syzygy_gov"
 
 
-def sha256(path: pathlib.Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _copy_gov_package(dest_scripts: pathlib.Path) -> bool:
+    """Copy scripts/syzygy_gov into an archived pre-adoption tree and verify digests."""
+    target = dest_scripts / GOV_PKG.name
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(GOV_PKG, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for src in sorted(GOV_PKG.glob("*.py")):
+        copied = target / src.name
+        if not copied.is_file() or sha256(copied) != sha256(src):
+            return False
+    return True
 
 
 def rerun_before_signoff(script: str, record: str, commit: str) -> int | None:
@@ -55,19 +70,8 @@ def rerun_before_signoff(script: str, record: str, commit: str) -> int | None:
           f"against the pre-adoption tree {commit[:12]} (git archive)", flush=True)
     with tempfile.TemporaryDirectory() as temp:
         tree = pathlib.Path(temp)
-        proc = subprocess.Popen(["git", "-C", str(root), "archive", commit],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        assert proc.stdout is not None
-        try:
-            with tarfile.open(fileobj=proc.stdout, mode="r|") as archive:
-                if hasattr(tarfile, "data_filter"):
-                    archive.extractall(tree, filter="data")
-                else:
-                    archive.extractall(tree)
-        except tarfile.TarError:
-            proc.stdout.read()
-        error = proc.stderr.read().decode() if proc.stderr else ""
-        if proc.wait() != 0:
+        rc, error = extract_git_archive(root, commit, tree)
+        if rc != 0:
             print(f"refusing: cannot read pre-adoption commit {commit} "
                   f"(a shallow clone lacks it): {error.strip()}")
             return 1
@@ -77,6 +81,9 @@ def rerun_before_signoff(script: str, record: str, commit: str) -> int | None:
             if sha256(tree / "scripts" / source.name) != sha256(source):
                 print(f"refusing: {source.name} copy differs from its current bytes")
                 return 1
+        if not _copy_gov_package(tree / "scripts"):
+            print("refusing: syzygy_gov copy differs from its current bytes")
+            return 1
         if (tree / record).is_file():
             print(f"refusing: {record} already exists at {commit[:12]}, "
                   f"which is therefore not a pre-adoption tree")
@@ -118,12 +125,9 @@ def selftest() -> int:
                                    "--selftest"], capture_output=True, text=True,
                                   cwd=repo, env={**os.environ, "COMMIT": commit})
 
-        git("init", "-q")
-        git("config", "gc.auto", "0")
-        git("config", "maintenance.auto", "false")
-        git("config", "user.email", "selftest@example.invalid")
-        git("config", "user.name", "selftest")
+        init_temp_git_repo(repo)
         shutil.copy2(HELPER, repo / "scripts" / HELPER.name)
+        _copy_gov_package(repo / "scripts")
         (repo / "scripts/build.py").write_text(BUILDER.format(version="old"))
         (repo / "FIXTURE").write_text("candidate-phase fixture\n")
         git("add", "-A")

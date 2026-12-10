@@ -53,7 +53,6 @@ reads. Python 3.9+.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import subprocess
@@ -61,6 +60,12 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_hex
+from syzygy_gov.gitio import make_git_reader as _make_git_reader, resolve_rev as _resolve_rev
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 READING_PLAN_FILE = "apps/three-surface-poc/src/polaris-reading-plan.ts"
@@ -106,34 +111,14 @@ def make_git_reader(rev: str, repo_root: Path = REPO_ROOT) -> Tuple[Callable[[st
     to a blob at that commit. Cached because a handful of subject paths are
     referenced by many digest leaves. `repo_root` defaults to this repo but
     is overridable so selftest fixtures can point at a disposable temp repo."""
-    cache: Dict[str, Optional[bytes]] = {}
-
-    def read_bytes(path: str) -> Optional[bytes]:
-        if path in cache:
-            return cache[path]
-        result = subprocess.run(
-            ["git", "show", f"{rev}:{path}"],
-            cwd=repo_root, capture_output=True, check=False,
-        )
-        value = result.stdout if result.returncode == 0 else None
-        cache[path] = value
-        return value
-
-    return read_bytes, cache
-
-
-def sha256_hex(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    return _make_git_reader(rev, repo_root)
 
 
 def resolve_rev(rev: str, repo_root: Path = REPO_ROOT) -> str:
-    result = subprocess.run(
-        ["git", "rev-parse", rev], cwd=repo_root, capture_output=True,
-        text=True, check=False,
-    )
-    if result.returncode != 0:
-        raise SystemExit(f"usage error: cannot resolve rev {rev!r}: {result.stderr.strip()}")
-    return result.stdout.strip()
+    try:
+        return _resolve_rev(rev, repo_root)
+    except ValueError as exc:
+        raise SystemExit(f"usage error: {exc}") from None
 
 
 def list_top_level_json_at_rev(rev: str, dir_rel: str, repo_root: Path = REPO_ROOT) -> List[str]:

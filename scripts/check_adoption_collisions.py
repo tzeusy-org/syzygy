@@ -15,8 +15,12 @@ import tempfile
 
 sys.dont_write_bytecode = True
 
-from check_spec_reconciliation import AGENT_ADOPTIONS, adoption_table_rows, valid_adoption_date
-from count_polaris_effective_scenarios import ScenarioCountError, parse_regex
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.gitio import run_git
+from syzygy_gov.manifest import AGENT_ADOPTIONS, adoption_table_rows, valid_adoption_date
+from syzygy_gov.report import ScenarioCountError, parse_spec_delta_regex as parse_regex
 
 
 OID = re.compile(r"[0-9a-f]{40}")
@@ -56,11 +60,12 @@ class Claim:
 
 
 def git(*args: str) -> bytes:
-    result = subprocess.run(
-        ["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    result = run_git(
+        None,
+        *args,
+        stderr=subprocess.DEVNULL,
         env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1",
              "GIT_OPTIONAL_LOCKS": "0"},
-        check=False,
     )
     if result.returncode:
         raise ComparisonUnavailable(f"Git could not read the requested {args[0]} input")

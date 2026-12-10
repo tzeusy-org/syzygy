@@ -10,7 +10,11 @@ import subprocess
 import sys
 import tempfile
 
-from check_governance import _is_raw_review
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.gitio import run_git
+from syzygy_gov.report import is_raw_review as _is_raw_review
 
 START = b"<<<<<<< "
 DIVIDER = b"======="
@@ -51,7 +55,7 @@ def marker_lines(body: bytes) -> list[int]:
 
 
 def git(repo: Path, *args: str, no_match_is_ok: bool = False) -> bytes:
-    result = subprocess.run(("git", "--no-replace-objects", *args), cwd=repo, capture_output=True)
+    result = run_git(repo, "--no-replace-objects", *args)
     if no_match_is_ok and result.returncode == 1:
         return b""
     result.check_returncode()

@@ -18,6 +18,11 @@ from unittest import mock
 from pathlib import Path
 from typing import Callable, Iterable
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.gitio import git_checked_bytes as git
+
 
 REVIEW_PREFIX = "docs/reviews/"
 README = Path("docs/README.md")
@@ -128,9 +133,6 @@ def load_campaigns(directory: Path) -> tuple[Campaign, ...]:
         raise PartitionError(f"campaign directory has no fragment: {directory}")
     return tuple(campaigns)
 
-
-def git(*args: str, cwd: Path | None = None) -> bytes:
-    return subprocess.check_output(("git", *args), cwd=cwd, stderr=subprocess.STDOUT)
 
 
 def repository_root() -> Path:

@@ -15,13 +15,13 @@ Identifiers only — no clause prose. Totals are computed, never
 transcribed (verification rule 3).
 """
 
-import hashlib
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_capability_1_spec_dependencies as base
+from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE = os.path.join(ROOT, "openspec", "changes", "three-surface-poc-experience")
@@ -56,7 +56,7 @@ def generate(spec_text):
     reqs, errors = parse(spec_text)
     if errors:
         return None, errors
-    digest = hashlib.sha256(spec_text.encode()).hexdigest()
+    digest = sha256_text(spec_text)
     return render(reqs, digest), []
 
 

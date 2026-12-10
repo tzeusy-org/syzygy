@@ -79,7 +79,6 @@ a report-only observation) · FAIL (findings that fail the run).
 import argparse
 from datetime import datetime
 import glob
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -87,6 +86,20 @@ import re
 import importlib.util
 import subprocess
 import sys
+
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_file, sha256_hex  # noqa: E402
+from syzygy_gov.gitio import git_stdout_lines  # noqa: E402
+from syzygy_gov.report import (  # noqa: E402
+    HISTORY_REVIEW_RAW,
+    PEX_ASSESSMENT_RAW,
+    gfm_data_row as _gfm_data_row,
+    gfm_row_cells as _gfm_row_cells,
+    gfm_table_start as _gfm_table_start,
+    is_raw_review,
+)
 
 
 def _load_sibling(name):
@@ -366,14 +379,7 @@ class Results:
 # --------------------------------------------------------------- corpus
 
 def _git(*args):
-    try:
-        out = subprocess.run(["git", "-C", ROOT, *args],
-                             capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if out.returncode != 0:
-        return None
-    return out.stdout.splitlines()
+    return git_stdout_lines(ROOT, *args, timeout=60)
 
 
 def corpus_paths(scope):
@@ -568,27 +574,8 @@ def _is_active_lane(rel):
 #: this lane, and `previews/` or `reviews-summary.md` are not segments. The
 #: tuple above is retained as the record of which rounds were registered by
 #: hand and why; it is no longer the population.
-#: The understanding-reconciliation recorder's history reviews are raw output
-#: kept beside the evidence package they bind (its HISTORY-READING.md).
-HISTORY_REVIEW_RAW = re.compile(
-    r"docs/evidence/polaris-understanding-reconciliation-2026-09-28/"
-    r"HISTORY-REVIEW-[1-9][0-9]*-RAW\.md")
-#: The polaris-explanation M1-F fresh assessment is raw output kept beside the
-#: run it assessed (syzygy-x0j4.4.6): it quotes the subject's paths, which no
-#: clone of this repository holds.
-PEX_ASSESSMENT_RAW = re.compile(
-    r"docs/evidence/syzygy-x0j4/m1f/assessment-[0-9]{4}-[0-9]{2}-[0-9]{2}/"
-    r"[A-Z0-9]+(?:-[A-Z0-9]+)*-RAW\.md")
-
-
 def _is_raw_review(rel):
-    candidate_raw = (rel.startswith(f"{CANDIDATES}/")
-                     and "reviews" in rel.split("/")[:-1])
-    implementation_raw = (rel.startswith("docs/reviews/")
-                          and rel.endswith("-RAW.md"))
-    return (candidate_raw or implementation_raw
-            or HISTORY_REVIEW_RAW.fullmatch(rel) is not None
-            or PEX_ASSESSMENT_RAW.fullmatch(rel) is not None)
+    return is_raw_review(rel, CANDIDATES)
 
 
 #: The exemption enumeration `VERBATIM_SOURCES` is declared far later in this
@@ -1345,14 +1332,6 @@ def _home_act_recorded(rel, recorded):
 
 ACCEPTANCE_RECORD = f"{CANDIDATES}/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md"
 PERFORMED_ACT_RECORD = f"{DECISIONS}/ACCEPTANCE-ACT-RECORD.md"
-
-
-def sha256_file(abspath):
-    h = hashlib.sha256()
-    with open(abspath, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 # --------------------------------------------------------------- CG-8
@@ -2172,7 +2151,7 @@ def cg18_fixture_freshness(res, fixtures=None):
             findings.append(f"{rel} — mandatory load names {missing}, which "
                             f"do not exist; the fixture cannot be reproduced")
             continue
-        actual = hashlib.sha256(blob).hexdigest()
+        actual = sha256_hex(blob)
         q = quoted.group(1)
         if not actual.startswith(q):
             findings.append(f"{rel} — packet digest `{q}…` but the declared "
@@ -2890,82 +2869,6 @@ def _leading_banner(body):
 
 
 _GFM_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_GFM_DELIMITER_CELL = re.compile(r"^:?-{3,}:?$")
-
-
-def _ends_with_unescaped_pipe(text):
-    """Whether ``text`` ends in a pipe preceded by an even slash run."""
-    if not text.endswith("|"):
-        return False
-    backslashes = 0
-    for char in reversed(text[:-1]):
-        if char != "\\":
-            break
-        backslashes += 1
-    return backslashes % 2 == 0
-
-
-def _gfm_row_cells(line):
-    """Return cells for a plausible GFM row, or ``None``.
-
-    This is intentionally only the small grammar needed to distinguish a
-    table block from prose. A multi-column row needs an unescaped pipe; a
-    boundary-pipe row may contain one cell. Indentation deep enough for an
-    indented code block is not a table. Escaped pipes stay in their cell so
-    they cannot manufacture a table.
-    """
-    leading = line[:len(line) - len(line.lstrip())]
-    if (not line.strip() or "\t" in leading or
-            len(line) - len(line.lstrip(" ")) > 3):
-        return None
-
-    text = line.strip()
-    cells, start, escaped = [], 0, False
-    for i, char in enumerate(text):
-        if char == "\\" and not escaped:
-            escaped = True
-            continue
-        if char == "|" and not escaped:
-            cells.append(text[start:i].strip())
-            start = i + 1
-        escaped = False
-    cells.append(text[start:].strip())
-
-    # Leading/trailing pipes are optional in GFM. Remove only the empty
-    # boundary cells they introduce; an empty interior cell is valid.
-    if text.startswith("|"):
-        cells = cells[1:]
-    if _ends_with_unescaped_pipe(text):
-        cells = cells[:-1]
-    has_boundary = text.startswith("|") or _ends_with_unescaped_pipe(text)
-    return (tuple(cells)
-            if len(cells) >= 2 or (has_boundary and cells) else None)
-
-
-def _gfm_data_row(line):
-    """Whether ``line`` can continue a recognized GFM table body.
-
-    GFM fills missing cells, so a data row need not contain a pipe. The table
-    header and delimiter establish the table; thereafter a nonblank line at
-    ordinary paragraph indentation remains a row in the deliberately small
-    grammar CG-27 needs.
-    """
-    leading = line[:len(line) - len(line.lstrip())]
-    return (bool(line.strip()) and "\t" not in leading and
-            len(line) - len(line.lstrip(" ")) <= 3)
-
-
-def _gfm_table_start(lines, index, fenced):
-    """Return the header width when ``lines[index:index + 2]`` starts a table."""
-    if index + 1 >= len(lines) or fenced[index] or fenced[index + 1]:
-        return None
-    header = _gfm_row_cells(lines[index])
-    delimiter = _gfm_row_cells(lines[index + 1])
-    if header is None or delimiter is None or len(header) != len(delimiter):
-        return None
-    if not all(_GFM_DELIMITER_CELL.fullmatch(cell) for cell in delimiter):
-        return None
-    return len(header)
 
 
 def _currency_contexts(body):

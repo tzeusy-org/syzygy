@@ -39,8 +39,6 @@ from __future__ import annotations
 import argparse
 import collections
 import dataclasses
-import difflib
-import hashlib
 import pathlib
 import re
 import shutil
@@ -53,6 +51,15 @@ from typing import Callable
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_polaris_project_wide_spec_dependencies as dependencies  # noqa: E402
+from syzygy_gov.digest import sha256_hex as sha256  # noqa: E402
+from syzygy_gov.manifest import format_manifest_rows  # noqa: E402
+from syzygy_gov.patch import (  # noqa: E402
+    DIFF_TARGET_RE,
+    apply_patches as _apply_patches,
+    patch_files as _patch_files,
+    patch_target,
+    unified_patch,
+)
 
 CHANGE = pathlib.Path("openspec/changes/polaris-project-wide-butlers-model")
 CANDIDATES = pathlib.Path(".syzygy/governance/contracts/candidates")
@@ -156,10 +163,6 @@ class Amendment:
         return self.directory / self.manifest
 
 
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
 def flat(text: str) -> str:
     return " ".join(text.split())
 
@@ -177,53 +180,19 @@ def read_subjects() -> dict[pathlib.Path, bytes]:
 
 
 def patch_files(amendment: Amendment) -> list[pathlib.Path]:
-    return sorted((ROOT / amendment.proposed_dir).glob("*.patch"), key=lambda path: path.name)
-
-
-def patch_target(patch: pathlib.Path) -> pathlib.Path:
-    match = DIFF_TARGET_RE.search(patch.read_text(encoding="utf-8"))
-    if match is None:
-        raise ValueError(f"patch has no target: {patch.name}")
-    return pathlib.Path(match.group(1))
+    return _patch_files(ROOT / amendment.proposed_dir)
 
 
 def apply_patches(
     current: dict[pathlib.Path, bytes], patches: list[pathlib.Path]
 ) -> dict[pathlib.Path, bytes]:
-    with tempfile.TemporaryDirectory() as temp:
-        base = pathlib.Path(temp)
-        for rel, body in current.items():
-            target = base / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(body)
-        for patch in patches:
-            result = subprocess.run(
-                ["git", "apply", "--whitespace=nowarn", str(patch)],
-                cwd=base, capture_output=True, text=True,
-            )
-            if result.returncode != 0:
-                raise ValueError(f"{patch.name} does not apply: {result.stderr.strip()}")
-        return {rel: (base / rel).read_bytes() for rel in BEHAVIOR_SUBJECTS}
+    return _apply_patches(current, patches, subjects=BEHAVIOR_SUBJECTS)
 
 
 def proposed_bytes(
     amendment: Amendment, patches: list[pathlib.Path] | None = None
 ) -> dict[pathlib.Path, bytes]:
     return apply_patches(read_subjects(), patch_files(amendment) if patches is None else patches)
-
-
-def unified_patch(rel: pathlib.Path, before: bytes, after: bytes) -> str:
-    rendered = "".join(
-        difflib.unified_diff(
-            before.decode("utf-8").splitlines(keepends=True),
-            after.decode("utf-8").splitlines(keepends=True),
-            fromfile=f"a/{rel.as_posix()}",
-            tofile=f"b/{rel.as_posix()}",
-            n=2,
-        )
-    )
-    # Blank context lines stay prefix-free, as in the sibling PWB patches.
-    return rendered.replace("\n \n", "\n\n")
 
 
 def semantic_proposed(amendment: Amendment) -> dict[pathlib.Path, bytes]:
@@ -344,6 +313,11 @@ def run_coverage(proposed: dict[pathlib.Path, bytes], *args: str) -> tuple[subpr
             target = mirror / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, target)
+        shutil.copytree(
+            ROOT / "scripts/syzygy_gov",
+            mirror / "scripts/syzygy_gov",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
         for rel, body in proposed.items():
             target = mirror / rel
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -523,7 +497,7 @@ def render_manifest(amendment: Amendment, proposed: dict[pathlib.Path, bytes]) -
         "# All rows take effect together or none do.\n"
         "# Rows hash PROPOSED bytes; signed openspec bytes remain unchanged.\n"
     )
-    rows = "".join(f"{sha256(proposed[rel])}  {rel.as_posix()}\n" for rel in BEHAVIOR_SUBJECTS)
+    rows = format_manifest_rows(BEHAVIOR_SUBJECTS, proposed)
     return header + rows
 
 

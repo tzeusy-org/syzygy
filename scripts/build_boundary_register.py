@@ -3,11 +3,15 @@
 
 import argparse
 from copy import deepcopy
-from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import sys
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_text as digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,9 +105,6 @@ TYPED_WITNESSES = (
 class InvalidRegister(ValueError):
     """A scoped register input is missing, inconsistent, or stale."""
 
-
-def digest(body):
-    return sha256(body.encode("utf-8")).hexdigest()
 
 
 def require(condition, message):
