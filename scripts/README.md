@@ -22,3 +22,170 @@ Run the library tests from the repository root with:
 ```sh
 python3 -B -m unittest scripts/test_syzygy_gov.py
 ```
+
+## Tooling archive and per-file inventory (`syzygy-bpyt.2.3`, GT-3)
+
+Uncited historical and one-off scripts removed from `main` in `syzygy-bpyt.2.3`
+remain reachable at the annotated archive tag `tooling-archive/2026-12`
+(pointing to pre-deletion commit `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Scripts still executed by the battery, workflows, tests, or active tooling,
+or still cited by path in non-frozen documents checked by CG-1b, stay in place
+untouched (11 earlier leaf ceremony scripts, including the declined lane B
+recorders/builders and Redis sitting simulators, were already retired in
+commit `4b8eca0bf`).
+
+Inventory at `fc09e30c67f4c638ef100a710f738d294e206e72`: **144 files** (125,903 lines) — **7 removed** (4,054 lines archived under `tooling-archive/2026-12`) and **137 kept** (121,849 lines).
+
+### Removed scripts (archived at `tooling-archive/2026-12`)
+
+| File under `scripts/` | Disposition | Lines | Reason | Citers |
+|---|---|---:|---|---|
+| `record_public_source_screening_scope_v5_act.py` | removed | 1103 | Historical screening-scope v5 act recorder; subsumed by act_ledger.json (GT-2), zero active callers or CG-1b path citers. | none (0 active, 0 CG-1b) |
+| `record_public_source_screening_scope_v6_act.py` | removed | 931 | Historical screening-scope v6 act recorder; subsumed by act_ledger.json (GT-2), cited only by frozen R-SCREENING-SCOPE-V6-d942-3-RAW.md. | R-SCREENING-SCOPE-V6-d942-3-RAW.md |
+| `record_public_source_screening_scope_v7_act.py` | removed | 802 | Historical screening-scope v7 act recorder; subsumed by act_ledger.json (GT-2), cited only by frozen R-SCREENING-SCOPE-V7-INSTALL-1-RAW.md. | R-SCREENING-SCOPE-V7-INSTALL-1-RAW.md |
+| `record_public_source_screening_scope_v8_act.py` | removed | 861 | Historical screening-scope v8 act recorder; subsumed by act_ledger.json (GT-2), removed from battery in PR #1242, zero active callers or CG-1b citers. | none (0 active, 0 CG-1b) |
+| `run_m10_conditional_mutations.mjs` | removed | 109 | Historical 2026-09-23 one-off M10 mutation runner; superseded by shared mutation runner, zero active callers or CG-1b citers. | none (0 active, 0 CG-1b) |
+| `run_m13_literal_mutations.mjs` | removed | 133 | Historical 2026-09-29 one-off M13 mutation runner; superseded by shared mutation runner, zero active callers or CG-1b citers. | none (0 active, 0 CG-1b) |
+| `run_m9_literal_mutations.mjs` | removed | 115 | Historical 2026-09-23 one-off M9 mutation runner; superseded by shared mutation runner, zero active callers or CG-1b citers. | none (0 active, 0 CG-1b) |
+
+### Kept scripts (untouched on `main`)
+
+| File under `scripts/` | Disposition | Lines | Reason | Citers |
+|---|---|---:|---|---|
+| `README.md` | kept | 24 | Active index | scripts/README.md (this file) |
+| `boundary-register-inputs.json` | kept | 449 | Data input for build_boundary_register.py (CG-28) | scripts/build_boundary_register.py |
+| `build_act_ledger.py` | kept | 758 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_boundary_register.py` | kept | 773 | Imported by check_governance.py (CG-28) | scripts/check_governance.py |
+| `build_cap1_trusted_bootstrap_consent_adoption.py` | kept | 606 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `build_capability_1_spec_dependencies.py` | kept | 347 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_contract_readability_restyle.py` | kept | 842 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `build_directive_register.py` | kept | 451 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_evidence_index.py` | kept | 588 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_polaris_dossier_launch_consent.py` | kept | 401 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+1 more) |
+| `build_polaris_dossier_launch_consent_v1_1.py` | kept | 538 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
+| `build_polaris_dossier_launch_consent_v1_2.py` | kept | 525 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-SIGNOFF.md (+1 more) |
+| `build_polaris_dossier_local_agent_mode.py` | kept | 591 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | POLARIS-DOSSIER-LOCAL-AGENT-MODE-REVIEW-NOTES.md, IMPACT-LEDGER.md (+1 more) |
+| `build_polaris_dossier_local_agent_mode_v1_1.py` | kept | 611 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | POLARIS-DOSSIER-LOCAL-AGENT-MODE-V1-1-REVIEW-NOTES.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_polaris_dossier_local_agent_mode_v1_2.py` | kept | 489 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
+| `build_polaris_dossier_local_agent_mode_v1_3.py` | kept | 469 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+1 more) |
+| `build_polaris_dossier_local_agent_mode_v1_4.py` | kept | 436 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md |
+| `build_polaris_dossier_local_agent_mode_v1_5.py` | kept | 440 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | OWNER-DECISION-PACKET.md |
+| `build_polaris_dossier_local_agent_mode_v1_6.py` | kept | 483 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | OWNER-SIGNOFF.md |
+| `build_polaris_dossier_local_agent_mode_v1_7.py` | kept | 701 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | OWNER-SIGNOFF.md |
+| `build_polaris_explanation_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_polaris_project_wide_contract_coverage.py` | kept | 607 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_polaris_project_wide_spec_dependencies.py` | kept | 155 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_public_git_source_acquisition_local_agent.py` | kept | 430 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, IMPACT-LEDGER.md (+2 more) |
+| `build_public_git_source_acquisition_local_agent_v1_1.py` | kept | 719 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md |
+| `build_public_source_screening_scope.py` | kept | 614 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
+| `build_public_source_screening_scope_v2.py` | kept | 951 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, SEMANTIC-DELTA.md (+1 more) |
+| `build_public_source_screening_scope_v3.py` | kept | 516 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, SEMANTIC-DELTA.md (+2 more) |
+| `build_public_source_screening_scope_v4.py` | kept | 765 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, SEMANTIC-DELTA.md (+2 more) |
+| `build_public_source_screening_scope_v5.py` | kept | 1098 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, SEMANTIC-DELTA.md (+2 more) |
+| `build_public_source_screening_scope_v6.py` | kept | 858 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, ROUND-4-REVIEW-BRIEF.md (+1 more) |
+| `build_public_source_screening_scope_v7.py` | kept | 481 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md |
+| `build_public_source_screening_scope_v8.py` | kept | 616 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+1 more) |
+| `build_pwb_accessible_name_amendment.py` | kept | 184 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_pwb_anchor_resolution_amendment.py` | kept | 1006 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_pwb_behavior_contract_repin.py` | kept | 932 | Cited by path in 8 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+6 more) |
+| `build_pwb_behavior_contract_repin_tree_framing.py` | kept | 836 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+3 more) |
+| `build_pwb_class_granular_extraction_amendment.py` | kept | 1075 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, REVIEW-BRIEF.md (+3 more) |
+| `build_pwb_container_shape_profile_amendment.py` | kept | 1996 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md (+1 more) |
+| `build_pwb_dismissal_expiry_amendment.py` | kept | 1513 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md (+1 more) |
+| `build_pwb_exact_source_render_mode_amendment.py` | kept | 571 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | SEMANTIC-DELTA.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_pwb_item_depth_amendment.py` | kept | 885 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+2 more) |
+| `build_pwb_machine_view_amendment.py` | kept | 453 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `build_pwb_missing_currency_disclosure_scenario.py` | kept | 637 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_pwb_opening_band_scenario.py` | kept | 449 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | OWNER-DECISION-PACKET.md, REVIEW-BRIEF.md (+3 more) |
+| `build_pwb_opening_index_amendment.py` | kept | 363 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, ROUND-4-DISPOSITIONS.md (+1 more) |
+| `build_pwb_readability_successor.py` | kept | 997 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+3 more) |
+| `build_pwb_registry_currency_briefing_amendment.py` | kept | 636 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-DECISION-PACKET.md (+3 more) |
+| `build_pwb_registry_loaded_profile_amendment.py` | kept | 2322 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | OWNER-DECISION-PACKET.md, REVIEW-BRIEF.md (+3 more) |
+| `build_pwb_registry_machine_ceiling_amendment.py` | kept | 490 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_pwb_tree_framing_amendment.py` | kept | 1127 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+1 more) |
+| `build_pwb_truth_policy_amendment.py` | kept | 410 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+4 more) |
+| `build_rfc5_project_documentation_class.py` | kept | 386 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
+| `build_spec_policy_readability_restyle.py` | kept | 442 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `build_three_surface_poc_block_provenance_amendment.py` | kept | 261 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, IMPACT-LEDGER.md (+1 more) |
+| `build_three_surface_poc_governedby_reference_amendment.py` | kept | 861 | Imported by CG-1b-kept record_versioned_signoff.py & prepare_three_surface_poc_governedby_reference_recording.py | scripts/record_versioned_signoff.py |
+| `build_three_surface_poc_readability_successor.py` | kept | 849 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `build_three_surface_poc_spec_dependencies.py` | kept | 144 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `build_three_surface_poc_vocabulary_epistemic_amendment.py` | kept | 1129 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
+| `check_act_ledger.py` | kept | 684 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_adoption_collisions.py` | kept | 245 | Tested by test_adoption_collisions.py | scripts/test_adoption_collisions.py |
+| `check_docs_review_campaign_partition.py` | kept | 865 | Battery, workflow, kept for G4 | PROJECT-STATUS.md, governance-docs.yml |
+| `check_evidence_currency.py` | kept | 896 | Kept for G4 / syzygy-bpyt.2.4 | docs/plans/2026-10-21-greenfield-parity-audit.md |
+| `check_governance.py` | kept | 5311 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_merge_conflict_markers.py` | kept | 201 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_node_segment_rules.mjs` | kept | 115 | Active battery / workflow / runtime / test script | workflow |
+| `check_npm_probe_evidence.py` | kept | 236 | Active evidence replay checker (syzygy-bpyt.69, 2026-11-24) | docs/evidence/syzygy-bpyt-69/ |
+| `check_p115_compatibility_examples.py` | kept | 672 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | SEMANTIC-DELTA.md |
+| `check_polaris_explanation_spec.py` | kept | 316 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_polaris_response_ceiling_reading.py` | kept | 594 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_quotations.py` | kept | 570 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `check_read_census.mjs` | kept | 91 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + apps/three-surface-poc/src/ci-selection.test.ts |
+| `check_spec_reconciliation.py` | kept | 29501 | Cited by path in 213 non-frozen doc(s) checked by CG-1b | REDIS-LOCAL-AGENT-SITTING-BRIEF.md, IMPACT-LEDGER.md (+211 more) |
+| `check_surface_freeze.py` | kept | 81 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | AGENT-ADOPTIONS.md, OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-06.md |
+| `check_test_tiers.mjs` | kept | 73 | Active battery / workflow / runtime / test script | package.json |
+| `check_unit_tmpdir.mjs` | kept | 412 | Active battery / workflow / runtime / test script | workflow; package.json; .github/workflows/node-ci.yml + package.json + ci-selection.test.ts |
+| `check_unit_tmpdir_child.py` | kept | 155 | Child helper spawned by check_unit_tmpdir.mjs | scripts/check_unit_tmpdir.mjs |
+| `check_unused_exports.mjs` | kept | 692 | Active re-runnable unused-export audit tool (syzygy-bpyt.4.9) | docs/review-campaigns/pr726-unused-exports.md |
+| `clean_build.mjs` | kept | 67 | Active battery / workflow / runtime / test script | package.json; package.json + apps/three-surface-poc/src/git-observation.test.ts |
+| `compare_unknown_denominator_withheld.py` | kept | 47 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `count_polaris_effective_scenarios.py` | kept | 4488 | Cited by path in 98 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+96 more) |
+| `d10_supersession.py` | kept | 312 | Imported by check_act_ledger.py and check_governance.py | scripts/check_act_ledger.py |
+| `estimate_pwb_scoped_attributes_saving.py` | kept | 177 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-DECISION-PACKET.md (+1 more) |
+| `fixtures/three_surface_poc_readability_serial_apply_mutation.json` | kept | 28 | Fixture loaded by CG-1b-kept build_three_surface_poc_readability_successor.py | scripts/build_three_surface_poc_readability_successor.py |
+| `launch_gate_results.py` | kept | 3721 | Cited by path in 8 non-frozen doc(s) checked by CG-1b | launch-gate-pre-specifications.md, LAUNCH-GATE-v1.4-SEMANTIC-DELTA.md (+6 more) |
+| `measure_machine_channel_provenance.py` | kept | 197 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, ROUND-1-DISPOSITIONS.md (+3 more) |
+| `measure_vitest_hook_durations.py` | kept | 245 | Active Vitest hook-duration measurement tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
+| `measure_vitest_test_durations.py` | kept | 116 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | package-reader-timeouts-round-4-dispositions-2026-10-25.md |
+| `poc_browser_lifetime.py` | kept | 182 | Active battery / workflow / runtime / test script | apps/three-surface-poc/src/cdp-browser.ts + cdp-browser.browser.test.ts |
+| `polaris_reading_plan.py` | kept | 95 | Active lean Polaris skill routing helper; tested by test_polaris_reading_plan.py | scripts/test_polaris_reading_plan.py |
+| `prepare_three_surface_poc_governedby_reference_recording.py` | kept | 3225 | Cited by path in 8 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+6 more) |
+| `probe_superseded_policy_act_regeneration.py` | kept | 150 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+1 more) |
+| `pwb_requirement_amendment.py` | kept | 825 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | ROUND-2-DISPOSITIONS.md, REVIEW-BRIEF.md (+4 more) |
+| `pwb_signed_selftest.py` | kept | 185 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `read_ts_exported_string_array.mjs` | kept | 53 | Helper spawned by CG-1b-kept build_public_source_screening_scope.py | scripts/build_public_source_screening_scope.py |
+| `readability_successor.py` | kept | 674 | Cited by path in 8 non-frozen doc(s) checked by CG-1b | FOLLOW-ON.md, OWNER-DECISION-PACKET.md (+6 more) |
+| `record_contract_readability_restyle.py` | kept | 520 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_governance_simplification_d10.py` | kept | 644 | Referenced by syzygy_gov/manifest.py D10Verifier | scripts/syzygy_gov/manifest.py |
+| `record_public_source_screening_scope_act.py` | kept | 687 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_public_source_screening_scope_v2_act.py` | kept | 940 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REDIS-LOCAL-AGENT-SITTING-BRIEF.md, IMPACT-LEDGER.md (+2 more) |
+| `record_public_source_screening_scope_v3_act.py` | kept | 806 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | ROUND-2-DISPOSITIONS.md, IMPACT-LEDGER.md (+1 more) |
+| `record_public_source_screening_scope_v4_act.py` | kept | 950 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_pwb_behavior_amendment_acts.py` | kept | 1927 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-DECISION-PACKET.md (+3 more) |
+| `record_pwb_behavior_contract_repin_acts.py` | kept | 737 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-INSTRUCTIONS-2026-10-02-PWB-BEHAVIOR-CONTRACT-REPIN.md (+1 more) |
+| `record_pwb_registry_currency_amendment.py` | kept | 572 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_pwb_registry_machine_ceiling_act.py` | kept | 693 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | p114-core-9ada-dispositions-2026-10-21.md, p114-core-f11-dispositions-2026-10-21.md |
+| `record_rfc5_project_documentation_act.py` | kept | 639 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_spec_policy_readability_restyle.py` | kept | 643 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_versioned_signoff.py` | kept | 3742 | Cited by path in 86 non-frozen doc(s) checked by CG-1b | POLARIS-DOSSIER-LOCAL-AGENT-MODE-V1-1-REVIEW-NOTES.md, REDIS-LOCAL-AGENT-SITTING-BRIEF.md (+84 more) |
+| `redis_screening_v6_measure.py` | kept | 171 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+3 more) |
+| `render_launch_administration.py` | kept | 996 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
+| `rerun_rule6_mutants_selected_tests.py` | kept | 100 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, consent-gate-recognition-models-2026-10-21.md |
+| `rule6_mutation_runner.py` | kept | 87 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, consent-act-families-round-1-dispositions-2026-10-22.md (+4 more) |
+| `rule6_projects.py` | kept | 93 | Imported by CG-1b-kept rule6_mutation_runner.py | scripts/rule6_mutation_runner.py |
+| `rule6_timeout_rerun.py` | kept | 59 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, decisions-sweep-memo-2026-10-22.md |
+| `run_ci_tier.mjs` | kept | 47 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
+| `run_status_battery.py` | kept | 168 | Canonical battery runner (npm run check:all) | package.json |
+| `select_ci_tests.mjs` | kept | 129 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
+| `size_vitest_test_timeouts.py` | kept | 128 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | package-reader-timeouts-round-4-dispositions-2026-10-25.md |
+| `spent_round_routing.py` | kept | 83 | Tested by test_spent_round_routing.py | scripts/test_spent_round_routing.py |
+| `surface-merge-freeze.json` | kept | 6 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+4 more) |
+| `sweep_consent_act_record_readers.py` | kept | 116 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | consent-gate-recognition-models-2026-10-21.md |
+| `syzygy_gov/__init__.py` | kept | 5 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/act_ledger.json` | kept | 4429 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/digest.py` | kept | 32 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/gitio.py` | kept | 168 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/manifest.py` | kept | 615 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/patch.py` | kept | 169 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/report.py` | kept | 240 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/selftest.py` | kept | 75 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `test-inventory.mjs` | kept | 236 | Active optional static test-inventory tool adopted in A-204 (2026-11-24) | AGENT-ADOPTIONS.md (A-204) |
+| `test_adoption_collisions.py` | kept | 256 | Python unit test suite | scripts/check_adoption_collisions.py |
+| `test_polaris_reading_plan.py` | kept | 64 | Python unit test suite | scripts/polaris_reading_plan.py |
+| `test_spent_round_routing.py` | kept | 169 | Python unit test suite | scripts/spent_round_routing.py |
+| `test_syzygy_gov.py` | kept | 267 | Shared library unit test suite | scripts/README.md |
+| `timeout_census.mjs` | kept | 489 | Active Vitest timeout-census maintenance tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
+| `validate_launch_administration.py` | kept | 3046 | Active battery / workflow / runtime / test script | PROJECT-STATUS.md; workflow |
