@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import ast
 import io
+import json
 import pathlib
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,31 +16,156 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from syzygy_gov import digest, gitio, manifest, patch, report, selftest  # noqa: E402
+from syzygy_gov import battery, digest, gitio, manifest, patch, report, selftest  # noqa: E402
+
+#: Frozen Python 3.10 standard-library top-level module allowlist so tests
+#: running on Python 3.11–3.14 reject all post-3.10 stdlib additions
+#: (``tomllib``, ``annotationlib``, ``compression``, ``_zstd``, etc.).
+PY310_STDLIB_ALLOWLIST = frozenset({
+    "__future__", "_abc", "_aix_support", "_ast", "_bisect", "_blake2",
+    "_bootsubprocess", "_bz2", "_codecs", "_codecs_cn", "_codecs_hk",
+    "_codecs_iso2022", "_codecs_jp", "_codecs_kr", "_codecs_tw",
+    "_collections", "_collections_abc", "_compat_pickle", "_compression",
+    "_contextvars", "_crypt", "_csv", "_ctypes", "_curses", "_curses_panel",
+    "_datetime", "_dbm", "_decimal", "_elementtree", "_functools", "_gdbm",
+    "_hashlib", "_heapq", "_imp", "_io", "_json", "_locale", "_lsprof",
+    "_lzma", "_markupbase", "_md5", "_msi", "_multibytecodec",
+    "_multiprocessing", "_opcode", "_operator", "_osx_support", "_overlapped",
+    "_pickle", "_posixshmem", "_posixsubprocess", "_py_abc", "_pydecimal",
+    "_pyio", "_queue", "_random", "_scproxy", "_sha1", "_sha256", "_sha3",
+    "_sha512", "_signal", "_sitebuiltins", "_socket", "_sqlite3", "_sre",
+    "_ssl", "_stat", "_statistics", "_string", "_strptime", "_struct",
+    "_symtable", "_thread", "_threading_local", "_tkinter", "_tracemalloc",
+    "_uuid", "_warnings", "_weakref", "_weakrefset", "_winapi", "_zoneinfo",
+    "abc", "aifc", "antigravity", "argparse", "array", "ast", "asynchat",
+    "asyncio", "asyncore", "atexit", "audioop", "base64", "bdb", "binascii",
+    "binhex", "bisect", "builtins", "bz2", "cProfile", "calendar", "cgi",
+    "cgitb", "chunk", "cmath", "cmd", "code", "codecs", "codeop",
+    "collections", "colorsys", "compileall", "concurrent", "configparser",
+    "contextlib", "contextvars", "copy", "copyreg", "crypt", "csv", "ctypes",
+    "curses", "dataclasses", "datetime", "dbm", "decimal", "difflib", "dis",
+    "distutils", "doctest", "email", "encodings", "ensurepip", "enum",
+    "errno", "faulthandler", "fcntl", "filecmp", "fileinput", "fnmatch",
+    "fractions", "ftplib", "functools", "gc", "genericpath", "getopt",
+    "getpass", "gettext", "glob", "graphlib", "grp", "gzip", "hashlib",
+    "heapq", "hmac", "html", "http", "idlelib", "imaplib", "imghdr", "imp",
+    "importlib", "inspect", "io", "ipaddress", "itertools", "json", "keyword",
+    "lib2to3", "linecache", "locale", "logging", "lzma", "mailbox", "mailcap",
+    "marshal", "math", "mimetypes", "mmap", "modulefinder", "msilib",
+    "msvcrt", "multiprocessing", "netrc", "nis", "nntplib", "nt", "ntpath",
+    "nturl2path", "numbers", "opcode", "operator", "optparse", "os",
+    "ossaudiodev", "pathlib", "pdb", "pickle", "pickletools", "pipes",
+    "pkgutil", "platform", "plistlib", "poplib", "posix", "posixpath",
+    "pprint", "profile", "pstats", "pty", "pwd", "py_compile", "pyclbr",
+    "pydoc", "pydoc_data", "pyexpat", "queue", "quopri", "random", "re",
+    "readline", "reprlib", "resource", "rlcompleter", "runpy", "sched",
+    "secrets", "select", "selectors", "shelve", "shlex", "shutil", "signal",
+    "site", "smtpd", "smtplib", "sndhdr", "socket", "socketserver", "spwd",
+    "sqlite3", "sre_compile", "sre_constants", "sre_parse", "ssl", "stat",
+    "statistics", "string", "stringprep", "struct", "subprocess", "sunau",
+    "symtable", "sys", "sysconfig", "syslog", "tabnanny", "tarfile",
+    "telnetlib", "tempfile", "termios", "textwrap", "this", "threading",
+    "time", "timeit", "tkinter", "token", "tokenize", "trace", "traceback",
+    "tracemalloc", "tty", "turtle", "turtledemo", "types", "typing",
+    "unicodedata", "unittest", "urllib", "uu", "uuid", "venv", "warnings",
+    "wave", "weakref", "webbrowser", "winreg", "winsound", "wsgiref",
+    "xdrlib", "xml", "xmlrpc", "zipapp", "zipfile", "zipimport", "zlib",
+    "zoneinfo",
+})
+
+
+def _non_310_imports(source: str, filename: str, allowed: frozenset[str]) -> list[str]:
+    """Return any top-level imports in ``source`` outside ``allowed``."""
+    tree = ast.parse(source, filename=filename)
+    bad: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".")[0]
+                if top not in allowed:
+                    bad.append(top)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            top = node.module.split(".")[0]
+            if top not in allowed:
+                bad.append(top)
+    return bad
 
 
 class StdlibBoundaryTest(unittest.TestCase):
+    def _allowed(self) -> frozenset[str]:
+        return (PY310_STDLIB_ALLOWLIST & set(sys.stdlib_module_names)) | {"syzygy_gov"}
+
     def test_package_uses_python_310_stdlib_only(self) -> None:
         pkg_dir = SCRIPTS_DIR / "syzygy_gov"
-        # Python 3.11+ stdlib additions that must not be imported on 3.10.
-        py311_plus = {"tomllib"}
-        allowed = set(sys.stdlib_module_names) - py311_plus
-        allowed.add("syzygy_gov")
+        allowed = self._allowed()
         py_files = sorted(pkg_dir.glob("*.py"))
         self.assertEqual(
             [p.name for p in py_files],
-            ["__init__.py", "digest.py", "gitio.py", "manifest.py", "patch.py", "report.py", "selftest.py"],
+            [
+                "__init__.py",
+                "battery.py",
+                "digest.py",
+                "gitio.py",
+                "manifest.py",
+                "patch.py",
+                "report.py",
+                "selftest.py",
+            ],
         )
         for py_file in py_files:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        top = alias.name.split(".")[0]
-                        self.assertIn(top, allowed, f"{py_file.name} imports non-3.10-stdlib {top!r}")
-                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                    top = node.module.split(".")[0]
-                    self.assertIn(top, allowed, f"{py_file.name} imports non-3.10-stdlib {top!r}")
+            bad = _non_310_imports(
+                py_file.read_text(encoding="utf-8"), str(py_file), allowed
+            )
+            self.assertEqual(
+                bad, [], f"{py_file.name} imports non-3.10-stdlib modules: {bad}"
+            )
+
+    def test_rejects_post_310_stdlib_and_third_party_modules(self) -> None:
+        allowed = self._allowed()
+        for post_310 in ("tomllib", "annotationlib", "compression", "_zstd"):
+            self.assertNotIn(post_310, allowed)
+            self.assertEqual(
+                _non_310_imports(f"import {post_310}\n", "<mutant>", allowed),
+                [post_310],
+            )
+        self.assertEqual(
+            _non_310_imports("from compression import zstd\nimport yaml\n", "<mutant>", allowed),
+            ["compression", "yaml"],
+        )
+
+
+class BatteryManifestTest(unittest.TestCase):
+    def test_parse_battery_text_valid_and_invalid(self) -> None:
+        raw = json.dumps({
+            "schema": battery.SCHEMA_VERSION,
+            "stages": [
+                {
+                    "name": "core",
+                    "commands": [
+                        {"name": "c1", "command": "python3   scripts/a.py  --check"},
+                        {"name": "o1", "command": "git tag --list 'doctrine-*'", "kind": "orientation"},
+                    ],
+                },
+            ],
+        })
+        stages, findings = battery.parse_battery_text(raw)
+        self.assertEqual(findings, [])
+        self.assertEqual(len(stages), 1)
+        self.assertEqual(stages[0].commands[0].command, "python3 scripts/a.py --check")
+
+        bad_kind = json.dumps({
+            "schema": battery.SCHEMA_VERSION,
+            "stages": [{"name": "core", "commands": [{"name": "c1", "command": "python3 a.py", "kind": "invalid"}]}],
+        })
+        _st, bad_findings = battery.parse_battery_text(bad_kind)
+        self.assertTrue(any("invalid kind" in f for f in bad_findings))
+
+        no_py = json.dumps({
+            "schema": battery.SCHEMA_VERSION,
+            "stages": [{"name": "core", "commands": [{"name": "c1", "command": "echo hi"}]}],
+        })
+        _st2, no_py_findings = battery.parse_battery_text(no_py)
+        self.assertTrue(any("zero python3 checks" in f for f in no_py_findings))
 
 
 class DigestTest(unittest.TestCase):

@@ -511,13 +511,15 @@ Those scripts stay in the tree because kept scripts import them.
 would also read the two archived Polaris packages.
 
 [Observed] Greenfield-parity GT-2 (`syzygy-bpyt.2.2`) replaced fifty-one
-historical act re-verifier lines across both lists with three ledger checks
+historical act re-verifier lines with three ledger checks
 (`check_act_ledger.py`, `check_act_ledger.py --selftest`, and
 `build_act_ledger.py --check`) reading the derived ledger
 `scripts/syzygy_gov/act_ledger.json`, which hashes all eighty-four performed
 acts, seventy-two aggregate blocks, eighty-one dedicated records, manifests,
-bound review raws, and supersession chains directly. The historical scripts
-stay in the tree until `syzygy-bpyt.2.3`.
+bound review raws, and supersession chains directly. GT-3 (`syzygy-bpyt.2.3`)
+subsequently retired the seven uncited historical and one-off scripts under
+tag `tooling-archive/2026-12`, and GT-4 (`syzygy-bpyt.2.4`) consolidated the
+battery into `scripts/battery.json` + `scripts/run_battery.py`.
 
 **Read the output, not the exit code** — a PASS over zero examined items
 verified nothing. Every check prints its own denominator; the WARNs are

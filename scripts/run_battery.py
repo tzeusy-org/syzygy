@@ -41,30 +41,20 @@ SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
+from syzygy_gov.battery import (  # noqa: E402
+    SCHEMA_VERSION,
+    BatteryCommand,
+    BatteryStage,
+    load_battery as _load_battery,
+)
 from syzygy_gov.selftest import ExpectRunner, refused  # noqa: E402
 
-SCHEMA_VERSION = "syzygy-governance-battery/1"
 DEFAULT_MANIFEST = ROOT / "scripts/battery.json"
 
 LEFT_BEHIND = 70
 STALE_EXEMPTION = 71
 ALLOWED_TMP_ENTRIES = frozenset({"node-compile-cache"})
 KNOWN_LEAKS: dict[str, str] = {}
-
-
-@dataclass(frozen=True)
-class BatteryCommand:
-    stage: str
-    name: str
-    command: str
-    kind: str = "check"
-
-
-@dataclass(frozen=True)
-class BatteryStage:
-    name: str
-    description: str
-    commands: tuple[BatteryCommand, ...]
 
 
 @dataclass(frozen=True)
@@ -76,64 +66,8 @@ class CommandResult:
 
 
 def load_battery(manifest_path: pathlib.Path = DEFAULT_MANIFEST) -> tuple[BatteryStage, ...]:
-    """Parse and validate ``scripts/battery.json``; fail closed on any schema error."""
-    if not manifest_path.is_file():
-        raise ValueError(f"battery manifest absent: {manifest_path}")
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"battery manifest unreadable ({manifest_path}): {exc}") from exc
-
-    if not isinstance(data, dict) or data.get("schema") != SCHEMA_VERSION:
-        raise ValueError(
-            f"battery manifest schema mismatch: expected {SCHEMA_VERSION!r}, "
-            f"got {data.get('schema') if isinstance(data, dict) else type(data).__name__!r}"
-        )
-
-    raw_stages = data.get("stages")
-    if not isinstance(raw_stages, list) or not raw_stages:
-        raise ValueError("battery manifest must declare at least one stage")
-
-    seen_stages: set[str] = set()
-    seen_commands: set[str] = set()
-    stages: list[BatteryStage] = []
-
-    for idx, raw_stage in enumerate(raw_stages):
-        if not isinstance(raw_stage, dict):
-            raise ValueError(f"stage[{idx}] must be a JSON object")
-        sname = raw_stage.get("name")
-        if not isinstance(sname, str) or not sname.strip():
-            raise ValueError(f"stage[{idx}] missing non-empty name")
-        if sname in seen_stages:
-            raise ValueError(f"duplicate stage name: {sname!r}")
-        seen_stages.add(sname)
-
-        sdesc = str(raw_stage.get("description") or "").strip()
-        raw_cmds = raw_stage.get("commands")
-        if not isinstance(raw_cmds, list) or not raw_cmds:
-            raise ValueError(f"stage {sname!r} must declare at least one command")
-
-        cmds: list[BatteryCommand] = []
-        for cidx, raw_cmd in enumerate(raw_cmds):
-            if not isinstance(raw_cmd, dict):
-                raise ValueError(f"stage {sname!r} command[{cidx}] must be a JSON object")
-            cname = raw_cmd.get("name")
-            ccmd = raw_cmd.get("command")
-            ckind = raw_cmd.get("kind", "check")
-            if not isinstance(cname, str) or not cname.strip():
-                raise ValueError(f"stage {sname!r} command[{cidx}] missing non-empty name")
-            if cname in seen_commands:
-                raise ValueError(f"duplicate command name: {cname!r}")
-            if not isinstance(ccmd, str) or not ccmd.strip():
-                raise ValueError(f"command {cname!r} missing non-empty command string")
-            if ckind not in ("check", "orientation"):
-                raise ValueError(f"command {cname!r} has invalid kind {ckind!r}")
-            seen_commands.add(cname)
-            cmds.append(BatteryCommand(stage=sname, name=cname, command=ccmd.strip(), kind=ckind))
-
-        stages.append(BatteryStage(name=sname, description=sdesc, commands=tuple(cmds)))
-
-    return tuple(stages)
+    """Parse and validate ``scripts/battery.json`` via ``syzygy_gov.battery``."""
+    return _load_battery(manifest_path)
 
 
 def run_one(
@@ -158,6 +92,8 @@ def run_one(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         left = sorted(e for e in os.listdir(tmp) if e not in ALLOWED_TMP_ENTRIES)
     finally:
@@ -302,7 +238,7 @@ def selftest() -> int:
             json.dumps({
                 "schema": SCHEMA_VERSION,
                 "stages": [
-                    {"name": "stage-one", "commands": [{"name": "cmd-pass", "command": "echo 'examined 3, 0 findings'"}]},
+                    {"name": "stage-one", "commands": [{"name": "cmd-pass", "command": "python3 -c \"print('examined 3, 0 findings')\""}]},
                     {"name": "stage-two", "commands": [{"name": "cmd-orient", "command": "echo 'tag-1'", "kind": "orientation"}]},
                 ],
             }),
@@ -333,7 +269,7 @@ def selftest() -> int:
                     {
                         "name": "stage-one",
                         "commands": [
-                            {"name": "cmd-pass", "command": "echo ok"},
+                            {"name": "cmd-pass", "command": "python3 -c \"print('ok')\""},
                             {"name": "cmd-broken", "command": "echo 'broken check'; exit 3"},
                         ],
                     },

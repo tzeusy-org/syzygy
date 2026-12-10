@@ -84,12 +84,16 @@ import os
 from pathlib import Path
 import re
 import importlib.util
-import subprocess
 import sys
 
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.battery import (  # noqa: E402
+    SCHEMA_VERSION as BATTERY_SCHEMA,
+    normalize_command as _normalize_battery_cmd,
+    parse_battery_text as _parse_battery_text,
+)
 from syzygy_gov.digest import sha256_file, sha256_hex  # noqa: E402
 from syzygy_gov.gitio import git_stdout_lines  # noqa: E402
 from syzygy_gov.report import (  # noqa: E402
@@ -2577,66 +2581,72 @@ BATTERY_WORKFLOW_FILE = ".github/workflows/governance-docs.yml"
 BATTERY_MANIFEST_FILE = "scripts/battery.json"
 BATTERY_RUNNER_CMD = "python3 scripts/run_battery.py"
 BATTERY_HEADING = "## How to verify this page"
-BATTERY_SCHEMA = "syzygy-governance-battery/1"
+
+_YAML_RUN_RE = re.compile(r"^([ \t]*)(?:-[ \t]+)?run:[ \t]*(.*?)[ \t]*$")
+_YAML_BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*$|^[|>]\d*[+-]?$")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 
 
-def _parse_battery_manifest(raw_text):
-    """Validate scripts/battery.json and return ``(stage_count, commands, findings)``."""
-    try:
-        data = json.loads(raw_text)
-    except (ValueError, TypeError) as exc:
-        return 0, [], [f"{BATTERY_MANIFEST_FILE} — invalid JSON: {exc}"]
-
-    if not isinstance(data, dict) or data.get("schema") != BATTERY_SCHEMA:
-        got = data.get("schema") if isinstance(data, dict) else type(data).__name__
-        return 0, [], [
-            f"{BATTERY_MANIFEST_FILE} — schema mismatch: expected "
-            f"{BATTERY_SCHEMA!r}, got {got!r}"
-        ]
-
-    stages = data.get("stages")
-    if not isinstance(stages, list) or not stages:
-        return 0, [], [f"{BATTERY_MANIFEST_FILE} — must declare at least one stage"]
-
-    findings = []
-    seen_stages = set()
-    seen_names = set()
+def _status_fenced_commands(section_text):
+    """Extract normalized non-comment lines from ALL fenced code blocks in a section."""
+    lines = section_text.splitlines()
+    block_count = 0
     commands = []
-    for idx, st in enumerate(stages):
-        if not isinstance(st, dict):
-            findings.append(f"{BATTERY_MANIFEST_FILE} — stage[{idx}] is not an object")
+    fence = None
+    for raw in lines:
+        m = _FENCE_OPEN_RE.match(raw)
+        if fence is None:
+            if m and (m.group(1)[0] == "~" or "`" not in m.group(2)):
+                fence = m.group(1)
+                block_count += 1
             continue
-        sname = st.get("name")
-        if not isinstance(sname, str) or not sname.strip():
-            findings.append(f"{BATTERY_MANIFEST_FILE} — stage[{idx}] missing name")
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+            fence = None
             continue
-        if sname in seen_stages:
-            findings.append(f"{BATTERY_MANIFEST_FILE} — duplicate stage name `{sname}`")
-        seen_stages.add(sname)
-        raw_cmds = st.get("commands")
-        if not isinstance(raw_cmds, list) or not raw_cmds:
-            findings.append(f"{BATTERY_MANIFEST_FILE} — stage `{sname}` has no commands")
-            continue
-        for cidx, cmd in enumerate(raw_cmds):
-            if not isinstance(cmd, dict):
-                findings.append(f"{BATTERY_MANIFEST_FILE} — stage `{sname}` command[{cidx}] is not an object")
-                continue
-            cname = cmd.get("name")
-            cstr = cmd.get("command")
-            if not isinstance(cname, str) or not cname.strip():
-                findings.append(f"{BATTERY_MANIFEST_FILE} — stage `{sname}` command[{cidx}] missing name")
-                continue
-            if cname in seen_names:
-                findings.append(f"{BATTERY_MANIFEST_FILE} — duplicate command name `{cname}`")
-            seen_names.add(cname)
-            if not isinstance(cstr, str) or not cstr.strip():
-                findings.append(f"{BATTERY_MANIFEST_FILE} — command `{cname}` missing command string")
-                continue
-            commands.append(" ".join(cstr.split()))
+        cleaned = raw.split("#")[0].strip()
+        if cleaned:
+            commands.append(_normalize_battery_cmd(cleaned))
+    return block_count, commands
 
-    if not any(c.startswith("python3 ") for c in commands):
-        findings.append(f"{BATTERY_MANIFEST_FILE} — declares zero python3 checks")
-    return len(stages), commands, findings
+
+def _workflow_run_commands(wf_text):
+    """Extract normalized shell commands from single-line and multi-line YAML ``run:`` steps."""
+    lines = wf_text.splitlines()
+    commands = []
+    i = 0
+    while i < len(lines):
+        m = _YAML_RUN_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        base_indent = len(m.group(1).expandtabs(2))
+        val = m.group(2).strip()
+        # Strip trailing YAML comment on block-scalar header (e.g. `run: | # comment`).
+        header_token = val.split("#")[0].strip()
+        if _YAML_BLOCK_SCALAR_RE.match(header_token):
+            i += 1
+            block_indent = None
+            while i < len(lines):
+                raw = lines[i]
+                if not raw.strip():
+                    i += 1
+                    continue
+                cur_indent = len(raw) - len(raw.lstrip(" \t"))
+                if block_indent is None:
+                    if cur_indent <= base_indent:
+                        break
+                    block_indent = cur_indent
+                elif cur_indent < block_indent:
+                    break
+                cleaned = raw.strip().split("#")[0].strip()
+                if cleaned:
+                    commands.append(_normalize_battery_cmd(cleaned))
+                i += 1
+        else:
+            if val:
+                commands.append(_normalize_battery_cmd(val))
+            i += 1
+    return commands
 
 
 def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
@@ -2659,7 +2669,9 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
                      "scripts/battery.json is unreadable — parity is Unknown")
         return
 
-    stage_count, manifest_cmds, findings = _parse_battery_manifest(man_text)
+    stages, findings = _parse_battery_text(man_text, source=BATTERY_MANIFEST_FILE)
+    stage_count = len(stages)
+    manifest_cmds = [cmd.command for st in stages for cmd in st.commands]
 
     # Extract §"How to verify this page" through next level-2 heading or EOF.
     m_sec = re.search(
@@ -2671,21 +2683,13 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
         findings.append(
             f"{BATTERY_STATUS_FILE} — missing section `{BATTERY_HEADING}`"
         )
-        section_text = ""
     else:
         section_text = m_sec.group(1)
-        m_sh = re.search(r"```sh\n(.*?)```", section_text, re.S)
-        if not m_sh:
+        block_count, pub_lines = _status_fenced_commands(section_text)
+        if block_count == 0:
             findings.append(
-                f"{BATTERY_STATUS_FILE} — no `sh` block under `{BATTERY_HEADING}`"
+                f"{BATTERY_STATUS_FILE} — no fenced code block under `{BATTERY_HEADING}`"
             )
-            pub_lines = []
-        else:
-            pub_lines = [
-                " ".join(ln.split("#")[0].split())
-                for ln in m_sh.group(1).splitlines()
-                if ln.split("#")[0].strip()
-            ]
         if BATTERY_RUNNER_CMD not in pub_lines:
             findings.append(
                 f"{BATTERY_STATUS_FILE} — `{BATTERY_HEADING}` must invoke "
@@ -2703,10 +2707,7 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
                     f"instead of delegating to `{BATTERY_RUNNER_CMD}`"
                 )
 
-    hosted_runs = [
-        " ".join(x.split())
-        for x in re.findall(r"^\s*(?:-\s+)?run:\s*(.+?)\s*$", wf_text, re.M)
-    ]
+    hosted_runs = _workflow_run_commands(wf_text)
     if BATTERY_RUNNER_CMD not in hosted_runs:
         findings.append(
             f"{BATTERY_WORKFLOW_FILE} — must run `{BATTERY_RUNNER_CMD}`"
@@ -3865,6 +3866,57 @@ def selftest():
     cases.append(("CG-26 duplicated battery command in workflow fails",
                   c.rows[0][0] == "FAIL"
                   and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=(
+            "jobs:\n  checks:\n    steps:\n"
+            "      - uses: actions/checkout@v4\n"
+            "        with:\n"
+            "          fetch-depth: 0\n"
+            "      - name: multi-line run\n"
+            "        run: |\n"
+            f"          {BATTERY_RUNNER_CMD}\n"
+            "          python3 scripts/a.py\n"
+        ),
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 multi-line YAML run: | duplicated command fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=(
+            f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n"
+            f"```sh\n{BATTERY_RUNNER_CMD}\n```\n\n"
+            "```bash\npython3 scripts/b.py --check\n```\n"
+        ),
+        workflow=_WF_OK,
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 second/bash fenced block duplication in status page fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=_WF_OK,
+        manifest=json.dumps({
+            "schema": BATTERY_SCHEMA,
+            "stages": [{"name": "core", "commands": [
+                {"name": "a", "command": "python3 scripts/a.py", "kind": "bogus"},
+            ]}],
+        }),
+    )
+    cases.append(("CG-26 invalid command kind in battery.json fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("invalid kind" in d for d in c.rows[0][4])))
 
     c = Cap()
     cg26_battery_parity(
