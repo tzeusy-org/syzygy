@@ -1,8 +1,9 @@
 // The coach step and the escalation (tasks 2.6 and 2.7; `design.md`, "The sessions"; PEX-REQ-050's escalation). After a
-// candidate is published, one coach attempt is handed its packet (`coach.ts` in the core names what it holds) and returns
-// `out/assessment.json`, which is taken in as the candidate's one assessment (PEX-REQ-040 to 042). When that assessment is valid
-// and names a question, and the settings allow it, one escalation attempt is handed the question and returns `out/answer.md`,
-// recorded with the assessment and handed to the author beside the repairs (`repairHandOver`).
+// candidate is published, one coach attempt (`coach-1` for the first candidate, `coach-<n+1>` for round n's) is handed its packet
+// (`coach.ts` in the core names what it holds), built from the candidate's staged site, and returns `out/assessment.json`, which is
+// taken in as the candidate's one assessment (PEX-REQ-040 to 042). The loop asks the run's one escalation on its way to a repair
+// round (`loop-step.ts`): one attempt handed the question a valid assessment of the kept candidate names, which returns
+// `out/answer.md`, recorded with the assessment and handed to the author beside the repairs (`repairHandOver`).
 //
 // Every file of either packet is built through the prepared run's working directory, so each passes the run's generated-text
 // screen as it is sent (PEX-REQ-002): its name and its body, a match withheld whole and recorded. Each attempt is started only
@@ -16,7 +17,6 @@ import {
   CAPTURES_DIRECTORY,
   CAPTURES_FILE,
   CHECKS_FILE,
-  COACH_ATTEMPT,
   COACH_RECIPE_FILES,
   ESCALATION_ATTEMPT,
   HANDOVER_FILE,
@@ -32,7 +32,6 @@ import {
   coachHandover,
   earlierRelationships,
   escalationHandover,
-  escalationOwed,
   holdsDrawing,
   readProfileReference,
   readStepSettings,
@@ -61,16 +60,18 @@ export const PROFILE_LIMIT = 256 * 1024;
 export interface CoachInput {
   readonly run: PreparedRun;
   readonly launcher: SessionLauncher;
-  /** The escalation attempt's launcher, when it is not the coach's (a step `--live` names); the coach's otherwise. */
-  readonly escalationLauncher?: SessionLauncher;
+  /** The coach attempt's name: `coach-1`, or `coach-<n+1>` for round n's candidate. */
+  readonly attempt: string;
   readonly out: string;
-  /** The published candidate, its pages, and every file publication and the command wrote under `site/`, by its path there,
-   * with the digest of the bytes written: the only files a capture may hand the browser (syzygy-x0j4.31). */
+  /** The published candidate, its pages, its staged site's directory, and every file publication and the command wrote there,
+   * by its path under the site, with the digest of the bytes written: the only files a capture may hand the browser
+   * (syzygy-x0j4.31). */
   readonly published: {
     readonly candidate: string;
     readonly pages: readonly string[];
     /** Every figure publication holds, by each path a coach may name it by (syzygy-x0j4.6.1). */
     readonly figures: readonly string[];
+    readonly directory: string;
     readonly site: Readonly<Record<string, string>>;
   };
   readonly recipe: readonly RecipeFile[] | undefined;
@@ -82,10 +83,9 @@ export interface CoachInput {
   readonly current: () => RunRecord;
 }
 
-/** What the step answers the command: the run blocked, with why; the run's budget ended it, with why (the coach or escalation
- * step did not fit, or its attempt passed the budget: what it returned is used no further, PEX-REQ-050); the candidate left
- * unassessed, with why no coach attempt was started; or nothing, when its one assessment (and the escalation, if one was owed) is
- * recorded. */
+/** What the step answers the command: the run blocked, with why; the run's budget ended it, with why (the coach step did not
+ * fit, or its attempt passed the budget: what it returned is used no further, PEX-REQ-050); the candidate left unassessed, with
+ * why no coach attempt was started; or nothing, when its one assessment is recorded. */
 export type CoachOutcome = { readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | Record<string, never>;
 
 const encoder = new TextEncoder();
@@ -123,7 +123,7 @@ async function makeCaptures(input: CoachInput, count: number): Promise<{ readonl
   // The browser is handed only files publication and the command wrote, each read again where it was written and checked against
   // the digest of what was written, at the moment it is handed over: the stop's audit of the site, made per file when it matters
   // (syzygy-x0j4.31, `capture.ts`).
-  const captured = await input.capture({ site: path.join(input.out, 'site'), targets, files: input.published.site, scratch });
+  const captured = await input.capture({ site: input.published.directory, targets, files: input.published.site, scratch });
   if ('unknown' in captured) return { outcomes: captured, files: [] };
   const files: FileToBuild[] = [];
   const outcomes = captured.map((entry, at): CaptureOutcome => {
@@ -137,7 +137,7 @@ async function makeCaptures(input: CoachInput, count: number): Promise<{ readonl
 
 /** The kept copy of `name` from an attempt's `out/`, as intake kept it: its bytes; withheld by the screen, with its digest; or
  * not returned. */
-async function keptFile(input: CoachInput, attempt: string, kept: readonly string[], name: string, limit: number): Promise<
+async function keptFile(input: Pick<CoachInput, 'current' | 'out'>, attempt: string, kept: readonly string[], name: string, limit: number): Promise<
   { readonly bytes: Uint8Array } | { readonly withheld: string; readonly sha256: string } | { readonly unread: string }
 > {
   const redaction = input.current().redactions.find((entry) => entry.attempt === attempt && entry.file === name && entry.item === 'body');
@@ -150,7 +150,7 @@ async function keptFile(input: CoachInput, attempt: string, kept: readonly strin
   return bytes === 'not-a-file' ? { unread: `its out/${name} is not a regular file` } : { bytes };
 }
 
-/** The coach attempt, its assessment taken in, and the escalation when one is owed. */
+/** The coach attempt, its assessment taken in. */
 export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if (input.recipe === undefined) return { unassessed: 'the recipe could not be read, so no coach attempt was started' };
   const settings = readStepSettings(input.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);
@@ -160,17 +160,17 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if (fits !== undefined) return fits;
   const { candidate, pages } = input.published;
   const profile = await readProfile(input.recipe, input.profiles);
-  const site = await siteFiles(path.join(input.out, 'site'));
+  const site = await siteFiles(input.published.directory);
   const captures = await makeCaptures(input, settings.captures);
   // Each view's outcome is kept in the record, an empty list when the route named none: the working directory that holds the
   // captures is removed after intake (syzygy-x0j4.35).
-  await input.run.recordCaptures({ attempt: COACH_ATTEMPT, candidate, outcomes: captures.outcomes });
+  await input.run.recordCaptures({ attempt: input.attempt, candidate, outcomes: captures.outcomes });
   const record = input.current();
   const files: FileToBuild[] = [
     {
       path: HANDOVER_FILE,
       bytes: text(coachHandover({
-        attempt: COACH_ATTEMPT,
+        attempt: input.attempt,
         pages,
         dimensions: settings.dimensions,
         profile: 'unknown' in profile ? profile : profile.reference,
@@ -188,15 +188,15 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     ...captures.files,
   ];
   const ended = await runAttempt(input.run, input.launcher, {
-    attempt: COACH_ATTEMPT, role: 'coach', files, settings, noun: 'the coach attempt', noResult: 'an invalid assessment',
+    attempt: input.attempt, role: 'coach', files, settings, noun: 'the coach attempt', noResult: 'an invalid assessment',
   });
   if ('blocked' in ended) return { blocked: ended.blocked };
   if ('exhausted' in ended) return { exhausted: ended.exhausted };
   const returned: ReturnedAssessment = 'noResult' in ended
     ? { unread: ended.noResult }
-    : await keptFile(input, COACH_ATTEMPT, ended.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
+    : await keptFile(input, input.attempt, ended.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
   // The captures the coach was handed: those made, less any the screen withheld as the working directory was built.
-  const withheld = new Set(input.current().redactions.filter((entry) => entry.attempt === COACH_ATTEMPT).map((entry) => entry.file));
+  const withheld = new Set(input.current().redactions.filter((entry) => entry.attempt === input.attempt).map((entry) => entry.file));
   const handed = 'unknown' in captures.outcomes ? []
     : captures.outcomes.flatMap((outcome) => ('file' in outcome && !withheld.has(outcome.file) ? [viewName(outcome.target)] : []));
   // The views whose capture holds a drawing in view (syzygy-x0j4.33); intake counts only those also handed.
@@ -205,7 +205,7 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
     : captures.outcomes.flatMap((outcome) => ('file' in outcome && holdsDrawing(captureText.get(outcome.file) ?? '') ? [viewName(outcome.target)] : []));
   const taken = takeInAssessment(input.current(), {
     candidate,
-    attempt: COACH_ATTEMPT,
+    attempt: input.attempt,
     origin: input.launcher.origin === 'stand-in' ? 'stand-in' : 'session',
     pages,
     figures: input.published.figures,
@@ -217,12 +217,33 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if ('fault' in taken) throw new Error(taken.fault);
   await input.write(taken.record);
 
-  const question = escalationOwed(input.current(), candidate, settings.bounds.escalations);
-  if (question === undefined) return {};
-  const asked = await runAttempt(input.run, input.escalationLauncher ?? input.launcher, {
+  return {};
+}
+
+/** The escalation's answer, for the repair hand-over: its text as kept, when one was. */
+export type EscalationOutcome = { readonly blocked: string } | { readonly exhausted: string } | { readonly answer: string | undefined };
+
+/** The run's one escalation (PEX-REQ-050), asked on the way to a repair round: one attempt handed the question and the kept
+ * candidate's staged site, its answer recorded with the assessment that asked it. */
+export async function escalationStep(input: {
+  readonly run: PreparedRun;
+  readonly launcher: SessionLauncher;
+  readonly out: string;
+  readonly recipe: readonly RecipeFile[] | undefined;
+  readonly candidate: string;
+  readonly question: string;
+  readonly pages: readonly string[];
+  readonly directory: string;
+  readonly write: (next: RunRecord) => Promise<void>;
+  readonly current: () => RunRecord;
+}): Promise<EscalationOutcome> {
+  const settings = readStepSettings(input.recipe?.find((file) => file.path === SETTINGS_FILE)?.bytes, input.run.record().configuration.budget.measure);
+  if ('fault' in settings) throw new Error(`an escalation is owed, though the recipe's settings cannot be read: ${settings.fault}`);
+  const site = await siteFiles(input.directory);
+  const asked = await runAttempt(input.run, input.launcher, {
     attempt: ESCALATION_ATTEMPT,
     role: 'escalation',
-    files: [{ path: HANDOVER_FILE, bytes: text(escalationHandover(ESCALATION_ATTEMPT, question, pages)) }, ...site],
+    files: [{ path: HANDOVER_FILE, bytes: text(escalationHandover(ESCALATION_ATTEMPT, input.question, input.pages)) }, ...site],
     settings,
     noun: 'the escalation attempt',
     noResult: 'no answer',
@@ -230,15 +251,17 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if ('blocked' in asked) return { blocked: asked.blocked };
   if ('exhausted' in asked) return { exhausted: asked.exhausted };
   let answer: { readonly file: string; readonly sha256: string } | Unknown;
+  let answerText: string | undefined;
   if ('noResult' in asked) answer = unknownBecause(asked.noResult);
   else {
     const kept = await keptFile(input, ESCALATION_ATTEMPT, asked.kept, ANSWER_FILE, ASSESSMENT_LIMIT);
+    if ('bytes' in kept) answerText = decodeUtf8(kept.bytes);
     answer = 'bytes' in kept
       ? { file: `candidates/${ESCALATION_ATTEMPT}/${ANSWER_FILE}`, sha256: digest(kept.bytes) }
       : unknownBecause('withheld' in kept ? `the answer was withheld by screening before it was read: ${kept.withheld}` : `no answer was read: ${kept.unread}`);
   }
-  const recorded = recordEscalation(input.current(), { candidate, attempt: ESCALATION_ATTEMPT, question, answer });
+  const recorded = recordEscalation(input.current(), { candidate: input.candidate, attempt: ESCALATION_ATTEMPT, question: input.question, answer });
   if ('fault' in recorded) throw new Error(recorded.fault);
   await input.write(recorded.record);
-  return {};
+  return { answer: answerText };
 }

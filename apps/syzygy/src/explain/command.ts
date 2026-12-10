@@ -69,7 +69,8 @@ import { resolvePathIntent } from '../path-intent.js';
 import { readPinnedTree, resolvePin } from './git-source.js';
 import { isWithin, judgeOutputDirectory } from './output-directory.js';
 import { readBounded, realDirectory } from './held-read.js';
-import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut } from './publish-step.js';
+import { STAND_IN_AUTHOR_OUT, publishCandidate, readAuthorOut, stagedSite, writeSiteFiles } from './publish-step.js';
+import { runLoop, type PublishedCandidate } from './loop-step.js';
 import { browserCapturer, findCaptureBrowser, type Capturer } from './capture.js';
 import { auditSite, realDirectoryUnder } from './site-audit.js';
 import { ASSESSMENT_LIMIT, coachStep } from './coach-step.js';
@@ -145,7 +146,7 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
                            output-tokens, cache-creation-input-tokens or cache-read-input-tokens (default: output-tokens)
   --recipe <dir>           the recipe (default: the one shipped in packages/polaris-explanation)
   --stand-in <dir>         recorded session results used in place of real sessions
-  --live <roles>           with --stand-in: the steps (author, coach, escalation; comma-separated) that start real
+  --live <roles>           with --stand-in: the steps (author, repair, coach, escalation; comma-separated) that start real
                            sessions all the same
   --help                   print this usage and exit
 `;
@@ -175,8 +176,6 @@ function readLive(text: string | undefined, standIn: string | undefined): readon
   if (roles.length !== names.length || new Set(roles).size !== roles.length) {
     return { refused: `--live must name distinct steps among ${STEP_ROLES.join(', ')}, comma-separated; got ${JSON.stringify(text)}` };
   }
-  // explain has no repair step yet (milestone 3): a live repair would start nothing, so naming it is refused, not ignored.
-  if (roles.includes('repair')) return { refused: '--live repair is refused: explain has no repair step yet, so it would start nothing' };
   return roles;
 }
 
@@ -374,16 +373,16 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
   try {
     await write(record);
     const prepared = await prepare(inputs, deps, write, () => record, io);
-    let blocked = prepared.blocked;
-    let exhausted: string | undefined;
+    let ended: Ended = prepared.blocked === undefined ? {} : { blocked: prepared.blocked };
     let answered: Awaited<ReturnType<SessionStep>>;
+    // Every candidate the run published, by identity: its pages, figures, staged site and authored files.
+    const staged = new Map<string, PublishedCandidate>();
     // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
     const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
     const authorLauncher = launcherFor('author');
     const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher));
     let run: PreparedRun | undefined;
-    let published: Published | undefined;
-    if (blocked === undefined && step !== undefined) {
+    if (ended.blocked === undefined && step !== undefined) {
       run = openPreparedRun({
         out,
         declarationFile: inputs.declaration,
@@ -398,24 +397,39 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     try {
       if (run !== undefined && step !== undefined) {
         answered = await step(run);
-        blocked = answered?.blocked;
-        exhausted = answered?.exhausted;
+        ended = {
+          ...(answered?.blocked === undefined ? {} : { blocked: answered.blocked }),
+          ...(answered?.exhausted === undefined ? {} : { exhausted: answered.exhausted }),
+        };
       }
-      if (blocked === undefined && exhausted === undefined) {
+      if (ended.blocked === undefined && ended.exhausted === undefined) {
+        // The result as intake kept it (screened already, under the output directory, never the raw files a session wrote), or a
+        // stand-in's recorded author result when no author step ran.
+        const publishFrom = (directory: string, origin: CandidateOrigin, attempt: string): Promise<Published> =>
+          publishAuthored(out, directory, origin, attempt, prepared.recipe, prepared.policy, prepared.source, staged, write, () => record);
+        let published: Published | undefined;
         if (answered?.unpublished !== undefined) published = { unpublished: answered.unpublished };
         else if (answered?.authored !== undefined) {
-          // The session's result as intake kept it: screened already, under the output directory, never the raw files it wrote.
           const { attempt, origin } = answered.authored;
-          published = await publishAuthored(out, path.join(out, 'candidates', attempt), origin, attempt, prepared.recipe, prepared.policy, prepared.source, write, () => record);
+          published = await publishFrom(path.join(out, 'candidates', attempt), origin, attempt);
         } else if (inputs.standIn !== null) {
-          published = await publishAuthored(out, path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT, prepared.recipe, prepared.policy, prepared.source, write, () => record);
+          published = await publishFrom(path.join(inputs.standIn, STAND_IN_AUTHOR_OUT), 'stand-in', STAND_IN_ATTEMPT);
         }
-        if (published !== undefined && 'candidate' in published) {
-          const assessed = await assess(published, launcherFor('coach'), launcherFor('escalation'), run, inputs.standIn, prepared, deps, out, write, () => record);
-          if ('blocked' in assessed) blocked = assessed.blocked;
-          else if ('exhausted' in assessed) exhausted = assessed.exhausted;
-          else if ('unassessed' in assessed) published = { ...published, unassessed: assessed.unassessed };
-          else if ('noCoach' in assessed) published = { ...published, noCoach: assessed.noCoach };
+        if (published !== undefined && 'unpublished' in published) ended = { unpublished: published.unpublished };
+        else if (published !== undefined) {
+          const repairLauncher = launcherFor('repair');
+          ended = await runLoop({
+            run,
+            out,
+            recipe: prepared.recipe,
+            repairLauncher: run === undefined ? undefined : repairLauncher,
+            escalationLauncher: launcherFor('escalation'),
+            assess: (candidate, attempt) => assess(candidate, attempt, launcherFor('coach'), run, inputs.standIn, prepared, deps, out, write, () => record),
+            publish: (attempt, origin) => publishFrom(path.join(out, 'candidates', attempt), origin, attempt),
+            staged,
+            write,
+            current: () => record,
+          }, published);
         }
       }
     } finally {
@@ -423,7 +437,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       // it ends, and this removes any a step left between its send and its intake, and any capture's scratch directory.
       await rm(path.join(out, 'work'), { recursive: true, force: true });
     }
-    return await finish(out, recordFile, { blocked, exhausted }, published, deps, () => record, write, io);
+    return await finish(out, recordFile, ended, staged, deps, () => record, write, io);
   } catch (cause) {
     io.stderr(`syzygy explain: the command failed and the run record stays incomplete: ${cause instanceof Error ? cause.message : String(cause)}\n`);
     return 1;
@@ -518,29 +532,29 @@ async function prepare(
   return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
 }
 
-type Published =
-  | {
-    readonly candidate: string;
-    readonly pages: readonly string[];
-    /** Every figure publication holds, by each path a coach may name it by (syzygy-x0j4.6.1). */
-    readonly figures: readonly string[];
-    /** Every file publication wrote under `site/`, by its path there, with the digest of the bytes it wrote (syzygy-x0j4.19). */
-    readonly site: Readonly<Record<string, string>>;
-    readonly unassessed?: string;
-    /** Why the run had no coach to assess the candidate: no session launcher, or a stand-in with no coach result. The run could
-     * not go on for want of that input (syzygy-x0j4.11). */
-    readonly noCoach?: string;
-  }
-  | { readonly unpublished: string };
+type Published = PublishedCandidate | { readonly unpublished: string };
 
-/** The published candidate's one assessment: a coach attempt on the run's launcher, when there is one and (for a stand-in) it
- * records a coach result; else a coach result handed in with `--stand-in`, taken in directly. Answers the run blocked; why the
- * run had no coach at all (`noCoach`: no launcher, or a stand-in with no coach result); why the coach step started no attempt
- * (`unassessed`: the recipe or its settings could not be read); or nothing. */
+/** What the command knows at the stop beside the record (`decideStop`'s inputs): why nothing was published; why a published
+ * candidate had no coach (the run could not go on for want of that input, syzygy-x0j4.11), and which candidate; why the coach step
+ * started no attempt. */
+interface Ended {
+  readonly blocked?: string;
+  readonly exhausted?: string;
+  readonly unpublished?: string;
+  readonly noCoach?: string;
+  readonly noCoachFor?: string;
+  readonly unassessed?: string;
+}
+
+/** A published candidate's one assessment, by the coach attempt named: a coach attempt on the run's launcher, when there is one
+ * and (for a stand-in) it records a result for that attempt; else, for the first candidate, a coach result handed in with
+ * `--stand-in`, taken in directly. Answers the run blocked; why the run had no coach at all (`noCoach`: no launcher, or a stand-in
+ * with no coach result); why the coach step started no attempt (`unassessed`: the recipe or its settings could not be read); or
+ * nothing. */
 async function assess(
-  published: { readonly candidate: string; readonly pages: readonly string[]; readonly figures: readonly string[]; readonly site: Readonly<Record<string, string>> },
+  published: PublishedCandidate,
+  attempt: string,
   launcher: SessionLauncher | undefined,
-  escalationLauncher: SessionLauncher | undefined,
   run: PreparedRun | undefined,
   standIn: string | null,
   prepared: Prepared,
@@ -550,17 +564,27 @@ async function assess(
   current: () => RunRecord,
 ): Promise<{ readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | { readonly noCoach: string } | Record<string, never>> {
   if (launcher !== undefined && run !== undefined) {
-    if (launcher.recorded !== undefined && !(await launcher.recorded('coach'))) {
-      return { noCoach: 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started' };
+    if (launcher.recorded !== undefined && !(await launcher.recorded('coach', attempt))) {
+      return {
+        noCoach: attempt === FIRST_COACH
+          ? 'the stand-in records no coach result (no coach/ directory) and no coach attempt was started'
+          : `the stand-in records no ${attempt} result (no ${attempt}/ or coach/ directory) and no coach attempt was started`,
+      };
     }
-    // The coach's packet is built from site/: the shell pages go in first, so it holds every page a link points to (x0j4.23).
-    // The shell pages' digests join publication's, so a capture is made only from what the two wrote (syzygy-x0j4.31).
-    const shell = await writeShellPages(path.join(out, 'site'), current());
-    return coachStep({ run, launcher, escalationLauncher, out, published: { ...published, site: { ...published.site, ...shell } }, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
+    // The coach's packet is built from the candidate's staged site: the shell pages go in first, so it holds every page a link
+    // points to (x0j4.23). The shell pages' digests join publication's, so a capture is made only from what the two wrote
+    // (syzygy-x0j4.31).
+    const shell = await writeShellPages(out, published.directory, current(), published.candidate);
+    return coachStep({ run, launcher, attempt, out, published: { ...published, site: { ...published.site, ...shell } }, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
+  // A coach result handed in with --stand-in assesses the first candidate only: a later one has none.
+  if (attempt !== FIRST_COACH) return { noCoach: 'the command was given no session launcher, so no coach attempt can assess a later candidate' };
   if (standIn !== null && await assessStandIn(standIn, published, prepared.recipe, prepared.policy, write, current)) return {};
   return { noCoach: standIn === null ? 'the command was given no session launcher' : 'no coach result was handed in with --stand-in' };
 }
+
+/** The coach attempt that assesses the first candidate. */
+const FIRST_COACH = 'coach-1';
 
 /** The attempt a coach result handed in with `--stand-in` is recorded under: no attempt of the run made it. */
 export const STAND_IN_COACH = 'stand-in-coach';
@@ -650,6 +674,7 @@ async function publishAuthored(
   recipe: readonly RecipeFile[] | undefined,
   policy: DeclaredPolicy | undefined,
   source: AdmittedSource | undefined,
+  staged: Map<string, PublishedCandidate>,
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<Published> {
@@ -671,8 +696,12 @@ async function publishAuthored(
   const withheld = current().redactions.filter((entry) => entry.attempt === attempt);
   const publication = await publishCandidate({
     out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
-    withheld,
+    withheld, known: [...staged.keys()],
   });
+  // A result the run published already (a repair that changed nothing) is that candidate again: not recorded, staged or assessed a
+  // second time (`design.md`, "The loop"; syzygy-x0j4.6.2).
+  const known = staged.get(publication.candidate);
+  if (known !== undefined) return known;
   const settings = readSettings(recipe?.find((file) => file.path === SETTINGS_FILE)?.bytes);
   await write({
     ...current(),
@@ -695,7 +724,11 @@ async function publishAuthored(
   const pages = Object.keys(publication.files).filter((name) => name.endsWith('.html')).sort();
   const site: Record<string, string> = {};
   for (const [name, text] of Object.entries(publication.files)) site[name] = digest(Buffer.from(text, 'utf8'));
-  return { candidate: publication.candidate, pages, figures: publication.figures, site };
+  const candidate: PublishedCandidate = {
+    candidate: publication.candidate, pages, figures: publication.figures, directory: stagedSite(out, publication.candidate), site, files: publication.files, authored,
+  };
+  staged.set(publication.candidate, candidate);
+  return candidate;
 }
 
 /** The provider an attempt was sent to, by the run's send records; Unknown with the reason when no send of the attempt is
@@ -715,11 +748,11 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
  * are not removed, and nothing claims the run complete, since only the stop writes the manifest and closes the record (#1220
  * review N3). Those pages say what the record said when they were written, and the incomplete record says the run did not
  * stop. */
-async function writeShellPages(site: string, record: RunRecord): Promise<Record<string, string>> {
+async function writeShellPages(out: string, site: string, record: RunRecord, shown?: string): Promise<Record<string, string>> {
   // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
-  if (!(await realDirectoryUnder(path.dirname(site), site, true))) return {};
+  if (!(await realDirectoryUnder(out, site, true))) return {};
   const written: Record<string, string> = {};
-  for (const [name, text] of Object.entries(shellPageTexts(record))) {
+  for (const [name, text] of Object.entries(shellPageTexts(record, shown))) {
     if (await writeSitePage(path.join(site, name), text)) written[name] = digest(Buffer.from(text, 'utf8'));
   }
   return written;
@@ -727,11 +760,13 @@ async function writeShellPages(site: string, record: RunRecord): Promise<Record<
 
 /** The two shell pages as rendered from `record`. A run that published a candidate: the disclosure page is one of its site's
  * pages, so it carries the authorship statement. */
-function shellPageTexts(record: RunRecord): Record<string, string> {
-  const candidate = record.candidates[0];
+function shellPageTexts(record: RunRecord, shown?: string): Record<string, string> {
+  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement of
+  // the candidate the site is (a staged candidate's, or the kept one's).
+  const candidate = record.candidates.find((entry) => entry.identity === (shown ?? record.keptCandidate));
   const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
   return {
-    [SOURCE_PAGE]: renderSourcePage(record),
+    [SOURCE_PAGE]: renderSourcePage(record, candidate?.identity),
     [DISCLOSURE_PAGE]: renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship),
   };
 }
@@ -787,30 +822,30 @@ async function writeSitePage(file: string, text: string): Promise<boolean> {
 /** The shell pages, which the stop writes again whole after the audit. */
 const SHELL_PAGES: readonly string[] = [SOURCE_PAGE, DISCLOSURE_PAGE];
 
-/** The stop: the site's source page and the manifest written, their digests and the stop recorded, the record's digest printed. */
+/** The stop: the kept candidate's site written to `site/`, the site audited, the shell pages and the manifest written, their
+ * digests and the stop recorded, the record's digest printed. */
 async function finish(
   out: string,
   recordFile: string,
-  ended: { readonly blocked: string | undefined; readonly exhausted: string | undefined },
-  published: Published | undefined,
+  ended: Ended,
+  staged: ReadonlyMap<string, PublishedCandidate>,
   deps: ExplainDependencies,
   current: () => RunRecord,
   write: (next: RunRecord) => Promise<void>,
   io: ExplainIo,
 ): Promise<number> {
   const site = path.join(out, 'site');
+  // The kept candidate's site, as publication answered it, is the one published (PEX-REQ-051); a later candidate that was not kept
+  // stays staged under candidates/<identity>/site/.
+  const keptIdentity = current().keptCandidate;
+  const kept = keptIdentity === null ? undefined : staged.get(keptIdentity);
+  if (kept !== undefined) await writeSiteFiles(out, site, kept.files);
   // The shell pages are written from the record closed under the stop, which the audit's findings are an input to.
-  const audited = await auditSite(site, published !== undefined && 'site' in published ? published.site : {}, SHELL_PAGES);
+  const audited = await auditSite(site, kept?.site ?? {}, SHELL_PAGES);
   // The one stop reason: the first row of PEX-REQ-051's table that applies (`decideStop`).
-  const final = decideStop(current(), {
-    ...(ended.blocked === undefined ? {} : { blocked: ended.blocked }),
-    ...(ended.exhausted === undefined ? {} : { exhausted: ended.exhausted }),
-    ...(published === undefined ? {} : 'unpublished' in published ? { unpublished: published.unpublished }
-      : { ...(published.noCoach === undefined ? {} : { noCoach: published.noCoach }), ...(published.unassessed === undefined ? {} : { unassessed: published.unassessed }) }),
-    foreign: audited.foreign,
-  });
+  const final = decideStop(current(), { ...ended, foreign: audited.foreign });
   const closed = closeUnreached(current(), final.reason);
-  const shell = await writeShellPages(site, closed);
+  const shell = await writeShellPages(out, site, closed);
   const pages: Record<string, string> = { ...audited.pages, ...shell };
   const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, shell, Object.keys(pages))] };
   await writeWhole(path.join(out, 'manifest.json'), renderManifest(linked, pages));

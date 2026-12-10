@@ -17,10 +17,17 @@ const escapeHtml = (text: string): string =>
 
 const unknownText = (value: Unknown): string => `Unknown: ${escapeHtml(value.unknown)}`;
 
-/** The source page of a stopped run's site. */
-export function renderSourcePage(record: RunRecord): string {
+/** The candidate a page of the site belongs to: the one named, else the kept one. */
+const shownCandidate = (record: RunRecord, identity?: string) =>
+  record.candidates.find((entry) => entry.identity === (identity ?? record.keptCandidate));
+
+/** The source page of a run's site, for `candidate` (a staged candidate's site) or else the kept candidate. */
+export function renderSourcePage(record: RunRecord, candidate?: string): string {
+  return sourcePage(record, shownCandidate(record, candidate));
+}
+
+function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number] | undefined): string {
   const commit = record.subject.commit;
-  const candidate = record.candidates[0];
   const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${escapeHtml(commit)}</code>`;
   const counts = isUnknown(record.excluded) ? undefined : exclusionCounts(record.excluded);
   const rows = EXCLUSION_CLASSES.map((name) => {
@@ -53,11 +60,11 @@ export function renderSourcePage(record: RunRecord): string {
   ].join('\n');
 }
 
-/** The run's manifest (`design.md`, "Where an explanation is kept"): source and recipe identity, and each page with its digest.
- * A run with no loop and no stand-in has no candidate and no evidence reference. */
+/** The run's manifest (`design.md`, "Where an explanation is kept"): source and recipe identity, the kept candidate, and each
+ * page with its digest. A run that published no candidate has none and no evidence reference. */
 export function renderManifest(record: RunRecord, pages: Readonly<Record<string, string>>): string {
-  // The published candidate, when a stand-in author's result was published (syzygy-x0j4.4.3); its evidence references.
-  const candidate = record.candidates[0];
+  // The kept candidate, whose site the run published (PEX-REQ-051); its evidence references.
+  const candidate = shownCandidate(record);
   const manifest = {
     format: 'polaris-explanation/manifest/1',
     candidate: candidate?.identity ?? null,

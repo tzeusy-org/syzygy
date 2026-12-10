@@ -42,6 +42,14 @@ describe('stepFits: a step starts only when its ceiling fits in what remains of 
     });
   });
 
+  it('with a step after it, lets the step start only when both ceilings fit together, a sum equal to what remains fitting', () => {
+    expect(stepFits(BUDGET, [reported('author-1', 650)], CEILINGS, 'escalation', 'repair')).toBeUndefined();
+    expect(stepFits(BUDGET, [reported('author-1', 651)], CEILINGS, 'escalation', 'repair')).toEqual({
+      exhausted: "the escalation step was not started: its ceiling of 50 and the repair step's after it of 300, 350 output-tokens together, are more than the 349 left of the budget of 1000 output-tokens (651 charged over 1 attempt)",
+    });
+    expect(stepFits(BUDGET, [reported('author-1', 651)], CEILINGS, 'escalation')).toBeUndefined();
+  });
+
   it('counts an unreported attempt at the ceiling it was charged, so a missing report never frees budget', () => {
     expect(stepFits(BUDGET, [unreported('author-1', 600), reported('coach-1', 120)], CEILINGS, 'repair')).toEqual({
       exhausted: 'the repair step was not started: its ceiling of 300 output-tokens is more than the 280 left of the budget of 1000 output-tokens (720 charged over 2 attempts)',

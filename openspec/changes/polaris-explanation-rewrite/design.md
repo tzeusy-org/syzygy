@@ -142,11 +142,14 @@ The stop reason is the first row that applies:
 arithmetic and `stop.ts`'s `decideStop` is the one place a stop reason is
 chosen; the command asks both and starts or ends nothing on its own say.
 
-- Before every step, author, coach or escalation alike, the command asks
-  whether that step's ceiling from the recipe settings fits in the budget
-  less every charge so far. If it does not, the step is not started, no
-  send is recorded, and the run stops *budget exhausted*, naming the step,
-  its ceiling and what was left.
+- Before every step, author, coach, escalation or repair alike, the
+  command asks whether that step's ceiling from the recipe settings fits
+  in the budget less every charge so far. If it does not, the step is not
+  started, no send is recorded, and the run stops *budget exhausted*,
+  naming the step, its ceiling and what was left. The coach asks this
+  before its namespace is probed or its captures are made, so a coach
+  that does not fit stops the run *budget exhausted* without probing the
+  namespace, and never reaches *evidence or access blocked*.
 - An attempt is charged its reported figure in the budget's measure, or
   its ceiling when that figure is Unknown. When an attempt's charge takes
   the run past its budget, the run ends at once: the overrun is recorded,
@@ -171,6 +174,57 @@ chosen; the command asks both and starts or ends nothing on its own say.
   at a ceiling, remaining, overrun). A figure over two measures is never
   formed. Each attempt names its provider as a string, the one its send
   record names; a conformance test holds the two equal.
+
+**The loop.** The core's `rounds.ts` decides each step of the loop and
+the command's `loop-step.ts` starts what it decides (syzygy-x0j4.6.2,
+A-469).
+
+- *Decide* ends the loop, in this order, when the last round's candidate
+  was not kept (a repair attempt that yields no candidate is such a
+  round); when the kept candidate has no valid assessment; when its valid
+  assessment names no repair; when the run's repair rounds are used (the
+  recipe's bound, never more than two); or when no repair attempt can
+  start. Otherwise round *n* starts, from the kept candidate. The record
+  holds each round and the loop's end with why, and the stop's detail
+  opens with that end.
+- The escalation is asked only on the way to a repair round: *Decide*,
+  then *Escalate*, then *Repair*. Its answer goes to the author beside the
+  repairs, so a run whose loop ends at *Decide* asks none, whatever the
+  assessment names. It is sent only when the escalation's ceiling and the
+  repair's after it fit in what remains together; otherwise the run stops
+  *budget exhausted* with nothing sent, since an answer no repair reads is
+  spent for nothing.
+- The repair attempt `repair-<n>` is handed `source/`, `recipe/`, the kept
+  candidate's authored files under `candidate/`, and `repairs.json`: the
+  repairs, the coach's full lists, the check results and the escalation's
+  question and answer. It writes the whole site under `out/`, which is
+  published as any author result is, and coach attempt `coach-<n+1>`
+  assesses it.
+- The later candidate replaces the kept one only as PEX-REQ-051's ordered
+  comparison decides. Each comparison records the step that decided it,
+  why, the per-class trust counts, the relationships each draws, and both
+  candidates' dimensions, as far as the comparison went.
+- Reading of step 2 ("the number of trust failures in each class, found
+  by a check or reported in the candidate's valid assessment"): a class
+  counts the failures known from either source, once each. A reported
+  failure is matched one to one to a found failure of the same class and
+  subject, and a matched pair is one failure, so a coach that echoes a
+  check's finding changes no count. The record keeps each class's
+  `found`, `reported` and matched `both`; the class's failures are
+  `found + reported - both`. Failures with different subjects stay
+  apart, as two checks' findings on one subject do.
+- A repaired result the run has published already (the same identity) is
+  that candidate again. It is not published, staged or assessed a second
+  time, and the comparison uses the assessment it has, so it is equal on
+  every step and not kept.
+- Each candidate's site is staged under `candidates/<identity>/site/`, with
+  its own shell pages, and its coach is handed that. At the stop the kept
+  candidate's site is written to `site/`, the site is audited against
+  that candidate's digests, and the shell pages and manifest are written
+  for it. A candidate that was not kept never reaches `site/`.
+- An attempt whose charge passes the budget ends the run at once, as
+  above: a repair's result is not published, and a coach's is not taken
+  in.
 
 The diagram and tables restate PEX-REQ-050 and PEX-REQ-051 for a builder;
 where they differ, the requirements win.
@@ -293,7 +347,7 @@ starts one: it decides, and the command runs.
 | A stalled or expired session | Each attempt has a wall-clock limit and a turn limit from the settings. Past either, the command ends the process. That ends the step: it is charged, it is not tried again, and its result is no candidate, or an invalid assessment |
 | A provider that refuses or cannot be reached | The run stops *evidence or access blocked* |
 | The tool's own state | Its transcript and settings stay where the tool keeps them, outside the output directory. The run record names that place, or Unknown. They hold nothing but what the working directory held |
-| Stand-in mode | The same interface with a recorded `out/` in place of a process. Every conformance test uses it. PEX-REQ-004's configured fixtures, in which an author has the unscreened clone, exist in this mode only |
+| Stand-in mode | The same interface with a recorded `out/` in place of a process. Every conformance test uses it. PEX-REQ-004's configured fixtures, in which an author has the unscreened clone, exist in this mode only. A recording is looked up by attempt (`<dir>/coach-2/`, `<dir>/repair-1/`), then by role (`<dir>/coach/`). A coach or repair step the stand-in records nothing for is not started: with no repair recording the loop ends at *Decide* (no repair step, A-469), and with no coach recording for a published candidate the run stops *evidence or access blocked*, as a run with no coach does. The escalation is not looked up first: with no escalation recording it is still started, ends *tool-error* and is charged its ceiling, and the round goes on with no answer. `--live <roles>` starts the steps it names, the repair step among them, as a run with no stand-in would |
 
 **Captures and the inspected scope.** A page or figure is in an
 assessment's inspected scope when the coach read its text, its markup

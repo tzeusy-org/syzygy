@@ -1,0 +1,31 @@
+{
+  "title": "Rule-10 note beside the B1 review's rule-6 record: session-runner.ts's digest moved in the merge of main at #1232, and the record's three fragments in it did not",
+  "bead": "syzygy-x0j4.6.2",
+  "record": "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+  "recordCommit": "35bb59d341946c5ed5084406d48a1b701f7526ec",
+  "subject": "apps/syzygy/src/explain/session-runner.ts",
+  "subjectSha256AtRecord": "a5d5a701e590fc1b95afe7b12b3e2e6c1a8356e08b2277dfadcdb6649201cc10",
+  "mergeCommit": "4fc8fc13414ed6e196bcc75beb421cacc9ea8db6",
+  "mergeWhat": "Merge main at #1232 (A-470, the namespace allowlist) into the branch, after the record was made",
+  "subjectSha256AtMerge": "4936c240b414859cd06ec4fbdcd3f9c7ca18536a9d30c2789b9b260da3f8354b",
+  "digestMoved": true,
+  "fragments": [
+    {
+      "id": "F3-no-check-before-a-step",
+      "occurrencesAtRecord": 1,
+      "occurrencesAtMerge": 1
+    },
+    {
+      "id": "O2-overrun-result-taken",
+      "occurrencesAtRecord": 1,
+      "occurrencesAtMerge": 1
+    },
+    {
+      "id": "O3-overrun-failure-recorded",
+      "occurrencesAtRecord": 1,
+      "occurrencesAtMerge": 1
+    }
+  ],
+  "reading": "Each of the record's mutants in this file replaces a fragment that occurs exactly once at both commits, so each would be applied unchanged at the merge. The record stays as it is: it names the bytes it ran on (rule 10). The pull request was not re-run on the merged tree, at the lead's word.",
+  "how": "python3 docs/evidence/syzygy-x0j4-6-2/tools/review_digest_note.py \"$PWD\" from the repository root: git show of the file at both commits, sha256 of the bytes, and str.count of each fragment"
+}

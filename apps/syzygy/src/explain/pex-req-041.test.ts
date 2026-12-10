@@ -5,16 +5,18 @@
 // Oracle: the assessment names the candidate's identity, which the checker recomputes from the candidate's files, and the two
 // pages it inspected; the stop it leads to claims only that scope. A part outside the scope (a page, a capture, a drawn figure
 // or a repair) makes the assessment invalid, and so does a visual explanation score above 0 when the scope names no capture
-// handed to the coach, or none that shows a figure: the drawing was not looked at (syzygy-x0j4.29, syzygy-x0j4.33). The repair round of the requirement's case needs two candidates in one run, and the
-// loop that makes the second arrives with task 3 (`tasks.md`), so that part is taken in by the core over a record holding both
-// candidates: the second candidate's identity differs and the record shows its six dimensions as unobserved; nothing attaches
-// the first assessment's scores to it. The denominator is every candidate and assessment of the record.
+// handed to the coach, or none that shows a figure: the drawing was not looked at (syzygy-x0j4.29, syzygy-x0j4.33). The repair
+// round of the requirement's case runs through the command's loop (syzygy-x0j4.6.2): a stand-in repair yields a second candidate
+// and the stand-in records no coach for it, so its identity differs, the checker recomputes both, and the record shows its six
+// dimensions as unobserved; nothing attaches the first assessment's scores to it. The denominator is every candidate and
+// assessment of the record.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stopAfterAssessment, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
-import { CANDIDATE, SETTINGS, asText, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, SETTINGS, asText, fixtureRepair, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { runCoached } from './coach-fixtures.testkit.js';
 import { checkerGit, sha256Hex } from './fixtures.testkit.js';
 
 const TWO_PAGES = { pages: ['pages/index.html', 'pages/journey.html'], captures: [] };
@@ -45,7 +47,7 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     expect((run.record['candidates'] as Record<string, unknown>[]).map((candidate) => candidate['identity'])).toEqual([identity]);
     expect(run.record['stop']).toEqual({
       reason: 'plateau',
-      detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${identity} is not ready: the inspected scope leaves out a page of the primary reading route (evidence.html)`,
+      detail: `the loop ended: the valid assessment of the kept candidate ${identity} names no repair; candidate ${identity} is not ready: the inspected scope leaves out a page of the primary reading route (evidence.html)`,
       instant: '2026-12-08T00:00:00.000Z',
     });
     // The candidate's kept authored files are the files the checker hashed.
@@ -61,7 +63,7 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
     expect(run.record['stop']).toEqual({
       reason: 'ready within inspected scope',
-      detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${identity} meets each condition within the inspected scope (evidence.html, pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`,
+      detail: `the loop ended: the valid assessment of the kept candidate ${identity} names no repair; candidate ${identity} meets each condition within the inspected scope (evidence.html, pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`,
       instant: '2026-12-08T00:00:00.000Z',
     });
   });
@@ -127,7 +129,38 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
   }
 });
 
-describe('PEX-REQ-041: a repaired candidate starts unassessed', () => {
+describe('PEX-REQ-041: a repaired candidate starts unassessed, through the loop', () => {
+  it('shows the repaired candidate\'s six dimensions unobserved, the first assessment\'s scores only on the first, and stops blocked', async () => {
+    const repaired = { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('These notes add nothing about the subject.', 'The repaired notes.') };
+    // The first coach's result is recorded for coach-1 alone, so the stand-in holds no coach for the repaired candidate.
+    const run = await runCoached({
+      attempts: { 'coach-1/out/assessment.json': asText({ ...wellFormed(), scope: TWO_PAGES, repairs: [fixtureRepair(1)] }) },
+      repair: repaired,
+    });
+    const commit = checkerGit(run.subject, 'rev-parse', 'HEAD~1').trim();
+    const recipe = String((run.record['recipe'] as Record<string, unknown>)['identity']);
+    const [first, second] = [checkerIdentity(commit, recipe, CANDIDATE), checkerIdentity(commit, recipe, repaired)];
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1']);
+    expect((run.record['assessments'] as Record<string, unknown>[]).map((entry) => [entry['candidate'], entry['valid'], entry['scope']])).toEqual([[first, true, TWO_PAGES]]);
+    expect((run.record['candidates'] as Record<string, unknown>[]).map((candidate) => [candidate['identity'], candidate['dimensions']])).toEqual([
+      [first, [
+        { dimension: 'orientation', score: 3, why: 'the opening says what the fixture is for' },
+        { dimension: 'explanation and useful depth', score: 2 },
+        { dimension: 'information structure', score: 3 },
+        { dimension: 'navigation and evidence access', score: 4 },
+        { dimension: 'visual explanation', score: null, reason: 'not-applicable', why: 'one print call has no relationship a figure explains better' },
+        { dimension: 'accessible use', score: null, reason: 'unobserved', why: 'no keyboard pass was made' },
+      ]],
+      [second, SIX.map((dimension) => ({ dimension, score: null, reason: 'unobserved', why: NOT_ASSESSED }))],
+    ]);
+    expect(run.record['stop']).toMatchObject({
+      reason: 'evidence or access blocked',
+      detail: `candidate ${second} was published, and the run had no coach to assess it: the stand-in records no coach-2 result (no coach-2/ or coach/ directory) and no coach attempt was started; an assessment needs a coach, so the run could not go on`,
+    });
+  });
+});
+
+describe('PEX-REQ-041: a repaired candidate starts unassessed, in the core', () => {
   const FIRST = 'c'.repeat(64);
   const SECOND = 'd'.repeat(64);
   const intake = (candidate: string) => ({
@@ -226,12 +259,12 @@ describe('PEX-REQ-041: the stop is ready only when no check on the candidate fai
       returned: { bytes: new TextEncoder().encode(asText({ ...wellFormed(), scope: TWO_PAGES })) },
     });
     if ('fault' in result) throw new Error(result.fault);
-    return result.record;
+    return { ...result.record, loop: { ended: 'no-repairs', detail: `the valid assessment of the kept candidate ${ONLY} names no repair` } };
   };
   const check = (name: 'shell-constructs' | 'text-equivalent', result: 'passed' | 'failed', subject: string) => ({
     candidate: ONLY, check: name, subject, result, detail: `${name} ${result}`,
   });
-  const ENDED = 'the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author)';
+  const ENDED = `the loop ended: the valid assessment of the kept candidate ${ONLY} names no repair`;
 
   it('stops ready when every check on the candidate passed', () => {
     expect(stopAfterAssessment(assessed([check('shell-constructs', 'passed', 'index.html'), check('text-equivalent', 'passed', 'pages/journey.html#flow')]), ONLY)).toEqual({

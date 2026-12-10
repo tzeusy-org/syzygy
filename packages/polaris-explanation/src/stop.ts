@@ -54,8 +54,8 @@ export function stopWithoutLoop(
   };
 }
 
-/** The stop of a run whose one candidate has its one assessment (syzygy-x0j4.5.1). This version has no repair step, so the loop
- * ends at the first assessment. In order: *recipe defect* when the assessment is invalid, a check on the candidate is recorded
+/** The stop of a run whose loop ended with a kept candidate that has its assessment (rows 3 to 5), its detail opening with why
+ * the loop ended (`record.loop`, `rounds.ts`). In order: *recipe defect* when the assessment is invalid, a check on the candidate is recorded
  * as not run, or the shell's own check (shell-constructs) failed; *ready within inspected scope* when no check on the candidate
  * failed, the scope holds every stop of the primary reading route, every required relationship the run lists is drawn, and no
  * trust failure is known, found by a check or reported by the coach; else
@@ -90,9 +90,7 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
   const found = published.trustFailures.length;
   const reported = assessment.trustFailures.length;
   if (found + reported > 0) unmet.push(`trust failures are known: ${found} found by the capability's checks and ${reported} reported by the coach`);
-  const repairs = assessment.repairs.length === 1 ? 'one repair' : `${assessment.repairs.length} repairs`;
-  const handed = record.escalations.some((entry) => entry.candidate === candidate) ? `${repairs} and the escalation's answer are` : `${repairs} ${assessment.repairs.length === 1 ? 'is' : 'are'}`;
-  const ended = `the loop ended at the first assessment, because this version of the explain command has no repair step (${handed} recorded and handed to no author)`;
+  const ended = record.loop === null ? "the loop's end is not recorded" : `the loop ended: ${record.loop.detail}`;
   if (unmet.length === 0) {
     return { reason: 'ready within inspected scope', detail: `${ended}; candidate ${candidate} meets each condition within the inspected scope (${assessment.scope.pages.join(', ')}), which is not a statement that the explanation is complete, correct or verified` };
   }
@@ -106,6 +104,8 @@ export interface StopInputs {
   readonly blocked?: string;
   readonly exhausted?: string;
   readonly noCoach?: string;
+  /** The candidate that had no coach, when it is not the kept one (a round's candidate); the kept one otherwise. */
+  readonly noCoachFor?: string;
   readonly unassessed?: string;
   readonly unpublished?: string;
   readonly foreign?: readonly string[];
@@ -123,7 +123,8 @@ export function decideStop(record: RunRecord, inputs: StopInputs): StopDecision 
   const kept = record.keptCandidate ?? undefined;
   // Row 1.
   if (inputs.blocked !== undefined) return naming(stopWithoutLoop(inputs.blocked));
-  if (kept !== undefined && inputs.noCoach !== undefined) return naming(stopWithoutLoop(undefined, { candidate: kept, noCoach: inputs.noCoach }));
+  const coachless = inputs.noCoachFor ?? kept;
+  if (coachless !== undefined && inputs.noCoach !== undefined) return naming(stopWithoutLoop(undefined, { candidate: coachless, noCoach: inputs.noCoach }));
   // Row 2.
   const passed = overrun(record.configuration.budget, record.attempts);
   const exhausted = inputs.exhausted ?? (passed !== undefined && 'exhausted' in passed ? passed.exhausted : undefined);

@@ -285,15 +285,18 @@ needs.
   dispositions (`relationships.ts`), the marked-edge check, the gap
   statement's placement, and a drawn relationship naming a figure the
   candidate holds (syzygy-x0j4.6.1, 0.2.5). The two-candidate run of
-  PEX-REQ-040's second scenario waits for the loop (syzygy-x0j4.6.2).
-- [ ] 3.3 The loop's bounds and the budget fixed before the first send
-  (PEX-REQ-050). The budget is done: a step starts only when its ceiling
-  fits, and an overrun ends the run at once (`loop.ts`, syzygy-x0j4.6.2,
-  A-468). The rounds and the repairs per round wait for the repair step
-  (syzygy-x0j4.6.2's second part).
-- [ ] 3.4 Keeping the better candidate; the five stop reasons; the
+  PEX-REQ-040's second scenario runs through the loop (syzygy-x0j4.6.2,
+  A-469).
+- [x] 3.3 The loop's bounds and the budget fixed before the first send
+  (PEX-REQ-050). A step starts only when its ceiling fits, and an overrun
+  ends the run at once (`loop.ts`, A-468); at most two repair rounds of
+  at most three repairs, and one escalation, asked on the way to a round
+  (`rounds.ts`, `loop-step.ts`, A-469; syzygy-x0j4.6.2).
+- [x] 3.4 Keeping the better candidate; the five stop reasons; the
   conditions for ready (PEX-REQ-051). The five stop reasons are chosen in
-  one place, `decideStop` (A-468); the keep rule waits for the repair step.
+  one place, `decideStop` (A-468); the ordered comparison and the loop's
+  end are decided in `rounds.ts` and recorded with their facts, and the
+  kept candidate's site is the one published (A-469).
 - [x] 3.5 The full run record: every attempt's usage, Unknown where
   unreported, coverage on totals (PEX-REQ-052). The totals per measure,
   the dollars apart and Inferred, and the spend (`loop.ts`, A-468).
@@ -333,7 +336,10 @@ as Inferred where a model stood in for a reader (CC-OBS-2).
 - [ ] 5.1 Run the unchanged recipe on a repository not studied before,
   and record what the checks and the coach found.
 - [ ] 5.2 Regenerate at a new commit of a subject already explained: new
-  lineage, no inherited assessment, no stale ready (PEX-REQ-053).
+  lineage, no inherited assessment, no stale ready (PEX-REQ-053). The
+  conformance test runs on a fixture subject with two commits
+  (`pex-req-053.test.ts`, syzygy-x0j4.6.2); the real subject's
+  regeneration is still to do.
 - [ ] 5.3 Record whether any operator needed an explanation under
   version control (U-6) or declared intent read from a governed plane
   (U-1). The requirement count is at its ceiling, so O-33 and O-34 can

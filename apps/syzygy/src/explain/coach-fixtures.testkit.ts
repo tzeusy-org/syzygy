@@ -27,6 +27,17 @@ export function standInLayout(target: CaptureTarget): string {
   const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
   return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [{ text: `stand-in layout of ${view} at ${target.viewport}`, depth: 1, box: [8, 8, 300, 20], fontSize: '16px', color: 'rgb(0, 0, 0)' }] })}\n`;
 }
+/** The checker's stand-in layout capture of `target` with a drawing in view: an `svg` element and its label within a figure the
+ * shell reads as one, so a visual score may rest on it (syzygy-x0j4.33). */
+export function standInDrawingLayout(target: CaptureTarget): string {
+  const view = target.fragment === null ? target.page : `${target.page}#${target.fragment}`;
+  return `${JSON.stringify({ format: 'polaris-explanation/layout-capture/1', view, elements: [
+    { element: 'figure', markedFigure: true, depth: 2, box: [0, 0, 400, 300], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+    { element: 'svg', depth: 4, box: [8, 8, 160, 80], fontSize: '16px', color: 'rgb(0, 0, 0)', fill: 'rgb(0, 0, 0)' },
+    { text: 'start', depth: 6, box: [16, 40, 30, 16], fontSize: '16px', color: 'rgb(0, 0, 0)' },
+  ] })}\n`;
+}
+
 /** A declaration whose one provider takes every class a coach packet holds. */
 export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
@@ -120,8 +131,10 @@ export interface CoachedRun extends PublishedRun {
 }
 
 /** Runs the command on the fixture subject with `CANDIDATE` as the stand-in author's result, a stand-in coach whose
- * `out/assessment.json` is `coach` (no `coach/` at all when undefined; a `coach/` with no `out/` when null), and a stand-in
- * escalation whose `out/answer.md` is `answer` (none when undefined). */
+ * `out/assessment.json` is `coach` (no `coach/` at all when undefined; a `coach/` with no `out/` when null), a stand-in
+ * escalation whose `out/answer.md` is `answer` (none when undefined), and a stand-in repair whose `out/` holds `repair` (no
+ * `repair/` at all when undefined, so the loop ends with no repair step; a `repair/` with no `out/` when null). `attempts` adds
+ * files under the stand-in directory by path, for a recording of one attempt (`coach-2/out/assessment.json`). */
 export async function runCoached(options: {
   readonly coach?: string | null;
   readonly answer?: string;
@@ -132,7 +145,7 @@ export async function runCoached(options: {
   /** The stand-in author's result, when not `CANDIDATE`. */
   readonly candidate?: Readonly<Record<string, string>>;
   /** `--live`'s value, and what the checker's live launcher returns for the coach and the escalation. */
-  readonly live?: { readonly roles: string; readonly coach?: string; readonly answer?: string };
+  readonly live?: { readonly roles: string; readonly coach?: string; readonly answer?: string; readonly repair?: Readonly<Record<string, string>> };
   /** Arguments after the fixture's own (`--budget-measure`, for one). */
   readonly args?: readonly string[];
   /** The command's session step in place of the author step (`deps.sessions`). */
@@ -140,9 +153,18 @@ export async function runCoached(options: {
   /** The run's `--budget`; 100000 output tokens unless given. */
   readonly budget?: string;
   /** The tool's recorded result (`<role>/result.json`) for each stand-in step given, as the stand-in reports it. */
-  readonly results?: Partial<Readonly<Record<'author' | 'coach' | 'escalation', unknown>>>;
+  readonly results?: Partial<Readonly<Record<string, unknown>>>;
+  /** The stand-in repair's result: the repaired site's files, by path under `out/`. */
+  readonly repair?: Readonly<Record<string, string>> | null;
+  /** Further stand-in files, by path under the stand-in directory. */
+  readonly attempts?: Readonly<Record<string, string>>;
+  /** The commit to pin, `HEAD~1` unless given, and the subject clone of an earlier run, when this run is to read the same one. */
+  readonly commit?: string;
+  readonly subject?: string;
 }): Promise<CoachedRun> {
-  const { scratch, subject } = scratchWithSubject();
+  const fresh = scratchWithSubject();
+  const scratch = fresh.scratch;
+  const subject = options.subject ?? fresh.subject;
   const out = join(scratch, 'out');
   const recipe = writeCoachRecipe(scratch, options.recipe);
   const profiles = join(scratch, 'profiles');
@@ -159,6 +181,11 @@ export async function runCoached(options: {
     if (options.coach !== null) write('coach/out/assessment.json', options.coach);
   }
   if (options.answer !== undefined) write('escalation/out/answer.md', options.answer);
+  if (options.repair !== undefined) {
+    mkdirSync(join(standIn, 'repair'), { recursive: true });
+    for (const [name, text] of Object.entries(options.repair ?? {})) write(`repair/out/${name}`, text);
+  }
+  for (const [file, text] of Object.entries(options.attempts ?? {})) write(file, text);
   for (const [role, result] of Object.entries(options.results ?? {})) write(`${role}/result.json`, typeof result === 'string' ? result : JSON.stringify(result));
   const liveDirectory = join(scratch, 'live');
   const writeLive = (file: string, text: string): void => {
@@ -167,6 +194,7 @@ export async function runCoached(options: {
   };
   if (options.live?.coach !== undefined) writeLive('coach/out/assessment.json', options.live.coach);
   if (options.live?.answer !== undefined) writeLive('escalation/out/answer.md', options.live.answer);
+  for (const [name, text] of Object.entries(options.live?.repair ?? {})) writeLive(`repair/out/${name}`, text);
   const liveSeen: SeenStart[] = [];
   const recordsAtStart: { attempt: string; record: Record<string, unknown> }[] = [];
   // Each launch first reads the run record as it stands on disk, so the checker sees what was recorded before the attempt began.
@@ -180,7 +208,7 @@ export async function runCoached(options: {
   const seen: SeenStart[] = [];
   const captures: SeenCapture[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
-  const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', options.budget ?? '100000', '--recipe', recipe, '--stand-in', standIn,
+  const args = ['--repo', subject, '--commit', options.commit ?? 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', options.budget ?? '100000', '--recipe', recipe, '--stand-in', standIn,
     ...(options.live === undefined ? [] : ['--live', options.live.roles]), ...(options.args ?? [])];
   const result = await runExplain(args, {
     ...base,

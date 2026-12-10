@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CaptureTarget } from '@syzygy/polaris-explanation';
-import { CANDIDATE, asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { FIXTURE_PROFILE, runCoached, standInCapturer, standInLayout, writeCoachRecipe } from './coach-fixtures.testkit.js';
 import { page } from './publication-fixtures.testkit.js';
 import { readJson, sha256Hex } from './fixtures.testkit.js';
@@ -184,8 +184,9 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
 describe('captures: at most the recipe\'s count of layout captures, made from the published site and screened as text', () => {
   it('asks for the opening at both viewports when the route holds no figure, and hands each layout capture as it was made', async () => {
     const run = await runCoached({ coach: asText(wellFormed()), keep: KEEP });
+    // Made from the candidate's staged site, which the stop writes to site/ once it is the kept candidate (syzygy-x0j4.6.2).
     expect(run.captures).toEqual([{
-      site: join(run.out, 'site'),
+      site: join(run.out, 'candidates', run.record.keptCandidate as string, 'site'),
       views: ['pages/index.html#pex-opening-1 desktop', 'pages/index.html#pex-opening-1 narrow'],
       files: expect.any(Object) as unknown,
       scratch: join(run.out, 'work', 'cap'),
@@ -332,14 +333,17 @@ describe("the coach's packet and its captures are kept in the run record (syzygy
 
 describe("the checker holds every role's hand-over to what the run recorded it built (the #1231 review's S1)", () => {
   /** A coached run whose coach asks a question, so that author, coach and escalation attempts each have a working directory. */
-  const asked = async () => runCoached({ coach: asText({ ...wellFormed(), question: 'Which file sets the encoding?' }), answer: 'Only source/src/main.py.\n', keep: KEEP });
+  // A repair is named and recorded, so the escalation is asked on the way to it and the repair attempt's hand-over is held too.
+  const asked = async () => runCoached({
+    coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question: 'Which file sets the encoding?' }), answer: 'Only source/src/main.py.\n', repair: CANDIDATE, keep: KEEP,
+  });
   type Listed = { path: string; kind: string; size?: number; sha256?: string };
   type Attempt = { attempt: string; workingDirectory: { built: { path: string; sha256: string }[]; handedOver: Listed[]; atEnd: Listed[] } };
   const attemptsOf = (record: Record<string, unknown>): Attempt[] => record['attempts'] as Attempt[];
 
   it("records what the run built for each attempt, equal by path and digest to the files its hand-over held beside source/", async () => {
     const run = await asked();
-    expect(attemptsOf(run.record).map((entry) => entry.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
+    expect(attemptsOf(run.record).map((entry) => entry.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1', 'repair-1']);
     for (const entry of attemptsOf(run.record)) {
       const beside = entry.workingDirectory.handedOver.filter((listed) => listed.kind === 'file' && !listed.path.startsWith('source/'));
       expect(entry.workingDirectory.built.map((file) => [file.path, file.sha256]).sort()).toEqual(beside.map((listed) => [listed.path, listed.sha256]).sort());
