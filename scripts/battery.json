@@ -25,6 +25,10 @@
         {
           "name": "run_battery_selftest",
           "command": "python3 scripts/run_battery.py --selftest"
+        },
+        {
+          "name": "test_syzygy_gov",
+          "command": "python3 -B -m unittest scripts/test_syzygy_gov.py"
         }
       ]
     },

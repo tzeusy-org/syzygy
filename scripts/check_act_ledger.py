@@ -49,6 +49,12 @@ if SCRIPTS_DIR not in sys.path:
 import build_act_ledger as ledger_builder  # noqa: E402
 import d10_supersession  # noqa: E402
 from syzygy_gov.digest import sha256_file, sha256_hex, sha256_text  # noqa: E402
+from syzygy_gov.manifest import (  # noqa: E402
+    ADOPTION_LEDGER_TITLE,
+    ADOPTION_TABLE_DIVIDER,
+    ADOPTION_TABLE_HEADER,
+    adoption_table_rows,
+)
 from syzygy_gov.selftest import ExpectRunner  # noqa: E402
 
 SCHEMA_VERSION = "syzygy-frozen-act-ledger/1"
@@ -58,7 +64,7 @@ VALID_DISPOSITIONS = frozenset({
     "d10-adopted",
     "archived-polaris-v1",
 })
-A442_ROW_RE = re.compile(r"^\|\s*A-442\s*\|", re.MULTILINE)
+A442_ID_RE = re.compile(r"^\|\s*A-442\s*\|")
 
 
 def _block_key_from_parsed(block: dict[str, object]) -> tuple[str, str, str]:
@@ -260,8 +266,8 @@ def verify_ledger(
                 )
                 a442_ok = False
             else:
-                text = adoptions_path.read_text(encoding="utf-8")
-                a442_ok = bool(A442_ROW_RE.search(text))
+                rows = adoption_table_rows(root)
+                a442_ok = any(A442_ID_RE.match(row) for row in rows)
                 if not a442_ok:
                     findings.append(
                         f"archived-polaris-v1 subject present but adoption row A-442 is absent from {d10_supersession.ADOPTIONS}"
@@ -271,6 +277,28 @@ def verify_ledger(
     # Per-entry checks (Predicates 3, 4, 5, 6, 7, 8, 9).
     for entry in entries:
         eid = str(entry.get("id", "<unknown>"))
+        entry_order = int(entry.get("order", 0))
+
+        # Unconditional superseded_by edge validation so no dangling/malformed/
+        # non-later sibling edge can hide behind a valid edge or on an entry
+        # with zero superseded subjects.
+        sup_raw = entry.get("superseded_by")
+        if sup_raw is not None:
+            if not isinstance(sup_raw, list):
+                findings.append(f"[{eid}] superseded_by must be a list")
+            else:
+                for nxt_id in sup_raw:
+                    if not isinstance(nxt_id, str) or nxt_id not in by_id:
+                        findings.append(
+                            f"[{eid}] entry {eid!r} superseded_by names unknown entry {nxt_id!r}"
+                        )
+                    else:
+                        nxt_order = int(by_id[nxt_id].get("order", 0))
+                        if nxt_order <= entry_order:
+                            findings.append(
+                                f"[{eid}] entry {eid!r} (order {entry_order}) superseded_by "
+                                f"non-later entry {nxt_id!r} (order {nxt_order})"
+                            )
 
         # Predicate 3: dedicated record byte immutability.
         rec = entry.get("record")
@@ -390,10 +418,19 @@ def verify_ledger(
             elif disp == "archived-polaris-v1":
                 ensure_a442()
                 arch_rel = subj.get("archive_path")
-                if arch_rel is not None and not (root / str(arch_rel)).is_file():
-                    findings.append(
-                        f"[{eid}] archived-polaris-v1 archive_path absent: {arch_rel}"
-                    )
+                if arch_rel is not None:
+                    arch_file = root / str(arch_rel)
+                    if not arch_file.is_file():
+                        findings.append(
+                            f"[{eid}] archived-polaris-v1 archive_path absent: {arch_rel}"
+                        )
+                    else:
+                        actual_arch = sha256_file(arch_file)
+                        if actual_arch != ssha:
+                            findings.append(
+                                f"[{eid}] archived-polaris-v1 digest mismatch for {arch_rel}: "
+                                f"expected {ssha[:12]}, got {actual_arch[:12]}"
+                            )
 
     # Predicate 2: completeness — zero uncovered dedicated records or aggregate blocks.
     dec_dir = root / ledger_builder.DECISIONS_REL
@@ -450,10 +487,10 @@ def _make_synthetic_repo(tmp: pathlib.Path) -> tuple[pathlib.Path, dict[str, obj
     )
     agg_text = f"# Acceptance Act Record\n\n{blk1_body}\n{blk2_body}"
     adoptions_text = (
-        "# Agent Adoptions\n\n"
-        "| ID | Date | Commit | What | Why | Revert |\n"
-        "|---|---|---|---|---|---|\n"
-        "| A-442 | 2026-11-29 | `deadbeef` | Archive polaris-v1 | Retired | git revert |\n"
+        f"{ADOPTION_LEDGER_TITLE}\n\n"
+        f"{ADOPTION_TABLE_HEADER}\n"
+        f"{ADOPTION_TABLE_DIVIDER}\n"
+        "| A-442 | 2026-11-29 | `deadbeef` | Archive polaris-v1 | Retired | git revert | — |\n"
     )
 
     _write(tmp, rec1_rel, rec1_text)
@@ -607,10 +644,33 @@ def selftest() -> int:
         )
 
     def mut_missing_a442(tmp: pathlib.Path, _ledger: dict[str, object]) -> None:
-        _write(tmp, d10_supersession.ADOPTIONS, "# Agent Adoptions\n")
+        _write(tmp, d10_supersession.ADOPTIONS, f"{ADOPTION_LEDGER_TITLE}\n")
+
+    def mut_fenced_fake_a442(tmp: pathlib.Path, _ledger: dict[str, object]) -> None:
+        fake = (
+            f"{ADOPTION_LEDGER_TITLE}\n\n"
+            "```md\n"
+            f"{ADOPTION_TABLE_HEADER}\n"
+            f"{ADOPTION_TABLE_DIVIDER}\n"
+            "| A-442 | 2026-11-29 | `deadbeef` | Fake fenced row | Test | git revert | — |\n"
+            "```\n"
+            f"{ADOPTION_TABLE_HEADER}\n"
+            f"{ADOPTION_TABLE_DIVIDER}\n"
+            "| A-1 | 2026-11-18 | `aaaaaaaa` | Other row | Test | git revert | — |\n"
+        )
+        _write(tmp, d10_supersession.ADOPTIONS, fake)
 
     def mut_missing_archive_path(tmp: pathlib.Path, _ledger: dict[str, object]) -> None:
         (tmp / "openspec/changes/archive/polaris-v1/polaris-sample/spec.md").unlink()
+
+    def mut_archive_bytes(tmp: pathlib.Path, _ledger: dict[str, object]) -> None:
+        p = tmp / "openspec/changes/archive/polaris-v1/polaris-sample/spec.md"
+        p.write_text(p.read_text(encoding="utf-8") + "tampered archive\n", encoding="utf-8")
+
+    def mut_dangling_sibling_edge(tmp: pathlib.Path, ledger: dict[str, object]) -> None:
+        # Entry 1 already has valid edge "sample-second-act"; append a dangling sibling edge.
+        ledger["entries"][0]["superseded_by"] = ["sample-second-act", "ghost-entry"]  # type: ignore[index]
+        _write(tmp, ledger_builder.LEDGER_REL, json.dumps(ledger, indent=2) + "\n")
 
     def mut_schema_count(tmp: pathlib.Path, ledger: dict[str, object]) -> None:
         ledger["entry_count"] = 999
@@ -624,6 +684,7 @@ def selftest() -> int:
         ("P7 superseded_by emptied fails", lambda: check_case(mut_superseded_empty, expect_substr="superseded_by is empty")),
         ("P7 superseded path missing in successor fails", lambda: check_case(mut_superseded_wrong_target, expect_substr="no entry along superseded_by declares")),
         ("P7 superseded_by non-later cycle fails", lambda: check_case(mut_superseded_cycle, expect_substr="non-later entry")),
+        ("P7 dangling superseded_by sibling edge fails", lambda: check_case(mut_dangling_sibling_edge, expect_substr="names unknown entry 'ghost-entry'")),
         ("P5 mutated manifest fails", lambda: check_case(mut_manifest_byte, expect_substr="manifest digest mismatch")),
         ("P5 mutated review raw fails", lambda: check_case(mut_review_raw_byte, expect_substr="review raw digest mismatch")),
         ("P2 uncovered dedicated record fails", lambda: check_case(mut_uncovered_record, expect_substr="uncovered dedicated act record")),
@@ -646,7 +707,9 @@ def selftest() -> int:
             ),
         ),
         ("P9 missing A-442 row fails", lambda: check_case(mut_missing_a442, expect_substr="adoption row A-442 is absent")),
+        ("P9 fenced fake A-442 row fails", lambda: check_case(mut_fenced_fake_a442, expect_substr="adoption row A-442 is absent")),
         ("P9 deleted archive_path fails", lambda: check_case(mut_missing_archive_path, expect_substr="archive_path absent")),
+        ("P9 mutated archive_path bytes fail", lambda: check_case(mut_archive_bytes, expect_substr="archived-polaris-v1 digest mismatch")),
         ("P1 tampered entry_count fails", lambda: check_case(mut_schema_count, expect_substr="entry_count mismatch")),
     ]
     runner = ExpectRunner()

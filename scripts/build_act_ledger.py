@@ -205,7 +205,6 @@ RAW_REF_RE = re.compile(
 ARTIFACT_ID_RE = re.compile(r"^Artifact identity:\s*`?(\.syzygy/[^\s`]+|openspec/[^\s`]+)`?", re.M)
 EXACT_DIGEST_RE = re.compile(r"^Exact digest \(SHA-256\):\s*`?([0-9a-f]{64})`?", re.M)
 INSTALLED_SHA_RE = re.compile(r"^Installed entry SHA-256:\s*`?([0-9a-f]{64})`?", re.M)
-SUBJECT_SHA_RE = re.compile(r"^Subject SHA-256:\s*`?([0-9a-f]{64})`?", re.M)
 PACKAGE_LINE_RE = re.compile(r"^Package:\s*(\S+)\s*$", re.M)
 VERSION_LINE_RE = re.compile(r"^Version:\s*(\S+)\s*$", re.M)
 DATE_LINE_RE = re.compile(r"^(?:Date|Act instant):\s*(\d{4}-\d{2}-\d{2})", re.M)
@@ -479,15 +478,7 @@ def _extract_subjects(
             subjects[full] = sha
     if subjects:
         return [{"path": p, "sha256": subjects[p]} for p in sorted(subjects)]
-
-    # 8. Dedicated adoption record naming Subject SHA-256 (narrative profile).
-    subj_m = SUBJECT_SHA_RE.search(record_text)
-    if subj_m and record_rel and "NARRATIVE-PROFILE" in record_rel:
-        subjects[
-            "openspec/changes/polaris-non-governed-narrative-profile/"
-            "specs/polaris-generation/spec.md"
-        ] = subj_m.group(1)
-    return [{"path": p, "sha256": subjects[p]} for p in sorted(subjects)]
+    return []
 
 
 def _is_polaris_v1_archived(root: pathlib.Path, path: str) -> str | None:
