@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-c",
+  "taskId": "T5",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 16.746,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 8,
+    "durationMs": 16660,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1958,
+      "cache_creation_input_tokens": 4952,
+      "cache_read_input_tokens": 33096
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 1958,
+        "cacheReadInputTokens": 33096,
+        "cacheCreationInputTokens": 4952,
+        "webSearchRequests": 0,
+        "costUSD": 0.0427176,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 29,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4952,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0427176,
+    "result": "**Where the change belongs**\n\n- **File:** `src/requests/models.py`\n- **Class:** `PreparedRequest`\n- **Method:** `prepare_content_length`\n- **Exact point:** the \"no body\" branch, where the method sets `Content-Length: 0` for every method except GET and HEAD. The change is to also exclude DELETE from that branch.\n\n**What the site establishes and what it doesn't**\n\n- The site does not print the source or name the method. It cites the Content-Length logic only as `src/requests/models.py:654-668` (lifecycle.html, Fig. 5 caption). Fig. 5 says: \"No body. Methods other than GET and HEAD get Content-Length: 0.\"\n- `prepare_content_length` is my inference, not something the site states. The site lists the seven `prepare_*` steps as method, url, headers, cookies, body, auth, hooks, and none of them is a separate content-length step. The 654-668 range is separate from the body-selection flow at 588-652, so it most likely holds a helper that `prepare_body` calls.\n- The site does not give that helper's name, its exact line for the method check, or its code. I can't confirm any of these from the site. Check the name and line numbers in the source before editing.\n- Fig. 5 says the 654-668 range covers both the \"super_len can measure it\" case and the \"no body\" case. So the DELETE exclusion goes only in the no-body branch. Bodies that can be measured keep their length.\n- POST and PUT keep `Content-Length: 0` because the \"other than GET and HEAD\" rule still applies to them. DELETE would join GET and HEAD as an exempt method.\n\n**Why the adjacent places are wrong**\n\n- **The caller, `prepare_body` (models.py:588-652).** It chooses which body to use (files, data, json or none) and encodes it. The no-body Content-Length rule sits in the separate 654-668 range. Changing `prepare_body` would mix method policy into body selection. It would also risk the cases that do have a body.\n- **Auth handling (`prepare_auth`, step 6, and the auth callable at models.py:686-697).** Auth runs after the body step. The site says a callable auth's result replaces the request's state and \"Content-Length is recomputed.\" So the same Content-Length logic is run again after auth. Patching auth would therefore not be the single point of control. If you fix the Content-Length logic itself, that recomputation gets the new behavior too.\n- **Session and adapter layer.**\n  - `Session` merges settings and handles redirects (sessions.py:250-258 strips Content-Length on redirects). That is the wrong layer for this change, and it can't tell \"automatic\" from \"explicit\" headers.\n  - The adapter (adapters.py:679) only decides chunked transfer: a body with no Content-Length header. It never adds a Content-Length header for a bodyless request. Removing the header there would be too late, and the request would already be prepared.\n  - Fixing it in the prepared request keeps `Request.prepare()` and `Session.send` consistent.\n\n**Caveat:** the site does not establish how an explicit user-supplied `Content-Length` header is handled in this branch. You said it should be left alone, so check that in the source.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

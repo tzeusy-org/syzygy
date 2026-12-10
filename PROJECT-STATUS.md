@@ -1,6 +1,6 @@
 # Project status
 
-> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478, implemented under `tasks.md` A, B and C — reader confirmation still open; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
+> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478, implemented under `tasks.md` A, B and C; Milestone 4 model-reader confirmation pilot recorded with provisional prefer-Unrepaired / open loop decision and 0 requirements retired — human reading `[Unknown]` and Milestone 5 still open; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
 > `git log -1 --date=short --format='%h %ad' PROJECT-STATUS.md`: it names the
 > commit that last touched this page. **If its date is later than the As-of
 > above, someone edited this page without restating this line**, and the rows
@@ -21,7 +21,9 @@ Syzygy is in **bounded Three-Surface POC mode (non-release)**. Capability 1
 and its local runtime are implemented; the first-generation Polaris
 generator and dossier estate was archived on 2026-12-07 by owner direction
 and its rewrite (`polaris-explanation` 0.2.0, at 0.2.12, A-478) is implemented
-under `tasks.md` A, B and C with Milestone 4 reader confirmation still open; the Polaris project-wide Butlers (PWB)
+under `tasks.md` A, B and C with Milestone 4 model-reader confirmation recorded
+(provisional prefer-Unrepaired / open loop decision, human reading `[Unknown]`)
+and Milestone 5 still open; the Polaris project-wide Butlers (PWB)
 runtime reads one content class. Since doctrine
 amendment D10 (2026-11-18), agents adopt every change outside four owner
 classes (next section). Each section cites the record that owns its rows.
@@ -98,9 +100,9 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
   Work is tracked under the bead epic `syzygy-x0j4`. As of 2026-12-10,
-  milestones 1, 2 and 3 of
+  milestones 1, 2, 3 and 4 of
   [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) are
-  built and ticked, and conditions A, B and C of `tasks.md` ("What '0.2.0
+  ticked, and conditions A, B and C of `tasks.md` ("What '0.2.0
   achieved' means") all hold at `0.2.12` (A-478): all 24 conformance tests
   pass with retained mutant records (A); two real paired runs (Unrepaired
   and Looped) of `syzygy explain` ran on `psf/requests@76dfda3d` under
@@ -117,11 +119,30 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   ([M3-C record](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json),
   C; earlier milestone 1 record:
   [M1-F](docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json)).
-  The repair loop did not help on either M3-C pair, and **no
-  reader-comprehension claim is made here**: milestone 4 (`syzygy-x0j4.7`,
-  held-out reader tasks) and milestone 5 (`syzygy-x0j4.8`, unfamiliar
-  repository transfer and real-subject regeneration) remain open. The
-  Polaris v1 generator does not run from this tree.
+  Milestone 4 (`syzygy-x0j4.7`,
+  [plan/key](docs/evidence/syzygy-x0j4/m4/m4-plan-and-key-2026-12-10.json),
+  freeze commit `f15b4689c`,
+  [M4 record](docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json)) ran
+  54 isolated `claude-sonnet-5-5` reader sessions (2 blind grading passes,
+  `52/54` = `96.3%` agreement; `[Inferred]` model-reader grades; human
+  reading `[Unknown]`) over 6 held-out tasks (`T2`, `T3` flagged
+  prior-knowledge weak): on the 4 non-weak tasks (`T1`, `T4`, `T5`, `T6`),
+  M3-C Pair 1 matched baseline on `site-only` (`2/4` strict both-pass,
+  beating both baselines on `T4` and `T5`) and passed `3/3` admitted
+  non-weak tasks (`3/4` overall, missing SEC-5-withheld `T1`) on
+  `site-with-source-links` vs `4/4` on both baselines, while Pair 2 was
+  disqualified (`0/4`, all 5 pages refused). Cost per usable artifact
+  (`[Inferred]` USD, all failed attempts counted): Baseline `$7.96` (`2/2`
+  usable, `claude-fable-5-2`, no SEC-5 screening), Unrepaired `$9.80`
+  (`1/2` usable; `0/2` ready -> undefined), Looped `$12.30` (`1/2` usable;
+  `0/2` ready -> undefined; `+$2.50` extra for `0` defects closed).
+  Provisional decision: prefer Unrepaired over the unfixed v12 loop, stop
+  adding requirements, keep U-2/U-3 open pending post-fix pairs
+  (`syzygy-x0j4.42`, `syzygy-x0j4.43`), and retire `0` requirements in Task
+  4.2 (`polaris-explanation` 0.2.12 and Recipe v12 `dea4d87f...` stay
+  unchanged). Milestone 5 (`syzygy-x0j4.8`, unfamiliar repository transfer
+  and real-subject regeneration) remains open. The Polaris v1 generator
+  does not run from this tree.
 
 The mechanics are one row of
 [`AGENT-ADOPTIONS.md`](.syzygy/governance/decisions/AGENT-ADOPTIONS.md)

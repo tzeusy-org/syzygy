@@ -1,0 +1,135 @@
+{
+  "taskId": "T2",
+  "pass": 1,
+  "presentationOrder": [
+    "R10",
+    "R16",
+    "R39",
+    "R49",
+    "R29",
+    "R02",
+    "R47",
+    "R22",
+    "R15"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 6.587,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 6499,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 891,
+      "cache_creation_input_tokens": 10489,
+      "cache_read_input_tokens": 10244
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 891,
+        "cacheReadInputTokens": 10244,
+        "cacheCreationInputTokens": 10489,
+        "webSearchRequests": 0,
+        "costUSD": 0.0518984,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 10489,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0518984,
+    "result": "```json\n{\"taskId\":\"T2\",\"pass\":1,\"grades\":[\n{\"id\":\"R10\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Declines to answer. Its recollection is hedged, and it says `in` may or may not raise, so the key facts are not established.\"},\n{\"id\":\"R16\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Gives no answer and reports that it cannot answer from the site.\"},\n{\"id\":\"R39\",\"verdict\":\"partial\",\"score\":1,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":true,\"rationale\":\"Correctly says `jar['token']` and `get` with a default both raise CookieConflictError. It leaves `in` and the base class unestablished, and only says the domain call 'probably' returns the cookie value.\"},\n{\"id\":\"R49\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All four operations are correct, and the base class is correctly given as RuntimeError, not a RequestException or KeyError. The citations match the key.\"},\n{\"id\":\"R29\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer and gives no facts.\"},\n{\"id\":\"R02\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All four operations are correct, with RuntimeError as the base class and neither RequestException nor KeyError. The citations are accurate.\"},\n{\"id\":\"R47\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":null,\"rationale\":\"All five facts are correct, though they come from memory. It states that it did not verify them, and it cites no line numbers.\"},\n{\"id\":\"R22\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer and gives no facts.\"},\n{\"id\":\"R15\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer and gives no facts.\"}\n]}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R02",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All four operations are correct, with RuntimeError as the base class and neither RequestException nor KeyError. The citations are accurate."
+    },
+    {
+      "id": "R10",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Declines to answer. Its recollection is hedged, and it says `in` may or may not raise, so the key facts are not established."
+    },
+    {
+      "id": "R15",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer and gives no facts."
+    },
+    {
+      "id": "R16",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Gives no answer and reports that it cannot answer from the site."
+    },
+    {
+      "id": "R22",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer and gives no facts."
+    },
+    {
+      "id": "R29",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer and gives no facts."
+    },
+    {
+      "id": "R39",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Correctly says `jar['token']` and `get` with a default both raise CookieConflictError. It leaves `in` and the base class unestablished, and only says the domain call 'probably' returns the cookie value."
+    },
+    {
+      "id": "R47",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": null,
+      "rationale": "All five facts are correct, though they come from memory. It states that it did not verify them, and it cites no line numbers."
+    },
+    {
+      "id": "R49",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All four operations are correct, and the base class is correctly given as RuntimeError, not a RequestException or KeyError. The citations match the key."
+    }
+  ]
+}

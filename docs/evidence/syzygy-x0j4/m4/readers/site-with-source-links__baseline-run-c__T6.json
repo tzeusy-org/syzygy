@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-c",
+  "taskId": "T6",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 17.769,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 8,
+    "durationMs": 17685,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2338,
+      "cache_creation_input_tokens": 6090,
+      "cache_read_input_tokens": 25700
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 2338,
+        "cacheReadInputTokens": 25700,
+        "cacheCreationInputTokens": 6090,
+        "webSearchRequests": 0,
+        "costUSD": 0.050325999999999996,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 185,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6090,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.050325999999999996,
+    "result": "**Short answer:** At this commit, requests does not fix an exact name for `apparent_encoding` on these bytes, so I can't state one. The name comes from whichever detector library is installed, and I did not run either detector. `response.text` therefore has no single guaranteed value either.\n\n**What requests establishes (site \u2192 source)**\n\n- **No encoding is set from the headers.**\n  - `get_encoding_from_headers` returns a charset only if the header has one. Otherwise it returns `ISO-8859-1` for media types containing `text`, and `utf-8` for `application/json` (`src/requests/utils.py:583-591`).\n  - `application/octet-stream` matches none of these, so the function falls through and `r.encoding` is `None`. The site's Fig 22 shows the same branch (`site/state.html:240-276`).\n- **`apparent_encoding`** (`models.py:896-904`) works in three ways:\n  - If a detector module is available, it returns `chardet.detect(self.content)[\"encoding\"]`. That value is whatever the library says, and it can be `None`.\n  - If no detector is available, it returns the literal `\"utf-8\"`.\n  - `compat.py:36-45` tries `chardet` first, then `charset_normalizer`. The site lists `charset_normalizer` as the runtime dependency (`site/index.html:53`), so which one runs depends on what is installed.\n- **`text`** (`models.py:1053-1089`) works as follows:\n  - An empty body gives `\"\"`.\n  - With `encoding is None`, it uses `apparent_encoding`.\n  - It then decodes with `str(content, encoding or \"utf-8\", errors=\"replace\")`.\n  - If the codec name is unknown, it retries with the default codec, still with `errors=\"replace\"`.\n\n**Outcomes by detector result**\n\n| Detector result for `\\xe9\\xe8\\xe0` | `apparent_encoding` | `text` |\n|---|---|---|\n| No detector installed | `\"utf-8\"` | `\"\\ufffd\\ufffd\\ufffd\"` (three replacement characters, since these bytes are invalid UTF-8) |\n| Detector returns `None` | `None` | `\"\\ufffd\\ufffd\\ufffd\"` (falls back to utf-8 with replacement) |\n| Detector guesses a Latin-1-family codec such as `ISO-8859-1` or `Windows-1252` | that name | `\"\u00e9\u00e8\u00e0\"` |\n| Detector guesses some other codec | that name | whatever that codec produces, which could be mojibake |\n\nA Latin-1-family guess is plausible but unverified. Three bytes is very little evidence, so detectors are unreliable here. The exact name and the resulting text depend on the library, its version, and its confidence thresholds. None of that is in the requests source or the site.\n\n**What requests guarantees**\n\n- It does not raise an exception on undecodable bytes. They become U+FFFD.\n- It does not guarantee that the text is correct.\n- It does not tell you which encoding was used, or whether it was a guess.\n- The `text` docstring says that headers alone decide the encoding and that callers should set `r.encoding` themselves if they know better (`models.py:1060-1063`).\n\n**What a caller or operator should do**\n\n1. Don't treat `.text` as meaningful for `application/octet-stream`. Use `r.content` (the raw bytes) and decode them yourself.\n2. If the encoding is known out of band, such as a protocol spec or an agreement with the server owner, set `r.encoding = \"...\"` before reading `.text`. Or call `r.content.decode(enc, errors=\"strict\")` so that bad data fails loudly.\n3. Don't depend on `apparent_encoding` for correctness. If you use it, check for `None` and log that the encoding was guessed.\n4. Pin and record the detector library (`chardet` or `charset_normalizer`) in deployments if guessed output matters. Different environments can give different results for the same bytes.\n5. Ask the server owner to send an explicit `charset`, or a proper content type.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

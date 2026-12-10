@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "m3c/pair-1",
+  "taskId": "T5",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 13.682,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 7,
+    "durationMs": 13603,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1625,
+      "cache_creation_input_tokens": 4669,
+      "cache_read_input_tokens": 36204
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 1625,
+        "cacheReadInputTokens": 36204,
+        "cacheCreationInputTokens": 4669,
+        "webSearchRequests": 0,
+        "costUSD": 0.0385664,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 35,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4669,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0385664,
+    "result": "**The change belongs in `src/requests/models.py`, in `PreparedRequest.prepare_content_length` (lines 654\u2013668). Edit the `elif` branch at lines 662\u2013668, where the code sets `Content-Length` to `\"0\"`.**\n\n**What the site and source show**\n- `site/evidence.html` cites `models.py` lines 662\u2013668 as the code that adds `Content-Length: 0` to bodyless requests (reference pex-ref-40). I confirmed the same text in `source/`.\n- `site/` cites `models.py` lines 639\u2013644 for how `prepare_body` builds the body. With no data, json or files, `body` stays `None`.\n\n**The exact point**\n- The `body is None` case reaches the `elif` at lines 662\u2013665. That condition is `self.method not in (\"GET\", \"HEAD\") and self.headers.get(\"Content-Length\") is None`.\n- Line 668 then sets `self.headers[\"Content-Length\"] = \"0\"`.\n- To exempt DELETE, change the method tuple on line 663 from `(\"GET\", \"HEAD\")` to `(\"GET\", \"HEAD\", \"DELETE\")`. Update the comment on lines 666\u2013667 to match.\n- The `Content-Length is None` check already means an explicit user-supplied `Content-Length` header is left alone.\n- POST and PUT still fall through to the `\"0\"` assignment, so they keep the header.\n- A DELETE that does have a body takes the `if body is not None` branch (line 656), so it is unaffected.\n\n**Why the adjacent places are wrong**\n- **Caller `prepare_body`, line 646:** it calls `self.prepare_content_length(body)` for every method and has no policy about methods. It also isn't the only caller. Line 697 calls the same method again, so a fix in `prepare_body` would leave the other call path unchanged.\n- **Auth handling, `prepare_auth`, lines 690\u2013697:** this is the second call, and it recomputes the header after the auth handler runs. Excluding DELETE here would only cover requests that have auth. A fix in `prepare_auth` would also leave the original header from line 646 in place. Putting the rule inside `prepare_content_length` covers both calls at once.\n- **Session and adapter layer:** I read nothing in `sessions.py` or `adapters.py`, and `site/` gives no lead into them for this header. They only receive an already-prepared request, so editing them would mean stripping a header that `PreparedRequest` had already added. `site/` points to `prepare_content_length` as the place that decides the header.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

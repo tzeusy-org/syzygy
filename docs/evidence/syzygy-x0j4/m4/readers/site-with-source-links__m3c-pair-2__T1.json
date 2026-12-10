@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "m3c/pair-2",
+  "taskId": "T1",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 13.569,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 10,
+    "durationMs": 13487,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 1541,
+      "cache_creation_input_tokens": 4829,
+      "cache_read_input_tokens": 46584
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 14,
+        "outputTokens": 1541,
+        "cacheReadInputTokens": 46584,
+        "cacheCreationInputTokens": 4829,
+        "webSearchRequests": 0,
+        "costUSD": 0.0394124,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 15,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4829,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0394124,
+    "result": "I can't answer T1 from verified evidence, because `site/` gives me nothing to follow into `source/`.\n\n**What `site/` contains**\n- Every authored page was refused at publication: `branches.html`, `index.html`, `journey.html`, `response.html`, `sources.html` and `style.css`. Each is marked `unlisted-construct`.\n- `index.html` says \"No authored page was published.\" It also reports failed checks for the opening and the journey.\n- `evidence.html` says \"No page cites an evidence reference.\"\n- `source.html` gives only the pinned commit and counts of excluded items. It cites no file, line range or symbol.\n- `disclosure.html` is a disclosure page and has no source citations.\n\nThe site has no claims about redirects, method changes, body handling or header stripping. It cites no source path, line range or symbol. I'm following your instruction not to search `source/` for files the site never mentions, so I haven't opened any file in it.\n\n**What I can't establish**\nI can't give a site-grounded answer for any of the following:\n- (a) the method of the second request\n- (b) its URL\n- (c) whether a body is sent\n- (d) which of `Authorization`, `Content-Type`, `Content-Length` and `Transfer-Encoding` are present\n- (e) the code path behind each of those\n\nAnything I said about these would come from my memory of how `requests` is generally written. It wouldn't come from the pinned commit, so I'm not presenting it as verified.\n\n**What follows for a caller**\n- Don't rely on this explanation site for redirect behaviour. It establishes nothing.\n- To get a verified answer, you can either point me to specific `source/` paths and lines, or lift the restriction so I can read the redirect-handling code in `source/` directly. I'd expect that to be the session's redirect logic and the header and auth rebuilding around it, but I haven't checked that.\n- You could also test it empirically. Send the PUT through a local server that answers with the 301 and logs the second request's method, URL, body and headers. That would give the observable answer for (a) to (d).",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

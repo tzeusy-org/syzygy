@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-c",
+  "taskId": "T4",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 10.926,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 10840,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1408,
+      "cache_creation_input_tokens": 5716,
+      "cache_read_input_tokens": 28073
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1408,
+        "cacheReadInputTokens": 28073,
+        "cacheCreationInputTokens": 5716,
+        "webSearchRequests": 0,
+        "costUSD": 0.0397673,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 5716,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0397673,
+    "result": "**Answer:** the `data` input becomes the body. The `json` input is silently ignored.\n\n**Where it is decided**\n- The file is `src/requests/models.py`, in `PreparedRequest.prepare_body`. The method starts at line 576, and the JSON branch is lines 588\u2013599. The site's Fig 5 cites `models.py:588-652` for the whole flow, and `site/lifecycle.html:162-206` describes it.\n- The exact guard is `if not data and json is not None:` at line 588.\n- With `data={'a': '1'}`, `data` is a non-empty dict, so `not data` is False. The JSON branch is skipped, and that is why the JSON payload is not sent.\n\n**The branch that runs instead**\n1. `data` is a dict, so it is a `Mapping`. On line 603, `is_iterable and not isinstance(data, (str, bytes, list, tuple, Mapping))` is therefore False, which rules out the streaming branch. Execution goes to the `else` at line 631.\n2. No `files` were given, so line 639 (`if raw_data:`) runs `body = self._encode_params(raw_data)` (line 640). That produces `a=1`.\n3. `content_type` becomes `\"application/x-www-form-urlencoded\"` (line 644), because `data` is neither a string nor a file-like object.\n4. Line 646 calls `prepare_content_length(body)`.\n5. Lines 649\u2013650 set the `Content-Type` header only if the caller hasn't already set one.\n6. Line 652 sets `self.body = body`, which is `a=1`.\n\n**The JSON branch, which is skipped here**\nThis branch only runs when `data` is falsy and `json` is not `None`.\n- It sets `content_type = \"application/json\"` (line 591).\n- It then calls `complexjson.dumps(json, allow_nan=False)` (line 594).\n- A `ValueError` is caught and re-raised as `InvalidJSONError(ve, request=self)` (lines 595\u2013596). The argument passed is the original `ValueError` instance `ve`, plus `request=self`.\n- For NaN or Infinity, `allow_nan=False` makes `dumps` raise `ValueError(\"Out of range float values are not JSON compliant\")`. That is what gets wrapped.\n- Any other `ValueError` from the serializer is wrapped the same way. A `TypeError` for an unserializable object is not caught by this `except`.\n- A string result is encoded to UTF-8 on lines 598\u2013599.\n\nThe site's `lifecycle.html:193` describes this as \"ValueError (e.g. NaN) \u2192 InvalidJSONError\".\n\n**What follows for a caller**\n- Passing both `data` and `json` is not an error. `json` is dropped without a warning.\n- The NaN check never runs in this case. `json={'b': float('nan')}` together with a non-empty `data` raises nothing.\n- The request goes out as form-encoded `a=1`. Pass only one of the two inputs.\n\nOne detail from the source differs from a simple reading of the site's text. The site says \"data is truthy\". The code uses `not data`, so an empty `data={}` or `data=None` would let `json` through.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

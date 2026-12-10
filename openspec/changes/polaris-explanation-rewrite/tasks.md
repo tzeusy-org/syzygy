@@ -374,12 +374,48 @@ incomplete, with no stop reason (PEX-REQ-052, CC-OBS-4).
 
 ## 4. Reader confirmation
 
-- [ ] 4.1 Run the frozen protocol's held-out reader tasks on both copies
+- [x] 4.1 Run the frozen protocol's held-out reader tasks on both copies
   and record the result, including cost per usable artifact with failed
   attempts counted. No requirement is implemented here (NG-1); U-2, U-3
-  and U-5 are what it informs.
-- [ ] 4.2 Remove any addition that showed no reader benefit, by a
-  specification change that retires its requirement in place.
+  and U-5 are what it informs. Done by syzygy-x0j4.7 under frozen
+  evaluation protocol 1 (`2a7f5c78b95e447a26dbeb1b0caafc3d93b21c88`;
+  pre-run freeze `docs/evidence/syzygy-x0j4/m4/m4-plan-and-key-2026-12-10.json`,
+  commit `f15b4689c`; result record
+  `docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json`): blind
+  source-derived 6-task set (`T1`–`T6`) on `psf/requests@76dfda3d`, 54
+  isolated `claude-sonnet-5-5` reader sessions (6 `no-artifact` + 24
+  `site-only` + 24 `site-with-source-links`) across 2 baseline runs
+  (`run-c`, `run-d`) and 2 M3-C pairs (`pair-1` published, `pair-2`
+  refused; authored candidates byte-identical between Unrepaired and
+  Looped), graded by 2 independent blind passes (108 `[Inferred]` grades;
+  `52/54` = `96.3%` exact agreement; human/owner reading `[Unknown]`).
+  `no-artifact` passed `T2` and `T3` (flagged weak evidence); on the 4
+  non-weak tasks (`T1`, `T4`, `T5`, `T6`), M3-C Pair 1 matched baseline on
+  `site-only` (`2/4` strict both-pass, beating both baselines on `T4` and
+  `T5`, vs `1/4` `run-c` and `2/4` `run-d`) and scored `3/4` on
+  `site-with-source-links` (`3/3` on admitted tasks `T4`–`T6`, missing
+  only SEC-5-withheld `T1`, vs `4/4` on both baselines), while Pair 2
+  scored `0/4` (`0/6`) and is disqualified (all 5 authored pages refused).
+  Cost per usable artifact (`[Inferred]` USD, all requests and failed
+  attempts counted): Baseline `$7.96` (`2/2` usable; `$15.92` at `1/2`
+  under strict bare-basename sensitivity; `claude-fable-5-2`, no SEC-5
+  screening); Unrepaired `$9.80` (`1/2` usable, `0/2` ready -> cost per
+  ready undefined); Looped `$12.30` (`1/2` usable, `0/2` ready -> cost per
+  ready undefined; `+$2.50` extra over Unrepaired for `0` defects closed).
+  Provisional decision: prefer Unrepaired operationally over the unfixed
+  v12 loop, stop adding requirements, and keep U-2/U-3 open pending
+  post-fix pairs (`syzygy-x0j4.42`, `syzygy-x0j4.43`).
+- [x] 4.2 Remove any addition that showed no reader benefit, by a
+  specification change that retires its requirement in place. Decided by
+  syzygy-x0j4.7 (`docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json`):
+  `0` requirements retired in this pass (`polaris-explanation` 0.2.12 stays
+  at 24 requirements / 39 scenarios and Recipe v12 `dea4d87f...` stays
+  byte-identical for Milestone 5), because neither M3-C pair ran a
+  functional coach/repair cycle (`syzygy-x0j4.42` coach turn limit on
+  Pair 1; `syzygy-x0j4.43` omitted refusal construct detail on Pair 2),
+  SEC-5 withholding of `sessions.py` (`T1`) is an owner-class boundary
+  (`syzygy-08i9`), and no individual requirement was isolated as showing
+  zero reader benefit.
 
 **Acceptance, milestone 4.** No requirement is implemented here, so AC-1
 to AC-9 do not apply. AC-11 applies to the protocol's result record,

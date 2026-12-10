@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-c",
+  "taskId": "T2",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 9.065,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 3,
+    "durationMs": 8985,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 1126,
+      "cache_creation_input_tokens": 2412,
+      "cache_read_input_tokens": 16340
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1126,
+        "cacheReadInputTokens": 16340,
+        "cacheCreationInputTokens": 2412,
+        "webSearchRequests": 0,
+        "costUSD": 0.022553999999999998,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 36,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 2412,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.022553999999999998,
+    "result": "**What the site establishes**\n\nThe site covers this case in one sentence, in `site/state.html:103`. It says `RequestsCookieJar` is a `CookieJar` with a mapping interface. Lookups are O(n). A name that exists for several domains or paths \"raises `CookieConflictError` unless you pass `domain` and `path` to `get`\". It cites `src/requests/cookies.py:185-227`.\n\n**Your four operations**\n\n- **`jar['token']`**: raises `CookieConflictError`. The site says a name that exists for several domains raises it. This is the most direct reading of the site's sentence. The site does not separately describe `__getitem__`.\n- **`jar.get('token', 'dflt')`**: raises `CookieConflictError`. The default is not returned. The site says the error is raised \"unless you pass `domain` and `path` to `get`\", and this call passes neither.\n- **`'token' in jar`**: the site does not establish this. It never describes `__contains__`, so I can't say whether it returns a value or raises.\n- **`jar.get('token', domain='a.example.com')`**: the site's wording is \"pass `domain` and `path`\". Passing `domain` is the way to avoid the conflict, so this probably returns the `a.example.com` cookie's value. The site doesn't say whether `domain` alone is enough or whether `path` is also required. It also doesn't say what happens when `path` is omitted.\n\n**Exception base class**\n\nThe site does not establish the base class of `CookieConflictError`. It doesn't say whether the class derives from `KeyError`, `RuntimeError` or anything else. It also doesn't say whether it is a subclass of `requests.exceptions.RequestException` or of `KeyError`.\n\nTwo other things on the site bear on this:\n- `site/failures.html:89` says \"Everything Requests raises on purpose derives from `RequestException`\". That is a general claim, and the site doesn't list `CookieConflictError` in the exception tree. I can't confirm membership from it.\n- The only `RuntimeError` and `KeyError` mentions are unrelated. `RuntimeError` appears for `r.content` after the stream is consumed, and `KeyError` isn't tied to cookies.\n\nI haven't filled these gaps from outside knowledge.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

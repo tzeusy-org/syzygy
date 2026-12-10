@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "m3c/pair-1",
+  "taskId": "T1",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 16.761,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 8,
+    "durationMs": 16678,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2108,
+      "cache_creation_input_tokens": 7301,
+      "cache_read_input_tokens": 46723
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 12,
+        "outputTokens": 2108,
+        "cacheReadInputTokens": 46723,
+        "cacheCreationInputTokens": 7301,
+        "webSearchRequests": 0,
+        "costUSD": 0.054980299999999996,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 210,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 7301,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.054980299999999996,
+    "result": "**Short answer:** the site doesn't establish the second request. The code that decides it is in `src/requests/sessions.py`, and the site says that file is \"not admitted for this run\". I'm not filling in the gaps from memory.\n\n**What the site does establish**\n- **301 is a redirect status.** `REDIRECT_STATI` in `src/requests/models.py`, lines 95\u2013101, includes 301, 302, 303, 307 and 308. `Response.is_redirect` is true when there is a `Location` header and a status in that set (`models.py`, lines 876\u2013881).\n- **A non-GET/HEAD request with no body gets `Content-Length: 0`.** This is in `PreparedRequest.prepare_content_length` (`models.py`, around lines 662\u2013668). `prepare_auth` also recomputes `Content-Length` after an auth handler runs (`models.py`, lines 683\u2013697). The site says nothing about whether the redirect path calls either of these.\n- **`pages/journey.html` stops before the network step.** Step 15 says that \"whether redirects are followed\" and how the request is sent are Unknown, because `sessions.py` and `adapters.py` aren't admitted. Step 12 only walks through a plain GET.\n\n**Your items (a)\u2013(e)**\n\n| Item | What the site says |\n|---|---|\n| (a) Method of the second request | **Not established.** The site doesn't show whether a 301 changes PUT to something else. |\n| (b) URL | **Not established.** The site doesn't show how `Location` is resolved or whether the query is kept. The `Location` you gave is absolute, but the site doesn't show what is done with it. |\n| (c) Whether a body is sent | **Not established.** |\n| (d) `Authorization`, `Content-Type`, `Content-Length`, `Transfer-Encoding` | **Not established for any of the four.** The site doesn't cover header stripping on redirect. It also doesn't cover the https\u2192http downgrade or the host comparison, and it doesn't cover `.netrc` or `trust_env` re-evaluation. It shows nothing about `Transfer-Encoding`, either. |\n| (e) Code path | Only the generic pieces above are shown: the redirect status set, `is_redirect`, and the `prepare_body`/`prepare_content_length` behaviour. The redirect-following code isn't shown. The site doesn't name it, and it doesn't cover `max_redirects=30`. |\n\n**Why I can't go further.** The `Session.request`/`send` flow and the redirect loop sit in the withheld file. To answer (a)\u2013(d) you would need that file, specifically the code that follows redirects and rebuilds the method, headers and body. Without it, any specific answer about the method, body or headers would be a guess, not something the site supports.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

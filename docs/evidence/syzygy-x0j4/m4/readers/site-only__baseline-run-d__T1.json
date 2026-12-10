@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-d",
+  "taskId": "T1",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 13.796,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 13713,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1816,
+      "cache_creation_input_tokens": 9150,
+      "cache_read_input_tokens": 31178
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1816,
+        "cacheReadInputTokens": 31178,
+        "cacheCreationInputTokens": 9150,
+        "webSearchRequests": 0,
+        "costUSD": 0.0578938,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 224,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 9150,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0578938,
+    "result": "**Second request (the redirected hop)**\n\n- **(a) Method:** `PUT`. `rebuild_method` only rewrites `POST` on a 301, so `PUT` keeps its verb (`sessions.py:370-392`, specifically `sessions.py:389-390`). The site's redirect page calls this out as a surprise.\n- **(b) URL:** `http://api.example.com/items/7?x=1`. This is the `Location` value, which is absolute. The URL-resolution step (`sessions.py:224-245`) only adds a scheme or joins a path for scheme-relative or relative locations. The original request had no fragment, so none is re-attached (`sessions.py:229-235`).\n- **(c) Body:** No body is sent. Any status other than 307 or 308 drops the body (`sessions.py:250-258`), and 301 is neither. With no body left, the \"rewind a streamed body\" step (`sessions.py:278-284`) has nothing to rewind, so `UnrewindableBodyError` doesn't apply. That reasoning is mine, not stated by the site.\n- **(d) Headers:**\n  - `Content-Type`: absent. It is deleted in the same purge (`sessions.py:250-258`).\n  - `Content-Length`: absent. It is deleted in the same purge.\n  - `Transfer-Encoding`: absent. It is deleted in the same purge.\n  - `Authorization`: absent. The redirected request still carried it, so `should_strip_auth` ran (`sessions.py:154-184`, Fig 14):\n    1. The host name is unchanged (`api.example.com`), so the first check doesn't remove it.\n    2. The hop is https\u2192http, not the http\u2192https exception, so that check doesn't keep it.\n    3. The scheme changed, so \"same scheme, default ports\" fails.\n    4. The scheme changed, so the final check removes the header.\n    - After that, `rebuild_auth` looks up `.netrc` for the new host because `trust_env` is true (`sessions.py:324-332`). You said there is no matching entry, so nothing is re-added.\n\n**(e) Code path**\n\n1. The 301 response has a `Location` header, so it is treated as a redirect (`models.py:95-101`, `models.py:876-881`).\n2. `Session.send` hands the response to `SessionRedirectMixin.resolve_redirects` (`sessions.py:204-307`).\n3. The loop copies the request and records history. `len(history)` is 0, which is below 30, so there is no `TooManyRedirects`.\n4. It resolves the URL, then calls `rebuild_method`, which keeps `PUT`.\n5. The body purge removes the body and the three describing headers.\n6. The cookie rebuild runs, then `rebuild_proxies` (`sessions.py:334-368`), which finds no proxy in this scenario, then `rebuild_auth`.\n7. The hop is re-sent with `self.send(request, allow_redirects=False)` (`sessions.py:292-303`).\n\n**What the site doesn't establish**\n\n- The site doesn't say how the adapter treats a `PUT` with no body at send time. For example, it doesn't say whether a `Content-Length: 0` is added on the wire. The only `Content-Length: 0` rule it documents is in `prepare_body` (`lifecycle.html`, Fig 6: added when the body is None, unless the method is GET or HEAD). Nothing indicates the redirect path calls it again.\n- Based on the site, the headers present on the redirected request object are neither `Content-Length` nor `Transfer-Encoding`. Whether the HTTP library adds anything at send time is not covered.\n- The site also doesn't say what the original request's `Content-Length` was, beyond the general description of body preparation. That doesn't matter here, because the header is dropped.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

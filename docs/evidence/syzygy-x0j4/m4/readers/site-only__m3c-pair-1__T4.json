@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "m3c/pair-1",
+  "taskId": "T4",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 14.958,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 7,
+    "durationMs": 14878,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1920,
+      "cache_creation_input_tokens": 7430,
+      "cache_read_input_tokens": 38557
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 1920,
+        "cacheReadInputTokens": 38557,
+        "cacheCreationInputTokens": 7430,
+        "webSearchRequests": 0,
+        "costUSD": 0.0527957,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 176,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 7430,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0527957,
+    "result": "**Short answer:** `data={'a': '1'}` becomes the body, and the `json={'b': 2}` payload is ignored. The site names the file and the guard and gives the line ranges below. It does not directly quote the `def prepare_body` line.\n\n**Where it is decided**\n- The file is `src/requests/models.py`. The site cites the JSON branch at lines 588\u2013603 (evidence ref 108). Within that, lines 593\u2013596 are the `try/except`.\n- The method is `prepare_body(data, files, json)`. The site cites it being called at lines 443\u2013444 as `self.prepare_body(data, files, json)`. It does not quote the method's own signature line.\n\n**The guard condition** (line 588 in the cited block):\n```python\nif not data and json is not None:\n```\n- The JSON branch runs only when `data` is falsy and `json` is not `None`.\n- Here `data={'a': '1'}` is a non-empty dict, so it is truthy. `not data` is `False`, and the JSON branch is skipped. Nothing is raised and nothing warns.\n\n**The branch that runs instead** (the `else:` block, cited at lines 631\u2013652, evidence ref 106)\n- `raw_data = data`.\n- If `files` is set, `self._encode_files(files, raw_data)` builds the body.\n- Otherwise, if `raw_data` is truthy, `body = self._encode_params(raw_data)`.\n  - If `data` is a string or file-like (`basestring` or `_t.has_read(data)`), `content_type = None`.\n  - Otherwise `content_type = \"application/x-www-form-urlencoded\"`, which applies to this dict.\n- Then `self.prepare_content_length(body)` runs.\n- `Content-Type` is set only if the caller hasn't already supplied one (`\"content-type\" not in self.headers`).\n- Finally `self.body = body`.\n\n**What the JSON branch does when it does run** (not this case)\n- It sets `content_type = \"application/json\"`.\n- It calls `body = complexjson.dumps(json, allow_nan=False)`.\n- If that raises `ValueError`, it re-raises `InvalidJSONError(ve, request=self)`. NaN is the case that triggers this, because `allow_nan=False` makes `dumps` raise `ValueError`. The argument passed is the original `ValueError` (`ve`), plus `request=self`.\n- A non-bytes result is encoded to UTF-8.\n- `InvalidJSONError` is defined at `src/requests/exceptions.py`, line 38, as a direct subclass of `RequestException`.\n- The site doesn't state the exact `ValueError` message text for NaN. It only shows the `allow_nan=False` call and the `except ValueError` that wraps it.\n\n**Which input becomes the body:** `data`. The body is the form-encoded `a=1`, with `Content-Type: application/x-www-form-urlencoded`.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

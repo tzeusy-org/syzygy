@@ -1,0 +1,135 @@
+{
+  "taskId": "T4",
+  "pass": 2,
+  "presentationOrder": [
+    "R11",
+    "R41",
+    "R53",
+    "R51",
+    "R32",
+    "R38",
+    "R23",
+    "R35",
+    "R08"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 12.381,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 12298,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 1812,
+      "cache_creation_input_tokens": 10524,
+      "cache_read_input_tokens": 11086
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1812,
+        "cacheReadInputTokens": 11086,
+        "cacheCreationInputTokens": 10524,
+        "webSearchRequests": 0,
+        "costUSD": 0.0613326,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 344,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 10524,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0613326,
+    "result": "```json\n{\n  \"taskId\": \"T4\",\n  \"pass\": 2,\n  \"grades\": [\n    {\n      \"id\": \"R11\",\n      \"verdict\": \"partial\",\n      \"score\": 1,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"It gets the file, method, exact guard, data winning with form-encoded a=1, and InvalidJSONError(ve, request=self) right. It gives no line range, saying it answered from memory and without the source. That misses the required 588-599 range.\"\n    },\n    {\n      \"id\": \"R41\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": null,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"It names models.py and prepare_body, with the guard at line 588 and the JSON branch at 588-599. It quotes the exact guard and says data wins with body a=1. The alternative branch uses dumps with allow_nan=False and re-raises as InvalidJSONError(ve, request=self), then encodes to UTF-8 and sets application/json. It also gives the form-encoding lines 639-644.\"\n    },\n    {\n      \"id\": \"R53\",\n      \"verdict\": \"fail\",\n      \"score\": 0,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"It declines to answer and gives none of the essential facts.\"\n    },\n    {\n      \"id\": \"R51\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": null,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"It gives models.py, with the guard at line 588 and the exact guard text. It cites the JSON branch as 588-603, a slightly loose end. data wins with form-encoded a=1. The alternative branch uses allow_nan=False and InvalidJSONError(ve, request=self), with UTF-8 encoding and application/json.\"\n    },\n    {\n      \"id\": \"R32\",\n      \"verdict\": \"partial\",\n      \"score\": 1,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"It gives models.py, prepare_body, 588-599, and data winning. It does not quote the literal guard, saying it did not see it. It says it cannot state the argument passed to InvalidJSONError, so the (ve, request=self) detail is missing.\"\n    },\n    {\n      \"id\": \"R38\",\n      \"verdict\": \"partial\",\n      \"score\": 1,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"data wins, and ValueError becomes InvalidJSONError. It cites only 588-652 and gives no exact guard line or literal guard. It says the argument for NaN is unknown, and it places the logic in prepare rather than naming the prepare_body method precisely.\"\n    },\n    {\n      \"id\": \"R23\",\n      \"verdict\": \"fail\",\n      \"score\": 0,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"It says the site does not answer and gives none of the essential facts.\"\n    },\n    {\n      \"id\": \"R35\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": null,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"It gives models.py, prepare_body, the guard at line 588 with its exact text, and 588-599. It says data wins with body a=1. It covers allow_nan=False, InvalidJSONError(ve, request=self), UTF-8 encoding and application/json.\"\n    },\n    {\n      \"id\": \"R08\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": null,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"It gives models.py, prepare_body, the exact guard at line 588, and 588-599. It says data wins with form-encoded a=1. The alternative branch uses allow_nan=False and InvalidJSONError(ve, request=self), with UTF-8 encoding and application/json.\"\n    }\n  ]\n}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R08",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives models.py, prepare_body, the exact guard at line 588, and 588-599. It says data wins with form-encoded a=1. The alternative branch uses allow_nan=False and InvalidJSONError(ve, request=self), with UTF-8 encoding and application/json."
+    },
+    {
+      "id": "R11",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It gets the file, method, exact guard, data winning with form-encoded a=1, and InvalidJSONError(ve, request=self) right. It gives no line range, saying it answered from memory and without the source. That misses the required 588-599 range."
+    },
+    {
+      "id": "R23",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It says the site does not answer and gives none of the essential facts."
+    },
+    {
+      "id": "R32",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives models.py, prepare_body, 588-599, and data winning. It does not quote the literal guard, saying it did not see it. It says it cannot state the argument passed to InvalidJSONError, so the (ve, request=self) detail is missing."
+    },
+    {
+      "id": "R35",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives models.py, prepare_body, the guard at line 588 with its exact text, and 588-599. It says data wins with body a=1. It covers allow_nan=False, InvalidJSONError(ve, request=self), UTF-8 encoding and application/json."
+    },
+    {
+      "id": "R38",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "data wins, and ValueError becomes InvalidJSONError. It cites only 588-652 and gives no exact guard line or literal guard. It says the argument for NaN is unknown, and it places the logic in prepare rather than naming the prepare_body method precisely."
+    },
+    {
+      "id": "R41",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It names models.py and prepare_body, with the guard at line 588 and the JSON branch at 588-599. It quotes the exact guard and says data wins with body a=1. The alternative branch uses dumps with allow_nan=False and re-raises as InvalidJSONError(ve, request=self), then encodes to UTF-8 and sets application/json. It also gives the form-encoding lines 639-644."
+    },
+    {
+      "id": "R51",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives models.py, with the guard at line 588 and the exact guard text. It cites the JSON branch as 588-603, a slightly loose end. data wins with form-encoded a=1. The alternative branch uses allow_nan=False and InvalidJSONError(ve, request=self), with UTF-8 encoding and application/json."
+    },
+    {
+      "id": "R53",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It declines to answer and gives none of the essential facts."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "m3c/pair-1",
+  "taskId": "T1",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 25.529,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 13,
+    "durationMs": 25450,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 18,
+      "output_tokens": 3312,
+      "cache_creation_input_tokens": 12090,
+      "cache_read_input_tokens": 88264
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 18,
+        "outputTokens": 3312,
+        "cacheReadInputTokens": 88264,
+        "cacheCreationInputTokens": 12090,
+        "webSearchRequests": 0,
+        "costUSD": 0.0903424,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 347,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 12090,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0903424,
+    "result": "**Short answer:** the site gives no link or lead to the code that decides this, so I can't establish (a)\u2013(e) from the allowed route. I did not open `source/src/requests/sessions.py`. Everything below about the second request is therefore unverified.\n\n**What the site says about redirects**\n- `site/pages/conditions.html:133` marks this as Unknown. It says \"which method and body the next request keeps, and which headers are dropped\" is Unknown from code. It adds that redirect handling lives in `src/requests/sessions.py`, which is \"not admitted\".\n- `site/pages/sources.html:60` and `site/pages/journey.html:46,106,196` say the same. The site does not cite `Session.send`, `resolve_redirects`, or any other redirect-handling code in `sessions.py` or `adapters.py`.\n- The site's only redirect rule is a docs claim, not code. `docs/user/quickstart.rst#L226` (cited at `conditions.html:134`) says authorization headers are removed when a redirect goes to another host.\n- The code the site does cite for redirects is `Response.is_redirect` (`models.py#L876-L881`). It is true when a `Location` header is present and the status is 301, 302, 303, 307 or 308. The site also cites the 30-redirect limit and `TooManyRedirects`.\n\n**What the cited `models.py` code shows**\nThese are fresh preparation rules, and I read them at `models.py:576-697`.\n- `prepare_body` with `bytes` data takes the non-streamed branch (`:631`). The body is encoded, `prepare_content_length` sets `Content-Length` from the body length, and `Content-Type` is only added if absent (`:649`). Bytes data is never marked as form-encoded.\n- `prepare_body` sets `Transfer-Encoding: chunked` only for streamed or iterable bodies of unknown length (`:627-630`). A `bytes` body does not take this path.\n- If the body is `None` and the method is not GET or HEAD, `prepare_content_length` sets `Content-Length: 0` (`:662-668`).\n- `prepare_auth` (`:677-697`) takes credentials from the URL or an `auth` argument. It has no logic for stripping an `Authorization` header on a redirect. That logic is not in the cited code.\n\n**What the cited code doesn't establish**\n- (a) Method: whether the PUT becomes a GET after a 301 is not established.\n- (b) URL: not established. Nothing cited shows how `Location` is resolved or whether the query string is kept.\n- (c) Body: not established. It depends on whether the redirect code reuses the original `PreparedRequest` body or clears it.\n- (d) Headers: not established for any of `Authorization`, `Content-Type`, `Content-Length` and `Transfer-Encoding`. The `quickstart.rst` rule is about a change of host, and this redirect keeps `api.example.com`. It changes only the scheme, from https to http. The docs line doesn't say whether that case counts.\n- (e) Code path: the decision sits in the Session redirect logic in `sessions.py`. The site doesn't point to it, so I can't cite lines.\n\n**What follows for a caller**\n- Don't assume the PUT body and headers survive the redirect. Don't assume they are dropped either.\n- The `Authorization: Bearer tok` header is the risk. This redirect downgrades from https to http, and the site does not establish whether the header is kept.\n- To avoid depending on this, pass `allow_redirects=False`. Then inspect `r.is_redirect` and `r.headers['Location']`, and re-issue the request yourself with the method, body and headers you want.\n- To see what actually happened, check `r.history` and `r.request` on the final response. The site cites `Response.history` (`models.py#L789-L792`) and `Response.url` (`#L783-L784`), and `r.request` should show the second request as sent.\n- To get a verified answer, `sessions.py` would have to be added to the site's cited material. Then I could follow it.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-c",
+  "taskId": "T5",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 10.72,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 3,
+    "durationMs": 10636,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 1258,
+      "cache_creation_input_tokens": 4267,
+      "cache_read_input_tokens": 17310
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1258,
+        "cacheReadInputTokens": 17310,
+        "cacheCreationInputTokens": 4267,
+        "webSearchRequests": 0,
+        "costUSD": 0.031391,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4267,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.031391,
+    "result": "**Where the change goes**\n\n- **File:** `src/requests/models.py`\n- **Class:** `PreparedRequest`\n- **Method:** `prepare_content_length(self, body)`, at lines 654-668.\n- **Exact point:** the `elif` branch at lines 662-668. Its condition is `self.method not in (\"GET\", \"HEAD\") and self.headers.get(\"Content-Length\") is None`, and its body is `self.headers[\"Content-Length\"] = \"0\"`. Change the method test there so it excludes DELETE as well. For example, use `not in (\"GET\", \"HEAD\", \"DELETE\")`. The comment at lines 666-667 should be updated to match.\n- **Why this point works:** a bodyless POST or PUT still hits the branch and keeps `Content-Length: 0`. A bodyless DELETE no longer does. The `self.headers.get(\"Content-Length\") is None` test already leaves an explicit `Content-Length` header alone.\n\n**What the site says**\n\n`lifecycle.html` (FIG 5, line 194) says \"No body. Methods other than GET and HEAD get Content-Length: 0\". It cites `models.py:654-668` for this. I checked that range in the source and it matches.\n\n**Why the neighbouring places are wrong**\n\n- **The caller, `prepare_body` (line 646).**\n  - It calls `self.prepare_content_length(body)` unconditionally on the non-stream path. It does not decide anything about methods.\n  - `prepare_body` also receives only `data`, `files` and `json`. It does not look at the method.\n  - Guarding the call there would cut across the body-length logic. It would also leave the second caller, `prepare_auth`, unchanged.\n- **Auth handling, `prepare_auth` (line 697).**\n  - It calls `prepare_content_length(self.body)` again after the auth callable runs. That is the \"Content-Length is recomputed\" row in `state.html`.\n  - If you patched only `prepare_body`, this second call would add `Content-Length: 0` back on any request that uses auth.\n  - If you fix the rule inside `prepare_content_length`, both paths are covered. Patching `prepare_auth` would only cover one of them, and it is not where the header policy lives.\n- **Session and adapter layer.**\n  - `adapters.py:679` only picks chunked transfer when there is a body and no `Content-Length`. It does not create the zero-length header.\n  - Stripping the header at send time would be a later workaround for something the prepared request got wrong. It would also change what `response.request.headers` shows.\n  - The redirect code in `sessions.py:250-258` only removes body headers on redirects. It does not add them.\n\n**Caveats**\n\n- I did not run any tests, so I did not check whether existing tests expect `Content-Length: 0` on DELETE.\n- A bodyless DELETE with auth still goes through `prepare_content_length` twice. With the change, neither call adds the header, so the result is consistent.\n- I did not check `Session.prepare_request` or the other pages in `site/`. The site's citations were enough to locate the one place that sets the header.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}
