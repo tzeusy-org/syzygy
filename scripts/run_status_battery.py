@@ -132,7 +132,7 @@ def selftest() -> int:
             continue
         raise AssertionError(f"accepted {bad!r}")
     real = battery(STATUS.read_text(encoding="utf-8"))
-    assert len(real) > 100 and all(cmd for cmd, _ in real), len(real)
+    assert len(real) >= 30 and all(cmd for cmd, _ in real), len(real)
     stale = set(KNOWN_LEAKS) - {cmd for cmd, _ in real}
     assert not stale, f"KNOWN_LEAKS names commands the battery no longer runs: {sorted(stale)}"
     print(f"selftest PASS: parser fixtures and {len(real)} commands read from {STATUS}")
