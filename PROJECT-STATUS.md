@@ -1,6 +1,6 @@
 # Project status
 
-> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478, implemented under `tasks.md` A, B and C; Milestone 4 model-reader confirmation pilot recorded with provisional prefer-Unrepaired / open loop decision and 0 requirements retired — human reading `[Unknown]` and Milestone 5 still open; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
+> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478/A-479, implemented under `tasks.md` A, B and C; all five milestones 1–5 ticked — Milestone 4 model-reader confirmation pilot recorded with provisional prefer-Unrepaired / open loop decision and 0 requirements retired, human reading `[Unknown]`; Milestone 5 unfamiliar Go repository transfer `go-chi/chi`, real-subject `C1->C2` regeneration under PEX-REQ-053, and Task 5.3 `U-6`/`U-1` record complete; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
 > `git log -1 --date=short --format='%h %ad' PROJECT-STATUS.md`: it names the
 > commit that last touched this page. **If its date is later than the As-of
 > above, someone edited this page without restating this line**, and the rows
@@ -20,10 +20,12 @@
 Syzygy is in **bounded Three-Surface POC mode (non-release)**. Capability 1
 and its local runtime are implemented; the first-generation Polaris
 generator and dossier estate was archived on 2026-12-07 by owner direction
-and its rewrite (`polaris-explanation` 0.2.0, at 0.2.12, A-478) is implemented
-under `tasks.md` A, B and C with Milestone 4 model-reader confirmation recorded
-(provisional prefer-Unrepaired / open loop decision, human reading `[Unknown]`)
-and Milestone 5 still open; the Polaris project-wide Butlers (PWB)
+and its rewrite (`polaris-explanation` 0.2.0, at 0.2.12, A-478/A-479) is
+implemented under `tasks.md` A, B and C with all five milestones (1–5) ticked
+(Milestone 4 model-reader confirmation recorded with provisional
+prefer-Unrepaired / open loop decision, human reading `[Unknown]`; Milestone 5
+unfamiliar Go repository transfer and `C1->C2` regeneration recorded); the
+Polaris project-wide Butlers (PWB)
 runtime reads one content class. Since doctrine
 amendment D10 (2026-11-18), agents adopt every change outside four owner
 classes (next section). Each section cites the record that owns its rows.
@@ -100,7 +102,7 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
   Work is tracked under the bead epic `syzygy-x0j4`. As of 2026-12-10,
-  milestones 1, 2, 3 and 4 of
+  all five milestones (1–5) of
   [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) are
   ticked, and conditions A, B and C of `tasks.md` ("What '0.2.0
   achieved' means") all hold at `0.2.12` (A-478): all 24 conformance tests
@@ -140,9 +142,40 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   adding requirements, keep U-2/U-3 open pending post-fix pairs
   (`syzygy-x0j4.42`, `syzygy-x0j4.43`), and retire `0` requirements in Task
   4.2 (`polaris-explanation` 0.2.12 and Recipe v12 `dea4d87f...` stay
-  unchanged). Milestone 5 (`syzygy-x0j4.8`, unfamiliar repository transfer
-  and real-subject regeneration) remains open. The Polaris v1 generator
-  does not run from this tree.
+  unchanged). Milestone 5 (`syzygy-x0j4.8`,
+  [plan](docs/evidence/syzygy-x0j4/m5/plan-2026-12-10.json), freeze commit
+  `329c5f97d`,
+  [M5 record](docs/evidence/syzygy-x0j4/m5/m5-evidence-2026-12-10.json)) ran
+  unchanged shipped Recipe v12 (`dea4d87f...`, byte-identical to M3-C; 0 bytes
+  changed under `packages/` or `apps/`) on unfamiliar Go radix-tree router
+  `go-chi/chi` across two real upstream commits (`C1` `3a33ba57`, `v5.5.0`,
+  93 admitted / 16 excluded; `C2` `7a71d409`, 13 upstream commits modifying 10
+  admitted files including `tree.go` and 4 middleware implementations plus 3
+  added admitted test files, 96 admitted / 17 excluded; both strace-wrapped).
+  On `C1` (Task 5.1), `author-1` produced a 5-page, 4-figure Go site passing
+  all 554/554 mechanical checks (0 refused pages, 0 trust failures, 120
+  resolving Go citations, 3/3 Chromium-1255 captures), then `coach-1` hit
+  `turn-limit` at 15 turns (`syzygy-x0j4.42`), stopping *recipe defect*
+  (`$3.4638488` `[Inferred]` USD). On `C2` (Task 5.2), `author-1` had 4 pages
+  refused on an unlisted `<g>` attribute; with A-479 closed-vocabulary refusal
+  diagnostics on `main`, `coach-1` completed a valid assessment (10 turns, 3
+  Go-chi relationships, 1 Recoverer qualification trust failure, 3 repairs) and
+  `repair-1` repaired all 3 targeted pages (refused pages 4->1, trust failures
+  6->2, 150 resolving Go citations, 3/3 captures), after which `coach-2` hit
+  `turn-limit` at 15 turns (`syzygy-x0j4.42`) so PEX-REQ-051 refused to keep
+  unassessed candidate 2, kept candidate 1 and stopped *plateau* (`$7.130404`
+  `[Inferred]` USD). Cross-lineage PEX-REQ-053 verification found 0 C1 commit
+  or candidate identity occurrences across all 67 files of C2's output, 0
+  inherited assessments or checks, and no stale *ready* (`pex-req-053.test.ts`
+  re-verified 4/4 twice offline at HEAD). Both runs had 0 undeclared session
+  inet connects and 0 `working-directory-check` findings; C2's strace (with
+  `close` traced) directly `[Observed]` Chromium NetworkService's IPv6 probe to
+  `2001:4860:4860::8888:443` as `socket(AF_INET6, SOCK_DGRAM)` -> `connect()`
+  -> `close()` with 0 `sendto`/`sendmsg` bytes before close. Task 5.3 recorded
+  no operator need for U-6 or U-1 across milestones 1–5 (`polaris-explanation`
+  0.2.12 stays at 24/24 requirements and 39/40 scenarios, 0 added). Reader
+  comprehension on the `go-chi/chi` sites is `[Unknown]`. The Polaris v1
+  generator does not run from this tree.
 
 The mechanics are one row of
 [`AGENT-ADOPTIONS.md`](.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
@@ -454,10 +487,13 @@ surfaces:
   lean re-scope (epic `syzygy-jcgd`): a thin trusted core with
   skill-authored pages"; that estate is archived, section "Polaris v1 is
   archived" above.)* [Observed] Implemented as `polaris-explanation` 0.2.0
-  (at `0.2.12`, A-478; conditions A, B and C of `tasks.md` all hold;
-  [`m3c-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json)).
-  Milestone 4 reader confirmation (`syzygy-x0j4.7`) and Milestone 5
-  transfer/regeneration (`syzygy-x0j4.8`) remain open.
+  (at `0.2.12`, A-478/A-479; conditions A, B and C of `tasks.md` all hold;
+  all five milestones 1–5 ticked:
+  [`m3c-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json),
+  [`m4-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json),
+  [`m5-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m5/m5-evidence-2026-12-10.json);
+  human reading remains `[Unknown]` and follow-up coach turn-limit fix
+  `syzygy-x0j4.42` remains open).
 
 *(Marked 2026-12-06: the PWB order below is how project-wide Polaris work
 started; it is kept as written.)*

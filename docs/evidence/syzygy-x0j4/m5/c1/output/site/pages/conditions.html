@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: 404, 405 and other conditions</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="conditions.html" aria-current="page">404, 405 and other conditions</a></li>
+    <li><a href="tree.html">The routing tree</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">404, 405 and other conditions</h1>
+<p data-pex-framing="">What changes in the <a href="journey.html#journey">journey</a> when the route, the method or the router's setup is not what that example assumed.</p>
+
+<section id="outcomes">
+  <h2 data-pex-framing="">Which answer a request gets</h2>
+  <figure id="decision" data-pex-figure="" data-pex-kind="implementation"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 290" role="img" aria-label="Decisions routeHTTP makes for every request">
+      <g font-family="Helvetica, Arial, sans-serif" font-size="13">
+        <rect x="10" y="20" width="130" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="75" y="45" text-anchor="middle">routeHTTP</text>
+        <rect x="195" y="20" width="150" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="270" y="45" text-anchor="middle">method known?</text>
+        <rect x="195" y="140" width="150" height="40" rx="6" fill="#fff3f0" stroke="#8a2a12"/>
+        <text x="270" y="165" text-anchor="middle">405, no Allow</text>
+        <rect x="415" y="20" width="130" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="480" y="45" text-anchor="middle">FindRoute</text>
+        <rect x="625" y="20" width="150" height="40" rx="6" fill="#eefaf0" stroke="#1d6b2c"/>
+        <text x="700" y="45" text-anchor="middle">call handler</text>
+        <rect x="625" y="130" width="150" height="40" rx="6" fill="#fff3f0" stroke="#8a2a12"/>
+        <text x="700" y="155" text-anchor="middle">405 with Allow</text>
+        <rect x="625" y="230" width="150" height="40" rx="6" fill="#fff3f0" stroke="#8a2a12"/>
+        <text x="700" y="255" text-anchor="middle">404 not found</text>
+        <text x="282" y="105">no</text>
+        <text x="370" y="34">yes</text>
+        <text x="560" y="34">handler found</text>
+        <text x="540" y="144">method missing</text>
+        <text x="540" y="244">no match</text>
+      </g>
+      <path data-pex-edge="" data-pex-ref="mux.go#L472-L476" d="M 140 40 L 193 40 M 187 35 L 193 40 L 187 45" fill="none" stroke="#333" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L476-L479" d="M 270 60 L 270 138 M 265 132 L 270 138 L 275 132" fill="none" stroke="#8a2a12" stroke-width="2" stroke-dasharray="6 4"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L482-L483" d="M 345 40 L 413 40 M 407 35 L 413 40 L 407 45" fill="none" stroke="#333" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L483-L492" d="M 545 40 L 623 40 M 617 35 L 623 40 L 617 45" fill="none" stroke="#1d6b2c" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L494-L495" d="M 500 60 L 500 150 L 623 150 M 617 145 L 623 150 L 617 155" fill="none" stroke="#8a2a12" stroke-width="2" stroke-dasharray="6 4"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L496-L497" d="M 460 60 L 460 250 L 623 250 M 617 245 L 623 250 L 617 255" fill="none" stroke="#8a2a12" stroke-width="2" stroke-dasharray="6 4"/>
+    </svg>
+    <figcaption>The three answers <code>routeHTTP</code> can give, and the condition that selects each.</figcaption>
+    <div class="equiv" data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+      <p>Boxes: routeHTTP, method known?, 405, no Allow, FindRoute, call handler, 405 with Allow, 404 not found. Solid arrows are the path a matched request takes; dashed arrows lead to an error answer (the error boxes are also the ones on the right and below, not only red).</p>
+      <ol>
+        <li>routeHTTP first asks: method known? That is, is the request method in chi's method table.</li>
+        <li>no: the answer is 405, no Allow header, and the tree is not searched.</li>
+        <li>yes: routeHTTP calls FindRoute with the path.</li>
+        <li>handler found: routeHTTP sets the path values and the pattern on the request and goes on to call handler.</li>
+        <li>method missing (a leaf matched the path but holds no handler for this method): the answer is 405 with Allow, one header per method the leaf has.</li>
+        <li>no match: the answer is 404 not found.</li>
+      </ol>
+      <p>The two 405 boxes and the 404 box use the defaults below unless the router was given its own handlers.</p>
+    </div>
+  <p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-1">[evidence: mux.go, lines 472 to 476]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-2">[evidence: mux.go, lines 476 to 479]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-3">[evidence: mux.go, lines 482 to 483]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-4">[evidence: mux.go, lines 483 to 492]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-5">[evidence: mux.go, lines 494 to 495]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-6">[evidence: mux.go, lines 496 to 497]</a></span></p></figure>
+</section>
+
+<section id="defaults">
+  <h2 data-pex-framing="">Defaults and where they are set</h2>
+  <table data-pex-framing="">
+    <caption>Defaults a newcomer meets first</caption>
+    <thead>
+      <tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where it is set</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Not-found handler</td><td><code>http.NotFound</code>, unless <code>NotFound(h)</code> was called</td><td data-pex-ref="mux.go#L412-L417"><span data-pex-shell="anchor" id="pex-cite-1"></span><code>mux.go</code> 412–417<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-7">[evidence: mux.go, lines 412 to 417]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Method-not-allowed answer</td><td>status 405, one <code>Allow</code> header per allowed method, empty body</td><td data-pex-ref="mux.go#L532-L540"><span data-pex-shell="anchor" id="pex-cite-2"></span><code>mux.go</code> 532–540<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-8">[evidence: mux.go, lines 532 to 540]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Path used for routing</td><td><code>rctx.RoutePath</code>; if empty, <code>r.URL.RawPath</code> when set, else <code>r.URL.Path</code>; <code>/</code> if still empty</td><td data-pex-ref="mux.go#L459-L470"><span data-pex-shell="anchor" id="pex-cite-3"></span><code>mux.go</code> 459–470<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-9">[evidence: mux.go, lines 459 to 470]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Method used for routing</td><td><code>r.Method</code>, unless <code>rctx.RouteMethod</code> was already set</td><td data-pex-ref="mux.go#L472-L475"><span data-pex-shell="anchor" id="pex-cite-4"></span><code>mux.go</code> 472–475<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-10">[evidence: mux.go, lines 472 to 475]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Methods chi knows</td><td>CONNECT, DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY, TRACE</td><td data-pex-ref="tree.go#L42-L53"><span data-pex-shell="anchor" id="pex-cite-5"></span><code>tree.go</code> 42–53<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-11">[evidence: tree.go, lines 42 to 53]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Where a <code>{param}</code> ends</td><td>at the character after its <code>}</code> in the pattern; at <code>/</code> when the pattern ends with the parameter</td><td data-pex-ref="tree.go#L748-L777"><span data-pex-shell="anchor" id="pex-cite-6"></span><code>tree.go</code> 748–777<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-12">[evidence: tree.go, lines 748 to 777]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Regexp parameters</td><td>anchored: <code>^</code> and <code>$</code> are added when missing</td><td data-pex-ref="tree.go#L784-L791"><span data-pex-shell="anchor" id="pex-cite-7"></span><code>tree.go</code> 784–791<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-13">[evidence: tree.go, lines 784 to 791]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span>Handlers of a mounted sub-router</td><td>inherits the parent's custom 404 and 405 handlers when it has none of its own</td><td data-pex-ref="mux.go#L316-L321"><span data-pex-shell="anchor" id="pex-cite-8"></span><code>mux.go</code> 316–321<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-14">[evidence: mux.go, lines 316 to 321]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span><code>middleware.Recoverer</code> after a panic</td><td>status 500, unless the request's <code>Connection</code> header is <code>Upgrade</code></td><td data-pex-ref="middleware/recoverer.go#L39-L41"><span data-pex-shell="anchor" id="pex-cite-9"></span><code>middleware/recoverer.go</code> 39–41<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-15">[evidence: middleware/recoverer.go, lines 39 to 41]</a></span></td></tr>
+      <tr data-pex-kind="implementation"><td><span data-pex-shell="kind">[what the implementation holds] </span><code>middleware.Timeout</code></td><td>no default duration; the caller passes one. Status 504 if the deadline has passed when the handler returns</td><td data-pex-ref="middleware/timeout.go#L32-L41"><span data-pex-shell="anchor" id="pex-cite-10"></span><code>middleware/timeout.go</code> 32–41<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-16">[evidence: middleware/timeout.go, lines 32 to 41]</a></span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="surprises">
+  <h2 data-pex-framing="">Defaults that surprise</h2>
+  <p data-pex-kind="implementation" data-pex-ref="tree.go#L364-L374"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-11"></span><strong><code>Handle</code> never yields a 405.</strong> A route added with <code>Handle</code> or <code>HandleFunc</code> is stored under every known method at once, so any method reaches the handler.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-17">[evidence: tree.go, lines 364 to 374]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L109-L114"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-12"></span><strong>A method inside the pattern.</strong> <span data-pex-condition="">When the pattern passed to <code>Handle</code> contains a space or tab,</span> the part before it is taken as the method and the route is registered only for that method, as in <code>r.Handle("GET /x", h)</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-18">[evidence: mux.go, lines 109 to 114]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L203-L218"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-13"></span><strong>Custom 404 handlers spread downwards.</strong> <code>NotFound(h)</code> also sets <code>h</code> on every mounted sub-router that has no not-found handler yet. <span data-pex-condition="">On an inline router made by <code>With</code> or <code>Group</code>, it sets the handler on the parent, wrapped in the inline router's middlewares.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-19">[evidence: mux.go, lines 203 to 218]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L485-L489"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-14"></span><strong>Standard path values are filled in.</strong> Before the handler runs, every chi parameter is also copied into the request with <code>r.SetPathValue</code>, and <code>r.Pattern</code> is set, so <code>r.PathValue("name")</code> gives the same value as <code>chi.URLParam</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-20">[evidence: mux.go, lines 485 to 489]</a></span></p>
+</section>
+
+<section id="mounting">
+  <h2 data-pex-framing="">When the route lives in a mounted sub-router</h2>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L338-L349"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-15"></span><code>Mount("/admin", sub)</code> registers the mount handler under <code>/admin</code>, <code>/admin/</code> and <code>/admin/*</code> <span data-pex-condition="">(the first two only when the pattern does not already end in <code>/</code>)</span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-21">[evidence: mux.go, lines 338 to 349]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L323-L336"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-16"></span>When a request reaches it, the mount handler sets <code>RoutePath</code> to <code>/</code> plus what the <code>*</code> captured, clears the <code>*</code> parameter's value, and calls the sub-router. The sub-router then routes on that shorter path with the same routing Context.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-22">[evidence: mux.go, lines 323 to 336]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L278-L285"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-17"></span><code>Route(pattern, fn)</code> is a short form: it makes a new router, lets <code>fn</code> register routes on it, and mounts it.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-23">[evidence: mux.go, lines 278 to 285]</a></span></p>
+</section>
+
+<section id="panics">
+  <h2 data-pex-framing="">Mistakes caught when routes are registered</h2>
+  <p data-pex-framing="">These panics happen while the program sets up its routes, before any request is served.</p>
+  <ul data-pex-framing="">
+    <li data-pex-kind="implementation" data-pex-ref="mux.go#L100-L103"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-18"></span><code>Use</code> after the first route: <code data-pex-ref="mux.go#L102" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-19"></span>panic("chi: all middlewares must be defined before routes on a mux")<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-25">[evidence: mux.go, line 102]</a></span></code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-24">[evidence: mux.go, lines 100 to 103]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="mux.go#L431-L433"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-20"></span>A pattern that does not begin with <code>/</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-26">[evidence: mux.go, lines 431 to 433]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="mux.go#L128-L131"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-21"></span>A method passed to <code>Method</code> that chi does not know; <span data-pex-ref="tree.go#L68-L86"><span data-pex-shell="anchor" id="pex-cite-22"></span><code>chi.RegisterMethod</code> adds one<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-28">[evidence: tree.go, lines 68 to 86]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-27">[evidence: mux.go, lines 128 to 131]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="mux.go#L302-L304"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-23"></span>Mounting on a path where something is already mounted.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-29">[evidence: mux.go, lines 302 to 304]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="mux.go#L312-L314"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-24"></span>Mounting a router onto itself, including an inline router made from it with <code>With</code> or <code>Group</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-30">[evidence: mux.go, lines 312 to 314]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="tree.go#L797-L799"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-25"></span>A <code>*</code> wildcard that is not the last thing in the pattern.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-31">[evidence: tree.go, lines 797 to 799]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="tree.go#L811-L814"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-26"></span>The same parameter name twice in one pattern.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-32">[evidence: tree.go, lines 811 to 814]</a></span></li>
+    <li data-pex-kind="implementation" data-pex-ref="tree.go#L265-L268"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-27"></span>A regexp parameter whose expression does not compile.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-33">[evidence: tree.go, lines 265 to 268]</a></span></li>
+  </ul>
+</section>
+
+<section id="middleware-conditions">
+  <h2 data-pex-framing="">Timeouts and panics, when the middlewares are used</h2>
+  <p data-pex-kind="declares" data-pex-ref="middleware/timeout.go#L9-L14"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-28"></span><code>middleware.Timeout</code> is documented to cancel the request context after the given time and answer 504, and the documentation warns that the handler must watch <code>ctx.Done()</code> and return, or the signal is ignored.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-34">[evidence: middleware/timeout.go, lines 9 to 14]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="middleware/timeout.go#L35-L44"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-29"></span>The code does not stop the handler. It gives the request a context with a deadline, calls the next handler, and only after that handler returns does it check the context: if the deadline was exceeded it writes status 504.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-35">[evidence: middleware/timeout.go, lines 35 to 44]</a></span></p>
+  <p data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>What the client receives when a handler has already written its status and then overruns the deadline is not settled here: <span data-pex-reason="">the 504 is written by a second <code>WriteHeader</code> call, and what <code>net/http</code> does with a second call is defined in the Go standard library, which is not among this site's sources.</span></p>
+  <p data-pex-kind="implementation" data-pex-ref="middleware/recoverer.go#L24-L43"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-30"></span><code>middleware.Recoverer</code> recovers a panic from the handlers after it, logs it (through the request's log entry if there is one, otherwise as a formatted stack on standard error), and writes status 500 unless the request is a connection upgrade.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-36">[evidence: middleware/recoverer.go, lines 24 to 43]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="middleware/recoverer.go#L26-L30"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-31"></span><span data-pex-condition="">When the panic value is <code>http.ErrAbortHandler</code>,</span> Recoverer panics again instead, so the response is aborted and nothing is logged.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-37">[evidence: middleware/recoverer.go, lines 26 to 30]</a></span></p>
+</section>
+</main>
+</body>
+</html>

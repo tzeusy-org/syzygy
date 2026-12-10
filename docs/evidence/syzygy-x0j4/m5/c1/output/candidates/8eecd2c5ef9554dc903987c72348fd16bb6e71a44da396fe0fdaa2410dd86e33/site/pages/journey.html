@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One request through chi, step by step</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html" aria-current="page">One request, step by step</a></li>
+    <li><a href="conditions.html">404, 405 and other conditions</a></li>
+    <li><a href="tree.html">The routing tree</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">One request, step by step</h1>
+<p data-pex-framing="">This page follows one GET request from the moment <code>net/http</code> hands it to the router until the handler's answer goes back. The route and the path are the ones the package's own documentation uses as an example.</p>
+
+<section id="before">
+  <h2 data-pex-framing="">Before the request: registering the route</h2>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L155-L157"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-1"></span><code>r.Get("/user/{name}", h)</code> passes the GET method flag, the pattern and the handler to the router's internal <code>handle</code> method.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-56">[evidence: mux.go, lines 155 to 157]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L430-L438"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-2"></span><code>handle</code> panics unless the pattern begins with <code>/</code>. On the first route of a top-level router it builds the router's single handler, the middleware chain ending in <code>routeHTTP</code>; from then on <code>Use</code> is refused.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-57">[evidence: mux.go, lines 430 to 438]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L449-L450"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>It then inserts the handler into the routing tree under the pattern and method. The <a href="tree.html">routing tree page</a> shows what the tree looks like afterwards.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-58">[evidence: mux.go, lines 449 to 450]</a></span></p>
+</section>
+
+<section id="journey" data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span>
+  <h2 data-pex-framing="">The journey</h2>
+  <div class="input" data-pex-kind="declares" data-pex-input="" data-pex-ref="chi.go#L52"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-4"></span><p><strong>Input.</strong> A request <code>GET /user/jsmith</code> reaches a router on which <code>h</code> was registered for <code>GET /user/{name}</code>. The package documentation states that <code>"/user/{name}"</code> matches <code>"/user/jsmith"</code>.</p><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-59">[evidence: chi.go, line 52]</a></span></div>
+
+  <ol class="steps" data-pex-framing="">
+    <li id="step-1" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L63-L68"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-5"></span><strong>1. net/http calls <code>(*Mux).ServeHTTP</code></strong> (<code>mux.go</code> lines 63–68). The router first checks that it has a built handler. <span data-pex-condition="">If no route was ever registered, <code>mx.handler</code> is nil and the not-found handler answers at once; the journey ends there.</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-60">[evidence: mux.go, lines 63 to 68]</a></span></li>
+
+    <li id="step-2" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L70-L87"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-6"></span><strong>2. A routing Context is attached to the request</strong> (<code>mux.go</code> lines 70–87). <span data-pex-condition="">Only when no parent router has already stored one (this is a top-level router, so none has):</span> the router takes a <code>*Context</code> from its <code>sync.Pool</code>, resets it, records itself as <code>Routes</code>, and stores it in a new request context under <code>RouteCtxKey</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-61">[evidence: mux.go, lines 70 to 87]</a></span></li>
+
+    <li id="step-3" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L90"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-7"></span><strong>3. The middleware chain runs</strong> (<code>mux.go</code> line 90). <code>ServeHTTP</code> calls <code>mx.handler</code>, which <span data-pex-ref="mux.go#L525-L527"><span data-pex-shell="anchor" id="pex-cite-8"></span><code>updateRouteHandler</code> built as <code>chain(mx.middlewares, routeHTTP)</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-63">[evidence: mux.go, lines 525 to 527]</a></span></span>. <span data-pex-ref="chain.go#L42-L48"><span data-pex-shell="anchor" id="pex-cite-9"></span><code>chain</code> wraps from the last middleware to the first, so the first one passed to <code>Use</code> runs first<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-64">[evidence: chain.go, lines 42 to 48]</a></span></span>. Every middleware runs before any route is looked up.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-62">[evidence: mux.go, line 90]</a></span></li>
+
+    <li id="step-4" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L455-L480"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-10"></span><strong>4. <code>routeHTTP</code> decides the path and method</strong> (<code>mux.go</code> lines 455–480). The path is <code>rctx.RoutePath</code> if a mount set one; otherwise <code>r.URL.RawPath</code> if it is not empty, else <code>r.URL.Path</code>, and <code>/</code> if that is empty too. Here it is <code>/user/jsmith</code>. The method is <code>r.Method</code>, <code>GET</code>, which is in chi's method table. <span data-pex-condition="">A method not in that table ends the journey with a 405 (see the branches below).</span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-65">[evidence: mux.go, lines 455 to 480]</a></span></li>
+
+    <li id="step-5" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L383-L390"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-11"></span><strong>5. The tree search starts</strong> (<code>tree.go</code> lines 383–390). <code>FindRoute</code> clears this router's pattern and parameters in the Context and calls the recursive <code>findRoute</code> from the root.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-66">[evidence: tree.go, lines 383 to 390]</a></span></li>
+
+    <li id="step-6" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L429-L434"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-12"></span><strong>6. The static prefix is consumed</strong> (<code>tree.go</code> lines 429–434). At each node, static children are tried first: the child whose first byte matches and whose prefix the path starts with (<code>/user/</code>) is taken, and that prefix is cut off, leaving <code>jsmith</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-67">[evidence: tree.go, lines 429 to 434]</a></span></li>
+
+    <li id="step-7" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L443-L468"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-13"></span><strong>7. The <code>{name}</code> parameter captures <code>jsmith</code></strong> (<code>tree.go</code> lines 443–468). The parameter node ends at <code>/</code>; there is none in <code>jsmith</code>, so the value runs to the end of the path. A value that contained <code>/</code> would be rejected, so a parameter never spans segments. <code>jsmith</code> is appended to the Context's parameter values.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-68">[evidence: tree.go, lines 443 to 468]</a></span></li>
+
+    <li id="step-8" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L470-L475"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-14"></span><strong>8. The leaf has a GET handler</strong> (<code>tree.go</code> lines 470–475). The path is used up and the node is a leaf with a handler for GET, so the endpoint's parameter keys (<code>name</code>) are appended and the node is returned.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-69">[evidence: tree.go, lines 470 to 475]</a></span></li>
+
+    <li id="step-9" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L395-L405"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-15"></span><strong>9. The match is recorded</strong> (<code>tree.go</code> lines 395–405). <code>FindRoute</code> copies the keys and values into <code>URLParams</code>, appends the pattern <code>/user/{name}</code> to <code>RoutePatterns</code>, and returns the handler.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-70">[evidence: tree.go, lines 395 to 405]</a></span></li>
+
+    <li id="step-10" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L483-L492"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-16"></span><strong>10. The handler is called</strong> (<code>mux.go</code> lines 483–492). <code>routeHTTP</code> copies every parameter into the standard request with <code>r.SetPathValue</code>, sets <code>r.Pattern</code> from <code>RoutePattern()</code>, and calls <code>h.ServeHTTP(w, r)</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-71">[evidence: mux.go, lines 483 to 492]</a></span></li>
+
+    <li id="step-11" data-pex-step="" data-pex-kind="implementation" data-pex-ref="context.go#L124-L131"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-17"></span><strong>11. The handler reads the parameter</strong> (<code>context.go</code> lines 124–131). <span data-pex-ref="context.go#L11-L13"><span data-pex-shell="anchor" id="pex-cite-18"></span><code>chi.URLParam(r, "name")</code> fetches the routing Context from the request<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-73">[evidence: context.go, lines 11 to 13]</a></span></span> and searches its keys from the last to the first, returning <code>jsmith</code>. Searching backwards means a key captured by an inner sub-router wins over the same key from an outer one.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-72">[evidence: context.go, lines 124 to 131]</a></span></li>
+  </ol>
+
+  <div class="outcome" data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="mux.go#L89-L91"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-19"></span><p><strong>Outcome.</strong> The handler writes its response to the same <code>http.ResponseWriter</code> that <code>net/http</code> passed in. When <code>mx.handler</code> returns, through the middlewares in reverse order, <code>ServeHTTP</code> puts the routing Context back into the pool for the next request.</p><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-74">[evidence: mux.go, lines 89 to 91]</a></span></div>
+</section>
+
+<figure id="journey-figure" data-pex-figure="" data-pex-kind="implementation"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 480" role="img" aria-label="The order of the journey's stages">
+    <g font-family="Helvetica, Arial, sans-serif" font-size="14">
+      <rect x="90" y="10" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="35" text-anchor="middle">ServeHTTP</text>
+      <rect x="90" y="80" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="105" text-anchor="middle">Context from pool</text>
+      <rect x="90" y="150" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="175" text-anchor="middle">middleware chain</text>
+      <rect x="90" y="220" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="245" text-anchor="middle">routeHTTP</text>
+      <rect x="90" y="290" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="315" text-anchor="middle">FindRoute</text>
+      <rect x="90" y="360" width="240" height="40" rx="6" fill="#f0ede5" stroke="#555"/>
+      <text x="210" y="385" text-anchor="middle">handler</text>
+      <rect x="90" y="430" width="240" height="40" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+      <text x="210" y="455" text-anchor="middle">Context back to pool</text>
+    </g>
+    <path data-pex-edge="" data-pex-ref="mux.go#L81-L87" d="M 210 50 L 210 78 M 205 72 L 210 78 L 215 72" fill="none" stroke="#333" stroke-width="2"/>
+    <path data-pex-edge="" data-pex-ref="mux.go#L90" d="M 210 120 L 210 148 M 205 142 L 210 148 L 215 142" fill="none" stroke="#333" stroke-width="2"/>
+    <path data-pex-edge="" data-pex-ref="mux.go#L525-L527" d="M 210 190 L 210 218 M 205 212 L 210 218 L 215 212" fill="none" stroke="#333" stroke-width="2"/>
+    <path data-pex-edge="" data-pex-ref="mux.go#L483" d="M 210 260 L 210 288 M 205 282 L 210 288 L 215 282" fill="none" stroke="#333" stroke-width="2"/>
+    <path data-pex-edge="" data-pex-ref="mux.go#L483-L491" d="M 210 330 L 210 358 M 205 352 L 210 358 L 215 352" fill="none" stroke="#333" stroke-width="2"/>
+    <path data-pex-edge="" data-pex-ref="mux.go#L90-L91" d="M 210 400 L 210 428 M 205 422 L 210 428 L 215 422" fill="none" stroke="#333" stroke-width="2"/>
+  </svg>
+  <figcaption>The journey's stages in the order they happen, top to bottom.</figcaption>
+  <div class="equiv" data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+    <p>Seven boxes in a column, each joined to the next by a downward arrow. The order is:</p>
+    <ol>
+      <li>ServeHTTP (steps 1 and 2 above) leads to</li>
+      <li>Context from pool, which leads to</li>
+      <li>middleware chain (step 3), whose last link is</li>
+      <li>routeHTTP (step 4), which calls</li>
+      <li>FindRoute (steps 5 to 9); when it returns a handler for the method, that leads to</li>
+      <li>handler (steps 10 and 11), and once it returns,</li>
+      <li>Context back to pool (the outcome).</li>
+    </ol>
+    <p>Conditions the column does not draw: with no routes, ServeHTTP goes straight to the not-found handler; when FindRoute returns no handler, routeHTTP calls a 404 or 405 handler instead of handler. Both are drawn on the <a href="conditions.html#decision">conditions page</a>.</p>
+  </div>
+  <p class="gap" data-pex-gap="journey-figure">The figure leaves out the case where a parent router already attached a Context: then ServeHTTP skips the pool and calls the middleware chain directly, and the Context is not returned by this router.</p>
+<p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-50">[evidence: mux.go, lines 81 to 87]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-51">[evidence: mux.go, line 90]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-52">[evidence: mux.go, lines 525 to 527]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-53">[evidence: mux.go, line 483]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-54">[evidence: mux.go, lines 483 to 491]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-55">[evidence: mux.go, lines 90 to 91]</a></span></p></figure>
+
+<section id="branches">
+  <h2 data-pex-framing="">Where this journey branches or stops</h2>
+  <ul data-pex-framing="">
+    <li id="branch-trailing-slash" data-pex-branch="" data-pex-kind="declares" data-pex-ref="chi.go#L36-L38"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-20"></span><strong>A trailing slash.</strong> The documentation says <code>{name}</code> matches up to the next <code>/</code> or the end of the URL, and that trailing slashes must be handled explicitly. <span data-pex-ref="chi.go#L52"><span data-pex-shell="anchor" id="pex-cite-21"></span>It gives <code>/user/jsmith/</code> as a path that <code>/user/{name}</code> does not match<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-76">[evidence: chi.go, line 52]</a></span></span>, so that request ends at the not-found handler unless another route catches it.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-75">[evidence: chi.go, lines 36 to 38]</a></span></li>
+
+    <li id="branch-405-allow" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="tree.go#L526-L537"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-22"></span><strong>The path matches but not the method.</strong> If the request were <code>POST /user/jsmith</code>, the leaf has no POST handler: <code>findRoute</code> collects the methods the leaf does have and sets <code>methodNotAllowed</code>. <span data-pex-ref="mux.go#L494-L495"><span data-pex-shell="anchor" id="pex-cite-23"></span><code>routeHTTP</code> then calls the 405 handler with those methods<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-78">[evidence: mux.go, lines 494 to 495]</a></span></span>, which by default <span data-pex-ref="mux.go#L532-L540"><span data-pex-shell="anchor" id="pex-cite-24"></span>adds one <code>Allow</code> header per method, writes status 405 and an empty body<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-79">[evidence: mux.go, lines 532 to 540]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-77">[evidence: tree.go, lines 526 to 537]</a></span></li>
+
+    <li id="branch-405-method" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="mux.go#L476-L479"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-25"></span><strong>A method chi does not know.</strong> When the request method is not in chi's method table, <code>routeHTTP</code> calls the 405 handler before searching the tree, with no allowed methods, so the default answer carries no <code>Allow</code> header.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-80">[evidence: mux.go, lines 476 to 479]</a></span></li>
+
+    <li id="branch-404" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="mux.go#L496-L497"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-26"></span><strong>Nothing matches.</strong> If the tree search ends without a handler and without the 405 flag, <code>routeHTTP</code> calls the not-found handler, <span data-pex-ref="mux.go#L412-L417"><span data-pex-shell="anchor" id="pex-cite-27"></span>by default <code>http.NotFound</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-82">[evidence: mux.go, lines 412 to 417]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-81">[evidence: mux.go, lines 496 to 497]</a></span></li>
+
+    <li id="branch-parent" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="mux.go#L70-L75"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-28"></span><strong>The router is mounted inside another.</strong> If a parent router already stored a routing Context in the request, step 2 is skipped: the sub-router calls its own middleware chain with the same Context and does not take one from its pool.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-83">[evidence: mux.go, lines 70 to 75]</a></span></li>
+
+    <li id="limit-panic" data-pex-limit="" data-pex-kind="inference" data-pex-ref="mux.go#L90-L91"><span data-pex-shell="kind">[the author&#39;s inference] </span><span data-pex-shell="anchor" id="pex-cite-29"></span><strong>A panic in the handler.</strong> The call that returns the Context to the pool is a plain statement after <code>mx.handler.ServeHTTP</code>, not deferred. Reading those two lines, a panic that no middleware recovers skips it, so that Context is not reused. <span data-pex-ref="middleware/recoverer.go#L23-L45"><span data-pex-shell="anchor" id="pex-cite-30"></span>With <code>middleware.Recoverer</code> in the chain, its deferred <code>recover()</code> stops the panic inside <code>mx.handler</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-85">[evidence: middleware/recoverer.go, lines 23 to 45]</a></span></span>, so <code>ServeHTTP</code> returns normally and the Context goes back to the pool as usual.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-84">[evidence: mux.go, lines 90 to 91]</a></span></li>
+  </ul>
+  <p data-pex-framing="">The <a href="conditions.html">conditions page</a> covers these cases in more depth, with a table of defaults.</p>
+</section>
+</main>
+</body>
+</html>

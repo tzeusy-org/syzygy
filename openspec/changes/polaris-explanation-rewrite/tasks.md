@@ -426,18 +426,68 @@ as Inferred where a model stood in for a reader (CC-OBS-2).
 
 ## 5. An unfamiliar repository and a source-change regeneration
 
-- [ ] 5.1 Run the unchanged recipe on a repository not studied before,
-  and record what the checks and the coach found.
-- [ ] 5.2 Regenerate at a new commit of a subject already explained: new
+- [x] 5.1 Run the unchanged recipe on a repository not studied before,
+  and record what the checks and the coach found. Done by syzygy-x0j4.8
+  at `polaris-explanation` 0.2.12 (A-478, A-479; pre-run freeze
+  `docs/evidence/syzygy-x0j4/m5/plan-2026-12-10.json`, commit
+  `329c5f97d`; result record
+  `docs/evidence/syzygy-x0j4/m5/m5-evidence-2026-12-10.json`): unchanged
+  shipped Recipe v12 (`dea4d87f...`, byte-identical to M3-C; 0 bytes
+  changed under `packages/` or `apps/`) ran on unfamiliar Go radix-tree
+  router `go-chi/chi` at `C1` (`v5.5.0`,
+  `3a33ba578e0dd93444e0ff386cc26e665d92e31e`, 93 admitted / 16 excluded,
+  default author's view, Chromium-1255 captures, strace-wrapped).
+  `author-1` completed in 20 turns (5 HTML pages, 4 figures / 4 SVGs,
+  120 resolving Go citations); publication passed all 554/554 mechanical
+  checks (0 refused pages, 0 redactions, 0 trust failures) with 3/3
+  offline captures and 0 `working-directory-check` findings; `coach-1`
+  ended `turn-limit` at 15 turns (`settings.json` `maxTurns=15`,
+  reproducing `syzygy-x0j4.42`), stopping *recipe defect* with kept
+  candidate `8eecd2c5ef95...` unassessed (`$3.4638488` `[Inferred]` USD,
+  60,302 output tokens).
+- [x] 5.2 Regenerate at a new commit of a subject already explained: new
   lineage, no inherited assessment, no stale ready (PEX-REQ-053). The
   conformance test runs on a fixture subject with two commits
-  (`pex-req-053.test.ts`, syzygy-x0j4.6.2); the real subject's
-  regeneration is still to do.
-- [ ] 5.3 Record whether any operator needed an explanation under
+  (`pex-req-053.test.ts`, syzygy-x0j4.6.2; re-verified 4/4 twice offline
+  at HEAD; retained mutant record
+  `docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json`,
+  58/58 killed, 0 survived, with Rule 10 note for `publication.ts`
+  post-A-479). Done on the real unfamiliar subject by syzygy-x0j4.8 at
+  `C2` (`7a71d40988a63728d8a700c0667325ed29fd3933`, 13 upstream commits
+  after `C1`, modifying 10 admitted files including `tree.go` and 4
+  middleware implementations and adding 3 admitted test files; 96
+  admitted / 17 excluded; unchanged Recipe v12 `dea4d87f...`,
+  strace-wrapped with `close`). `author-1` produced candidate 1
+  (`e2cd7528572e...`, 4 refused pages / 6 trust failures on an unlisted
+  attribute on `<g>`); with A-479 refusal diagnostics on `main`,
+  `coach-1` completed in 10 turns (`valid: true`, 3 Go-chi required
+  relationships, 1 qualification trust failure on Recoverer, 3 repairs)
+  and `repair-1` repaired all 3 targeted pages into candidate 2
+  (`42a68d056128...`, refused pages 4->1, trust failures 6->2, opening &
+  journey passed, 150 resolving Go citations, 3/3 captures), after which
+  `coach-2` hit `turn-limit` at 15 turns (`syzygy-x0j4.42`), so
+  PEX-REQ-051 refused to keep unassessed candidate 2, kept candidate 1
+  and stopped *plateau* (`$7.130404` `[Inferred]` USD, 133,528 output
+  tokens, 0 `working-directory-check` findings). Cross-lineage sweep
+  over all 67 files of C2's output confirmed 0 occurrences of C1's
+  commit or candidate identity, 0 inherited assessments or checks, and
+  no stale *ready*. On C2's strace (`close` traced), Chromium
+  NetworkService's IPv6 probe to `2001:4860:4860::8888:443` was directly
+  `[Observed]` as `socket(AF_INET6, SOCK_DGRAM)` -> `connect()` ->
+  `close()` with 0 `sendto`/`sendmsg` bytes before close; session
+  processes had 0 undeclared inet connects on both runs.
+- [x] 5.3 Record whether any operator needed an explanation under
   version control (U-6) or declared intent read from a governed plane
   (U-1). The requirement count is at its ceiling, so O-33 and O-34 can
   arrive only by amending a requirement in place, or after one is
-  retired or merged.
+  retired or merged. Recorded by syzygy-x0j4.8
+  (`docs/evidence/syzygy-x0j4/m5/m5-evidence-2026-12-10.json`): across
+  milestones 1–5 no operator recorded a need for either U-6 (keeping
+  explanations out of every repository under NG-13/Q-2 sufficed) or U-1
+  (reading declared intent from admitted repository documentation under
+  NG-12 sufficed); `polaris-explanation` 0.2.12 stays at its 24/24
+  requirement ceiling (39/40 scenarios) with 0 requirements added or
+  amended.
 
 **Acceptance, milestone 5.** AC-1 to AC-11 for PEX-REQ-053. Beyond them:
 the unfamiliar-repository run (5.1) changes no byte of the recipe, and

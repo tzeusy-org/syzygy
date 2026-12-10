@@ -1,0 +1,786 @@
+{
+  "format": "polaris-explanation/manifest/1",
+  "candidate": "8eecd2c5ef9554dc903987c72348fd16bb6e71a44da396fe0fdaa2410dd86e33",
+  "source": {
+    "clone": "/tmp/m5-c1-src",
+    "commit": "3a33ba578e0dd93444e0ff386cc26e665d92e31e"
+  },
+  "recipe": {
+    "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": true,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."
+  },
+  "pages": [
+    {
+      "path": "disclosure.html",
+      "sha256": "d745e566aa9ffe95cd185a28421d29cba865c1c399d4bb913fefc33db6ffabce"
+    },
+    {
+      "path": "evidence.html",
+      "sha256": "bb74793bb505c7097161d072a5cd531539fdad2425baf1a9af0fd31430f0157a"
+    },
+    {
+      "path": "index.html",
+      "sha256": "227cd1254b270a2255d298605942559ad5137fe76cca6cd102e1943da776627c"
+    },
+    {
+      "path": "pages/conditions.html",
+      "sha256": "d6f5ac209e51137057fe16df5d59be372aa5e8e05ff83d9db333b7ac4e5cfaf1"
+    },
+    {
+      "path": "pages/index.html",
+      "sha256": "cf0bff38e0fb0ed5f38733e69cb066101c75a9e5679e30cc71061d762c5ec23b"
+    },
+    {
+      "path": "pages/journey.html",
+      "sha256": "3a845abc980388589ab4c7d6184fe3bef1c5182afad6a92cc867d53c9b7431a2"
+    },
+    {
+      "path": "pages/sources.html",
+      "sha256": "cfb63673729d1ebf00fee26624206e056f3de55408882eff8a4829fe5992303d"
+    },
+    {
+      "path": "pages/style.css",
+      "sha256": "33b1ada2fcfc64ac7b4da579b4d72f8ffda59f38b92f8c3126170f9bf3a85729"
+    },
+    {
+      "path": "pages/tree.html",
+      "sha256": "a8f5772d22063841d5b0cbd0fee798da9242f99220a630d685a6e6b39b1228d0"
+    },
+    {
+      "path": "shell.css",
+      "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+    },
+    {
+      "path": "source.html",
+      "sha256": "68386c79550eca40d032d8058d65a5b6c1550aa9e7d387e07c9a238e871f55ca"
+    }
+  ],
+  "evidenceReferences": [
+    {
+      "id": "pex-ref-1",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L472-L476",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-2",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L476-L479",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-3",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L482-L483",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-4",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L483-L492",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-5",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L494-L495",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-6",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L496-L497",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-7",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L412-L417",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-8",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L532-L540",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-9",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L459-L470",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-10",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L472-L475",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-11",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L42-L53",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-12",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L748-L777",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-13",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L784-L791",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-14",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L316-L321",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-15",
+      "page": "pages/conditions.html",
+      "reference": "middleware/recoverer.go#L39-L41",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-16",
+      "page": "pages/conditions.html",
+      "reference": "middleware/timeout.go#L32-L41",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-17",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L364-L374",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-18",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L109-L114",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-19",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L203-L218",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-20",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L485-L489",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-21",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L338-L349",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-22",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L323-L336",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-23",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L278-L285",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-24",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L100-L103",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-25",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L102",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-26",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L431-L433",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-27",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L128-L131",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-28",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L68-L86",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-29",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L302-L304",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-30",
+      "page": "pages/conditions.html",
+      "reference": "mux.go#L312-L314",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-31",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L797-L799",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-32",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L811-L814",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-33",
+      "page": "pages/conditions.html",
+      "reference": "tree.go#L265-L268",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-34",
+      "page": "pages/conditions.html",
+      "reference": "middleware/timeout.go#L9-L14",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-35",
+      "page": "pages/conditions.html",
+      "reference": "middleware/timeout.go#L35-L44",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-36",
+      "page": "pages/conditions.html",
+      "reference": "middleware/recoverer.go#L24-L43",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-37",
+      "page": "pages/conditions.html",
+      "reference": "middleware/recoverer.go#L26-L30",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-38",
+      "page": "pages/index.html",
+      "reference": "README.md#L64",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-39",
+      "page": "pages/index.html",
+      "reference": "mux.go#L90",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-40",
+      "page": "pages/index.html",
+      "reference": "mux.go#L525-L527",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-41",
+      "page": "pages/index.html",
+      "reference": "mux.go#L483-L491",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-42",
+      "page": "pages/index.html",
+      "reference": "README.md#L6-L9",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-43",
+      "page": "pages/index.html",
+      "reference": "README.md#L6-L9",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-44",
+      "page": "pages/index.html",
+      "reference": "README.md#L58-L65",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-45",
+      "page": "pages/index.html",
+      "reference": "README.md#L58-L65",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-46",
+      "page": "pages/index.html",
+      "reference": "mux.go#L60-L63",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-47",
+      "page": "pages/index.html",
+      "reference": "README.md#L38",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-48",
+      "page": "pages/index.html",
+      "reference": "chi.go#L59",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-49",
+      "page": "pages/index.html",
+      "reference": "README.md#L333-L335",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-50",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L81-L87",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-51",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L90",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-52",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L525-L527",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-53",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L483",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-54",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L483-L491",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-55",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L90-L91",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-56",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L155-L157",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-57",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L430-L438",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-58",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L449-L450",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-59",
+      "page": "pages/journey.html",
+      "reference": "chi.go#L52",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-60",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L63-L68",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-61",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L70-L87",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-62",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L90",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-63",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L525-L527",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-64",
+      "page": "pages/journey.html",
+      "reference": "chain.go#L42-L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-65",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L455-L480",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-66",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L383-L390",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-67",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L429-L434",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-68",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L443-L468",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-69",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L470-L475",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-70",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L395-L405",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-71",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L483-L492",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-72",
+      "page": "pages/journey.html",
+      "reference": "context.go#L124-L131",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-73",
+      "page": "pages/journey.html",
+      "reference": "context.go#L11-L13",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-74",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L89-L91",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-75",
+      "page": "pages/journey.html",
+      "reference": "chi.go#L36-L38",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-76",
+      "page": "pages/journey.html",
+      "reference": "chi.go#L52",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-77",
+      "page": "pages/journey.html",
+      "reference": "tree.go#L526-L537",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-78",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L494-L495",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-79",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L532-L540",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-80",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L476-L479",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-81",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L496-L497",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-82",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L412-L417",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-83",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L70-L75",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-84",
+      "page": "pages/journey.html",
+      "reference": "mux.go#L90-L91",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-85",
+      "page": "pages/journey.html",
+      "reference": "middleware/recoverer.go#L23-L45",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-86",
+      "page": "pages/sources.html",
+      "reference": "chi.go#L61-L140",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-87",
+      "page": "pages/sources.html",
+      "reference": "mux.go#L21-L92",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-88",
+      "page": "pages/sources.html",
+      "reference": "tree.go#L97-L122",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-89",
+      "page": "pages/sources.html",
+      "reference": "context.go#L45-L79",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-90",
+      "page": "pages/sources.html",
+      "reference": "chain.go#L34-L49",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-91",
+      "page": "pages/sources.html",
+      "reference": "middleware/timeout.go#L32-L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-92",
+      "page": "pages/sources.html",
+      "reference": "middleware/recoverer.go#L22-L49",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-93",
+      "page": "pages/sources.html",
+      "reference": "README.md#L6-L19",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-94",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L180-L186",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-95",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L180-L186",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-96",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L180-L186",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-97",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L201-L207",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-98",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L302-L319",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-99",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L302-L319",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-100",
+      "page": "pages/tree.html",
+      "reference": "README.md#L177",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-101",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L90-L95",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-102",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L104-L112",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-103",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L128-L137",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-104",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L302-L319",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-105",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L209-L236",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-106",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L414-L415",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-107",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L839-L848",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-108",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L541-L552",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-109",
+      "page": "pages/tree.html",
+      "reference": "tree.go#L506-L510",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-110",
+      "page": "pages/tree.html",
+      "reference": "chi.go#L46-L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-111",
+      "page": "pages/tree.html",
+      "reference": "mux.go#L94-L99",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-112",
+      "page": "pages/tree.html",
+      "reference": "mux.go#L242-L263",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-113",
+      "page": "pages/tree.html",
+      "reference": "mux.go#L440-L447",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-114",
+      "page": "pages/tree.html",
+      "reference": "mux.go#L268-L274",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-115",
+      "page": "pages/tree.html",
+      "reference": "context.go#L45-L79",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-116",
+      "page": "pages/tree.html",
+      "reference": "mux.go#L52-L57",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-117",
+      "page": "pages/tree.html",
+      "reference": "context.go#L82-L96",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-118",
+      "page": "pages/tree.html",
+      "reference": "context.go#L98-L103",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-119",
+      "page": "pages/tree.html",
+      "reference": "context.go#L147-L158",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-120",
+      "page": "pages/tree.html",
+      "reference": "context.go#L133-L136",
+      "result": "resolves"
+    }
+  ]
+}

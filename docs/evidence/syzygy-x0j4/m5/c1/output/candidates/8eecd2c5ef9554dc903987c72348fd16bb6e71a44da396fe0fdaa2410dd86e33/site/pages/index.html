@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: an HTTP router for Go, explained</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html" aria-current="page">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="conditions.html">404, 405 and other conditions</a></li>
+    <li><a href="tree.html">The routing tree</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<section id="opening" data-pex-opening=""><span data-pex-shell="anchor" id="pex-opening-1"></span>
+  <h1 data-pex-framing="">chi: what it is for</h1>
+  <p class="lead" data-pex-kind="declares" data-pex-ref="README.md#L6-L9"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-1"></span>The project describes itself in its README:
+    <q data-pex-ref="README.md#L6-L9" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-2"></span>`chi` is a lightweight, idiomatic and composable router for building Go HTTP services. It's especially good at helping you write large REST API services that are kept maintainable as your project grows and changes. `chi` is built on the new `context` package introduced in Go 1.7 to handle signaling, cancelation and request-scoped values across a handler chain.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-43">[evidence: README.md, lines 6 to 9]</a></span></q><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-42">[evidence: README.md, lines 6 to 9]</a></span></p>
+
+  <div data-pex-kind="declares" data-pex-ref="README.md#L58-L65"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>
+    <p><strong>Who calls it.</strong> A Go program builds a router, registers middlewares and routes on it, and hands it to the standard library's HTTP server. The README's smallest example:</p>
+    <pre data-pex-ref="README.md#L58-L65" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-4"></span>func main() {
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("welcome"))
+	})
+	http.ListenAndServe(":3000", r)
+}<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-45">[evidence: README.md, lines 58 to 65]</a></span></pre>
+  <span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-44">[evidence: README.md, lines 58 to 65]</a></span></div>
+
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L60-L63"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-5"></span>From then on the caller of chi is <code>net/http</code>: the router is a <code>*Mux</code>, and its <code>ServeHTTP</code> method is the one method of <code>http.Handler</code>, which the server calls for every request.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-46">[evidence: mux.go, lines 60 to 63]</a></span></p>
+
+  <p data-pex-kind="declares" data-pex-ref="README.md#L38"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-6"></span><strong>What it depends on.</strong> The README promises no external dependencies: only the Go standard library and <code>net/http</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-47">[evidence: README.md, line 38]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="chi.go#L59"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-7"></span>The package file that defines the <code>Router</code> interface imports <code>net/http</code> and nothing else.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-48">[evidence: chi.go, line 59]</a></span></p>
+  <p data-pex-kind="declares" data-pex-ref="README.md#L333-L335"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-8"></span>The optional <code>middleware</code> package in the same repository supplies a suite of standard <code>net/http</code> middlewares; any middleware that is compatible with <code>net/http</code> can be used with chi instead.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-49">[evidence: README.md, lines 333 to 335]</a></span></p>
+</section>
+
+<section id="layers">
+  <h2 data-pex-framing="">The layers chi sits between</h2>
+  <figure id="layers-figure" data-pex-figure="" data-pex-kind="implementation"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 130" role="img" aria-label="Layers from the net/http server to your handler">
+      <g font-family="Helvetica, Arial, sans-serif" font-size="13">
+        <rect x="5" y="35" width="130" height="50" rx="6" fill="#f0ede5" stroke="#555"/>
+        <text x="70" y="65" text-anchor="middle">net/http server</text>
+        <rect x="165" y="35" width="130" height="50" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="230" y="65" text-anchor="middle">chi.Mux</text>
+        <rect x="325" y="35" width="130" height="50" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="390" y="65" text-anchor="middle">middleware chain</text>
+        <rect x="485" y="35" width="130" height="50" rx="6" fill="#eef4fa" stroke="#1f4e79"/>
+        <text x="550" y="65" text-anchor="middle">routing tree</text>
+        <rect x="645" y="35" width="130" height="50" rx="6" fill="#f0ede5" stroke="#555"/>
+        <text x="710" y="65" text-anchor="middle">your handler</text>
+        <text x="150" y="25" text-anchor="middle">1</text>
+        <text x="310" y="25" text-anchor="middle">2</text>
+        <text x="470" y="25" text-anchor="middle">3</text>
+        <text x="630" y="25" text-anchor="middle">4</text>
+        <text x="390" y="115" text-anchor="middle">grey: outside chi · blue: inside chi</text>
+      </g>
+      <path data-pex-edge="" data-pex-ref="README.md#L64" d="M 135 60 L 163 60 M 157 55 L 163 60 L 157 65" fill="none" stroke="#333" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L90" d="M 295 60 L 323 60 M 317 55 L 323 60 L 317 65" fill="none" stroke="#333" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L525-L527" d="M 455 60 L 483 60 M 477 55 L 483 60 L 477 65" fill="none" stroke="#333" stroke-width="2"/>
+      <path data-pex-edge="" data-pex-ref="mux.go#L483-L491" d="M 615 60 L 643 60 M 637 55 L 643 60 L 637 65" fill="none" stroke="#333" stroke-width="2"/>
+    </svg>
+    <figcaption>Each request passes left to right: server, router, middlewares, tree lookup, handler.</figcaption>
+    <div class="equiv" data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+      <p>Five boxes in a row, joined by four numbered arrows. The legend reads "grey: outside chi · blue: inside chi": net/http server and your handler are grey; chi.Mux, middleware chain and routing tree are blue.</p>
+      <ol>
+        <li>1: the net/http server calls chi.Mux, because the program passed the router to <code>http.ListenAndServe</code>.</li>
+        <li>2: chi.Mux's <code>ServeHTTP</code> calls its middleware chain (the handler built from every <code>Use</code>).</li>
+        <li>3: the last link of the middleware chain is <code>routeHTTP</code>, which looks the path up in the routing tree.</li>
+        <li>4: if the routing tree holds a handler for the path and method, your handler is called; otherwise a 404 or 405 handler answers instead (see the conditions page).</li>
+      </ol>
+    </div>
+  <p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-38">[evidence: README.md, line 64]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-39">[evidence: mux.go, line 90]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-40">[evidence: mux.go, lines 525 to 527]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-41">[evidence: mux.go, lines 483 to 491]</a></span></p></figure>
+</section>
+
+<section id="next">
+  <h2 data-pex-framing="">Where to read next</h2>
+  <ul data-pex-framing="">
+    <li><a href="journey.html">One request, step by step</a>: a GET for <code>/user/jsmith</code> from <code>ServeHTTP</code> to the handler.</li>
+    <li><a href="conditions.html">404, 405 and other conditions</a>: what changes when the route or method is missing, and a table of defaults.</li>
+    <li><a href="tree.html">The routing tree</a>: how patterns are stored and which one wins.</li>
+    <li><a href="sources.html">Sources</a>: every file this site cites.</li>
+  </ul>
+</section>
+
+<section id="open-questions">
+  <h2 data-pex-framing="">Not settled by the files</h2>
+  <p data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>Which Go releases this commit supports is not known from this site's sources: <span data-pex-reason="">the package comment says only "the four most recent major versions of Go", and no admitted file names a minimum Go version.</span></p>
+  <p data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>How fast this commit routes is not known: <span data-pex-reason="">the only benchmark figures in the admitted files are dated Nov 29, 2020 and were taken with Go 1.15.5, not with this commit.</span></p>
+</section>
+</main>
+</body>
+</html>

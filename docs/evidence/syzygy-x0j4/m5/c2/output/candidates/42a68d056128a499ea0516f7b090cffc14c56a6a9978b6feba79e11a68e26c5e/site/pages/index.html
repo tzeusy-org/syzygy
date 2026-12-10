@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: overview</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<header data-pex-framing="">
+  <p>chi, explained for a newcomer</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html" aria-current="page" class="current">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="branches.html">Branches and failures</a></li>
+    <li><a href="defaults.html">Defaults and registration rules</a></li>
+    <li><a href="state.html">Routing state</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<section id="opening" class="opening" data-pex-opening=""><span data-pex-shell="anchor" id="pex-opening-1"></span>
+  <h1 data-pex-framing="">chi: a small HTTP router for Go</h1>
+
+  <p class="lead" data-pex-kind="declares"><span data-pex-shell="kind">[what the subject declares] </span>What it is for, in its own words:
+    <q data-pex-ref="README.md#L584" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-1"></span>chi is just a http router that lets you decompose request handling into many smaller layers.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-85">[evidence: README.md, line 584]</a></span></q></p>
+
+  <p data-pex-kind="declares"><span data-pex-shell="kind">[what the subject declares] </span>The README opens with a fuller line:
+    <q data-pex-ref="README.md#L8-L11" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-2"></span>`chi` is a lightweight, idiomatic and composable router for building Go HTTP services. […] across a handler chain.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-86">[evidence: README.md, lines 8 to 11]</a></span></q></p>
+
+  <h2 data-pex-framing="">Who calls it</h2>
+  <p data-pex-kind="declares" data-pex-ref="README.md#L60-L67"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>A Go program builds a router with
+    <code>chi.NewRouter()</code>, adds middleware with <code>r.Use(…)</code> and routes such as
+    <code>r.Get("/", …)</code>, then hands the router to the standard library's
+    <code>http.ListenAndServe(":3000", r)</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-87">[evidence: README.md, lines 60 to 67]</a></span></p>
+  <p data-pex-kind="declares" data-pex-ref="mux.go#L60-L63"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-4"></span>From then on the caller is Go's own
+    <code>net/http</code> server: the router is an <code>http.Handler</code>, and the server calls its
+    single method, <code>ServeHTTP</code>, for each request.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-88">[evidence: mux.go, lines 60 to 63]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="chi.go#L61-L64"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-5"></span><code>NewRouter</code> simply returns a
+    new <code>*Mux</code>; <code>Mux</code> is the one router type in the package.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-89">[evidence: chi.go, lines 61 to 64]</a></span></p>
+
+  <h2 data-pex-framing="">What it depends on</h2>
+  <p data-pex-kind="declares" data-pex-ref="README.md#L40"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-6"></span>The README promises no external dependencies:
+    only the Go standard library and <code>net/http</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-90">[evidence: README.md, line 40]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L3-L9"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-7"></span>The router's core file imports only
+    standard-library packages (<code>context</code>, <code>fmt</code>, <code>net/http</code>,
+    <code>strings</code>, <code>sync</code>), and so does the routing tree
+    (<span data-pex-ref="tree.go#L7-L16"><span data-pex-shell="anchor" id="pex-cite-8"></span><code>tree.go</code>, lines 7–16<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-92">[evidence: tree.go, lines 7 to 16]</a></span></span>).<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-91">[evidence: mux.go, lines 3 to 9]</a></span></p>
+  <p data-pex-kind="declares" data-pex-ref="chi.go#L3"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-9"></span>The package comment says chi supports the four most
+    recent major versions of Go.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-93">[evidence: chi.go, line 3]</a></span></p>
+  <p class="unknown" data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>The exact minimum Go version the module declares is not
+    known from this site: <span data-pex-reason="">the module file that would state it is not among the
+    files admitted for this explanation.</span></p>
+
+  <p data-pex-framing="">Start reading here:
+    <a href="journey.html#journey">follow one request through the router, step by step</a>.</p>
+</section>
+
+<section id="layers">
+  <h2 data-pex-framing="">Where chi sits</h2>
+  <figure id="fig-layers" data-pex-figure="" data-pex-kind="implementation"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" role="img" aria-label="Layers a request passes through">
+      <g fill="#f6f8fa" stroke="#57606a" stroke-width="1.5">
+        <rect x="40" y="20" width="240" height="40" rx="6"/>
+        <rect x="40" y="90" width="240" height="40" rx="6"/>
+        <rect x="40" y="160" width="240" height="40" rx="6"/>
+        <rect x="40" y="230" width="240" height="40" rx="6"/>
+        <rect x="40" y="300" width="240" height="40" rx="6"/>
+        <rect x="40" y="370" width="240" height="40" rx="6"/>
+        <rect x="340" y="300" width="180" height="40" rx="6"/>
+      </g>
+      <g font-size="15" font-family="system-ui, sans-serif" fill="#1b1f24">
+        <text x="160" y="45" text-anchor="middle" data-pex-ref="README.md#L60-L67">Your program</text>
+        <text x="160" y="115" text-anchor="middle" data-pex-ref="README.md#L66">net/http server</text>
+        <text x="160" y="185" text-anchor="middle" data-pex-ref="mux.go#L63">Mux.ServeHTTP</text>
+        <text x="160" y="255" text-anchor="middle" data-pex-ref="chain.go#L36-L49">Middleware chain</text>
+        <text x="160" y="325" text-anchor="middle" data-pex-ref="mux.go#L455">Mux.routeHTTP</text>
+        <text x="430" y="325" text-anchor="middle" data-pex-ref="tree.go#L383">Routing tree</text>
+        <text x="160" y="395" text-anchor="middle" data-pex-ref="mux.go#L491">Your handler</text>
+      </g>
+      <g fill="none" stroke="#1b1f24" stroke-width="2">
+        <path data-pex-edge="" data-pex-ref="README.md#L66" d="M160 60 L160 90 M154 82 L160 90 L166 82"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L60-L63" d="M160 130 L160 160 M154 152 L160 160 L166 152"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L89-L90" d="M160 200 L160 230 M154 222 L160 230 L166 222"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L525-L527" d="M160 270 L160 300 M154 292 L160 300 L166 292"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L482-L483" d="M280 320 L340 320 M332 314 L340 320 L332 326"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L491" d="M160 340 L160 370 M154 362 L160 370 L166 362"/>
+      </g>
+    </svg>
+    <figcaption>The layers one request passes through, from your program down to your handler.</figcaption>
+    <div data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+      <p>Read top to bottom; each arrow is a call.</p>
+      <ol>
+        <li>Your program hands the router to the net/http server.</li>
+        <li>The net/http server calls Mux.ServeHTTP for each request.</li>
+        <li>Mux.ServeHTTP calls the Middleware chain built from the middleware given to <code>Use</code>.</li>
+        <li>The innermost link of the Middleware chain is Mux.routeHTTP.</li>
+        <li>Mux.routeHTTP asks the Routing tree for a handler matching the method and path.</li>
+        <li>When the Routing tree returns one, Mux.routeHTTP calls Your handler; the outcome is your handler's response. When it returns none, routeHTTP answers 404 or 405 instead (see the branches page).</li>
+      </ol>
+    </div>
+    <p data-pex-gap="fig-layers">The figure leaves out the not-found and method-not-allowed exits and
+      mounted sub-routers; the branches page draws the exits.</p>
+  <p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-72">[evidence: README.md, lines 60 to 67]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-73">[evidence: README.md, line 66]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-74">[evidence: mux.go, line 63]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-75">[evidence: chain.go, lines 36 to 49]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-76">[evidence: mux.go, line 455]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-77">[evidence: tree.go, line 383]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-78">[evidence: mux.go, line 491]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-79">[evidence: README.md, line 66]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-80">[evidence: mux.go, lines 60 to 63]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-81">[evidence: mux.go, lines 89 to 90]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-82">[evidence: mux.go, lines 525 to 527]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-83">[evidence: mux.go, lines 482 to 483]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-84">[evidence: mux.go, line 491]</a></span></p></figure>
+</section>
+
+<section id="parts">
+  <h2 data-pex-framing="">The parts, file by file</h2>
+  <dl data-pex-framing="">
+    <dt><code>chi.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chi.go#L66-L136"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-10"></span>Declares the <code>Router</code> interface
+      (the registration methods such as <code>Use</code>, <code>Get</code>, <code>Mount</code>) and the
+      <code>Routes</code> interface used to inspect a router.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-94">[evidence: chi.go, lines 66 to 136]</a></span></dd>
+    <dt><code>mux.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="mux.go#L21-L48"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-11"></span><code>Mux</code>, the router itself: its
+      computed handler, its radix tree, its middleware list, its pool of routing contexts and its
+      not-found and method-not-allowed handlers.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-95">[evidence: mux.go, lines 21 to 48]</a></span></dd>
+    <dt><code>tree.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="tree.go#L88-L122"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-12"></span>The radix tree: nodes of four types
+      (static, regexp, param, catch-all), each holding per-method endpoints.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-96">[evidence: tree.go, lines 88 to 122]</a></span></dd>
+    <dt><code>context.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="context.go#L45-L79"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-13"></span>The routing <code>Context</code> carried on
+      each request: URL parameters, the routing path and method, and the matched patterns.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-97">[evidence: context.go, lines 45 to 79]</a></span></dd>
+    <dt><code>chain.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chain.go#L34-L49"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-14"></span>How a list of middleware is wrapped
+      around an endpoint handler.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-98">[evidence: chain.go, lines 34 to 49]</a></span></dd>
+    <dt><code>middleware/</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="README.md#L335-L372"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-15"></span>An optional package of standard
+      <code>net/http</code> middleware (logging, panic recovery, timeouts, request IDs, client IP and
+      more); any <code>net/http</code>-compatible middleware also works with the router.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-99">[evidence: README.md, lines 335 to 372]</a></span></dd>
+  </dl>
+</section>
+
+<section id="next">
+  <h2 data-pex-framing="">Where to go next</h2>
+  <ul data-pex-framing="">
+    <li><a href="journey.html#journey">One request, step by step</a>: the primary reading route.</li>
+    <li><a href="branches.html">Branches and failures</a>: 404, 405, sub-routers, panics and timeouts.</li>
+    <li><a href="defaults.html">Defaults and registration rules</a>: what happens when you configure nothing, and what makes registration panic.</li>
+    <li><a href="state.html">Routing state</a>: the per-request routing context and its life cycle.</li>
+    <li><a href="sources.html">Sources</a>: every file this site cites.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: sources</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header data-pex-framing="">
+  <p>chi, explained for a newcomer</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="branches.html">Branches and failures</a></li>
+    <li><a href="defaults.html">Defaults and registration rules</a></li>
+    <li><a href="state.html">Routing state</a></li>
+    <li><a href="sources.html" aria-current="page" class="current">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<h1 data-pex-framing="">Sources</h1>
+<p data-pex-framing="">The files this site cites, all paths relative to the project root, and what each holds.</p>
+
+<section id="core">
+  <h2 data-pex-framing="">The router (package <code>chi</code>)</h2>
+  <dl data-pex-framing="">
+    <dt><code>chi.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chi.go#L1-L64">The package documentation (a usage example and
+      the URL pattern syntax), <code>NewRouter</code>, and the <code>Router</code> and <code>Routes</code>
+      interfaces.</dd>
+    <dt><code>mux.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="mux.go#L21-L92">The <code>Mux</code> type and its request
+      entry point <code>ServeHTTP</code>; further down, every registration method (<code>Use</code>,
+      <code>Get</code>, <code>With</code>, <code>Group</code>, <code>Route</code>, <code>Mount</code>, …),
+      <code>routeHTTP</code>, and the default 404 and 405 handlers.</dd>
+    <dt><code>tree.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="tree.go#L18-L146">The method table and bit set, node types and
+      endpoints; further down, route insertion, the route search (<code>FindRoute</code>,
+      <code>findRoute</code>), pattern parsing (<code>patNextSegment</code>) and <code>Walk</code>.</dd>
+    <dt><code>context.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="context.go#L10-L79"><code>URLParam</code>,
+      <code>RouteContext</code>, the routing <code>Context</code> type; further down, its <code>Reset</code>,
+      <code>Clone</code> and <code>RoutePattern</code> methods.</dd>
+    <dt><code>chain.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chain.go#L5-L49"><code>Chain</code>, <code>ChainHandler</code>
+      and the <code>chain</code> function that wraps middleware around a handler.</dd>
+  </dl>
+</section>
+
+<section id="middleware">
+  <h2 data-pex-framing="">Optional middleware (package <code>middleware</code>)</h2>
+  <dl data-pex-framing="">
+    <dt><code>middleware/recoverer.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="middleware/recoverer.go#L17-L49"><code>Recoverer</code>, which
+      turns a panic into a logged stack trace and a 500.</dd>
+    <dt><code>middleware/timeout.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="middleware/timeout.go#L9-L48"><code>Timeout</code>, which puts
+      a deadline on the request's context and writes 504 when it passed.</dd>
+  </dl>
+</section>
+
+<section id="docs">
+  <h2 data-pex-framing="">Documentation</h2>
+  <dl data-pex-framing="">
+    <dt><code>README.md</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="README.md#L8-L67">The project's description, feature list
+      (including the no-external-dependencies promise) and first usage example; further down, the
+      <code>Router</code> interface, URL parameters, the middleware catalogue and the closing "Beyond REST"
+      summary quoted on the overview.</dd>
+  </dl>
+</section>
+
+<section id="not-covered">
+  <h2 data-pex-framing="">Not covered</h2>
+  <p data-pex-kind="unknown" class="unknown">The module's declared Go version and its module path as written in
+    the module file are not known from this site: <span data-pex-reason="">that file is not among the files
+    admitted for this explanation.</span></p>
+  <p data-pex-kind="unknown" class="unknown">How chi behaves under a given Go release is not known from this site:
+    <span data-pex-reason="">the router hands the response to Go's net/http server, whose code is outside the
+    admitted files, and no tests were run.</span></p>
+</section>
+
+</main>
+</body>
+</html>

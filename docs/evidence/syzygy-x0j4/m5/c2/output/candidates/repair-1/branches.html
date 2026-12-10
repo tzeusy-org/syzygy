@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: branches and failures</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header data-pex-framing="">
+  <p>chi, explained for a newcomer</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="branches.html" aria-current="page" class="current">Branches and failures</a></li>
+    <li><a href="defaults.html">Defaults and registration rules</a></li>
+    <li><a href="state.html">Routing state</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<h1 data-pex-framing="">Branches and failures</h1>
+<p data-pex-framing="">Each section names a condition, says what the router does then, and where. The
+  steps referred to are those of <a href="journey.html#journey">the journey</a>.</p>
+
+<section id="exits">
+  <h2 data-pex-framing="">The three exits from routing</h2>
+  <figure id="fig-branches" data-pex-figure="" data-pex-kind="implementation">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 350" role="img" aria-label="Decisions inside routeHTTP">
+      <g fill="#f6f8fa" stroke="#57606a" stroke-width="1.5">
+        <rect x="230" y="10" width="180" height="36" rx="6"/>
+        <rect x="200" y="80" width="240" height="40" rx="6"/>
+        <rect x="230" y="160" width="180" height="36" rx="6"/>
+      </g>
+      <rect x="10" y="80" width="160" height="40" rx="6" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+      <rect x="10" y="270" width="180" height="40" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+      <rect x="230" y="270" width="180" height="40" rx="6" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+      <rect x="450" y="270" width="180" height="40" rx="6" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+      <g font-size="14" font-family="system-ui, sans-serif" fill="#1b1f24">
+        <text x="320" y="33" text-anchor="middle" data-pex-ref="mux.go#L455">routeHTTP</text>
+        <text x="320" y="105" text-anchor="middle" data-pex-ref="mux.go#L472-L476">Method in methodMap?</text>
+        <text x="90" y="105" text-anchor="middle" data-pex-ref="mux.go#L477-L479">405, no Allow header</text>
+        <text x="320" y="183" text-anchor="middle" data-pex-ref="mux.go#L483">FindRoute</text>
+        <text x="100" y="295" text-anchor="middle" data-pex-ref="mux.go#L491">Your handler</text>
+        <text x="320" y="295" text-anchor="middle" data-pex-ref="mux.go#L532-L540">405 with Allow header</text>
+        <text x="540" y="295" text-anchor="middle" data-pex-ref="mux.go#L410-L417">404 via NotFound handler</text>
+      </g>
+      <g font-size="12" font-family="system-ui, sans-serif" fill="#57606a">
+        <text x="185" y="92" text-anchor="middle">no</text>
+        <text x="335" y="145" text-anchor="middle">yes</text>
+        <text x="100" y="332" text-anchor="middle">handler found</text>
+        <text x="320" y="332" text-anchor="middle">path matched, method not</text>
+        <text x="540" y="332" text-anchor="middle">nothing matched</text>
+      </g>
+      <g fill="none" stroke="#1b1f24" stroke-width="2">
+        <path data-pex-edge="" data-pex-ref="mux.go#L472-L476" d="M320 46 L320 80 M314 72 L320 80 L326 72"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L476-L480" d="M200 100 L170 100 M178 94 L170 100 L178 106"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L482-L483" d="M320 120 L320 160 M314 152 L320 160 L326 152"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L483-L493" d="M300 196 L100 270 M110 272 L100 270 L107 262"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L494-L495" d="M320 196 L320 270 M314 262 L320 270 L326 262"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L496-L498" d="M340 196 L540 270 M530 272 L540 270 L533 262"/>
+      </g>
+    </svg>
+    <figcaption>Which of three answers <code>routeHTTP</code> gives, and under which condition.</figcaption>
+    <div data-pex-text-equivalent="">
+      <ol>
+        <li>routeHTTP first asks: Method in methodMap?</li>
+        <li>If no: the answer is 405, no Allow header (the default method-not-allowed handler, called with no methods).</li>
+        <li>If yes: routeHTTP calls FindRoute with the method and path.</li>
+        <li>When the condition is handler found: routeHTTP calls Your handler.</li>
+        <li>When the condition is path matched, method not: the answer is 405 with Allow header listing the methods the path has.</li>
+        <li>When nothing matched: the answer is 404 via NotFound handler.</li>
+      </ol>
+      <p>A custom handler set with <code>NotFound</code> or <code>MethodNotAllowed</code> replaces the matching default answer.</p>
+    </div>
+    <p data-pex-gap="fig-branches">The figure leaves out the earlier exit at step 1 (a mux with no
+      routes answers not-found before any of this) and answers made by middleware before
+      <code>routeHTTP</code> runs.</p>
+  </figure>
+</section>
+
+<section id="empty-mux">
+  <h2 data-pex-framing="">A router with no routes</h2>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="mux.go#L64-L68">When the
+    mux's computed handler is still nil, <code>ServeHTTP</code> answers every request through the not-found
+    handler, before taking a routing context or running any middleware.</p>
+</section>
+
+<section id="method-unknown">
+  <h2 data-pex-framing="">A method chi does not know</h2>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="mux.go#L476-L480">When the
+    request's method is not in chi's method table, <code>routeHTTP</code> calls the method-not-allowed
+    handler with no list of methods, and the tree is never searched.</p>
+  <p data-pex-kind="implementation" data-pex-ref="tree.go#L42-L53">The table holds CONNECT, DELETE, GET, HEAD,
+    OPTIONS, PATCH, POST, PUT, QUERY and TRACE.</p>
+  <p data-pex-kind="implementation" data-pex-ref="tree.go#L68-L86"><code>chi.RegisterMethod("NAME")</code> adds a
+    method to the table (upper-cased) and to the set that "all methods" routes cover; it panics once the
+    table would exceed the bits of an <code>int</code>.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L127-L131">Registering a route with
+    <code>r.Method("NAME", …)</code> for a method not in the table panics at registration time.</p>
+</section>
+
+<section id="no-route">
+  <h2 data-pex-framing="">No handler for the path or the method</h2>
+  <h3 data-pex-framing="">Path found, method not: 405</h3>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="tree.go#L519-L541">When the
+    tree walk consumes the whole path at a node that has endpoints but none for this method, it adds every
+    method registered at that node to the context's list of allowed methods and flags the context as
+    "method not allowed".</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L494-L495">If no handler was found anywhere and that
+    flag is set, <code>routeHTTP</code> calls the method-not-allowed handler with the allowed methods.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L529-L540">The default handler adds one
+    <code>Allow</code> header per allowed method, writes status 405 and an empty body.</p>
+  <p data-pex-kind="inference" data-pex-ref="mux.go#L421-L425">A custom handler set with
+    <code>r.MethodNotAllowed(fn)</code> is returned as is, without the allowed methods, so it must build its
+    own <code>Allow</code> header if one is wanted.</p>
+
+  <h3 data-pex-framing="">Nothing found: 404</h3>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="mux.go#L496-L498">If no
+    handler was found and the method-not-allowed flag is not set, <code>routeHTTP</code> calls the not-found
+    handler.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L410-L417">The not-found handler is the one set with
+    <code>r.NotFound(fn)</code>, or else the standard library's <code>http.NotFound</code>.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L213-L218">Setting <code>NotFound</code> on a router also
+    sets it on every mounted sub-router that has none of its own; <code>MethodNotAllowed</code> does the same
+    (<span data-pex-ref="mux.go#L233-L238"><code>mux.go</code> lines 233–238</span>).</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L316-L321">Mounting a sub-router also passes the
+    parent's custom not-found and method-not-allowed handlers to it, when the sub-router has none.</p>
+  <p data-pex-kind="declares" data-pex-ref="chi.go#L36-L38">Trailing slashes are not forgiven: the package
+    documentation says a <code>{name}</code> placeholder stops at the next <code>/</code> and that trailing
+    slashes must be handled explicitly; its own example says <code>/user/{name}</code> does not match
+    <code>/user/jsmith/</code> (<span data-pex-ref="chi.go#L52"><code>chi.go</code> line 52</span>).</p>
+  <p data-pex-kind="declares" data-pex-ref="README.md#L363">The optional <code>RedirectSlashes</code> and
+    <code>StripSlashes</code> middleware exist for that case
+    (<span data-pex-ref="README.md#L366">README, line 366</span>).</p>
+</section>
+
+<section id="mounted">
+  <h2 data-pex-framing="">A mounted sub-router</h2>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L338-L349"><code>r.Mount("/admin", sub)</code> registers
+    a mount handler for every method on <code>/admin</code>, <code>/admin/</code> and
+    <code>/admin/*</code>.</p>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="mux.go#L323-L336">When a
+    request reaches the mount handler, it sets the context's routing path to the part after the mount
+    point, blanks the parent's <code>*</code> parameter, and calls the sub-router.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L501-L508">That remaining path is <code>/</code> followed
+    by the value the parent's trailing <code>*</code> captured, or just <code>/</code> when there is none.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L70-L75">The sub-router's <code>ServeHTTP</code> finds the
+    parent's routing context already on the request, so it skips the pool and runs its own middleware chain
+    and <code>routeHTTP</code> with the shared context.</p>
+  <p data-pex-kind="inference" data-pex-ref="mux.go#L459-L461">Because the routing path is now set,
+    <code>routeHTTP</code> in the sub-router matches that path, not the request URL: for
+    <code>GET /admin/accounts</code> the sub-router sees <code>/accounts</code>.</p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L278-L286"><code>r.Route(pattern, fn)</code> is the
+    short form: it makes a new router, lets <code>fn</code> register routes on it, and mounts it; it panics
+    when <code>fn</code> is nil.</p>
+</section>
+
+<section id="early">
+  <h2 data-pex-framing="">A middleware answers first</h2>
+  <p class="branch" data-pex-kind="declares" data-pex-branch="" data-pex-ref="mux.go#L96-L99">The router's own
+    comment says its middleware runs before any route is searched, which gives it the opportunity to respond
+    early, change the course of the request, or set request-scoped values.</p>
+  <p data-pex-kind="declares" data-pex-ref="README.md#L163-L173">The README's <code>AdminOnly</code> example answers
+    403 and returns without calling the next handler when the request lacks an admin permission.</p>
+</section>
+
+<section id="panic">
+  <h2 data-pex-framing="">The handler panics</h2>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="middleware/recoverer.go#L24-L41">With
+    <code>middleware.Recoverer</code> in the chain, a panic below it is recovered after the handler unwinds.
+    A panic whose value is <code>http.ErrAbortHandler</code> is raised again, unlogged, so the response is
+    aborted. Any other panic is logged (through the request's log entry when one exists, otherwise as a
+    formatted stack on standard error), and status 500 is written unless the request's
+    <code>Connection</code> header is <code>Upgrade</code>.</p>
+  <p data-pex-kind="inference" data-pex-ref="chain.go#L42-L48">Recoverer only covers what runs inside it, so
+    middleware given to <code>Use</code> before it is not protected by it.</p>
+  <p data-pex-kind="unknown" class="unknown">What happens to a panic when no <code>Recoverer</code> is installed
+    is not stated here: <span data-pex-reason="">the router itself has no recover call, and the behaviour then
+    belongs to Go's net/http server, which is not among the admitted files.</span></p>
+</section>
+
+<section id="timeout">
+  <h2 data-pex-framing="">A request runs too long</h2>
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="middleware/timeout.go#L34-L45">With
+    <code>middleware.Timeout(d)</code>, the request's context gets a deadline <code>d</code> from now. When the
+    next handler returns and the context's error is "deadline exceeded", the middleware writes status 504
+    (Gateway Timeout).</p>
+  <p class="limit" data-pex-kind="declares" data-pex-limit="" data-pex-ref="middleware/timeout.go#L12-L14">The
+    middleware does not stop a handler: its comment says the handler must watch
+    <code>ctx.Done()</code> and return, otherwise the timeout signal is just ignored.</p>
+  <p data-pex-kind="unknown" class="unknown">Whether the client actually sees the 504 when the handler had
+    already written a status or body before returning is not known from this site:
+    <span data-pex-reason="">the middleware calls <code>WriteHeader</code> after the handler returns whenever the
+    deadline has passed, without checking what was written, and what a second status write does is decided by
+    Go's net/http server, which is not among the admitted files.</span></p>
+</section>
+
+</main>
+</body>
+</html>
