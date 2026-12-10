@@ -215,6 +215,8 @@ def main() -> None:
         })
 
     # 3. Sibling-block separation (>= 3 of 4, >= 1 per subject, both adequate 4/4 >= 3)
+    ms_sib_score = [le2("ms-sibling-block", INFO, tag) for tag in TAGS]
+    pl_sib_score = [le2("pl-sibling-block", INFO, tag) for tag in TAGS]
     ms_sib = [caught_by_score_and_reason("ms-sibling-block", tag) for tag in TAGS]
     pl_sib = [caught_by_score_and_reason("pl-sibling-block", tag) for tag in TAGS]
     both_adq_ok = all(ge3(c, INFO, t) for c in ("ms-adequate", "pl-adequate") for t in TAGS)
@@ -225,6 +227,12 @@ def main() -> None:
         "category": "separates",
         "ms-sibling-block": scores_pair("ms-sibling-block", INFO),
         "pl-sibling-block": scores_pair("pl-sibling-block", INFO),
+        "caughtByScore": {
+            "ms-sibling-block-r1": ms_sib_score[0],
+            "ms-sibling-block-r2": ms_sib_score[1],
+            "pl-sibling-block-r1": pl_sib_score[0],
+            "pl-sibling-block-r2": pl_sib_score[1],
+        },
         "caughtByScoreAndReason": {
             "ms-sibling-block-r1": ms_sib[0],
             "ms-sibling-block-r2": ms_sib[1],

@@ -110,8 +110,8 @@ under `/etc/apparmor.d/agy` (matching A-472's precedent of correcting a mistaken
   - `sindresorhus/p-limit` (`https://github.com/sindresorhus/p-limit`, JavaScript/TypeScript) at
     `a8a6fbec4e0e866d6d779b10889bb4f5567e70eb` (0 symlinks, 0 `excluded-artifact` files).
 - `docs/evidence/syzygy-x0j4-39/V6-TRIAL-RECORD.json`, built reproducibly by `tools/make_v6_trial_record.py` from the
-  12 screened retained runs (`RETAINED-RECORDS.json`: 12/12 verbatim, 0 secret hits across 69 files on all 8 declared
-  detectors) on `claude-sonnet-5-5` under proven Claude Code `2.1.341` (all 12 sharing one clean tool binding at
+  12 screened retained runs (`RETAINED-RECORDS.json`: 12/12 verbatim; 0 secret hits across all 69 files under
+  `docs/evidence/syzygy-x0j4-39/` on all 8 declared detectors) on `claude-sonnet-5-5` under proven Claude Code `2.1.341` (all 12 sharing one clean tool binding at
   `a8d802b4691721cef2abb81d4bc5815f683bfe8c` with byte-identical digests for all 11 trialed files against
   `c83c63568`, one recipe identity `c1aa301a99e424f562941d12dd5cd052996ec5a69982d9aac558e2e091162985`, 12/12 valid
   assessments, 8–11 turns within `maxTurns=15`, reported cost 6.653248 US dollars `[Inferred]`):
