@@ -120,7 +120,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
       candidate: identity,
       repairs: REPAIRS,
       coach: { relationships: RELATIONSHIPS, trustFailures: TRUST_FAILURES },
-      checks: { results: checks, trustFailures: found },
+      checks: { results: checks, trustFailures: found, refused: [] },
       escalation: null,
     });
     expect(run.record['stop']).toEqual({

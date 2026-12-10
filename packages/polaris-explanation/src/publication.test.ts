@@ -291,7 +291,7 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
   it('refuses a selector naming a shell mark or a shell id, in any case (B1)', () => {
     expect(sheetDetails('main p [data-pex-shell="failed-check"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-shell]']);
     expect(sheetDetails('[DATA-PEX-CHECK] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-check]']);
-    expect(sheetDetails('#pex-check-1 { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s id #pex-check-1']);
+    expect(sheetDetails('#pex-check-1 { color: #ffffff; }')).toEqual(["reserved-for-shell: a selector naming an id with the shell's prefix pex-"]);
     expect(sheetDetails('[id="PEX-check-1"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [id]']);
     expect(sheetDetails('span { color: #ffffff; } #mine { color: #333333; }')).toEqual([]);
   });
@@ -322,7 +322,7 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
   });
 
   it('refuses one id on two elements (N3)', () => {
-    expect(details(page('<main><p data-pex-framing="" id="a">x</p><p data-pex-framing="" id="a">y</p></main>'))).toEqual(['unparseable: the id "a" on more than one element']);
+    expect(details(page('<main><p data-pex-framing="" id="a">x</p><p data-pex-framing="" id="a">y</p></main>'))).toEqual(['unparseable: a duplicate id attribute on <p>']);
   });
 
   it('refuses a mark on an element that holds no text (N2)', () => {
@@ -812,7 +812,9 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
       found: ['unparseable: with the shell\'s marks placed: <table> holds text or an element a browser would move out of it'],
     }]);
     expect(published.files['pages/a.html']).toContain('The authored page <code>a.html</code> was admitted, but with the shell\'s marks placed in it the page holds what publication does not admit, so it is not published, and nothing of it was removed or rewritten to make it publishable.');
-    expect(published.trustFailures.filter((failure) => failure.class === 'refused-page').map((failure) => [failure.subject, failure.detail])).toEqual([['pages/a.html', 'the page was refused: unparseable']]);
+    expect(published.trustFailures.filter((failure) => failure.class === 'refused-page').map((failure) => [failure.subject, failure.detail])).toEqual([
+      ['pages/a.html', 'the page was refused (unparseable): unparseable: with the shell\'s marks placed: <table> holds text or an element a browser would move out of it'],
+    ]);
     // The refused page leaves nothing on the route or the evidence page, and the next page's references are numbered from one.
     expect(published.route.map((stop) => stop.href)).toEqual(['pages/b.html#pex-opening-1', 'evidence.html#pex-ref-1']);
     expect(published.evidenceReferences.map((ref) => [ref.id, ref.page])).toEqual([['pex-ref-1', 'pages/b.html']]);
@@ -846,5 +848,164 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(judgePage(encode(at('a'.repeat(1025 - fixed))), list).findings).toEqual([{ class: 'unparseable', detail: 'the page declares its encoding past its first 1024 bytes, where a browser no longer looks for it' }]);
     expect(classes(at(`${'a'.repeat(1022 - fixed)}\u00e9`))).toEqual([]);
     expect(classes(at(`${'a'.repeat(1023 - fixed)}\u00e9`))).toEqual(['unparseable']);
+  });
+});
+
+describe('refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43)', () => {
+  it('surfaces stylesheet construct refusal diagnostics in both the HTML refusal notice and refused-page trust failure', () => {
+    const published = publish({
+      ...SOURCELESS,
+      disclosure: DISCLOSURE,
+      commit: 'c',
+      recipeIdentity: 'r',
+      constructs: list,
+      authored: [
+        { path: 'index.html', bytes: encode(page('<main><p data-pex-framing="">Body.</p></main>', '<link rel="stylesheet" href="style.css">\n')) },
+        { path: 'style.css', bytes: encode('body { background-color: transparent; }\n') },
+      ],
+    });
+    expect(published.refused).toEqual([
+      {
+        path: 'index.html',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: through its stylesheet style.css: a transparent colour in background-color'],
+        notice: 'pages/index.html',
+      },
+      {
+        path: 'style.css',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: a transparent colour in background-color'],
+        notice: null,
+      },
+    ]);
+    const notice = published.files['pages/index.html']!;
+    expect(notice).toContain([
+      '<h2>What was found</h2>',
+      '<ul>',
+      '<li>unlisted-construct: through its stylesheet style.css: a transparent colour in background-color</li>',
+      '</ul>',
+    ].join('\n'));
+    expect(published.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([{
+      class: 'refused-page',
+      foundBy: 'check:publication',
+      subject: 'pages/index.html',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+    }]);
+    expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.subject === 'pages/index.html')).toEqual([
+      { check: 'shell-constructs', subject: 'pages/index.html', result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' },
+    ]);
+  });
+
+  it('escapes HTML element names in refusal notices so active or unlisted tags render as text only and pass shell-constructs', () => {
+    const published = publish({
+      ...SOURCELESS,
+      disclosure: DISCLOSURE,
+      commit: 'c',
+      recipeIdentity: 'r',
+      constructs: list,
+      authored: [
+        { path: 'script.html', bytes: encode(page('<main><script>alert("PEX_UNIT_SCRIPT_MARKER")</script></main>')) },
+        { path: 'tag.html', bytes: encode(page('<main><p>A <u>PEX_UNIT_TAG_MARKER</u> word.</p></main>')) },
+      ],
+    });
+    const scriptNotice = published.files['pages/script.html']!;
+    expect(scriptNotice).toContain('<li>script: a &lt;script&gt; element, whose content is not read</li>');
+    expect(scriptNotice).not.toContain('<script');
+    expect(scriptNotice).not.toContain('PEX_UNIT_SCRIPT_MARKER');
+
+    const tagNotice = published.files['pages/tag.html']!;
+    expect(tagNotice).toContain('<li>unlisted-construct: the HTML element &lt;u&gt;</li>');
+    expect(tagNotice).not.toContain('<u>');
+    expect(tagNotice).not.toContain('PEX_UNIT_TAG_MARKER');
+
+    expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
+  });
+
+  it('echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices', () => {
+    const markers = [
+      'PEX_SAFE_LINK_1', 'PEX_SAFE_JS_2', 'PEX_SAFE_REL_3', 'PEX_SAFE_ID_4', 'PEX_SAFE_DUP_5',
+      'PEX_SAFE_CSSURL_6', 'PEX_SAFE_STR_7', 'PEX_SAFE_RGBA_8', 'PEX_SAFE_CSSID_9', 'PEX_SAFE_DECL_10',
+      'PEX_SAFE_PROP_11', 'PEX_SAFE_VAL_12', 'PEX_SAFE_SEL_13', 'PEX_SAFE_NTH_14', 'PEX_SAFE_SEMI_15',
+    ];
+    const authored: AuthoredFile[] = [
+      { path: 'link.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="https://example.invalid/PEX_SAFE_LINK_1.css">\n')) },
+      { path: 'js.html', bytes: encode(page('<main><p><a href="javascript:alert(\'PEX_SAFE_JS_2\')">x</a></p></main>')) },
+      { path: 'rel.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="PEX_SAFE_REL_3" href="a.css">\n')) },
+      { path: 'shell-id.html', bytes: encode(page('<main><p id="pex-PEX_SAFE_ID_4">x</p></main>')) },
+      { path: 'dup-id.html', bytes: encode(page('<main><p id="PEX_SAFE_DUP_5">a</p><p id="PEX_SAFE_DUP_5">b</p></main>')) },
+      { path: 'css-url.css', bytes: encode('@import url("https://example.invalid/PEX_SAFE_CSSURL_6.css");\n') },
+      { path: 'css-url.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-url.css">\n')) },
+      { path: 'css-str.css', bytes: encode('p { font-family: "PEX_SAFE_STR_7/"; }\n') },
+      { path: 'css-str.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-str.css">\n')) },
+      { path: 'css-rgba.css', bytes: encode('p { color: rgba(0, 0, 0, PEX_SAFE_RGBA_8); }\n') },
+      { path: 'css-rgba.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-rgba.css">\n')) },
+      { path: 'css-id.css', bytes: encode('#pex-PEX_SAFE_CSSID_9 { color: #111; }\n') },
+      { path: 'css-id.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-id.css">\n')) },
+      { path: 'css-decl.css', bytes: encode('p { PEX_SAFE_DECL_10 }\n') },
+      { path: 'css-decl.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-decl.css">\n')) },
+      { path: 'css-prop.css', bytes: encode('p { PEX_SAFE_PROP_11!: #111; }\n') },
+      { path: 'css-prop.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-prop.css">\n')) },
+      { path: 'css-val.css', bytes: encode('p { color: $PEX_SAFE_VAL_12; }\n') },
+      { path: 'css-val.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-val.css">\n')) },
+      { path: 'css-sel.css', bytes: encode('p[x=PEX_SAFE_SEL_13] { color: #111; }\n') },
+      { path: 'css-sel.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-sel.css">\n')) },
+      { path: 'css-nth.css', bytes: encode('p:nth-child(PEX_SAFE_NTH_14) { color: #111; }\n') },
+      { path: 'css-nth.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-nth.css">\n')) },
+      { path: 'css-semi.css', bytes: encode('p; PEX_SAFE_SEMI_15 { color: #111; }\n') },
+      { path: 'css-semi.html', bytes: encode(page('<main><p>x</p></main>', '<link rel="stylesheet" href="css-semi.css">\n')) },
+    ];
+    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored });
+    const byPath = new Map(published.refused.map((entry) => [entry.path, entry.found]));
+    expect(byPath.get('link.html')).toEqual(['external-load: the address in href on <link>']);
+    expect(byPath.get('js.html')).toEqual(['script: the address in href on <a>']);
+    expect(byPath.get('rel.html')).toEqual(['unlisted-construct: a link relation other than stylesheet on <link>']);
+    expect(byPath.get('shell-id.html')).toEqual(["reserved-for-shell: an id on <p> whose prefix pex- is the shell's"]);
+    expect(byPath.get('dup-id.html')).toEqual(['unparseable: a duplicate id attribute on <p>']);
+    expect(byPath.get('css-url.html')).toEqual(['external-load: through its stylesheet css-url.css: a resource load (url() or @import)']);
+    expect(byPath.get('css-str.html')).toEqual(['unparseable: through its stylesheet css-str.css: a string holding a character other than letters, digits, spaces and ",._-"']);
+    expect(byPath.get('css-rgba.html')).toEqual(['unlisted-construct: through its stylesheet css-rgba.css: a colour that is not opaque (rgba()) in color']);
+    expect(byPath.get('css-id.html')).toEqual(["reserved-for-shell: through its stylesheet css-id.css: a selector naming an id with the shell's prefix pex-"]);
+    expect(byPath.get('css-decl.html')).toEqual(['unparseable: through its stylesheet css-decl.css: a declaration with no ":"']);
+    expect(byPath.get('css-prop.html')).toEqual(['unparseable: through its stylesheet css-prop.css: a property name this reader does not read']);
+    expect(byPath.get('css-val.html')).toEqual(['unparseable: through its stylesheet css-val.css: the value of color: a token this reader does not read']);
+    expect(byPath.get('css-sel.html')).toEqual(['unparseable: through its stylesheet css-sel.css: an attribute selector this reader does not read']);
+    expect(byPath.get('css-nth.html')).toEqual(['unparseable: through its stylesheet css-nth.css: a pseudo-class argument this reader does not read']);
+    expect(byPath.get('css-semi.html')).toEqual(['unparseable: through its stylesheet css-semi.css: a selector list that holds "}" or ";"']);
+
+    const serialized = JSON.stringify({ refused: published.refused, trustFailures: published.trustFailures, files: published.files });
+    for (const marker of markers) {
+      expect(serialized, marker).not.toContain(marker);
+      expect(serialized.toLowerCase(), marker).not.toContain(marker.toLowerCase());
+    }
+    expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
+  });
+
+  it('surfaces the missing-constructs-list diagnostic in the refusal notice and trust failure, and records nothing refused for clean pages', () => {
+    const missingList = publish({
+      ...SOURCELESS,
+      disclosure: DISCLOSURE,
+      commit: 'c',
+      recipeIdentity: undefined,
+      constructs: { fault: 'the recipe holds no constructs.json' },
+      authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }],
+    });
+    expect(missingList.files['pages/a.html']).toContain('<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>');
+    expect(missingList.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([{
+      class: 'refused-page',
+      foundBy: 'check:publication',
+      subject: 'pages/a.html',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json',
+    }]);
+
+    const clean = publish({
+      ...SOURCELESS,
+      disclosure: DISCLOSURE,
+      commit: 'c',
+      recipeIdentity: 'r',
+      constructs: list,
+      authored: [{ path: 'a.html', bytes: encode(page('<main><p data-pex-framing="">Clean.</p></main>')) }],
+    });
+    expect(clean.refused).toEqual([]);
+    expect(clean.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([]);
   });
 });

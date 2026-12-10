@@ -8,7 +8,7 @@
 //   profile.md           the design profile the recipe names by version and digest (`profile.json`), or nothing, and the
 //                        hand-over says why
 //   site/<path>          every file of the rendered candidate's site, as published: its pages as text, with their stylesheets
-//   checks.json          the capability's own check results and trust failures for the candidate (`coachChecks`)
+//   checks.json          the capability's own check results, trust failures and refusals for the candidate (`coachChecks`)
 //   relationships.json   the relationship lists of the run's earlier valid assessments, or Unknown until one exists
 //   captures.json        each view a capture was asked for, with its file or why it has none (`capturesList`)
 //   captures/<n>.json    the layout captures themselves, at most the recipe's capture count: each the text rendering of one
@@ -172,14 +172,15 @@ export const viewName = (target: CaptureTarget): string => (target.fragment === 
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** `checks.json`: the capability's own results and trust failures for the candidate, as the record holds them. They are the
- * capability's, apart from anything the coach reports. */
+/** `checks.json`: the capability's own results, trust failures and refusals for the candidate, as the record holds them. They
+ * are the capability's, apart from anything the coach reports. */
 export function coachChecks(record: RunRecord, candidate: string): string {
   const published = record.candidates.find((entry) => entry.identity === candidate);
   return json({
     candidate,
     results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => check),
     trustFailures: published?.trustFailures ?? [],
+    refused: published?.refused ?? [],
   });
 }
 

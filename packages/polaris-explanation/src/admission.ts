@@ -118,7 +118,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       continue;
     }
     if (writer === 'authored' && name === 'id' && attribute.value.toLowerCase().startsWith('pex-')) {
-      findings.push({ class: 'reserved-for-shell', detail: `the id ${attribute.value}, whose prefix pex- is the shell's` });
+      findings.push({ class: 'reserved-for-shell', detail: `an id on ${where} whose prefix pex- is the shell's` });
       continue;
     }
     if (ADDRESS_ATTRIBUTES.has(name)) {
@@ -145,7 +145,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
         continue;
       }
       const loaded = name === 'content' ? (/url\s*=\s*['"]?([^'";]*)/iu.exec(address)?.[1] ?? address) : address;
-      findings.push({ class: classOfAddress(loaded.trim()), detail: `the address ${JSON.stringify(address)} in ${said}` });
+      findings.push({ class: classOfAddress(loaded.trim()), detail: `the address in ${said}` });
       continue;
     }
     // The value a browser reads: an SVG presentation attribute's decoded value, else the value as written.
@@ -185,7 +185,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       // The one value the recipe asks for: a navigation entry marks the page it stands on (#1220 review N2).
       findings.push({ class: 'unlisted-construct', detail: `an aria-current other than "page" on ${where}` });
     } else if (element.namespace === 'html' && element.name === 'link' && name === 'rel' && attribute.value.trim().toLowerCase() !== 'stylesheet') {
-      findings.push({ class: 'unlisted-construct', detail: `a link relation other than stylesheet: ${JSON.stringify(attribute.value)}` });
+      findings.push({ class: 'unlisted-construct', detail: `a link relation other than stylesheet on ${where}` });
     } else if (element.namespace === 'svg' && name === 'xmlns' && attribute.value !== SVG_NAMESPACE) {
       findings.push({ class: 'unlisted-construct', detail: `an SVG namespace other than ${SVG_NAMESPACE}` });
     }
@@ -253,7 +253,7 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
   for (const element of elementsOf(html.children)) {
     const id = attributeOf(element, 'id');
     if (id === undefined) continue;
-    if (seen.has(id)) fault(`the id ${JSON.stringify(id)} on more than one element`);
+    if (seen.has(id)) fault(`a duplicate id attribute on <${element.name}>`);
     seen.add(id);
   }
   if (writer === 'authored') {
@@ -624,7 +624,7 @@ function valueRules(declaration: Declaration): string[] {
   for (const call of declaration.calls) {
     if (COLOUR_FUNCTIONS.has(call.name)) {
       const components = call.arguments.split(/[\s,/]+/u).filter((part) => part !== '');
-      if (components.length > 3 && !OPAQUE.test(components[3]!)) refused.push(`a colour that is not opaque (${call.name}(${call.arguments}))`);
+      if (components.length > 3 && !OPAQUE.test(components[3]!)) refused.push(`a colour that is not opaque (${call.name}())`);
     }
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
@@ -656,7 +656,7 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
   for (const address of use.addresses) {
     // Classed by what it names: an address read as unquoted may still open with spaces, a comment or a quote (`url(/**/"x")`).
     const cls = classOfAddress(address.replace(/^(?:\s|\/\*[\s\S]*?\*\/)*["']?/u, '').trim());
-    findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });
+    findings.push({ class: cls, detail: 'a resource load (url() or @import)' });
   }
   for (const name of use.atRules) {
     if (name !== 'import' || use.addresses.length === 0) findings.push({ class: 'unlisted-construct', detail: `the at-rule @${name}` });
@@ -669,7 +669,7 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
       }
     }
     for (const id of use.selectorIds) {
-      if (id.toLowerCase().startsWith('pex-')) findings.push({ class: 'reserved-for-shell', detail: `a selector naming the shell's id #${id}` });
+      if (id.toLowerCase().startsWith('pex-')) findings.push({ class: 'reserved-for-shell', detail: "a selector naming an id with the shell's prefix pex-" });
     }
   }
   judgeDeclarations(use, list.css, list.shellOnly.css, writer, findings);

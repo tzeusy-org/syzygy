@@ -179,9 +179,9 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
       path: 'inherited.html',
       classes: ['unlisted-construct'],
       found: [
-        'unlisted-construct: the address "../constructor" in href on <a>',
-        'unlisted-construct: the address "../__proto__" in href on <a>',
-        'unlisted-construct: the address "../hasOwnProperty" in href on <a>',
+        'unlisted-construct: the address in href on <a>',
+        'unlisted-construct: the address in href on <a>',
+        'unlisted-construct: the address in href on <a>',
       ],
       notice: 'pages/inherited.html',
     }]);

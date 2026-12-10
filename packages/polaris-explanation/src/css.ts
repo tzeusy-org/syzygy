@@ -77,7 +77,7 @@ export function readCss(source: string): CssUse | CssFault {
       if (close < 0) return { fault: 'a string is not closed' };
       const inner = source.slice(i + 1, close);
       if (/(?:(?<![A-Za-z0-9_-])url\(\s*|@import\s*)$/iu.test(text)) addresses.push(inner);
-      else if (!STRING_TEXT.test(inner)) return { fault: `a string holding a character other than letters, digits, spaces and ",._-": ${JSON.stringify(inner.slice(0, 24))}` };
+      else if (!STRING_TEXT.test(inner)) return { fault: 'a string holding a character other than letters, digits, spaces and ",._-"' };
       text += STRING_TEXT.test(inner) ? source.slice(i, close + 1) : '""';
       i = close + 1;
     } else {
@@ -106,7 +106,7 @@ export function readCss(source: string): CssUse | CssFault {
     const open = text.indexOf('{', at);
     if (open < 0) return { fault: 'text after the last rule that is not a rule' };
     const selectors = text.slice(at, open);
-    if (/[};]/u.test(selectors)) return { fault: `a selector list that holds "}" or ";": ${selectors.trim()}` };
+    if (/[};]/u.test(selectors)) return { fault: 'a selector list that holds "}" or ";"' };
     const close = text.indexOf('}', open + 1);
     if (close < 0) return { fault: 'a rule whose block is not closed' };
     const block = text.slice(open + 1, close);
@@ -116,9 +116,9 @@ export function readCss(source: string): CssUse | CssFault {
     for (const part of block.split(';')) {
       if (part.trim() === '') continue;
       const colon = part.indexOf(':');
-      if (colon < 0) return { fault: `a declaration with no ":": ${part.trim()}` };
+      if (colon < 0) return { fault: 'a declaration with no ":"' };
       const property = part.slice(0, colon).trim().toLowerCase();
-      if (!/^-{0,2}[a-z][a-z0-9-]*$/u.test(property)) return { fault: `a property name this reader does not read: ${property}` };
+      if (!/^-{0,2}[a-z][a-z0-9-]*$/u.test(property)) return { fault: 'a property name this reader does not read' };
       let value = part.slice(colon + 1).trim();
       let important = false;
       const bang = /!\s*important$/iu.exec(value);
@@ -164,12 +164,12 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
     } else if (c === '.' || c === '#') {
       i += 1;
       const name = ident();
-      if (name === undefined) return `a selector this reader does not read: ${selector}`;
+      if (name === undefined) return 'a selector this reader does not read';
       if (c === '#') ids.push(name);
     } else if (c === '[') {
       const close = selector.indexOf(']', i);
       const attribute = close < 0 ? null : /^\[([A-Za-z_][A-Za-z0-9_-]*)(?:="([^"\]]*)"|='([^'\]]*)')?\]$/u.exec(selector.slice(i, close + 1));
-      if (attribute === null) return `an attribute selector this reader does not read: ${selector}`;
+      if (attribute === null) return 'an attribute selector this reader does not read';
       const value = attribute[2] ?? attribute[3];
       attributes.push(value === undefined ? { name: attribute[1]!.toLowerCase() } : { name: attribute[1]!.toLowerCase(), value });
       i = close + 1;
@@ -177,23 +177,23 @@ function readSelectors(text: string, pseudoClasses: string[], pseudoElements: st
       if (charAt(selector, i + 1) === ':') {
         i += 2;
         const name = ident();
-        if (name === undefined) return `a selector this reader does not read: ${selector}`;
+        if (name === undefined) return 'a selector this reader does not read';
         pseudoElements.push(name.toLowerCase());
         continue;
       }
       i += 1;
       const name = ident();
-      if (name === undefined) return `a selector this reader does not read: ${selector}`;
+      if (name === undefined) return 'a selector this reader does not read';
       pseudoClasses.push(name.toLowerCase());
       if (charAt(selector, i) === '(') {
         const close = selector.indexOf(')', i);
         if (close < 0 || !/^\((?:[0-9n+\s-]+|odd|even)\)$/u.test(selector.slice(i, close + 1))) {
-          return `a pseudo-class argument this reader does not read: ${selector}`;
+          return 'a pseudo-class argument this reader does not read';
         }
         i = close + 1;
       }
     } else if (ident() === undefined) {
-      return `a selector this reader does not read: ${selector}`;
+      return 'a selector this reader does not read';
     }
   }
   return undefined;
@@ -242,7 +242,7 @@ function readValue(value: string, parts: ValueParts): string | undefined {
     } else if (depth > 0 && /^[*+-]/u.test(rest)) {
       i += 1;
     } else {
-      return `"${rest.slice(0, 16)}" is not read`;
+      return 'a token this reader does not read';
     }
   }
   return depth === 0 ? undefined : 'a function is not closed';

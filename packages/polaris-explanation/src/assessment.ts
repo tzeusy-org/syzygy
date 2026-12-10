@@ -26,7 +26,7 @@
 // Recording an invalid assessment's fields would copy a total, where one was given, into the run record.
 import { decodeUtf8, isRecord, sha256 } from '@syzygy/support';
 import type { RecordedCheck, RunRecord } from './run-record.js';
-import type { TrustFailure } from './publication.js';
+import type { RefusedFile, TrustFailure } from './publication.js';
 import type { RecipeSettings } from './session.js';
 import { TRUST_FAILURE_CLASSES, unknownBecause, type TrustFailureClass, type Unknown } from './vocabulary.js';
 
@@ -511,13 +511,17 @@ export function takeInAssessment(record: RunRecord, intake: AssessmentIntake): {
 }
 
 /** What a valid assessment hands to the author for a repair (PEX-REQ-042): its repairs, the coach's relationship and trust-failure
- * lists in full, and beside them, apart, the capability's own check results and trust failures for the candidate. */
+ * lists in full, and beside them, apart, the capability's own check results, trust failures and refusals for the candidate. */
 export interface RepairHandOver {
   readonly format: typeof HANDOVER_FORMAT;
   readonly candidate: string;
   readonly repairs: readonly Repair[];
   readonly coach: { readonly relationships: readonly RelationshipDisposition[]; readonly trustFailures: readonly ReportedTrustFailure[] };
-  readonly checks: { readonly results: readonly Omit<RecordedCheck, 'candidate'>[]; readonly trustFailures: readonly TrustFailure[] };
+  readonly checks: {
+    readonly results: readonly Omit<RecordedCheck, 'candidate'>[];
+    readonly trustFailures: readonly TrustFailure[];
+    readonly refused: readonly RefusedFile[];
+  };
   /** The run's escalation for this candidate, handed beside the repairs (PEX-REQ-050): its question and the answer's text as kept,
    * or why there is none; null when the run did not escalate for it. */
   readonly escalation: { readonly question: string; readonly answer: string | Unknown } | null;
@@ -540,6 +544,7 @@ export function repairHandOver(record: RunRecord, candidate: string, answer?: st
     checks: {
       results: record.checks.filter((check) => check.candidate === candidate).map(({ candidate: _candidate, ...check }) => check),
       trustFailures: published.trustFailures,
+      refused: published.refused,
     },
     escalation: escalationFor(record, candidate, answer),
   };
