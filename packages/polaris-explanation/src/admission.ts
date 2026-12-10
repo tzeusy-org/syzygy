@@ -11,7 +11,7 @@
 import { decodeUtf8 } from '@syzygy/support';
 import type { ConstructList, CssList, MarkupList } from './constructs.js';
 import { readCss, readDeclaration, type Declaration } from './css.js';
-import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, type ElementNode, type MarkupDocument, type Node } from './markup.js';
+import { attributeOf, decodeReferences, elementsOf, readAddress, readMarkup, STOP_ELEMENTS, type ElementNode, type MarkupDocument, type Node } from './markup.js';
 import { REFUSAL_CLASSES, type RefusalClass } from './vocabulary.js';
 import { own } from './keyed.js';
 
@@ -88,19 +88,62 @@ function listFor(list: ConstructList, element: ElementNode): MarkupList {
   return element.namespace === 'svg' ? list.svg : list.html;
 }
 
+/** Whether `element.name` is in the core's closed known set or the recipe's list, so diagnostics never echo arbitrary authored tag names. */
+function isKnownElement(element: ElementNode, list: ConstructList): boolean {
+  const name = element.name;
+  if (listFor(list, element).elements.has(name)) return true;
+  if (name === 'script' || ACTIVE.has(name) || STOP_ELEMENTS.has(name)) return true;
+  if (element.namespace === 'svg') {
+    return SVG_TEXT_ELEMENTS.has(name) || SVG_UNRENDERED.has(name) || SVG_UNDRAWN.has(name);
+  }
+  return VOID.has(name) || BLOCKS_IN_LINK.has(name) || CLOSES_P.has(name) || HEADINGS.has(name)
+    || own(TABLE_CHILDREN, name) !== undefined || own(REQUIRED_PARENT, name) !== undefined;
+}
+
+/** Closed-vocabulary element label: `<name>` only when `name` is known, else a generic unlisted label. */
+function safeElement(element: ElementNode, list: ConstructList): string {
+  if (isKnownElement(element, list)) return `<${element.name}>`;
+  return element.namespace === 'svg' ? 'an unlisted SVG element' : 'an unlisted HTML element';
+}
+
+/** Whether attribute `name` is in the core's closed known set or the recipe's list, so diagnostics never echo arbitrary authored attribute names. */
+function isKnownAttribute(name: string, element: ElementNode, list: ConstructList): boolean {
+  const markup = listFor(list, element);
+  if (markup.globalAttributes.has(name)) return true;
+  if (markup.elements.get(element.name)?.has(name) === true) return true;
+  if (list.shellOnly.htmlAttributes.has(name)) return true;
+  if (ADDRESS_ATTRIBUTES.has(name) || READ_AS_WRITTEN.has(name)) return true;
+  if (CLAIM_MARKS.includes(name) || ANNOUNCED_NAMES.includes(name)) return true;
+  if (element.namespace === 'svg' && (SVG_TEXT_ATTRIBUTES.has(name) || SVG_PRESENTATION.has(name))) return true;
+  return name === 'id' || name === 'style' || name === 'tabindex' || name === 'charset'
+    || name === 'aria-current' || name === 'rel' || name === 'xmlns' || name === 'transform' || name === 'viewbox';
+}
+
+/** Closed-vocabulary attribute label: the literal name only when known, else a generic class label. */
+function safeAttribute(name: string, element: ElementNode, list: ConstructList): string {
+  if (isKnownAttribute(name, element, list)) return name;
+  if (name.startsWith('on')) return 'an event-handler attribute';
+  if (name.startsWith('data-pex-')) return 'an unlisted data-pex-* attribute';
+  return 'an unlisted attribute';
+}
+
 function judgeElement(element: ElementNode, list: ConstructList, writer: Writer, findings: Finding[], stylesheets: string[]): void {
-  const where = `<${element.name}>`;
+  const where = safeElement(element, list);
   const markup = listFor(list, element);
   const listed = markup.elements.get(element.name);
   if (element.name === 'script') findings.push({ class: 'script', detail: `a ${where} element` });
   else if (ACTIVE.has(element.name)) findings.push({ class: 'active-content', detail: `a ${where} element` });
-  else if (listed === undefined) findings.push({ class: 'unlisted-construct', detail: `the ${element.namespace === 'svg' ? 'SVG' : 'HTML'} element ${where}` });
+  else if (listed === undefined) {
+    findings.push({ class: 'unlisted-construct', detail: isKnownElement(element, list) ? `the ${element.namespace === 'svg' ? 'SVG' : 'HTML'} element ${where}` : where });
+  }
 
   for (const attribute of element.attributes) {
     const name = attribute.name;
-    const said = `${name} on ${where}`;
+    const knownAttr = isKnownAttribute(name, element, list);
+    const attr = safeAttribute(name, element, list);
+    const said = `${attr} on ${where}`;
     if (name.startsWith('on')) {
-      findings.push({ class: 'event-handler', detail: `the event-handler attribute ${said}` });
+      findings.push({ class: 'event-handler', detail: `an event-handler attribute on ${where}` });
       continue;
     }
     if (writer === 'authored' && list.shellOnly.htmlAttributes.has(name)) {
@@ -114,7 +157,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       continue;
     }
     if (writer === 'authored' && name.startsWith('data-pex-') && element.namespace === 'html' && VOID.has(element.name)) {
-      findings.push({ class: 'unlisted-construct', detail: `the mark ${said}, an element that holds no text` });
+      findings.push({ class: 'unlisted-construct', detail: knownAttr ? `the mark ${said}, an element that holds no text` : `${said}, an element that holds no text` });
       continue;
     }
     if (writer === 'authored' && name === 'id' && attribute.value.toLowerCase().startsWith('pex-')) {
@@ -176,7 +219,7 @@ function judgeElement(element: ElementNode, list: ConstructList, writer: Writer,
       continue;
     }
     if (!markup.globalAttributes.has(name) && !(listed?.has(name) ?? false) && !(writer === 'shell' && list.shellOnly.htmlAttributes.has(name))) {
-      findings.push({ class: 'unlisted-construct', detail: `the attribute ${said}` });
+      findings.push({ class: 'unlisted-construct', detail: knownAttr ? `the attribute ${said}` : said });
       continue;
     }
     if (element.namespace === 'html' && element.name === 'meta' && name === 'charset' && attribute.value.trim().toLowerCase() !== 'utf-8') {
@@ -210,7 +253,7 @@ const TABLE_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
 
 /** The page's shape, which publication needs to place the shell: a doctype, then `html` holding `head` then `body`; and the
  * structures a browser would rebuild differently from the text (text loose in a table, a link inside a link). */
-function judgeStructure(document: MarkupDocument, findings: Finding[], writer: Writer): void {
+function judgeStructure(document: MarkupDocument, list: ConstructList, findings: Finding[], writer: Writer): void {
   const fault = (detail: string): void => { findings.push({ class: 'unparseable', detail }); };
   if (!document.doctype) fault('the page does not open with <!DOCTYPE html>');
   if (!document.children.every((node) => node.kind === 'element' || isBlank(node))) fault('text outside the <html> element');
@@ -245,15 +288,15 @@ function judgeStructure(document: MarkupDocument, findings: Finding[], writer: W
     if (element.namespace === 'html' && element.name === 'a' && [...elementsOf(element.children)].some((inner) => inner.name === 'a')) {
       fault('a link inside a link');
     }
-    if (writer === 'authored' && element.name === 'a') judgeLink(element, findings);
+    if (writer === 'authored' && element.name === 'a') judgeLink(element, list, findings);
   }
-  judgeImpliedEnds(parts[1]!, [], fault);
-  if (writer === 'authored') judgeUnseenMarks(html, { cited: false, claim: false, inSvgText: false, outsideBody: true }, findings);
+  judgeImpliedEnds(parts[1]!, [], fault, list);
+  if (writer === 'authored') judgeUnseenMarks(html, { cited: false, claim: false, inSvgText: false, outsideBody: true }, list, findings);
   const seen = new Set<string>();
   for (const element of elementsOf(html.children)) {
     const id = attributeOf(element, 'id');
     if (id === undefined) continue;
-    if (seen.has(id)) fault(`a duplicate id attribute on <${element.name}>`);
+    if (seen.has(id)) fault(`a duplicate id attribute on ${safeElement(element, list)}`);
     seen.add(id);
   }
   if (writer === 'authored') {
@@ -318,8 +361,8 @@ const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelled
  * - any mark on an SVG `<defs>` or `<marker>` or inside one, and any SVG text inside one: a browser draws neither where it
  *   stands, so a cited statement or a label there would be claimed and unseen (the #1235 review S1).
  * A plain `<title>` naming a drawing that no reference cites, and a `title` or an announced name outside every claim, are admitted. */
-function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings: Finding[]): void {
-  const where = `<${element.name}>`;
+function judgeUnseenMarks(element: ElementNode, context: UnseenContext, list: ConstructList, findings: Finding[]): void {
+  const where = safeElement(element, list);
   const has = (name: string): boolean => attributeOf(element, name) !== undefined;
   const outsideBody = context.outsideBody && element.name !== 'body';
   if ((context.outsideBody || element.name === 'body') && element.namespace === 'html') {
@@ -332,16 +375,17 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings
   }
   const undrawn = element.namespace === 'svg' && SVG_UNDRAWN.has(element.name) ? element.name : undefined;
   const undrawnIn = undrawn ?? context.undrawnIn;
-  const pexMarks = element.attributes.filter((attribute) => attribute.name.startsWith('data-pex-')).map((attribute) => attribute.name);
+  const pexMarks = [...new Set(element.attributes.filter((attribute) => attribute.name.startsWith('data-pex-')).map((attribute) => safeAttribute(attribute.name, element, list)))];
+  const markPhrase = pexMarks.length === 1 && pexMarks[0] === 'an unlisted data-pex-* attribute' ? pexMarks[0]! : `the mark ${pexMarks.join(', ')}`;
   const unrendered = element.namespace === 'svg' && SVG_UNRENDERED.has(element.name);
   if (undrawnIn !== undefined && pexMarks.length > 0) {
-    findings.push({ class: 'unlisted-construct', detail: `the mark ${pexMarks.join(', ')} on ${undrawn !== undefined ? `an SVG ${where}` : `${where} inside an SVG <${undrawnIn}>`}, which a browser does not draw where it stands` });
+    findings.push({ class: 'unlisted-construct', detail: `${markPhrase} on ${undrawn !== undefined ? `an SVG ${where}` : `${where} inside an SVG <${undrawnIn}>`}, which a browser does not draw where it stands` });
   } else if (context.undrawnIn !== undefined && element.namespace === 'svg' && SVG_TEXT_ELEMENTS.has(element.name)) {
     findings.push({ class: 'unlisted-construct', detail: `an SVG ${where} inside an SVG <${context.undrawnIn}>, which a browser does not draw where it stands` });
   } else if (unrendered) {
     const worded = /\S/u.test(textOf(element.children));
     if (pexMarks.length > 0) {
-      findings.push({ class: 'unlisted-construct', detail: `the mark ${pexMarks.join(', ')} on an SVG ${where}, which a browser does not render` });
+      findings.push({ class: 'unlisted-construct', detail: `${markPhrase} on an SVG ${where}, which a browser does not render` });
     } else if (worded && (context.cited || context.inSvgText)) {
       const why = context.cited ? 'inside an element that carries an evidence reference' : 'inside an SVG text, whose label the checks read';
       findings.push({ class: 'unlisted-construct', detail: `text in an SVG ${where} ${why}: a browser does not render it, so it would be claimed and unseen` });
@@ -368,7 +412,7 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, findings
     ...(undrawnIn === undefined ? {} : { undrawnIn }),
     ...(carriesClaim ? { markedBy: isMarkedFigure(element) ? 'figure' : 'block' } : context.markedBy === undefined ? {} : { markedBy: context.markedBy }),
   };
-  for (const child of elementChildren(element.children)) judgeUnseenMarks(child, inner, findings);
+  for (const child of elementChildren(element.children)) judgeUnseenMarks(child, inner, list, findings);
 }
 
 /** Text as the shell-words check compares it (#1205 recheck): case folded, a hyphen or dash read as a space, every run of
@@ -380,13 +424,16 @@ function foldWords(text: string): string {
 
 /** A link holds no block and carries no mark, on itself or inside it: the shell places a block's marks after any link the block
  * holds, which for a block inside a link is after the block (#1205 review B2). */
-function judgeLink(link: ElementNode, findings: Finding[]): void {
+function judgeLink(link: ElementNode, list: ConstructList, findings: Finding[]): void {
   for (const element of [link, ...elementsOf(link.children)]) {
     if (element !== link && element.namespace === 'html' && BLOCKS_IN_LINK.has(element.name)) {
       findings.push({ class: 'unlisted-construct', detail: `<${element.name}> inside a link, where the shell could not mark it` });
     }
     for (const attribute of element.attributes) {
-      if (attribute.name.startsWith('data-pex-')) findings.push({ class: 'unlisted-construct', detail: `the mark ${attribute.name} on or inside a link, where the shell could not place its marks` });
+      if (attribute.name.startsWith('data-pex-')) {
+        const label = isKnownAttribute(attribute.name, element, list) ? `the mark ${attribute.name}` : 'an unlisted data-pex-* attribute';
+        findings.push({ class: 'unlisted-construct', detail: `${label} on or inside a link, where the shell could not place its marks` });
+      }
     }
   }
 }
@@ -414,16 +461,16 @@ const GROUPED_IN_DL: ReadonlySet<string> = new Set(['dt', 'dd']);
 /** The nestings a browser ends early by an implied end tag, so that its tree would differ from the text's: a block inside a
  * paragraph, a heading inside a heading, a list item outside a list, a term or description outside a description list. Refused
  * as unparseable, since the shell's marks are placed by the text's tree. */
-function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fault: (detail: string) => void): void {
+function judgeImpliedEnds(element: ElementNode, ancestors: readonly string[], fault: (detail: string) => void, list: ConstructList): void {
   for (const child of elementChildren(element.children)) {
     if (child.namespace === 'html') {
       if (CLOSES_P.has(child.name) && ancestors.concat(element.name).includes('p')) fault(`<${child.name}> inside a <p>, which a browser ends before it`);
       if (HEADINGS.has(child.name) && ancestors.concat(element.name).some((name) => HEADINGS.has(name))) fault(`<${child.name}> inside a heading`);
       const parents = own(REQUIRED_PARENT, child.name);
       const grouped = GROUPED_IN_DL.has(child.name) && element.name === 'div' && ancestors.at(-1) === 'dl';
-      if (parents !== undefined && !parents.has(element.name) && !grouped) fault(`<${child.name}> whose parent is <${element.name}>, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
+      if (parents !== undefined && !parents.has(element.name) && !grouped) fault(`<${child.name}> whose parent is ${safeElement(element, list)}, not ${[...parents].map((name) => `<${name}>`).join(' or ')}`);
     }
-    judgeImpliedEnds(child, ancestors.concat(element.name), fault);
+    judgeImpliedEnds(child, ancestors.concat(element.name), fault, list);
   }
 }
 
@@ -450,7 +497,7 @@ export function judgePage(bytes: Uint8Array, list: ConstructList, writer: Writer
     findings.push({ class: cls, detail: `a <${name}> element, whose content is not read` });
     return { findings, stylesheets };
   }
-  judgeStructure(read, findings, writer);
+  judgeStructure(read, list, findings, writer);
   judgeEncoding(text, read, findings);
   return { findings, stylesheets, document: read };
 }
@@ -487,16 +534,18 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
   for (const property of use.declarations) {
     const shellAllowed = shellOnly.properties.get(property.property);
     const allowed = list.properties.get(property.property) ?? (writer === 'shell' ? shellAllowed : undefined);
-    if (property.important && writer !== 'shell') findings.push({ class: 'unlisted-construct', detail: `!important on ${property.property}` });
+    if (property.important && writer !== 'shell') {
+      findings.push({ class: 'unlisted-construct', detail: `!important on ${allowed !== undefined ? property.property : 'an unlisted property'}` });
+    }
     if (allowed === undefined) {
       findings.push(writer === 'authored' && shellAllowed !== undefined
         ? { class: 'reserved-for-shell', detail: `the shell's property ${property.property}` }
-        : { class: 'unlisted-construct', detail: `the property ${property.property}` });
+        : { class: 'unlisted-construct', detail: property.property.startsWith('--') ? 'a CSS custom property (--*)' : 'an unlisted CSS property' });
       continue;
     }
     if (allowed !== '*') {
       for (const identifier of property.identifiers) {
-        if (!allowed.has(identifier)) findings.push({ class: 'unlisted-construct', detail: `the value ${identifier} of ${property.property}` });
+        if (!allowed.has(identifier)) findings.push({ class: 'unlisted-construct', detail: `an unlisted value of ${property.property}` });
       }
     }
     for (const detail of valueRules(property)) findings.push({ class: 'unlisted-construct', detail: `${detail} in ${property.property}` });
@@ -505,12 +554,12 @@ function judgeDeclarations(use: Exclude<ReturnType<typeof readCss>, { fault: str
     if (list.pseudoClasses.has(name) || (writer === 'shell' && shellOnly.pseudoClasses.has(name))) continue;
     findings.push(writer === 'authored' && shellOnly.pseudoClasses.has(name)
       ? { class: 'reserved-for-shell', detail: `the shell's pseudo-class :${name}` }
-      : { class: 'unlisted-construct', detail: `the pseudo-class :${name}` });
+      : { class: 'unlisted-construct', detail: 'an unlisted pseudo-class' });
   }
-  for (const name of use.pseudoElements) findings.push({ class: 'unlisted-construct', detail: `the pseudo-element ::${name}` });
+  for (const _name of use.pseudoElements) findings.push({ class: 'unlisted-construct', detail: 'an unlisted pseudo-element' });
   for (const name of use.functions) {
     if (name === 'expression') findings.push({ class: 'script', detail: 'an expression() value' });
-    else if (!list.functions.has(name)) findings.push({ class: 'unlisted-construct', detail: `the function ${name}()` });
+    else if (!list.functions.has(name)) findings.push({ class: 'unlisted-construct', detail: 'an unlisted CSS function' });
   }
 }
 
@@ -659,7 +708,7 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
     findings.push({ class: cls, detail: 'a resource load (url() or @import)' });
   }
   for (const name of use.atRules) {
-    if (name !== 'import' || use.addresses.length === 0) findings.push({ class: 'unlisted-construct', detail: `the at-rule @${name}` });
+    if (name !== 'import' || use.addresses.length === 0) findings.push({ class: 'unlisted-construct', detail: 'an unlisted at-rule' });
   }
   if (writer === 'authored') {
     // Selectors that name the shell's marks or ids: the shell's presentation is its own (#1205 review B1).

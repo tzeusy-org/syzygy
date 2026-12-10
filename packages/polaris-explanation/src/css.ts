@@ -128,7 +128,7 @@ export function readCss(source: string): CssUse | CssFault {
       }
       const parts: ValueParts = { identifiers: [], numbers: [], hexColours: [], calls: [] };
       const valueFault = readValue(value, parts);
-      if (valueFault !== undefined) return { fault: `the value of ${property}: ${valueFault}` };
+      if (valueFault !== undefined) return { fault: `a declaration value: ${valueFault}` };
       for (const call of parts.calls) functions.push(call.name);
       declarations.push({ property, ...parts, important, value, rule });
     }
@@ -143,7 +143,7 @@ export function readCss(source: string): CssUse | CssFault {
 export function readDeclaration(property: string, value: string): Declaration | CssFault {
   const parts: ValueParts = { identifiers: [], numbers: [], hexColours: [], calls: [] };
   const fault = readValue(value.trim(), parts);
-  return fault === undefined ? { property, ...parts, important: false, value: value.trim(), rule: -1 } : { fault: `the value of ${property}: ${fault}` };
+  return fault === undefined ? { property, ...parts, important: false, value: value.trim(), rule: -1 } : { fault: `a declaration value: ${fault}` };
 }
 
 function readSelectors(text: string, pseudoClasses: string[], pseudoElements: string[], attributes: { name: string; value?: string }[], ids: string[]): string | undefined {

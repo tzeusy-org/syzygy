@@ -201,7 +201,7 @@ describe('PEX-REQ-021: internal links and fragments resolve', () => {
     expect(named.result.status).toBe(0);
     const candidate = (named.record['candidates'] as Record<string, unknown>[])[0]!;
     expect(candidate['refused']).toEqual([
-      { path: 'named.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the HTML element <constructor>'], notice: 'pages/named.html' },
+      { path: 'named.html', classes: ['unlisted-construct'], found: ['unlisted-construct: an unlisted HTML element'], notice: 'pages/named.html' },
     ]);
     expect(withoutShell(readHtml(readText(join(named.site, 'pages', 'plain.html'))))).toEqual(readHtml(page('Plain', '<main><p data-pex-framing="">Plain.</p></main>')));
   });

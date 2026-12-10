@@ -135,7 +135,7 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       if (charAt(text, j) !== '>') return { fault: 'an end tag that holds more than its name', at: i };
       const name = match[0].toLowerCase();
       const frame = top();
-      if (frame.element === null || frame.element.name !== name) return { fault: `an end tag </${name}> that does not close the open element`, at: i };
+      if (frame.element === null || frame.element.name !== name) return { fault: 'an end tag that does not close the open element', at: i };
       frame.element.close = { start: i, end: j + 1 };
       stack.pop();
       i = j + 1;
@@ -166,7 +166,7 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
     i = tag.end;
     if (namespace === 'html' && VOID_HTML.has(tag.name)) continue;
     if (tag.selfClosing) {
-      if (namespace === 'html') return { fault: `<${tag.name}/> is not a void element, and a browser leaves it open`, at: element.open.start };
+      if (namespace === 'html') return { fault: 'a self-closed non-void HTML element, which a browser leaves open', at: element.open.start };
       continue;
     }
     if (namespace === 'html' && tag.name === 'title') {
@@ -185,7 +185,7 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
     stack.push({ element, children: element.children });
   }
   flushText(text.length);
-  if (stack.length > 1) return { fault: `<${top().element!.name}> is not closed`, at: top().element!.open.start };
+  if (stack.length > 1) return { fault: 'an unclosed element', at: top().element!.open.start };
   return { doctype, children: root };
 }
 
@@ -199,7 +199,7 @@ function readStartTag(
   // A browser's tag name runs to whitespace, "/" or ">": `<em_x="1">` is an element em_x to it, not em with an attribute.
   const after = charAt(text, i);
   if (after !== undefined && !WHITESPACE.test(after) && after !== '/' && after !== '>') {
-    return { fault: `a tag name that runs on past <${name}> as a browser reads it`, at };
+    return { fault: 'a tag name that runs on as a browser reads it', at };
   }
   const attributes: Attribute[] = [];
   const seen = new Set<string>();
@@ -207,28 +207,28 @@ function readStartTag(
     const before = i;
     while (i < text.length && WHITESPACE.test(charAt(text, i)!)) i += 1;
     const c = charAt(text, i);
-    if (c === undefined) return { fault: `<${name}> is not closed by ">"`, at };
+    if (c === undefined) return { fault: 'a start tag is not closed by ">"', at };
     if (c === '>') return { name, attributes, selfClosing: false, end: i + 1 };
     if (c === '/') {
       if (charAt(text, i + 1) === '>') return { name, attributes, selfClosing: true, end: i + 2 };
-      return { fault: `a "/" inside <${name}> that does not end it`, at: i };
+      return { fault: 'a "/" inside a start tag that does not end it', at: i };
     }
     if (i === before && attributes.length > 0 && !/["']/u.test(charAt(text, i - 1) ?? '')) {
-      return { fault: `an attribute of <${name}> not separated from the one before`, at: i };
+      return { fault: 'an attribute in a start tag not separated from the one before', at: i };
     }
     ATTRIBUTE_NAME.lastIndex = i;
     const attribute = ATTRIBUTE_NAME.exec(text);
-    if (attribute === null) return { fault: `an attribute name in <${name}> this reader does not read`, at: i };
+    if (attribute === null) return { fault: 'an attribute name in a start tag this reader does not read', at: i };
     const attributeName = attribute[0].toLowerCase();
     i = ATTRIBUTE_NAME.lastIndex;
-    if (seen.has(attributeName)) return { fault: `the attribute ${attributeName} is given twice in <${name}>`, at };
+    if (seen.has(attributeName)) return { fault: 'a repeated attribute in a start tag', at };
     seen.add(attributeName);
     let j = i;
     while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
     if (charAt(text, j) !== '=') {
       const after = charAt(text, i);
       if (after !== undefined && !WHITESPACE.test(after) && after !== '>' && after !== '/') {
-        return { fault: `an attribute name in <${name}> this reader does not read`, at: i };
+        return { fault: 'an attribute name in a start tag this reader does not read', at: i };
       }
       attributes.push({ name: attributeName, value: '' });
       continue;
@@ -236,9 +236,9 @@ function readStartTag(
     j += 1;
     while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
     const quote = charAt(text, j);
-    if (quote !== '"' && quote !== "'") return { fault: `the value of ${attributeName} in <${name}> is not quoted`, at: j };
+    if (quote !== '"' && quote !== "'") return { fault: 'an unquoted attribute value in a start tag', at: j };
     const close = text.indexOf(quote, j + 1);
-    if (close < 0) return { fault: `the value of ${attributeName} in <${name}> is not closed`, at: j };
+    if (close < 0) return { fault: 'an unclosed attribute value in a start tag', at: j };
     attributes.push({ name: attributeName, value: text.slice(j + 1, close) });
     i = close + 1;
   }

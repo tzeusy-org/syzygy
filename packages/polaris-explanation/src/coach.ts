@@ -238,7 +238,7 @@ export function coachHandover(input: {
     profile,
     '- `site/` holds the candidate\'s rendered site as published. Its pages:',
     ...listed(input.pages),
-    `- \`${CHECKS_FILE}\` holds the capability's own check results and trust failures for this candidate.`,
+    `- \`${CHECKS_FILE}\` holds the capability's own check results, trust failures and refusals for this candidate.`,
     `- \`${RELATIONSHIPS_FILE}\` holds the required-relationship lists of the run's earlier valid assessments, or says there is none.`,
     `- \`${CAPTURES_FILE}\` lists the layout captures, at most ${input.captureCount}; each one made is a text file under \`${CAPTURES_DIRECTORY}/\`:`,
     ...captures,
