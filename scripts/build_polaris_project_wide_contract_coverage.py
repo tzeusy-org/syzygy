@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_capability_1_spec_dependencies as base
 import build_polaris_project_wide_spec_dependencies as dependencies
-from syzygy_gov.digest import sha256_hex
+from syzygy_gov.digest import sha256_text as digest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE = os.path.join(ROOT, "openspec", "changes", "polaris-project-wide-butlers-model")
@@ -62,9 +62,6 @@ REPAIR_TOTAL_RE = re.compile(
     re.M,
 )
 
-
-def digest(text):
-    return sha256_hex(text.encode())
 
 
 def consequence_id_matches_clause(consequence_id, clause, marker):

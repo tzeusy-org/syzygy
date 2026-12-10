@@ -223,7 +223,6 @@ import collections
 import contextlib
 from datetime import date as iso_date
 import errno
-import hashlib
 import io
 import json
 import os
@@ -234,6 +233,28 @@ import stat
 import subprocess
 import sys
 import tempfile
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_hex as sha  # noqa: E402
+from syzygy_gov.manifest import (  # noqa: E402
+    ADOPTION_FENCE,
+    ADOPTION_HTML,
+    ADOPTION_LEDGER_TITLE,
+    ADOPTION_TABLE_DIVIDER,
+    ADOPTION_TABLE_HEADER,
+    AGENT_ADOPTIONS,
+    adoption_table_rows_text as _adoption_table_rows,
+    valid_adoption_date,
+)
+from syzygy_gov.patch import package_patches  # noqa: E402
+from syzygy_gov.report import (  # noqa: E402
+    ReconciliationReport as Report,
+    gfm_data_row as _gfm_data_row,
+    gfm_row_cells as _gfm_row_cells,
+    gfm_table_start as _gfm_table_start,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DECISIONS = ".syzygy/governance/decisions"
@@ -472,7 +493,6 @@ VERSION_LINE = re.compile(r"^Version: (\d+\.\d+)$", re.M)
 DECLARED_SOURCE_CHANGE = "dossier-declared-source-model"
 DECLARED_SOURCE_SPEC = f"{CHANGES}/{DECLARED_SOURCE_CHANGE}/proposed/polaris-generation/spec.md"
 DECLARED_SOURCE_UNION = f"{CHANGES}/{DECLARED_SOURCE_CHANGE}/GOVERNING-DEPENDENCIES.json"
-AGENT_ADOPTIONS = f"{DECISIONS}/AGENT-ADOPTIONS.md"
 DECLARED_SOURCE_ROW = 'A-4'
 # POC amendments adopted since D10 that add Scenarios, each by its version
 # tag and the Scenarios it adds per requirement; a requirement the literal
@@ -1016,11 +1036,6 @@ VBASE_SCREENING_SUBJECTS = {
     VBASE_SCREENING_SPEC: "a784c6712ce31a9b72136be27d49a535465a8637a2493d2ef1305a28fcdbc698",
     VBASE_SCREENING_UNION: "3f6c2b317bf01c0d940f7ee7b41ce73ddb2b0cfd5aa4efe2afbfb26c4ae3efef",
 }
-ADOPTION_LEDGER_TITLE = "# Agent adoptions"
-ADOPTION_TABLE_HEADER = "| Id | Date | Commit | What changed | Why | Revert | Tag |"
-ADOPTION_TABLE_DIVIDER = "|---|---|---|---|---|---|---|"
-ADOPTION_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-ADOPTION_HTML = re.compile(r"<!--|^ {0,3}<[!/?A-Za-z]")
 DISPOSITION_PREFIX = re.compile(
     r"^(?:(?:the )?owner )?(?:veto(?:ed|es)?|revert(?:ed|s)?|retir(?:e[ds]?|ement))"
     r"(?: of)?\s+(?:(?:the )?(?:agent )?adoption\s+)?", re.I)
@@ -1028,55 +1043,9 @@ DISPOSITION_LINK = re.compile(r"^\[[^\]]+\]\(([^)]+)\)")
 DISPOSITION_PATH = re.compile(r"^https://github\.com/tzeusy-org/syzygy/blob/([0-9a-f]{40})/(.+)$")
 
 
-def valid_adoption_date(value):
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        return False
-    try:
-        iso_date.fromisoformat(value)
-        return True
-    except ValueError:
-        return False
-
-
 def adoption_table_rows(root):
     """Read only the unique canonical ledger table outside Markdown fences."""
     return _adoption_table_rows(read_text(root, AGENT_ADOPTIONS) or "")
-
-
-def _adoption_table_rows(text):
-    title, *lines = text.split("\n")
-    if title != ADOPTION_LEDGER_TITLE:
-        return []
-    rows = None
-    in_table = after_header = False
-    fence = None
-    for line in lines:
-        marker = ADOPTION_FENCE.fullmatch(line)
-        if fence:
-            if (marker and marker[1].startswith(fence) and not marker[2].strip()):
-                fence = None
-            continue
-        if marker and (marker[1][0] == "~" or "`" not in marker[2]):
-            fence = marker[1]
-            in_table = after_header = False
-            continue
-        if ADOPTION_HTML.search(line):
-            # The ledger format has no raw HTML. Rows after markup cannot
-            # establish another canonical table, including inside a block.
-            break
-        if after_header and line == ADOPTION_TABLE_DIVIDER:
-            if rows is not None:
-                return []
-            rows = []
-            in_table = True
-        elif line == ADOPTION_TABLE_HEADER:
-            in_table = False
-        elif in_table and line.startswith("|"):
-            rows.append(line)
-        else:
-            in_table = False
-        after_header = line == ADOPTION_TABLE_HEADER
-    return rows or []
 
 
 def is_url_source_row(line):
@@ -2048,37 +2017,6 @@ VBASE_STATUS_PRETAG = re.compile(
     r"Before the derived-base screening version is effective, Polaris has (\d+) requirements and (\d+) scenarios\.")
 VBASE_STATUS_ACTIVE = re.compile(
     r"With the derived-base screening version effective, Polaris has (\d+) requirements and (\d+) scenarios\.")
-
-
-class Report:
-    def __init__(self):
-        self.lines = []
-        self.failed = set()
-        self.findings = {}
-
-    def add(self, rid, title, examined, findings, note=""):
-        word = "FAIL" if findings else "OK"
-        self.findings[rid] = list(findings)
-        if findings:
-            self.failed.add(rid)
-        tail = f" — {note}" if note else ""
-        self.lines.append(
-            f"{word:5} {rid}  {title} — {examined} examined, "
-            f"{len(findings)} findings{tail}")
-        self.lines.extend(f"        {f}" for f in findings)
-
-    def warn(self, rid, title, examined, findings, note=""):
-        tail = f" — {note}" if note else ""
-        word = "WARN" if findings else "OK"
-        self.findings[rid] = list(findings)
-        self.lines.append(
-            f"{word:5} {rid}  {title} — {examined} examined, "
-            f"{len(findings)} findings{tail}")
-        self.lines.extend(f"        {f}" for f in findings)
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 #: (directory, {path: bytes}) while R2 re-checks the POC child over its
@@ -8898,18 +8836,6 @@ def aggregate_position(entry, aggregate, record):
     return pos if pos >= 0 else None
 
 
-def package_patches(root, proposed):
-    """{target path: [patch paths]} for every patch under `proposed`."""
-    out = {}
-    base = root / proposed
-    for patch in sorted(base.glob("*.patch")) if base.is_dir() else ():
-        rel = patch.relative_to(root).as_posix()
-        targets = DIFF_TARGET.findall(patch.read_text(encoding="utf-8"))
-        for target in targets or ["<no target>"]:
-            out.setdefault(target, []).append(rel)
-    return out
-
-
 # Equal patch bytes, target path, body bytes and application mode yield equal
 # reverse results. Retain at most 64 MiB of result bytes per active process. An
 # uncached result still follows the same Git path after either limit is reached.
@@ -14346,8 +14272,6 @@ def check_generated(root, pop, report):
 
 def cap1_root_status_claimed(status):
     """Check the linked CAP1 subject's own predicate in prose and status tables."""
-    from check_governance import _gfm_data_row, _gfm_row_cells, _gfm_table_start
-
     lines = list(visible_route_lines(status, keep_fence_breaks=True))
     outside_fences = [False] * len(lines)
     prose = []

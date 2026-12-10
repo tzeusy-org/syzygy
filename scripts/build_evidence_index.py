@@ -134,7 +134,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import hashlib
 import json
 import os
 import posixpath
@@ -144,6 +143,11 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Iterable
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_hex, sha256_text
 
 EVIDENCE_PREFIX = "docs/evidence/"
 RELIANCE_CLASSES = (
@@ -178,7 +182,7 @@ TOKEN = re.compile(r"[A-Za-z0-9_./-]+")
 TAIL = re.compile(r"[A-Za-z0-9_./-]+$")
 HEAD = re.compile(r"^[A-Za-z0-9_./-]+")
 BARE_LINE = re.compile(r"^\s*[A-Za-z0-9_./-]+\s*$")
-EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
+EMPTY_SHA256 = sha256_hex(b"")
 HEX64 = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
 COMMIT_HEX = re.compile(r"[0-9a-f]{7,40}")
 DATE_TOKEN = re.compile(r"-\d{4}-\d{2}-\d{2}")
@@ -344,7 +348,7 @@ def build(root: Path) -> tuple[str, collections.Counter]:
     evidence = [p for p in files if p.startswith(EVIDENCE_PREFIX)]
     ev_set = set(evidence)
     blobs = {p: (root / p).read_bytes() for p in evidence}
-    digests = {p: hashlib.sha256(b).hexdigest() for p, b in blobs.items()}
+    digests = {p: sha256_hex(b) for p, b in blobs.items()}
     by_digest: dict[str, list[str]] = collections.defaultdict(list)
     for p, d in digests.items():
         by_digest[d].append(p)
@@ -434,13 +438,13 @@ def selftest() -> int:
     import shutil
     E = EVIDENCE_PREFIX
     bound_body = '{"commit": "abcdef1", "verdict": "PASS", "subject": "x/y.ts"}\n'
-    bound_digest = hashlib.sha256(bound_body.encode()).hexdigest()
+    bound_digest = sha256_text(bound_body)
     dig_body = '{"kind": "digest-only"}\n'
-    dig_digest = hashlib.sha256(dig_body.encode()).hexdigest()
+    dig_digest = sha256_text(dig_body)
     nested_body = "nested, named by digest only\n"
-    nested_digest = hashlib.sha256(nested_body.encode()).hexdigest()
+    nested_digest = sha256_text(nested_body)
     dual_body = '{"kind": "path-cited and digest-cited"}\n'
-    dual_digest = hashlib.sha256(dual_body.encode()).hexdigest()
+    dual_digest = sha256_text(dual_body)
     snapshot_row = json.dumps({k: None for k in ROW_KEYS} | {"path": E + "snapped-2026-01-01.json"})
     files = {
         E + "bound-2026-01-01.json": bound_body,

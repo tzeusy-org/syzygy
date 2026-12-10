@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from check_spec_reconciliation import (
+from syzygy_gov.manifest import (
     ADOPTION_LEDGER_TITLE,
     ADOPTION_TABLE_DIVIDER,
     ADOPTION_TABLE_HEADER,

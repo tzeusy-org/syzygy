@@ -96,7 +96,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import importlib
 import json
 import os
@@ -113,7 +112,25 @@ from typing import Callable
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import record_pwb_behavior_amendment_acts as beh  # noqa: E402
+from syzygy_gov.digest import git_blob_oid, sha256_hex  # noqa: E402
+from syzygy_gov.gitio import run_git  # noqa: E402
+from syzygy_gov.manifest import (  # noqa: E402
+    DISPOSITION_FINDING_FORMS,
+    FINDING_BOLD_RE,
+    RAW_FINDING_FORMS,
+    ROW_RE,
+    VERSIONED_LATER,
+    finding_number_set,
+    raw_findings_section,
+    rows_hash_tree,
+    strip_fenced_code,
+)
+from syzygy_gov.patch import (  # noqa: E402
+    DIFF_TARGET_RE as PATCH_TARGET_RE,
+    patch_files as _patch_files,
+    patch_package_apply,
+    patch_package_findings,
+)
 
 DECISIONS = pathlib.Path(".syzygy/governance/decisions")
 AGGREGATE_REL = DECISIONS / "ACCEPTANCE-ACT-RECORD.md"
@@ -251,24 +268,14 @@ def _module(name: str):
     return importlib.import_module(name)
 
 
-def _rows_hash_tree(root: pathlib.Path, manifest: pathlib.Path) -> bool:
-    target = root / manifest
-    if not target.is_file():
-        return False
-    rows = beh.ROW_RE.findall(target.read_text(encoding="utf-8"))
-    if not rows:
-        return False
-    for sha, path in rows:
-        file = root / path
-        if not file.is_file():
-            return False
-        actual = beh.digest(file.read_bytes())
-        # A later performed act or sign-off may have re-patched this row; it
-        # is history when the tree hashes to that source's own manifest row.
-        if actual != sha and actual not in beh._later_rows(
-                root, None, path, skip_manifest=manifest):
-            return False
+def _later_package_guard(root: pathlib.Path, package: str) -> bool:
+    if package == "three-surface-poc-governedby-reference-amendment":
+        return bool(_module("prepare_three_surface_poc_governedby_reference_recording").is_signed(root))
     return True
+
+
+def _rows_hash_tree(root: pathlib.Path, manifest: pathlib.Path) -> bool:
+    return rows_hash_tree(root, manifest, package_guard=_later_package_guard)
 
 
 # --- a package of bare patches (no manifest, no builder) --------------------
@@ -282,70 +289,10 @@ POC_SUBJECTS = tuple(sorted((
     POC_CHANGE / ".openspec.yaml", POC_CHANGE / "CONTRACT-COVERAGE.md", POC_GOVERNING,
     POC_CHANGE / "design.md", POC_CHANGE / "proposal.md", POC_SPEC,
 ), key=lambda path: path.as_posix()))
-PATCH_TARGET_RE = re.compile(r"^\+\+\+ b/(.+)$", re.MULTILINE)
 
 
 def _patches(root: pathlib.Path, proposed: pathlib.Path) -> list[pathlib.Path]:
-    return sorted((root / proposed).glob("*.patch"), key=lambda path: path.name)
-
-
-def patch_package_findings(root: pathlib.Path, proposed: pathlib.Path,
-                           subjects: tuple[pathlib.Path, ...], spec: pathlib.Path,
-                           governing: pathlib.Path, generate: Callable) -> list[str]:
-    """The checks the package's review ran, in a scratch copy of the subjects:
-    every patch targets a subject, applies (`git apply --check`, then in
-    order), and the generator over the patched spec reproduces the patched
-    dependency declaration byte for byte."""
-    patches = _patches(root, proposed)
-    if not patches:
-        return [f"no patches under {proposed.as_posix()}"]
-    names = {rel.as_posix() for rel in subjects}
-    findings = []
-    for patch in patches:
-        targets = PATCH_TARGET_RE.findall(patch.read_text(encoding="utf-8"))
-        if len(targets) != 1 or targets[0] not in names:
-            findings.append(f"{patch.name} targets {targets}, not exactly one subject")
-    if findings:
-        return findings
-    with tempfile.TemporaryDirectory() as directory:
-        base = pathlib.Path(directory)
-        for rel in subjects:
-            (base / rel).parent.mkdir(parents=True, exist_ok=True)
-            (base / rel).write_bytes((root / rel).read_bytes())
-        for patch in patches:
-            done = subprocess.run(["git", "apply", "--check", "--whitespace=nowarn", str(patch)],
-                                  cwd=base, capture_output=True, text=True)
-            if done.returncode != 0:
-                findings.append(f"{patch.name} does not apply: {done.stderr.strip()}")
-        if findings:
-            return findings
-        for patch in patches:
-            done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)],
-                                  cwd=base, capture_output=True, text=True)
-            if done.returncode != 0:
-                return [f"{patch.name} does not apply in order: {done.stderr.strip()}"]
-        out, errors = generate((base / spec).read_text(encoding="utf-8"))
-        if errors or out is None:
-            return ["patched spec warrants do not validate: " + " | ".join(errors)]
-        if out.encode("utf-8") != (base / governing).read_bytes():
-            findings.append("patched GOVERNING-DEPENDENCIES.md differs from its regeneration")
-    return findings
-
-
-def patch_package_apply(root: pathlib.Path, proposed: pathlib.Path, findings) -> int:
-    """Apply the patches in place, only after the package's checks pass."""
-    problems = findings(root)
-    if problems:
-        print("refusing to apply: " + " | ".join(problems))
-        return 1
-    for patch in _patches(root, proposed):
-        done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(patch)],
-                              cwd=root, capture_output=True, text=True)
-        if done.returncode != 0:
-            print(f"{patch.name} did not apply: {done.stderr.strip()}")
-            return 1
-        print(f"applied {patch.name}")
-    return 0
+    return _patch_files(root / proposed)
 
 
 def p115_package_apply(root: pathlib.Path) -> int:
@@ -414,7 +361,7 @@ def p115_tracked(root: pathlib.Path, head: bytes, index: bytes,
         if actual_mode != mode:
             raise ValueError(f"P115 tracked working mode differs from the admitted object: {rel}")
         if rel not in exempt:
-            actual = hashlib.new(algorithm, b"blob " + str(len(body)).encode() + b"\0" + body).hexdigest().encode()
+            actual = git_blob_oid(body, algorithm=algorithm)
             if actual != oid:
                 raise ValueError(f"P115 tracked working bytes differ from the admitted object: {rel}")
 
@@ -452,7 +399,7 @@ def p115_apply_batch(root: pathlib.Path, journal: pathlib.Path, before: dict,
         path.write_bytes(body)
         names.append(str(path))
         rows.append({"source": rel.as_posix(), "copy": str(path), "bytes": len(body),
-                     "sha256": hashlib.sha256(body).hexdigest()})
+                     "sha256": sha256_hex(body)})
     # Child repository location is closed; credentials/config/PATH and the
     # process environment are unchanged. No parent Git metadata is discovered.
     env = os.environ.copy()
@@ -463,8 +410,8 @@ def p115_apply_batch(root: pathlib.Path, journal: pathlib.Path, before: dict,
         env.pop(name, None)
     env.update(GIT_DIR=str(metadata), GIT_WORK_TREE=str(projection), GIT_INDEX_FILE=str(metadata / "index"))
     batch = ["git", "apply", "--whitespace=nowarn", "--unidiff-zero"]
-    evidence.update(orderedPatches=rows, batchSha256=hashlib.sha256(json.dumps(
-        [(r["source"], r["sha256"]) for r in rows], separators=(",", ":")).encode()).hexdigest(),
+    evidence.update(orderedPatches=rows, batchSha256=sha256_hex(json.dumps(
+        [(r["source"], r["sha256"]) for r in rows], separators=(",", ":")).encode()),
         cwd=str(projection), gitDir=str(metadata), gitWorkTree=str(projection),
         gitIndexFile=str(metadata / "index"), commands=[])
 
@@ -499,10 +446,10 @@ def p115_apply_batch(root: pathlib.Path, journal: pathlib.Path, before: dict,
             or any(p115_read(projection / rel) != proposed[rel] for rel in reference.SUBJECTS)
             or p115_read(projection / reference.SUBJECTS[0]) != before[reference.SUBJECTS[0]]
             or sum(p115_read(projection / rel) != before[rel] for rel in reference.SUBJECTS) != 5
-            or any(hashlib.sha256(p115_read(projection / rel)).hexdigest() != sha
+            or any(sha256_hex(p115_read(projection / rel)) != sha
                    for sha, rel in reference.manifest_rows(root))):
         raise ValueError("P115 private batch outputs differ from exact six subjects/five changes/manifest")
-    evidence["validatedOutputs"] = {str(rel): hashlib.sha256(proposed[rel]).hexdigest()
+    evidence["validatedOutputs"] = {str(rel): sha256_hex(proposed[rel])
                                     for rel in reference.SUBJECTS}
 
 
@@ -692,7 +639,7 @@ def p115_recovery_observation(root: pathlib.Path, before: dict, before_identity:
     for rel, original in before.items():
         try:
             body, actual_identity = p115_observe(root / rel)
-            row = {"path": str(rel), "sha256": None if body is None else hashlib.sha256(body).hexdigest(),
+            row = {"path": str(rel), "sha256": None if body is None else sha256_hex(body),
                    "identity": actual_identity, "kind": "absent" if body is None else "regular"}
             if rel not in blocked:
                 witnessed = rel not in owned_order or rel in restored
@@ -764,7 +711,7 @@ def p115_recover(root: pathlib.Path, before: dict, outputs: dict, before_identit
 
 def p115_payload_inventory(journal: pathlib.Path) -> list[dict]:
     return [{"path": p.name, "bytes": p.stat().st_size,
-             "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+             "sha256": sha256_hex(p.read_bytes())}
             for p in sorted(journal.iterdir()) if p.is_file()] if journal.exists() else []
 
 
@@ -779,7 +726,7 @@ def p115_private_inventory(journal: pathlib.Path) -> list[dict]:
             if stat.S_ISREG(kind):
                 body = path.read_bytes()
                 rows.append({"path": rel, "kind": "regular", "bytes": len(body),
-                             "sha256": hashlib.sha256(body).hexdigest()})
+                             "sha256": sha256_hex(body)})
             else:
                 rows.append({"path": rel, "kind": "directory" if stat.S_ISDIR(kind) else "nonregular"})
     return rows
@@ -886,7 +833,7 @@ def p115_attempt(root: pathlib.Path, *, operation: str, pkg: Package | None = No
         if set(current) != set(reference.SUBJECTS) or any(current[p] != before[p] for p in current):
             raise ValueError("P115 validated subjects differ from captured preimages")
         if (set(proposed) != set(reference.SUBJECTS) or any(
-                hashlib.sha256(proposed[pathlib.Path(p)]).hexdigest() != sha
+                sha256_hex(proposed[pathlib.Path(p)]) != sha
                 for sha, p in reference.manifest_rows(root))):
             raise ValueError("P115 proposed outputs differ from the exact six-row manifest")
         outputs = {**before, **proposed}
@@ -950,11 +897,11 @@ def p115_attempt(root: pathlib.Path, *, operation: str, pkg: Package | None = No
         outcome = journal.with_name(journal.name + ".ATTEMPT.json")
         receipt = {"scope": "P115 " + operation + " attempt; selftest calls are synthetic/no owner action",
                    "operation": operation, "batch": batch_evidence,
-                   "ranAt": head.decode().strip(), "indexSha256": hashlib.sha256(index).hexdigest(),
+                   "ranAt": head.decode().strip(), "indexSha256": sha256_hex(index),
                    "attemptId": journal.name,
                    "capturedAt": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
                    "state": "prepared", "paths": [],
-                   "validationInputs": {str(p): None if b is None else hashlib.sha256(b).hexdigest()
+                   "validationInputs": {str(p): None if b is None else sha256_hex(b)
                                         for p,b in sorted(captured.items())}}
         for number, rel in enumerate(paths):
             body = before[rel]
@@ -962,8 +909,8 @@ def p115_attempt(root: pathlib.Path, *, operation: str, pkg: Package | None = No
             if body is not None:
                 (outcome.parent / name).write_bytes(body)
             receipt["paths"].append({"path": rel.as_posix(),
-                "before": None if body is None else hashlib.sha256(body).hexdigest(),
-                "after": None if outputs[rel] is None else hashlib.sha256(outputs[rel]).hexdigest(),
+                "before": None if body is None else sha256_hex(body),
+                "after": None if outputs[rel] is None else sha256_hex(outputs[rel]),
                 "preimage": None if body is None else name})
         persist(unchanged)
         unchanged()
@@ -976,7 +923,7 @@ def p115_attempt(root: pathlib.Path, *, operation: str, pkg: Package | None = No
             unchanged()
             def published(identity, rel=rel):
                 publications[rel] = P115Publication(journal.name, rel, identity, stat.S_IFREG,
-                    outputs[rel], hashlib.sha256(outputs[rel]).hexdigest())
+                    outputs[rel], sha256_hex(outputs[rel]))
                 owned_order.append(rel)
                 expected[rel], target_identity[rel] = outputs[rel], identity
             p115_write(root / rel, outputs[rel], expected=expected[rel],
@@ -1905,8 +1852,8 @@ def reviewed_package_digest(root: pathlib.Path, pkg: Package, commit: str) -> st
         file = root / rel
         if file.is_symlink() or not file.is_file():
             raise ValueError(f"reviewed package file {rel} is missing or not a regular file")
-        lines.append(f"{beh.digest(file.read_bytes())}  {rel}\n")
-    return beh.digest("".join(lines).encode("utf-8"))
+        lines.append(f"{sha256_hex(file.read_bytes())}  {rel}\n")
+    return sha256_hex("".join(lines).encode("utf-8"))
 
 
 def qualifier_allowed(qualifier: str) -> bool:
@@ -1957,7 +1904,7 @@ def split_recap(section: str, findings_end: str | None) -> str:
                          "of the findings section, not exactly one")
     head, recap = "".join(lines[:starts[0]]), "".join(lines[starts[0]:])
     marks = [line.strip() for line in recap.splitlines()
-             if SEVERITY_RE.match(line) or beh.FINDING_BOLD_RE.match(line)
+             if SEVERITY_RE.match(line) or FINDING_BOLD_RE.match(line)
              or FINDING_OPENER_RE.match(line) or SEVERITY_TAG_RE.search(line)]
     if marks:
         raise ValueError(f"the declared recap carries a finding or a blocking/revise severity: "
@@ -1966,9 +1913,9 @@ def split_recap(section: str, findings_end: str | None) -> str:
 
 
 def review_findings(review: str, findings_end: str | None = None) -> dict[int, str]:
-    section = split_recap(beh._raw_findings_section(review, FINDINGS_HEADING), findings_end)
-    numbers = beh._finding_number_set(
-        section, label="review findings", forms=beh.RAW_FINDING_FORMS)
+    section = split_recap(raw_findings_section(review, FINDINGS_HEADING), findings_end)
+    numbers = finding_number_set(
+        section, label="review findings", forms=RAW_FINDING_FORMS)
     severities = {}
     for n, sev, qualifier in SEVERITY_RE.findall(section):
         if sev == "note" and not qualifier_allowed(qualifier):
@@ -1999,8 +1946,8 @@ def validate_disposition(root: pathlib.Path, review_rel: str, disposition_rel: s
     if f"Reviewed record: {review_rel}" not in text.splitlines():
         raise ValueError("disposition record does not name the reviewed raw on a "
                          "`Reviewed record:` line")
-    actual = beh._finding_number_set(
-        text, label="disposition record", forms=beh.DISPOSITION_FINDING_FORMS)
+    actual = finding_number_set(
+        text, label="disposition record", forms=DISPOSITION_FINDING_FORMS)
     if actual != set(findings):
         raise ValueError(f"disposition record findings {sorted(actual)} do not match "
                          f"the review's {sorted(findings)}")
@@ -2043,7 +1990,7 @@ def names_token(review: str, name: str) -> bool:
     character follows, so `<key>.` closes a sentence but `<key>.v2` is another
     name."""
     token = re.compile(r"(?<![\w.-])" + re.escape(name) + r"(?![\w-]|\.\w)")
-    return bool(token.search(beh._strip_fenced_code(review)))
+    return bool(token.search(strip_fenced_code(review)))
 
 
 def review_binds(root: pathlib.Path, pkg: Package, review_rel: str) -> None:
@@ -2071,7 +2018,7 @@ def review_binds(root: pathlib.Path, pkg: Package, review_rel: str) -> None:
     subject = root / pkg.subject
     if not subject.is_file():
         raise ValueError(f"reviewed subject {pkg.subject.as_posix()} is missing")
-    actual = beh.digest(pkg.subject_bytes(root) if pkg.subject_bytes else subject.read_bytes())
+    actual = sha256_hex(pkg.subject_bytes(root) if pkg.subject_bytes else subject.read_bytes())
     if head_digest != actual:
         raise ValueError(f"review head digest is not the sha256 of the reviewed subject "
                          f"{pkg.subject.as_posix()}")
@@ -2095,7 +2042,7 @@ def verify_reviewed(root: pathlib.Path, pkg: Package, review_rel: str,
 
 
 def _git(root: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    return run_git(root, *args, text=True)
 
 
 def package_unchanged(root: pathlib.Path, pkg: Package, commit: str,
@@ -2149,7 +2096,7 @@ def installed_lines(pkg: Package, root: pathlib.Path | None, instant: str | None
     if pkg.installed is None:
         return ""
     path = (root or ROOT) / pkg.installed
-    sha = installed_sha or (beh.digest(path.read_bytes()) if path.is_file() else "absent")
+    sha = installed_sha or (sha256_hex(path.read_bytes()) if path.is_file() else "absent")
     return (f"Recorded at (UTC): {instant}\n\n"
             "Act type: `adopt-registry-entry`\n\n"
             "Project identity: `project:syzygy`\n\n"
@@ -2217,7 +2164,7 @@ def checked_phrase(pkg: Package) -> str:
 
 def applied_rows(root: pathlib.Path, pkg: Package) -> tuple[tuple[str, str], ...]:
     """(sha256, path) of each declared applied subject, hashed from the tree."""
-    return tuple((beh.digest((root / rel).read_bytes()), rel.as_posix())
+    return tuple((sha256_hex((root / rel).read_bytes()), rel.as_posix())
                  for rel in pkg.applied_subjects)
 
 
@@ -2226,7 +2173,7 @@ def recorded_rows(pkg: Package, text: str) -> tuple[tuple[str, str], ...]:
     package's declared subjects, in order."""
     if not pkg.applied_subjects:
         return ()
-    rows = tuple(beh.ROW_RE.findall(text))
+    rows = tuple(ROW_RE.findall(text))
     if [path for _sha, path in rows] != [rel.as_posix() for rel in pkg.applied_subjects]:
         raise ValueError("record's applied rows do not name exactly the package's subjects")
     return rows
@@ -2479,7 +2426,7 @@ def check(root: pathlib.Path, pkg: Package, version: str) -> int:
             if pkg.replaced_bytes is None:
                 raise ValueError("a later version replaced this entry, and this package names no "
                                  "bytes to hold the record's SHA-256 to")
-            if beh.digest(pkg.replaced_bytes(root)) != replaced_sha:
+            if sha256_hex(pkg.replaced_bytes(root)) != replaced_sha:
                 raise ValueError("the record's installed SHA-256 is not the SHA-256 of the bytes the "
                                  "later version takes as its base")
         if text != render_record(pkg, version, f["Date"], f["Owner selection"], f["Review"],
@@ -2533,7 +2480,7 @@ STUB_SUBJECT_BYTES = b"specification bytes\n"
 def stub_review(commit: str, verdict: str = "CONFIRM", findings: str = "No findings.",
                 extra_head: str = "") -> str:
     return (f"# Review — stub-package\nReviewed commit: {commit}\n"
-            f"Manifest SHA-256: {beh.digest(STUB_SUBJECT_BYTES)}\nVerdict: {verdict}\n{extra_head}\n"
+            f"Manifest SHA-256: {sha256_hex(STUB_SUBJECT_BYTES)}\nVerdict: {verdict}\n{extra_head}\n"
             f"## Findings\n\n{findings}\n")
 
 
@@ -2589,7 +2536,7 @@ def stub_dir_digest(files: dict[str, bytes]) -> str:
     """The brief's directory digest over ``files`` (names under STUB_DIR)."""
     rows = sorted((f"{STUB_DIR.as_posix()}/{name}", body) for name, body in files.items())
     rows.sort(key=lambda row: row[0].encode("utf-8"))
-    return beh.digest("".join(f"{beh.digest(body)}  {rel}\n" for rel, body in rows).encode())
+    return sha256_hex("".join(f"{sha256_hex(body)}  {rel}\n" for rel, body in rows).encode())
 
 
 def package_digest_fixtures(results, refused, run_record, run_check, pkg) -> None:
@@ -2636,7 +2583,7 @@ def package_digest_fixtures(results, refused, run_record, run_check, pkg) -> Non
         code, out = run_record(tmp, nomanifest)
         rec = tmp / record_rel(pkg, "1.0")
         text = rec.read_text() if rec.exists() else ""
-        row = f"{beh.digest(b'applied' + bytes([10]))}  applied.txt\n"
+        row = f"{sha256_hex(b'applied' + bytes([10]))}  applied.txt\n"
         results.append(("a `Package digest:` head binds a manifest-less package over the reviewed "
                         "file set (a sibling record added since left out), records its applied "
                         "rows, and checks",
@@ -2699,7 +2646,7 @@ def package_digest_fixtures(results, refused, run_record, run_check, pkg) -> Non
             lambda c: head(c, [f"Package Digest: {good}"]),
             expect="exactly one `Manifest SHA-256:`")
     labelled = _dc.replace(pkg, head_label="PWB")
-    stub_digest = beh.digest(STUB_SUBJECT_BYTES)
+    stub_digest = sha256_hex(STUB_SUBJECT_BYTES)
     attempt("a package digest line inside a two-package head",
             lambda c: (f"# R\nReviewed commit: {c}\nPWB manifest SHA-256: {stub_digest}\n"
                        f"POC manifest SHA-256: {'cd' * 32}\nPWB verdict: CONFIRM\n"
@@ -2709,7 +2656,7 @@ def package_digest_fixtures(results, refused, run_record, run_check, pkg) -> Non
     # The bare-patch helpers: a patch that applies and a declaration the
     # generator reproduces pass; each broken input is a finding.
     def generate(text):
-        return f"declaration of {beh.digest(text.encode())}\n", []
+        return f"declaration of {sha256_hex(text.encode())}\n", []
 
     old, new = "old\n", "new\n"
     spec, gov = pathlib.Path("a/spec.md"), pathlib.Path("a/gov.md")
@@ -2744,7 +2691,7 @@ def package_digest_fixtures(results, refused, run_record, run_check, pkg) -> Non
             applied_code = patch_package_apply(root, pathlib.Path("p"), findings_of)
         rec = pathlib.Path("rec.md")
         before_record = patch_package_applied(root, pathlib.Path("p"), rec)
-        (root / rec).write_text(f"{beh.digest(new.encode())}  {spec.as_posix()}\n")
+        (root / rec).write_text(f"{sha256_hex(new.encode())}  {spec.as_posix()}\n")
         after_record = patch_package_applied(root, pathlib.Path("p"), rec)
         # A later sign-off re-patches a file the record has no row for: the
         # patches no longer reverse, but the recorded rows still decide.
@@ -2869,11 +2816,11 @@ def selftest() -> int:
         # A row a later performed sign-off re-patched is history; any other
         # drift still fails.
         root = pathlib.Path(t)
-        later_record, later_manifest = next(iter(beh.VERSIONED_LATER.values()))
+        later_record, later_manifest = next(iter(VERSIONED_LATER.values()))
         own = pathlib.Path("own-manifest.txt")
         target = "subject.md"
         (root / target).write_text("v2\n")
-        sha_old, sha_new = beh.digest(b"v1\n"), beh.digest(b"v2\n")
+        sha_old, sha_new = sha256_hex(b"v1\n"), sha256_hex(b"v2\n")
         (root / own).write_text(f"{sha_old}  {target}\n")
         results.append(("applied: a row the tree no longer hashes to fails with no later source",
                         not _rows_hash_tree(root, own)))
@@ -2883,7 +2830,7 @@ def selftest() -> int:
         (root / later_manifest).write_text(f"{sha_new}  {target}\n")
         results.append(("applied: a row a later performed sign-off re-patched is history",
                         _rows_hash_tree(root, own)))
-        (root / later_manifest).write_text(f"{beh.digest(b'other')}  {target}\n")
+        (root / later_manifest).write_text(f"{sha256_hex(b'other')}  {target}\n")
         results.append(("applied: a later manifest digest the tree does not hash to still fails",
                         not _rows_hash_tree(root, own)))
 
@@ -2919,7 +2866,7 @@ def selftest() -> int:
     import dataclasses as _dc
     labelled = _dc.replace(pkg, head_label="PWB")
     other_label = _dc.replace(pkg, head_label="POC")
-    stub_digest = beh.digest(STUB_SUBJECT_BYTES)
+    stub_digest = sha256_hex(STUB_SUBJECT_BYTES)
 
     def two_head(commit, *, lines=None, findings="No findings.", title=True):
         head = lines if lines is not None else [
@@ -3175,7 +3122,7 @@ def selftest() -> int:
     refused("the reviewed subject edited after the review", mutate=edit_subject,
             expect="head digest is not the sha256")
     refused("a head digest that is not the subject's",
-            review=lambda c: stub_review(c).replace(beh.digest(STUB_SUBJECT_BYTES), "f" * 64),
+            review=lambda c: stub_review(c).replace(sha256_hex(STUB_SUBJECT_BYTES), "f" * 64),
             expect="head digest is not the sha256")
     refused("a raw that does not name the package",
             review=lambda c: stub_review(c).replace("stub-package", "other-package"),
@@ -3530,7 +3477,7 @@ def selftest() -> int:
         at = dict(root=tmp, instant="2026-10-06T09:30:00Z")
         first = render_record(reg, *args, **at)
         results.append(("a registry-entry record names the installed entry and its SHA-256",
-                        "Installed entry SHA-256: " + beh.digest(entry_bytes) in first
+                        "Installed entry SHA-256: " + sha256_hex(entry_bytes) in first
                         and "approves no registry or policy byte" not in first))
         results.append(("a registry-entry record carries RFC3-16(b) items 4, 6, 8 and 9",
                         all(line in first for line in (
@@ -3611,7 +3558,7 @@ def selftest() -> int:
             # Round-1 Finding 3, probe B: a forged SHA-256 line in the replaced
             # record, regenerated consistently, must fail.
             rec10 = tmp / record_rel(reg, "1.0")
-            rec10.write_text(kept.replace(beh.digest(b'{"entry": 1}\n'), "0" * 64), encoding="utf-8")
+            rec10.write_text(kept.replace(sha256_hex(b'{"entry": 1}\n'), "0" * 64), encoding="utf-8")
             forged = check(tmp, reg, "1.0")
             rec10.write_text(kept, encoding="utf-8")
             unheld = check(tmp, dataclasses_replace(reg, replaced_bytes=None), "1.0")
@@ -3621,7 +3568,7 @@ def selftest() -> int:
                         "record checkable by that record's own SHA-256, and the later record binds "
                         "the installed bytes",
                         wrote2 == 0 and old_ok == 0 and new_ok == 0 and new_drift == 1
-                        and "Installed entry SHA-256: " + beh.digest(b'{"entry": 1}\n') in kept))
+                        and "Installed entry SHA-256: " + sha256_hex(b'{"entry": 1}\n') in kept))
         results.append(("a replaced version's record with a forged SHA-256 line fails --check, held to "
                         "the later version's base bytes; one naming no such bytes fails closed",
                         forged == 1 and unheld == 1))

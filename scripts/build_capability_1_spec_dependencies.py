@@ -15,10 +15,14 @@ The generator quotes no clause prose — identifiers only. Totals are
 computed, never transcribed (verification rule 3).
 """
 
-import hashlib
 import os
 import re
 import sys
+
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE = os.path.join(ROOT, "openspec", "changes",
@@ -199,7 +203,7 @@ def generate(spec_text):
     reqs, errors = parse(spec_text)
     if errors:
         return None, errors
-    digest = hashlib.sha256(spec_text.encode()).hexdigest()
+    digest = sha256_text(spec_text)
     return render(reqs, digest), []
 
 

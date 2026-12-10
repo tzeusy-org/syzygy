@@ -11,8 +11,11 @@ test fails; a run that reports no selected test, a test file that fails to load,
 failed test or a run past the timeout (`--timeout SEC`, default 900) is `errored`, never killed. A legacy `@syzygy/...` record project maps to
 the tier its test files are in (scripts/rule6_projects.py) or the record is refused. `--selftest` runs the classifier's fixtures. OUT.json names the commit, each record's path and sha256, whether each mutated and test file at
 HEAD has the bytes the record names, and per mutant its `old`/`new`, the selector and the failed test names."""
-import hashlib, importlib.util, json, os, subprocess, sys, tempfile, datetime
-_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rule6_projects.py'))
+import importlib.util, json, os, subprocess, sys, tempfile, datetime
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path: sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_hex as sha
+_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(_SCRIPTS_DIR, 'rule6_projects.py'))
 projects = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(projects)
 
 def classify(result):
@@ -40,7 +43,6 @@ if len(args) < 6 or '--selector' not in args or '--out' not in args: sys.exit(__
 tree = os.path.abspath(args[0])
 selector, out_path = args[args.index('--selector') + 1], args[args.index('--out') + 1]
 record_paths = [a for i, a in enumerate(args[1:], 1) if a not in ('--selector', '--out') and args[i - 1] not in ('--selector', '--out')]
-sha = lambda b: hashlib.sha256(b).hexdigest()
 
 def run(cmd): return subprocess.run(cmd, cwd=tree, capture_output=True)
 def at_head(path): return run(['git', 'show', f'HEAD:{path}']).stdout

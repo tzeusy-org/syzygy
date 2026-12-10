@@ -47,15 +47,13 @@ def run_limited(cmd, cwd, timeout):
         return None, out or '', True
 def selftest():
     src = "export const INTEGRATION_TESTS: readonly string[] = [\n  'a/src/i.test.ts',\n];\nexport const E2E_TESTS: readonly string[] = [\n  'a/src/e.test.ts',\n];\nexport const LIVE_TESTS: readonly string[] = [\n  'a/src/l.test.ts',\n];\n"
+    _scripts_dir = os.path.dirname(os.path.abspath(__file__))
+    if _scripts_dir not in sys.path:
+        sys.path.insert(0, _scripts_dir)
+    from syzygy_gov.selftest import refused as _refused
     ok = lambda p, tests: resolve_project('.', p, tests, src)
-    def refused(p, tests):
-        try: ok(p, tests)
-        except SystemExit as e: return str(e)
-        return None
-    def refused_with(source):
-        try: resolve_project('.', '@syzygy/x', ['a/src/u.test.ts'], source)
-        except SystemExit as e: return str(e)
-        return None
+    refused = lambda p, tests: _refused(lambda: ok(p, tests), SystemExit)
+    refused_with = lambda source: _refused(lambda: resolve_project('.', '@syzygy/x', ['a/src/u.test.ts'], source), SystemExit)
     checks = [('tier name passes through', ok('e2e', ['a/src/u.test.ts']) == 'e2e'),
               ('legacy unit file', ok('@syzygy/x', ['a/src/u.test.ts']) == 'unit'),
               ('legacy integration file', ok('@syzygy/x', ['a/src/i.test.ts']) == 'integration'),

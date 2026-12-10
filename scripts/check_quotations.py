@@ -96,7 +96,9 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from check_governance import _is_raw_review  # noqa: E402
+from syzygy_gov.gitio import git_history, run_git  # noqa: E402
+from syzygy_gov.report import is_raw_review as _is_raw_review  # noqa: E402
+from syzygy_gov.selftest import ExpectRunner  # noqa: E402
 
 EXTENSIONS = ("md", "py", "yaml", "yml", "txt", "json", "ts", "mjs", "toml")
 LOCATOR = (r"`?(?P<path>[A-Za-z0-9_][A-Za-z0-9_./\-]*\.(?:"
@@ -260,35 +262,6 @@ def resolve(citer, path, corpus, tracked):
         return out
     return [rel for rel in tracked if rel.endswith("/" + path) and rel in corpus]
 
-
-def git_history(root):
-    """Return `revisions(path)`: (short sha, text) per committed revision."""
-    cache = {}
-
-    def revisions(path):
-        if path in cache:
-            return cache[path]
-        log = subprocess.run(
-            ["git", "-C", root, "log", "--follow", "--format=%h",
-             "--name-only", "--", path],
-            capture_output=True, text=True).stdout.split("\n")
-        out, sha = [], None
-        for line in log:
-            if not line.strip():
-                continue
-            if sha is None:
-                sha = line.strip()
-                continue
-            blob = subprocess.run(["git", "-C", root, "show",
-                                   f"{sha}:{line.strip()}"],
-                                  capture_output=True, text=True)
-            if blob.returncode == 0:
-                out.append((sha, blob.stdout))
-            sha = None
-        cache[path] = out
-        return out
-
-    return revisions
 
 
 @dataclasses.dataclass
@@ -492,17 +465,12 @@ def fake_revisions(path):
 
 
 def _git(cwd, *args):
-    subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True)
+    run_git(cwd, *args, check=True)
 
 
 def selftest():
-    failed = total = 0
-
-    def expect(name, ok, got):
-        nonlocal failed, total
-        total += 1
-        failed += not ok
-        print(f"{'ok  ' if ok else 'FAIL'}  {name}: {got}")
+    runner = ExpectRunner()
+    expect = runner.expect
 
     for name, text, want in CASES:
         corpus = dict(FIXTURE, **{"docs/CITER.md": text + "\n"})
@@ -575,8 +543,8 @@ def selftest():
         expect("git history across a rename: one amended, one finding",
                got == (1, 1), f"findings/amended {got}")
 
-    print(f"selftest: {total - failed} of {total} passed")
-    return 1 if failed else 0
+    print(f"selftest: {runner.total - runner.failed} of {runner.total} passed")
+    return 1 if runner.failed else 0
 
 
 def main():

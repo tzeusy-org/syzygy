@@ -6,8 +6,11 @@ from an answer. A run with no report, no test that ran (all skipped or todo coun
 has outcome `errored`, never a kill. A legacy `@syzygy/...` record project maps to the tier its test files are in (scripts/rule6_projects.py)
 or the run is refused. `--selftest` runs the fixtures.
 usage: python3 scripts/rule6_timeout_rerun.py TREE RECORD.json OUT.json TIMEOUT_MS TEST_NAME_SUBSTRING ID [ID ...]"""
-import hashlib, importlib.util, json, os, subprocess, sys, tempfile, datetime
-_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rule6_projects.py'))
+import importlib.util, json, os, subprocess, sys, tempfile, datetime
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path: sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_file
+_spec = importlib.util.spec_from_file_location('rule6_projects', os.path.join(_SCRIPTS_DIR, 'rule6_projects.py'))
 projects = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(projects)
 def outcome(total, failed, returncode, timed_out, skipped=0):
     if timed_out or total - skipped <= 0 or returncode not in (0, 1): return 'errored'
@@ -24,8 +27,8 @@ run = lambda cmd: subprocess.run(cmd, capture_output=True, text=True, cwd=tree)
 assert not run(['git', 'status', '--porcelain', '--untracked-files=no']).stdout.strip(), 'tree not clean'
 head = run(['git', 'rev-parse', 'HEAD']).stdout.strip()
 me = os.path.abspath(__file__)
-out = {'subject': {'commit': head}, 'script': {'path': 'scripts/rule6_timeout_rerun.py', 'sha256': hashlib.sha256(open(me, 'rb').read()).hexdigest()},
-       'record': os.path.basename(record), 'recordSha256': hashlib.sha256(open(record, 'rb').read()).hexdigest(), 'testTimeoutMs': timeout, 'watchedTest': watched,
+out = {'subject': {'commit': head}, 'script': {'path': 'scripts/rule6_timeout_rerun.py', 'sha256': sha256_file(me)},
+       'record': os.path.basename(record), 'recordSha256': sha256_file(record), 'testTimeoutMs': timeout, 'watchedTest': watched,
        'ranAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'runs': []}
 for mid in ['M0-unmutated-control', *ids]:
     m = next(x for x in spec['mutants'] if x['id'] == mid)
