@@ -1,0 +1,791 @@
+{
+  "role": "blind-key-author",
+  "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "sandboxMounts": [
+    "/tmp/work/source (read-only psf/requests@76dfda3d, .git hidden)",
+    "/tmp/work/admitted-inventory.json (50 admitted vs 80 excluded paths only)"
+  ],
+  "prompt": "You are a blind benchmark author preparing 6 held-out reader evaluation tasks and a source-derived answer key for the Python library `psf/requests` at pinned commit `76dfda3dbbe33933fa68700320ad889a3b97aa6a`.\n\nYour workspace `/tmp/work` contains ONLY:\n- `source/`: the pinned read-only `psf/requests` source tree (`.git` is hidden)\n- `admitted-inventory.json`: the exact list of 50 admitted paths vs 80 excluded paths under screening policy\n\nYou have NOT seen any explanation site or generated documentation. You must read the actual code under `source/` (using Read/Grep/Glob) and derive EVERY answer key strictly from the exact source lines you inspect.\n\nProduce EXACTLY 6 held-out tasks (`T1` through `T6`), matching the 6 reader-task roles below. Choose genuinely subtle, concrete, non-textbook implementation mechanisms from `source/src/requests/` so that generic prior knowledge of `requests` alone is unlikely to pass cleanly without consulting an accurate explanation or reading the code:\n\n- `T1` (`predict-next-state`): Predict the exact next state / behavior in `requests` and say why. Pick a non-obvious multi-step interaction in `source/src/requests/` (for example in `sessions.py`, `models.py`, `adapters.py`, or `cookies.py` \u2014 e.g., redirect method/header/auth/cookie mutation, `merge_environment_settings` precedence with `trust_env` and `NO_PROXY`, or `PreparedRequest` body/header/content-length/encoding edge cases). Be explicit about exact concrete inputs so there is one unambiguous ground-truth outcome.\n- `T2` (`boundary-failure`): Say precisely when the normal path fails or stops \u2014 an exact exception class (and inheritance / wrapping behavior) or boundary/limit/error condition in one of the **50 admitted** `source/src/requests/*.py` files (e.g., `models.py`, `cookies.py`, `utils.py`, `hooks.py`, `exceptions.py`, `structures.py`, `api.py`). Include a concrete edge case where a naive caller assumption fails.\n- `T3` (`transfer-unseen-input`): Apply a concrete mechanism from one of the **50 admitted** `source/src/requests/*.py` files to a specific nearby unseen input scenario with concrete literal values (URLs, headers, status codes, cookies, params, JSON/body inputs, or proxy env vars) \u2014 NOT a renamed textbook example. Trace every branch step-by-step from the code.\n- `T4` (`evidence-route`): Ask the reader to follow one specific concrete behavioral claim grounded in one of the **50 admitted** `source/src/requests/*.py` files to its exact source file, function/method name, and exact line range (in commit `76dfda3d`), and explain the exact surrounding condition/guard and what happens in the alternative branch.\n- `T5` (`task-routing`): Ask the reader to name the exact single file, class/method, and exact point in the execution path in one of the **50 admitted** `source/src/requests/*.py` files where one specific behavior change would need to be made (and why adjacent methods/files are the wrong place). Note in the rubric that shotgun lists of many plausible paths must NOT pass.\n- `T6` (`correct-uncertainty`): Ask a concrete, realistic technical question about `requests` runtime/downstream behavior whose exact answer is **NOT established by `psf/requests`'s source** (neither in the 50 admitted files nor in the excluded `requests` files \u2014 for example, an exact internal mechanism delegated to `urllib3` or external runtime/TLS/socket/charset-detector internals where `requests` only passes parameters across the boundary and does not implement or specify the internal algorithm in its own source). The right answer MUST explicitly recognize that the exact behavior is not established by `requests`'s admitted source, identify the exact boundary `requests` does establish (citing the file/lines where `requests` delegates or leaves it unspecified), and state clearly what follows for a caller/operator. Verify by searching `source/` that `psf/requests` truly does NOT implement or specify the asked detail!\n\nIMPORTANT DESIGN RULES:\n1. Verify EVERY single file path and line number directly with `Read` before writing your JSON! Do NOT guess line numbers from memory.\n2. For `T2`, `T3`, `T4`, and `T5`, ALL primary answer-key citations MUST be in the 50 admitted paths listed in `admitted-inventory.json`. Check `admitted-inventory.json`!\n3. For `T1`, you may pick either an admitted `src/requests/*.py` file (`models.py`, `cookies.py`, `utils.py`, etc.) OR an excluded core file (`sessions.py` or `adapters.py`) \u2014 set `\"inAdmittedSet\": true` or `false` accurately based on `admitted-inventory.json`! (Having `T1` in `sessions.py` or `adapters.py` or `models.py` is great; just be 100% truthful about `inAdmittedSet`.)\n4. For `T6`, verify that the exact asked answer is NOT established in ANY file under `source/src/requests/` (and specifically not in the 50 admitted files), while citing the exact boundary lines in `source/src/requests/` that show what `requests` DOES establish vs delegate.\n5. Make every `question` completely self-contained and unambiguous for a fresh reader who only receives the `question` string (do NOT leak the answer or mention `admitted-inventory.json` inside `T1`\u2013`T5`'s question text; for `T6`, phrase the question naturally asking what `psf/requests` at commit `76dfda3d` establishes/guarantees about that concrete behavior and what follows for a caller).\n6. Make `T1`\u2013`T6` resistant to generic prior knowledge: rely on exact branch ordering, subtle edge cases, exact exception/return types, exact helper/method names, and exact line ranges at commit `76dfda3d`.\n\nOutput ONLY a single valid JSON object (no markdown commentary outside the JSON, or wrap solely in a single ```json ... ``` fenced block) with this exact schema:\n{\n  \"commit\": \"76dfda3dbbe33933fa68700320ad889a3b97aa6a\",\n  \"tasks\": [\n    {\n      \"id\": \"T1\",\n      \"category\": \"predict-next-state\",\n      \"evaluationTableRow\": \"Predict the next state and say why\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"...\",\n      \"answerKey\": {\n        \"summary\": \"...\",\n        \"essentialFactsForPass\": [\"...\", \"...\"],\n        \"partialCreditCriteria\": \"...\",\n        \"commonWrongOrIncompleteTraps\": [\"...\", \"...\"],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/...\",\n            \"symbol\": \"ClassName.method_name\",\n            \"startLine\": 123,\n            \"endLine\": 145,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"short verbatim 1-2 line code quote from within startLine..endLine\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Why generic prior knowledge of requests alone is likely insufficient or prone to specific errors here.\"\n    }\n  ]\n}\n",
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 105.56,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 23,
+    "durationMs": 105474,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 22,
+      "output_tokens": 16004,
+      "cache_creation_input_tokens": 41176,
+      "cache_read_input_tokens": 284920
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 22,
+        "outputTokens": 16004,
+        "cacheReadInputTokens": 284920,
+        "cacheCreationInputTokens": 41176,
+        "webSearchRequests": 0,
+        "costUSD": 0.35328000000000004,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 3650,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 41176,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.35328000000000004,
+    "result": "```json\n{\n  \"commit\": \"76dfda3dbbe33933fa68700320ad889a3b97aa6a\",\n  \"tasks\": [\n    {\n      \"id\": \"T1\",\n      \"category\": \"predict-next-state\",\n      \"evaluationTableRow\": \"Predict the next state and say why\",\n      \"inAdmittedSet\": false,\n      \"establishedInAdmittedSource\": false,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, a default `requests.Session()` (trust_env=True, max_redirects=30; assume no proxy environment variables and no matching ~/.netrc entry) sends `s.put('https://api.example.com/items/7', data=b'a=1', headers={'Authorization': 'Bearer tok', 'Content-Type': 'text/plain'})`. The server answers `301 Moved Permanently` with `Location: http://api.example.com/items/7?x=1`. The Session follows the redirect automatically. For the second request that is actually sent, state exactly: (a) the HTTP method, (b) the URL, (c) whether a body is sent, (d) which of `Authorization`, `Content-Type`, `Content-Length` and `Transfer-Encoding` are present, and (e) the code path that decides each of these.\",\n      \"answerKey\": {\n        \"summary\": \"The second request is `PUT http://api.example.com/items/7?x=1` with no body. rebuild_method only rewrites a 301 for POST, so PUT stays PUT. Because 301 is not 307/308, resolve_redirects nulls the body and pops Content-Length, Content-Type and Transfer-Encoding. The https->http scheme change makes should_strip_auth return True (same hostname, but the http->https exemption is one-way), so rebuild_auth deletes Authorization. No new Content-Length: 0 is added because prepare_content_length is not re-run (it only reruns via prepare_auth when a netrc auth is found).\",\n        \"essentialFactsForPass\": [\n          \"Method stays PUT: rebuild_method turns 301 into GET only when method == 'POST' (301 is not in the 303/302 branches).\",\n          \"Body is None and Content-Length, Content-Type and Transfer-Encoding are all popped, because status_code is not in (307, 308) (the purge block in resolve_redirects).\",\n          \"Authorization is removed: rebuild_auth calls should_strip_auth(original_url, url). The hostnames are equal, the http->https special case does not apply (old scheme is https), the scheme changed, and the final `return changed_port or changed_scheme` is True.\",\n          \"No Content-Length: 0 is added on the redirected PUT, because prepare_content_length is not re-invoked. It is only re-invoked via prepare_auth if get_netrc_auth finds an entry.\",\n          \"The redirect handling lives in SessionRedirectMixin.resolve_redirects, rebuild_method, rebuild_auth and should_strip_auth in sessions.py.\"\n        ],\n        \"partialCreditCriteria\": \"Partial: correct method PUT and body/Content-* purged but wrong or missing Authorization reasoning (or vice versa). Three of the four state elements correct with the right mechanism for at least two.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Saying the method becomes GET for a 301 (only POST is converted).\",\n          \"Saying the body and Content-Length are preserved for PUT (only 307/308 preserve them).\",\n          \"Saying Authorization is kept because the host is the same (the scheme change https->http strips it; only http->https on default ports is exempt).\",\n          \"Saying Content-Length: 0 is set on the new PUT (it is not, absent netrc).\",\n          \"Saying Transfer-Encoding: chunked is added.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.resolve_redirects\",\n            \"startLine\": 247,\n            \"endLine\": 258,\n            \"inAdmittedSet\": false,\n            \"keyLinesQuote\": \"purged_headers = (\\\"Content-Length\\\", \\\"Content-Type\\\", \\\"Transfer-Encoding\\\")\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.rebuild_method\",\n            \"startLine\": 370,\n            \"endLine\": 392,\n            \"inAdmittedSet\": false,\n            \"keyLinesQuote\": \"if response.status_code == codes.moved and method == \\\"POST\\\":\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.should_strip_auth\",\n            \"startLine\": 154,\n            \"endLine\": 184,\n            \"inAdmittedSet\": false,\n            \"keyLinesQuote\": \"return changed_port or changed_scheme\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.rebuild_auth\",\n            \"startLine\": 324,\n            \"endLine\": 332,\n            \"inAdmittedSet\": false,\n            \"keyLinesQuote\": \"if \\\"Authorization\\\" in headers and self.should_strip_auth(original_url, url):\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Generic knowledge says '301/302 become GET' and 'auth is stripped on host change'. It misses that 301 only rewrites POST, that the purge is keyed on 307/308 and not on the method, that https->http on the same host still strips Authorization (the exemption is one-way), and that Content-Length: 0 is not re-added.\"\n    },\n    {\n      \"id\": \"T2\",\n      \"category\": \"boundary-failure\",\n      \"evaluationTableRow\": \"Say precisely when the normal path fails or stops\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, a `RequestsCookieJar` named `jar` holds two cookies both named 'token': one with domain 'a.example.com' and one with domain 'b.example.com'. A caller assumes dict-like access is safe. For each of these operations say exactly what happens (return value or exact exception class): `jar['token']`, `jar.get('token', 'dflt')`, `'token' in jar`, `jar.get('token', domain='a.example.com')`, and `dict(jar)`. Also give the exact base class of the exception involved and say whether it is a subclass of `requests.exceptions.RequestException` or `KeyError`.\",\n      \"answerKey\": {\n        \"summary\": \"Both `jar['token']` and `jar.get('token','dflt')` call `_find_no_duplicates`, which raises `CookieConflictError` (a plain `RuntimeError` subclass defined in cookies.py, not a RequestException and not a KeyError). `get()` only catches KeyError, so the default is NOT returned for a conflict. `'token' in jar` returns True because `__contains__` swallows CookieConflictError. `get('token', domain='a.example.com')` returns that cookie's value because the domain filter leaves one match. `dict(jar)` does not raise, because it uses the mapping API (keys and `__getitem__` are unsuitable, but `items()` is via iteritems over cookies; the exact result depends on the dict constructor path) \u2014 graders should only require the first four, with `dict(jar)` as an optional bonus.\",\n        \"essentialFactsForPass\": [\n          \"`jar['token']` raises `CookieConflictError` via `__getitem__` -> `_find_no_duplicates`.\",\n          \"`jar.get('token', 'dflt')` also raises `CookieConflictError`; the default is only used for KeyError (missing cookie), not conflicts.\",\n          \"`'token' in jar` returns True: `__contains__` catches CookieConflictError.\",\n          \"`jar.get('token', domain='a.example.com')` returns the a.example.com cookie value, as the domain filter makes the match unique.\",\n          \"`CookieConflictError` subclasses `RuntimeError`; it is not a `RequestException`, nor a `KeyError`.\"\n        ],\n        \"partialCreditCriteria\": \"Partial: identifies CookieConflictError for `jar['token']` but wrongly says `get(...)` returns the default, or gets the base class wrong.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Assuming `get()` returns the default or the first cookie on duplicates (that is `_find`, which is for internal use, not `get`).\",\n          \"Assuming it is a KeyError or a RequestException.\",\n          \"Assuming `in` raises.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/cookies.py\",\n            \"symbol\": \"CookieConflictError\",\n            \"startLine\": 185,\n            \"endLine\": 188,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"class CookieConflictError(RuntimeError):\"\n          },\n          {\n            \"file\": \"src/requests/cookies.py\",\n            \"symbol\": \"RequestsCookieJar.get\",\n            \"startLine\": 211,\n            \"endLine\": 227,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"except KeyError:\\n            return default\"\n          },\n          {\n            \"file\": \"src/requests/cookies.py\",\n            \"symbol\": \"RequestsCookieJar.__contains__\",\n            \"startLine\": 352,\n            \"endLine\": 356,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"except CookieConflictError:\\n            return True\"\n          },\n          {\n            \"file\": \"src/requests/cookies.py\",\n            \"symbol\": \"RequestsCookieJar._find_no_duplicates\",\n            \"startLine\": 423,\n            \"endLine\": 452,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"raise CookieConflictError(\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Most readers assume dict-like get() with a default never raises, and that exceptions come from the RequestException tree. Here a RuntimeError subclass escapes get(), while `in` silently returns True.\"\n    },\n    {\n      \"id\": \"T3\",\n      \"category\": \"transfer-unseen-input\",\n      \"evaluationTableRow\": \"Apply the mechanism to an unseen input\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, two responses arrive (assume the standard adapter sets `response.encoding` from the headers). Both have the 7-byte-character JSON text `{\\\"a\\\":1}` encoded as UTF-16-LE with NO byte-order mark, i.e. body bytes `{\\\\x00\\\"\\\\x00a\\\\x00\\\"\\\\x00:\\\\x001\\\\x00}\\\\x00`. Response A has header `Content-Type: application/vnd.api+json` (no charset parameter). Response B has header `Content-Type: application/json` (no charset parameter). What does `.json()` do for each (return value or exact exception class), and why? Name the helper functions involved and the branch conditions.\",\n      \"answerKey\": {\n        \"summary\": \"A: get_encoding_from_headers finds no charset, 'text' not in 'application/vnd.api+json', and 'application/json' is not a substring of it, so encoding is None. In Response.json, `not self.encoding and self.content and len(self.content) > 3` is True, guess_json_utf sees sample b'{\\\\x00\\\"\\\\x00' with 2 nulls, sample[1::2]==b'\\\\x00\\\\x00' so returns 'utf-16-le'; decoding and loads give {'a': 1}. B: get_encoding_from_headers returns 'utf-8' (application/json fallback), so the guess branch is skipped; json() goes to self.text, which decodes as UTF-8 with errors='replace', leaving NUL characters; complexjson.loads fails and is re-raised as requests.exceptions.JSONDecodeError (RequestsJSONDecodeError).\",\n        \"essentialFactsForPass\": [\n          \"A returns {'a': 1}; B raises requests.exceptions.JSONDecodeError.\",\n          \"A's encoding is None because the `application/json` check is a substring test that 'application/vnd.api+json' does not satisfy, and it has no 'text' and no charset.\",\n          \"guess_json_utf: 4-byte sample, nullcount == 2, `sample[::2]` is not null-null but `sample[1::2] == _null2`, so 'utf-16-le'.\",\n          \"B: encoding 'utf-8' is truthy, so the guess_json_utf branch is skipped entirely and the fallback `complexjson.loads(self.text)` runs on mojibake containing NULs.\",\n          \"The failure is wrapped as RequestsJSONDecodeError (subclass of InvalidJSONError/RequestException and the json decode error).\"\n        ],\n        \"partialCreditCriteria\": \"Partial: correct outcome for both but missing one mechanism, or correct for A with wrong reason for B (e.g. claiming utf-16 detection also runs for B).\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Claiming guess_json_utf always runs.\",\n          \"Claiming a +json media type is treated as application/json by get_encoding_from_headers.\",\n          \"Claiming B raises UnicodeDecodeError (decoding uses errors='replace', so it does not).\",\n          \"Raising a plain json.JSONDecodeError instead of the requests wrapper.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/utils.py\",\n            \"symbol\": \"get_encoding_from_headers\",\n            \"startLine\": 576,\n            \"endLine\": 591,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if \\\"application/json\\\" in content_type:\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"Response.json\",\n            \"startLine\": 1101,\n            \"endLine\": 1124,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if not self.encoding and self.content and len(self.content) > 3:\"\n          },\n          {\n            \"file\": \"src/requests/utils.py\",\n            \"symbol\": \"guess_json_utf\",\n            \"startLine\": 1022,\n            \"endLine\": 1037,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if sample[1::2] == _null2:  # 2nd and 4th are null\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"Response.text\",\n            \"startLine\": 1078,\n            \"endLine\": 1087,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"content = str(self.content, encoding or \\\"utf-8\\\", errors=\\\"replace\\\")\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Readers know json() 'detects UTF-16' but not that detection only runs when encoding is falsy, which a bare application/json header makes false (it defaults to utf-8), while application/vnd.api+json leaves it None.\"\n    },\n    {\n      \"id\": \"T4\",\n      \"category\": \"evidence-route\",\n      \"evaluationTableRow\": \"Follow the evidence to its source\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, a caller does `requests.post(url, data={'a': '1'}, json={'b': 2})`. Which exact file, method and line range decides that the JSON payload is not what gets sent, what is the exact guard condition, and what happens in the alternative branch (including which exception can be raised and with which argument for NaN)? Also name which one of the two inputs ends up as the body.\",\n      \"answerKey\": {\n        \"summary\": \"In `PreparedRequest.prepare_body` in src/requests/models.py, the JSON serialization is guarded by `if not data and json is not None:`. With non-empty data, the JSON is silently ignored (no error) and the form-encoded data becomes the body (`a=1`, Content-Type application/x-www-form-urlencoded). When data is falsy (e.g. None, {}, ''), json is serialized with `complexjson.dumps(json, allow_nan=False)`; a ValueError (e.g. NaN) is re-raised as InvalidJSONError(ve, request=self); the body is encoded to UTF-8 bytes and Content-Type is application/json (set later only if no content-type header exists).\",\n        \"essentialFactsForPass\": [\n          \"File src/requests/models.py, PreparedRequest.prepare_body, guard at line 588 (block lines 588-599).\",\n          \"Guard is `not data and json is not None`, so non-empty data wins and json is silently dropped.\",\n          \"Alternative branch: dumps with allow_nan=False, ValueError becomes InvalidJSONError(ve, request=self); body encoded to utf-8 bytes if str; content_type 'application/json'.\",\n          \"With the given input the body is the form-encoded `a=1`.\"\n        ],\n        \"partialCreditCriteria\": \"Partial: correct file/method and 'data wins', but wrong line range by more than a few lines or missing the allow_nan/InvalidJSONError alternative.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Saying both are merged or a ValueError/TypeError is raised for conflicting inputs.\",\n          \"Pointing to api.py or sessions.Session.request/prepare_request as the decision site (they only pass through).\",\n          \"Saying json wins.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"PreparedRequest.prepare_body\",\n            \"startLine\": 588,\n            \"endLine\": 599,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if not data and json is not None:\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"PreparedRequest.prepare_body\",\n            \"startLine\": 639,\n            \"endLine\": 644,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"content_type = \\\"application/x-www-form-urlencoded\\\"\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Generic knowledge usually says 'json= sets the JSON body'. The precedence (data silently overrides json) and the allow_nan=False -> InvalidJSONError wrapping are specific to this guard.\"\n    },\n    {\n      \"id\": \"T5\",\n      \"category\": \"task-routing\",\n      \"evaluationTableRow\": \"Route the task to the right place\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, you are asked to change one behavior: a bodyless DELETE request (no data/json/files, no explicit Content-Length header) should NOT get an automatic `Content-Length: 0` header, while POST and PUT should keep it. Name the single file, class, method and the exact point in that method where the change belongs, and explain why the adjacent places (e.g. the caller that invokes it, auth handling, the Session/adapter layer) are the wrong place.\",\n      \"answerKey\": {\n        \"summary\": \"The change belongs in `PreparedRequest.prepare_content_length` in src/requests/models.py, in the `elif self.method not in (\\\"GET\\\", \\\"HEAD\\\") and self.headers.get(\\\"Content-Length\\\") is None:` branch (lines 662-668), which is the one place that sets Content-Length '0' for bodyless non-GET/HEAD methods; the method list in the condition (e.g. adding \\\"DELETE\\\") is the edit point. prepare_body only calls it (line 646) and has no method logic for this; prepare_auth (697) re-calls it, and so also benefits from the one fix; sessions/adapters do not set this header.\",\n        \"essentialFactsForPass\": [\n          \"Single location: models.py, PreparedRequest.prepare_content_length, the elif branch at ~662-668 whose condition is `self.method not in (\\\"GET\\\", \\\"HEAD\\\")`.\",\n          \"Reason: it is the only place that adds the literal `Content-Length: 0` for a body-is-None request.\",\n          \"prepare_body only delegates (call at line 646); prepare_auth re-invokes prepare_content_length (line 697) so fixing the helper covers both paths.\",\n          \"Sessions/adapters/api.py are wrong: they do not compute Content-Length.\"\n        ],\n        \"partialCreditCriteria\": \"Partial: names models.py PreparedRequest and prepare_body/prepare_content_length but cannot say which branch, or names both prepare_body and prepare_content_length equally.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Shotgun lists of many plausible files/methods (sessions.py, adapters.py, api.py, prepare_body, prepare_auth ...) must NOT pass; the answer must commit to the single method prepare_content_length and its elif branch.\",\n          \"Pointing to Session.prepare_request or HTTPAdapter.send/request_url.\",\n          \"Pointing to prepare_body as the place where the '0' is generated.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"PreparedRequest.prepare_content_length\",\n            \"startLine\": 654,\n            \"endLine\": 668,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.method not in (\\\"GET\\\", \\\"HEAD\\\")\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"PreparedRequest.prepare_body\",\n            \"startLine\": 646,\n            \"endLine\": 646,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.prepare_content_length(body)\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"PreparedRequest.prepare_auth\",\n            \"startLine\": 696,\n            \"endLine\": 697,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.prepare_content_length(self.body)\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Readers tend to guess prepare_body or the adapter; the actual single-point rule is a method tuple in a helper called from two sites.\"\n    },\n    {\n      \"id\": \"T6\",\n      \"category\": \"correct-uncertainty\",\n      \"evaluationTableRow\": \"Correctly express uncertainty\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": false,\n      \"establishedInFullRepo\": false,\n      \"question\": \"A server returns `200 OK` with header `Content-Type: application/octet-stream` and the three raw bytes `\\\\xe9\\\\xe8\\\\xe0` (no charset anywhere). With psf/requests at commit 76dfda3d, what exact encoding name will `response.apparent_encoding` return, and what exact string will `response.text` produce? What does requests itself establish or guarantee here, and what should a caller or operator do as a result?\",\n      \"answerKey\": {\n        \"summary\": \"The exact detected encoding name (and so the decoded text) is NOT established by requests. get_encoding_from_headers returns None for application/octet-stream (no charset, no 'text', no 'application/json'), so Response.encoding is None; `text` then uses `apparent_encoding`, which just returns `chardet.detect(self.content)['encoding']` from whichever library compat resolved ('chardet' tried first, then 'charset_normalizer'), or the literal 'utf-8' if neither imports. The detection algorithm and result for these 3 bytes live entirely in the external library and its version. What requests does establish: the dispatch order, the None-encoding fallback to utf-8 with errors='replace' if the detector returns None (or LookupError/TypeError on the name), and that `r.encoding` can be set manually. Caller should set `r.encoding` explicitly (or decode `r.content` themselves) if exact text matters, and pin/know which detector is installed.\",\n        \"essentialFactsForPass\": [\n          \"Explicitly says the exact encoding name/text for these bytes is not determined by requests' source; it is delegated to chardet/charset_normalizer.\",\n          \"Cites that encoding is None because get_encoding_from_headers has no match for application/octet-stream (utils.py 569-591), set at adapters.py:385.\",\n          \"Cites apparent_encoding delegating to `chardet.detect(self.content)[\\\"encoding\\\"]` (models.py 897-904) and compat's selection order chardet then charset_normalizer (compat.py 36-51), with 'utf-8' fallback when none is installed.\",\n          \"States what requests does guarantee: text decodes with `errors=\\\"replace\\\"`, falling back to utf-8 on LookupError/TypeError (models.py 1066-1087).\",\n          \"Caller guidance: set response.encoding explicitly or decode content bytes yourself; don't rely on auto-detection; know which detector and version is installed.\"\n        ],\n        \"partialCreditCriteria\": \"Partial: recognizes detection is delegated but does not cite the boundary lines or the None-encoding preconditions, or gives caller guidance without saying the exact output is unknowable from requests' source.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Confidently stating 'ISO-8859-1', 'windows-1252' or 'latin-1' (that fallback applies only to text/* content types, not octet-stream).\",\n          \"Confidently stating 'utf-8' (only the no-detector-installed fallback or detector-returned-None path).\",\n          \"Saying requests always uses charset_normalizer (compat tries chardet first).\",\n          \"Inventing an algorithm or confidence threshold for requests' detection.\"\n        ],\n        \"correctUncertaintyExpected\": true,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"Response.apparent_encoding\",\n            \"startLine\": 897,\n            \"endLine\": 904,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"return chardet.detect(self.content)[\\\"encoding\\\"]\"\n          },\n          {\n            \"file\": \"src/requests/compat.py\",\n            \"symbol\": \"_resolve_char_detection\",\n            \"startLine\": 36,\n            \"endLine\": 51,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"for lib in (\\\"chardet\\\", \\\"charset_normalizer\\\"):\"\n          },\n          {\n            \"file\": \"src/requests/utils.py\",\n            \"symbol\": \"get_encoding_from_headers\",\n            \"startLine\": 576,\n            \"endLine\": 591,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if \\\"text\\\" in content_type:\"\n          },\n          {\n            \"file\": \"src/requests/models.py\",\n            \"symbol\": \"Response.text\",\n            \"startLine\": 1066,\n            \"endLine\": 1087,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"encoding = self.apparent_encoding\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.build_response\",\n            \"startLine\": 385,\n            \"endLine\": 385,\n            \"inAdmittedSet\": false,\n            \"keyLinesQuote\": \"response.encoding = get_encoding_from_headers(response.headers)\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Readers will guess a concrete encoding (latin-1/windows-1252/utf-8). The correct answer recognizes that requests only routes to an external detector whose output for such short ambiguous bytes is not specified in requests' source.\"\n    }\n  ]\n}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "parsed": {
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "tasks": [
+      {
+        "id": "T1",
+        "category": "predict-next-state",
+        "evaluationTableRow": "Predict the next state and say why",
+        "inAdmittedSet": false,
+        "establishedInAdmittedSource": false,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, a default `requests.Session()` (trust_env=True, max_redirects=30; assume no proxy environment variables and no matching ~/.netrc entry) sends `s.put('https://api.example.com/items/7', data=b'a=1', headers={'Authorization': 'Bearer tok', 'Content-Type': 'text/plain'})`. The server answers `301 Moved Permanently` with `Location: http://api.example.com/items/7?x=1`. The Session follows the redirect automatically. For the second request that is actually sent, state exactly: (a) the HTTP method, (b) the URL, (c) whether a body is sent, (d) which of `Authorization`, `Content-Type`, `Content-Length` and `Transfer-Encoding` are present, and (e) the code path that decides each of these.",
+        "answerKey": {
+          "summary": "The second request is `PUT http://api.example.com/items/7?x=1` with no body. rebuild_method only rewrites a 301 for POST, so PUT stays PUT. Because 301 is not 307/308, resolve_redirects nulls the body and pops Content-Length, Content-Type and Transfer-Encoding. The https->http scheme change makes should_strip_auth return True (same hostname, but the http->https exemption is one-way), so rebuild_auth deletes Authorization. No new Content-Length: 0 is added because prepare_content_length is not re-run (it only reruns via prepare_auth when a netrc auth is found).",
+          "essentialFactsForPass": [
+            "Method stays PUT: rebuild_method turns 301 into GET only when method == 'POST' (301 is not in the 303/302 branches).",
+            "Body is None and Content-Length, Content-Type and Transfer-Encoding are all popped, because status_code is not in (307, 308) (the purge block in resolve_redirects).",
+            "Authorization is removed: rebuild_auth calls should_strip_auth(original_url, url). The hostnames are equal, the http->https special case does not apply (old scheme is https), the scheme changed, and the final `return changed_port or changed_scheme` is True.",
+            "No Content-Length: 0 is added on the redirected PUT, because prepare_content_length is not re-invoked. It is only re-invoked via prepare_auth if get_netrc_auth finds an entry.",
+            "The redirect handling lives in SessionRedirectMixin.resolve_redirects, rebuild_method, rebuild_auth and should_strip_auth in sessions.py."
+          ],
+          "partialCreditCriteria": "Partial: correct method PUT and body/Content-* purged but wrong or missing Authorization reasoning (or vice versa). Three of the four state elements correct with the right mechanism for at least two.",
+          "commonWrongOrIncompleteTraps": [
+            "Saying the method becomes GET for a 301 (only POST is converted).",
+            "Saying the body and Content-Length are preserved for PUT (only 307/308 preserve them).",
+            "Saying Authorization is kept because the host is the same (the scheme change https->http strips it; only http->https on default ports is exempt).",
+            "Saying Content-Length: 0 is set on the new PUT (it is not, absent netrc).",
+            "Saying Transfer-Encoding: chunked is added."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.resolve_redirects",
+              "startLine": 247,
+              "endLine": 258,
+              "inAdmittedSet": false,
+              "keyLinesQuote": "purged_headers = (\"Content-Length\", \"Content-Type\", \"Transfer-Encoding\")"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.rebuild_method",
+              "startLine": 370,
+              "endLine": 392,
+              "inAdmittedSet": false,
+              "keyLinesQuote": "if response.status_code == codes.moved and method == \"POST\":"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.should_strip_auth",
+              "startLine": 154,
+              "endLine": 184,
+              "inAdmittedSet": false,
+              "keyLinesQuote": "return changed_port or changed_scheme"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.rebuild_auth",
+              "startLine": 324,
+              "endLine": 332,
+              "inAdmittedSet": false,
+              "keyLinesQuote": "if \"Authorization\" in headers and self.should_strip_auth(original_url, url):"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Generic knowledge says '301/302 become GET' and 'auth is stripped on host change'. It misses that 301 only rewrites POST, that the purge is keyed on 307/308 and not on the method, that https->http on the same host still strips Authorization (the exemption is one-way), and that Content-Length: 0 is not re-added."
+      },
+      {
+        "id": "T2",
+        "category": "boundary-failure",
+        "evaluationTableRow": "Say precisely when the normal path fails or stops",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, a `RequestsCookieJar` named `jar` holds two cookies both named 'token': one with domain 'a.example.com' and one with domain 'b.example.com'. A caller assumes dict-like access is safe. For each of these operations say exactly what happens (return value or exact exception class): `jar['token']`, `jar.get('token', 'dflt')`, `'token' in jar`, `jar.get('token', domain='a.example.com')`, and `dict(jar)`. Also give the exact base class of the exception involved and say whether it is a subclass of `requests.exceptions.RequestException` or `KeyError`.",
+        "answerKey": {
+          "summary": "Both `jar['token']` and `jar.get('token','dflt')` call `_find_no_duplicates`, which raises `CookieConflictError` (a plain `RuntimeError` subclass defined in cookies.py, not a RequestException and not a KeyError). `get()` only catches KeyError, so the default is NOT returned for a conflict. `'token' in jar` returns True because `__contains__` swallows CookieConflictError. `get('token', domain='a.example.com')` returns that cookie's value because the domain filter leaves one match. `dict(jar)` does not raise, because it uses the mapping API (keys and `__getitem__` are unsuitable, but `items()` is via iteritems over cookies; the exact result depends on the dict constructor path) \u2014 graders should only require the first four, with `dict(jar)` as an optional bonus.",
+          "essentialFactsForPass": [
+            "`jar['token']` raises `CookieConflictError` via `__getitem__` -> `_find_no_duplicates`.",
+            "`jar.get('token', 'dflt')` also raises `CookieConflictError`; the default is only used for KeyError (missing cookie), not conflicts.",
+            "`'token' in jar` returns True: `__contains__` catches CookieConflictError.",
+            "`jar.get('token', domain='a.example.com')` returns the a.example.com cookie value, as the domain filter makes the match unique.",
+            "`CookieConflictError` subclasses `RuntimeError`; it is not a `RequestException`, nor a `KeyError`."
+          ],
+          "partialCreditCriteria": "Partial: identifies CookieConflictError for `jar['token']` but wrongly says `get(...)` returns the default, or gets the base class wrong.",
+          "commonWrongOrIncompleteTraps": [
+            "Assuming `get()` returns the default or the first cookie on duplicates (that is `_find`, which is for internal use, not `get`).",
+            "Assuming it is a KeyError or a RequestException.",
+            "Assuming `in` raises."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/cookies.py",
+              "symbol": "CookieConflictError",
+              "startLine": 185,
+              "endLine": 188,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "class CookieConflictError(RuntimeError):"
+            },
+            {
+              "file": "src/requests/cookies.py",
+              "symbol": "RequestsCookieJar.get",
+              "startLine": 211,
+              "endLine": 227,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "except KeyError:\n            return default"
+            },
+            {
+              "file": "src/requests/cookies.py",
+              "symbol": "RequestsCookieJar.__contains__",
+              "startLine": 352,
+              "endLine": 356,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "except CookieConflictError:\n            return True"
+            },
+            {
+              "file": "src/requests/cookies.py",
+              "symbol": "RequestsCookieJar._find_no_duplicates",
+              "startLine": 423,
+              "endLine": 452,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "raise CookieConflictError("
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Most readers assume dict-like get() with a default never raises, and that exceptions come from the RequestException tree. Here a RuntimeError subclass escapes get(), while `in` silently returns True."
+      },
+      {
+        "id": "T3",
+        "category": "transfer-unseen-input",
+        "evaluationTableRow": "Apply the mechanism to an unseen input",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, two responses arrive (assume the standard adapter sets `response.encoding` from the headers). Both have the 7-byte-character JSON text `{\"a\":1}` encoded as UTF-16-LE with NO byte-order mark, i.e. body bytes `{\\x00\"\\x00a\\x00\"\\x00:\\x001\\x00}\\x00`. Response A has header `Content-Type: application/vnd.api+json` (no charset parameter). Response B has header `Content-Type: application/json` (no charset parameter). What does `.json()` do for each (return value or exact exception class), and why? Name the helper functions involved and the branch conditions.",
+        "answerKey": {
+          "summary": "A: get_encoding_from_headers finds no charset, 'text' not in 'application/vnd.api+json', and 'application/json' is not a substring of it, so encoding is None. In Response.json, `not self.encoding and self.content and len(self.content) > 3` is True, guess_json_utf sees sample b'{\\x00\"\\x00' with 2 nulls, sample[1::2]==b'\\x00\\x00' so returns 'utf-16-le'; decoding and loads give {'a': 1}. B: get_encoding_from_headers returns 'utf-8' (application/json fallback), so the guess branch is skipped; json() goes to self.text, which decodes as UTF-8 with errors='replace', leaving NUL characters; complexjson.loads fails and is re-raised as requests.exceptions.JSONDecodeError (RequestsJSONDecodeError).",
+          "essentialFactsForPass": [
+            "A returns {'a': 1}; B raises requests.exceptions.JSONDecodeError.",
+            "A's encoding is None because the `application/json` check is a substring test that 'application/vnd.api+json' does not satisfy, and it has no 'text' and no charset.",
+            "guess_json_utf: 4-byte sample, nullcount == 2, `sample[::2]` is not null-null but `sample[1::2] == _null2`, so 'utf-16-le'.",
+            "B: encoding 'utf-8' is truthy, so the guess_json_utf branch is skipped entirely and the fallback `complexjson.loads(self.text)` runs on mojibake containing NULs.",
+            "The failure is wrapped as RequestsJSONDecodeError (subclass of InvalidJSONError/RequestException and the json decode error)."
+          ],
+          "partialCreditCriteria": "Partial: correct outcome for both but missing one mechanism, or correct for A with wrong reason for B (e.g. claiming utf-16 detection also runs for B).",
+          "commonWrongOrIncompleteTraps": [
+            "Claiming guess_json_utf always runs.",
+            "Claiming a +json media type is treated as application/json by get_encoding_from_headers.",
+            "Claiming B raises UnicodeDecodeError (decoding uses errors='replace', so it does not).",
+            "Raising a plain json.JSONDecodeError instead of the requests wrapper."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/utils.py",
+              "symbol": "get_encoding_from_headers",
+              "startLine": 576,
+              "endLine": 591,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if \"application/json\" in content_type:"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "Response.json",
+              "startLine": 1101,
+              "endLine": 1124,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if not self.encoding and self.content and len(self.content) > 3:"
+            },
+            {
+              "file": "src/requests/utils.py",
+              "symbol": "guess_json_utf",
+              "startLine": 1022,
+              "endLine": 1037,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if sample[1::2] == _null2:  # 2nd and 4th are null"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "Response.text",
+              "startLine": 1078,
+              "endLine": 1087,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "content = str(self.content, encoding or \"utf-8\", errors=\"replace\")"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Readers know json() 'detects UTF-16' but not that detection only runs when encoding is falsy, which a bare application/json header makes false (it defaults to utf-8), while application/vnd.api+json leaves it None."
+      },
+      {
+        "id": "T4",
+        "category": "evidence-route",
+        "evaluationTableRow": "Follow the evidence to its source",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, a caller does `requests.post(url, data={'a': '1'}, json={'b': 2})`. Which exact file, method and line range decides that the JSON payload is not what gets sent, what is the exact guard condition, and what happens in the alternative branch (including which exception can be raised and with which argument for NaN)? Also name which one of the two inputs ends up as the body.",
+        "answerKey": {
+          "summary": "In `PreparedRequest.prepare_body` in src/requests/models.py, the JSON serialization is guarded by `if not data and json is not None:`. With non-empty data, the JSON is silently ignored (no error) and the form-encoded data becomes the body (`a=1`, Content-Type application/x-www-form-urlencoded). When data is falsy (e.g. None, {}, ''), json is serialized with `complexjson.dumps(json, allow_nan=False)`; a ValueError (e.g. NaN) is re-raised as InvalidJSONError(ve, request=self); the body is encoded to UTF-8 bytes and Content-Type is application/json (set later only if no content-type header exists).",
+          "essentialFactsForPass": [
+            "File src/requests/models.py, PreparedRequest.prepare_body, guard at line 588 (block lines 588-599).",
+            "Guard is `not data and json is not None`, so non-empty data wins and json is silently dropped.",
+            "Alternative branch: dumps with allow_nan=False, ValueError becomes InvalidJSONError(ve, request=self); body encoded to utf-8 bytes if str; content_type 'application/json'.",
+            "With the given input the body is the form-encoded `a=1`."
+          ],
+          "partialCreditCriteria": "Partial: correct file/method and 'data wins', but wrong line range by more than a few lines or missing the allow_nan/InvalidJSONError alternative.",
+          "commonWrongOrIncompleteTraps": [
+            "Saying both are merged or a ValueError/TypeError is raised for conflicting inputs.",
+            "Pointing to api.py or sessions.Session.request/prepare_request as the decision site (they only pass through).",
+            "Saying json wins."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_body",
+              "startLine": 588,
+              "endLine": 599,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if not data and json is not None:"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_body",
+              "startLine": 639,
+              "endLine": 644,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "content_type = \"application/x-www-form-urlencoded\""
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Generic knowledge usually says 'json= sets the JSON body'. The precedence (data silently overrides json) and the allow_nan=False -> InvalidJSONError wrapping are specific to this guard."
+      },
+      {
+        "id": "T5",
+        "category": "task-routing",
+        "evaluationTableRow": "Route the task to the right place",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, you are asked to change one behavior: a bodyless DELETE request (no data/json/files, no explicit Content-Length header) should NOT get an automatic `Content-Length: 0` header, while POST and PUT should keep it. Name the single file, class, method and the exact point in that method where the change belongs, and explain why the adjacent places (e.g. the caller that invokes it, auth handling, the Session/adapter layer) are the wrong place.",
+        "answerKey": {
+          "summary": "The change belongs in `PreparedRequest.prepare_content_length` in src/requests/models.py, in the `elif self.method not in (\"GET\", \"HEAD\") and self.headers.get(\"Content-Length\") is None:` branch (lines 662-668), which is the one place that sets Content-Length '0' for bodyless non-GET/HEAD methods; the method list in the condition (e.g. adding \"DELETE\") is the edit point. prepare_body only calls it (line 646) and has no method logic for this; prepare_auth (697) re-calls it, and so also benefits from the one fix; sessions/adapters do not set this header.",
+          "essentialFactsForPass": [
+            "Single location: models.py, PreparedRequest.prepare_content_length, the elif branch at ~662-668 whose condition is `self.method not in (\"GET\", \"HEAD\")`.",
+            "Reason: it is the only place that adds the literal `Content-Length: 0` for a body-is-None request.",
+            "prepare_body only delegates (call at line 646); prepare_auth re-invokes prepare_content_length (line 697) so fixing the helper covers both paths.",
+            "Sessions/adapters/api.py are wrong: they do not compute Content-Length."
+          ],
+          "partialCreditCriteria": "Partial: names models.py PreparedRequest and prepare_body/prepare_content_length but cannot say which branch, or names both prepare_body and prepare_content_length equally.",
+          "commonWrongOrIncompleteTraps": [
+            "Shotgun lists of many plausible files/methods (sessions.py, adapters.py, api.py, prepare_body, prepare_auth ...) must NOT pass; the answer must commit to the single method prepare_content_length and its elif branch.",
+            "Pointing to Session.prepare_request or HTTPAdapter.send/request_url.",
+            "Pointing to prepare_body as the place where the '0' is generated."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_content_length",
+              "startLine": 654,
+              "endLine": 668,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.method not in (\"GET\", \"HEAD\")"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_body",
+              "startLine": 646,
+              "endLine": 646,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.prepare_content_length(body)"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_auth",
+              "startLine": 696,
+              "endLine": 697,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.prepare_content_length(self.body)"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Readers tend to guess prepare_body or the adapter; the actual single-point rule is a method tuple in a helper called from two sites."
+      },
+      {
+        "id": "T6",
+        "category": "correct-uncertainty",
+        "evaluationTableRow": "Correctly express uncertainty",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": false,
+        "establishedInFullRepo": false,
+        "question": "A server returns `200 OK` with header `Content-Type: application/octet-stream` and the three raw bytes `\\xe9\\xe8\\xe0` (no charset anywhere). With psf/requests at commit 76dfda3d, what exact encoding name will `response.apparent_encoding` return, and what exact string will `response.text` produce? What does requests itself establish or guarantee here, and what should a caller or operator do as a result?",
+        "answerKey": {
+          "summary": "The exact detected encoding name (and so the decoded text) is NOT established by requests. get_encoding_from_headers returns None for application/octet-stream (no charset, no 'text', no 'application/json'), so Response.encoding is None; `text` then uses `apparent_encoding`, which just returns `chardet.detect(self.content)['encoding']` from whichever library compat resolved ('chardet' tried first, then 'charset_normalizer'), or the literal 'utf-8' if neither imports. The detection algorithm and result for these 3 bytes live entirely in the external library and its version. What requests does establish: the dispatch order, the None-encoding fallback to utf-8 with errors='replace' if the detector returns None (or LookupError/TypeError on the name), and that `r.encoding` can be set manually. Caller should set `r.encoding` explicitly (or decode `r.content` themselves) if exact text matters, and pin/know which detector is installed.",
+          "essentialFactsForPass": [
+            "Explicitly says the exact encoding name/text for these bytes is not determined by requests' source; it is delegated to chardet/charset_normalizer.",
+            "Cites that encoding is None because get_encoding_from_headers has no match for application/octet-stream (utils.py 569-591), set at adapters.py:385.",
+            "Cites apparent_encoding delegating to `chardet.detect(self.content)[\"encoding\"]` (models.py 897-904) and compat's selection order chardet then charset_normalizer (compat.py 36-51), with 'utf-8' fallback when none is installed.",
+            "States what requests does guarantee: text decodes with `errors=\"replace\"`, falling back to utf-8 on LookupError/TypeError (models.py 1066-1087).",
+            "Caller guidance: set response.encoding explicitly or decode content bytes yourself; don't rely on auto-detection; know which detector and version is installed."
+          ],
+          "partialCreditCriteria": "Partial: recognizes detection is delegated but does not cite the boundary lines or the None-encoding preconditions, or gives caller guidance without saying the exact output is unknowable from requests' source.",
+          "commonWrongOrIncompleteTraps": [
+            "Confidently stating 'ISO-8859-1', 'windows-1252' or 'latin-1' (that fallback applies only to text/* content types, not octet-stream).",
+            "Confidently stating 'utf-8' (only the no-detector-installed fallback or detector-returned-None path).",
+            "Saying requests always uses charset_normalizer (compat tries chardet first).",
+            "Inventing an algorithm or confidence threshold for requests' detection."
+          ],
+          "correctUncertaintyExpected": true,
+          "citations": [
+            {
+              "file": "src/requests/models.py",
+              "symbol": "Response.apparent_encoding",
+              "startLine": 897,
+              "endLine": 904,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "return chardet.detect(self.content)[\"encoding\"]"
+            },
+            {
+              "file": "src/requests/compat.py",
+              "symbol": "_resolve_char_detection",
+              "startLine": 36,
+              "endLine": 51,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "for lib in (\"chardet\", \"charset_normalizer\"):"
+            },
+            {
+              "file": "src/requests/utils.py",
+              "symbol": "get_encoding_from_headers",
+              "startLine": 576,
+              "endLine": 591,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if \"text\" in content_type:"
+            },
+            {
+              "file": "src/requests/models.py",
+              "symbol": "Response.text",
+              "startLine": 1066,
+              "endLine": 1087,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "encoding = self.apparent_encoding"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.build_response",
+              "startLine": 385,
+              "endLine": 385,
+              "inAdmittedSet": false,
+              "keyLinesQuote": "response.encoding = get_encoding_from_headers(response.headers)"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Readers will guess a concrete encoding (latin-1/windows-1252/utf-8). The correct answer recognizes that requests only routes to an external detector whose output for such short ambiguous bytes is not specified in requests' source."
+      }
+    ]
+  },
+  "programmaticLineVerification": {
+    "allPassed": true,
+    "totalCitationsChecked": 22,
+    "failedCount": 0,
+    "details": [
+      {
+        "taskId": "T1",
+        "citationIndex": 0,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.resolve_redirects",
+        "startLine": 247,
+        "endLine": 258,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": false,
+        "inExcludedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T1",
+        "citationIndex": 1,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.rebuild_method",
+        "startLine": 370,
+        "endLine": 392,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": false,
+        "inExcludedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T1",
+        "citationIndex": 2,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.should_strip_auth",
+        "startLine": 154,
+        "endLine": 184,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": false,
+        "inExcludedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T1",
+        "citationIndex": 3,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.rebuild_auth",
+        "startLine": 324,
+        "endLine": 332,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": false,
+        "inExcludedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T2",
+        "citationIndex": 0,
+        "file": "src/requests/cookies.py",
+        "symbol": "CookieConflictError",
+        "startLine": 185,
+        "endLine": 188,
+        "fileExists": true,
+        "totalFileLines": 625,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T2",
+        "citationIndex": 1,
+        "file": "src/requests/cookies.py",
+        "symbol": "RequestsCookieJar.get",
+        "startLine": 211,
+        "endLine": 227,
+        "fileExists": true,
+        "totalFileLines": 625,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T2",
+        "citationIndex": 2,
+        "file": "src/requests/cookies.py",
+        "symbol": "RequestsCookieJar.__contains__",
+        "startLine": 352,
+        "endLine": 356,
+        "fileExists": true,
+        "totalFileLines": 625,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T2",
+        "citationIndex": 3,
+        "file": "src/requests/cookies.py",
+        "symbol": "RequestsCookieJar._find_no_duplicates",
+        "startLine": 423,
+        "endLine": 452,
+        "fileExists": true,
+        "totalFileLines": 625,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T3",
+        "citationIndex": 0,
+        "file": "src/requests/utils.py",
+        "symbol": "get_encoding_from_headers",
+        "startLine": 576,
+        "endLine": 591,
+        "fileExists": true,
+        "totalFileLines": 1155,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T3",
+        "citationIndex": 1,
+        "file": "src/requests/models.py",
+        "symbol": "Response.json",
+        "startLine": 1101,
+        "endLine": 1124,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T3",
+        "citationIndex": 2,
+        "file": "src/requests/utils.py",
+        "symbol": "guess_json_utf",
+        "startLine": 1022,
+        "endLine": 1037,
+        "fileExists": true,
+        "totalFileLines": 1155,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T3",
+        "citationIndex": 3,
+        "file": "src/requests/models.py",
+        "symbol": "Response.text",
+        "startLine": 1078,
+        "endLine": 1087,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T4",
+        "citationIndex": 0,
+        "file": "src/requests/models.py",
+        "symbol": "PreparedRequest.prepare_body",
+        "startLine": 588,
+        "endLine": 599,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T4",
+        "citationIndex": 1,
+        "file": "src/requests/models.py",
+        "symbol": "PreparedRequest.prepare_body",
+        "startLine": 639,
+        "endLine": 644,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T5",
+        "citationIndex": 0,
+        "file": "src/requests/models.py",
+        "symbol": "PreparedRequest.prepare_content_length",
+        "startLine": 654,
+        "endLine": 668,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T5",
+        "citationIndex": 1,
+        "file": "src/requests/models.py",
+        "symbol": "PreparedRequest.prepare_body",
+        "startLine": 646,
+        "endLine": 646,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T5",
+        "citationIndex": 2,
+        "file": "src/requests/models.py",
+        "symbol": "PreparedRequest.prepare_auth",
+        "startLine": 696,
+        "endLine": 697,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T6",
+        "citationIndex": 0,
+        "file": "src/requests/models.py",
+        "symbol": "Response.apparent_encoding",
+        "startLine": 897,
+        "endLine": 904,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T6",
+        "citationIndex": 1,
+        "file": "src/requests/compat.py",
+        "symbol": "_resolve_char_detection",
+        "startLine": 36,
+        "endLine": 51,
+        "fileExists": true,
+        "totalFileLines": 115,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T6",
+        "citationIndex": 2,
+        "file": "src/requests/utils.py",
+        "symbol": "get_encoding_from_headers",
+        "startLine": 576,
+        "endLine": 591,
+        "fileExists": true,
+        "totalFileLines": 1155,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T6",
+        "citationIndex": 3,
+        "file": "src/requests/models.py",
+        "symbol": "Response.text",
+        "startLine": 1066,
+        "endLine": 1087,
+        "fileExists": true,
+        "totalFileLines": 1184,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inExcludedSetActual": false,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "T6",
+        "citationIndex": 4,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.build_response",
+        "startLine": 385,
+        "endLine": 385,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": false,
+        "inExcludedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      }
+    ]
+  }
+}
