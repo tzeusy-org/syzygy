@@ -38,7 +38,7 @@ import {
 } from '@syzygy/polaris-explanation';
 import type { FileToBuild, PreparedRun } from './egress.js';
 import { escalationStep } from './coach-step.js';
-import { runAttempt, withinBudget, type SessionLauncher } from './session-runner.js';
+import { authorView, runAttempt, withinBudget, type SessionLauncher } from './session-runner.js';
 
 /** A candidate the run published: its pages, its figures, where its site is staged, what publication wrote there (by path under
  * the site, with digests, and as text, for the stop to write the kept one to `site/`), and its authored files as kept, which a
@@ -80,6 +80,8 @@ export interface LoopContext {
   readonly recipe: readonly RecipeFile[] | undefined;
   readonly repairLauncher: SessionLauncher | undefined;
   readonly escalationLauncher: SessionLauncher | undefined;
+  /** `--admitted-only`: a live repair attempt is not given PEX-REQ-003's author's view. */
+  readonly admittedOnly?: boolean;
   /** The coach step for a published candidate, by the coach attempt's name. */
   readonly assess: (candidate: PublishedCandidate, attempt: string) => Promise<AssessOutcome>;
   /** Publishes the result intake kept of an attempt; a result the run published already answers that candidate. */
@@ -161,17 +163,24 @@ async function round(
     await update({ escalation: ESCALATION_ATTEMPT });
   }
 
-  // The repair attempt: the source, the recipe, the kept candidate's authored files, the repairs and the hand-over.
+  // The repair attempt: the source, the recipe, the kept candidate's authored files, the repairs and the hand-over; a live repair
+  // attempt is an author attempt and is also given PEX-REQ-003's author's view unless --admitted-only, checked before and after it.
+  const repairNoun = `the repair attempt of round ${decision.round}`;
+  const viewing = launcher.origin !== 'stand-in' && !context.admittedOnly
+    ? await authorView(run, true, repairNoun)
+    : {};
+  if ('blocked' in viewing) return { blocked: viewing.blocked };
   const handOver = repairHandOver(current(), decision.from, answer);
   if (handOver === undefined) throw new Error(`a round started for ${decision.from}, whose assessment hands over no repair`);
   const files: FileToBuild[] = [
     ...(context.recipe ?? []).map((file) => ({ path: `recipe/${file.path}`, bytes: file.bytes })),
-    { path: HANDOVER_FILE, bytes: encoder.encode(repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null)) },
+    { path: HANDOVER_FILE, bytes: encoder.encode(repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null, viewing.view !== undefined)) },
     { path: REPAIRS_FILE, bytes: encoder.encode(`${JSON.stringify(handOver, null, 2)}\n`) },
     ...kept.authored.map((file) => ({ path: `${CANDIDATE_DIRECTORY}/${file.path}`, bytes: file.bytes })),
   ];
   const repaired = await runAttempt(run, launcher, {
-    attempt, role: 'repair', files, settings, noun: `the repair attempt of round ${decision.round}`, noResult: 'no candidate',
+    attempt, role: 'repair', files, settings, noun: repairNoun, noResult: 'no candidate',
+    ...(viewing.view === undefined ? {} : { view: viewing.view }),
   });
   if ('blocked' in repaired || 'exhausted' in repaired) return repaired;
   if ('noResult' in repaired) {

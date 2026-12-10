@@ -267,32 +267,40 @@ function passedBudget(run: PreparedRun): { readonly exhausted: string } | undefi
 export const RELOGIN = "If the session tool's stored login has gone stale, log in to the tool again, outside any run, and start a"
   + " new run: the namespace a session runs in leaves the tool's home read-only, so the tool cannot save a login it renews";
 
-/** The author's view of the run, when its configuration gives the author the unscreened clone (PEX-REQ-003, PEX-REQ-004): the clone
- * checked to be the pinned commit's tracked files, or why the run stops before the attempt's send; undefined when the run gives
- * the author no view. Every author attempt, the first and each repair, is given it the same way. */
-export async function authorView(run: PreparedRun): Promise<{ readonly view?: AuthorView } | { readonly blocked: string }> {
+/** The author's view of the run, when the attempt is given the unscreened clone (PEX-REQ-003, PEX-REQ-004): the clone checked to
+ * be the pinned commit's tracked files, or why the run stops before the attempt's send; undefined when the attempt is given no
+ * view. Every author attempt, the first and each repair, is given it the same way. `give` defaults to the run's configuration so
+ * callers with a single author step keep their behaviour; `noun` names a repair attempt in its stop detail. */
+export async function authorView(
+  run: PreparedRun,
+  give?: boolean,
+  noun?: string,
+): Promise<{ readonly view?: AuthorView } | { readonly blocked: string }> {
   const record = run.record();
-  if (!record.configuration.authorReadsUnscreenedClone) return {};
+  if (!(give ?? record.configuration.authorReadsUnscreenedClone)) return {};
   const commit = record.subject.commit;
-  const cannot = (why: string): string => `the author's view cannot be given: ${why}, so no author attempt was started (PEX-REQ-003)`;
+  const cannot = (why: string): string => noun === undefined
+    ? `the author's view cannot be given: ${why}, so no author attempt was started (PEX-REQ-003)`
+    : `the author's view cannot be given: ${why}, so ${noun} was not started (PEX-REQ-003)`;
   if (isUnknown(commit)) return { blocked: cannot('the pinned commit is not known') };
   const clone = record.subject.clone;
   const first = await viewOfClone(clone, commit);
   if ('fault' in first) return { blocked: cannot(first.fault) };
+  const during = noun ?? 'the author attempt';
   return {
     view: {
       clone: first.view,
       async check() {
         const again = await viewOfClone(clone, commit);
-        if ('fault' in again) return `the clone changed during the author attempt, which was given the author's view: ${again.fault}; nothing of the attempt was taken in (PEX-REQ-003)`;
-        return again.view === first.view ? undefined : "the clone changed during the author attempt, which was given the author's view: its path now resolves elsewhere; nothing of the attempt was taken in (PEX-REQ-003)";
+        if ('fault' in again) return `the clone changed during ${during}, which was given the author's view: ${again.fault}; nothing of the attempt was taken in (PEX-REQ-003)`;
+        return again.view === first.view ? undefined : `the clone changed during ${during}, which was given the author's view: its path now resolves elsewhere; nothing of the attempt was taken in (PEX-REQ-003)`;
       },
     },
   };
 }
 
 /** The author step: one attempt, on the launcher given, recorded whatever its end. */
-export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void): SessionStep {
+export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void, giveView?: boolean): SessionStep {
   return async (run) => {
     const answer = (result: AuthorOutcome): Awaited<ReturnType<SessionStep>> => {
       outcome?.(result);
@@ -305,7 +313,7 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     if (run.recipe === undefined) return answer({ noCandidate: 'the recipe could not be read, so no author attempt was started' });
     const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);
     if ('fault' in settings) return answer({ noCandidate: `no author attempt was started: ${settings.fault}` });
-    const viewing = await authorView(run);
+    const viewing = await authorView(run, giveView);
     if ('blocked' in viewing) return answer({ blocked: viewing.blocked });
     const encoder = new TextEncoder();
     const files: FileToBuild[] = [

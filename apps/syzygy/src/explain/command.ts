@@ -166,7 +166,7 @@ interface Inputs {
   readonly standIn: string | null;
   /** The steps that start real sessions even with a stand-in; empty without `--live`. */
   readonly live: readonly StepRole[];
-  /** `--admitted-only`: a live author is not given the author's view (PEX-REQ-003). */
+  /** `--admitted-only`: a live author or repair attempt is not given the author's view (PEX-REQ-003). */
   readonly admittedOnly: boolean;
 }
 
@@ -349,16 +349,19 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     io.stderr('syzygy explain: refused to start: --live author is refused beside a stand-in whose configuration says its author reads the unscreened clone: the live author is not that author\n');
     return 2;
   }
-  // The author whose read the run discloses (PEX-REQ-004): a live one, started by the run's own author step, is given the author's
-  // view unless --admitted-only (PEX-REQ-003); a stand-in author reads what its configuration says. A run with no author step (no
-  // launcher, or another session step in its place) gives no session anything but its working directory.
+  // The author whose read the run discloses (PEX-REQ-004): any live author or repair attempt started by the run is given the
+  // author's view unless --admitted-only (PEX-REQ-003); a stand-in author reads what its configuration says. A run with no
+  // launcher gives no session anything but its working directory.
   const authorLive = inputs.standIn === null || inputs.live.includes('author');
+  const repairLive = inputs.standIn === null || inputs.live.includes('repair');
   if (inputs.admittedOnly && !authorLive && standIn.authorReadsUnscreenedClone) {
     io.stderr('syzygy explain: refused to start: --admitted-only is refused beside a stand-in whose configuration says its author reads the unscreened clone: the stand-in author is not live, and its configuration says otherwise\n');
     return 2;
   }
   const authorStepRuns = deps.sessions === undefined && deps.launcher !== undefined;
-  const authorReadsUnscreenedClone = authorLive ? authorStepRuns && !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
+  const repairStepRuns = deps.launcher !== undefined;
+  const liveAuthorReads = ((authorLive && authorStepRuns) || (repairLive && repairStepRuns)) && !inputs.admittedOnly;
+  const authorReadsUnscreenedClone = liveAuthorReads || (!authorLive && standIn.authorReadsUnscreenedClone);
 
   if (!verdict.exists) {
     try {
@@ -398,7 +401,8 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
     const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
     const authorLauncher = launcherFor('author');
-    const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher));
+    const authorGivesView = authorLive ? !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
+    const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher, undefined, authorGivesView));
     let run: PreparedRun | undefined;
     if (ended.blocked === undefined && step !== undefined) {
       run = openPreparedRun({
@@ -442,6 +446,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
             recipe: prepared.recipe,
             repairLauncher: run === undefined ? undefined : repairLauncher,
             escalationLauncher: launcherFor('escalation'),
+            admittedOnly: inputs.admittedOnly,
             assess: (candidate, attempt) => assess(candidate, attempt, launcherFor('coach'), run, inputs.standIn, prepared, deps, out, write, () => record),
             publish: (attempt, origin) => publishFrom(path.join(out, 'candidates', attempt), origin, attempt),
             staged,

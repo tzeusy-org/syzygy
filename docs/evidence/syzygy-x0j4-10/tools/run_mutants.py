@@ -32,9 +32,11 @@ ROOT = Path(__file__).resolve().parents[4]
 
 GIT_SOURCE = "apps/syzygy/src/explain/git-source.ts"
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
+LOOP = "apps/syzygy/src/explain/loop-step.ts"
 EGRESS = "apps/syzygy/src/explain/egress.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
 SESSION = "packages/polaris-explanation/src/session.ts"
+ROUNDS = "packages/polaris-explanation/src/rounds.ts"
 WORKING = "packages/polaris-explanation/src/working-directory.ts"
 
 T_VIEW = ("integration", ["apps/syzygy/src/explain/author-view.test.ts"])
@@ -42,6 +44,7 @@ T_RUNNER = ("integration", ["apps/syzygy/src/explain/session-runner.test.ts"])
 T_003 = ("integration", ["apps/syzygy/src/explain/pex-req-003.test.ts"])
 T_LIVE = ("integration", ["apps/syzygy/src/explain/live-steps.test.ts"])
 T_WORKING = ("unit", ["packages/polaris-explanation/src/working-directory.test.ts"])
+T_ROUNDS = ("unit", ["packages/polaris-explanation/src/rounds.test.ts"])
 
 MUTANTS = [
     # The clone check (git-source.ts).
@@ -92,7 +95,7 @@ MUTANTS = [
     ("A3-after-check-not-taken", "PEX-REQ-003", "a completed attempt is taken in although the clone changed during it", RUNNER,
      "  if (changed !== undefined && ended.report.end === 'completed') unread = changed;", "", T_003),
     ("A4-view-never-given", "PEX-REQ-003", "a run configured to give the view gives none", RUNNER,
-     "    const viewing = await authorView(run);", "    const viewing = {} as Awaited<ReturnType<typeof authorView>>;", T_003),
+     "    const viewing = await authorView(run, giveView);", "    const viewing = {} as Awaited<ReturnType<typeof authorView>>;", T_003),
     ("A5-handover-silent", "PEX-REQ-003", "the hand-over of an author given the view does not name it", RUNNER,
      "authorHandover(AUTHOR_ATTEMPT, viewing.view !== undefined)", "authorHandover(AUTHOR_ATTEMPT)", T_003),
     ("A6-send-not-flagged", "PEX-REQ-003", "the send record of an attempt given the view does not say so", RUNNER,
@@ -105,10 +108,36 @@ MUTANTS = [
     ("S3-built-file-in-view", "PEX-REQ-002", "the command may build a file under subject/, where the view is bound", EGRESS,
      " || file.path.split('/')[0] === VIEW_DIRECTORY) {", ") {", T_003),
     # The command (command.ts).
-    ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives the author the view", COMMAND,
-     "authorStepRuns && !inputs.admittedOnly", "authorStepRuns", T_RUNNER),
+    ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still discloses the unscreened read", COMMAND,
+     "  const liveAuthorReads = ((authorLive && authorStepRuns) || (repairLive && repairStepRuns)) && !inputs.admittedOnly;",
+     "  const liveAuthorReads = (authorLive && authorStepRuns) || (repairLive && repairStepRuns);", T_RUNNER),
+    ("C1b-author-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives a live author attempt the view", COMMAND,
+     "    const authorGivesView = authorLive ? !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;",
+     "    const authorGivesView = authorLive ? true : standIn.authorReadsUnscreenedClone;", T_RUNNER),
     ("C2-stand-in-refusal-dropped", "PEX-REQ-004", "--admitted-only beside a stand-in configured with the read starts, the disclosure then false", COMMAND,
      "  if (inputs.admittedOnly && !authorLive && standIn.authorReadsUnscreenedClone) {", "  if (false) {", T_LIVE),
+    ("C3-repair-live-not-disclosed", "PEX-REQ-004", "--live repair does not disclose authorReadsUnscreenedClone", COMMAND,
+     "((authorLive && authorStepRuns) || (repairLive && repairStepRuns))", "(authorLive && authorStepRuns)", T_LIVE),
+    ("C4-repair-admitted-only-not-passed", "PEX-REQ-003", "--admitted-only is not handed to the repair loop", COMMAND,
+     "            admittedOnly: inputs.admittedOnly,\n", "", T_LIVE),
+    ("C5-standin-author-given-repair-view", "PEX-REQ-003", "a stand-in author beside --live repair is wrongly given the view", COMMAND,
+     "authorStep(authorLauncher, undefined, authorGivesView)", "authorStep(authorLauncher)", T_LIVE),
+    # The repair loop (loop-step.ts and rounds.ts).
+    ("R1-repair-view-dropped-from-attempt", "PEX-REQ-003", "a live repair attempt is not handed the view in runAttempt", LOOP,
+     "    ...(viewing.view === undefined ? {} : { view: viewing.view }),\n", "", T_LIVE),
+    ("R2-repair-precheck-skipped", "PEX-REQ-003", "the pre-repair clone check is skipped before a live repair attempt", LOOP,
+     "  const viewing = launcher.origin !== 'stand-in' && !context.admittedOnly\n    ? await authorView(run, true, repairNoun)\n    : {};",
+     "  const viewing = {} as Awaited<ReturnType<typeof authorView>>;", T_LIVE),
+    ("R3-repair-admitted-only-ignored", "PEX-REQ-003", "a live repair attempt gets the view despite --admitted-only", LOOP,
+     "launcher.origin !== 'stand-in' && !context.admittedOnly", "launcher.origin !== 'stand-in'", T_LIVE),
+    ("R4-repair-standin-given-view", "PEX-REQ-003", "a stand-in repair attempt is given the live view", LOOP,
+     "launcher.origin !== 'stand-in' && !context.admittedOnly", "!context.admittedOnly", T_LIVE),
+    ("R5-repair-handover-silent", "PEX-REQ-003", "the repair hand-over does not name subject/ when given the view", LOOP,
+     "repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null, viewing.view !== undefined)",
+     "repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null)", T_LIVE),
+    ("R6-repair-handover-lines-dropped", "PEX-REQ-003", "repairHandover drops the subject/ bullet when view is true", ROUNDS,
+     "        \"- `subject/` holds the same commit's tracked files, all of them, unscreened and read-only: what `source/` holds and the files\",\n",
+     "", T_ROUNDS),
     # The hand-over and the checker (packages/polaris-explanation).
     ("P1-handover-view-lines-dropped", "PEX-REQ-003", "the hand-over of an author given the view does not say what subject/ is", SESSION,
      "        '- `subject/` holds the same commit\\'s tracked files, all of them, unscreened and read-only: what `source/` holds and the files',\n",

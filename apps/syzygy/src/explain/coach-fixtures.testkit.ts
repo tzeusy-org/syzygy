@@ -17,7 +17,7 @@ import { dependencies, readJson, runExplain, scratchWithSubject, sha256Hex, writ
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { CANDIDATE, writeAssessingRecipe } from './assessment-fixtures.testkit.js';
 import { directoryFiles, steppingClock } from './sessions.testkit.js';
-import { standInLauncher, type SessionLauncher } from './session-runner.js';
+import { standInLauncher, type LaunchRequest, type SessionLauncher } from './session-runner.js';
 import type { PublishedRun } from './publication-fixtures.testkit.js';
 
 /** The checker's design profile, and its digest computed here, so the recipe names it. */
@@ -74,6 +74,7 @@ export interface SeenStart {
   readonly role: string;
   readonly files: Readonly<Record<string, string>>;
   readonly texts: Readonly<Record<string, string>>;
+  readonly view: string | undefined;
 }
 
 /** The stand-in launcher, watched: each start's files and the text of each file named in `keep`. */
@@ -85,7 +86,7 @@ export function watchedLauncher(standIn: string, seen: SeenStart[], keep: readon
       const files = directoryFiles(request.directory);
       const texts: Record<string, string> = {};
       for (const name of keep) if (name in files) texts[name] = readFileSync(join(request.directory, name), 'utf8');
-      seen.push({ attempt: request.attempt, role: request.role, files, texts });
+      seen.push({ attempt: request.attempt, role: request.role, files, texts, view: request.view });
       return inner.launch(request);
     },
   };
@@ -115,15 +116,32 @@ export function standInCapturer(requests: SeenCapture[], answer?: (views: Parame
 
 /** The checker's stand-in for a real launcher (`--live`): the recorded results under `directory`, launched as a session would be,
  * with a provider and with no `recorded` (a real launcher runs every step), each start kept in `seen`. */
-export function liveStandIn(directory: string, seen: SeenStart[], keep: readonly string[]): SessionLauncher {
+export function liveStandIn(
+  directory: string,
+  seen: SeenStart[],
+  keep: readonly string[],
+  preflights?: { readonly output: string; readonly view: boolean }[],
+): SessionLauncher {
   const watched = watchedLauncher(directory, seen, keep);
-  return { provider: 'fixture-provider', origin: 'author-session', launch: (request) => watched.launch(request) };
+  return {
+    provider: 'fixture-provider',
+    origin: 'author-session',
+    ...(preflights === undefined ? {} : {
+      async preflight(output, view = false) {
+        preflights.push({ output, view });
+        return undefined;
+      },
+    }),
+    launch: (request) => watched.launch(request),
+  };
 }
 
 export interface CoachedRun extends PublishedRun {
   readonly seen: readonly SeenStart[];
   /** The starts on the checker's live launcher (`--live`), apart from the stand-in's. */
   readonly liveSeen: readonly SeenStart[];
+  /** Each preflight call made on the checker's live launcher, in order. */
+  readonly livePreflights: readonly { readonly output: string; readonly view: boolean }[];
   readonly captures: readonly SeenCapture[];
   readonly scratch: string;
   /** The run record as it stood on disk when each attempt started, by attempt, read by the checker's launcher. */
@@ -145,7 +163,16 @@ export async function runCoached(options: {
   /** The stand-in author's result, when not `CANDIDATE`. */
   readonly candidate?: Readonly<Record<string, string>>;
   /** `--live`'s value, and what the checker's live launcher returns for the coach and the escalation. */
-  readonly live?: { readonly roles: string; readonly coach?: string; readonly answer?: string; readonly repair?: Readonly<Record<string, string>> };
+  readonly live?: {
+    readonly roles: string;
+    readonly coach?: string;
+    readonly answer?: string;
+    readonly repair?: Readonly<Record<string, string>>;
+    /** Further live stand-in files, by path under the live stand-in directory (`coach-2/out/assessment.json`). */
+    readonly attempts?: Readonly<Record<string, string>>;
+  };
+  /** Hook run inside the launcher's `launch` after the attempt's recording is copied, for tests that mutate the clone between or during attempts. */
+  readonly onLaunch?: (request: LaunchRequest, subject: string) => void;
   /** Arguments after the fixture's own (`--budget-measure`, for one). */
   readonly args?: readonly string[];
   /** The command's session step in place of the author step (`deps.sessions`). */
@@ -195,14 +222,18 @@ export async function runCoached(options: {
   if (options.live?.coach !== undefined) writeLive('coach/out/assessment.json', options.live.coach);
   if (options.live?.answer !== undefined) writeLive('escalation/out/answer.md', options.live.answer);
   for (const [name, text] of Object.entries(options.live?.repair ?? {})) writeLive(`repair/out/${name}`, text);
+  for (const [file, text] of Object.entries(options.live?.attempts ?? {})) writeLive(file, text);
   const liveSeen: SeenStart[] = [];
+  const livePreflights: { output: string; view: boolean }[] = [];
   const recordsAtStart: { attempt: string; record: Record<string, unknown> }[] = [];
   // Each launch first reads the run record as it stands on disk, so the checker sees what was recorded before the attempt began.
   const recording = (launcher: SessionLauncher): SessionLauncher => ({
     ...launcher,
-    launch: (request) => {
+    launch: async (request) => {
       recordsAtStart.push({ attempt: request.attempt, record: readJson(join(out, 'run-record.json')) });
-      return launcher.launch(request);
+      const launched = await launcher.launch(request);
+      options.onLaunch?.(request, subject);
+      return launched;
     },
   });
   const seen: SeenStart[] = [];
@@ -213,11 +244,11 @@ export async function runCoached(options: {
   const result = await runExplain(args, {
     ...base,
     now: steppingClock(),
-    launcher: (directory) => recording(directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? []) : watchedLauncher(directory, seen, options.keep ?? [])),
+    launcher: (directory) => recording(directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? [], livePreflights) : watchedLauncher(directory, seen, options.keep ?? [])),
     profiles,
     ...(options.capture === 'none' ? {} : { capture: options.capture ?? standInCapturer(captures) }),
     ...(options.sessions === undefined ? {} : { sessions: options.sessions }),
   });
-  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, captures, scratch, recordsAtStart };
+  return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject, seen, liveSeen, livePreflights, captures, scratch, recordsAtStart };
 }
 

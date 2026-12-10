@@ -119,20 +119,20 @@ are used, or when the round's candidate was not kept.
 |---|---|---|
 | Start | Refuses an output directory that is not empty or is inside a repository, before any run record exists | 005 |
 | Prepare | Pins the commit in the operator's clone; screens; records the admitted set, the exclusions, the declaration and the budget | 001, 002, 003, 050 |
-| Author | One author session, in a working directory that holds only the admitted set, writes pages, figures and references; the hand-over is recorded as a send | 003, 004 |
+| Author | One author session, in a working directory holding the admitted set (and, unless `--admitted-only`, the author's view at `subject/`), writes pages, figures and references; the hand-over is recorded as a send | 003, 004 |
 | Publish | Admits the closed construct list, refuses the rest by whole page, adds the shell | 010, 011 |
 | Check | References, quotations, links, text equivalents, offline and keyboard routes, the opening, the journey, kinds, qualifications. Each failure is a trust failure of its class | 012, 013, 020–022, 030–034 |
 | Assess | One coach session reads the rendered candidate; the scorecard is taken in, valid or invalid | 040, 041 |
 | Decide | Applies the ordered keep rule (assessed, trust by class, coverage, dimensions); ends the loop or names at most three repairs | 042, 051 |
 | Escalate | At most once in a run: one further session answers the one question a valid assessment names; the answer goes to the author beside the repairs | 050 |
-| Repair | The author session receives the repairs with the full gap lists | 042, 050 |
+| Repair | The author session receives the repairs with the full gap lists (and, unless `--admitted-only`, the author's view at `subject/`) | 003, 042, 050 |
 | Stop | Records exactly one stop reason and closes the run record | 051, 052 |
 
 The stop reason is the first row that applies:
 
 | Order | Stop reason | Reached from |
 |---|---|---|
-| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, the session tool's login not accepted or not renewed, the session tool at a version, or with options or in a namespace, whose confinement was not proven, or a namespace that cannot be set up or does not confine a write); Assess, when a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in) |
+| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, the session tool's login not accepted or not renewed, the session tool at a version, or with options or in a namespace, whose confinement was not proven, or a namespace that cannot be set up or does not confine a write); Author or Repair, when the clone fails the author's-view check before or after the attempt; Assess, when a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in) |
 | 2 | *budget exhausted* | Any state whose next step does not fit, or whose reported usage passed the budget |
 | 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, a check on it is recorded as not run, or the site holds a file neither publication nor the command wrote there, or not as written |
 | 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |
@@ -197,9 +197,12 @@ A-469).
 - The repair attempt `repair-<n>` is handed `source/`, `recipe/`, the kept
   candidate's authored files under `candidate/`, and `repairs.json`: the
   repairs, the coach's full lists, the check results and the escalation's
-  question and answer. It writes the whole site under `out/`, which is
-  published as any author result is, and coach attempt `coach-<n+1>`
-  assesses it.
+  question and answer. A live repair attempt is an author attempt, so
+  unless `--admitted-only` is passed it is also given the author's view
+  (`subject/`), checked before and after it like the first author attempt
+  ("The author's view" below); a stand-in repair receives none. It writes
+  the whole site under `out/`, which is published as any author result is,
+  and coach attempt `coach-<n+1>` assesses it.
 - The later candidate replaces the kept one only as PEX-REQ-051's ordered
   comparison decides. Each comparison records the step that decided it,
   why, the per-class trust counts, the relationships each draws, and both

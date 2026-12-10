@@ -373,7 +373,7 @@ read is permitted, never required (`--admitted-only`).
   extends with the author's namespace (`design.md`, "The author's view").
 - `docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json`, for 2.1.339 and 2.1.340:
   each version re-proven in the author's namespace by `reprove_session_tool.py --view`, with the four predicates it adds.
-- `docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json`: the rule-6 record for task 1.19's code.
+- `docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json`, `mutants-2026-12-09-s3.json` and `mutants-2026-12-10-merged.json`: the rule-6 records for task 1.19's code, including the repair loop's author's view after merging #1239 (A-469).
 
 ## Terms introduced / retired
 
@@ -404,7 +404,7 @@ The dependents are in the table.
 | `AGENT-ADOPTIONS.md` | Row A-475; earlier rows are history |
 | `packages/polaris-explanation/src/disclosure.ts`, `run-record.ts`, `apps/syzygy/src/explain/command.ts`, `live-steps.test.ts` | Comments and a refusal that said no input gives a real session the clone; changed by task 1.19, in this change |
 | `publication.test.ts`, `screening.test.ts`, `pex-req-004.test.ts` | Fixtures of the "gave none" statement, which a run under `--admitted-only` still records; unchanged |
-| The code of task 1.19 (`apps/syzygy/src/explain/`: `git-source.ts`, `session-runner.ts`, `egress.ts`, `command.ts`; `packages/polaris-explanation/`: `egress.ts`, `session.ts`, `working-directory.ts`, the recipe at version 11) | Added in this change |
+| The code of task 1.19 (`apps/syzygy/src/explain/`: `git-source.ts`, `session-runner.ts`, `loop-step.ts`, `egress.ts`, `command.ts`; `packages/polaris-explanation/`: `egress.ts`, `session.ts`, `rounds.ts`, `working-directory.ts`, the recipe at version 11) | Added in this change |
 | `SEMANTIC-DELTA-0.2.1.md` to `SEMANTIC-DELTA-0.2.9.md`, the M1-F evidence, `docs/reviews/` | History, not edited |
 
 ## Migration / supersession plan
@@ -413,7 +413,11 @@ The specification, design, implementation and adoption land in one change, the m
 stays reachable at its tag. No digest-bound artifact is touched. Task 1.19 is the implementation, in the same change:
 the bind, the clone checks, `--admitted-only`, the send record's flag, recipe version 11, the author's namespace proven
 for 2.1.339 and 2.1.340, and the fifth fixture. A repair attempt is an author attempt and is given the view the same
-way; the command has no repair step yet, and the one that lands will call the same check. Milestone 3's paired run
+way: `loop-step.ts` calls the same clone check before and after every
+live repair attempt unless `--admitted-only` is passed, hands `subject/`
+in the repair hand-over (`rounds.ts`), and `command.ts` discloses
+`authorReadsUnscreenedClone` whenever a live author or live repair can
+run without `--admitted-only`. Milestone 3's paired run
 (M3-C, syzygy-x0j4.6.3) measures the configuration that ships, so it follows this change.
 
 ## Review
