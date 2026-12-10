@@ -479,6 +479,10 @@ describe('the real launcher: one process per attempt, in the working directory, 
     expect(CLAUDE_CODE.proven).toEqual({
       '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339').replace('2026-12-09/', '2026-12-09-r2/'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
       '2.1.340': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.340'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.340') } },
+      '2.1.341': {
+        options, namespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/base/2.1.341/CONFINEMENT-RECORD.json',
+        view: { namespace: viewNamespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/view/2.1.341/CONFINEMENT-RECORD.json' },
+      },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
     // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
@@ -486,7 +490,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
       { version, file: entry.proof, namespace: entry.namespace, view: false },
       ...(entry.view === undefined ? [] : [{ version, file: entry.view.proof, namespace: entry.view.namespace, view: true }]),
     ]);
-    expect(proofs.filter((proof) => proof.view)).toHaveLength(2);
+    expect(proofs.filter((proof) => proof.view)).toHaveLength(3);
     for (const { version, file, namespace: bound, view } of proofs) {
       const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${file}`, import.meta.url)), 'utf8')) as {
         tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;

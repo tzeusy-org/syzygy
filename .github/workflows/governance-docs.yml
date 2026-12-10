@@ -15,9 +15,9 @@
 # "the battery is clean" are the same claim rather than two claims a reader
 # conflates. When a check is added there, add it here.
 #
-# Governance jobs and selftest shards run in parallel. The required `checks`
-# aggregate needs every expected job to succeed. The seven-minute target is
-# documented in CONTRIBUTING.md under "CI time budget".
+# Governance jobs run in parallel. The required `checks` aggregate needs every
+# expected job to succeed. The seven-minute target is documented in
+# CONTRIBUTING.md under "CI time budget".
 name: governance-docs
 
 on:
@@ -42,19 +42,18 @@ permissions:
 
 jobs:
   # The canonical governance checks keep their commands and within-job order.
-  # The four jobs split the measured critical path while keeping each
-  # prerequisite on the runner that consumes it. (Seven until the Polaris v1
-  # archive of 2026-12-07 retired the checks three of them held.)
+  # Two balanced jobs cover the 40 active checks after GT-2 (`syzygy-bpyt.2.2`)
+  # replaced 51 historical act re-verifier lines with the frozen act ledger.
   governance-1:
-    name: checks (governance 1/4)
+    name: checks (governance 1/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
+          # Full history: the launch-administration validator and D10 anchor
+          # checks resolve historical commits, and a depth-1 checkout would
+          # make them silently unrunnable rather than red.
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -71,6 +70,18 @@ jobs:
 
       - name: check_merge_conflict_markers --selftest
         run: python3 scripts/check_merge_conflict_markers.py --selftest
+
+      # Frozen performed-act ledger (GT-2, syzygy-bpyt.2.2): verifies all 84
+      # performed acts, 72 aggregate blocks, 81 dedicated records, manifests,
+      # bound review raws, and supersession chains.
+      - name: check_act_ledger
+        run: python3 scripts/check_act_ledger.py
+
+      - name: check_act_ledger --selftest
+        run: python3 scripts/check_act_ledger.py --selftest
+
+      - name: build_act_ledger --check
+        run: python3 scripts/build_act_ledger.py --check
 
       # Candidate contract package: clause continuity, citations, ceilings.
       - name: verify_final_prespec
@@ -98,304 +109,103 @@ jobs:
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_budget_report.py --check
 
       # Wave manifest drift: the digests an owner act binds are generated,
-      # and a stale manifest would offer an act over bytes that moved.
+      # never transcribed.
       - name: build_active_manifest --check
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_active_manifest.py --check
 
-      # Task-router drift, and the router's own fixtures. The router is the
-      # single generated answer to "what do I read for this task"; a drifted
-      # router misroutes silently, which no other check here would notice.
+      # Task router drift and its mutation fixtures.
       - name: build_task_router --check
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_task_router.py --check
 
       - name: build_task_router --selftest
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_task_router.py --selftest
 
-      # Capability 1's five views against their one source. Owner charter
-      # §10: the route and the first-spec sequence may not be independently
-      # maintained enumerations, and a drift check nobody runs is a plan.
+      # Capability 1 charter -> derived views drift and fixtures.
       - name: build_capability_1_views --check
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py --check
 
       - name: build_capability_1_views --selftest
         run: python3 .syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py --selftest
 
-      # The Capability 1 specification's CC-IMPACT-1 dependency declaration
-      # against its one source: the requirement warrant blocks in spec.md.
-      # Stdlib-only, like every checker this job runs.
+      # Capability 1 specification dependency union and fixtures.
       - name: build_capability_1_spec_dependencies --check
         run: python3 scripts/build_capability_1_spec_dependencies.py --check
 
       - name: build_capability_1_spec_dependencies --selftest
         run: python3 scripts/build_capability_1_spec_dependencies.py --selftest
 
-      - name: build_cap1_trusted_bootstrap_consent_adoption --selftest
-        run: python3 scripts/build_cap1_trusted_bootstrap_consent_adoption.py --selftest
-
-      # Generated evidence and dependency projections that guard performed
-      # transaction history and the current Polaris/PWB specifications.
+      # Polaris PWB contract coverage and dependency union.
       - name: build_polaris_project_wide_contract_coverage --check
         run: python3 scripts/build_polaris_project_wide_contract_coverage.py --check
 
       - name: build_polaris_project_wide_spec_dependencies --check
         run: python3 scripts/build_polaris_project_wide_spec_dependencies.py --check
 
-      - name: build_pwb_truth_policy_amendment --check
-        run: python3 scripts/build_pwb_truth_policy_amendment.py --check
-
-      - name: record_versioned_signoff --check pwb-missing-currency-disclosure-scenario
-        run: python3 scripts/record_versioned_signoff.py --check pwb-missing-currency-disclosure-scenario --version 1.0
-
-      - name: record_versioned_signoff --check pwb-dismissal-expiry-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-dismissal-expiry-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-container-shape-profile-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-container-shape-profile-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-item-depth-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-item-depth-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-readability-successor
-        run: python3 scripts/record_versioned_signoff.py --check pwb-readability-successor --version 1.0
-
-      - name: record_versioned_signoff --check pwb-tree-framing-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-tree-framing-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-anchor-resolution-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-anchor-resolution-amendment --version 1.0
-
-      - name: record_versioned_signoff --check three-surface-poc-block-provenance-amendment
-        run: python3 scripts/record_versioned_signoff.py --check three-surface-poc-block-provenance-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-class-granular-extraction-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-class-granular-extraction-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-accessible-name-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-accessible-name-amendment --version 1.0
-
-      - name: record_versioned_signoff --check pwb-opening-index-amendment
-        run: python3 scripts/record_versioned_signoff.py --check pwb-opening-index-amendment --version 1.0
-
-      - name: record_versioned_signoff --check three-surface-poc-governing-intent-amendment
-        run: python3 scripts/record_versioned_signoff.py --check three-surface-poc-governing-intent-amendment --version 1.0
-
-      - name: record_versioned_signoff --check three-surface-poc-vocabulary-epistemic-amendment
-        run: python3 scripts/record_versioned_signoff.py --check three-surface-poc-vocabulary-epistemic-amendment --version 1.0
-
-      - name: record_versioned_signoff --check three-surface-poc-governedby-reference-amendment
-        run: python3 scripts/record_versioned_signoff.py --check three-surface-poc-governedby-reference-amendment --version 1.0
-
-      - name: record_versioned_signoff --check cap1-trusted-bootstrap-consent
-        run: python3 scripts/record_versioned_signoff.py --check cap1-trusted-bootstrap-consent --version 1.0
-
-
-  governance-2:
-    name: checks (governance 2/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-
-      - name: record_pwb_behavior_amendment_acts --check render-mode
-        run: python3 scripts/record_pwb_behavior_amendment_acts.py --check render-mode 527be5ac3732619608355ae9658c92cee45341e831521bc526398481dd915785 --date 2026-10-02
-
-      - name: record_pwb_behavior_amendment_acts --check machine-view
-        run: python3 scripts/record_pwb_behavior_amendment_acts.py --check machine-view acabc7915e4461186b5878ce40cc0c62ed7cf91eadd7eead1cb179c80f672e72 --date 2026-10-02
-
-
-  governance-3:
-    name: checks (governance 3/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: prepare_three_surface_poc_governedby_reference_recording --check
-        run: python3 scripts/prepare_three_surface_poc_governedby_reference_recording.py --check
-
-      - name: build_three_surface_poc_vocabulary_epistemic_amendment --selftest
-        run: python3 scripts/build_three_surface_poc_vocabulary_epistemic_amendment.py --selftest
-
-      # The six version-signed PWB builders' fixtures and the helper that
-      # reruns them (syzygy-tmkb, syzygy-6scq). After sign-off each builder's
-      # --selftest runs its current bytes against the pre-adoption tree from
-      # `git archive` of the last candidate commit, which is why this job
-      # checks out with fetch-depth: 0; a shallow clone refuses with exit 1.
-      - name: pwb_signed_selftest --selftest
-        run: python3 scripts/pwb_signed_selftest.py --selftest
-
-      - name: build_pwb_missing_currency_disclosure_scenario --selftest
-        run: python3 scripts/build_pwb_missing_currency_disclosure_scenario.py --selftest
-
-      - name: build_pwb_dismissal_expiry_amendment --selftest
-        run: python3 scripts/build_pwb_dismissal_expiry_amendment.py --selftest
-
-      - name: build_pwb_container_shape_profile_amendment --selftest
-        run: python3 scripts/build_pwb_container_shape_profile_amendment.py --selftest
-
-      - name: build_pwb_item_depth_amendment --selftest
-        run: python3 scripts/build_pwb_item_depth_amendment.py --selftest
-
-      - name: build_pwb_readability_successor --selftest
-        run: python3 scripts/build_pwb_readability_successor.py --selftest
-
-      - name: build_pwb_tree_framing_amendment --selftest
-        run: python3 scripts/build_pwb_tree_framing_amendment.py --selftest
-
-
-  governance-4:
-    name: checks (governance 4/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the launch-administration validator resolves the
-          # commit a record names, and a depth-1 checkout would make every
-          # such check silently unrunnable rather than red.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-
-      - name: record_pwb_behavior_amendment_acts --check opening-band
-        run: python3 scripts/record_pwb_behavior_amendment_acts.py --check opening-band 7f80cb05f644dd1e4f49e7b212d6972ee4754e40682450e59a6c3245546d5c46 --date 2026-10-01
-
-      - name: build_pwb_registry_currency_briefing_amendment --check
-        run: python3 scripts/build_pwb_registry_currency_briefing_amendment.py --check
-
-      - name: build_pwb_registry_currency_briefing_amendment --selftest
-        run: python3 scripts/build_pwb_registry_currency_briefing_amendment.py --selftest
-
-      - name: record_pwb_registry_currency_amendment --check
-        run: python3 scripts/record_pwb_registry_currency_amendment.py --check 2356b9ed3235b3dff79caeb352803a30c446b7365a2a7ea74df302b9fa51386a --date 2026-09-30
-
-      - name: record_pwb_registry_currency_amendment --selftest
-        run: python3 scripts/record_pwb_registry_currency_amendment.py --selftest
-
-      - name: build_pwb_behavior_contract_repin --selftest
-        run: python3 scripts/build_pwb_behavior_contract_repin.py --selftest
-
-      - name: record_pwb_behavior_contract_repin_acts --check registry
-        run: python3 scripts/record_pwb_behavior_contract_repin_acts.py --check registry ad9cd6769bffbb1a3ef94625c73226dec133fb7c9f1e0bc40186b09b15e165fa --date 2026-10-02
-
-      - name: record_pwb_behavior_contract_repin_acts --selftest
-        run: python3 scripts/record_pwb_behavior_contract_repin_acts.py --selftest
-
+      # Live daemon/registry machine-ceiling constant guard (P-114).
       - name: build_pwb_registry_machine_ceiling_amendment --check
         run: python3 scripts/build_pwb_registry_machine_ceiling_amendment.py --check
 
-      - name: record_pwb_registry_machine_ceiling_act --builder-selftest
-        run: python3 scripts/record_pwb_registry_machine_ceiling_act.py --builder-selftest
-
-      - name: record_pwb_registry_machine_ceiling_act --check
-        run: python3 scripts/record_pwb_registry_machine_ceiling_act.py --check
-
-      - name: record_pwb_registry_machine_ceiling_act --selftest
-        run: python3 scripts/record_pwb_registry_machine_ceiling_act.py --selftest
-
-      - name: record_public_source_screening_scope_v8_act --check
-        run: python3 scripts/record_public_source_screening_scope_v8_act.py --check 44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8 --date 2026-11-09 --owner-words 'Sign screening scope version 8, variant pv'
-
-      - name: record_public_source_screening_scope_v8_act --selftest
-        run: python3 scripts/record_public_source_screening_scope_v8_act.py --selftest
-
+      # Live response-ceiling compression coding guard (P-77 Q2).
       - name: check_polaris_response_ceiling_reading --check
         run: python3 scripts/check_polaris_response_ceiling_reading.py --check
 
       - name: check_polaris_response_ceiling_reading --selftest
         run: python3 scripts/check_polaris_response_ceiling_reading.py --selftest
 
-      # The contract readability restyle: the candidate package regenerates
-      # exactly, and its act recorder reports "not performed" (exit 0) until
-      # the owner's act is recorded, then verifies both records.
-      - name: build_contract_readability_restyle --selftest
-        run: python3 scripts/build_contract_readability_restyle.py --selftest
-
-      - name: record_contract_readability_restyle --selftest
-        run: python3 scripts/record_contract_readability_restyle.py --selftest
-
-      # The specification-policy readability restyle: the same shape, over
-      # CC-SPEC and CC-IMPACT.
-      - name: build_spec_policy_readability_restyle --selftest
-        run: python3 scripts/build_spec_policy_readability_restyle.py --selftest
-
-      - name: record_spec_policy_readability_restyle --selftest
-        run: python3 scripts/record_spec_policy_readability_restyle.py --selftest
-
-      - name: build_three_surface_poc_readability_successor --check
-        run: python3 scripts/build_three_surface_poc_readability_successor.py --check
-
-      - name: readability_successor --all --check
-        run: python3 scripts/readability_successor.py --package .syzygy/governance/contracts/candidates/capability-1-readability-successor --check
-
-      - name: readability_successor --selftest
-        run: python3 scripts/readability_successor.py --selftest
-
-
+      # Three-Surface POC specification dependency union.
       - name: build_three_surface_poc_spec_dependencies --check
         run: python3 scripts/build_three_surface_poc_spec_dependencies.py --check
 
-      # The directive register: every governing identifier and its definition
-      # site, across all five trees. --check fails when a clause moves, is
-      # renumbered against CC-REV-7, or gains a definition the page has not
-      # seen; --selftest holds the predicate's fixtures, including the
-      # leading-possessive-citation line that is not a definition.
+  governance-2:
+    name: checks (governance 2/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # check_governance's own mutation fixtures (CG-24).
+      - name: check_governance --selftest
+        run: python3 scripts/check_governance.py --selftest
+
+      # Launch-gate structured record validator and renderer fixtures.
+      - name: validate_launch_administration --selftest
+        run: python3 scripts/validate_launch_administration.py --selftest
+
+      - name: render_launch_administration --selftest
+        run: python3 scripts/render_launch_administration.py --selftest
+
+      # Directive register drift and mutation fixtures.
       - name: build_directive_register --check
         run: python3 scripts/build_directive_register.py --check
 
       - name: build_directive_register --selftest
         run: python3 scripts/build_directive_register.py --selftest
 
-      # A quotation written beside a path:line locator must have been said by
-      # that file in some committed revision (RD-6 F-2's class, syzygy-0wf).
-      # It reads history, which is why the checkout above is full depth.
+      # Verbatim quotation fidelity against cited path:line locators.
       - name: check_quotations
         run: python3 scripts/check_quotations.py
 
       - name: check_quotations --selftest
         run: python3 scripts/check_quotations.py --selftest
 
-      # docs/reviews/ is partitioned by the fragments under
-      # docs/review-campaigns/: every file in exactly one campaign (syzygy-gkvu,
-      # syzygy-5pem). A raw whose basename matches no campaign pattern, or two,
-      # fails here instead of only in a local run. --check reads the HEAD-bound
-      # tree and its fragments; it prints no dates.
+      # Review-campaign partition integrity.
       - name: check_docs_review_campaign_partition --check
         run: python3 scripts/check_docs_review_campaign_partition.py --check
 
       - name: check_docs_review_campaign_partition --selftest
         run: python3 scripts/check_docs_review_campaign_partition.py --selftest
 
-      # The evidence index is generated on demand and never committed, so
-      # only its builder's fixtures run here (syzygy-bpyt.9.1).
+      # On-demand docs/evidence/ index fixtures.
       - name: build_evidence_index --selftest
         run: python3 scripts/build_evidence_index.py --selftest
 
-      # The polaris-explanation specification's own ceiling (24 requirements,
-      # 40 scenarios) and coverage files, and its generated dependency union
-      # (A-444).
+      # Polaris explanation specification checks and dependency union.
       - name: check_polaris_explanation_spec
         run: python3 scripts/check_polaris_explanation_spec.py
 
@@ -408,55 +218,13 @@ jobs:
       - name: build_polaris_explanation_spec_dependencies --selftest
         run: python3 scripts/build_polaris_explanation_spec_dependencies.py --selftest
 
-      # The checkers' own fixtures. A hosted run that exercises the checks
-      # but never the checks' checks reports a denominator it does not have.
-      # Every one is stdlib-only, which is why they can run here at all —
-      # the hosted job installs no packages, so a checker that imported one
-      # would be unrunnable here and its coverage would be local-only.
-      - name: check_governance --selftest
-        run: python3 scripts/check_governance.py --selftest
-
-
-      - name: launch_gate_results --selftest        # historical Markdown records
-        run: python3 scripts/launch_gate_results.py --selftest
-
-      - name: validate_launch_administration --selftest
-        run: python3 scripts/validate_launch_administration.py --selftest
-
-      - name: render_launch_administration --selftest
-        run: python3 scripts/render_launch_administration.py --selftest
-
-      # The worked v2.0 record: it validates, and its report regenerates to
-      # the committed bytes. A generated file that drifts from its source is
-      # the one failure mode a generator cannot report about itself.
+      # Structured launch-administration path: the dry-run record validates,
+      # and the renderer reproduces the committed Markdown report byte-for-byte.
       - name: dry-run administration record validates
         run: python3 scripts/validate_launch_administration.py .syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json
 
       - name: dry-run administration report is regenerable
         run: python3 scripts/render_launch_administration.py .syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json --check
-
-
-      - name: rfc5 --selftest
-        run: python3 scripts/record_rfc5_project_documentation_act.py --selftest
-
-
-  readability-selftest:
-    name: checks (readability selftest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history, as in the governance job: the selftests clone the
-          # checkout and resolve recorded commits.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: build_three_surface_poc_readability_successor --selftest
-        run: python3 scripts/build_three_surface_poc_readability_successor.py --selftest
 
   # The one required check. Branch protection and the merge queue require a
   # check named `checks`; this job reports it and passes only when every job
@@ -468,9 +236,6 @@ jobs:
     needs:
       - governance-1
       - governance-2
-      - governance-3
-      - governance-4
-      - readability-selftest
     if: ${{ always() }}
     steps:
       - name: every job passed
@@ -479,6 +244,6 @@ jobs:
         run: |
           jq -e '
             type == "object" and
-            keys == ["governance-1", "governance-2", "governance-3", "governance-4", "readability-selftest"] and
+            keys == ["governance-1", "governance-2"] and
             all(.[]; .result == "success")
           ' <<< "$NEEDS"
