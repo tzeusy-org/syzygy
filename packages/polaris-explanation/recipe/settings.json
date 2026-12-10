@@ -17,7 +17,7 @@
   "sessions": {
     "author": { "wallClockSeconds": 2400, "maxTurns": 80 },
     "repair": { "wallClockSeconds": 1200, "maxTurns": 40 },
-    "coach": { "wallClockSeconds": 900, "maxTurns": 15 },
+    "coach": { "wallClockSeconds": 900, "maxTurns": 30 },
     "escalation": { "wallClockSeconds": 300, "maxTurns": 5 }
   }
 }
