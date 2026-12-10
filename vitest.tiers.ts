@@ -21,6 +21,7 @@ export const TIERS = ['unit', 'integration', 'e2e', 'live'] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const INTEGRATION_TESTS: readonly string[] = [
+  'apps/syzygy/src/explain/author-view.test.ts',
   'apps/syzygy/src/explain/calibration-pairwise.test.ts',
   'apps/syzygy/src/explain/coach-packet.test.ts',
   'apps/syzygy/src/explain/command-run.test.ts',

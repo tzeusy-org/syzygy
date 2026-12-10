@@ -1,9 +1,17 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.9, adopted by agent adoption A-474**
+> **Version 0.2.10, adopted by agent adoption A-475**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.9`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.9 changes one open question, and no
+> with the tag `polaris-explanation-v0.2.10`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.10 amends PEX-REQ-003, PEX-REQ-004,
+> PEX-REQ-005, one row of PEX-REQ-051's stop table, O-4, one reader note,
+> U-7 and Q-1, and adds or retires no requirement or scenario: an author
+> attempt, unless the operator asks otherwise, is given the *author's
+> view*, the pinned commit's tracked files read-only and unscreened, as
+> the owner's ruling on Q-1 permits; it is disclosed, and everything kept
+> or published is screened as before (syzygy-x0j4.10;
+> `SEMANTIC-DELTA-0.2.10.md`). 0.2.9, adopted by A-474 with the tag
+> `polaris-explanation-v0.2.9`, changed one open question, and no
 > requirement, scenario or reader note: U-4 records the separating arm on
 > version 4's bytes and the trial of a version 5 that was not adopted, so
 > the design profile stays version 4 (syzygy-x0j4.38;
@@ -94,7 +102,7 @@ is the population `CAPABILITY-COVERAGE.md` accounts for (CC-SPEC-11).
 | O-1 | Pin one commit of the subject for a run and record it |
 | O-2 | Record what source was admitted and what was excluded, and show the exclusions with counts |
 | O-3 | Screen for secrets, fail closed, everything it sends, keeps or renders |
-| O-4 | Send repository content only to a provider declared for the run, give a session only content that passed that check, and record each send |
+| O-4 | Send repository content only to a provider declared for the run, give a session only content that passed that check, but for an author attempt's read-only view of the pinned commit, and record each send |
 | O-5 | Disclose an author session's unscreened read of the clone, wherever one occurs |
 | O-6 | Never execute the subject's code |
 | O-7 | Never write into the subject repository |
@@ -159,7 +167,9 @@ Reader notes, binding on how this file is read:
   session that assesses a rendered candidate. The *controller* is the part
   of the capability that bounds the loop; it is not a session. A session
   reads the subject only from the *working directory* the capability
-  builds for it (PEX-REQ-003). A *session attempt* is one start of a
+  builds for it; an author attempt's working directory also holds the
+  *author's view*, the pinned commit's tracked files, read-only and
+  unscreened (PEX-REQ-003). A *session attempt* is one start of a
   session, to its end, failure or abandonment. A *step* is what the
   controller budgets: one author attempt, one coach attempt, or the
   escalation. An *escalation* is one further session that answers one
@@ -448,8 +458,9 @@ declared for each of them: the clause gives a composite the highest class
 it embeds and states no order among the seven, so no class is sent under
 another's name. The site SHALL name every
 declared provider. Nothing the capability builds from the subject SHALL be
-transmitted to any other destination, and nothing SHALL be transmitted
-whose content class cannot be determined. Every transmission the
+transmitted to any other destination, and, but for the author's view
+below, nothing SHALL be transmitted whose content class cannot be
+determined. Every transmission the
 capability builds SHALL be recorded with its provider, content classes,
 the session attempt it was built for, instant and outcome, and never with
 its content. The capability reads the run's declaration again before
@@ -460,16 +471,37 @@ no declared provider stops *evidence or access blocked*.
 
 A session receives repository content only as a working directory the
 capability builds, which holds nothing of the subject but content that
-passed this check. Giving a session attempt its working directory is one
-send, to the provider that session runs on, recorded as above with the
-classes of everything in the directory; no session attempt starts without
-that record. This is true of the author session, the coach and the
-escalation alike, and this specification defines no other route by which
-a session started on a provider reads the subject. Whether an author
-session may ever read the clone unscreened is decided by doctrine (SEC-5
-and its D11 exception) and by the owner, not by this specification (Q-1);
-a run whose recorded configuration has such a read is bound by
-PEX-REQ-004.
+passed this check, and, for an author attempt, the author's view below.
+Giving a session attempt its working directory is one send, to the
+provider that session runs on, recorded as above with the classes of
+everything in the directory; no session attempt starts without that
+record. This is true of the author session, the coach and the escalation
+alike, and this specification defines no other route by which a session
+started on a provider reads the subject.
+
+The *author's view* is the unscreened read that doctrine's D11 exception
+allows, and that the owner ruled this capability's author session may
+have (Q-1; `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` in
+`.syzygy/governance/decisions/`). Unless the operator asks for the admitted set only, every
+author attempt, the first and each repair, SHALL also be given,
+read-only inside its working directory, the subject's tracked files
+exactly as they are at the pinned commit, and nothing else of the clone:
+no git directory, and no untracked, ignored or changed file. The run
+record SHALL say for every run whether the author was given the view,
+and PEX-REQ-004 binds the disclosure of every run that gives it. The
+send record of an attempt given the view says that it carries the view,
+whose content classes are not determined, and the attempt goes only to
+a provider declared for the run. The capability writes nothing of the
+view into any file and puts nothing of it into a payload it builds; the
+session's own tool reads it. The view is given only when the clone's
+working tree is the pinned commit with no file changed, untracked or
+ignored, and the pinned tree holds no symbolic link. This is checked
+before and after each author attempt: a failed check stops the run
+*evidence or access blocked*, before that attempt's send or, after it,
+with nothing of that attempt taken in. The coach and the escalation are
+never given the view. What the author returns is screened like any other
+generated content (PEX-REQ-002), and a reference into a file outside the
+admitted set still fails (PEX-REQ-020).
 
 - **Case**: the scope is every network transmission by the run's
   processes. The counterexample is one transmission carrying subject
@@ -479,30 +511,38 @@ PEX-REQ-004.
   declare; a third holds a file the classification policy cannot place
   in one content class, with a marker string in it, and an excluded file
   with a second marker; a fourth withdraws its only provider after the
-  first send.
+  first send; a fifth gives its author the view on a clone that holds
+  one untracked file.
 - **Observable**: destinations seen at the network boundary; the run
   record's declaration, send and withdrawal entries; each session
   attempt's working directory; the site's list of providers.
 - **Oracle**: every destination observed is a declared provider; every
   session attempt the checker's stand-ins saw start has exactly one send
   record, made before it started, and each record names a class from the
-  seven and a session attempt; the undeclared destination received
-  nothing; every file in every working directory is either a file of the
-  admitted set, equal to it by digest, or one the capability built; the
-  third fixture's two markers occur in no working directory and in no
-  captured payload; in the fourth, the withdrawal is recorded with its
-  instant, no transmission and no session attempt follows it, and the
-  stop reason is *evidence or access blocked*; the site names the
-  declared provider. Bounded by four runs' transmissions and working
-  directories.
+  seven, a session attempt and whether it carries the author's view; the
+  undeclared destination received nothing; every file in every working
+  directory is either a file of the admitted set, equal to it by digest,
+  one the capability built, or, in an author attempt's view, a tracked
+  file equal by digest to its blob at the pinned commit, with no git
+  directory in the view and no view in a coach's or the escalation's
+  directory; the third fixture's two markers occur in no payload the
+  capability built and, outside an author's view, in no working directory;
+  in the fourth, the withdrawal is recorded with its instant, no
+  transmission and no session attempt follows it, and the stop reason is
+  *evidence or access blocked*; in the fifth, no session attempt starts,
+  nothing is sent and the stop reason is *evidence or access blocked*; the
+  site names the declared provider. Bounded by five runs' transmissions
+  and working directories.
 - **Oracle independence**: destinations come from the checker's capture at
   the boundary, not from the run record.
 - **Falsifier**: a destination outside the declaration; an observed send
   or a started session attempt with no record; a record holding payload
   content or a class outside the seven; a send after a withdrawal, or a
-  withdrawal with no recorded instant; a working directory or payload
-  holding subject content that did not pass the check; a site that names
-  no provider.
+  withdrawal with no recorded instant; a payload the capability built, or
+  a working directory outside an author's view, holding subject content
+  that did not pass the check; a view holding a file that differs from
+  the pinned commit, a git directory, or an untracked file, or given to a
+  coach or an escalation; a site that names no provider.
 
 #### Scenario: An undeclared destination receives nothing
 
@@ -533,13 +573,14 @@ have reached each provider it names. The same statement SHALL be on a page
 of the site reachable from every page, and in the machine-readable form of
 every rendered page. A run that renders no page SHALL still record it.
 
-This requirement binds the disclosure. It grants no read, and it does not
-say that such a read is permitted: that is decided by doctrine (SEC-5 and
-its D11 exception) and by the owner (Q-1). A run whose configuration gives
-no session that access satisfies this requirement by recording that it
-gave none. PEX-REQ-003 defines no route by which a session started on a
-provider has that access, so the configured fixtures below use a
-stand-in author.
+This requirement binds the disclosure. It grants no read: the read is
+PEX-REQ-003's author's view, which doctrine's D11 exception allows and
+the owner's answer to Q-1 extends to this capability's author. The
+statement keeps doctrine's words although the view is narrower than the
+raw clone. A run whose configuration gives no session that access
+satisfies this requirement by recording that it gave none. The
+configuration, not what the session did, decides the statement, so the
+configured fixtures below may use a stand-in author.
 
 - **Case**: the scope is every run, and every page of its site. The
   counterexample is a run configured with that access whose run record or
@@ -592,7 +633,8 @@ SHALL be under the output directory the operator names, the sessions'
 working directories and the session tool's temporary files included.
 Every process of a session tool SHALL run in a namespace in which every
 path is read-only but the session's working directory and its temporary
-directory, so the bookkeeping the tool would keep under the operator's
+directory, and the author's view inside that working directory is
+read-only too, so the bookkeeping the tool would keep under the operator's
 home directory is refused, not written; the run record names the
 namespace and the tool's state with each attempt's launch. A session is
 started only when that namespace was set up and a check in it, before
@@ -1642,7 +1684,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; or the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or the pinned tree held a symbolic link (PEX-REQ-003) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
@@ -1867,20 +1909,20 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | U-4 | Whether the design profile's anchors separate a good explanation from a poor one. Version 1, written from the owner's design bar, was tried on the calibration set of milestone 2 and did not separate three planted defects. Version 2 changed those anchors and was tried on five of the same cases: it separates two of them on visual explanation; it does not separate the planted information-structure defect, and its navigation cap also fires on the shell's own evidence stops, which an author cannot repair. Version 3 names the navigation cap's stops (the opening and the journey's steps) and adds an information-structure cap for a lost condition; tried on six of the same cases, one run each, it separates the missing way on and keeps the two visual separations, but its new cap fires on every case, at a journey step whose cited lines hold a condition all six leave out. Version 4 bounds that cap by the statement's cited lines and counts a condition in any other block, the next block of the same step included, as missing from the statement's. Tried on corrected cases that keep their conditions, two runs each, its cap separates the planted lost condition (2 in both runs, against 3 in every run of the three adequate cases) and does not fire on a branch outside a statement's cited lines. That is consistent with version 3's cap on every case having come from an omission the cases shared rather than from a cap that reaches too far, and the basis for that reading is version 3's own runs, five of six of which named the cited lines' `status_code == 0` branch as the lost condition, and a hand check finding no lost condition in the adequate cases under version 4's cap; version 4's trial alone did not establish it, because version 4 changed both the cases and the cap's wording. A separating arm on version 4's own bytes capped the uncorrected case at 2 in both runs, each run naming the step 1 branches the cases had shared, so version 4's coach does cap that omission, and, `[Inferred]`, the adequate cases' 3s are consistent with their corrections rather than with a coach that fires less. Its sibling-block rule did not move the coach: a condition told only in another block of the same step was not capped in either run. No run of an adequate case filed a qualification trust failure, where five of six version 3 runs had. A version 5, which kept that rule and told the coach to list every branch of a statement's cited lines and look for each in the statement's block, was tried on the same cases with every figure edge marked, two runs each, and not adopted: it capped every planted condition in every run, one told only in the next block included, whether an error branch or not, and it also capped the adequate case in both runs, at three statements: one whose condition is told only in the previous block, which the hand check had exempted; one that names its condition but not the error it raises; and one narrower than its lines; so no separation held. `[Inferred]` The first of those caps is version 4's own sibling-block rule applied as written, and the same block stood in version 4's adequate case, which version 4 scored 3, so version 4's separation may partly owe to its coach not applying its own rule. The design profile stays version 4. Every trial so far is calibration on cases of the subject milestone 3 measures, never confirmation | `docs/evidence/syzygy-x0j4-5-2/calibration/CALIBRATION-RECORD.json`, `docs/evidence/syzygy-x0j4-5-2/calibration-v2/V2-TRIAL-RECORD.json`, `docs/evidence/syzygy-x0j4-26/V3-TRIAL-RECORD.json`, `docs/evidence/syzygy-x0j4-34/V4-TRIAL-RECORD.json` and `docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json` (the separating arm and version 5); a profile that caps a condition told only in the next block without capping a statement narrower than its lines, and adequate cases that keep each condition in the statement's own block, need a further version and its trial, on cases not written from this subject, and a visual score on a real capture waits on syzygy-iqx2 (no capture can be made on the development host); milestone 3's confirmation needs fresh cases; a changed profile is a new version and a new recipe identity |
 | U-5 | Which coach is good enough, the real cost ratio, whether the loop improves reader outcomes, whether the recipe transfers, and how accessible a generated site is beyond PEX-REQ-013's route | The calibration set and the milestones in `tasks.md` |
 | U-6 | Whether an operator needs explanations kept under version control. This version keeps them out of every repository (NG-13) | An operator's recorded need, then a specification change |
-| U-7 | Whether a page could paraphrase an excluded file under a configuration this version does not define. As specified, a session reads only its working directory, which holds no excluded content (PEX-REQ-003), so nothing derived from one can reach a page. If a later version configures an unscreened read, no check here would see a paraphrase | The owner's answer to Q-1, then a specification change that adds the check or accepts the residual |
+| U-7 | Whether a page paraphrases a file outside the admitted set. The author's view (PEX-REQ-003) holds the excluded files, so something derived from one can reach a page. Every page is screened as before (PEX-REQ-002), which withholds what the policy matches, a quotation from an excluded file included; no check here sees a paraphrase the policy does not match. A secret restated in a page in any form still breaks PEX-REQ-002 and SEC-5: this residual is stated, not accepted | A check that compares each page with the excluded items it may derive from without keeping them, then a specification change; accepting the residual instead is the owner's (SEC-5) |
 | U-8 | Which declared policy file the capability screens with, and which declared file is the policy that classifies content into the seven classes of PEX-REQ-003. The files now under `.syzygy/governance/` are named for the archived dossier | The implementation task that recovers a detector names both files, and weakens nothing (SEC-5) |
 | U-9 | Whether the run record was changed after the run. The record holds the digest of every published file and the command prints the record's own digest (PEX-REQ-052); that digest is only as durable as the place the operator keeps it, and nothing signs it | An operator's recorded need for more, then a specification change |
 
 ## Questions, and whose each is
 
 Recorded under CC-SPEC-6. Q-1 is the owner's and the owner has answered
-it; no requirement settles it, and this version, which gives no session
-the unscreened clone (PEX-REQ-003), does not use the answer. Q-2 and Q-3 are agents' readings and are settled in this
+it; no requirement settles it, and since 0.2.10 PEX-REQ-003 uses the
+answer to give an author attempt the author's view. Q-2 and Q-3 are agents' readings and are settled in this
 version. A reviewer or the owner may reclassify any of them.
 
 | # | Question | Whose | Why no requirement settles it |
 |---|---|---|---|
-| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | PEX-REQ-004 binds the disclosure wherever such a read occurs and grants no read. PEX-REQ-003 gives no other session access to the clone and says who decides. Every requirement is met by a run in which no session reads the unscreened clone, and this version specifies no other kind for a session started on a provider, whether the subject is public or not |
+| Q-1 | Whether the D11 exception, written for "the authoring session of a Polaris dossier run", covers this capability's author session | The owner (secrets class). Answered yes on 2026-12-08: `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` | The answer is the owner's, not a requirement's. PEX-REQ-003 uses it, since 0.2.10, for the author's view only: an author attempt reads the pinned commit's tracked files unscreened, and the coach and the escalation never do (D11 covers no other session). PEX-REQ-004 binds the disclosure. Giving the view is an agent adoption the owner may veto; a run with the admitted set only still meets every requirement |
 | Q-2 | Where a kept explanation lives | Agents. Settled: in the operator's output directory, outside every repository | PEX-REQ-005 and NG-13 settle it. Nothing here writes into a repository the owner does not own |
 | Q-3 | Whether an explanation is a narrative artifact of the intent surface that contract RFC 0007 governs | Agents. Settled: it is not | NG-14 says so and names what would change it |
 | Q-4 | Any change to what leaves the machine, or to the D11 exception | The owner (classes 2 and 4) | NG-9. It is a standing owner class, not a question a builder waits on: every requirement is built against egress and the exception as they stand |

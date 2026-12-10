@@ -128,9 +128,25 @@ describe('what the run builds for an author attempt, as the checker derives it',
     ]);
   });
 
+  it("gives the hand-over of the author's view to an attempt given the view (polaris-explanation 0.2.10)", () => {
+    expect(authorExpectation('author-1', [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }], true)).toEqual([
+      { path: 'recipe/author.md', sha256: '111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c' },
+      { path: 'handover.md', sha256: '2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929' },
+    ]);
+  });
+
+  it("holds an author attempt whose send carried the view to the view's hand-over, and one whose send did not to the other", () => {
+    const recipe = [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }];
+    const send = (authorView: boolean) => ({ attempt: 'author-1', provider: 'p', classes: [], instant: 'i', outcome: 'sent' as const, authorView });
+    const record = (authorView: boolean) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN })], sends: [send(authorView)] });
+    const handover = (findings: readonly string[]): string | undefined => findings.find((finding) => finding.includes('holds handover.md'));
+    expect(handover(workingDirectoryFindings(record(true), recipe))).toContain('give 2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929');
+    expect(handover(workingDirectoryFindings(record(false), recipe))).toContain('give c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6');
+  });
+
   it("holds an author attempt's record of what the run built to it, and every other role's hand-over to that record alone", () => {
     const recipe = [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }];
-    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }, role)] });
+    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }, role)], sends: [] });
     // BUILT carries the fixture's digests, not the recipe's: an author attempt's record of it is held to the recipe.
     expect(workingDirectoryFindings(record('author'), recipe)).toEqual([
       `author-1: the run's record of what it built holds recipe/author.md as sha256 ${C}, where the recipe and hand-over give 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c`,

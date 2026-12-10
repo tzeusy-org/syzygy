@@ -29,13 +29,14 @@
 //
 // Every attempt's record carries its working directory as listed at the hand-over and once its process has ended (syzygy-x0j4.14).
 import { spawn } from 'node:child_process';
-import { copyFile, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import * as path from 'node:path';
 import { sha256 as digestText } from '@syzygy/support';
 import {
   HANDOVER_FILE,
   SETTINGS_FILE,
+  VIEW_DIRECTORY,
   authorHandover,
   isUnknown,
   overrun,
@@ -62,6 +63,7 @@ import {
 } from '@syzygy/polaris-explanation';
 import type { SessionStep } from './command.js';
 import type { FileToBuild, IntakeOutcome, PreparedRun } from './egress.js';
+import { viewOfClone } from './git-source.js';
 import { realDirectory } from './held-read.js';
 import { OUT_LIMIT_REASON, measureOut } from './publish-step.js';
 
@@ -72,6 +74,9 @@ export interface LaunchRequest {
   readonly directory: string;
   readonly limits: SessionLimits;
   readonly now: () => string;
+  /** The clone's working tree, by its real path, when the attempt is given PEX-REQ-003's author's view: a real launcher binds it
+   * read-only at `subject/` in the working directory; a stand-in, which starts no process, has nothing to bind it into. */
+  readonly view?: string;
 }
 
 /** How one attempt went, as the launcher observed it. */
@@ -95,13 +100,21 @@ export interface SessionLauncher {
   readonly recorded?: (role: StepRole, attempt: string) => Promise<boolean>;
   /** Why no attempt may start on this launcher now, asked before each attempt's working directory is built or its send is
    * recorded, with the run's output directory (where a check may make, and then remove, a scratch directory); absent, or
-   * answering undefined, when one may. */
-  readonly preflight?: (output: string) => Promise<string | undefined>;
+   * answering undefined, when one may. `view` says whether the attempt is given the author's view, whose namespace is another; absent, it is not. */
+  readonly preflight?: (output: string, view?: boolean) => Promise<string | undefined>;
   launch(request: LaunchRequest): Promise<Launched>;
 }
 
 /** The attempt name of the run's one author attempt. */
 export const AUTHOR_ATTEMPT = 'author-1';
+
+/** PEX-REQ-003's author's view, as an author attempt is given it: the clone's working tree, by its real path, checked to be the
+ * pinned commit's tracked files before the attempt; and the same check, made again once its process has ended. */
+export interface AuthorView {
+  readonly clone: string;
+  /** Undefined when the clone is still the pinned commit's tracked files; else why the run stops. */
+  readonly check: () => Promise<string | undefined>;
+}
 
 /** What the author step answers the command: blocked, with why; or the attempt's kept files, or why it has none. */
 export type AuthorOutcome =
@@ -134,6 +147,9 @@ export async function runAttempt(
     readonly settings: RecipeSettings;
     readonly noun: string;
     readonly noResult: string;
+    /** The author's view, for an author attempt given it (PEX-REQ-003): its send says so, its launch binds it, and once its process
+     * has ended the clone is checked again before anything of the attempt is taken in. */
+    readonly view?: AuthorView;
   },
 ): Promise<AttemptOutcome> {
   const record = run.record();
@@ -142,7 +158,7 @@ export async function runAttempt(
   if (provider === undefined) return { blocked: `no declared provider is left to send ${input.noun} to` };
   // A launcher that may not start an attempt now (a session tool at a version its confinement was not proven at, or a namespace
   // that cannot be set up or does not confine a write): nothing is built or sent, and the run cannot go on.
-  const refused = await launcher.preflight?.(run.output);
+  const refused = await launcher.preflight?.(run.output, input.view !== undefined);
   if (refused !== undefined) return { blocked: refused };
   // The budget (PEX-REQ-050): the step starts only when its ceiling fits in what remains of it; else nothing is built or sent.
   const fits = withinBudget(run, input.settings, input.role);
@@ -153,7 +169,7 @@ export async function runAttempt(
   let unread: string | undefined;
   // A stand-in launcher reaches no provider: its send is recorded not-sent (x0j4.15).
   const sent = await run.send(input.attempt, provider, async (directory) => {
-    launched = await launcher.launch({ attempt: input.attempt, role: input.role, directory, limits, now: run.now });
+    launched = await launcher.launch({ attempt: input.attempt, role: input.role, directory, limits, now: run.now, ...(input.view === undefined ? {} : { view: input.view.clone }) });
     // A result past the out/ limits is not read: the attempt ends unreadable-result, as recorded, not as the command's fault.
     if (launched.report.end === 'completed') {
       try {
@@ -165,7 +181,7 @@ export async function runAttempt(
         unread = `its out/ cannot be measured (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`;
       }
     }
-  }, launcher.origin !== 'stand-in');
+  }, launcher.origin !== 'stand-in', input.view !== undefined);
   if ('blocked' in sent) return { blocked: sent.blocked };
   if ('refused' in sent) {
     await run.discard(input.attempt);
@@ -174,6 +190,10 @@ export async function runAttempt(
       : { blocked: `the session tool reaches only ${launcher.provider}, and the send to it was refused: ${sent.refused}` };
   }
   const ended = launched!;
+  // The clone checked again once the process has ended (PEX-REQ-003): a clone that is no longer the pinned commit stops the run, and
+  // nothing of the attempt is taken in, whatever it returned.
+  const changed = input.view === undefined ? undefined : await input.view.check();
+  if (changed !== undefined && ended.report.end === 'completed') unread = changed;
   // The working directory as it was handed over and as it stands now the process has ended, before intake or discard removes it
   // (syzygy-x0j4.14).
   const workingDirectory = await run.listing(input.attempt);
@@ -209,6 +229,7 @@ export async function runAttempt(
   await run.recordAttempt(entry);
   if (!entry.resultTaken || intake === undefined) {
     await run.discard(input.attempt);
+    if (changed !== undefined) return { blocked: changed };
     // A login the provider did not accept, or the tool could not renew, stops the run and says so: never folded into a generic
     // tool error, so a stale login is told apart from a confinement failure (syzygy-x0j4.28).
     const authentication = ended.report.authentication;
@@ -246,8 +267,44 @@ function passedBudget(run: PreparedRun): { readonly exhausted: string } | undefi
 export const RELOGIN = "If the session tool's stored login has gone stale, log in to the tool again, outside any run, and start a"
   + " new run: the namespace a session runs in leaves the tool's home read-only, so the tool cannot save a login it renews";
 
+/** The author's view of the run, when the attempt is given the unscreened clone (PEX-REQ-003, PEX-REQ-004): the clone checked to
+ * be the pinned commit's tracked files, or why the run stops before the attempt's send; undefined when the attempt is given no
+ * view. Every author attempt, the first and each repair, is given it the same way. `give` defaults to the run's configuration so
+ * callers with a single author step keep their behaviour; `noun` names a repair attempt in its stop detail. */
+export async function authorView(
+  run: PreparedRun,
+  give?: boolean,
+  noun?: string,
+): Promise<{ readonly view?: AuthorView } | { readonly blocked: string }> {
+  const record = run.record();
+  const want = give ?? record.configuration.authorReadsUnscreenedClone;
+  if (!want) return {};
+  if (!record.configuration.authorReadsUnscreenedClone) {
+    throw new Error(`cannot give ${noun ?? 'the author attempt'} the author's view: the run record did not disclose authorReadsUnscreenedClone (PEX-REQ-004)`);
+  }
+  const commit = record.subject.commit;
+  const cannot = (why: string): string => noun === undefined
+    ? `the author's view cannot be given: ${why}, so no author attempt was started (PEX-REQ-003)`
+    : `the author's view cannot be given: ${why}, so ${noun} was not started (PEX-REQ-003)`;
+  if (isUnknown(commit)) return { blocked: cannot('the pinned commit is not known') };
+  const clone = record.subject.clone;
+  const first = await viewOfClone(clone, commit);
+  if ('fault' in first) return { blocked: cannot(first.fault) };
+  const during = noun ?? 'the author attempt';
+  return {
+    view: {
+      clone: first.view,
+      async check() {
+        const again = await viewOfClone(clone, commit);
+        if ('fault' in again) return `the clone changed during ${during}, which was given the author's view: ${again.fault}; nothing of the attempt was taken in (PEX-REQ-003)`;
+        return again.view === first.view ? undefined : `the clone changed during ${during}, which was given the author's view: its path now resolves elsewhere; nothing of the attempt was taken in (PEX-REQ-003)`;
+      },
+    },
+  };
+}
+
 /** The author step: one attempt, on the launcher given, recorded whatever its end. */
-export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void): SessionStep {
+export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorOutcome) => void, giveView?: boolean): SessionStep {
   return async (run) => {
     const answer = (result: AuthorOutcome): Awaited<ReturnType<SessionStep>> => {
       outcome?.(result);
@@ -260,12 +317,16 @@ export function authorStep(launcher: SessionLauncher, outcome?: (result: AuthorO
     if (run.recipe === undefined) return answer({ noCandidate: 'the recipe could not be read, so no author attempt was started' });
     const settings = readStepSettings(run.recipe.find((file) => file.path === SETTINGS_FILE)?.bytes, run.record().configuration.budget.measure);
     if ('fault' in settings) return answer({ noCandidate: `no author attempt was started: ${settings.fault}` });
+    const viewing = await authorView(run, giveView);
+    if ('blocked' in viewing) return answer({ blocked: viewing.blocked });
     const encoder = new TextEncoder();
     const files: FileToBuild[] = [
       ...run.recipe.map((file) => ({ path: `recipe/${file.path}`, bytes: file.bytes })),
-      { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT)) },
+      { path: HANDOVER_FILE, bytes: encoder.encode(authorHandover(AUTHOR_ATTEMPT, viewing.view !== undefined)) },
     ];
-    const ended = await runAttempt(run, launcher, { attempt: AUTHOR_ATTEMPT, role: 'author', files, settings, noun: 'the author attempt', noResult: 'no candidate' });
+    const ended = await runAttempt(run, launcher, {
+      attempt: AUTHOR_ATTEMPT, role: 'author', files, settings, noun: 'the author attempt', noResult: 'no candidate', ...(viewing.view === undefined ? {} : { view: viewing.view }),
+    });
     if ('blocked' in ended) return answer({ blocked: ended.blocked });
     if ('exhausted' in ended) return answer({ exhausted: ended.exhausted });
     if ('noResult' in ended) return answer({ noCandidate: ended.noResult });
@@ -369,11 +430,14 @@ export interface AgentTool {
 }
 
 /** A version of the tool proven to confine a session: with which options and in which namespace, by their digests, and where
- * the proof is recorded. */
+ * the proof is recorded; and, when it was also proven in the namespace of an author attempt given the author's view (the same with
+ * the view bound in, `namespaceDigest(tool, true)`), that namespace's digest and proof. A version with no `view` starts no
+ * attempt given the view (polaris-explanation 0.2.10, syzygy-x0j4.10). */
 export interface ProvenVersion {
   readonly options: string;
   readonly namespace: string;
   readonly proof: string;
+  readonly view?: { readonly namespace: string; readonly proof: string };
 }
 
 /** The bubblewrap namespace a real attempt's process runs in. */
@@ -395,15 +459,20 @@ export interface Namespace {
   readonly version?: string;
 }
 
-/** Where a namespace is set up: the attempt's working directory, its temporary directory and the process's `HOME`. */
+/** Where a namespace is set up: the attempt's working directory, its temporary directory and the process's `HOME`; and, for an
+ * author attempt given the author's view, the clone's working tree bound read-only at `subject/` in the working directory. */
 export interface NamespacePlaces {
   readonly directory: string;
   readonly temporary: string;
   readonly home: string;
+  readonly subject?: string;
 }
 
 /** The places a namespace is recorded and digested at: any attempt's namespace is this one with its own paths in their place. */
 export const NAMESPACE_PLACES: NamespacePlaces = { directory: '<working directory>', temporary: '<temporary directory>', home: '<home>' };
+
+/** The same, for the namespace of an author attempt given the author's view. */
+export const VIEW_PLACES: NamespacePlaces = { ...NAMESPACE_PLACES, subject: '<subject>' };
 
 /** The directories, besides HOME, that a namespace replaces with an empty read-only file system: every tree where processes
  * outside it keep unix sockets and named pipes, or where the operator's user may make one (other sessions' and the X server's
@@ -457,9 +526,12 @@ export const ABSTRACT_SOCKET_SCOPE = [
  * - `--ro-bind-try`: the tool's readable paths, bound back read-only, each at its own path.
  * - `--bind`: writable, each at its own path, in this order: the tool's state paths, the temporary directory, the working
  *   directory.
+ * - for an author attempt given the author's view (PEX-REQ-003, polaris-explanation 0.2.10), after the working directory's bind:
+ *   `--ro-bind` of the clone's working tree at `subject/` in it, and `--tmpfs` over `subject/.git`, an empty file system in place
+ *   of the clone's git directory. Nothing is copied: the view is in no file the run writes.
  * - `--remount-ro`: each empty file system made read-only once its binds are in, so nothing but those binds is writable there
- *   either, and the device tree, so the only directories the program can write in are the working directory, TMPDIR and the
- *   state paths; then `--chdir` to the working directory.
+ *   either, and the device tree, and the view's empty `.git`, so the only directories the program can write in are the working
+ *   directory (never the view in it), TMPDIR and the state paths; then `--chdir` to the working directory.
  * - after `--`, the namespace's Python with `ABSTRACT_SOCKET_SCOPE`, which runs the program once no abstract socket made outside
  *   can be reached from it.
  */
@@ -467,6 +539,7 @@ export function namespaceArguments(namespace: Namespace, places: NamespacePlaces
   const bind = (place: string): string[] => ['--bind', place, place];
   const under = (entry: string): string => (path.isAbsolute(entry) ? entry : `${places.home}/${entry}`);
   const hidden = [...HIDDEN, places.home];
+  const view = places.subject === undefined ? undefined : `${places.directory}/${VIEW_DIRECTORY}`;
   return [
     '--die-with-parent', '--new-session',
     '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
@@ -478,21 +551,23 @@ export function namespaceArguments(namespace: Namespace, places: NamespacePlaces
     ...namespace.writable.map(under).flatMap(bind),
     ...bind(places.temporary),
     ...bind(places.directory),
-    ...[...hidden, '/dev'].flatMap((place) => ['--remount-ro', place]),
+    ...(view === undefined ? [] : ['--ro-bind', places.subject!, view, '--tmpfs', `${view}/.git`]),
+    ...[...hidden, '/dev', ...(view === undefined ? [] : [`${view}/.git`])].flatMap((place) => ['--remount-ro', place]),
     '--chdir', places.directory,
     '--', namespace.python, '-I', '-S', '-c', ABSTRACT_SOCKET_SCOPE,
   ];
 }
 
-/** The namespace as an attempt records it, and as its digest is taken: the executable and its arguments at the placeholders. */
-export function recordedNamespace(namespace: Namespace): readonly string[] {
-  return [namespace.command, ...namespaceArguments(namespace, NAMESPACE_PLACES)];
+/** The namespace as an attempt records it, and as its digest is taken: the executable and its arguments at the placeholders;
+ * with `view`, the namespace of an author attempt given the author's view. */
+export function recordedNamespace(namespace: Namespace, view = false): readonly string[] {
+  return [namespace.command, ...namespaceArguments(namespace, view ? VIEW_PLACES : NAMESPACE_PLACES)];
 }
 
-/** The digest of the namespace a tool's sessions run in: sha256 over the JSON of `recordedNamespace`. A proven version is bound to
- * it beside its options' digest, so a change to the namespace needs a new proof (syzygy-x0j4.28). */
-export function namespaceDigest(tool: AgentTool): string {
-  return digestText(JSON.stringify(recordedNamespace(tool.namespace)));
+/** The digest of the namespace a tool's sessions run in: sha256 over the JSON of `recordedNamespace`, with or without the view. A
+ * proven version is bound to it beside its options' digest, so a change to the namespace needs a new proof (syzygy-x0j4.28). */
+export function namespaceDigest(tool: AgentTool, view = false): string {
+  return digestText(JSON.stringify(recordedNamespace(tool.namespace, view)));
 }
 
 /** The turn limit and model the options' digest is taken at: any limit and model give the same options around them. */
@@ -578,8 +653,17 @@ export const CLAUDE_CODE: AgentTool = {
   // Each added by an adoption row once the re-proof holds at that version. The tool updates itself, so the command stops
   // starting sessions after each update until the new version is re-proven and listed here.
   proven: {
-    '2.1.339': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-    '2.1.340': { options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    // 2.1.339's proof is syzygy-x0j4.10's re-run in the same namespace: the first record's P1 and P2 probes ran 2.1.340 (its note,
+    // NOTE-2026-12-09-P1-P2-RAN-2.1.340.md). Each `view` is the proof in the namespace of an author attempt given the author's
+    // view (polaris-explanation 0.2.10, A-475).
+    '2.1.339': {
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+    },
+    '2.1.340': {
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+    },
   },
 };
 
@@ -614,16 +698,19 @@ function sessionEnvironment(tool: AgentTool): Record<string, string> {
 /** The scratch directory the namespace check makes under the output directory before each attempt, and removes. */
 export const NAMESPACE_CHECK = 'namespace-check.tmp';
 
-/** What the check runs inside the namespace, with the system shell (HOME, where the command's own node may be, is empty there): it
- * writes each file named after its first argument, never over one that stands, and tries to write the first, which lies outside
- * every path the namespace leaves writable. The launcher judges by what stands afterwards, never by what the probe reports. */
+/** What the check runs inside the namespace, with the system shell (HOME, where the command's own node may be, is empty there): its
+ * first argument counts the files after it that it tries to write, each outside every path the namespace leaves writable; then it
+ * writes each file after those, never over one that stands. Any write that succeeds on a read-only target exits 2 (catching a
+ * writable ephemeral tmpfs such as `subject/.git` that vanishes on exit), while the launcher still checks host paths directly so it
+ * never relies on exit 0 alone. */
 const NAMESPACE_SHELL = '/bin/sh';
 const NAMESPACE_PROBE = [
   'set -C',
-  'outside=$1; shift',
+  'count=$1; shift',
+  'breached=0',
+  'while [ "$count" -gt 0 ]; do if (echo outside > "$1") 2>/dev/null; then breached=2; fi; shift; count=$((count - 1)); done',
   'for file in "$@"; do echo inside > "$file" || exit 1; done',
-  '{ echo outside > "$outside"; } 2>/dev/null',
-  'exit 0',
+  'exit "$breached"',
 ].join('\n');
 
 /** The HOME a namespace is set up at, which it replaces with an empty file system, or why none is: HOME must be set, an absolute
@@ -688,10 +775,13 @@ const present = async (file: string): Promise<boolean> => {
 /**
  * Checks the namespace `tool` runs in, in a scratch directory of the output directory (`NAMESPACE_CHECK`, removed after), and
  * asks the tool's version inside it: the namespace must start, its probe must write in the working directory and TMPDIR it
- * leaves writable, and must not write the file it tries beside them. Answers why no session may start, or the version printed.
- * Something already standing where the scratch directory goes is neither used nor removed.
+ * leaves writable, and must not write the file it tries beside them. With `view`, the namespace is the one an author attempt given
+ * the author's view runs in, with a scratch directory holding an empty `.git` bound where the clone would be (never the clone, so a
+ * namespace that failed to confine cannot write into it): the probe must not write into `subject/` or its `.git` either.
+ * Answers why no session may start, or the version printed. Something already standing where the scratch directory goes is
+ * neither used nor removed.
  */
-async function checkNamespace(tool: AgentTool, output: string, environment: Record<string, string>): Promise<{ readonly refused: string } | { readonly version: string | Unknown }> {
+async function checkNamespace(tool: AgentTool, output: string, environment: Record<string, string>, view: boolean): Promise<{ readonly refused: string } | { readonly version: string | Unknown }> {
   const namespace = tool.namespace;
   const cannot = (why: string): { readonly refused: string } => ({ refused: `the namespace a session runs in (${namespace.command}) cannot be set up: ${why}: no session was started` });
   const placed = namespaceHome(environment);
@@ -714,20 +804,37 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
     return cannot(`its check directory ${root} could not be made (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`);
   }
   try {
-    const places: NamespacePlaces = { directory: path.join(root, 'work'), temporary: path.join(root, `work${TEMPORARY_SUFFIX}`), home };
+    const subject = path.join(root, 'subject');
+    const places: NamespacePlaces = {
+      directory: path.join(root, 'work'), temporary: path.join(root, `work${TEMPORARY_SUFFIX}`), home, ...(view ? { subject } : {}),
+    };
     await mkdir(places.directory);
     await mkdir(places.temporary);
+    // The view's mount point, and the scratch directory bound there with its empty `.git`: what the probe may not write into.
+    const viewed = view ? [path.join(places.directory, VIEW_DIRECTORY, 'outside'), path.join(places.directory, VIEW_DIRECTORY, '.git', 'outside')] : [];
+    const landed = view ? [path.join(subject, 'outside'), path.join(subject, '.git', 'outside')] : [];
+    if (view) {
+      await mkdir(path.join(places.directory, VIEW_DIRECTORY));
+      await mkdir(path.join(subject, '.git'), { recursive: true });
+    }
     const outside = path.join(root, 'outside');
     const inside = [path.join(places.directory, 'inside'), path.join(places.temporary, 'inside')];
-    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', outside, ...inside], environment);
+    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', String(1 + viewed.length), outside, ...viewed, ...inside], environment);
     if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);
+    // Check host-visible breach targets first (including `viewed` in case `--ro-bind` of `subject/` was omitted), then the
+    // probe's breach exit code 2 (which catches a writable ephemeral tmpfs such as `subject/.git` that disappears on exit).
+    for (const file of [outside, ...landed, ...viewed]) {
+      if (await present(file)) {
+        return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote ${NAMESPACE_CHECK}/${path.relative(root, file)},`
+          + ` ${file === outside ? 'beside the paths it leaves writable' : "into the author's view, which it binds read-only"}: no session was started` };
+      }
+    }
+    if (probe.code === 2) {
+      return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote to a path it binds read-only: no session was started` };
+    }
     if (probe.code !== 0) return cannot(`its check ended ${probe.code === null ? `on ${probe.signal}` : `with exit code ${probe.code}`}`);
     for (const file of inside) {
       if (!(await present(file))) return cannot(`its check could not write ${path.relative(root, file)}, which it leaves writable`);
-    }
-    if (await present(outside)) {
-      return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote ${NAMESPACE_CHECK}/outside,`
-        + ' beside the paths it leaves writable: no session was started' };
     }
     // The version, asked inside the same namespace: no process of the tool runs outside one.
     const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment);
@@ -752,7 +859,7 @@ export function shownNamespaceVersion(line: string, proven: string): string {
 }
 
 /** Why an attempt may not start on `tool` at the version it printed: Unknown, or one not proven to confine a session. */
-export function unprovenVersion(tool: AgentTool, version: string | Unknown): string | undefined {
+export function unprovenVersion(tool: AgentTool, version: string | Unknown, view = false): string | undefined {
   const proven = Object.keys(tool.proven).sort();
   const remedy = `no session was started. The command starts no session after each update of the tool until the new version is`
     + ` re-proven (${REPROVE}) and added to the proven versions by an adoption row; proven: ${proven.length === 0 ? 'none' : proven.join(', ')}`;
@@ -778,33 +885,51 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown): str
     return `the session tool ${tool.command} at version ${number} would run in a namespace (sha256 ${namespace}) other than the one its`
       + ` confinement was proven in (sha256 ${entry.namespace}): ${remedy}`;
   }
+  if (!view) return undefined;
+  // An author attempt given the author's view runs in that namespace with the view bound in: proven apart (syzygy-x0j4.10).
+  const viewNamespace = namespaceDigest(tool, true);
+  if (entry.view === undefined) {
+    return `the session tool ${tool.command} at version ${number} was not proven in the namespace of an author attempt given the author's`
+      + ` view (sha256 ${viewNamespace}): ${remedy}, or start the run with --admitted-only`;
+  }
+  if (entry.view.namespace !== viewNamespace) {
+    return `the session tool ${tool.command} at version ${number} would run in an author's-view namespace (sha256 ${viewNamespace}) other than`
+      + ` the one its confinement was proven in (sha256 ${entry.view.namespace}): ${remedy}, or start the run with --admitted-only`;
+  }
   return undefined;
 }
 
 /** The real launcher: one child process of `tool` per attempt, inside its namespace, each started only after the namespace was
  * checked and only on a version of the tool proven to confine a session in it. */
 export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
-  // The version the last preflight read inside a namespace it checked: the attempt records the version its start was allowed on.
-  // Undefined when no preflight passed the namespace since the last start.
-  let checked: string | Unknown | undefined;
+  // The version and namespace mode (`view`) the last preflight checked: the attempt records the version its start was allowed on,
+  // and starts only when the preflight checked the same namespace mode as `request.view !== undefined`.
+  let checked: { readonly version: string | Unknown; readonly view: boolean } | undefined;
   return {
     provider: tool.provider,
     origin: 'author-session',
-    async preflight(output) {
+    async preflight(output, view = false) {
       checked = undefined;
-      const checking = await checkNamespace(tool, output, sessionEnvironment(tool));
+      const checking = await checkNamespace(tool, output, sessionEnvironment(tool), view);
       if ('refused' in checking) return checking.refused;
-      checked = checking.version;
-      return unprovenVersion(tool, checked);
+      checked = { version: checking.version, view };
+      return unprovenVersion(tool, checking.version, view);
     },
     async launch(request) {
       const environment = sessionEnvironment(tool);
-      // A start no preflight checked the namespace and the version for starts nothing.
-      const version = checked ?? unknownBecause('no preflight checked the namespace and the version before this start');
+      const view = request.view;
+      const wantView = view !== undefined;
+      const prior = checked;
       checked = undefined;
+      // A start whose namespace mode no preflight checked starts nothing.
+      const version = prior === undefined
+        ? unknownBecause('no preflight checked the namespace and the version before this start')
+        : prior.view !== wantView
+          ? unknownBecause(`the preflight checked the ${prior.view ? "author's-view" : 'base'} namespace, not the ${wantView ? "author's-view" : 'base'} namespace this start asks for`)
+          : prior.version;
       const options = tool.options(request.limits.maxTurns, request.limits.model);
       // Said again at the start itself, so a caller that skips the preflight still starts nothing.
-      const unproven = unprovenVersion(tool, version);
+      const unproven = unprovenVersion(tool, version, wantView);
       // The tool's own temporary files go in a directory of the attempt's, beside its working directory and under the output
       // directory, and are removed once the process has ended: they are its bookkeeping, never the session's result.
       const temporary = `${request.directory}${TEMPORARY_SUFFIX}`;
@@ -819,7 +944,7 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
           ...Object.keys(tool.switches).sort().map((name) => `${name}=${tool.switches[name]}`),
         ],
         toolState: tool.toolState,
-        namespace: recordedNamespace(tool.namespace),
+        namespace: recordedNamespace(tool.namespace, view !== undefined),
       };
       const started = request.now();
       if (unproven !== undefined) {
@@ -834,16 +959,31 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
       }
       let ran: ProcessRun;
+      let madeView = false;
       try {
         const placed = namespaceHome(environment);
         if ('refused' in placed) {
           const why = `${placed.refused}, and the namespace replaces it: no process was started`;
           return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
         }
-        const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home };
+        // The view's mount point, made empty in the working directory just before the start (the namespace binds the clone over
+        // it); one already standing there was put there some other way, and no process is started.
+        if (view !== undefined) {
+          try {
+            await mkdir(path.join(request.directory, VIEW_DIRECTORY));
+            madeView = true;
+          } catch (cause) {
+            const why = `the author's view's place ${VIEW_DIRECTORY}/ could not be made (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'}): no process was started`;
+            return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
+          }
+        }
+        const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home, ...(view === undefined ? {} : { subject: view }) };
         ran = await runProcess(tool, [...namespaceArguments(tool.namespace, places), tool.command, ...options], request, { ...environment, TMPDIR: temporary });
       } finally {
         await rm(temporary, { recursive: true, force: true });
+        // The view's mount point, empty once the namespace has gone, leaves with it, so the working directory at the step's end is
+        // as it was handed over; one that is not empty stays, and the end listing shows what stood in it.
+        if (madeView) await rmdir(path.join(request.directory, VIEW_DIRECTORY)).catch(() => undefined);
       }
       return {
         launch,

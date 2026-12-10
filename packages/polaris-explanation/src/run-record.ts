@@ -33,7 +33,8 @@ export interface RunConfiguration {
   readonly budget: { readonly limit: number; readonly measure: string };
   readonly recipe: string;
   readonly standIn: string | null;
-  /** Whether an author session is given the unscreened clone: only a stand-in author can be so configured (PEX-REQ-004). */
+  /** Whether an author session is given the unscreened clone (PEX-REQ-004): a live author is, as PEX-REQ-003's author's view, unless
+   * the operator passed `--admitted-only`; a stand-in author is when its recorded configuration says so (0.2.10, syzygy-x0j4.10). */
   readonly authorReadsUnscreenedClone: boolean;
   /** With a stand-in, the steps that start real sessions all the same (`--live`); absent when none does. */
   readonly live?: readonly StepRole[];

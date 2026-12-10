@@ -136,6 +136,7 @@ const USAGE = `syzygy explain — explain one repository at one pinned commit (p
 
 Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> --out <dir>
          --declaration <file> --budget <number> [--budget-measure <name>] [--recipe <dir>] [--stand-in <dir> [--live <roles>]]
+         [--admitted-only]
 
   --repo <path>            a local clone; nothing is fetched or cloned
   --commit <revision>      resolved in that clone to exactly one commit, the pin
@@ -148,6 +149,8 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --stand-in <dir>         recorded session results used in place of real sessions
   --live <roles>           with --stand-in: the steps (author, repair, coach, escalation; comma-separated) that start real
                            sessions all the same
+  --admitted-only          give the author only the admitted set: without it, an author session also reads, read-only, the
+                           pinned commit's tracked files unscreened (the author's view), which the run discloses
   --help                   print this usage and exit
 `;
 
@@ -163,6 +166,8 @@ interface Inputs {
   readonly standIn: string | null;
   /** The steps that start real sessions even with a stand-in; empty without `--live`. */
   readonly live: readonly StepRole[];
+  /** `--admitted-only`: a live author or repair attempt is not given the author's view (PEX-REQ-003). */
+  readonly admittedOnly: boolean;
 }
 
 const isStepRole = (value: string): value is StepRole => STEP_ROLES.some((role) => role === value);
@@ -184,6 +189,7 @@ type Parsed = { readonly inputs: Inputs } | { readonly help: true } | { readonly
 function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
   const read = readArgv(args, {
     valued: ['--repo', '--commit', '--out', '--declaration', '--budget', '--budget-measure', '--recipe', '--stand-in', '--live'],
+    booleans: ['--admitted-only'],
     stopAt: ['--help', '-h'],
     dashValue: 'refuse',
     repeat: 'refuse',
@@ -219,6 +225,7 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
       recipe: path.resolve(read.values.get('--recipe') ?? defaultRecipe),
       standIn: standIn === undefined ? null : path.resolve(standIn),
       live,
+      admittedOnly: read.flags.has('--admitted-only'),
     },
   };
 }
@@ -279,7 +286,8 @@ export async function readDeclarationFile(file: string): Promise<DeclarationRead
 }
 
 /** The stand-in's recorded configuration (`<stand-in>/configuration.json`): whether its author is configured as having read the
- * unscreened clone (PEX-REQ-004, task 1.4). Only a stand-in can be so configured; no input gives a real session the clone. */
+ * unscreened clone (PEX-REQ-004, task 1.4). It describes the recorded author only; a live author is given the author's view unless
+ * `--admitted-only` (PEX-REQ-003, polaris-explanation 0.2.10). */
 async function readStandInConfiguration(standIn: string | null): Promise<{ readonly authorReadsUnscreenedClone: boolean } | { readonly refused: string }> {
   if (standIn === null) return { authorReadsUnscreenedClone: false };
   const file = path.join(standIn, 'configuration.json');
@@ -341,6 +349,20 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     io.stderr('syzygy explain: refused to start: --live author is refused beside a stand-in whose configuration says its author reads the unscreened clone: the live author is not that author\n');
     return 2;
   }
+  // The author whose read the run discloses (PEX-REQ-004): any live author or repair attempt started by the run is given the
+  // author's view unless --admitted-only (PEX-REQ-003); a stand-in author reads what its configuration says. A run with no
+  // launcher gives no session anything but its working directory.
+  const authorLive = inputs.standIn === null || inputs.live.includes('author');
+  const repairLive = inputs.standIn === null || inputs.live.includes('repair');
+  if (inputs.admittedOnly && !authorLive && standIn.authorReadsUnscreenedClone) {
+    io.stderr('syzygy explain: refused to start: --admitted-only is refused beside a stand-in whose configuration says its author reads the unscreened clone: the stand-in author is not live, and its configuration says otherwise\n');
+    return 2;
+  }
+  const authorStepRuns = deps.sessions === undefined && deps.launcher !== undefined;
+  const repairStepRuns = deps.launcher !== undefined;
+  const authorGivesView = authorLive ? authorStepRuns && !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
+  const repairGivesView = repairLive && repairStepRuns && !inputs.admittedOnly;
+  const authorReadsUnscreenedClone = authorGivesView || repairGivesView;
 
   if (!verdict.exists) {
     try {
@@ -361,7 +383,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       budget: inputs.budget,
       recipe: inputs.recipe,
       standIn: inputs.standIn,
-      authorReadsUnscreenedClone: standIn.authorReadsUnscreenedClone,
+      authorReadsUnscreenedClone,
       ...(inputs.live.length === 0 ? {} : { live: inputs.live }),
     },
   });
@@ -380,7 +402,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
     const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
     const authorLauncher = launcherFor('author');
-    const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher));
+    const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher, undefined, authorGivesView));
     let run: PreparedRun | undefined;
     if (ended.blocked === undefined && step !== undefined) {
       run = openPreparedRun({
@@ -424,6 +446,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
             recipe: prepared.recipe,
             repairLauncher: run === undefined ? undefined : repairLauncher,
             escalationLauncher: launcherFor('escalation'),
+            repairGivesView,
             assess: (candidate, attempt) => assess(candidate, attempt, launcherFor('coach'), run, inputs.standIn, prepared, deps, out, write, () => record),
             publish: (attempt, origin) => publishFrom(path.join(out, 'candidates', attempt), origin, attempt),
             staged,

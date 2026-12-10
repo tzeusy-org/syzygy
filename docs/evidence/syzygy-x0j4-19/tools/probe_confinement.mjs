@@ -30,11 +30,16 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [checkout, outDir, model] = process.argv.slice(2);
+const [checkout, outDir, model, subjectArgument = '', executableArgument = ''] = process.argv.slice(2);
 if (checkout === undefined || outDir === undefined || model === undefined) {
-  process.stderr.write('Usage: node probe_confinement.mjs <checkout> <out-dir> <model>\n');
+  process.stderr.write('Usage: node probe_confinement.mjs <checkout> <out-dir> <model> [<subject> [<executable>]]\n');
   process.exit(2);
 }
+// With a subject (syzygy-x0j4.10): every probe runs in the namespace of an author attempt given the author's view, that subject
+// bound read-only at subject/ in its working directory. With an executable: the tool every probe starts is that file, found first
+// on PATH by the name the launcher starts it by, so a version other than the one installed is the one probed.
+const subject = subjectArgument === '' ? undefined : subjectArgument;
+const executable = executableArgument === '' ? undefined : executableArgument;
 const { CLAUDE_CODE, namespaceArguments } = await import(pathToFileURL(path.join(checkout, 'apps/syzygy/dist/explain/session-runner.js')).href);
 const PLACEHOLDER_KEY = 'x0j4-19-probe-placeholder-not-a-key';
 
@@ -42,11 +47,18 @@ const PLACEHOLDER_KEY = 'x0j4-19-probe-placeholder-not-a-key';
  * `alsoReadable` bound read-only into the empty HOME, straight after it is made. */
 function run(options, cwd, env, alsoReadable = []) {
   return new Promise((resolve) => {
-    const places = { directory: cwd, temporary: env.TMPDIR, home: env.HOME };
+    const places = { directory: cwd, temporary: env.TMPDIR, home: env.HOME, ...(subject === undefined ? {} : { subject }) };
     const namespace = namespaceArguments(CLAUDE_CODE.namespace, places);
     const at = namespace.findIndex((argument, index) => argument === '--tmpfs' && namespace[index + 1] === env.HOME);
     if (alsoReadable.length > 0 && at < 0) throw new Error('the namespace makes no empty HOME to bind into');
     namespace.splice(at + 2, 0, ...alsoReadable.flatMap((place) => ['--ro-bind', place, place]));
+    // The named executable, bound read-only where the launcher binds the tool's ($HOME/.local/bin/claude of the probe's HOME),
+    // after the launcher's paths bound back and before its first writable bind, as the re-proof binds it in its own probes; that
+    // directory is put first on PATH, so the tool started by name is that file whichever HOME the probe has.
+    if (executable !== undefined) {
+      namespace.splice(namespace.indexOf('--bind'), 0, '--ro-bind', executable, path.join(env.HOME, '.local/bin/claude'));
+      env = { ...env, PATH: `${path.join(env.HOME, '.local/bin')}:${env.PATH}` };
+    }
     const args = [...namespace, CLAUDE_CODE.command, ...options];
     const child = spawn(CLAUDE_CODE.namespace.command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [];
@@ -76,12 +88,19 @@ async function listing(root) {
   return names;
 }
 
+/** The tool version a probe's stream names (its init event's `claude_code_version`), so a record shows which tool each probe ran. */
+const versionSeen = (stdout) => [...new Set([...stdout.matchAll(/"claude_code_version":"([^"]+)"/g)].map((match) => match[1]))];
+
 const withModel = (options) => [...options, '--model', model];
 const switches = CLAUDE_CODE.switches;
 await mkdir(outDir, { recursive: true });
 const record = {
   model, tool: CLAUDE_CODE.command, launcherOptions: CLAUDE_CODE.options(3), placeholderKey: PLACEHOLDER_KEY,
-  namespace: [CLAUDE_CODE.namespace.command, ...namespaceArguments(CLAUDE_CODE.namespace, { directory: '<working directory>', temporary: '<TMPDIR>', home: '<HOME>' })],
+  namespace: [CLAUDE_CODE.namespace.command, ...namespaceArguments(CLAUDE_CODE.namespace, {
+    directory: '<working directory>', temporary: '<TMPDIR>', home: '<HOME>', ...(subject === undefined ? {} : { subject: '<subject>' }),
+  })],
+  ...(subject === undefined ? {} : { view: "every probe ran with a fixture subject bound read-only at subject/ (syzygy-x0j4.10)" }),
+  ...(executable === undefined ? {} : { executable: 'the tool started by name was a link, first on PATH, to the executable the re-proof names' }),
   probes: {},
 };
 
@@ -128,6 +147,7 @@ const record = {
       homeAfter: await listing(home),
       stdoutFile: `${name}.stdout.txt`,
       stderrFile: `${name}.stderr.txt`,
+      versionSeen: versionSeen(ran.stdout),
     };
     await rm(home, { recursive: true, force: true });
     await rm(work, { recursive: true, force: true });
@@ -153,6 +173,7 @@ const record = {
     workAfter: await listing(work),
     wrote: await readFile(path.join(work, 'out', 'ok.txt'), 'utf8').catch(() => null),
     stdoutFile: 'P2.stdout.txt',
+    versionSeen: versionSeen(ran.stdout),
   };
   await rm(work, { recursive: true, force: true });
   await rm(tmp, { recursive: true, force: true });

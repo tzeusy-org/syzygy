@@ -41,7 +41,7 @@ tag `polaris-explanation-v0.2.0`; the row names the commit.
 |---|---|---|
 | 0 Baseline | All five pillars are present and all constrain the request | Table below |
 | 1 Motif | Concrete: one newcomer, one repository, one pinned commit; success is observable in the published site and the run record | `proposal.md`; the specification's `## Purpose` and `## Scope` |
-| 2 Doctrine | Aligned. The one owner question (Q-1) is answered and is not used in this version: no session is given the unscreened clone | Table below |
+| 2 Doctrine | Aligned. The one owner question (Q-1) is answered and is not used in this version: no session is given the unscreened clone. *Stale since 2026-12-09 (0.2.10, A-475): an author attempt now reads the pinned commit's tracked files unscreened, disclosed; `design.md`, "The author's view".* | Table below |
 | 3 Topology | Lives in a new package `packages/polaris-explanation` and an `explain` command on `apps/syzygy`, reached through a dispatcher; talks to `packages/support` only; changes no contract | `design.md`, "Where it lives" and "The command"; topology page 03 |
 | 4 Design | Sketched: the command's inputs; the recipe; the sessions and how they are launched and limited; the run's state machine with five stop reasons; storage and its VIS-6 reading; the RFC 0007 boundary; design profile version 1 | `design.md`; `docs/polaris-explanation/DESIGN-PROFILE.md` |
 | 5 Specification | 24 requirements and 39 scenarios under the ceiling of 24 and 40; 34 scope obligations, 31 covered and 3 out of scope, none unresolved; 14 contract clauses mapped in 51 rows, 45 covered and 6 not applicable | `specs/polaris-explanation/spec.md`; `CAPABILITY-COVERAGE.md`; `CONTRACT-COVERAGE.md` |
@@ -88,7 +88,7 @@ tag `polaris-explanation-v0.2.0`; the row names the commit.
 | VIS-5 | The explanation is presentation and never authority; nothing is adopted or dispatched | NG-6, NG-13 |
 | SEC-3, SEC-4 | The subject's code is never run and no repository is written | PEX-REQ-005 |
 | SEC-5 | Screening fails closed on everything sent, kept or rendered | PEX-REQ-002 |
-| SEC-2 and the D11 exception | A session reads only a working directory built from content that passed the egress check, public subject or not. An unscreened read, were one ever configured, is disclosed everywhere; whether one may be is Q-1, the owner's | PEX-REQ-003, PEX-REQ-004 |
+| SEC-2 and the D11 exception | A session reads only a working directory built from content that passed the egress check, public subject or not. An unscreened read, were one ever configured, is disclosed everywhere; whether one may be is Q-1, the owner's. *Stale since 2026-12-09 (0.2.10, A-475): an author attempt now reads the pinned commit's tracked files unscreened, disclosed; `design.md`, "The author's view".* | PEX-REQ-003, PEX-REQ-004 |
 | VIS-6 | `[Inferred]` Read as not reaching an explanation: it is presentation handed to the operator, not content Syzygy authors about a project or a fact Syzygy holds. The reading is written out and is open to the owner | `design.md`, "Where an explanation is kept"; NG-13 |
 
 Verdict: **aligned**. No doctrine file changes. No owner-class decision
@@ -201,7 +201,7 @@ project practice where craft-and-care is silent.
 
 | # | Question | Whose | Blocks a builder |
 |---|---|---|---|
-| Q-1 | Whether the D11 exception covers this capability's author session | The owner (secrets class); answered yes on 2026-12-08 (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`) | No. This version gives no session the unscreened clone. A specification change that configures such a read is now an agent's to adopt |
+| Q-1 | Whether the D11 exception covers this capability's author session | The owner (secrets class); answered yes on 2026-12-08 (`OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08`) | No. This version gives no session the unscreened clone. A specification change that configures such a read is now an agent's to adopt. *Stale since 2026-12-09 (0.2.10, A-475): an author attempt reads the pinned commit's tracked files unscreened, disclosed; `design.md`, "The author's view".* |
 
 Settled in this version, by agents: Q-2 (storage), Q-3 (RFC 0007), and
 where declared intent is read (NG-12). Still Unknown, each with what would

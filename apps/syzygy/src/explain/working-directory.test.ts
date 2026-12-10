@@ -218,6 +218,31 @@ describe("the checker over a run's files: the record, and the recipe read from i
     ]);
   });
 
+  it('finds nothing for a clean run whose author was given the author\'s view, and names a mismatched hand-over digest (polaris-explanation 0.2.10)', async () => {
+    const scratch = tempDir('pex-wd-view-');
+    const subject = join(scratch, 'subject');
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn);
+    writeFileSync(join(standIn, 'configuration.json'), '{"authorReadsUnscreenedClone": true}\n');
+    const out = join(scratch, 'out');
+    const recipeDirectory = writeSessionRecipe(scratch);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipeDirectory, '--stand-in', standIn];
+    const run = await runExplain(args, declaredDependencies(authorStep(acting((directory) => writeAt(directory, 'out/index.html', '<p>handed back</p>\n')))));
+    expect(run.status).toBe(0);
+    const recordFile = join(out, 'run-record.json');
+    expect((readJson(recordFile)['sends'] as { authorView: boolean }[]).map((send) => send.authorView)).toEqual([true]);
+    expect(await checkWorkingDirectories(recordFile)).toEqual([]);
+    // Flipping authorView to false in a copy of the record makes the checker hold author-1 to the non-view hand-over and flag the mismatch.
+    const tampered = readJson(recordFile);
+    (tampered['sends'] as { authorView: boolean }[])[0]!.authorView = false;
+    const tamperedFile = join(scratch, 'tampered-record.json');
+    writeFileSync(tamperedFile, JSON.stringify(tampered));
+    expect(await checkWorkingDirectories(tamperedFile)).toEqual([
+      "author-1: the run's record of what it built holds handover.md as sha256 2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929, where the recipe and hand-over give c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6",
+    ]);
+  });
+
   it('names each attempt of a record written before the listings, never reading it as clean', async () => {
     const { out, scratch } = await authorRun((directory) => writeAt(directory, 'out/index.html', '<p>handed back</p>\n'));
     const record = readJson(join(out, 'run-record.json'));

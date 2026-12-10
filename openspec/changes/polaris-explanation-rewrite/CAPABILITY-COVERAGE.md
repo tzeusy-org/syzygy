@@ -1,6 +1,6 @@
 # Capability coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.9**, adopted
+> **Travels with the specification it covers, version 0.2.10**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no obligation.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -13,7 +13,8 @@
 > amended thirteen requirements and four reader notes and changed no
 > obligation. 0.2.8 (A-472) changed the design profile's version and
 > U-4, and no obligation. 0.2.9 (A-474) changed U-4 alone, and no
-> obligation.
+> obligation. 0.2.10 (A-475) restated O-4 for the author's
+> view, still covered by PEX-REQ-003.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit
@@ -34,7 +35,7 @@ named by at least one row. It prints the three set sizes.
 | O-1 | Pin one commit and record it | covered | PEX-REQ-001 |
 | O-2 | Record admitted and excluded source; show exclusions with counts | covered | PEX-REQ-001 |
 | O-3 | Screen everything sent, kept or rendered, fail closed | covered | PEX-REQ-002 |
-| O-4 | Send only to a declared provider; give a session only checked content; record each send | covered | PEX-REQ-003 |
+| O-4 | Send only to a declared provider; give a session only checked content, but for an author attempt's read-only view of the pinned commit; record each send | covered | PEX-REQ-003 |
 | O-5 | Disclose an author session's unscreened read, wherever one occurs | covered | PEX-REQ-004 |
 | O-6 | Never execute the subject's code | covered | PEX-REQ-005 |
 | O-7 | Never write into the subject repository | covered | PEX-REQ-005 |

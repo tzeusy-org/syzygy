@@ -12,7 +12,9 @@
 // ceiling: the repository git found is therefore also checked to be the named path itself, its working tree's top or, bare, its git
 // directory (the #1235 review N1).
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
+import { lstat, readFile, readdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { decodeUtf8 } from '@syzygy/support';
 import type { SourceFile } from '@syzygy/polaris-explanation';
@@ -201,4 +203,92 @@ export async function readPinnedTree(clone: string, commit: string): Promise<Tre
     files.push({ path, pathIsUtf8, kind: entry.mode === '120000' ? 'symlink' : 'file', bytes });
   }
   return { files };
+}
+
+/** What a check of the clone's working tree answers: its real path, when the tree is exactly the pinned commit's tracked files, or
+ * why it is not. The reason names no path of the clone (it is recorded, and may be published): the operator finds the file with
+ * `git status --ignored`. */
+export type CloneView = { readonly view: string } | GitFault;
+
+/** The digest git names a blob by: SHA-1 for a 40-digit object id, SHA-256 for a 64-digit one, over the blob's header and bytes. */
+function blobId(bytes: Buffer, oid: string): string {
+  return createHash(oid.length === 64 ? 'sha256' : 'sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+}
+
+/**
+ * Whether the clone's working tree may be given to an author attempt as PEX-REQ-003's author's view (polaris-explanation 0.2.10,
+ * syzygy-x0j4.10), checked before and after each author attempt. It must be the clone itself with a working tree; its `HEAD` the
+ * pin; its `.git` a directory (a worktree's `.git` file names a git directory outside the clone, which the view's empty file system
+ * over `.git` would not cover); its pinned tree free of symbolic links (one would let the author read outside the subject, which
+ * D11 does not cover); and a walk of the working tree, `.git` left out, must find exactly the pinned tree's files, each a regular
+ * file whose bytes are its blob's, and nothing else: no untracked or ignored file, no changed or missing one, no symbolic link or
+ * other entry, and a submodule's directory empty. The walk reads the files themselves, never git's index, so neither an index
+ * flag (assume-unchanged, skip-worktree), a filter nor an fsmonitor can hide a change. Git only names the pin and lists its tree,
+ * as `readPinnedTree` runs it; nothing in the clone is written or run (PEX-REQ-005).
+ */
+export async function viewOfClone(clone: string, commit: string): Promise<CloneView> {
+  let top: string;
+  try {
+    top = realpathSync(clone);
+  } catch {
+    return { fault: 'the clone cannot be found' };
+  }
+  const other = await notTheClone(clone);
+  if (other !== undefined) return { fault: 'the path named is not a clone: git finds no repository whose top is that path', detail: other.said };
+  if ((await gitPath(clone, '--show-toplevel')).path !== top) return { fault: 'the clone has no working tree' };
+  const head = await runGit(clone, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
+  if (head.code !== 0 || head.stdout.toString('utf8').trim() !== commit) return { fault: "the clone's HEAD is not the pinned commit" };
+  try {
+    if (!(await lstat(path.join(top, '.git'))).isDirectory()) return { fault: "the clone's .git is not a directory" };
+  } catch {
+    return { fault: "the clone's .git is not a directory" };
+  }
+  const listing = await runGit(clone, ['ls-tree', '-r', '-z', '--full-tree', commit]);
+  if (listing.code !== 0) return { fault: `the tree of ${commit} cannot be read`, detail: listing.stderr };
+  const blobs = new Map<string, string>();
+  const submodules = new Set<string>();
+  for (const entry of parseTree(listing.stdout)) {
+    if (entry.mode === '120000') return { fault: 'the pinned tree holds a symbolic link' };
+    // Every name is kept as its bytes, read one byte to a character, so a name that is not UTF-8 is compared exactly.
+    const key = entry.pathBytes.toString('latin1');
+    if (entry.type === 'commit') submodules.add(key);
+    else if (entry.type === 'blob') blobs.set(key, entry.oid);
+    else return { fault: `the tree of ${commit} holds an entry that is neither a file nor a submodule` };
+  }
+  const seen = new Set<string>();
+  const walk = async (relative: Buffer | undefined): Promise<string | undefined> => {
+    const at = relative === undefined ? Buffer.from(top) : Buffer.concat([Buffer.from(`${top}/`), relative]);
+    for (const name of await readdir(at, { encoding: 'buffer' })) {
+      if (relative === undefined && name.toString('latin1') === '.git') continue;
+      const entry = relative === undefined ? name : Buffer.concat([relative, Buffer.from('/'), name]);
+      const key = entry.toString('latin1');
+      const full = Buffer.concat([at, Buffer.from('/'), name]);
+      const stats = await lstat(full);
+      if (stats.isDirectory()) {
+        if (submodules.has(key)) {
+          if ((await readdir(full)).length > 0) return "a submodule's directory in the working tree is not empty";
+          continue;
+        }
+        const found = await walk(entry);
+        if (found !== undefined) return found;
+      } else if (stats.isFile()) {
+        const oid = blobs.get(key);
+        if (oid === undefined) return 'the working tree holds a file the pinned commit does not track (untracked or ignored)';
+        if (blobId(await readFile(full), oid) !== oid) return 'a tracked file in the working tree differs from its blob at the pinned commit';
+        seen.add(key);
+      } else {
+        return 'the working tree holds a symbolic link or another entry that is neither a file nor a directory';
+      }
+    }
+    return undefined;
+  };
+  let found: string | undefined;
+  try {
+    found = await walk(undefined);
+  } catch (cause) {
+    return { fault: `the working tree could not be read whole (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
+  }
+  if (found !== undefined) return { fault: found };
+  if (seen.size !== blobs.size) return { fault: 'a tracked file of the pinned commit is missing from the working tree' };
+  return { view: top };
 }

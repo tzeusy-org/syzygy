@@ -1,0 +1,64 @@
+{
+  "title": "syzygy-x0j4.10 rule-6 mutants: PEX-REQ-003's author's view (polaris-explanation 0.2.10, task 1.19): the clone check, the read-only bind with .git hidden, the checks before and after an author attempt, the view's proof, the send record's flag, --admitted-only and the hand-over",
+  "behavioural": [
+    "author's view"
+  ],
+  "bead": "syzygy-x0j4.10",
+  "commit": "904359f73c4dda3e9f98e46708e68f6dc0d278e9",
+  "subject": [
+    "apps/syzygy/src/explain/egress.ts"
+  ],
+  "subjectSha256": {
+    "apps/syzygy/src/explain/egress.ts": "a0c4f37259513f227ea12b2a06b3e597e58c51fda85884d0c83d8e2bf390f575"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-10/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-003.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 15,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-003.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 15,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "S3-built-file-in-view",
+      "requirement": "PEX-REQ-002",
+      "falsifier": "the command may build a file under subject/, where the view is bound",
+      "file": "apps/syzygy/src/explain/egress.ts",
+      "subjectSha256": "a0c4f37259513f227ea12b2a06b3e597e58c51fda85884d0c83d8e2bf390f575",
+      "old": " || file.path.split('/')[0] === VIEW_DIRECTORY) {",
+      "new": ") {",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/pex-req-003.test.ts",
+      "exitCode": 1,
+      "total": 15,
+      "failedTests": [
+        "PEX-REQ-003: the command builds nothing where the author's view is bound (polaris-explanation 0.2.10) refuses a built file under subject/, which only the namespace binds, and builds it nowhere"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "PEX-REQ-003: the command builds nothing where the author's view is bound (polaris-explanation 0.2.10) refuses a built file under subject/, which only the namespace binds, and builds it nowhere"
+      ]
+    }
+  ],
+  "killed": 1,
+  "survived": 0,
+  "of": 1
+}

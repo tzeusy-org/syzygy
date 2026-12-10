@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, shownNamespaceVersion, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -106,6 +106,28 @@ process.stdin.on('end', () => {
       writeFileSync('out/refused.json', JSON.stringify(refused));
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
+  } else if (mode === 'view') {
+    // An author given the author's view (polaris-explanation 0.2.10): it reads a tracked file there, notes which tracked files it
+    // sees (by name; it reads no other), what its .git holds, and how each write it tries there ends.
+    writeFileSync('out/index.html', '<p>stub page</p>\\n');
+    const seen = { readme: readFileSync('subject/README.md', 'utf8'), names: [], git: readdirSync('subject/.git'), writes: {} };
+    const walk = (directory) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(directory + '/' + entry.name);
+        else seen.names.push((directory + '/' + entry.name).slice('subject/'.length));
+      }
+    };
+    walk('subject');
+    for (const target of ['subject/added.txt', 'subject/src/added.py', 'subject/.git/added', 'subject/README.md']) {
+      try {
+        writeFileSync(target, 'written by the session\\n', { flag: 'a' });
+        seen.writes[target] = 'written';
+      } catch (cause) {
+        seen.writes[target] = cause.code;
+      }
+    }
+    writeFileSync('out/view.json', JSON.stringify(seen));
+    process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
   } else if (mode === 'sockets') {
     // A session that tries to connect to each unix socket the checker listens on outside its namespace (syzygy-x0j4.36): named in
     // sockets.json beside its pid file, an abstract one written with a leading @. It notes how each connect ended.
@@ -208,6 +230,10 @@ process.stdin.on('end', () => {
 });
 `;
 
+/** What every refusal of an unproven version tells the operator to do. */
+const REMEDY = 'no session was started. The command starts no session after each update of the tool until the new version is re-proven'
+  + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
+
 /** The version the stub prints by default, and the one proven list every stub carries. */
 const STUB_VERSION = '9.9.9 (stub tool)';
 /** The stub's proven versions: 9.9.9, bound to the digest of the options it is started with, worked out here as the gate is
@@ -238,7 +264,7 @@ const SCOPE_LITERAL = [
  * /dev and /proc, an empty file system over /tmp, /run, /var and HOME, the readable paths named bound back read-only, writable only
  * the state paths named, the temporary directory and the working directory, in that order, the empty file systems and /dev made
  * read-only, and the program run by the system Python under the abstract socket scope. */
-function namespaceLiteral(command: string, state: readonly string[], readable: readonly string[] = []): string[] {
+function namespaceLiteral(command: string, state: readonly string[], readable: readonly string[] = [], view = false): string[] {
   return [
     command, '--die-with-parent', '--new-session',
     '--unshare-user', '--disable-userns', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try',
@@ -247,7 +273,11 @@ function namespaceLiteral(command: string, state: readonly string[], readable: r
     ...readable.flatMap((place) => ['--ro-bind-try', place, place]),
     ...state.flatMap((place) => ['--bind', place, place]),
     '--bind', '<temporary directory>', '<temporary directory>', '--bind', '<working directory>', '<working directory>',
+    // An author attempt given the author's view (polaris-explanation 0.2.10): the clone bound read-only at subject/ in the working
+    // directory, after the working directory's own bind, and an empty file system over its .git, made read-only with the rest.
+    ...(view ? ['--ro-bind', '<subject>', '<working directory>/subject', '--tmpfs', '<working directory>/subject/.git'] : []),
     '--remount-ro', '/tmp', '--remount-ro', '/run', '--remount-ro', '/var', '--remount-ro', '<home>', '--remount-ro', '/dev',
+    ...(view ? ['--remount-ro', '<working directory>/subject/.git'] : []),
     '--chdir', '<working directory>', '--', '/usr/bin/python3', '-I', '-S', '-c', SCOPE_LITERAL,
   ];
 }
@@ -260,6 +290,10 @@ function provenFor(options: AgentTool['options'], namespace: AgentTool['namespac
     options: sha256Hex(JSON.stringify([options(987654), options(987654, '<model>')])),
     namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable, namespace.readable))),
     proof: 'fixture: the stub is proven by construction',
+    view: {
+      namespace: sha256Hex(JSON.stringify(namespaceLiteral(namespace.command, namespace.writable, namespace.readable, true))),
+      proof: 'fixture: the stub is proven in the view by construction',
+    },
   } };
 }
 
@@ -267,7 +301,8 @@ function provenFor(options: AgentTool['options'], namespace: AgentTool['namespac
  * (its writes and sockets) then fails for what a session inside could do, never for a changed command line, which the literal
  * pins elsewhere (syzygy-x0j4.36's rule-6 mutants). */
 function provenAsBuilt(tool: AgentTool): AgentTool {
-  return { ...tool, proven: { '9.9.9': { ...tool.proven['9.9.9']!, namespace: namespaceDigest(tool) } } };
+  const proven = tool.proven['9.9.9']!;
+  return { ...tool, proven: { '9.9.9': { ...proven, namespace: namespaceDigest(tool), view: { proof: proven.view!.proof, namespace: namespaceDigest(tool, true) } } } };
 }
 
 /** Where the stub keeps its pid files: the one path its namespace leaves writable besides its working and temporary directories. */
@@ -360,6 +395,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
       classes: ['code-content', 'project-documentation', 'derived-composites'],
       instant: '2026-12-08T00:00:01.000Z',
       outcome: 'sent',
+      authorView: false,
     }]);
     const attempts = record['attempts'] as Attempt[];
     expect(attempts).toHaveLength(1);
@@ -435,23 +471,34 @@ describe('the real launcher: one process per attempt, in the working directory, 
     // the system Python scoping abstract sockets (syzygy-x0j4.36).
     const readable = ['.local/bin/claude', '.claude/.credentials.json', '/run/systemd/resolve/stub-resolv.conf'];
     expect(CLAUDE_CODE.namespace).toEqual({ command: '/usr/bin/bwrap', writable: [], readable, python: '/usr/bin/python3', version: 'bubblewrap 0.11.1' });
-    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], readable.map((entry) => (entry.startsWith('/') ? entry : `<home>/${entry}`)))));
+    const bound = readable.map((entry) => (entry.startsWith('/') ? entry : `<home>/${entry}`));
+    const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound)));
+    // The namespace of an author attempt given the author's view, and each version's proof in it (polaris-explanation 0.2.10).
+    const viewNamespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound, true)));
+    const at = (bead: string, version: string): string => `docs/evidence/${bead}/confinement-2026-12-09/${version}/CONFINEMENT-RECORD.json`;
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
-      '2.1.340': { options, namespace, proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+      '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339').replace('2026-12-09/', '2026-12-09-r2/'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
+      '2.1.340': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.340'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.340') } },
     });
-    // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to.
-    for (const [version, entry] of Object.entries(CLAUDE_CODE.proven)) {
-      const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${entry.proof}`, import.meta.url)), 'utf8')) as {
+    // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
+    // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
+    const proofs = Object.entries(CLAUDE_CODE.proven).flatMap(([version, entry]) => [
+      { version, file: entry.proof, namespace: entry.namespace, view: false },
+      ...(entry.view === undefined ? [] : [{ version, file: entry.view.proof, namespace: entry.view.namespace, view: true }]),
+    ]);
+    expect(proofs.filter((proof) => proof.view)).toHaveLength(2);
+    for (const { version, file, namespace: bound, view } of proofs) {
+      const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${file}`, import.meta.url)), 'utf8')) as {
         tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;
-        predicates: { holds: boolean }[]; bwrap: { path: string; version: string };
+        predicates: { predicate: string; holds: boolean }[]; bwrap: { path: string; version: string };
       };
-      expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, entry.options, entry.namespace, 'proven']);
+      expect([proof.tool.version, proof.optionsSha256, proof.namespaceSha256, proof.verdict]).toEqual([`${version} (Claude Code)`, options, bound, 'proven']);
       // The bubblewrap the proof ran is the one the namespace names, by path and by the version it prints (the #1229 review's N6).
       expect([proof.bwrap.path, proof.bwrap.version]).toEqual([CLAUDE_CODE.namespace.command, CLAUDE_CODE.namespace.version]);
       // The bytes the proof ran, beside the release they print: the executable's path and digest.
       expect(proof.tool.binary.path.endsWith(`/${version}`) && /^[0-9a-f]{64}$/u.test(proof.tool.binary.sha256)).toBe(true);
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
+      expect(proof.predicates).toHaveLength(view ? 25 : 21);
     }
   });
 
@@ -1120,5 +1167,172 @@ describe('the real launcher: a tool that cannot be started, or reaches a provide
       detail: 'the session tool reaches only undeclared-provider, and the send to it was refused: the provider undeclared-provider is not declared for the run',
       instant: '2026-12-08T00:00:02.000Z',
     });
+  });
+});
+
+describe('the real launcher: an author given the author\'s view reads the pinned commit read-only, in a namespace proven apart (0.2.10)', () => {
+  /** A run whose author is live, on the stub, with the stand-in standing in for the rest: the author is given the view unless the
+   * extra arguments say --admitted-only. */
+  async function viewed(mode: string, extra: readonly string[] = [], change: (tool: AgentTool) => AgentTool = provenAsBuilt) {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn);
+    const tool = change(stubTool(scratch, mode));
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
+      '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900), '--stand-in', standIn, '--live', 'author', ...extra];
+    const result = await runExplain(args, { ...declaredDependencies(), launcher: (directory) => (directory === null ? realLauncher(tool) : standInLauncher(directory)) });
+    expect(result.status).toBe(0);
+    return { scratch, subject, out, tool, record: readJson(join(out, 'run-record.json')) };
+  }
+
+  it('reads the tracked files, the withheld ones among them, finds .git empty, and every write there is refused; the clone is unchanged', async () => {
+    const { scratch, subject, out, record } = await viewed('view');
+    expect((record['configuration'] as Record<string, unknown>)['authorReadsUnscreenedClone']).toBe(true);
+    expect((record['disclosure'] as Record<string, unknown>)['unscreenedCloneRead']).toBe(true);
+    expect((record['sends'] as Record<string, unknown>[]).map((send) => [send['attempt'], send['outcome'], send['authorView']])).toEqual([['author-1', 'sent', true]]);
+    const attempts = record['attempts'] as Attempt[];
+    expect(attempts.map((attempt) => attempt['end'])).toEqual(['completed']);
+    expect(attempts[0]!.launch['namespace']).toEqual(namespaceLiteral('/usr/bin/bwrap', [join(scratch, 'state')], stubReadable(scratch), true));
+    const seen = JSON.parse(readFileSync(join(out, 'candidates/author-1/view.json'), 'utf8')) as Record<string, unknown>;
+    expect(seen['readme']).toBe('fixture subject, second commit\n');
+    // Every tracked file of the pin, the one the screening excluded among them, and nothing of git's.
+    expect((seen['names'] as string[]).sort()).toEqual(['README.md', 'secrets/planted.env', 'src/main.py']);
+    expect(seen['git']).toEqual([]);
+    expect(seen['writes']).toEqual({
+      'subject/added.txt': 'EROFS', 'subject/src/added.py': 'EROFS', 'subject/.git/added': 'EROFS', 'subject/README.md': 'EROFS',
+    });
+    expect(existsSync(join(subject, 'added.txt'))).toBe(false);
+    expect(existsSync(join(subject, 'src/added.py'))).toBe(false);
+    expect(existsSync(join(subject, '.git/added'))).toBe(false);
+    expect(readFileSync(join(subject, 'README.md'), 'utf8')).toBe('fixture subject, second commit\n');
+    // The view's mount point is gone with the namespace: the working directory at the end is as it was handed over.
+    const directory = attempts[0]!['workingDirectory'] as Record<string, Record<string, unknown>[]>;
+    expect(directory['handedOver']!.filter((entry) => String(entry['path']).startsWith('subject'))).toEqual([]);
+    expect(directory['atEnd']!.filter((entry) => String(entry['path']).startsWith('subject'))).toEqual([]);
+  });
+
+  it('gives a live author no view under --admitted-only: its namespace is the coach\'s, its send says so, and the record discloses none', async () => {
+    const { scratch, record } = await viewed('success', ['--admitted-only']);
+    expect((record['configuration'] as Record<string, unknown>)['authorReadsUnscreenedClone']).toBe(false);
+    expect((record['disclosure'] as Record<string, unknown>)['unscreenedCloneRead']).toBe(false);
+    expect((record['sends'] as Record<string, unknown>[]).map((send) => send['authorView'])).toEqual([false]);
+    expect((record['attempts'] as Attempt[])[0]!.launch['namespace']).toEqual(namespaceLiteral('/usr/bin/bwrap', [join(scratch, 'state')], stubReadable(scratch)));
+  });
+
+  it('stops the run evidence or access blocked on a version not proven in the view\'s namespace, and starts it under --admitted-only', async () => {
+    const unviewed = (tool: AgentTool): AgentTool => {
+      const { view: _view, ...proven } = provenAsBuilt(tool).proven['9.9.9']!;
+      return { ...tool, proven: { '9.9.9': { ...proven } } };
+    };
+    const { tool, record } = await viewed('view', [], unviewed);
+    expect(record['attempts']).toEqual([]);
+    expect(record['sends']).toEqual([]);
+    expect(record['stop']).toMatchObject({
+      reason: 'evidence or access blocked',
+      detail: `the session tool ${tool.command} at version 9.9.9 was not proven in the namespace of an author attempt given the author's view`
+        + ` (sha256 ${namespaceDigest(tool, true)}): ${REMEDY}, or start the run with --admitted-only`,
+    });
+    const admitted = await viewed('success', ['--admitted-only'], unviewed);
+    expect((admitted.record['attempts'] as Attempt[]).map((attempt) => attempt['end'])).toEqual(['completed']);
+  });
+
+  it('refuses a view namespace other than the one proven, and the gate binds the view\'s digest to the namespace written out here', () => {
+    const { scratch } = scratchWithSubject();
+    const stub = stubTool(scratch, 'success');
+    expect(namespaceDigest(stub, true)).toBe(stub.proven['9.9.9']!.view!.namespace);
+    expect(namespaceDigest(stub, true)).not.toBe(namespaceDigest(stub));
+    expect(unprovenVersion(stub, STUB_VERSION, true)).toBeUndefined();
+    const other = { ...stub, proven: { '9.9.9': { ...stub.proven['9.9.9']!, view: { namespace: 'e'.repeat(64), proof: 'fixture' } } } };
+    expect(unprovenVersion(other, STUB_VERSION, true)).toBe(`the session tool ${stub.command} at version 9.9.9 would run in an author's-view namespace`
+      + ` (sha256 ${namespaceDigest(stub, true)}) other than the one its confinement was proven in (sha256 ${'e'.repeat(64)}): ${REMEDY}, or start the run with --admitted-only`);
+    // The coach's namespace is not the view's: a version proven only there still starts every attempt not given the view.
+    expect(unprovenVersion(other, STUB_VERSION)).toBeUndefined();
+  });
+
+  it('checks the view\'s namespace before the attempt: the probe cannot write into the view or its .git, and the check leaves nothing', async () => {
+    const { scratch } = scratchWithSubject();
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
+    expect(await launcher.preflight!(scratch, true)).toBeUndefined();
+    expect(existsSync(join(scratch, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it('preflight refuses a namespace whose subject/.git tmpfs stays writable or whose subject/ read-only bind is missing (0.2.10)', async () => {
+    const wrapBwrap = (name: string, filter: string): string => {
+      const { scratch } = scratchWithSubject();
+      const file = join(scratch, name);
+      writeFileSync(file, [
+        `#!${process.execPath}`,
+        "const { spawn } = require('node:child_process');",
+        'const args = process.argv.slice(2);',
+        filter,
+        "spawn('/usr/bin/bwrap', filtered, { stdio: 'inherit' }).on('exit', (code, signal) => { if (signal) process.kill(process.pid, signal); process.exit(code ?? 1); });",
+      ].join('\n'));
+      chmodSync(file, 0o755);
+      return file;
+    };
+    // 1. Strip `--remount-ro <view>/.git` so `subject/.git` stays a writable ephemeral tmpfs that vanishes when bwrap exits.
+    const writableGit = wrapBwrap('writable-git-bwrap', [
+      'const filtered = [];',
+      'for (let i = 0; i < args.length; i += 1) {',
+      "  if (args[i] === '--remount-ro' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      '  filtered.push(args[i]);',
+      '}',
+    ].join('\n'));
+    const { scratch: s1 } = scratchWithSubject();
+    const stub1 = stubTool(s1, 'success', 'fixture-provider', STUB_VERSION, writableGit);
+    expect(await realLauncher(provenAsBuilt(stub1)).preflight!(s1, true)).toBe(
+      `the namespace a session runs in (${writableGit}) does not confine a write: its check wrote to a path it binds read-only: no session was started`);
+    expect(existsSync(join(s1, 'namespace-check.tmp'))).toBe(false);
+
+    // 2. Strip `--ro-bind <subject> <view>` so `work/subject/` stays writable on the host.
+    const missingRoBind = wrapBwrap('missing-ro-bind-bwrap', [
+      'const filtered = [];',
+      'for (let i = 0; i < args.length; i += 1) {',
+      "  if (args[i] === '--ro-bind' && (args[i + 2] ?? '').endsWith('/subject')) { i += 2; continue; }",
+      "  if (args[i] === '--tmpfs' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      "  if (args[i] === '--remount-ro' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      '  filtered.push(args[i]);',
+      '}',
+    ].join('\n'));
+    const { scratch: s2 } = scratchWithSubject();
+    const stub2 = stubTool(s2, 'success', 'fixture-provider', STUB_VERSION, missingRoBind);
+    expect(await realLauncher(provenAsBuilt(stub2)).preflight!(s2, true)).toBe(
+      `the namespace a session runs in (${missingRoBind}) does not confine a write: its check wrote namespace-check.tmp/work/subject/outside, into the author's view, which it binds read-only: no session was started`);
+    expect(existsSync(join(s2, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it('refuses a launch whose view mode differs from the preflight that preceded it (0.2.10)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
+    // Preflight checked base namespace, then launch asks for author's-view namespace.
+    expect(await launcher.preflight!(scratch, false)).toBeUndefined();
+    const askedView = { ...request(scratch), view: subject };
+    const first = await launcher.launch(askedView);
+    expect([first.exit, first.report.end, first.launch.mode === 'real' && first.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error',
+      { unknown: "the preflight checked the base namespace, not the author's-view namespace this start asks for" },
+    ]);
+    // Preflight checked author's-view namespace, then launch asks for base namespace.
+    expect(await launcher.preflight!(scratch, true)).toBeUndefined();
+    rmSync(join(scratch, 'work'), { recursive: true, force: true });
+    const second = await launcher.launch(request(scratch));
+    expect([second.exit, second.report.end, second.launch.mode === 'real' && second.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error',
+      { unknown: "the preflight checked the author's-view namespace, not the base namespace this start asks for" },
+    ]);
+  });
+
+  it('authorView fails fast when asked to grant a view on a run that did not disclose authorReadsUnscreenedClone (PEX-REQ-004)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+    let caught: unknown;
+    const sessions = async (run: Parameters<typeof authorView>[0]) => {
+      caught = await authorView(run, true, 'the repair attempt of round 1').then(() => 'allowed', (cause: Error) => cause.message);
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(caught).toBe("cannot give the repair attempt of round 1 the author's view: the run record did not disclose authorReadsUnscreenedClone (PEX-REQ-004)");
   });
 });
