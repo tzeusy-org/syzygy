@@ -84,12 +84,16 @@ import os
 from pathlib import Path
 import re
 import importlib.util
-import subprocess
 import sys
 
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.battery import (  # noqa: E402
+    SCHEMA_VERSION as BATTERY_SCHEMA,
+    normalize_command as _normalize_battery_cmd,
+    parse_battery_text as _parse_battery_text,
+)
 from syzygy_gov.digest import sha256_file, sha256_hex  # noqa: E402
 from syzygy_gov.gitio import git_stdout_lines  # noqa: E402
 from syzygy_gov.report import (  # noqa: E402
@@ -244,12 +248,12 @@ CHECK_OWNERS = {
     "CG-24": ("mechanical — which check families have a fixture, computed"),
     "CG-25": ("mechanical — this table's own completeness over the "
               "FAIL-capable checks reported this run"),
-    "CG-26": ("record: `PROJECT-STATUS.md` §\"How to verify this page\" — its "
-              "own sentence that the published checks \"are the same\" ones "
-              "the hosted workflow runs, and the workflow header's matching "
-              "statement that the step list is the hosted denominator. Both "
-              "are claims the repository makes about itself; this check is "
-              "their enforcement"),
+    "CG-26": ("record: `PROJECT-STATUS.md` §\"How to verify this page\" and "
+              "`.github/workflows/governance-docs.yml` both invoke the single "
+              "canonical battery (`python3 scripts/run_battery.py` over "
+              "`scripts/battery.json`, GT-4 `syzygy-bpyt.2.4`) without "
+              "duplicating individual commands; this check enforces that "
+              "single-source contract"),
     "CG-27": ("candidate: `policy-candidates/CRAFT-KNOWLEDGE-HYGIENE-POLICY-"
               "COMPACT.md` **CC-KNOW-11** ¶2 — \"Prose asserting what is "
               "currently true carries its as-of revision and is never the "
@@ -2574,216 +2578,160 @@ def _lock_drift_findings(name, pin, groups):
 
 BATTERY_STATUS_FILE = "PROJECT-STATUS.md"
 BATTERY_WORKFLOW_FILE = ".github/workflows/governance-docs.yml"
+BATTERY_MANIFEST_FILE = "scripts/battery.json"
+BATTERY_RUNNER_CMD = "python3 scripts/run_battery.py"
 BATTERY_HEADING = "## How to verify this page"
 
-#: Written as words because that is how the claim is written. A digit form
-#: would silently miss the sentence this check exists to police.
-_NUMBER_WORDS = {
-    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4,
-    "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-    "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
-    "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
-    "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
-    "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
-    "eighty": 80, "ninety": 90,
-}
+_YAML_RUN_RE = re.compile(r"^([ \t]*)(?:-[ \t]+)?run:[ \t]*(.*?)[ \t]*$")
+_YAML_BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*$|^[|>]\d*[+-]?$")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 
 
-def _number_below_hundred(value):
-    """Parse one count word from zero through ninety-nine (hyphen allowed)."""
-    parts = value.split("-")
-    if len(parts) == 1:
-        return _NUMBER_WORDS.get(parts[0])
-    if (len(parts) == 2
-            and _NUMBER_WORDS.get(parts[0], 0) >= 20
-            and _NUMBER_WORDS.get(parts[0], 0) % 10 == 0
-            and 1 <= _NUMBER_WORDS.get(parts[1], 0) <= 9):
-        return _NUMBER_WORDS[parts[0]] + _NUMBER_WORDS[parts[1]]
-    return None
-
-
-def _number_word(value):
-    """Parse an English count phrase from zero through nine hundred ninety-nine.
-
-    Accepts `ninety-nine`, `one hundred`, `one hundred and five`,
-    `one hundred five` and `two hundred and thirteen`. A dangling `and`, a
-    `hundred` without a leading one-to-nine word, or a zero tail after
-    `hundred` is unreadable (None), never guessed.
-    """
-    chunks = value.lower().split()
-    if not chunks:
-        return None
-    if len(chunks) == 1:
-        return _number_below_hundred(chunks[0])
-    if chunks[1] != "hundred":
-        return None
-    lead = _NUMBER_WORDS.get(chunks[0], 0)
-    if not 1 <= lead <= 9:
-        return None
-    rest = chunks[2:]
-    if rest and rest[0] == "and":
-        rest = rest[1:]
-        if not rest:
-            return None
-    if not rest:
-        return lead * 100
-    if len(rest) != 1:
-        return None
-    tail = _number_below_hundred(rest[0])
-    if not tail:
-        return None
-    return lead * 100 + tail
-
-
-def _battery_commands(sh_block):
-    """Normalise a shell block into comparable command strings.
-
-    Shell-variable definitions are consumed, not compared: `CS=…` exists so
-    the published block stays readable, and expanding it here is what makes
-    the two lists comparable at all.
-    """
-    assigns, cmds = {}, []
-    for raw in sh_block.split("\n"):
-        line = raw.split("#")[0].strip()
-        if not line:
+def _status_fenced_commands(section_text):
+    """Extract normalized non-comment lines from ALL fenced code blocks in a section."""
+    lines = section_text.splitlines()
+    block_count = 0
+    commands = []
+    fence = None
+    for raw in lines:
+        m = _FENCE_OPEN_RE.match(raw)
+        if fence is None:
+            if m and (m.group(1)[0] == "~" or "`" not in m.group(2)):
+                fence = m.group(1)
+                block_count += 1
             continue
-        def expand(s):
-            # Repeat to a fixed point: one shorthand may be defined in terms
-            # of another (`DR=$CS/…`), and a single pass would leave the
-            # inner name unexpanded and report a phantom divergence.
-            for _ in range(len(assigns) + 1):
-                before = s
-                for name, val in assigns.items():
-                    s = s.replace(f"${name}", val)
-                if s == before:
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+            fence = None
+            continue
+        cleaned = raw.split("#")[0].strip()
+        if cleaned:
+            commands.append(_normalize_battery_cmd(cleaned))
+    return block_count, commands
+
+
+def _workflow_run_commands(wf_text):
+    """Extract normalized shell commands from single-line and multi-line YAML ``run:`` steps."""
+    lines = wf_text.splitlines()
+    commands = []
+    i = 0
+    while i < len(lines):
+        m = _YAML_RUN_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        base_indent = len(m.group(1).expandtabs(2))
+        val = m.group(2).strip()
+        # Strip trailing YAML comment on block-scalar header (e.g. `run: | # comment`).
+        header_token = val.split("#")[0].strip()
+        if _YAML_BLOCK_SCALAR_RE.match(header_token):
+            i += 1
+            block_indent = None
+            while i < len(lines):
+                raw = lines[i]
+                if not raw.strip():
+                    i += 1
+                    continue
+                cur_indent = len(raw) - len(raw.lstrip(" \t"))
+                if block_indent is None:
+                    if cur_indent <= base_indent:
+                        break
+                    block_indent = cur_indent
+                elif cur_indent < block_indent:
                     break
-            return s
+                cleaned = raw.strip().split("#")[0].strip()
+                if cleaned:
+                    commands.append(_normalize_battery_cmd(cleaned))
+                i += 1
+        else:
+            if val:
+                commands.append(_normalize_battery_cmd(val))
+            i += 1
+    return commands
 
-        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=(\S+)$", line)
-        if m:
-            assigns[m.group(1)] = expand(m.group(2))
-            continue
-        cmds.append(" ".join(expand(line).split()))
-    return cmds
 
+def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
+    """Single canonical battery contract (GT-4, ``syzygy-bpyt.2.4``).
 
-def cg26_battery_parity(res, status=None, workflow=None):
-    """The published battery and the hosted battery are one list.
-
-    `PROJECT-STATUS.md` publishes a block of commands and states, in its own
-    voice, that they are the same checks the hosted workflow runs. That
-    sentence exists so a reader cannot conflate "hosted CI is green" with
-    "the battery is clean" — and on 2026-08-13 the sentence was false three
-    ways at once: the published block held thirteen commands while claiming
-    fourteen, the hosted workflow ran fourteen steps, and only twelve were
-    shared. Two hosted-only steps exercised the dry-run administration record
-    that no local reader ever ran.
-
-    Nothing caught it, because the two lists were maintained by hand in two
-    files and the claim that they agreed was maintained by hand in a third
-    place — the sentence itself.
-
-    **What is compared, and what is not.** Only `python3` invocations are
-    checks. A published line like `git tag --list 'doctrine-*'` is
-    orientation: it prints information and cannot fail, so requiring the
-    hosted job to run it would be noise. Such lines are reported, never
-    compared. What must agree exactly is the set of `python3` commands.
-
-    **RESIDUAL LIMIT.** This establishes that the two lists name the same
-    commands. It does not establish that either list is *complete* — a check
-    absent from both files is invisible here, and no denominator of
-    "checks that ought to run" exists to compare against.
+    ``scripts/battery.json`` is the single canonical definition of the
+    governance verification battery. ``PROJECT-STATUS.md`` §"How to verify this
+    page" names ``python3 scripts/run_battery.py`` and links
+    ``scripts/battery.json``, and ``.github/workflows/governance-docs.yml``
+    runs ``python3 scripts/run_battery.py`` with ``fetch-depth: 0``. Neither
+    file repeats individual battery commands from ``scripts/battery.json``.
     """
-    label = "CG-26  published battery and hosted battery are one list"
+    label = "CG-26  single canonical battery wired in status page and workflow"
     status_text = status if status is not None else read(BATTERY_STATUS_FILE)
     wf_text = workflow if workflow is not None else read(BATTERY_WORKFLOW_FILE)
-    if not status_text or not wf_text:
-        res.add("WARN", label, 0, 0, "list",
-                note="one of the two files is unreadable — parity is "
-                     "Unknown, which is not the same as clean")
+    man_text = manifest if manifest is not None else read(BATTERY_MANIFEST_FILE)
+    if not status_text or not wf_text or not man_text:
+        res.add("WARN", label, 0, 0, "file",
+                note="one of PROJECT-STATUS.md, governance-docs.yml or "
+                     "scripts/battery.json is unreadable — parity is Unknown")
         return
 
-    m = re.search(re.escape(BATTERY_HEADING) + r".*?```sh\n(.*?)```",
-                  status_text, re.S)
-    if not m:
-        res.add("FAIL", label, 1, 1, "list",
-                details=[f"{BATTERY_STATUS_FILE} — no `sh` block under "
-                         f"`{BATTERY_HEADING}`. The published battery is the "
-                         f"denominator of every 'the battery is clean' claim; "
-                         f"if it cannot be found, that claim has no subject"])
-        return
+    stages, findings = _parse_battery_text(man_text, source=BATTERY_MANIFEST_FILE)
+    stage_count = len(stages)
+    manifest_cmds = [cmd.command for st in stages for cmd in st.commands]
 
-    published = _battery_commands(m.group(1))
-    hosted = [" ".join(x.split())
-              for x in re.findall(r"^\s*run:\s*(.+?)\s*$", wf_text, re.M)]
-
-    pub_checks = {c for c in published if c.startswith("python3 ")}
-    host_checks = {c for c in hosted if c.startswith("python3 ")}
-    orientation = [c for c in published if not c.startswith("python3 ")]
-
-    findings = []
-    for c in sorted(pub_checks - host_checks):
-        findings.append(f"published but not hosted — `{c}`. A reader running "
-                        f"the published block exercises a check the hosted "
-                        f"run never does, so a green hosted run is the weaker "
-                        f"claim")
-    for c in sorted(host_checks - pub_checks):
-        findings.append(f"hosted but not published — `{c}`. A reader running "
-                        f"the published block believes they ran the battery "
-                        f"and did not")
-
-    # The stated count is a third hand-maintained copy of the same fact.
-    # The phrase may span several words (`one hundred and five`) and the
-    # sentence may wrap across lines, so whitespace is `\s+`.
-    word = r"[a-z]+(?:-[a-z]+)*"
-    phrase = rf"{word}(?:\s+{word})*?"
-    claims = list(re.finditer(
-        rf"\bThe ({phrase})\s+checks\s+above\s+are\s+the\s+same\s+"
-        rf"({phrase})\s+the\s+hosted\s+workflow\s+runs\b",
-        status_text))
-    if not claims:
-        # Message only: the match above stays case-sensitive. A sentence that
-        # matches only ignoring case is named, so the reason is not hidden.
-        folded = re.search(
-            rf"\bThe ({phrase})\s+checks\s+above\s+are\s+the\s+same\s+"
-            rf"({phrase})\s+the\s+hosted\s+workflow\s+runs\b",
-            status_text, re.I)
-        case_note = ("; a sentence matching only when case is ignored was "
-                     "found, and the match is case-sensitive (lower-case "
-                     "number words)" if folded else "")
+    # Extract §"How to verify this page" through next level-2 heading or EOF.
+    m_sec = re.search(
+        re.escape(BATTERY_HEADING) + r"\n(.*?)(?=\n## |\Z)",
+        status_text,
+        re.S,
+    )
+    if not m_sec:
         findings.append(
-            "no parity count sentence matched `The <N> checks above are the "
-            "same <N> the hosted workflow runs`; a count this check cannot "
-            "find is a count it cannot police, and skipping it would read "
-            "as agreement" + case_note)
-    for claim in claims:
-        said = _number_word(claim.group(1))
-        also = _number_word(claim.group(2))
-        for n, which in ((said, "published"), (also, "hosted")):
-            if n is None:
+            f"{BATTERY_STATUS_FILE} — missing section `{BATTERY_HEADING}`"
+        )
+    else:
+        section_text = m_sec.group(1)
+        block_count, pub_lines = _status_fenced_commands(section_text)
+        if block_count == 0:
+            findings.append(
+                f"{BATTERY_STATUS_FILE} — no fenced code block under `{BATTERY_HEADING}`"
+            )
+        if BATTERY_RUNNER_CMD not in pub_lines:
+            findings.append(
+                f"{BATTERY_STATUS_FILE} — `{BATTERY_HEADING}` must invoke "
+                f"`{BATTERY_RUNNER_CMD}`"
+            )
+        if BATTERY_MANIFEST_FILE not in section_text:
+            findings.append(
+                f"{BATTERY_STATUS_FILE} — `{BATTERY_HEADING}` must link or name "
+                f"`{BATTERY_MANIFEST_FILE}`"
+            )
+        for cmd in manifest_cmds:
+            if cmd != BATTERY_RUNNER_CMD and cmd in pub_lines:
                 findings.append(
-                    f"the parity sentence says `{' '.join(claim.group(0).split())}`"
-                    f" and this check cannot read one of its numbers as a "
-                    f"word; a number it cannot read is a number it cannot "
-                    f"police")
-                break
-        else:
-            if said != len(pub_checks):
-                findings.append(
-                    f"the parity sentence claims {said} published checks; the "
-                    f"block holds {len(pub_checks)}")
-            if also != len(host_checks):
-                findings.append(
-                    f"the parity sentence claims {also} hosted checks; the "
-                    f"workflow runs {len(host_checks)}")
+                    f"{BATTERY_STATUS_FILE} — duplicates battery command `{cmd}` "
+                    f"instead of delegating to `{BATTERY_RUNNER_CMD}`"
+                )
 
-    examined = len(pub_checks | host_checks)
-    note = (f"{len(pub_checks)} published, {len(host_checks)} hosted, "
-            f"{len(pub_checks & host_checks)} shared")
-    details = findings + [
-        f"[orientation, not compared] {c}" for c in orientation]
+    hosted_runs = _workflow_run_commands(wf_text)
+    if BATTERY_RUNNER_CMD not in hosted_runs:
+        findings.append(
+            f"{BATTERY_WORKFLOW_FILE} — must run `{BATTERY_RUNNER_CMD}`"
+        )
+    if not re.search(r"^\s*fetch-depth:\s*0\s*$", wf_text, re.M):
+        findings.append(
+            f"{BATTERY_WORKFLOW_FILE} — checkout must keep `fetch-depth: 0` "
+            f"(launch-administration and D10 anchor checks need full history)"
+        )
+    for cmd in manifest_cmds:
+        if cmd != BATTERY_RUNNER_CMD and cmd in hosted_runs:
+            findings.append(
+                f"{BATTERY_WORKFLOW_FILE} — duplicates battery command `{cmd}` "
+                f"instead of delegating to `{BATTERY_RUNNER_CMD}`"
+            )
+
+    examined = len(manifest_cmds)
+    note = (
+        f"{len(manifest_cmds)} commands across {stage_count} stages in "
+        f"{BATTERY_MANIFEST_FILE}; single runner wired in "
+        f"{BATTERY_STATUS_FILE} and {BATTERY_WORKFLOW_FILE}"
+    )
     res.add("FAIL" if findings else "OK", label, examined, len(findings),
-            "check", note=note, details=details)
+            "command", note=note, details=findings)
 
 
 # --------------------------------------------------------------- CG-27
@@ -3814,301 +3762,196 @@ def selftest():
                   c.rows[0][0] == "OK"
                   and any("did not report" in d for d in c.rows[0][4])))
 
-    # ---- CG-26. The 2026-08-13 incident: `PROJECT-STATUS.md` claimed its
-    # published block and the hosted workflow were the same fourteen checks.
-    # The block held thirteen commands, the workflow ran fourteen steps, and
-    # twelve were shared. Each predicate gets its own fixture, and the
-    # agreeing case is fixtured too — a check that cannot pass is as useless
-    # as one that cannot fail.
-    def _wf(*cmds):
-        return "".join(f"      - name: x\n        run: {c}\n" for c in cmds)
-
-    def _spell(n):
-        # Independent of `_number_word`: the oracle must not share its code.
-        ones = ("zero one two three four five six seven eight nine ten "
-                "eleven twelve thirteen fourteen fifteen sixteen seventeen "
-                "eighteen nineteen").split()
-        tens = "x x twenty thirty forty fifty sixty seventy eighty ninety".split()
-        if n < 20:
-            return ones[n]
-        if n < 100:
-            return tens[n // 10] + (f"-{ones[n % 10]}" if n % 10 else "")
-        tail = f" and {_spell(n % 100)}" if n % 100 else ""
-        return f"{ones[n // 100]} hundred{tail}"
-
-    def _st(block, claim=None):
-        if claim is None:
-            # The default claim is the true sentence for the block, since a
-            # missing count sentence is itself a finding.
-            n = sum(1 for ln in block.splitlines()
-                    if ln.startswith("python3 "))
-            claim = (f"The {_spell(n)} checks above are the same "
-                     f"{_spell(n)} the hosted workflow runs.")
-        return (f"# S\n\n{BATTERY_HEADING}\n\n```sh\n{block}```\n\n{claim}\n")
-
-    AGREE = "python3 scripts/a.py\npython3 scripts/b.py --check\n"
+    # ---- CG-26. Single canonical battery contract (GT-4, syzygy-bpyt.2.4):
+    # `scripts/battery.json` is the one definition; `PROJECT-STATUS.md` and
+    # `.github/workflows/governance-docs.yml` both invoke `python3 scripts/run_battery.py`
+    # without duplicating battery commands. Each predicate gets a positive and
+    # negative fixture.
+    _MAN_OK = json.dumps({
+        "schema": BATTERY_SCHEMA,
+        "stages": [
+            {
+                "name": "core",
+                "commands": [
+                    {"name": "a", "command": "python3 scripts/a.py"},
+                    {"name": "b", "command": "python3 scripts/b.py --check"},
+                ],
+            },
+        ],
+    })
+    _ST_OK = (
+        f"# S\n\n{BATTERY_HEADING}\n\n"
+        f"See `{BATTERY_MANIFEST_FILE}`.\n\n"
+        f"```sh\n{BATTERY_RUNNER_CMD}\n```\n"
+    )
+    _WF_OK = (
+        "jobs:\n  checks:\n    steps:\n"
+        "      - uses: actions/checkout@v4\n"
+        "        with:\n"
+        "          fetch-depth: 0\n"
+        "      - name: run battery\n"
+        f"        run: {BATTERY_RUNNER_CMD}\n"
+    )
 
     c = Cap()
-    cg26_battery_parity(c, status=_st(AGREE),
-                        workflow=_wf("python3 scripts/a.py",
-                                     "python3 scripts/b.py --check"))
-    cases.append(("CG-26 agreeing lists pass", c.rows[0][0] == "OK"))
-
-    c = Cap()
-    cg26_battery_parity(c, status=_st(AGREE),
-                        workflow=_wf("python3 scripts/a.py"))
-    cases.append(("CG-26 published-but-not-hosted check detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("published but not hosted" in d
-                          for d in c.rows[0][4])))
-
-    c = Cap()
-    cg26_battery_parity(c, status=_st("python3 scripts/a.py\n"),
-                        workflow=_wf("python3 scripts/a.py",
-                                     "python3 scripts/dry-run.py rec.json"))
-    cases.append(("CG-26 hosted-but-not-published check detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("hosted but not published" in d
-                          for d in c.rows[0][4])))
-
-    # A `CS=` shorthand must expand, or every abbreviated line reads as a
-    # divergence and the check cries wolf until someone deletes it.
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st("CS=.syzygy/x\npython3 $CS/a.py --check\n"),
-        workflow=_wf("python3 .syzygy/x/a.py --check"))
-    cases.append(("CG-26 shell-variable shorthand expands before comparison",
-                  c.rows[0][0] == "OK"))
-
-    # A shorthand defined in terms of another shorthand must reach a fixed
-    # point. A single expansion pass leaves the inner name in place and
-    # reports a divergence that does not exist.
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st("CS=.syzygy/x\nD=$CS/f\npython3 $D/a.py\n"),
-        workflow=_wf("python3 .syzygy/x/f/a.py"))
-    cases.append(("CG-26 nested shell shorthand expands to a fixed point",
-                  c.rows[0][0] == "OK"))
-
-    # Orientation lines are reported, never compared: `git tag` cannot fail,
-    # so demanding the hosted job run it would be noise, not rigour.
-    c = Cap()
-    cg26_battery_parity(c, status=_st(AGREE + "git tag --list 'doctrine-*'\n"),
-                        workflow=_wf("python3 scripts/a.py",
-                                     "python3 scripts/b.py --check"))
-    cases.append(("CG-26 non-python orientation line does not fail parity",
-                  c.rows[0][0] == "OK"
-                  and any("orientation, not compared" in d
-                          for d in c.rows[0][4])))
-
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(AGREE, "The fourteen checks above are the same fourteen "
-                             "the hosted workflow runs."),
-        workflow=_wf("python3 scripts/a.py", "python3 scripts/b.py --check"))
-    cases.append(("CG-26 miscounted parity sentence detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("claims 14 published checks" in d
-                          for d in c.rows[0][4])))
-
-    twenty_six = "".join(f"python3 scripts/check-{n}.py\n" for n in range(26))
-    twenty_six_workflow = _wf(
-        *(f"python3 scripts/check-{n}.py" for n in range(26)))
-    c = Cap()
-    cg26_battery_parity(
-        c,
-        status=_st(
-            twenty_six,
-            "The twenty-six checks above are the same twenty-six the hosted "
-            "workflow runs."),
-        workflow=twenty_six_workflow)
-    cases.append(("CG-26 hyphenated number words parse past twenty",
-                  c.rows[0][0] == "OK"))
+    cg26_battery_parity(c, status=_ST_OK, workflow=_WF_OK, manifest=_MAN_OK)
+    cases.append(("CG-26 single-source manifest, status and workflow pass",
+                  c.rows[0][0] == "OK" and c.rows[0][2] == 2))
 
     c = Cap()
     cg26_battery_parity(
         c,
-        status=_st(
-            twenty_six,
-            "The twenty-six checks above are the same twenty-six the hosted "
-            "workflow runs."),
-        workflow=_wf(
-            *(f"python3 scripts/check-{n}.py" for n in range(25))))
-    cases.append(("CG-26 hyphenated number-word miscount detected",
+        status=f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n```sh\necho hi\n```\n",
+        workflow=_WF_OK,
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 missing run_battery.py in status page fails",
                   c.rows[0][0] == "FAIL"
-                  and any("claims 26 hosted checks" in d
-                          for d in c.rows[0][4])))
-
-    def _big(n):
-        return ("".join(f"python3 scripts/check-{i}.py\n" for i in range(n)),
-                _wf(*(f"python3 scripts/check-{i}.py" for i in range(n))))
-
-    # Boundaries 99/100 and the real 105 form, wrapped across a line break.
-    for n in (99, 100, 105, 113):
-        blk, wf = _big(n)
-        c = Cap()
-        cg26_battery_parity(c, status=_st(blk), workflow=wf)
-        cases.append((f"CG-26 {n}-check count sentence matches",
-                      c.rows[0][0] == "OK"))
-    blk, wf = _big(105)
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and five checks above are the "
-                           "same one hundred and\nfive the hosted workflow "
-                           "runs."),
-        workflow=wf)
-    cases.append(("CG-26 three-digit count wrapped across lines matches",
-                  c.rows[0][0] == "OK"))
-
-    # Mismatch in each position, at three digits.
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and six checks above are the "
-                           "same one hundred and five the hosted workflow "
-                           "runs."), workflow=wf)
-    cases.append(("CG-26 three-digit published-count mismatch detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("claims 106 published checks" in d
-                          for d in c.rows[0][4])))
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and five checks above are the "
-                           "same one hundred and ten the hosted workflow "
-                           "runs."), workflow=wf)
-    cases.append(("CG-26 three-digit hosted-count mismatch detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("claims 110 hosted checks" in d
-                          for d in c.rows[0][4])))
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and five checks above are the "
-                           "same one hundred and five the hosted workflow "
-                           "runs."),
-        workflow=_big(104)[1])
-    cases.append(("CG-26 three-digit count vs hosted population detected",
-                  c.rows[0][0] == "FAIL"
-                  and any("claims 105 hosted checks" in d
-                          for d in c.rows[0][4])))
-
-    # Unreadable number is a finding.
-    c = Cap()
-    cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and checks above are the same "
-                           "five the hosted workflow runs."), workflow=wf)
-    cases.append(("CG-26 unreadable three-digit count is a finding",
-                  c.rows[0][0] == "FAIL"
-                  and any("cannot read" in d for d in c.rows[0][4])))
+                  and any("must invoke" in d for d in c.rows[0][4])))
 
     c = Cap()
     cg26_battery_parity(
-        c, status=_st(blk, "The one hundred zero checks above are the same "
-                           "five the hosted workflow runs."), workflow=wf)
-    cases.append(("CG-26 zero tail after hundred is unreadable, not read",
+        c,
+        status=f"# S\n\n{BATTERY_HEADING}\n\n```sh\n{BATTERY_RUNNER_CMD}\n```\n",
+        workflow=_WF_OK,
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 missing battery.json link in status page fails",
                   c.rows[0][0] == "FAIL"
-                  and any("cannot read" in d for d in c.rows[0][4])))
+                  and any("must link or name" in d for d in c.rows[0][4])))
 
-    # Direct table over the helper: each refused phrase stays refused, each
-    # accepted phrase keeps its value (kills `<= 10`, the `hundred` guard,
-    # the lead-word default and the extra-tail-word mutants).
-    cases.append(("CG-26 number words: refused phrases stay unreadable",
-                  all(_number_word(w) is None for w in (
-                      "ten hundred", "one two", "foo hundred five",
-                      "one hundred five six", "one hundred and five six",
-                      "one hundred and", "zero hundred"))))
-    cases.append(("CG-26 number words: accepted phrases keep their value",
-                  [_number_word(w) for w in (
-                      "ninety-nine", "one hundred", "one hundred five",
-                      "one hundred and five", "two hundred and thirteen")]
-                  == [99, 100, 105, 105, 213]))
-
-    # Wrapping outside the number phrase: `\s+` at both fixed joints.
-    blk, wf = _big(105)
-    for label, claim in (
-            ("checks/above", "The one hundred and five checks\nabove are the "
-                             "same one hundred and five the hosted workflow "
-                             "runs."),
-            ("same/number", "The one hundred and five checks above are the "
-                            "same\none hundred and five the hosted workflow "
-                            "runs."),
-            ("number/the", "The one hundred and five checks above are the "
-                           "same one hundred and five\nthe hosted workflow "
-                           "runs.")):
-        c = Cap()
-        cg26_battery_parity(c, status=_st(blk, claim), workflow=wf)
-        cases.append((f"CG-26 sentence wrapped at {label} still matches",
-                      c.rows[0][0] == "OK"))
-
-    # The other seven `\s+` joints of the claim regex, each wrapped alone.
-    # `before` is the text up to the joint; the next char is the space.
-    words = ("The one hundred and five checks above are the same one "
-             "hundred and five the hosted workflow runs.")
-    for label, before in (
-            ("number/checks", "The one hundred and five"),
-            ("above/are", "The one hundred and five checks above"),
-            ("are/the", "The one hundred and five checks above are"),
-            ("the/same", "The one hundred and five checks above are the"),
-            ("the/hosted", "The one hundred and five checks above are the "
-                           "same one hundred and five the"),
-            ("hosted/workflow", "The one hundred and five checks above are "
-                                "the same one hundred and five the hosted"),
-            ("workflow/runs", "The one hundred and five checks above are "
-                              "the same one hundred and five the hosted "
-                              "workflow")):
-        assert words.startswith(before + " ")
-        claim = before + "\n" + words[len(before) + 1:]
-        c = Cap()
-        cg26_battery_parity(c, status=_st(blk, claim), workflow=wf)
-        cases.append((f"CG-26 sentence wrapped at {label} still matches",
-                      c.rows[0][0] == "OK"))
-
-    # Extra tail words after the number are unreadable, not truncated.
     c = Cap()
     cg26_battery_parity(
-        c, status=_st(blk, "The one hundred and five six checks above are "
-                           "the same one hundred and five the hosted "
-                           "workflow runs."), workflow=wf)
-    cases.append(("CG-26 extra tail word after count is unreadable",
+        c,
+        status=_ST_OK,
+        workflow="jobs:\n  checks:\n    steps:\n      - with:\n          fetch-depth: 0\n      - run: echo hi\n",
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 missing run_battery.py in workflow fails",
                   c.rows[0][0] == "FAIL"
-                  and any("cannot read" in d for d in c.rows[0][4])))
+                  and any("must run" in d for d in c.rows[0][4])))
 
-    # Capitalized phrase fails closed and the finding names case.
     c = Cap()
     cg26_battery_parity(
-        c, status=_st(blk, "The One Hundred And Five checks above are the "
-                           "same one hundred and five the hosted workflow "
-                           "runs."), workflow=wf)
-    cases.append(("CG-26 capitalized count names case in the finding",
+        c,
+        status=_ST_OK,
+        workflow=f"jobs:\n  checks:\n    steps:\n      - run: {BATTERY_RUNNER_CMD}\n",
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 missing fetch-depth: 0 in workflow fails",
                   c.rows[0][0] == "FAIL"
-                  and any("matching only when case is ignored" in d
-                          for d in c.rows[0][4])))
+                  and any("fetch-depth: 0" in d for d in c.rows[0][4])))
 
-    # No count sentence at all is a finding, not a silent skip.
     c = Cap()
-    cg26_battery_parity(c, status=_st(AGREE, "No count is stated here."),
-                        workflow=_wf("python3 scripts/a.py",
-                                     "python3 scripts/b.py --check"))
-    cases.append(("CG-26 absent count sentence is a finding, not a skip",
+    cg26_battery_parity(
+        c,
+        status=(
+            f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n"
+            f"```sh\n{BATTERY_RUNNER_CMD}\npython3 scripts/a.py\n```\n"
+        ),
+        workflow=_WF_OK,
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 duplicated battery command in status page fails",
                   c.rows[0][0] == "FAIL"
-                  and any("no parity count sentence" in d
-                          for d in c.rows[0][4])))
-    cases.append(("CG-26 absent count sentence gets no case note",
-                  not any("case is ignored" in d for d in c.rows[0][4])))
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
     c = Cap()
-    cg26_battery_parity(c, status=_st(AGREE, "The 2 checks above are the "
-                                             "same 2 the hosted workflow runs."),
-                        workflow=_wf("python3 scripts/a.py",
-                                     "python3 scripts/b.py --check"))
-    cases.append(("CG-26 digit-form count sentence is not silently skipped",
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=_WF_OK + "      - run: python3 scripts/a.py\n",
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 duplicated battery command in workflow fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=(
+            "jobs:\n  checks:\n    steps:\n"
+            "      - uses: actions/checkout@v4\n"
+            "        with:\n"
+            "          fetch-depth: 0\n"
+            "      - name: multi-line run\n"
+            "        run: |\n"
+            f"          {BATTERY_RUNNER_CMD}\n"
+            "          python3 scripts/a.py\n"
+        ),
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 multi-line YAML run: | duplicated command fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=(
+            f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n"
+            f"```sh\n{BATTERY_RUNNER_CMD}\n```\n\n"
+            "```bash\npython3 scripts/b.py --check\n```\n"
+        ),
+        workflow=_WF_OK,
+        manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 second/bash fenced block duplication in status page fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicates battery command" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=_WF_OK,
+        manifest=json.dumps({
+            "schema": BATTERY_SCHEMA,
+            "stages": [{"name": "core", "commands": [
+                {"name": "a", "command": "python3 scripts/a.py", "kind": "bogus"},
+            ]}],
+        }),
+    )
+    cases.append(("CG-26 invalid command kind in battery.json fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("invalid kind" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c, status=_ST_OK, workflow=_WF_OK, manifest='{"schema": "bad/0", "stages": []}',
+    )
+    cases.append(("CG-26 invalid battery.json schema fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("schema mismatch" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c,
+        status=_ST_OK,
+        workflow=_WF_OK,
+        manifest=json.dumps({
+            "schema": BATTERY_SCHEMA,
+            "stages": [{"name": "core", "commands": [
+                {"name": "dup", "command": "python3 scripts/a.py"},
+                {"name": "dup", "command": "python3 scripts/b.py"},
+            ]}],
+        }),
+    )
+    cases.append(("CG-26 duplicate command name in battery.json fails",
+                  c.rows[0][0] == "FAIL"
+                  and any("duplicate command name" in d for d in c.rows[0][4])))
+
+    c = Cap()
+    cg26_battery_parity(
+        c, status="# S\n\nno heading here\n", workflow=_WF_OK, manifest=_MAN_OK,
+    )
+    cases.append(("CG-26 missing status section fails",
                   c.rows[0][0] == "FAIL"))
 
     c = Cap()
-    cg26_battery_parity(c, status="# S\n\nno block here\n",
-                        workflow=_wf("python3 scripts/a.py"))
-    cases.append(("CG-26 missing published block is a finding, not a skip",
-                  c.rows[0][0] == "FAIL"))
-
-    c = Cap()
-    cg26_battery_parity(c, status="", workflow=_wf("python3 scripts/a.py"))
+    cg26_battery_parity(c, status="", workflow=_WF_OK, manifest=_MAN_OK)
     cases.append(("CG-26 unreadable input warns rather than passing",
                   c.rows[0][0] == "WARN"))
 

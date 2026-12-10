@@ -80,7 +80,7 @@ Load the minimum for one correct decision; never "read everything."
 | A contract question | `contracts/candidates/TASK-ROUTER.md` (generated) |
 | "May I implement X?" | outside the four owner classes, yes: adopt it and add a row to `decisions/AGENT-ADOPTIONS.md`. Plans: `docs/CAPABILITY-1-IMPLEMENTATION-PLAN.md`, `docs/PWB-IMPLEMENTATION-PLAN.md` |
 | The Capability 1 specification | `openspec/changes/project-registration-and-honest-shape-visibility/` — adopted; amend via CC-REV-2, adopted by an agent row |
-| The Polaris rewrite | `openspec/changes/polaris-explanation-rewrite/` — `polaris-explanation` 0.2.10, adopted (A-444; 0.2.1, design profile version 2, A-456; 0.2.2, PEX-REQ-012's order judgment is the coach's, A-458; 0.2.3, session-tool confinement, A-459; 0.2.4, design profile version 3, A-463; 0.2.5, the opening, journey and relationship checks made exact, A-461; 0.2.6, the session in a bubblewrap namespace, A-465; 0.2.7, the clauses milestone 1 guessed at settled and a coachless run stopped blocked, A-467; 0.2.8, design profile version 4, A-472; 0.2.9, U-4 after a version 5 not adopted, A-474; 0.2.10, the author reads the pinned commit unscreened, A-475), at most 24 requirements and 40 scenarios; amend via CC-REV-2, adopted by an agent row; the owner's direction is `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`. Write new requirements; never revive an archived one by reference |
+| The Polaris rewrite | `openspec/changes/polaris-explanation-rewrite/` — `polaris-explanation` 0.2.11, adopted (A-444; 0.2.1, design profile version 2, A-456; 0.2.2, PEX-REQ-012's order judgment is the coach's, A-458; 0.2.3, session-tool confinement, A-459; 0.2.4, design profile version 3, A-463; 0.2.5, the opening, journey and relationship checks made exact, A-461; 0.2.6, the session in a bubblewrap namespace, A-465; 0.2.7, the clauses milestone 1 guessed at settled and a coachless run stopped blocked, A-467; 0.2.8, design profile version 4, A-472; 0.2.9, U-4 after a version 5 not adopted, A-474; 0.2.10, the author reads the pinned commit unscreened, A-475; 0.2.11, safe in-tree tracked symbolic links in the author's view, A-477), at most 24 requirements and 40 scenarios; amend via CC-REV-2, adopted by an agent row; the owner's direction is `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`. Write new requirements; never revive an archived one by reference |
 | The Three-Surface POC specification | `openspec/changes/three-surface-poc-experience/` — adopted; amend via CC-REV-2, adopted by an agent row |
 | Authoring a new spec | `contracts/candidates/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; an agent adoption row binds it, with a version tag (VIS-4, CC-SPEC-10) |
 | Which acts were performed before D10 | `contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md`, `decisions/ACCEPTANCE-ACT-RECORD.md` — history; no new phrase ceremony |
@@ -170,13 +170,15 @@ A generator that quotes prose has re-opened the door it closed.
 
 ## Validation
 
-`PROJECT-STATUS.md` §"How to verify this page" owns the canonical battery;
-run that block, never a copy. Everyday: `python3 scripts/check_governance.py`
-(`--selftest` runs the fixtures). All read-only; run before claiming clean.
-Code: `npm run check` (typecheck plus the hermetic unit tier) while working,
-`npm run check:all` (adds the integration and e2e tiers and that battery, read
-from `PROJECT-STATUS.md`) before a PR; `CONTRIBUTING.md` ("Checking a change")
-defines the tiers and `vitest.tiers.ts` places each test file.
+`scripts/battery.json` is the single canonical governance battery, run via
+`python3 scripts/run_battery.py` (linked from `PROJECT-STATUS.md` §"How to
+verify this page" and executed by `.github/workflows/governance-docs.yml`).
+Everyday: `python3 scripts/check_governance.py` (`--selftest` runs the
+fixtures). All read-only; run before claiming clean. Code: `npm run check`
+(typecheck plus the hermetic unit tier) while working, `npm run check:all`
+(adds the integration and e2e tiers and `npm run check:battery`) before a PR;
+`CONTRIBUTING.md` ("Checking a change") defines the tiers and `vitest.tiers.ts`
+places each test file.
 
 ## Beads scope
 

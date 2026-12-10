@@ -1,0 +1,221 @@
+{
+  "schema": "syzygy-governance-battery/1",
+  "note": "Single canonical definition of the governance verification battery (GT-4, syzygy-bpyt.2.4). Executed locally and in .github/workflows/governance-docs.yml via python3 scripts/run_battery.py.",
+  "stages": [
+    {
+      "name": "core-governance",
+      "description": "Repository-wide governance rules, merge-conflict delimiters, and battery runner fixtures",
+      "commands": [
+        {
+          "name": "check_governance",
+          "command": "python3 scripts/check_governance.py"
+        },
+        {
+          "name": "check_governance_selftest",
+          "command": "python3 scripts/check_governance.py --selftest"
+        },
+        {
+          "name": "check_merge_conflict_markers",
+          "command": "python3 scripts/check_merge_conflict_markers.py"
+        },
+        {
+          "name": "check_merge_conflict_markers_selftest",
+          "command": "python3 scripts/check_merge_conflict_markers.py --selftest"
+        },
+        {
+          "name": "run_battery_selftest",
+          "command": "python3 scripts/run_battery.py --selftest"
+        },
+        {
+          "name": "test_syzygy_gov",
+          "command": "python3 -B -m unittest scripts/test_syzygy_gov.py"
+        }
+      ]
+    },
+    {
+      "name": "act-ledger",
+      "description": "Frozen performed-act ledger verification, mutation fixtures, and regeneration drift check (GT-2)",
+      "commands": [
+        {
+          "name": "check_act_ledger",
+          "command": "python3 scripts/check_act_ledger.py"
+        },
+        {
+          "name": "check_act_ledger_selftest",
+          "command": "python3 scripts/check_act_ledger.py --selftest"
+        },
+        {
+          "name": "build_act_ledger_check",
+          "command": "python3 scripts/build_act_ledger.py --check"
+        }
+      ]
+    },
+    {
+      "name": "contracts-and-views",
+      "description": "Candidate contract package, indexes, budget report, active manifest, task router, and Capability 1 charter views",
+      "commands": [
+        {
+          "name": "verify_final_prespec",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/verify_final_prespec.py"
+        },
+        {
+          "name": "build_contract_index_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_contract_index.py --check"
+        },
+        {
+          "name": "build_contract_index_selftest",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_contract_index.py --selftest"
+        },
+        {
+          "name": "build_dependency_index_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_dependency_index.py --check"
+        },
+        {
+          "name": "build_budget_report_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_budget_report.py --check"
+        },
+        {
+          "name": "build_active_manifest_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_active_manifest.py --check"
+        },
+        {
+          "name": "build_task_router_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_task_router.py --check"
+        },
+        {
+          "name": "build_task_router_selftest",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_task_router.py --selftest"
+        },
+        {
+          "name": "build_capability_1_views_check",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py --check"
+        },
+        {
+          "name": "build_capability_1_views_selftest",
+          "command": "python3 .syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py --selftest"
+        }
+      ]
+    },
+    {
+      "name": "specs-and-guards",
+      "description": "OpenSpec dependency unions, Polaris explanation invariants, and live daemon/compression ceiling guards",
+      "commands": [
+        {
+          "name": "build_capability_1_spec_dependencies_check",
+          "command": "python3 scripts/build_capability_1_spec_dependencies.py --check"
+        },
+        {
+          "name": "build_capability_1_spec_dependencies_selftest",
+          "command": "python3 scripts/build_capability_1_spec_dependencies.py --selftest"
+        },
+        {
+          "name": "build_polaris_project_wide_contract_coverage_check",
+          "command": "python3 scripts/build_polaris_project_wide_contract_coverage.py --check"
+        },
+        {
+          "name": "build_polaris_project_wide_spec_dependencies_check",
+          "command": "python3 scripts/build_polaris_project_wide_spec_dependencies.py --check"
+        },
+        {
+          "name": "build_pwb_registry_machine_ceiling_amendment_check",
+          "command": "python3 scripts/build_pwb_registry_machine_ceiling_amendment.py --check"
+        },
+        {
+          "name": "check_polaris_response_ceiling_reading_check",
+          "command": "python3 scripts/check_polaris_response_ceiling_reading.py --check"
+        },
+        {
+          "name": "check_polaris_response_ceiling_reading_selftest",
+          "command": "python3 scripts/check_polaris_response_ceiling_reading.py --selftest"
+        },
+        {
+          "name": "build_three_surface_poc_spec_dependencies_check",
+          "command": "python3 scripts/build_three_surface_poc_spec_dependencies.py --check"
+        },
+        {
+          "name": "check_polaris_explanation_spec",
+          "command": "python3 scripts/check_polaris_explanation_spec.py"
+        },
+        {
+          "name": "check_polaris_explanation_spec_selftest",
+          "command": "python3 scripts/check_polaris_explanation_spec.py --selftest"
+        },
+        {
+          "name": "build_polaris_explanation_spec_dependencies_check",
+          "command": "python3 scripts/build_polaris_explanation_spec_dependencies.py --check"
+        },
+        {
+          "name": "build_polaris_explanation_spec_dependencies_selftest",
+          "command": "python3 scripts/build_polaris_explanation_spec_dependencies.py --selftest"
+        }
+      ]
+    },
+    {
+      "name": "docs-and-registers",
+      "description": "Directive register, quotation fidelity, review-campaign partition, and on-demand evidence index fixtures",
+      "commands": [
+        {
+          "name": "build_directive_register_check",
+          "command": "python3 scripts/build_directive_register.py --check"
+        },
+        {
+          "name": "build_directive_register_selftest",
+          "command": "python3 scripts/build_directive_register.py --selftest"
+        },
+        {
+          "name": "check_quotations",
+          "command": "python3 scripts/check_quotations.py"
+        },
+        {
+          "name": "check_quotations_selftest",
+          "command": "python3 scripts/check_quotations.py --selftest"
+        },
+        {
+          "name": "check_docs_review_campaign_partition_check",
+          "command": "python3 scripts/check_docs_review_campaign_partition.py --check"
+        },
+        {
+          "name": "check_docs_review_campaign_partition_selftest",
+          "command": "python3 scripts/check_docs_review_campaign_partition.py --selftest"
+        },
+        {
+          "name": "build_evidence_index_selftest",
+          "command": "python3 scripts/build_evidence_index.py --selftest"
+        }
+      ]
+    },
+    {
+      "name": "launch-administration",
+      "description": "Structured launch-administration validator and renderer fixtures and dry-run record",
+      "commands": [
+        {
+          "name": "validate_launch_administration_selftest",
+          "command": "python3 scripts/validate_launch_administration.py --selftest"
+        },
+        {
+          "name": "render_launch_administration_selftest",
+          "command": "python3 scripts/render_launch_administration.py --selftest"
+        },
+        {
+          "name": "validate_launch_administration_dry_run",
+          "command": "python3 scripts/validate_launch_administration.py .syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json"
+        },
+        {
+          "name": "render_launch_administration_dry_run_check",
+          "command": "python3 scripts/render_launch_administration.py .syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json --check"
+        }
+      ]
+    },
+    {
+      "name": "orientation",
+      "description": "Orientation commands (non-failing context printed alongside the battery)",
+      "commands": [
+        {
+          "name": "doctrine_tags",
+          "command": "git tag --list 'doctrine-*'",
+          "kind": "orientation"
+        }
+      ]
+    }
+  ]
+}
