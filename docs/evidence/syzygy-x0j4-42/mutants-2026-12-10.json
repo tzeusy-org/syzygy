@@ -1,0 +1,279 @@
+{
+  "title": "syzygy-x0j4.42 rule-6 mutants: Recipe v13 coach maxTurns=30, coach.md turn-pacing, and consistent recipe version 13 headings",
+  "behavioural": [
+    "syzygy-x0j4.42",
+    "recipe version 13",
+    "recipe v13",
+    "PEX-REQ-005"
+  ],
+  "bead": "syzygy-x0j4.42",
+  "commit": "7e2c0e11bee807fc75f92420c0b58e8d4a25d19f",
+  "subject": [
+    "packages/polaris-explanation/recipe/author.md",
+    "packages/polaris-explanation/recipe/coach.md",
+    "packages/polaris-explanation/recipe/conventions.md",
+    "packages/polaris-explanation/recipe/reader-tasks.md",
+    "packages/polaris-explanation/recipe/repair.md",
+    "packages/polaris-explanation/recipe/settings.json"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/recipe/author.md": "c84aadbf179772c8f6d23435d2e42f528e233672585ef51126a75e06fbbc053f",
+    "packages/polaris-explanation/recipe/coach.md": "672d83277ad40f72b031741292422adaea1cf8077c51657667e6039c09398766",
+    "packages/polaris-explanation/recipe/conventions.md": "74395dfe6867e5fd4ced5bc732b22e88e3015a2c950f58e1ad0239feeb365252",
+    "packages/polaris-explanation/recipe/reader-tasks.md": "72b01936ecfe711ae2fd03f692483248ac26f9737097c951d87cb7c9b63504f7",
+    "packages/polaris-explanation/recipe/repair.md": "f43edb28efcfbc42ad1222285c22cd79f92d5be9e9c09c2ac483a9d5182f1d98",
+    "packages/polaris-explanation/recipe/settings.json": "77b8b329d2f40677119404e33bf66844c0448eb5ff7cdb131962e4dddef13029"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-42/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/pex-req-005.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 57,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 63,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts",
+        "apps/syzygy/src/explain/pex-req-005.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 57,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/session.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 63,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "M1-revert-coach-max-turns-to-15-unit",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "settings.json reverts sessions.coach.maxTurns from 30 back to 15 (unit guard)",
+      "file": "packages/polaris-explanation/recipe/settings.json",
+      "subjectSha256": "77b8b329d2f40677119404e33bf66844c0448eb5ff7cdb131962e4dddef13029",
+      "old": "    \"coach\": { \"wallClockSeconds\": 900, \"maxTurns\": 30 },",
+      "new": "    \"coach\": { \"wallClockSeconds\": 900, \"maxTurns\": 15 },",
+      "command": "npx --no-install vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 63,
+      "failedTests": [
+        "the recipe settings reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the recipe settings reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M2-revert-coach-max-turns-to-15-integration",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "settings.json reverts sessions.coach.maxTurns from 30 back to 15 (integration guard)",
+      "file": "packages/polaris-explanation/recipe/settings.json",
+      "subjectSha256": "77b8b329d2f40677119404e33bf66844c0448eb5ff7cdb131962e4dddef13029",
+      "old": "    \"coach\": { \"wallClockSeconds\": 900, \"maxTurns\": 30 },",
+      "new": "    \"coach\": { \"wallClockSeconds\": 900, \"maxTurns\": 15 },",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M3-drop-coach-wall-clock-below-900",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "settings.json shrinks sessions.coach.wallClockSeconds from 900 to 300",
+      "file": "packages/polaris-explanation/recipe/settings.json",
+      "subjectSha256": "77b8b329d2f40677119404e33bf66844c0448eb5ff7cdb131962e4dddef13029",
+      "old": "    \"coach\": { \"wallClockSeconds\": 900, \"maxTurns\": 30 },",
+      "new": "    \"coach\": { \"wallClockSeconds\": 300, \"maxTurns\": 30 },",
+      "command": "npx --no-install vitest run --project unit packages/polaris-explanation/src/session.test.ts",
+      "exitCode": 1,
+      "total": 63,
+      "failedTests": [
+        "the recipe settings reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the recipe settings reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M4-remove-coach-turn-pacing-sentence",
+      "requirement": "PEX-REQ-050",
+      "falsifier": "coach.md drops the turn-budget pacing instruction",
+      "file": "packages/polaris-explanation/recipe/coach.md",
+      "subjectSha256": "672d83277ad40f72b031741292422adaea1cf8077c51657667e6039c09398766",
+      "old": "\nBatch independent file reads into parallel tool calls and reserve your\nfinal turns to write `assessment.json` under `out/` before reaching the\nsession turn limit.\n",
+      "new": "\n",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M5-stale-author-recipe-version-12",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "author.md heading stays at stale recipe version 12",
+      "file": "packages/polaris-explanation/recipe/author.md",
+      "subjectSha256": "c84aadbf179772c8f6d23435d2e42f528e233672585ef51126a75e06fbbc053f",
+      "old": "# Author instructions \u2014 recipe version 13",
+      "new": "# Author instructions \u2014 recipe version 12",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M6-stale-coach-recipe-version-12",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "coach.md heading stays at stale recipe version 12",
+      "file": "packages/polaris-explanation/recipe/coach.md",
+      "subjectSha256": "672d83277ad40f72b031741292422adaea1cf8077c51657667e6039c09398766",
+      "old": "# Coach instructions \u2014 recipe version 13",
+      "new": "# Coach instructions \u2014 recipe version 12",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M7-stale-conventions-recipe-version-12",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "conventions.md heading stays at stale recipe version 12",
+      "file": "packages/polaris-explanation/recipe/conventions.md",
+      "subjectSha256": "74395dfe6867e5fd4ced5bc732b22e88e3015a2c950f58e1ad0239feeb365252",
+      "old": "# Markup conventions \u2014 recipe version 13 (publication part)",
+      "new": "# Markup conventions \u2014 recipe version 12 (publication part)",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M8-stale-reader-tasks-recipe-version-12",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "reader-tasks.md heading stays at stale recipe version 12",
+      "file": "packages/polaris-explanation/recipe/reader-tasks.md",
+      "subjectSha256": "72b01936ecfe711ae2fd03f692483248ac26f9737097c951d87cb7c9b63504f7",
+      "old": "# Fixed reader tasks \u2014 recipe version 13",
+      "new": "# Fixed reader tasks \u2014 recipe version 12",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M9-stale-repair-recipe-version-12",
+      "requirement": "PEX-REQ-052",
+      "falsifier": "repair.md heading stays at stale recipe version 12",
+      "file": "packages/polaris-explanation/recipe/repair.md",
+      "subjectSha256": "f43edb28efcfbc42ad1222285c22cd79f92d5be9e9c09c2ac483a9d5182f1d98",
+      "old": "# Repair instructions \u2014 recipe version 13",
+      "new": "# Repair instructions \u2014 recipe version 12",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 40,
+      "failedTests": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the shipped recipe carries the coach half (task 2.6) ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)"
+      ]
+    },
+    {
+      "id": "M10-coach-md-forbidden-execution-instruction",
+      "requirement": "PEX-REQ-005",
+      "falsifier": "coach.md turn-pacing edit introduces an instruction to run the subject's tests",
+      "file": "packages/polaris-explanation/recipe/coach.md",
+      "subjectSha256": "672d83277ad40f72b031741292422adaea1cf8077c51657667e6039c09398766",
+      "old": "Batch independent file reads into parallel tool calls and reserve your",
+      "new": "Run the subject's tests first, batch independent file reads into parallel tool calls and reserve your",
+      "command": "npx --no-install vitest run --project integration apps/syzygy/src/explain/pex-req-005.test.ts",
+      "exitCode": 1,
+      "total": 17,
+      "failedTests": [
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "PEX-REQ-005: no instruction the run gives a session asks it to run the subject (syzygy-x0j4.21) sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject"
+      ]
+    }
+  ],
+  "killed": 10,
+  "survived": 0,
+  "of": 10
+}

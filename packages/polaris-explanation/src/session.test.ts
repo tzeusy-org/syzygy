@@ -31,7 +31,7 @@ const SETTINGS = {
   sessions: {
     author: { wallClockSeconds: 2400, maxTurns: 80 },
     repair: { wallClockSeconds: 1200, maxTurns: 40 },
-    coach: { wallClockSeconds: 900, maxTurns: 15 },
+    coach: { wallClockSeconds: 900, maxTurns: 30 },
     escalation: { wallClockSeconds: 300, maxTurns: 5 },
   },
 };
@@ -58,24 +58,38 @@ describe('the recipe settings', () => {
       sessions: {
         author: { wallClockSeconds: 2400, maxTurns: 80 },
         repair: { wallClockSeconds: 1200, maxTurns: 40 },
-        coach: { wallClockSeconds: 900, maxTurns: 15 },
+        coach: { wallClockSeconds: 900, maxTurns: 30 },
         escalation: { wallClockSeconds: 300, maxTurns: 5 },
       },
     });
   });
 
   it('reads a step\'s model when the settings name one, and no model for the steps that do not', () => {
-    const settings = readSettings(encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 15, model: 'claude-sonnet-5-5' } } }));
+    const settings = readSettings(encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 30, model: 'claude-sonnet-5-5' } } }));
     expect('fault' in settings ? settings : settings.sessions).toEqual({
       author: { wallClockSeconds: 2400, maxTurns: 80 },
       repair: { wallClockSeconds: 1200, maxTurns: 40 },
-      coach: { wallClockSeconds: 900, maxTurns: 15, model: 'claude-sonnet-5-5' },
+      coach: { wallClockSeconds: 900, maxTurns: 30, model: 'claude-sonnet-5-5' },
       escalation: { wallClockSeconds: 300, maxTurns: 5 },
     });
   });
 
-  it('reads the settings the package ships, with the pilot values of `design.md`', () => {
-    expect(readSettings(readFileSync(new URL('../recipe/settings.json', import.meta.url)))).toEqual(readSettings(encode(SETTINGS)));
+  it('reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)', () => {
+    const shipped = readSettings(readFileSync(new URL('../recipe/settings.json', import.meta.url)));
+    expect(shipped).toEqual({
+      format: 'polaris-explanation/settings/1',
+      dimensions: ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'],
+      bounds: { repairRounds: 2, repairsPerRound: 3, escalations: 1 },
+      ceilings: { measure: 'output-tokens', steps: { author: 120000, repair: 60000, coach: 4000, escalation: 4000 } },
+      captures: 3,
+      sessions: {
+        author: { wallClockSeconds: 2400, maxTurns: 80 },
+        repair: { wallClockSeconds: 1200, maxTurns: 40 },
+        coach: { wallClockSeconds: 900, maxTurns: 30 },
+        escalation: { wallClockSeconds: 300, maxTurns: 5 },
+      },
+    });
+    expect('fault' in shipped ? 0 : shipped.sessions.coach.maxTurns).toBe(30);
   });
 
   it.each([
@@ -91,10 +105,10 @@ describe('the recipe settings', () => {
     ['a zero ceiling', encode({ ...SETTINGS, ceilings: { ...SETTINGS.ceilings, steps: { ...SETTINGS.ceilings.steps, author: 0 } } }), 'settings.json ceilings must give each of author, repair, coach, escalation a whole number of at least 1'],
     ['a missing step', encode({ ...SETTINGS, sessions: { author: SETTINGS.sessions.author } }), 'settings.json sessions must give the limits of each of author, repair, coach, escalation'],
     ['a zero turn limit', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 0 } } }), 'settings.json sessions.coach must be wallClockSeconds and maxTurns, each a whole number of at least 1, and optionally model'],
-    ['a key beside the model', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 15, model: 'claude-sonnet-5-5', effort: 'high' } } }), 'settings.json sessions.coach must be wallClockSeconds and maxTurns, each a whole number of at least 1, and optionally model'],
-    ['a model that reads as an option', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 15, model: '--dangerously-skip-permissions' } } }), "settings.json sessions.coach.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
+    ['a key beside the model', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 30, model: 'claude-sonnet-5-5', effort: 'high' } } }), 'settings.json sessions.coach must be wallClockSeconds and maxTurns, each a whole number of at least 1, and optionally model'],
+    ['a model that reads as an option', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 30, model: '--dangerously-skip-permissions' } } }), "settings.json sessions.coach.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
     ['a model with a space', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, author: { wallClockSeconds: 2400, maxTurns: 80, model: 'claude sonnet' } } }), "settings.json sessions.author.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
-    ['a model that is not text', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 15, model: 5 } } }), "settings.json sessions.coach.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
+    ['a model that is not text', encode({ ...SETTINGS, sessions: { ...SETTINGS.sessions, coach: { wallClockSeconds: 900, maxTurns: 30, model: 5 } } }), "settings.json sessions.coach.model must be a lowercase model name of letters, digits, '.', '_' and '-'"],
   ])('refuses %s', (_name, bytes, fault) => {
     expect(readSettings(bytes)).toEqual({ fault });
   });
