@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.10. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.11. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -383,18 +383,31 @@ preparation (`docs/evidence/syzygy-x0j4-10/`). How it is built:
 - Before and after each author attempt the command checks the clone:
   it is the clone itself, with a working tree; `HEAD` is the pin;
   `.git` is a directory (a worktree's `.git` file names a directory the
-  empty file system would not cover); the pinned tree (`git ls-tree -r
-  -z`) holds no entry of mode `120000`, since a tracked symbolic link
-  would let the author read outside the subject, which D11 does not
-  cover; and a walk of the working tree, `.git` left out, finds exactly
-  the pinned tree's files, each a regular file whose git blob id is its
-  blob's, and nothing else (no untracked, ignored, changed or missing
-  file, no link, a submodule's directory empty). The walk reads the
-  files, never git's index, so no index flag, filter or fsmonitor can
-  hide a change. Git only names the pin and lists its tree, and
-  nothing in the subject is run (PEX-REQ-005). A check that fails
-  before the attempt starts none; one that fails after it takes in
-  nothing of it; either stops the run *evidence or access blocked*.
+  empty file system would not cover); every tracked symbolic link
+  (mode `120000` in `git ls-tree -r -z`, amended at 0.2.11,
+  syzygy-x0j4.41, so subjects like psf/requests at `76dfda3d` that carry
+  safe relative in-tree links are not blocked) has a non-empty, NUL-free,
+  strict UTF-8, strictly relative pinned blob read from git objects,
+  matches that blob byte for byte via `readlink` on disk, resolves step
+  by step (with a 16-hop cap and cycle, ancestor-directory and
+  directory-traversal-cycle rejection) without ever leaving the pinned
+  tree even transiently (`..` at root refused) or entering `.git` to a
+  tracked regular file or tracked directory (a directory when the target
+  ends with `/`, `.` or `..`), and its on-disk `realpath` and `lstat` confirm the
+  expected tracked target strictly inside the clone and outside `.git`;
+  and a walk of the working tree, `.git` left out, finds exactly the
+  pinned tree's files and tracked symbolic links, each matching its blob
+  at the pinned commit, and nothing else (no untracked, ignored, changed
+  or missing file or link, no untracked symbolic link or swapped file/link
+  kind, a submodule's directory empty). The walk reads the files and
+  links, never git's index, so no index flag, filter or fsmonitor can
+  hide a change. Git only names the pin, lists its tree and reads pinned
+  symlink blobs, and nothing in the subject is run (PEX-REQ-005). A
+  check that fails before the attempt starts none; one that fails after
+  it takes in nothing of it; either stops the run *evidence or access
+  blocked*. The namespace (`CLAUDE_CODE.namespace`) and its confinement
+  proofs do not change, because every admitted symbolic link resolves
+  strictly inside `subject/` and outside `subject/.git`.
 - The author's namespace differs from the coach's by that bind, so its
   digest differs: each proven tool version records a proof in each
   namespace. Versions 2.1.339 and 2.1.340 are re-proven in the author's

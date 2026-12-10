@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.10, adopted by agent adoption A-475
-> (2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.11, adopted by agent adoption A-477
+> (2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -208,6 +208,16 @@ an author session second.
   quoted or cited (a new recipe version, 11); PEX-REQ-003's fifth
   fixture. Milestone 3's paired run (M3-C) measures this configuration,
   so it waits for this task.
+- [x] 1.20 Safe in-tree tracked symbolic links in the author's view
+  (PEX-REQ-003, PEX-REQ-051; `design.md`, "The author's view"; A-477;
+  syzygy-x0j4.41): amend `viewOfClone` (`apps/syzygy/src/explain/git-source.ts`)
+  so tracked symbolic links (`120000`) are admitted when strictly
+  relative, byte-equal to their pinned git blob on disk, and resolving
+  step by step inside the pinned tree and outside `.git` without
+  dangling, leaving the tree even transiently, or cycling, while
+  refusing every unsafe or untracked symbolic link. Unblocks M3-C on
+  `psf/requests@76dfda3d` without touching `CLAUDE_CODE.namespace`,
+  PEX-REQ-002 screening, PEX-REQ-004 disclosure or PEX-REQ-005.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

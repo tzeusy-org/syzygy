@@ -14,7 +14,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
-import { lstat, readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir, readlink, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import { decodeUtf8 } from '@syzygy/support';
 import type { SourceFile } from '@syzygy/polaris-explanation';
@@ -215,16 +215,135 @@ function blobId(bytes: Buffer, oid: string): string {
   return createHash(oid.length === 64 ? 'sha256' : 'sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 
+const MAX_SYMLINK_HOPS = 16;
+
+interface ParsedSymlinkTarget {
+  readonly segments: readonly string[];
+  readonly mustBeDir: boolean;
+}
+
+interface ResolvedSymlink {
+  readonly target: string;
+  readonly kind: 'file' | 'dir';
+  readonly mustBeDir: boolean;
+}
+
+/** Validates a pinned symlink blob's target bytes: non-empty, no NUL, strict UTF-8, strictly relative POSIX path. */
+function parseSymlinkTarget(bytes: Buffer): ParsedSymlinkTarget | GitFault {
+  if (bytes.length === 0) return { fault: 'a tracked symbolic link has an empty target' };
+  if (bytes.includes(0)) return { fault: 'a tracked symbolic link target contains a NUL byte' };
+  if (decodeUtf8(bytes) === undefined) return { fault: 'a tracked symbolic link target is not valid UTF-8' };
+  const raw = bytes.toString('latin1');
+  if (raw.startsWith('/') || path.posix.isAbsolute(raw)) return { fault: 'a tracked symbolic link has an absolute target' };
+  const mustBeDir = raw.endsWith('/');
+  const segments = raw.split('/').filter((segment) => segment !== '');
+  return { segments, mustBeDir };
+}
+
 /**
- * Whether the clone's working tree may be given to an author attempt as PEX-REQ-003's author's view (polaris-explanation 0.2.10,
- * syzygy-x0j4.10), checked before and after each author attempt. It must be the clone itself with a working tree; its `HEAD` the
- * pin; its `.git` a directory (a worktree's `.git` file names a git directory outside the clone, which the view's empty file system
- * over `.git` would not cover); its pinned tree free of symbolic links (one would let the author read outside the subject, which
- * D11 does not cover); and a walk of the working tree, `.git` left out, must find exactly the pinned tree's files, each a regular
- * file whose bytes are its blob's, and nothing else: no untracked or ignored file, no changed or missing one, no symbolic link or
- * other entry, and a submodule's directory empty. The walk reads the files themselves, never git's index, so neither an index
- * flag (assume-unchanged, skip-worktree), a filter nor an fsmonitor can hide a change. Git only names the pin and lists its tree,
- * as `readPinnedTree` runs it; nothing in the clone is written or run (PEX-REQ-005).
+ * Resolves every tracked symlink in the pinned tree step by step from its parent directory and fails closed on any violation:
+ * empty, NUL, non-UTF-8 or absolute target; any `..` above the pinned tree root (preventing both escape and
+ * intermediate-escape-then-return); any `.git` segment; any symlink cycle or chain deeper than `MAX_SYMLINK_HOPS`; any
+ * dangling or non-directory intermediate segment; resolution to the repository root or to a non-tracked target; a trailing
+ * slash targeting a regular file; or any ancestor or multi-hop directory traversal cycle.
+ */
+function validateTrackedSymlinks(
+  blobs: ReadonlyMap<string, string>,
+  symlinks: ReadonlyMap<string, string>,
+  symlinkTargets: ReadonlyMap<string, Buffer>,
+  trackedDirs: ReadonlySet<string>,
+): { readonly resolved: ReadonlyMap<string, ResolvedSymlink> } | GitFault {
+  const resolved = new Map<string, ResolvedSymlink>();
+  for (const linkKey of symlinks.keys()) {
+    const linkParts = linkKey.split('/');
+    if (linkParts.includes('.git')) return { fault: 'a tracked symbolic link enters .git' };
+    const initial = parseSymlinkTarget(symlinkTargets.get(linkKey)!);
+    if ('fault' in initial) return initial;
+    const stack = linkParts.slice(0, -1);
+    const pending: string[] = [];
+    for (let i = initial.segments.length - 1; i >= 0; i--) pending.push(initial.segments[i]!);
+    let mustBeDir = initial.mustBeDir;
+    const visited = new Set<string>([linkKey]);
+    let hops = 1;
+    while (pending.length > 0) {
+      const seg = pending.pop()!;
+      if (seg === '.') {
+        if (pending.length === 0) mustBeDir = true;
+        continue;
+      }
+      if (seg === '..') {
+        if (stack.length === 0) return { fault: 'a tracked symbolic link leaves the pinned tree' };
+        stack.pop();
+        if (pending.length === 0) mustBeDir = true;
+        continue;
+      }
+      if (seg === '.git') return { fault: 'a tracked symbolic link enters .git' };
+      stack.push(seg);
+      const current = stack.join('/');
+      if (symlinks.has(current)) {
+        if (visited.has(current)) return { fault: 'a tracked symbolic link forms a cycle' };
+        hops += 1;
+        if (hops > MAX_SYMLINK_HOPS) return { fault: 'a tracked symbolic link exceeds the maximum link depth' };
+        visited.add(current);
+        const next = parseSymlinkTarget(symlinkTargets.get(current)!);
+        if ('fault' in next) return next;
+        stack.pop();
+        if (pending.length === 0 && next.mustBeDir) mustBeDir = true;
+        for (let i = next.segments.length - 1; i >= 0; i--) pending.push(next.segments[i]!);
+        continue;
+      }
+      if (pending.length > 0 && !trackedDirs.has(current)) {
+        return { fault: 'a tracked symbolic link has a dangling target' };
+      }
+    }
+    if (stack.length === 0) return { fault: 'a tracked symbolic link resolves to the repository root' };
+    const target = stack.join('/');
+    if (blobs.has(target)) {
+      if (mustBeDir) return { fault: 'a tracked symbolic link with a trailing slash does not resolve to a directory' };
+      resolved.set(linkKey, { target, kind: 'file', mustBeDir });
+    } else if (trackedDirs.has(target)) {
+      resolved.set(linkKey, { target, kind: 'dir', mustBeDir });
+    } else {
+      return { fault: 'a tracked symbolic link has a dangling target' };
+    }
+  }
+  const dirLinks = [...resolved.entries()].filter(([, info]) => info.kind === 'dir');
+  for (const [linkKey, info] of dirLinks) {
+    if (linkKey.startsWith(`${info.target}/`)) return { fault: 'a tracked symbolic link points to an ancestor directory' };
+  }
+  const targetDirs = new Set(dirLinks.map(([, info]) => info.target));
+  const state = new Map<string, 1 | 2>();
+  const hasCycle = (dir: string): boolean => {
+    state.set(dir, 1);
+    for (const [linkKey, info] of dirLinks) {
+      if (!linkKey.startsWith(`${dir}/`)) continue;
+      const next = state.get(info.target);
+      if (next === 1 || (next === undefined && hasCycle(info.target))) return true;
+    }
+    state.set(dir, 2);
+    return false;
+  };
+  for (const dir of targetDirs) {
+    if (state.get(dir) === undefined && hasCycle(dir)) {
+      return { fault: 'a tracked symbolic link forms a directory cycle' };
+    }
+  }
+  return { resolved };
+}
+
+/**
+ * Whether the clone's working tree may be given to an author attempt as PEX-REQ-003's author's view (polaris-explanation 0.2.11,
+ * syzygy-x0j4.41; introduced at 0.2.10, syzygy-x0j4.10), checked before and after each author attempt. It must be the clone
+ * itself with a working tree; its `HEAD` the pin; its `.git` a directory (a worktree's `.git` file names a git directory outside
+ * the clone, which the view's empty file system over `.git` would not cover); every tracked symbolic link in the pinned tree
+ * strictly relative, matching its pinned git blob on disk byte for byte, and resolving step by step inside the pinned tree and
+ * outside `.git` to a tracked file or tracked directory without dangling, leaving the tree even transiently, or cycling; and a
+ * walk of the working tree, `.git` left out, must find exactly the pinned tree's files and tracked symbolic links, each matching
+ * its blob at the pinned commit, and nothing else: no untracked or ignored file, no changed or missing entry, no untracked
+ * symbolic link or other entry, and a submodule's directory empty. The walk reads the files and links themselves, never git's
+ * index, so neither an index flag (assume-unchanged, skip-worktree), a filter nor an fsmonitor can hide a change. Git only names
+ * the pin, lists its tree and reads pinned symlink blobs, as `readPinnedTree` runs it; nothing in the clone is written or run
+ * (PEX-REQ-005).
  */
 export async function viewOfClone(clone: string, commit: string): Promise<CloneView> {
   let top: string;
@@ -246,16 +365,44 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
   const listing = await runGit(clone, ['ls-tree', '-r', '-z', '--full-tree', commit]);
   if (listing.code !== 0) return { fault: `the tree of ${commit} cannot be read`, detail: listing.stderr };
   const blobs = new Map<string, string>();
+  const symlinks = new Map<string, string>();
   const submodules = new Set<string>();
   for (const entry of parseTree(listing.stdout)) {
-    if (entry.mode === '120000') return { fault: 'the pinned tree holds a symbolic link' };
     // Every name is kept as its bytes, read one byte to a character, so a name that is not UTF-8 is compared exactly.
     const key = entry.pathBytes.toString('latin1');
     if (entry.type === 'commit') submodules.add(key);
-    else if (entry.type === 'blob') blobs.set(key, entry.oid);
-    else return { fault: `the tree of ${commit} holds an entry that is neither a file nor a submodule` };
+    else if (entry.type === 'blob' && entry.mode === '120000') symlinks.set(key, entry.oid);
+    else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) blobs.set(key, entry.oid);
+    else return { fault: `the tree of ${commit} holds an entry that is neither a file, a symbolic link nor a submodule` };
+  }
+  const symlinkTargets = new Map<string, Buffer>();
+  let resolvedSymlinks: ReadonlyMap<string, ResolvedSymlink> = new Map();
+  if (symlinks.size > 0) {
+    const oids = [...new Set(symlinks.values())];
+    const batch = await runGit(clone, ['cat-file', '--batch'], `${oids.join('\n')}\n`);
+    if (batch.code !== 0) return { fault: `the symbolic links of ${commit} cannot be read`, detail: batch.stderr };
+    const objects = parseBatch(batch.stdout);
+    for (const [key, oid] of symlinks) {
+      const bytes = objects.get(oid);
+      if (bytes === undefined || blobId(bytes, oid) !== oid) {
+        return { fault: `the symbolic links of ${commit} cannot be read` };
+      }
+      symlinkTargets.set(key, bytes);
+    }
+    const trackedDirs = new Set<string>();
+    const addParents = (key: string): void => {
+      const parts = key.split('/');
+      if (parts.includes('.git')) return;
+      for (let i = 1; i < parts.length; i++) trackedDirs.add(parts.slice(0, i).join('/'));
+    };
+    for (const key of blobs.keys()) addParents(key);
+    for (const key of symlinks.keys()) addParents(key);
+    const validated = validateTrackedSymlinks(blobs, symlinks, symlinkTargets, trackedDirs);
+    if ('fault' in validated) return validated;
+    resolvedSymlinks = validated.resolved;
   }
   const seen = new Set<string>();
+  const seenSymlinks = new Set<string>();
   const walk = async (relative: Buffer | undefined): Promise<string | undefined> => {
     const at = relative === undefined ? Buffer.from(top) : Buffer.concat([Buffer.from(`${top}/`), relative]);
     for (const name of await readdir(at, { encoding: 'buffer' })) {
@@ -276,6 +423,12 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
         if (oid === undefined) return 'the working tree holds a file the pinned commit does not track (untracked or ignored)';
         if (blobId(await readFile(full), oid) !== oid) return 'a tracked file in the working tree differs from its blob at the pinned commit';
         seen.add(key);
+      } else if (stats.isSymbolicLink()) {
+        const expected = symlinkTargets.get(key);
+        if (expected === undefined) return 'the working tree holds a symbolic link or another entry that is neither a file nor a directory';
+        const actual = await readlink(full, { encoding: 'buffer' });
+        if (!actual.equals(expected)) return 'a tracked symbolic link in the working tree differs from its blob at the pinned commit';
+        seenSymlinks.add(key);
       } else {
         return 'the working tree holds a symbolic link or another entry that is neither a file nor a directory';
       }
@@ -290,5 +443,31 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
   }
   if (found !== undefined) return { fault: found };
   if (seen.size !== blobs.size) return { fault: 'a tracked file of the pinned commit is missing from the working tree' };
+  if (seenSymlinks.size !== symlinks.size) return { fault: 'a tracked symbolic link of the pinned commit is missing from the working tree' };
+  if (resolvedSymlinks.size > 0) {
+    const topPrefix = Buffer.from(top.endsWith('/') ? top : `${top}/`);
+    const gitDir = Buffer.concat([topPrefix, Buffer.from('.git')]);
+    const gitDirPrefix = Buffer.concat([gitDir, Buffer.from('/')]);
+    for (const [linkKey, info] of resolvedSymlinks) {
+      const linkFull = Buffer.concat([topPrefix, Buffer.from(linkKey, 'latin1')]);
+      const expectedReal = Buffer.concat([topPrefix, Buffer.from(info.target, 'latin1')]);
+      let actualReal: Buffer;
+      let targetStats: Awaited<ReturnType<typeof lstat>>;
+      try {
+        actualReal = await realpath(linkFull, { encoding: 'buffer' });
+        targetStats = await lstat(actualReal);
+      } catch {
+        return { fault: 'a tracked symbolic link does not resolve to an existing target on disk' };
+      }
+      const insideTop = actualReal.length > topPrefix.length && actualReal.subarray(0, topPrefix.length).equals(topPrefix);
+      const inGit = actualReal.equals(gitDir) || (actualReal.length > gitDirPrefix.length && actualReal.subarray(0, gitDirPrefix.length).equals(gitDirPrefix));
+      if (!insideTop || inGit || !actualReal.equals(expectedReal)) {
+        return { fault: 'a tracked symbolic link resolves outside the expected pinned target on disk' };
+      }
+      if (info.kind === 'dir' ? !targetStats.isDirectory() : !targetStats.isFile()) {
+        return { fault: 'a tracked symbolic link target on disk does not match its expected kind' };
+      }
+    }
+  }
   return { view: top };
 }

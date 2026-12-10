@@ -130,7 +130,8 @@ did not run is Unknown, not a pass.
   exception is the owner's question, and a run that had such a read
   would disclose it. (This sentence said until 2026-12-08 that raw reads
   "remain the disclosed exception, on every run"; that presupposed the
-  owner's answer and is withdrawn.) *Since 2026-12-09 (0.2.10, A-475),
+  owner's answer and is withdrawn.) *Since 2026-12-09 (0.2.10, A-475;
+  amended at 0.2.11, A-477, for safe in-tree tracked symbolic links),
   after the owner's answer: an author attempt reads the pinned commit's
   tracked files unscreened, and every run that gives that read discloses
   it; the coach still reads the admitted set only (`design.md`, "The

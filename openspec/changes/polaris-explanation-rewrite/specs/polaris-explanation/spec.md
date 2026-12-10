@@ -1,15 +1,22 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.10, adopted by agent adoption A-475**
+> **Version 0.2.11, adopted by agent adoption A-477**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.10`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.10 amends PEX-REQ-003, PEX-REQ-004,
-> PEX-REQ-005, one row of PEX-REQ-051's stop table, O-4, one reader note,
-> U-7 and Q-1, and adds or retires no requirement or scenario: an author
-> attempt, unless the operator asks otherwise, is given the *author's
-> view*, the pinned commit's tracked files read-only and unscreened, as
-> the owner's ruling on Q-1 permits; it is disclosed, and everything kept
-> or published is screened as before (syzygy-x0j4.10;
+> with the tag `polaris-explanation-v0.2.11`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.11 amends PEX-REQ-003 and one row of
+> PEX-REQ-051's stop table, and adds or retires no requirement or scenario:
+> the author's view admits a pinned tree holding symbolic links when every
+> tracked symbolic link is relative, matches its pinned blob on disk, and
+> resolves step by step without leaving the pinned tree, entering its git
+> directory, dangling or cycling, while refusing every other symbolic link
+> (syzygy-x0j4.41; `SEMANTIC-DELTA-0.2.11.md`). 0.2.10, adopted by A-475
+> with the tag `polaris-explanation-v0.2.10`, amended PEX-REQ-003,
+> PEX-REQ-004, PEX-REQ-005, one row of PEX-REQ-051's stop table, O-4, one
+> reader note, U-7 and Q-1, and added or retired no requirement or
+> scenario: an author attempt, unless the operator asks otherwise, is given
+> the *author's view*, the pinned commit's tracked files read-only and
+> unscreened, as the owner's ruling on Q-1 permits; it is disclosed, and
+> everything kept or published is screened as before (syzygy-x0j4.10;
 > `SEMANTIC-DELTA-0.2.10.md`). 0.2.9, adopted by A-474 with the tag
 > `polaris-explanation-v0.2.9`, changed one open question, and no
 > requirement, scenario or reader note: U-4 records the separating arm on
@@ -495,7 +502,10 @@ a provider declared for the run. The capability writes nothing of the
 view into any file and puts nothing of it into a payload it builds; the
 session's own tool reads it. The view is given only when the clone's
 working tree is the pinned commit with no file changed, untracked or
-ignored, and the pinned tree holds no symbolic link. This is checked
+ignored, and every symbolic link the pinned tree holds is relative,
+matches its pinned blob on disk, and resolves step by step without
+leaving the pinned tree, entering its git directory, dangling or
+cycling. This is checked
 before and after each author attempt: a failed check stops the run
 *evidence or access blocked*, before that attempt's send or, after it,
 with nothing of that attempt taken in. The coach and the escalation are
@@ -512,7 +522,10 @@ admitted set still fails (PEX-REQ-020).
   in one content class, with a marker string in it, and an excluded file
   with a second marker; a fourth withdraws its only provider after the
   first send; a fifth gives its author the view on a clone that holds
-  one untracked file.
+  one untracked file, beside clones whose pinned trees hold a safe
+  in-tree relative symbolic link (admitted) and unsafe symbolic links
+  that are absolute, escape the tree, enter `.git`, dangle, cycle or
+  differ on disk (refused).
 - **Observable**: destinations seen at the network boundary; the run
   record's declaration, send and withdrawal entries; each session
   attempt's working directory; the site's list of providers.
@@ -523,16 +536,21 @@ admitted set still fails (PEX-REQ-020).
   undeclared destination received nothing; every file in every working
   directory is either a file of the admitted set, equal to it by digest,
   one the capability built, or, in an author attempt's view, a tracked
-  file equal by digest to its blob at the pinned commit, with no git
+  file equal by digest to its blob at the pinned commit or a tracked
+  relative symbolic link matching its pinned blob that resolves inside
+  the pinned tree and outside its git directory without dangling or
+  cycling, with no git
   directory in the view and no view in a coach's or the escalation's
   directory; the third fixture's two markers occur in no payload the
   capability built and, outside an author's view, in no working directory;
   in the fourth, the withdrawal is recorded with its instant, no
   transmission and no session attempt follows it, and the stop reason is
   *evidence or access blocked*; in the fifth, no session attempt starts,
-  nothing is sent and the stop reason is *evidence or access blocked*; the
-  site names the declared provider. Bounded by five runs' transmissions
-  and working directories.
+  nothing is sent and the stop reason is *evidence or access blocked*
+  for the untracked file and every unsafe symbolic link, while the safe
+  in-tree relative symbolic link is admitted; the
+  site names the declared provider. Bounded by the fixture runs'
+  transmissions and working directories.
 - **Oracle independence**: destinations come from the checker's capture at
   the boundary, not from the run record.
 - **Falsifier**: a destination outside the declaration; an observed send
@@ -541,7 +559,10 @@ admitted set still fails (PEX-REQ-020).
   withdrawal with no recorded instant; a payload the capability built, or
   a working directory outside an author's view, holding subject content
   that did not pass the check; a view holding a file that differs from
-  the pinned commit, a git directory, or an untracked file, or given to a
+  the pinned commit, a git directory, an untracked file, or a symbolic
+  link that is untracked, absolute, differs from its pinned blob, leaves
+  the pinned tree, enters its git directory, dangles or cycles, or a
+  safe in-tree relative symbolic link refused, or a view given to a
   coach or an escalation; a site that names no provider.
 
 #### Scenario: An undeclared destination receives nothing
@@ -1684,7 +1705,7 @@ and its record reads as incomplete (PEX-REQ-052):
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or the pinned tree held a symbolic link (PEX-REQ-003) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or held a symbolic link that is not a tracked relative link matching its pinned blob and resolving inside the pinned tree and outside its git directory without dangling or cycling (PEX-REQ-003) |
 | *budget exhausted* | PEX-REQ-050 ended the run |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
