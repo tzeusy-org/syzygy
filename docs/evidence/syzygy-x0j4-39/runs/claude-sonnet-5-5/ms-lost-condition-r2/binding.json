@@ -1,0 +1,21 @@
+{
+ "format": "syzygy-x0j4.39/tool-binding/1",
+ "case": "ms-lost-condition",
+ "commit": "a8d802b4691721cef2abb81d4bc5815f683bfe8c",
+ "clean": true,
+ "distFiles": 603,
+ "distSha256": "c329733d80f9226ff4a47acaa43e6815c9c0deb62ef9ca74a2fda4bdfd82eee8",
+ "trialedDigests": {
+  "docs/polaris-explanation/DESIGN-PROFILE.md": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960",
+  "packages/polaris-explanation/recipe/author.md": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa",
+  "packages/polaris-explanation/recipe/coach.md": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd",
+  "packages/polaris-explanation/recipe/conventions.md": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45",
+  "packages/polaris-explanation/recipe/profile.json": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6",
+  "packages/polaris-explanation/recipe/reader-tasks.md": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62",
+  "packages/polaris-explanation/recipe/repair.md": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc",
+  "packages/polaris-explanation/recipe/settings.json": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd",
+  "packages/polaris-explanation/recipe/constructs.json": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22",
+  "docs/evidence/syzygy-x0j4-39/expected-v6.json": "6b51e66e88d4d0707abbb57b12c09708700055635394f1b0877d1a043cc6c1ce",
+  "docs/evidence/syzygy-x0j4-39/hand-check.json": "f49111fb0ca844f846c11d0b46fbf7db6fc27af416014d362026bb2a5d81323c"
+ }
+}
