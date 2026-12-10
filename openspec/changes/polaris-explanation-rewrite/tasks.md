@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.11, adopted by agent adoption A-477
-> (2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.12, adopted by agent adoption A-478
+> (2026-12-10; 0.2.11 by A-477, 2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -290,6 +290,18 @@ destination but the declared provider (CC-SEC-2).
   condition, one in the next block included, and the adequate case too,
   in both runs, so it was not adopted and the profile stays version 4
   (`docs/evidence/syzygy-x0j4-38/V5-TRIAL-RECORD.json`).
+  Version 6 (0.2.12, syzygy-x0j4.39, recipe version 12, A-478) replaces
+  version 5's branch inventory with the widening question as a filter and
+  adds narrow-citation guidance to `author.md` and `repair.md`. Tried on
+  six fresh cases across `pallets/markupsafe` and `sindresorhus/p-limit`,
+  two Sonnet 5.5 runs each on proven Claude Code `2.1.341`, all eight
+  substantive criteria held (4/4 adequate uncapped with zero qualification
+  trust failures, 4/4 lost-condition capped with reason, 3/4 sibling-block
+  capped across both subjects with `ms-sibling-block` 1/2 and
+  `pl-sibling-block` 2/2, 0 figure reference failures; two pre-registered
+  host-incapacity items did not hold solely because 36/36 real sandboxed
+  Chromium-1255 captures succeeded under `/etc/apparmor.d/agy`), and
+  version 6 stands (`docs/evidence/syzygy-x0j4-39/V6-TRIAL-RECORD.json`).
 
 **Acceptance, milestone 2.** AC-1 to AC-11 for PEX-REQ-040 to 042. Beyond
 them: intake is tested with recorded stand-in coach outputs, one per
