@@ -77,6 +77,10 @@ def sha256_file(p: Path) -> str:
     return sha256_bytes(p.read_bytes())
 
 
+SWEPT_SHELL_KINDS = ("kind", "failed-check", "what-a-check-shows", "refusal", "evidence-route")
+PROHIBITED_WORDING_RE = re.compile(r"\b(verified|proven|proves|true|correct|observed)\b", re.I)
+
+
 class HtmlInspector(html.parser.HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -89,7 +93,8 @@ class HtmlInspector(html.parser.HTMLParser):
         self.svgs = 0
         self.scripts = 0
         self.event_handlers: list[str] = []
-        self._shell_stack: list[tuple[str, str, list[str]]] = []
+        # Each frame: [tag, kind, nesting_depth, text_chunks]
+        self._shell_stack: list[list] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         amap = {k: (v or "") for k, v in attrs}
@@ -111,16 +116,20 @@ class HtmlInspector(html.parser.HTMLParser):
             if k.lower().startswith("on"):
                 self.event_handlers.append(f"{tag}.{k}")
         if "data-pex-shell" in amap:
-            self._shell_stack.append((tag, amap["data-pex-shell"], []))
+            self._shell_stack.append([tag, amap["data-pex-shell"], 1, []])
+        elif self._shell_stack and self._shell_stack[-1][0] == tag:
+            self._shell_stack[-1][2] += 1
 
     def handle_endtag(self, tag: str) -> None:
         if self._shell_stack and self._shell_stack[-1][0] == tag:
-            _, kind, buf = self._shell_stack.pop()
-            self.shell_texts.append((kind, "".join(buf).strip()))
+            self._shell_stack[-1][2] -= 1
+            if self._shell_stack[-1][2] == 0:
+                _, kind, _, buf = self._shell_stack.pop()
+                self.shell_texts.append((kind, "".join(buf).strip()))
 
     def handle_data(self, data: str) -> None:
-        if self._shell_stack:
-            self._shell_stack[-1][2].append(data)
+        for frame in self._shell_stack:
+            frame[3].append(data)
 
 
 def check_working_dir(record_path: Path) -> dict:
@@ -166,8 +175,8 @@ def inspect_site(site_dir: Path, admitted_blobs: dict[str, bytes] | None, recipe
     pages_linking_disclosure = 0
     pages_with_disclosure_attr = 0
     pages_with_authorship = 0
+    swept_shell_by_kind: dict[str, int] = {}
     prohibited_shell_wording: list[str] = []
-    prohibited_re = re.compile(r"\b(verified|proven|proves|true|correct|observed)\b", re.I)
 
     for rel, insp in parsed.items():
         if insp.disclosures and any("raw clone unscreened" in d and provider in d for d in insp.disclosures):
@@ -202,10 +211,12 @@ def inspect_site(site_dir: Path, admitted_blobs: dict[str, bytes] | None, recipe
         raw_html = (site_dir / rel).read_text(encoding="utf-8")
         if 'data-pex-shell="authorship"' in raw_html and recipe_id in raw_html and (provider in raw_html or "stand-in" in raw_html):
             pages_with_authorship += 1
-        # Shell check-mark / kind wording sweep (PEX-REQ-022)
+        # Shell check/status/kind wording sweep (PEX-REQ-022)
         for skind, stext in insp.shell_texts:
-            if skind in ("kind", "check-mark", "evidence-route") and prohibited_re.search(stext):
-                prohibited_shell_wording.append(f"{rel} [{skind}]: {stext[:120]}")
+            if skind in SWEPT_SHELL_KINDS:
+                swept_shell_by_kind[skind] = swept_shell_by_kind.get(skind, 0) + 1
+                if PROHIBITED_WORDING_RE.search(stext):
+                    prohibited_shell_wording.append(f"{rel} [{skind}]: {stext[:120]}")
 
     # Independent reference check on authored pages (site/pages/*.html)
     authored_pages = sorted(p for p in (site_dir / "pages").glob("*.html")) if (site_dir / "pages").is_dir() else []
@@ -253,6 +264,9 @@ def inspect_site(site_dir: Path, admitted_blobs: dict[str, bytes] | None, recipe
         "pagesWithDisclosureAttr": pages_with_disclosure_attr,
         "pagesLinkingDisclosure": pages_linking_disclosure,
         "pagesWithAuthorship": pages_with_authorship,
+        "sweptShellKinds": list(SWEPT_SHELL_KINDS),
+        "sweptShellElementsCount": sum(swept_shell_by_kind.values()),
+        "sweptShellElementsByKind": dict(sorted(swept_shell_by_kind.items())),
         "prohibitedShellWording": prohibited_shell_wording,
         "authoredCitations": len(authored_refs),
         "authoredCitationsResolvingInAdmittedGit": refs_resolving_git if admitted_blobs is not None else None,
@@ -331,13 +345,33 @@ def verify_run_output(arm_dir: Path, admitted_blobs: dict[str, bytes] | None, ex
                 if missing_parts:
                     assessment_issues.append(f"{ass['attempt']}: repair {idx} missing {missing_parts}")
 
-    # Check checks summary
+    # Check checks summary, kept/all link-check counts, and run-record check-wording sweep (PEX-REQ-021, PEX-REQ-022)
     checks_summary: dict[str, dict[str, int]] = {}
+    kept_id = rec["keptCandidate"]
+    kept_link_total = 0
+    kept_link_passed = 0
+    all_link_total = 0
+    all_link_passed = 0
+    prohibited_check_wording: list[str] = []
     for chk in rec["checks"]:
         cname = chk["check"]
         res = chk["result"]
         checks_summary.setdefault(cname, {})
         checks_summary[cname][res] = checks_summary[cname].get(res, 0) + 1
+        if cname == "link":
+            all_link_total += 1
+            if res == "passed":
+                all_link_passed += 1
+            if chk.get("candidate") == kept_id:
+                kept_link_total += 1
+                if res == "passed":
+                    kept_link_passed += 1
+        combined_text = f"{res} {chk.get('detail', '')}"
+        if PROHIBITED_WORDING_RE.search(combined_text):
+            prohibited_check_wording.append(f"{cname} [{res}]: {str(chk.get('detail', ''))[:120]}")
+
+    site_audit["sweptCheckEntriesCount"] = len(rec["checks"])
+    site_audit["prohibitedCheckWording"] = prohibited_check_wording
 
     meta_path = arm_dir / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
@@ -414,6 +448,10 @@ def verify_run_output(arm_dir: Path, admitted_blobs: dict[str, bytes] | None, ex
         "assessmentIssues": assessment_issues,
         "checksTotal": len(rec["checks"]),
         "checksSummary": checks_summary,
+        "linkChecks": {
+            "keptCandidate": {"passed": kept_link_passed, "total": kept_link_total},
+            "allCandidates": {"passed": all_link_passed, "total": all_link_total},
+        },
         "siteAudit": site_audit,
         "wallClockSeconds": meta["wallClockSeconds"] if meta else None,
     }
@@ -843,7 +881,10 @@ def main() -> int:
             "combined": "no falsifier observed",
             "detail": (
                 f"Independent link and fragment crawl resolved {p1_loop['siteAudit']['internalLinksChecked']} internal links on Pair 1 (0 unresolved) "
-                f"and {p2_loop['siteAudit']['internalLinksChecked']} internal links on Pair 2 (0 unresolved); 481/481 (Pair 1) and 19/19 (Pair 2) link checks passed."
+                f"and {p2_loop['siteAudit']['internalLinksChecked']} internal links on Pair 2 (0 unresolved); run-record link checks passed: "
+                f"{p1_loop['linkChecks']['keptCandidate']['passed']}/{p1_loop['linkChecks']['keptCandidate']['total']} on Pair 1 kept candidate "
+                f"and {p2_loop['linkChecks']['keptCandidate']['passed']}/{p2_loop['linkChecks']['keptCandidate']['total']} on Pair 2 kept candidate "
+                f"({p2_loop['linkChecks']['allCandidates']['passed']}/{p2_loop['linkChecks']['allCandidates']['total']} across both Pair 2 candidates)."
             ),
         },
         {
@@ -852,9 +893,14 @@ def main() -> int:
             "pair2Looped": "no falsifier observed",
             "combined": "no falsifier observed",
             "detail": (
-                "Independent wording sweep over shell elements (kind, check-mark, evidence-route) found 0 prohibited truth/observation words on either site; "
-                "Pair 1 evidence routes state only that cited text exists at the pinned commit; Pair 2 failed opening/journey marks stand in place on index.html "
-                "beside the required explanatory sentence."
+                f"Independent wording sweep over data-pex-shell elements ({', '.join(SWEPT_SHELL_KINDS)}) and run-record checks[].result/detail "
+                f"found 0 prohibited truth/observation words on either run "
+                f"(Pair 1: {p1_loop['siteAudit']['sweptShellElementsCount']} shell elements {p1_loop['siteAudit']['sweptShellElementsByKind']} + "
+                f"{p1_loop['siteAudit']['sweptCheckEntriesCount']} check entries swept; "
+                f"Pair 2: {p2_loop['siteAudit']['sweptShellElementsCount']} shell elements {p2_loop['siteAudit']['sweptShellElementsByKind']} + "
+                f"{p2_loop['siteAudit']['sweptCheckEntriesCount']} check entries swept); "
+                f"Pair 1 evidence routes state only that cited text exists at the pinned commit; Pair 2 failed opening/journey marks stand in place on index.html "
+                f"beside the required explanatory sentence."
             ),
         },
         {
@@ -1104,7 +1150,10 @@ def main() -> int:
     assert not p1_loop["budgetStepFitViolations"] and not p2_loop["budgetStepFitViolations"]
     assert not p1_loop["assessmentIssues"] and not p2_loop["assessmentIssues"]
     assert not p1_loop["siteAudit"]["unresolvedInternalLinks"] and not p2_loop["siteAudit"]["unresolvedInternalLinks"]
+    assert p1_loop["siteAudit"]["sweptShellElementsCount"] > 0 and p2_loop["siteAudit"]["sweptShellElementsCount"] > 0
+    assert p1_loop["siteAudit"]["sweptCheckEntriesCount"] > 0 and p2_loop["siteAudit"]["sweptCheckEntriesCount"] > 0
     assert not p1_loop["siteAudit"]["prohibitedShellWording"] and not p2_loop["siteAudit"]["prohibitedShellWording"]
+    assert not p1_loop["siteAudit"]["prohibitedCheckWording"] and not p2_loop["siteAudit"]["prohibitedCheckWording"]
     assert not condition_a["missingConformanceFiles"] and not condition_a["requirementsWithoutMutantRecord"]
 
     plan_commit = subprocess.check_output(

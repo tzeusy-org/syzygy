@@ -363,6 +363,16 @@
       "passed": 93
      }
     },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 481,
+      "total": 481
+     },
+     "allCandidates": {
+      "passed": 481,
+      "total": 481
+     }
+    },
     "siteAudit": {
      "totalHtmlPages": 9,
      "authoredPagesCount": 5,
@@ -377,11 +387,25 @@
      "pagesWithDisclosureAttr": 9,
      "pagesLinkingDisclosure": 9,
      "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 268,
+     "sweptShellElementsByKind": {
+      "evidence-route": 158,
+      "kind": 110
+     },
      "prohibitedShellWording": [],
      "authoredCitations": 158,
      "authoredCitationsResolvingInAdmittedGit": 158,
      "authoredCitationsFailingGit": [],
-     "distinctFilesCited": 11
+     "distinctFilesCited": 11,
+     "sweptCheckEntriesCount": 772,
+     "prohibitedCheckWording": []
     },
     "wallClockSeconds": 746.1
    },
@@ -638,6 +662,16 @@
       "passed": 93
      }
     },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 481,
+      "total": 481
+     },
+     "allCandidates": {
+      "passed": 481,
+      "total": 481
+     }
+    },
     "siteAudit": {
      "totalHtmlPages": 9,
      "authoredPagesCount": 5,
@@ -652,11 +686,25 @@
      "pagesWithDisclosureAttr": 9,
      "pagesLinkingDisclosure": 9,
      "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 268,
+     "sweptShellElementsByKind": {
+      "evidence-route": 158,
+      "kind": 110
+     },
      "prohibitedShellWording": [],
      "authoredCitations": 158,
      "authoredCitationsResolvingInAdmittedGit": 158,
      "authoredCitationsFailingGit": [],
-     "distinctFilesCited": 11
+     "distinctFilesCited": 11,
+     "sweptCheckEntriesCount": 772,
+     "prohibitedCheckWording": []
     },
     "wallClockSeconds": null
    },
@@ -1085,6 +1133,16 @@
       "passed": 14
      }
     },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 21,
+      "total": 21
+     },
+     "allCandidates": {
+      "passed": 40,
+      "total": 40
+     }
+    },
     "siteAudit": {
      "totalHtmlPages": 9,
      "authoredPagesCount": 5,
@@ -1099,11 +1157,26 @@
      "pagesWithDisclosureAttr": 9,
      "pagesLinkingDisclosure": 9,
      "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 8,
+     "sweptShellElementsByKind": {
+      "failed-check": 2,
+      "refusal": 5,
+      "what-a-check-shows": 1
+     },
      "prohibitedShellWording": [],
      "authoredCitations": 0,
      "authoredCitationsResolvingInAdmittedGit": 0,
      "authoredCitationsFailingGit": [],
-     "distinctFilesCited": 0
+     "distinctFilesCited": 0,
+     "sweptCheckEntriesCount": 74,
+     "prohibitedCheckWording": []
     },
     "wallClockSeconds": 1272.2
    },
@@ -1327,6 +1400,16 @@
       "passed": 7
      }
     },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 21,
+      "total": 21
+     },
+     "allCandidates": {
+      "passed": 21,
+      "total": 21
+     }
+    },
     "siteAudit": {
      "totalHtmlPages": 9,
      "authoredPagesCount": 5,
@@ -1341,11 +1424,26 @@
      "pagesWithDisclosureAttr": 9,
      "pagesLinkingDisclosure": 9,
      "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 8,
+     "sweptShellElementsByKind": {
+      "failed-check": 2,
+      "refusal": 5,
+      "what-a-check-shows": 1
+     },
      "prohibitedShellWording": [],
      "authoredCitations": 0,
      "authoredCitationsResolvingInAdmittedGit": 0,
      "authoredCitationsFailingGit": [],
-     "distinctFilesCited": 0
+     "distinctFilesCited": 0,
+     "sweptCheckEntriesCount": 38,
+     "prohibitedCheckWording": []
     },
     "wallClockSeconds": null
    }
@@ -2115,14 +2213,14 @@
      "pair1Looped": "no falsifier observed",
      "pair2Looped": "no falsifier observed",
      "combined": "no falsifier observed",
-     "detail": "Independent link and fragment crawl resolved 493 internal links on Pair 1 (0 unresolved) and 28 internal links on Pair 2 (0 unresolved); 481/481 (Pair 1) and 19/19 (Pair 2) link checks passed."
+     "detail": "Independent link and fragment crawl resolved 493 internal links on Pair 1 (0 unresolved) and 28 internal links on Pair 2 (0 unresolved); run-record link checks passed: 481/481 on Pair 1 kept candidate and 21/21 on Pair 2 kept candidate (40/40 across both Pair 2 candidates)."
     },
     {
      "requirement": "PEX-REQ-022",
      "pair1Looped": "no falsifier observed",
      "pair2Looped": "no falsifier observed",
      "combined": "no falsifier observed",
-     "detail": "Independent wording sweep over shell elements (kind, check-mark, evidence-route) found 0 prohibited truth/observation words on either site; Pair 1 evidence routes state only that cited text exists at the pinned commit; Pair 2 failed opening/journey marks stand in place on index.html beside the required explanatory sentence."
+     "detail": "Independent wording sweep over data-pex-shell elements (kind, failed-check, what-a-check-shows, refusal, evidence-route) and run-record checks[].result/detail found 0 prohibited truth/observation words on either run (Pair 1: 268 shell elements {'evidence-route': 158, 'kind': 110} + 772 check entries swept; Pair 2: 8 shell elements {'failed-check': 2, 'refusal': 5, 'what-a-check-shows': 1} + 74 check entries swept); Pair 1 evidence routes state only that cited text exists at the pinned commit; Pair 2 failed opening/journey marks stand in place on index.html beside the required explanatory sentence."
     },
     {
      "requirement": "PEX-REQ-030",
