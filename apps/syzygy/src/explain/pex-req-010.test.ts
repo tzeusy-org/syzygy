@@ -160,16 +160,25 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     ]);
   });
 
-  it('puts a notice naming the class refused in each refused page\'s place', () => {
-    const notices: Record<string, string> = {
-      'active.html': 'active-content', 'handler.html': 'event-handler', 'remote-style.html': 'external-load', 'reserved.html': 'reserved-for-shell',
-      'script.html': 'script', 'unlisted.html': 'unlisted-construct', 'unparseable.html': 'unparseable',
-      'string-comment.html': 'unparseable', 'svg-encoded.html': 'external-load', 'svg-escaped.html': 'unlisted-construct',
+  it('puts a notice naming the class refused and safe structural diagnostics in each refused page\'s place', () => {
+    const notices: Record<string, [string, string]> = {
+      'active.html': ['active-content', 'active-content: a &lt;object&gt; element'],
+      'handler.html': ['event-handler', 'event-handler: an event-handler attribute on &lt;body&gt;'],
+      'remote-style.html': ['external-load', 'external-load: through its stylesheet remote.css: a resource load (url() or @import)'],
+      'reserved.html': ['reserved-for-shell', "reserved-for-shell: the shell&#39;s attribute data-pex-shell on &lt;p&gt;"],
+      'script.html': ['script', 'script: a &lt;script&gt; element, whose content is not read'],
+      'unlisted.html': ['unlisted-construct', 'unlisted-construct: an unlisted HTML element'],
+      'unparseable.html': ['unparseable', 'unparseable: an unquoted attribute value in a start tag'],
+      'string-comment.html': ['unparseable', 'unparseable: through its stylesheet string-comment.css: a string holding a character other than letters, digits, spaces and &quot;,._-&quot;'],
+      'svg-encoded.html': ['external-load', 'external-load: the address in fill on &lt;rect&gt;'],
+      'svg-escaped.html': ['unlisted-construct', 'unlisted-construct: a value of marker-end on &lt;line&gt; that is not numbers, keywords, a hex colour, a local paint or a transform'],
     };
-    for (const [name, cls] of Object.entries(notices)) {
+    for (const [name, [cls, expectedFound]] of Object.entries(notices)) {
       const notice = readText(join(run.site, 'pages', name));
       expect(notice, name).toContain('<h1>This page was refused at publication</h1>');
       expect(notice, name).toContain(`<span data-pex-class="${cls}">${cls}</span>`);
+      expect(notice, name).toContain('<h2>What was found</h2>');
+      expect(notice, name).toContain(`<li>${expectedFound}</li>`);
     }
     const contents = readText(join(run.site, 'index.html'));
     expect(contents).toContain('<li><code>notes.txt</code>: <span data-pex-class="unlisted-file">unlisted-file</span></li>');
@@ -194,12 +203,90 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(admitted).toEqual(['clean.html', 'coverage-html.html', 'coverage-svg.html', 'coverage.css']);
   });
 
-  it('refuses every page, visibly, when the recipe holds no closed list, and says why in the record', async () => {
+  it('refuses every page, visibly, when the recipe holds no closed list, and says why in the notice and record', async () => {
     const bare = await runWithCandidate({ 'clean.html': CLEAN }, { constructs: false });
     expect(candidateOf(bare)['refused']).toEqual([
       { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/clean.html' },
     ]);
-    expect(readText(join(bare.site, 'pages', 'clean.html'))).toContain('<h1>This page was refused at publication</h1>');
+    const notice = readText(join(bare.site, 'pages', 'clean.html'));
+    expect(notice).toContain('<h1>This page was refused at publication</h1>');
+    expect(notice).toContain('<h2>What was found</h2>\n<ul>\n<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>\n</ul>');
+  });
+
+  it('surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)', async () => {
+    const marker = 'PEX_FIXTURE_TRANSPARENT_MARKER_9z1';
+    const transparent = await runWithCandidate({
+      'index.html': page('Home', `<main><p data-pex-framing="">${marker}</p></main>`, '<link rel="stylesheet" href="style.css">\n'),
+      'style.css': `/* ${marker} */\nbody { background-color: transparent; }\n`,
+    });
+    const candidate = candidateOf(transparent);
+    expect(candidate['refused']).toEqual([
+      {
+        path: 'index.html',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: through its stylesheet style.css: a transparent colour in background-color'],
+        notice: 'pages/index.html',
+      },
+      {
+        path: 'style.css',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: a transparent colour in background-color'],
+        notice: null,
+      },
+    ]);
+    expect((candidate['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'refused-page')).toEqual([{
+      class: 'refused-page',
+      foundBy: 'check:publication',
+      subject: 'pages/index.html',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+    }]);
+    const notice = readText(join(transparent.site, 'pages', 'index.html'));
+    expect(notice).toContain('<h2>What was found</h2>\n<ul>\n<li>unlisted-construct: through its stylesheet style.css: a transparent colour in background-color</li>\n</ul>');
+    const published = filesUnder(transparent.site).map((file) => [file, readText(join(transparent.site, file))] as const);
+    expect(published.filter(([, text]) => text.includes(marker)).map(([file]) => file)).toEqual([]);
+    const shell = (transparent.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs');
+    expect(shell.filter((check) => check['result'] !== 'passed')).toEqual([]);
+  });
+
+  it('publishes zero bytes of author-invented CSS, HTML, SVG, or markup identifiers in refusal notices or run-record.json (syzygy-x0j4.43)', async () => {
+    const probes = [
+      'leak-disp-3', 'leak-prop-1', 'leak-prop-val-2', 'leak-imp-15', 'leak-pclass-4', 'leak-pelem-5',
+      'leak-fn-6', 'leak-atrule-7', 'leak-tag-8', 'leak-svgtag-14', 'leak-parent-16', 'leak-dupid-17',
+      'leak-attr-9', 'leak-on-10', 'leak-pex-13', 'leak-void-18', 'leak-unq-21', 'leak-end-23',
+    ];
+    const crafted = await runWithCandidate({
+      'css-all.css': [
+        'p { display: leak-disp-3; --leak-prop-1: 1px; --leak-imp-15: 1 !important; color: leak-fn-6(1); }',
+        'p:leak-pclass-4 { color: #111; }',
+        'p::leak-pelem-5 { color: #111; }',
+      ].join('\n'),
+      'css-all.html': page('CSS all', '<main><p>x</p></main>', '<link rel="stylesheet" href="css-all.css">\n'),
+      'css-val.css': 'p { --leak-prop-val-2: $bad; }\n',
+      'css-val.html': page('CSS val', '<main><p>x</p></main>', '<link rel="stylesheet" href="css-val.css">\n'),
+      'css-at.css': '@leak-atrule-7 { p { color: #111; } }\n',
+      'css-at.html': page('CSS at', '<main><p>x</p></main>', '<link rel="stylesheet" href="css-at.css">\n'),
+      'html-all.html': page('HTML all', [
+        '<main>',
+        '<leak-tag-8>x</leak-tag-8>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><leak-svgtag-14></leak-svgtag-14></svg>',
+        '<leak-parent-16><li>x</li></leak-parent-16>',
+        '<leak-dupid-17 id="d">a</leak-dupid-17><leak-dupid-17 id="d">b</leak-dupid-17>',
+        '<p data-leak-attr-9="1" onleak-on-10="1" data-pex-leak-pex-13="1">x</p>',
+        '<hr data-pex-leak-void-18="1">',
+        '</main>',
+      ].join('\n')),
+      'markup-unq.html': page('Unquoted', '<main><leak-unq-21 data-leak-unq-21=loose>x</leak-unq-21></main>'),
+      'markup-end.html': page('End tag', '<main><p></leak-end-23></p></main>'),
+    });
+    const published = filesUnder(crafted.site).map((file) => [file, readText(join(crafted.site, file))] as const);
+    const recordText = JSON.stringify(crafted.record);
+    for (const probe of probes) {
+      expect(published.filter(([, text]) => text.toLowerCase().includes(probe)).map(([file]) => file), probe).toEqual([]);
+      expect(recordText.toLowerCase(), probe).not.toContain(probe);
+    }
+    expect(readText(join(crafted.site, 'pages', 'css-all.html'))).toContain('<li>unlisted-construct: through its stylesheet css-all.css: an unlisted value of display</li>');
+    const shell = (crafted.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs');
+    expect(shell.filter((check) => check['result'] !== 'passed')).toEqual([]);
   });
 
   it('publishes an empty author result as an empty candidate whose contents say so, and records no refusal', async () => {

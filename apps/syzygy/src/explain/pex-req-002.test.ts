@@ -20,6 +20,8 @@ import {
   type PreparedRun, type Start,
 } from './sessions.testkit.js';
 import { page, writePublishingRecipe, writeStandIn } from './publication-fixtures.testkit.js';
+import { asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { runCoached } from './coach-fixtures.testkit.js';
 import { readToolResult, unknownBecause } from '@syzygy/polaris-explanation';
 import { authorStep, type SessionLauncher } from './session-runner.js';
 
@@ -342,6 +344,61 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
     expect(contents).toContain('<li><a href="pages/imitation.html">imitation.html</a>: <span data-pex-class="unparseable">unparseable</span></li>');
     expect(existsSync(join(out, 'site/pages/style.css'))).toBe(false);
     expect(sweep(out)).toEqual([]);
+  });
+
+  it('keeps SEC-5 secret redactions strictly digest-only in checks.json and notices even alongside refused stylesheets (syzygy-x0j4.43)', async () => {
+    // Synthetic secret values (PLANTED_ASSIGNMENT / SYNTHETIC_STEM from sessions.testkit.ts) mixed with a non-secret refused stylesheet.
+    const secretPage = page('Secret', `<h1 data-pex-framing="">Secret</h1>\n<p data-pex-framing="">${PLANTED_ASSIGNMENT}</p>`);
+    const secretSheet = `/* ${PLANTED_ASSIGNMENT} */\nbody { background-color: transparent; }\n`;
+    const secretNamed = page('Secret name', '<p data-pex-framing="">clean body under synthetic secret name</p>');
+    const cleanIndex = page('Overview', '<main><h1 data-pex-framing="">Overview</h1><p data-pex-framing="">Plain text.</p></main>');
+    const badStylePage = page('Styled', '<main><p data-pex-framing="">Styled.</p></main>', '<link rel="stylesheet" href="transparent.css">\n');
+    const badStyle = 'body { background-color: transparent; }\n';
+    const coach = { ...wellFormed(), scope: { pages: ['pages/index.html'], captures: [] } };
+    const run = await runCoached({
+      candidate: {
+        'index.html': cleanIndex,
+        'secret.html': secretPage,
+        'secret.css': secretSheet,
+        [`${PLANTED_ASSIGNMENT.replace(/ /gu, '')}.html`]: secretNamed,
+        'styled.html': badStylePage,
+        'transparent.css': badStyle,
+      },
+      coach: asText(coach),
+      keep: ['checks.json', 'site/pages/secret.html', 'site/pages/styled.html'],
+    });
+    expect(run.result.status).toBe(0);
+    const start = run.seen.find((entry) => entry.attempt === 'coach-1')!;
+    const checksText = start.texts['checks.json']!;
+    expect(checksText).not.toContain(SYNTHETIC_STEM);
+    expect(start.texts['site/pages/secret.html']).not.toContain(SYNTHETIC_STEM);
+    expect(start.texts['site/pages/styled.html']).not.toContain(SYNTHETIC_STEM);
+    expect(start.texts['site/pages/styled.html']).toContain('<li>unlisted-construct: through its stylesheet transparent.css: a transparent colour in background-color</li>');
+
+    const checks = JSON.parse(checksText) as {
+      refused: { path: string; classes: string[]; found: string[]; notice: string | null }[];
+      trustFailures: { class: string; foundBy: string; subject: string; detail: string }[];
+    };
+    expect(checks.refused).toEqual([
+      {
+        path: 'styled.html',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: through its stylesheet transparent.css: a transparent colour in background-color'],
+        notice: 'pages/styled.html',
+      },
+      {
+        path: 'transparent.css',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: a transparent colour in background-color'],
+        notice: null,
+      },
+    ]);
+    expect(checks.trustFailures.filter((failure) => failure.class === 'redaction')).toEqual([
+      { class: 'redaction', foundBy: 'check:screening', subject: 'a file name', detail: `a file of the attempt was not kept, because its name was withheld: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(secretNamed)}` },
+      { class: 'redaction', foundBy: 'check:screening', subject: 'secret.css', detail: `the file was withheld by screening before publication: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(secretSheet)}` },
+      { class: 'redaction', foundBy: 'check:screening', subject: 'pages/secret.html', detail: `the file was withheld by screening before publication: it matched the secret-detection policy, by the detector credential-assignment; its digest ${sha256Hex(secretPage)}` },
+    ]);
+    expect(sweep(run.out)).toEqual([]);
   });
 });
 

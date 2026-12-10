@@ -2,8 +2,9 @@
 // candidate's authored files, the site.
 //
 // - Each authored file is admitted whole or refused whole (`admission.ts`). A refused page is not published: a notice stands at
-//   its path, naming the classes refused, and the run record names the page, the classes and what was found. A page that links a
-//   refused stylesheet is refused with the stylesheet's classes. Nothing authored is stripped or rewritten.
+//   its path, naming the classes refused and what was found (never the refused content itself), and the run record names the page,
+//   the classes and what was found. A page that links a refused stylesheet is refused with the stylesheet's classes. Nothing
+//   authored is stripped or rewritten.
 // - A file the run's secret screening withheld before publication (PEX-REQ-002: its body matched the declared policy, so the
 //   withholding marker stands in its place) is not judged as authored: the marker is the run's, not the author's. A notice says
 //   at the page's path that the page was withheld by screening, naming the item, its digest and the detectors that matched,
@@ -732,15 +733,31 @@ const shellPage = (title: string, stylesheet: string, body: string, disclosure: 
   '',
 ].join('\n');
 
-function refusalNotice(name: string, classes: readonly RefusalClass[], disclosure: Disclosure, authorship: string, marked = false): string {
+function refusalNotice(
+  name: string,
+  classes: readonly RefusalClass[],
+  found: readonly string[],
+  disclosure: Disclosure,
+  authorship: string,
+  marked = false,
+): string {
   const named = classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ');
   const why = marked
     ? 'was admitted, but with the shell\'s marks placed in it the page holds what publication does not admit, so it is not published'
     : 'holds what publication does not admit, so it is not published';
+  const details = found.length === 0
+    ? []
+    : [
+      '<h2>What was found</h2>',
+      '<ul>',
+      ...found.map((line) => `<li>${escapeHtml(line)}</li>`),
+      '</ul>',
+    ];
   return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="refusal">`,
     '<h1>This page was refused at publication</h1>',
     `<p>The authored page <code>${escapeHtml(name)}</code> ${why}, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
+    ...details,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
@@ -943,12 +960,16 @@ export function publish(input: PublicationInput): Publication {
   const { files, refused, trustFailures, notices } = classified;
   const refuseIn = (into: SiteState, path: string, findings: readonly Finding[], page: boolean, marked = false): void => {
     const classes = classesOf(findings);
+    const found = findings.map((finding) => `${finding.class}: ${finding.detail}`);
     const notice = page ? pagePath(path) : null;
-    into.refused.push({ path, classes, found: findings.map((finding) => `${finding.class}: ${finding.detail}`), notice });
+    into.refused.push({ path, classes, found, notice });
     if (notice !== null) {
-      put(into.files, notice, refusalNotice(path, classes, input.disclosure, authorship, marked));
+      put(into.files, notice, refusalNotice(path, classes, found, input.disclosure, authorship, marked));
       into.notices.set(notice, `${notice} stands as a notice in place of the page, which publication refused (${classes.join(', ')})`);
-      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail: `the page was refused: ${classes.join(', ')}` });
+      const detail = found.length === 0
+        ? `the page was refused: ${classes.join(', ')}`
+        : `the page was refused (${classes.join(', ')}): ${found.join('; ')}`;
+      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: notice, detail });
     } else if (READS_AS_PAGE.test(path)) {
       // A page refused for its name has no place in the site to hold a notice: the contents name it, and it is a refused page all
       // the same (syzygy-x0j4.18). Its subject is the authored path, since it is published nowhere.

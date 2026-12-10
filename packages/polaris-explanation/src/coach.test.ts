@@ -218,11 +218,100 @@ describe('an outside link\'s result reaches the coach and the author as `externa
       candidate: 'c-1',
       results: [{ check: 'link', subject: 'pages/index.html: https://example.org/', result: 'external', detail: 'a link outside the site' }],
       trustFailures: [],
+      refused: [],
     });
     const handed = { ...record, assessments: [{ ...record.assessments[0]!, repairs: ['Say what the link is.'] }] as unknown as RunRecord['assessments'] };
     expect(repairHandOver(handed, 'c-1')?.checks.results).toEqual([
       { check: 'link', subject: 'pages/index.html: https://example.org/', result: 'external', detail: 'a link outside the site' },
     ]);
+    expect(repairHandOver(handed, 'c-1')?.checks.refused).toEqual([]);
+  });
+
+  it('includes refused files with their safe found lines in checks.json and repairHandOver, and answers empty lists when none exist or the candidate is unknown (syzygy-x0j4.43)', () => {
+    const refused = [
+      {
+        path: 'index.html',
+        classes: ['unlisted-construct'] as const,
+        found: ['unlisted-construct: through its stylesheet style.css: a transparent colour in background-color'],
+        notice: 'pages/index.html',
+      },
+      {
+        path: 'style.css',
+        classes: ['unlisted-construct'] as const,
+        found: ['unlisted-construct: a transparent colour in background-color'],
+        notice: null,
+      },
+    ];
+    const trustFailures = [{
+      class: 'refused-page' as const,
+      foundBy: 'check:publication',
+      subject: 'pages/index.html',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+    }];
+    const base = recordOf([valid('c-1', null)]);
+    const withRefusal: RunRecord = {
+      ...base,
+      candidates: base.candidates.map((candidate) => (candidate.identity === 'c-1' ? { ...candidate, refused, trustFailures } : candidate)),
+    };
+    expect(JSON.parse(coachChecks(withRefusal, 'c-1'))).toEqual({
+      candidate: 'c-1',
+      results: [],
+      trustFailures: [{
+        class: 'refused-page',
+        foundBy: 'check:publication',
+        subject: 'pages/index.html',
+        detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+      }],
+      refused: [
+        {
+          path: 'index.html',
+          classes: ['unlisted-construct'],
+          found: ['unlisted-construct: through its stylesheet style.css: a transparent colour in background-color'],
+          notice: 'pages/index.html',
+        },
+        {
+          path: 'style.css',
+          classes: ['unlisted-construct'],
+          found: ['unlisted-construct: a transparent colour in background-color'],
+          notice: null,
+        },
+      ],
+    });
+    expect(repairHandOver(withRefusal, 'c-1')?.checks).toEqual({
+      results: [],
+      trustFailures: [{
+        class: 'refused-page',
+        foundBy: 'check:publication',
+        subject: 'pages/index.html',
+        detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+      }],
+      refused: [
+        {
+          path: 'index.html',
+          classes: ['unlisted-construct'],
+          found: ['unlisted-construct: through its stylesheet style.css: a transparent colour in background-color'],
+          notice: 'pages/index.html',
+        },
+        {
+          path: 'style.css',
+          classes: ['unlisted-construct'],
+          found: ['unlisted-construct: a transparent colour in background-color'],
+          notice: null,
+        },
+      ],
+    });
+    expect(JSON.parse(coachChecks(withRefusal, 'c-2'))).toEqual({
+      candidate: 'c-2',
+      results: [],
+      trustFailures: [],
+      refused: [],
+    });
+    expect(JSON.parse(coachChecks(withRefusal, 'unknown-candidate'))).toEqual({
+      candidate: 'unknown-candidate',
+      results: [],
+      trustFailures: [],
+      refused: [],
+    });
   });
 
   it('leaves a qualification hidden by style to the coach (#1233 S2)', () => {

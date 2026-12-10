@@ -33,7 +33,7 @@ function handover(profile: string, captures: readonly string[], most = 3): strin
     profile,
     "- `site/` holds the candidate's rendered site as published. Its pages:",
     ...PAGES.map((name) => `  - \`${name}\``),
-    "- `checks.json` holds the capability's own check results and trust failures for this candidate.",
+    "- `checks.json` holds the capability's own check results, trust failures and refusals for this candidate.",
     "- `relationships.json` holds the required-relationship lists of the run's earlier valid assessments, or says there is none.",
     `- \`captures.json\` lists the layout captures, at most ${most}; each one made is a text file under \`captures/\`:`,
     ...captures,
@@ -107,7 +107,7 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect(start.texts['relationships.json']).toBe('{\n  "unknown": "no valid assessment is recorded in this run yet, so the run lists no required relationship"\n}\n');
     // The checks the capability recorded for the candidate, as the record holds them, apart from anything the coach reports.
     const checks = JSON.parse(start.texts['checks.json']!) as Record<string, unknown>;
-    const candidate = (run.record['candidates'] as { identity: string; trustFailures: unknown }[])[0]!;
+    const candidate = (run.record['candidates'] as { identity: string; trustFailures: unknown; refused: unknown }[])[0]!;
     expect(checks['candidate']).toBe(candidate.identity);
     // Every check recorded before the coach started; the shell pages' link checks are recorded at the stop, after the coach
     // (syzygy-x0j4.21).
@@ -115,7 +115,94 @@ describe('the coach is handed exactly its packet, each file screened as it is bu
     expect((run.record['checks'] as unknown[]).length - beforeStop.length).toBe(2);
     expect(checks['results']).toEqual(beforeStop.map(({ candidate: _c, ...rest }) => rest));
     expect(checks['trustFailures']).toEqual(candidate.trustFailures);
-    expect(Object.keys(checks)).toEqual(['candidate', 'results', 'trustFailures']);
+    expect(checks['refused']).toEqual(candidate.refused);
+    expect(checks['refused']).toEqual([]);
+    expect(Object.keys(checks)).toEqual(['candidate', 'results', 'trustFailures', 'refused']);
+  });
+
+  it('surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)', async () => {
+    const marker = 'PEX_FIXTURE_COACH_REFUSAL_MARKER_8x1';
+    const cssValProbe = 'leak-coach-disp-9';
+    const tagProbe = 'leak-coach-tag-9';
+    const refusedCandidate: Readonly<Record<string, string>> = {
+      'index.html': page('Overview', '<main><p data-pex-framing="">Overview.</p></main>', '<link rel="stylesheet" href="style.css">\n'),
+      'bad.html': page('Bad', `<main><p data-pex-framing="">An unlisted <${tagProbe}>${marker}</${tagProbe}> tag.</p></main>`),
+      'style.css': `body { background-color: transparent; display: ${cssValProbe}; }\n`,
+    };
+    const repair = { ...fixtureRepair(1), where: 'pages/index.html', change: 'replace background-color: transparent in style.css with an opaque colour' };
+    const coach = { ...wellFormed(), scope: { pages: ['pages/index.html', 'pages/bad.html'], captures: [] }, repairs: [repair] };
+    const run = await runCoached({
+      candidate: refusedCandidate,
+      coach: asText(coach),
+      repair: CANDIDATE,
+      keep: ['checks.json', 'repairs.json', 'site/pages/index.html', 'site/pages/bad.html'],
+    });
+    expect(run.result.status).toBe(0);
+    const coachPacket = coachStart(run)!;
+    const repairPacket = run.seen.find((entry) => entry.attempt === 'repair-1')!;
+
+    expect(coachPacket.texts['site/pages/index.html']).toContain([
+      '<h2>What was found</h2>',
+      '<ul>',
+      '<li>unlisted-construct: through its stylesheet style.css: a transparent colour in background-color</li>',
+      '<li>unlisted-construct: through its stylesheet style.css: an unlisted value of display</li>',
+      '</ul>',
+    ].join('\n'));
+    expect(coachPacket.texts['site/pages/bad.html']).toContain('<h2>What was found</h2>\n<ul>\n<li>unlisted-construct: an unlisted HTML element</li>\n</ul>');
+    for (const secretProbe of [marker, cssValProbe, tagProbe]) {
+      expect(coachPacket.texts['site/pages/index.html']).not.toContain(secretProbe);
+      expect(coachPacket.texts['site/pages/bad.html']).not.toContain(secretProbe);
+      expect(coachPacket.texts['checks.json']).not.toContain(secretProbe);
+      expect(repairPacket.texts['repairs.json']).not.toContain(secretProbe);
+    }
+
+    const expectedRefused = [
+      {
+        path: 'bad.html',
+        classes: ['unlisted-construct'],
+        found: ['unlisted-construct: an unlisted HTML element'],
+        notice: 'pages/bad.html',
+      },
+      {
+        path: 'index.html',
+        classes: ['unlisted-construct'],
+        found: [
+          'unlisted-construct: through its stylesheet style.css: a transparent colour in background-color',
+          'unlisted-construct: through its stylesheet style.css: an unlisted value of display',
+        ],
+        notice: 'pages/index.html',
+      },
+      {
+        path: 'style.css',
+        classes: ['unlisted-construct'],
+        found: [
+          'unlisted-construct: a transparent colour in background-color',
+          'unlisted-construct: an unlisted value of display',
+        ],
+        notice: null,
+      },
+    ];
+    const expectedRefusedFailures = [
+      {
+        class: 'refused-page',
+        foundBy: 'check:publication',
+        subject: 'pages/bad.html',
+        detail: 'the page was refused (unlisted-construct): unlisted-construct: an unlisted HTML element',
+      },
+      {
+        class: 'refused-page',
+        foundBy: 'check:publication',
+        subject: 'pages/index.html',
+        detail: 'the page was refused (unlisted-construct): unlisted-construct: through its stylesheet style.css: a transparent colour in background-color; unlisted-construct: through its stylesheet style.css: an unlisted value of display',
+      },
+    ];
+    const checks = JSON.parse(coachPacket.texts['checks.json']!) as { refused: unknown; trustFailures: { class: string }[] };
+    expect(checks.refused).toEqual(expectedRefused);
+    expect(checks.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual(expectedRefusedFailures);
+
+    const repairs = JSON.parse(repairPacket.texts['repairs.json']!) as { checks: { refused: unknown; trustFailures: { class: string }[] } };
+    expect(repairs.checks.refused).toEqual(expectedRefused);
+    expect(repairs.checks.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual(expectedRefusedFailures);
   });
 
   it('holds every page a link of the site points to, so a link the capability passed resolves inside the packet (x0j4.23)', async () => {
