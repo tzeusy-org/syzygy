@@ -1,0 +1,286 @@
+{
+  "format": "polaris-explanation/manifest/1",
+  "candidate": "e2cd7528572e78df6b3abec86c70703c652d0b1b15471191672c931f18ec3007",
+  "source": {
+    "clone": "/tmp/m5-c2-src",
+    "commit": "7a71d40988a63728d8a700c0667325ed29fd3933"
+  },
+  "recipe": {
+    "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": true,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."
+  },
+  "pages": [
+    {
+      "path": "disclosure.html",
+      "sha256": "d745e566aa9ffe95cd185a28421d29cba865c1c399d4bb913fefc33db6ffabce"
+    },
+    {
+      "path": "evidence.html",
+      "sha256": "110d078d040fc55cc4a283ed0d02ddba366ce915afb119d4da5178f20c9fb9ac"
+    },
+    {
+      "path": "index.html",
+      "sha256": "82900e72cae98bcf2e62d97c341ef18f38353bfbfe11b70d928d4fd17a9e8690"
+    },
+    {
+      "path": "pages/branches.html",
+      "sha256": "70db1b3c9deb7e0417d8e083c4be43471c8a0a50f0ec5520f72a5ad3fe12852d"
+    },
+    {
+      "path": "pages/defaults.html",
+      "sha256": "e653f58ed6debb08e973dc9a273d2a8e78b3dadc23521e8695a80f1d0a162710"
+    },
+    {
+      "path": "pages/index.html",
+      "sha256": "c94e0532719c1f23c24d6ea6f7e51cf236efeb34bd0bf2336075ea000fdbd8d6"
+    },
+    {
+      "path": "pages/journey.html",
+      "sha256": "2e8d21c2dae9361f226137787689f96222d305fb65057a25d255dd5529ba55f5"
+    },
+    {
+      "path": "pages/sources.html",
+      "sha256": "4de95e9929317a2aa78f2f1451e414b2af2a51dcab947bafdc2242805d8c29dd"
+    },
+    {
+      "path": "pages/state.html",
+      "sha256": "6fe09a1523abde78d25b63a2428476be1b6690da0b6517e0bd29391e82f55c52"
+    },
+    {
+      "path": "pages/style.css",
+      "sha256": "4b3cf95f58ebc933230eeaff834954fb8427443236067bf5b4a90645326ae505"
+    },
+    {
+      "path": "shell.css",
+      "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+    },
+    {
+      "path": "source.html",
+      "sha256": "fbaafae39d39cac4129c6e4a1e25a39040fdf79366494504141cf41d055ecc88"
+    }
+  ],
+  "evidenceReferences": [
+    {
+      "id": "pex-ref-1",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L410-L417",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-2",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L529-L540",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-3",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L459-L470",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-4",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L42-L53",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-5",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L34-L35",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-6",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L109-L117",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-7",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L750-L779",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-8",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L786-L793",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-9",
+      "page": "pages/defaults.html",
+      "reference": "middleware/timeout.go#L38-L40",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-10",
+      "page": "pages/defaults.html",
+      "reference": "middleware/recoverer.go#L39-L41",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-11",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L100-L104",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-12",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L521-L527",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-13",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L241-L263",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-14",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L440-L447",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-15",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L265-L274",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-16",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L430-L433",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-17",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L431-L433",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-18",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L101-L103",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-19",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L128-L131",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-20",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L279-L281",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-21",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L296-L298",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-22",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L302-L304",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-23",
+      "page": "pages/defaults.html",
+      "reference": "mux.go#L312-L314",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-24",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L746-L748",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-25",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L799-L801",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-26",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L770-L772",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-27",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L264-L268",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-28",
+      "page": "pages/defaults.html",
+      "reference": "tree.go#L813-L817",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-29",
+      "page": "pages/sources.html",
+      "reference": "chi.go#L1-L64",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-30",
+      "page": "pages/sources.html",
+      "reference": "mux.go#L21-L92",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-31",
+      "page": "pages/sources.html",
+      "reference": "tree.go#L18-L146",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-32",
+      "page": "pages/sources.html",
+      "reference": "context.go#L10-L79",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-33",
+      "page": "pages/sources.html",
+      "reference": "chain.go#L5-L49",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-34",
+      "page": "pages/sources.html",
+      "reference": "middleware/recoverer.go#L17-L49",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-35",
+      "page": "pages/sources.html",
+      "reference": "middleware/timeout.go#L9-L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-36",
+      "page": "pages/sources.html",
+      "reference": "README.md#L8-L67",
+      "result": "resolves"
+    }
+  ]
+}

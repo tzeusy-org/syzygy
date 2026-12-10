@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evidence routes</title>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="disclosure.html">About this run: providers and disclosure</a></nav>
+<p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<main data-pex-shell="evidence">
+<h1>Evidence routes</h1>
+<p>Each entry names a path of the subject at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>
+<ol>
+<li id="pex-ref-1"><code>mux.go, lines 472 to 476</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Check if method is supported by chi
+	if rctx.RouteMethod == &quot;&quot; {
+		rctx.RouteMethod = r.Method
+	}
+	method, ok := methodMap[rctx.RouteMethod]</pre></li>
+<li id="pex-ref-2"><code>mux.go, lines 476 to 479</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	method, ok := methodMap[rctx.RouteMethod]
+	if !ok {
+		mx.MethodNotAllowedHandler().ServeHTTP(w, r)
+		return</pre></li>
+<li id="pex-ref-3"><code>mux.go, lines 482 to 483</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Find the route
+	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {</pre></li>
+<li id="pex-ref-4"><code>mux.go, lines 483 to 492</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {
+		// Set http.Request path values from our request context
+		for i, key := range rctx.URLParams.Keys {
+			value := rctx.URLParams.Values[i]
+			r.SetPathValue(key, value)
+		}
+		r.Pattern = rctx.RoutePattern()
+
+		h.ServeHTTP(w, r)
+		return</pre></li>
+<li id="pex-ref-5"><code>mux.go, lines 494 to 495</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if rctx.methodNotAllowed {
+		mx.MethodNotAllowedHandler(rctx.methodsAllowed...).ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-6"><code>mux.go, lines 496 to 497</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	} else {
+		mx.NotFoundHandler().ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-7"><code>mux.go, lines 412 to 417</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) NotFoundHandler() http.HandlerFunc {
+	if mx.notFoundHandler != nil {
+		return mx.notFoundHandler
+	}
+	return http.NotFound
+}</pre></li>
+<li id="pex-ref-8"><code>mux.go, lines 532 to 540</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func methodNotAllowedHandler(methodsAllowed ...methodTyp) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		for _, m := range methodsAllowed {
+			w.Header().Add(&quot;Allow&quot;, reverseMethodMap[m])
+		}
+		w.WriteHeader(405)
+		w.Write(nil)
+	}
+}</pre></li>
+<li id="pex-ref-9"><code>mux.go, lines 459 to 470</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-3">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// The request routing path
+	routePath := rctx.RoutePath
+	if routePath == &quot;&quot; {
+		if r.URL.RawPath != &quot;&quot; {
+			routePath = r.URL.RawPath
+		} else {
+			routePath = r.URL.Path
+		}
+		if routePath == &quot;&quot; {
+			routePath = &quot;/&quot;
+		}
+	}</pre></li>
+<li id="pex-ref-10"><code>mux.go, lines 472 to 475</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-4">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Check if method is supported by chi
+	if rctx.RouteMethod == &quot;&quot; {
+		rctx.RouteMethod = r.Method
+	}</pre></li>
+<li id="pex-ref-11"><code>tree.go, lines 42 to 53</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-5">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">var methodMap = map[string]methodTyp{
+	http.MethodConnect: mCONNECT,
+	http.MethodDelete:  mDELETE,
+	http.MethodGet:     mGET,
+	http.MethodHead:    mHEAD,
+	http.MethodOptions: mOPTIONS,
+	http.MethodPatch:   mPATCH,
+	http.MethodPost:    mPOST,
+	http.MethodPut:     mPUT,
+	methodQuery:        mQUERY,
+	http.MethodTrace:   mTRACE,
+}</pre></li>
+<li id="pex-ref-12"><code>tree.go, lines 748 to 777</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-6">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	var tail byte = &#39;/&#39; // Default endpoint tail to / byte
+
+	if ps &gt;= 0 {
+		// Param/Regexp pattern is next
+		nt := ntParam
+
+		// Read to closing } taking into account opens and closes in curl count (cc)
+		cc := 0
+		pe := ps
+		for i, c := range pattern[ps:] {
+			if c == &#39;{&#39; {
+				cc++
+			} else if c == &#39;}&#39; {
+				cc--
+				if cc == 0 {
+					pe = ps + i
+					break
+				}
+			}
+		}
+		if pe == ps {
+			panic(&quot;chi: route param closing delimiter &#39;}&#39; is missing&quot;)
+		}
+
+		key := pattern[ps+1 : pe]
+		pe++ // set end to next position
+
+		if pe &lt; len(pattern) {
+			tail = pattern[pe]
+		}</pre></li>
+<li id="pex-ref-13"><code>tree.go, lines 784 to 791</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-7">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		if len(rexpat) &gt; 0 {
+			if rexpat[0] != &#39;^&#39; {
+				rexpat = &quot;^&quot; + rexpat
+			}
+			if rexpat[len(rexpat)-1] != &#39;$&#39; {
+				rexpat += &quot;$&quot;
+			}
+		}</pre></li>
+<li id="pex-ref-14"><code>mux.go, lines 316 to 321</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-8">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if ok &amp;&amp; subr.notFoundHandler == nil &amp;&amp; mx.notFoundHandler != nil {
+		subr.NotFound(mx.notFoundHandler)
+	}
+	if ok &amp;&amp; subr.methodNotAllowedHandler == nil &amp;&amp; mx.methodNotAllowedHandler != nil {
+		subr.MethodNotAllowed(mx.methodNotAllowedHandler)
+	}</pre></li>
+<li id="pex-ref-15"><code>middleware/recoverer.go, lines 39 to 41</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-9">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">				if r.Header.Get(&quot;Connection&quot;) != &quot;Upgrade&quot; {
+					w.WriteHeader(http.StatusInternalServerError)
+				}</pre></li>
+<li id="pex-ref-16"><code>middleware/timeout.go, lines 32 to 41</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-10">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func Timeout(timeout time.Duration) func(next http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		fn := func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
+			defer func() {
+				cancel()
+				if ctx.Err() == context.DeadlineExceeded {
+					w.WriteHeader(http.StatusGatewayTimeout)
+				}
+			}()</pre></li>
+<li id="pex-ref-17"><code>tree.go, lines 364 to 374</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-11">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if method&amp;mALL == mALL {
+		h := n.endpoints.Value(mALL)
+		h.handler = handler
+		h.pattern = pattern
+		h.paramKeys = paramKeys
+		for _, m := range methodMap {
+			h := n.endpoints.Value(m)
+			h.handler = handler
+			h.pattern = pattern
+			h.paramKeys = paramKeys
+		}</pre></li>
+<li id="pex-ref-18"><code>mux.go, lines 109 to 114</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-12">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) Handle(pattern string, handler http.Handler) {
+	if i := strings.IndexAny(pattern, &quot; \t&quot;); i &gt;= 0 {
+		method, rest := pattern[:i], strings.TrimLeft(pattern[i+1:], &quot; \t&quot;)
+		mx.Method(method, rest, handler)
+		return
+	}</pre></li>
+<li id="pex-ref-19"><code>mux.go, lines 203 to 218</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-13">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) NotFound(handlerFn http.HandlerFunc) {
+	// Build NotFound handler chain
+	m := mx
+	hFn := handlerFn
+	if mx.inline &amp;&amp; mx.parent != nil {
+		m = mx.parent
+		hFn = Chain(mx.middlewares...).HandlerFunc(hFn).ServeHTTP
+	}
+
+	// Update the notFoundHandler from this point forward
+	m.notFoundHandler = hFn
+	m.updateSubRoutes(func(subMux *Mux) {
+		if subMux.notFoundHandler == nil {
+			subMux.NotFound(hFn)
+		}
+	})</pre></li>
+<li id="pex-ref-20"><code>mux.go, lines 485 to 489</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-14">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		for i, key := range rctx.URLParams.Keys {
+			value := rctx.URLParams.Values[i]
+			r.SetPathValue(key, value)
+		}
+		r.Pattern = rctx.RoutePattern()</pre></li>
+<li id="pex-ref-21"><code>mux.go, lines 338 to 349</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-15">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if pattern == &quot;&quot; || pattern[len(pattern)-1] != &#39;/&#39; {
+		mx.handle(mALL|mSTUB, pattern, mountHandler)
+		mx.handle(mALL|mSTUB, pattern+&quot;/&quot;, mountHandler)
+		pattern += &quot;/&quot;
+	}
+
+	method := mALL
+	subroutes, _ := handler.(Routes)
+	if subroutes != nil {
+		method |= mSTUB
+	}
+	n := mx.handle(method, pattern+&quot;*&quot;, mountHandler)</pre></li>
+<li id="pex-ref-22"><code>mux.go, lines 323 to 336</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-16">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mountHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rctx := RouteContext(r.Context())
+
+		// shift the url path past the previous subrouter
+		rctx.RoutePath = mx.nextRoutePath(rctx)
+
+		// reset the wildcard URLParam which connects the subrouter
+		n := len(rctx.URLParams.Keys) - 1
+		if n &gt;= 0 &amp;&amp; rctx.URLParams.Keys[n] == &quot;*&quot; &amp;&amp; len(rctx.URLParams.Values) &gt; n {
+			rctx.URLParams.Values[n] = &quot;&quot;
+		}
+
+		handler.ServeHTTP(w, r)
+	})</pre></li>
+<li id="pex-ref-23"><code>mux.go, lines 278 to 285</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-17">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) Route(pattern string, fn func(r Router)) Router {
+	if fn == nil {
+		panic(fmt.Sprintf(&quot;chi: attempting to Route() a nil subrouter on &#39;%s&#39;&quot;, pattern))
+	}
+	subRouter := NewRouter()
+	fn(subRouter)
+	mx.Mount(pattern, subRouter)
+	return subRouter</pre></li>
+<li id="pex-ref-24"><code>mux.go, lines 100 to 103</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-18">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) Use(middlewares ...func(http.Handler) http.Handler) {
+	if mx.handler != nil {
+		panic(&quot;chi: all middlewares must be defined before routes on a mux&quot;)
+	}</pre></li>
+<li id="pex-ref-25"><code>mux.go, line 102</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-19">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		panic(&quot;chi: all middlewares must be defined before routes on a mux&quot;)</pre></li>
+<li id="pex-ref-26"><code>mux.go, lines 431 to 433</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-20">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if len(pattern) == 0 || pattern[0] != &#39;/&#39; {
+		panic(fmt.Sprintf(&quot;chi: routing pattern must begin with &#39;/&#39; in &#39;%s&#39;&quot;, pattern))
+	}</pre></li>
+<li id="pex-ref-27"><code>mux.go, lines 128 to 131</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-21">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	m, ok := methodMap[strings.ToUpper(method)]
+	if !ok {
+		panic(fmt.Sprintf(&quot;chi: &#39;%s&#39; http method is not supported.&quot;, method))
+	}</pre></li>
+<li id="pex-ref-28"><code>tree.go, lines 68 to 86</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-22">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// RegisterMethod adds support for custom HTTP method handlers, available
+// via Router#Method and Router#MethodFunc
+func RegisterMethod(method string) {
+	if method == &quot;&quot; {
+		return
+	}
+	method = strings.ToUpper(method)
+	if _, ok := methodMap[method]; ok {
+		return
+	}
+	n := len(methodMap)
+	if n &gt; strconv.IntSize-2 {
+		panic(fmt.Sprintf(&quot;chi: max number of methods reached (%d)&quot;, strconv.IntSize))
+	}
+	mt := methodTyp(2 &lt;&lt; n)
+	methodMap[method] = mt
+	reverseMethodMap[mt] = method
+	mALL |= mt
+}</pre></li>
+<li id="pex-ref-29"><code>mux.go, lines 302 to 304</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-23">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if mx.tree.findPattern(pattern+&quot;*&quot;) || mx.tree.findPattern(pattern+&quot;/*&quot;) {
+		panic(fmt.Sprintf(&quot;chi: attempting to Mount() a handler on an existing path, &#39;%s&#39;&quot;, pattern))
+	}</pre></li>
+<li id="pex-ref-30"><code>mux.go, lines 312 to 314</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-24">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if ok &amp;&amp; subr.tree == mx.tree {
+		panic(fmt.Sprintf(&quot;chi: attempting to Mount() a router onto itself on &#39;%s&#39;&quot;, pattern))
+	}</pre></li>
+<li id="pex-ref-31"><code>tree.go, lines 797 to 799</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-25">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if ws &lt; len(pattern)-1 {
+		panic(&quot;chi: wildcard &#39;*&#39; must be the last value in a route. trim trailing text or use a &#39;{param}&#39; instead&quot;)
+	}</pre></li>
+<li id="pex-ref-32"><code>tree.go, lines 811 to 814</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-26">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		for i := 0; i &lt; len(paramKeys); i++ {
+			if paramKeys[i] == paramKey {
+				panic(fmt.Sprintf(&quot;chi: routing pattern &#39;%s&#39; contains duplicate param key, &#39;%s&#39;&quot;, pattern, paramKey))
+			}</pre></li>
+<li id="pex-ref-33"><code>tree.go, lines 265 to 268</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-27">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">			rex, err := regexp.Compile(segRexpat)
+			if err != nil {
+				panic(fmt.Sprintf(&quot;chi: invalid regexp pattern &#39;%s&#39; in route param&quot;, segRexpat))
+			}</pre></li>
+<li id="pex-ref-34"><code>middleware/timeout.go, lines 9 to 14</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-28">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// Timeout is a middleware that cancels ctx after a given timeout and return
+// a 504 Gateway Timeout error to the client.
+//
+// It&#39;s required that you select the ctx.Done() channel to check for the signal
+// if the context has reached its deadline and return, otherwise the timeout
+// signal will be just ignored.</pre></li>
+<li id="pex-ref-35"><code>middleware/timeout.go, lines 35 to 44</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-29">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">			ctx, cancel := context.WithTimeout(r.Context(), timeout)
+			defer func() {
+				cancel()
+				if ctx.Err() == context.DeadlineExceeded {
+					w.WriteHeader(http.StatusGatewayTimeout)
+				}
+			}()
+
+			r = r.WithContext(ctx)
+			next.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-36"><code>middleware/recoverer.go, lines 24 to 43</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-30">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		defer func() {
+			if rvr := recover(); rvr != nil {
+				if rvr == http.ErrAbortHandler {
+					// we don&#39;t recover http.ErrAbortHandler so the response
+					// to the client is aborted, this should not be logged
+					panic(rvr)
+				}
+
+				logEntry := GetLogEntry(r)
+				if logEntry != nil {
+					logEntry.Panic(rvr, debug.Stack())
+				} else {
+					PrintPrettyStack(rvr)
+				}
+
+				if r.Header.Get(&quot;Connection&quot;) != &quot;Upgrade&quot; {
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}
+		}()</pre></li>
+<li id="pex-ref-37"><code>middleware/recoverer.go, lines 26 to 30</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/conditions.html#pex-cite-31">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">				if rvr == http.ErrAbortHandler {
+					// we don&#39;t recover http.ErrAbortHandler so the response
+					// to the client is aborted, this should not be logged
+					panic(rvr)
+				}</pre></li>
+<li id="pex-ref-38"><code>README.md, line 64</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	http.ListenAndServe(&quot;:3000&quot;, r)</pre></li>
+<li id="pex-ref-39"><code>mux.go, line 90</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mx.handler.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-40"><code>mux.go, lines 525 to 527</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) updateRouteHandler() {
+	mx.handler = chain(mx.middlewares, http.HandlerFunc(mx.routeHTTP))
+}</pre></li>
+<li id="pex-ref-41"><code>mux.go, lines 483 to 491</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {
+		// Set http.Request path values from our request context
+		for i, key := range rctx.URLParams.Keys {
+			value := rctx.URLParams.Values[i]
+			r.SetPathValue(key, value)
+		}
+		r.Pattern = rctx.RoutePattern()
+
+		h.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-42"><code>README.md, lines 6 to 9</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">`chi` is a lightweight, idiomatic and composable router for building Go HTTP services. It&#39;s
+especially good at helping you write large REST API services that are kept maintainable as your
+project grows and changes. `chi` is built on the new `context` package introduced in Go 1.7 to
+handle signaling, cancelation and request-scoped values across a handler chain.</pre></li>
+<li id="pex-ref-43"><code>README.md, lines 6 to 9</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-2">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">`chi` is a lightweight, idiomatic and composable router for building Go HTTP services. It&#39;s
+especially good at helping you write large REST API services that are kept maintainable as your
+project grows and changes. `chi` is built on the new `context` package introduced in Go 1.7 to
+handle signaling, cancelation and request-scoped values across a handler chain.</pre></li>
+<li id="pex-ref-44"><code>README.md, lines 58 to 65</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-3">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func main() {
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Get(&quot;/&quot;, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(&quot;welcome&quot;))
+	})
+	http.ListenAndServe(&quot;:3000&quot;, r)
+}</pre></li>
+<li id="pex-ref-45"><code>README.md, lines 58 to 65</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-4">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func main() {
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Get(&quot;/&quot;, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(&quot;welcome&quot;))
+	})
+	http.ListenAndServe(&quot;:3000&quot;, r)
+}</pre></li>
+<li id="pex-ref-46"><code>mux.go, lines 60 to 63</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-5">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// ServeHTTP is the single method of the http.Handler interface that makes
+// Mux interoperable with the standard library. It uses a sync.Pool to get and
+// reuse routing contexts for each request.
+func (mx *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {</pre></li>
+<li id="pex-ref-47"><code>README.md, line 38</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-6">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">* **No external dependencies** - plain ol&#39; Go stdlib + net/http</pre></li>
+<li id="pex-ref-48"><code>chi.go, line 59</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-7">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">import &quot;net/http&quot;</pre></li>
+<li id="pex-ref-49"><code>README.md, lines 333 to 335</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/index.html#pex-cite-8">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">chi comes equipped with an optional `middleware` package, providing a suite of standard
+`net/http` middlewares. Please note, any middleware in the ecosystem that is also compatible
+with `net/http` can be used with chi&#39;s mux.</pre></li>
+<li id="pex-ref-50"><code>mux.go, lines 81 to 87</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	rctx = mx.pool.Get().(*Context)
+	rctx.Reset()
+	rctx.Routes = mx
+	rctx.parentCtx = r.Context()
+
+	// NOTE: r.WithContext() causes 2 allocations and context.WithValue() causes 1 allocation
+	r = r.WithContext(context.WithValue(r.Context(), RouteCtxKey, rctx))</pre></li>
+<li id="pex-ref-51"><code>mux.go, line 90</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mx.handler.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-52"><code>mux.go, lines 525 to 527</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) updateRouteHandler() {
+	mx.handler = chain(mx.middlewares, http.HandlerFunc(mx.routeHTTP))
+}</pre></li>
+<li id="pex-ref-53"><code>mux.go, line 483</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {</pre></li>
+<li id="pex-ref-54"><code>mux.go, lines 483 to 491</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {
+		// Set http.Request path values from our request context
+		for i, key := range rctx.URLParams.Keys {
+			value := rctx.URLParams.Values[i]
+			r.SetPathValue(key, value)
+		}
+		r.Pattern = rctx.RoutePattern()
+
+		h.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-55"><code>mux.go, lines 90 to 91</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mx.handler.ServeHTTP(w, r)
+	mx.pool.Put(rctx)</pre></li>
+<li id="pex-ref-56"><code>mux.go, lines 155 to 157</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) Get(pattern string, handlerFn http.HandlerFunc) {
+	mx.handle(mGET, pattern, handlerFn)
+}</pre></li>
+<li id="pex-ref-57"><code>mux.go, lines 430 to 438</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) handle(method methodTyp, pattern string, handler http.Handler) *node {
+	if len(pattern) == 0 || pattern[0] != &#39;/&#39; {
+		panic(fmt.Sprintf(&quot;chi: routing pattern must begin with &#39;/&#39; in &#39;%s&#39;&quot;, pattern))
+	}
+
+	// Build the computed routing handler for this routing pattern.
+	if !mx.inline &amp;&amp; mx.handler == nil {
+		mx.updateRouteHandler()
+	}</pre></li>
+<li id="pex-ref-58"><code>mux.go, lines 449 to 450</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-3">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Add the endpoint to the tree and return the node
+	return mx.tree.InsertRoute(method, pattern, h)</pre></li>
+<li id="pex-ref-59"><code>chi.go, line 52</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-4">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">//	&quot;/user/{name}&quot; matches &quot;/user/jsmith&quot; but not &quot;/user/jsmith/info&quot; or &quot;/user/jsmith/&quot;</pre></li>
+<li id="pex-ref-60"><code>mux.go, lines 63 to 68</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-5">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Ensure the mux has some routes defined on the mux
+	if mx.handler == nil {
+		mx.NotFoundHandler().ServeHTTP(w, r)
+		return
+	}</pre></li>
+<li id="pex-ref-61"><code>mux.go, lines 70 to 87</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-6">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Check if a routing context already exists from a parent router.
+	rctx, _ := r.Context().Value(RouteCtxKey).(*Context)
+	if rctx != nil {
+		mx.handler.ServeHTTP(w, r)
+		return
+	}
+
+	// Fetch a RouteContext object from the sync pool, and call the computed
+	// mx.handler that is comprised of mx.middlewares + mx.routeHTTP.
+	// Once the request is finished, reset the routing context and put it back
+	// into the pool for reuse from another request.
+	rctx = mx.pool.Get().(*Context)
+	rctx.Reset()
+	rctx.Routes = mx
+	rctx.parentCtx = r.Context()
+
+	// NOTE: r.WithContext() causes 2 allocations and context.WithValue() causes 1 allocation
+	r = r.WithContext(context.WithValue(r.Context(), RouteCtxKey, rctx))</pre></li>
+<li id="pex-ref-62"><code>mux.go, line 90</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-7">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mx.handler.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-63"><code>mux.go, lines 525 to 527</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-8">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) updateRouteHandler() {
+	mx.handler = chain(mx.middlewares, http.HandlerFunc(mx.routeHTTP))
+}</pre></li>
+<li id="pex-ref-64"><code>chain.go, lines 42 to 48</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-9">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Wrap the end handler with the middleware chain
+	h := middlewares[len(middlewares)-1](endpoint)
+	for i := len(middlewares) - 2; i &gt;= 0; i-- {
+		h = middlewares[i](h)
+	}
+
+	return h</pre></li>
+<li id="pex-ref-65"><code>mux.go, lines 455 to 480</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-10">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) routeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Grab the route context object
+	rctx := r.Context().Value(RouteCtxKey).(*Context)
+
+	// The request routing path
+	routePath := rctx.RoutePath
+	if routePath == &quot;&quot; {
+		if r.URL.RawPath != &quot;&quot; {
+			routePath = r.URL.RawPath
+		} else {
+			routePath = r.URL.Path
+		}
+		if routePath == &quot;&quot; {
+			routePath = &quot;/&quot;
+		}
+	}
+
+	// Check if method is supported by chi
+	if rctx.RouteMethod == &quot;&quot; {
+		rctx.RouteMethod = r.Method
+	}
+	method, ok := methodMap[rctx.RouteMethod]
+	if !ok {
+		mx.MethodNotAllowedHandler().ServeHTTP(w, r)
+		return
+	}</pre></li>
+<li id="pex-ref-66"><code>tree.go, lines 383 to 390</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-11">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (n *node) FindRoute(rctx *Context, method methodTyp, path string) (*node, endpoints, http.Handler) {
+	// Reset the context routing pattern and params
+	rctx.routePattern = &quot;&quot;
+	rctx.routeParams.Keys = rctx.routeParams.Keys[:0]
+	rctx.routeParams.Values = rctx.routeParams.Values[:0]
+
+	// Find the routing handlers for the path
+	rn := n.findRoute(rctx, method, path)</pre></li>
+<li id="pex-ref-67"><code>tree.go, lines 429 to 434</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-12">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		case ntStatic:
+			xn = nds.findEdge(label)
+			if xn == nil || !strings.HasPrefix(xsearch, xn.prefix) {
+				continue
+			}
+			xsearch = xsearch[len(xn.prefix):]</pre></li>
+<li id="pex-ref-68"><code>tree.go, lines 443 to 468</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-13">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">			for _, xn = range nds {
+				// label for param nodes is the delimiter byte
+				p := strings.IndexByte(xsearch, xn.tail)
+
+				if p &lt; 0 {
+					if xn.tail == &#39;/&#39; {
+						p = len(xsearch)
+					} else {
+						continue
+					}
+				} else if ntyp == ntRegexp &amp;&amp; p == 0 {
+					continue
+				}
+
+				if ntyp == ntRegexp &amp;&amp; xn.rex != nil {
+					if !xn.rex.MatchString(xsearch[:p]) {
+						continue
+					}
+				} else if strings.IndexByte(xsearch[:p], &#39;/&#39;) != -1 {
+					// avoid a match across path segments
+					continue
+				}
+
+				prevlen := len(rctx.routeParams.Values)
+				rctx.routeParams.Values = append(rctx.routeParams.Values, xsearch[:p])
+				xsearch = xsearch[p:]</pre></li>
+<li id="pex-ref-69"><code>tree.go, lines 470 to 475</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-14">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">				if len(xsearch) == 0 {
+					if xn.isLeaf() {
+						h := xn.endpoints[method]
+						if h != nil &amp;&amp; h.handler != nil {
+							rctx.routeParams.Keys = append(rctx.routeParams.Keys, h.paramKeys...)
+							return xn</pre></li>
+<li id="pex-ref-70"><code>tree.go, lines 395 to 405</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-15">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Record the routing params in the request lifecycle
+	rctx.URLParams.Keys = append(rctx.URLParams.Keys, rctx.routeParams.Keys...)
+	rctx.URLParams.Values = append(rctx.URLParams.Values, rctx.routeParams.Values...)
+
+	// Record the routing pattern in the request lifecycle
+	if rn.endpoints[method].pattern != &quot;&quot; {
+		rctx.routePattern = rn.endpoints[method].pattern
+		rctx.RoutePatterns = append(rctx.RoutePatterns, rctx.routePattern)
+	}
+
+	return rn, rn.endpoints, rn.endpoints[method].handler</pre></li>
+<li id="pex-ref-71"><code>mux.go, lines 483 to 492</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-16">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if _, _, h := mx.tree.FindRoute(rctx, method, routePath); h != nil {
+		// Set http.Request path values from our request context
+		for i, key := range rctx.URLParams.Keys {
+			value := rctx.URLParams.Values[i]
+			r.SetPathValue(key, value)
+		}
+		r.Pattern = rctx.RoutePattern()
+
+		h.ServeHTTP(w, r)
+		return</pre></li>
+<li id="pex-ref-72"><code>context.go, lines 124 to 131</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-17">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (x *Context) URLParam(key string) string {
+	for i, k := range slices.Backward(x.URLParams.Keys) {
+		if k == key {
+			return x.URLParams.Values[i]
+		}
+	}
+	return &quot;&quot;
+}</pre></li>
+<li id="pex-ref-73"><code>context.go, lines 11 to 13</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-18">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func URLParam(r *http.Request, key string) string {
+	return URLParamFromCtx(r.Context(), key)
+}</pre></li>
+<li id="pex-ref-74"><code>mux.go, lines 89 to 91</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-19">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Serve the request and once its done, put the request context back in the sync pool
+	mx.handler.ServeHTTP(w, r)
+	mx.pool.Put(rctx)</pre></li>
+<li id="pex-ref-75"><code>chi.go, lines 36 to 38</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-20">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// A simple named placeholder {name} matches any sequence of characters
+// up to the next / or the end of the URL. Trailing slashes on paths must
+// be handled explicitly.</pre></li>
+<li id="pex-ref-76"><code>chi.go, line 52</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-21">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">//	&quot;/user/{name}&quot; matches &quot;/user/jsmith&quot; but not &quot;/user/jsmith/info&quot; or &quot;/user/jsmith/&quot;</pre></li>
+<li id="pex-ref-77"><code>tree.go, lines 526 to 537</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-22">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">				for endpoints := range xn.endpoints {
+					if endpoints == mALL || endpoints == mSTUB {
+						continue
+					}
+					if !slices.Contains(rctx.methodsAllowed, endpoints) {
+						rctx.methodsAllowed = append(rctx.methodsAllowed, endpoints)
+					}
+				}
+
+				// flag that the routing context found a route, but not a corresponding
+				// supported method
+				rctx.methodNotAllowed = true</pre></li>
+<li id="pex-ref-78"><code>mux.go, lines 494 to 495</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-23">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	if rctx.methodNotAllowed {
+		mx.MethodNotAllowedHandler(rctx.methodsAllowed...).ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-79"><code>mux.go, lines 532 to 540</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-24">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func methodNotAllowedHandler(methodsAllowed ...methodTyp) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		for _, m := range methodsAllowed {
+			w.Header().Add(&quot;Allow&quot;, reverseMethodMap[m])
+		}
+		w.WriteHeader(405)
+		w.Write(nil)
+	}
+}</pre></li>
+<li id="pex-ref-80"><code>mux.go, lines 476 to 479</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-25">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	method, ok := methodMap[rctx.RouteMethod]
+	if !ok {
+		mx.MethodNotAllowedHandler().ServeHTTP(w, r)
+		return</pre></li>
+<li id="pex-ref-81"><code>mux.go, lines 496 to 497</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-26">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	} else {
+		mx.NotFoundHandler().ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-82"><code>mux.go, lines 412 to 417</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-27">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) NotFoundHandler() http.HandlerFunc {
+	if mx.notFoundHandler != nil {
+		return mx.notFoundHandler
+	}
+	return http.NotFound
+}</pre></li>
+<li id="pex-ref-83"><code>mux.go, lines 70 to 75</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-28">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Check if a routing context already exists from a parent router.
+	rctx, _ := r.Context().Value(RouteCtxKey).(*Context)
+	if rctx != nil {
+		mx.handler.ServeHTTP(w, r)
+		return
+	}</pre></li>
+<li id="pex-ref-84"><code>mux.go, lines 90 to 91</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-29">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	mx.handler.ServeHTTP(w, r)
+	mx.pool.Put(rctx)</pre></li>
+<li id="pex-ref-85"><code>middleware/recoverer.go, lines 23 to 45</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/journey.html#pex-cite-30">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	fn := func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rvr := recover(); rvr != nil {
+				if rvr == http.ErrAbortHandler {
+					// we don&#39;t recover http.ErrAbortHandler so the response
+					// to the client is aborted, this should not be logged
+					panic(rvr)
+				}
+
+				logEntry := GetLogEntry(r)
+				if logEntry != nil {
+					logEntry.Panic(rvr, debug.Stack())
+				} else {
+					PrintPrettyStack(rvr)
+				}
+
+				if r.Header.Get(&quot;Connection&quot;) != &quot;Upgrade&quot; {
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}
+		}()
+
+		next.ServeHTTP(w, r)</pre></li>
+<li id="pex-ref-86"><code>chi.go, lines 61 to 140</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-1">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// NewRouter returns a new Mux object that implements the Router interface.
+func NewRouter() *Mux {
+	return NewMux()
+}
+
+// Router consisting of the core routing methods used by chi&#39;s Mux,
+// using only the standard net/http.
+type Router interface {
+	http.Handler
+	Routes
+
+	// Use appends one or more middlewares onto the Router stack.
+	Use(middlewares ...func(http.Handler) http.Handler)
+
+	// With adds inline middlewares for an endpoint handler.
+	With(middlewares ...func(http.Handler) http.Handler) Router
+
+	// Group adds a new inline-Router along the current routing
+	// path, with a fresh middleware stack for the inline-Router.
+	Group(fn func(r Router)) Router
+
+	// Route mounts a sub-Router along a `pattern` string.
+	Route(pattern string, fn func(r Router)) Router
+
+	// Mount attaches another http.Handler along ./pattern/*
+	Mount(pattern string, h http.Handler)
+
+	// Handle and HandleFunc adds routes for `pattern` that matches
+	// all HTTP methods.
+	Handle(pattern string, h http.Handler)
+	HandleFunc(pattern string, h http.HandlerFunc)
+
+	// Method and MethodFunc adds routes for `pattern` that matches
+	// the `method` HTTP method.
+	Method(method, pattern string, h http.Handler)
+	MethodFunc(method, pattern string, h http.HandlerFunc)
+
+	// HTTP-method routing along `pattern`
+	Connect(pattern string, h http.HandlerFunc)
+	Delete(pattern string, h http.HandlerFunc)
+	Get(pattern string, h http.HandlerFunc)
+	Head(pattern string, h http.HandlerFunc)
+	Options(pattern string, h http.HandlerFunc)
+	Patch(pattern string, h http.HandlerFunc)
+	Post(pattern string, h http.HandlerFunc)
+	Put(pattern string, h http.HandlerFunc)
+	Query(pattern string, h http.HandlerFunc)
+	Trace(pattern string, h http.HandlerFunc)
+
+	// NotFound defines a handler to respond whenever a route could
+	// not be found.
+	NotFound(h http.HandlerFunc)
+
+	// MethodNotAllowed defines a handler to respond whenever a method is
+	// not allowed.
+	MethodNotAllowed(h http.HandlerFunc)
+}
+
+// Routes interface adds two methods for router traversal, which is also
+// used by the `docgen` subpackage to generation documentation for Routers.
+type Routes interface {
+	// Routes returns the routing tree in an easily traversable structure.
+	Routes() []Route
+
+	// Middlewares returns the list of middlewares in use by the router.
+	Middlewares() Middlewares
+
+	// Match searches the routing tree for a handler that matches
+	// the method/path - similar to routing a http request, but without
+	// executing the handler thereafter.
+	Match(rctx *Context, method, path string) bool
+
+	// Find searches the routing tree for the pattern that matches
+	// the method/path.
+	Find(rctx *Context, method, path string) string
+}
+
+// Middlewares type is a slice of standard middleware handlers with methods
+// to compose middleware chains and http.Handler&#39;s.
+type Middlewares []func(http.Handler) http.Handler</pre></li>
+<li id="pex-ref-87"><code>mux.go, lines 21 to 92</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-2">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">type Mux struct {
+	// The computed mux handler made of the chained middleware stack and
+	// the tree router
+	handler http.Handler
+
+	// The radix trie router
+	tree *node
+
+	// Custom method not allowed handler
+	methodNotAllowedHandler http.HandlerFunc
+
+	// A reference to the parent mux used by subrouters when mounting
+	// to a parent mux
+	parent *Mux
+
+	// Routing context pool
+	pool *sync.Pool
+
+	// Custom route not found handler
+	notFoundHandler http.HandlerFunc
+
+	// The middleware stack
+	middlewares []func(http.Handler) http.Handler
+
+	// Controls the behaviour of middleware chain generation when a mux
+	// is registered as an inline group inside another mux.
+	inline bool
+}
+
+// NewMux returns a newly initialized Mux object that implements the Router
+// interface.
+func NewMux() *Mux {
+	mux := &amp;Mux{tree: &amp;node{}, pool: &amp;sync.Pool{}}
+	mux.pool.New = func() any {
+		return NewRouteContext()
+	}
+	return mux
+}
+
+// ServeHTTP is the single method of the http.Handler interface that makes
+// Mux interoperable with the standard library. It uses a sync.Pool to get and
+// reuse routing contexts for each request.
+func (mx *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Ensure the mux has some routes defined on the mux
+	if mx.handler == nil {
+		mx.NotFoundHandler().ServeHTTP(w, r)
+		return
+	}
+
+	// Check if a routing context already exists from a parent router.
+	rctx, _ := r.Context().Value(RouteCtxKey).(*Context)
+	if rctx != nil {
+		mx.handler.ServeHTTP(w, r)
+		return
+	}
+
+	// Fetch a RouteContext object from the sync pool, and call the computed
+	// mx.handler that is comprised of mx.middlewares + mx.routeHTTP.
+	// Once the request is finished, reset the routing context and put it back
+	// into the pool for reuse from another request.
+	rctx = mx.pool.Get().(*Context)
+	rctx.Reset()
+	rctx.Routes = mx
+	rctx.parentCtx = r.Context()
+
+	// NOTE: r.WithContext() causes 2 allocations and context.WithValue() causes 1 allocation
+	r = r.WithContext(context.WithValue(r.Context(), RouteCtxKey, rctx))
+
+	// Serve the request and once its done, put the request context back in the sync pool
+	mx.handler.ServeHTTP(w, r)
+	mx.pool.Put(rctx)
+}</pre></li>
+<li id="pex-ref-88"><code>tree.go, lines 97 to 122</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-3">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">type node struct {
+	// subroutes on the leaf node
+	subroutes Routes
+
+	// regexp matcher for regexp nodes
+	rex *regexp.Regexp
+
+	// HTTP handler endpoints on the leaf node
+	endpoints endpoints
+
+	// prefix is the common prefix we ignore
+	prefix string
+
+	// child nodes should be stored in-order for iteration,
+	// in groups of the node type.
+	children [ntCatchAll + 1]nodes
+
+	// first byte of the child prefix
+	tail byte
+
+	// node type: static, regexp, param, catchAll
+	typ nodeTyp
+
+	// first byte of the prefix
+	label byte
+}</pre></li>
+<li id="pex-ref-89"><code>context.go, lines 45 to 79</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-4">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">type Context struct {
+	Routes Routes
+
+	// parentCtx is the parent of this one, for using Context as a
+	// context.Context directly. This is an optimization that saves
+	// 1 allocation.
+	parentCtx context.Context
+
+	// Routing path/method override used during the route search.
+	// See Mux#routeHTTP method.
+	RoutePath   string
+	RouteMethod string
+
+	// URLParams are the stack of routeParams captured during the
+	// routing lifecycle across a stack of sub-routers.
+	URLParams RouteParams
+
+	// Route parameters matched for the current sub-router. It is
+	// intentionally unexported so it can&#39;t be tampered.
+	routeParams RouteParams
+
+	// The endpoint routing pattern that matched the request URI path
+	// or `RoutePath` of the current sub-router. This value will update
+	// during the lifecycle of a request passing through a stack of
+	// sub-routers.
+	routePattern string
+
+	// Routing pattern stack throughout the lifecycle of the request,
+	// across all connected routers. It is a record of all matching
+	// patterns across a stack of sub-routers.
+	RoutePatterns []string
+
+	methodsAllowed   []methodTyp // allowed methods in case of a 405
+	methodNotAllowed bool
+}</pre></li>
+<li id="pex-ref-90"><code>chain.go, lines 34 to 49</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-5">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// chain builds a http.Handler composed of an inline middleware stack and endpoint
+// handler in the order they are passed.
+func chain(middlewares []func(http.Handler) http.Handler, endpoint http.Handler) http.Handler {
+	// Return ahead of time if there aren&#39;t any middlewares for the chain
+	if len(middlewares) == 0 {
+		return endpoint
+	}
+
+	// Wrap the end handler with the middleware chain
+	h := middlewares[len(middlewares)-1](endpoint)
+	for i := len(middlewares) - 2; i &gt;= 0; i-- {
+		h = middlewares[i](h)
+	}
+
+	return h
+}</pre></li>
+<li id="pex-ref-91"><code>middleware/timeout.go, lines 32 to 48</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-6">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func Timeout(timeout time.Duration) func(next http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		fn := func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
+			defer func() {
+				cancel()
+				if ctx.Err() == context.DeadlineExceeded {
+					w.WriteHeader(http.StatusGatewayTimeout)
+				}
+			}()
+
+			r = r.WithContext(ctx)
+			next.ServeHTTP(w, r)
+		}
+		return http.HandlerFunc(fn)
+	}
+}</pre></li>
+<li id="pex-ref-92"><code>middleware/recoverer.go, lines 22 to 49</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-7">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func Recoverer(next http.Handler) http.Handler {
+	fn := func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rvr := recover(); rvr != nil {
+				if rvr == http.ErrAbortHandler {
+					// we don&#39;t recover http.ErrAbortHandler so the response
+					// to the client is aborted, this should not be logged
+					panic(rvr)
+				}
+
+				logEntry := GetLogEntry(r)
+				if logEntry != nil {
+					logEntry.Panic(rvr, debug.Stack())
+				} else {
+					PrintPrettyStack(rvr)
+				}
+
+				if r.Header.Get(&quot;Connection&quot;) != &quot;Upgrade&quot; {
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}
+		}()
+
+		next.ServeHTTP(w, r)
+	}
+
+	return http.HandlerFunc(fn)
+}</pre></li>
+<li id="pex-ref-93"><code>README.md, lines 6 to 19</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/sources.html#pex-cite-8">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">`chi` is a lightweight, idiomatic and composable router for building Go HTTP services. It&#39;s
+especially good at helping you write large REST API services that are kept maintainable as your
+project grows and changes. `chi` is built on the new `context` package introduced in Go 1.7 to
+handle signaling, cancelation and request-scoped values across a handler chain.
+
+The focus of the project has been to seek out an elegant and comfortable design for writing
+REST API servers, written during the development of the Pressly API service that powers our
+public API service, which in turn powers all of our client-side applications.
+
+The key considerations of chi&#39;s design are: project structure, maintainability, standard http
+handlers (stdlib-only), developer productivity, and deconstructing a large system into many small
+parts. The core router `github.com/go-chi/chi` is quite small (less than 1000 LOC), but we&#39;ve also
+included some useful/optional subpackages: [middleware](/middleware), [render](https://github.com/go-chi/render)
+and [docgen](https://github.com/go-chi/docgen). We hope you enjoy it too!</pre></li>
+<li id="pex-ref-94"><code>tree.go, lines 180 to 186</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		// No edge, create one
+		if n == nil {
+			child := &amp;node{label: label, tail: segTail, prefix: search}
+			hn := parent.addChild(child, search)
+			hn.setEndpoint(method, handler, pattern)
+
+			return hn</pre></li>
+<li id="pex-ref-95"><code>tree.go, lines 180 to 186</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		// No edge, create one
+		if n == nil {
+			child := &amp;node{label: label, tail: segTail, prefix: search}
+			hn := parent.addChild(child, search)
+			hn.setEndpoint(method, handler, pattern)
+
+			return hn</pre></li>
+<li id="pex-ref-96"><code>tree.go, lines 180 to 186</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		// No edge, create one
+		if n == nil {
+			child := &amp;node{label: label, tail: segTail, prefix: search}
+			hn := parent.addChild(child, search)
+			hn.setEndpoint(method, handler, pattern)
+
+			return hn</pre></li>
+<li id="pex-ref-97"><code>tree.go, lines 201 to 207</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		commonPrefix := longestPrefix(search, n.prefix)
+		if commonPrefix == len(n.prefix) {
+			// the common prefix is as long as the current node&#39;s prefix we&#39;re attempting to insert.
+			// keep the search going.
+			search = search[commonPrefix:]
+			continue
+		}</pre></li>
+<li id="pex-ref-98"><code>tree.go, lines 302 to 319</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		} else if segStartIdx &gt; 0 {
+			// Route has some param
+
+			// starts with a static segment
+			child.typ = ntStatic
+			child.prefix = search[:segStartIdx]
+			child.rex = nil
+
+			// add the param edge node
+			search = search[segStartIdx:]
+
+			nn := &amp;node{
+				typ:   segTyp,
+				label: search[0],
+				tail:  segTail,
+			}
+			hn = child.addChild(nn, search)
+</pre></li>
+<li id="pex-ref-99"><code>tree.go, lines 302 to 319</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-figure-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		} else if segStartIdx &gt; 0 {
+			// Route has some param
+
+			// starts with a static segment
+			child.typ = ntStatic
+			child.prefix = search[:segStartIdx]
+			child.rex = nil
+
+			// add the param edge node
+			search = search[segStartIdx:]
+
+			nn := &amp;node{
+				typ:   segTyp,
+				label: search[0],
+				tail:  segTail,
+			}
+			hn = child.addChild(nn, search)
+</pre></li>
+<li id="pex-ref-100"><code>README.md, line 177</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-1">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">chi&#39;s router is based on a kind of [Patricia Radix trie](https://en.wikipedia.org/wiki/Radix_tree).</pre></li>
+<li id="pex-ref-101"><code>tree.go, lines 90 to 95</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-2">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">const (
+	ntStatic   nodeTyp = iota // /home
+	ntRegexp                  // /{id:[0-9]+}
+	ntParam                   // /{user}
+	ntCatchAll                // /api/v1/*
+)</pre></li>
+<li id="pex-ref-102"><code>tree.go, lines 104 to 112</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-3">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// HTTP handler endpoints on the leaf node
+	endpoints endpoints
+
+	// prefix is the common prefix we ignore
+	prefix string
+
+	// child nodes should be stored in-order for iteration,
+	// in groups of the node type.
+	children [ntCatchAll + 1]nodes</pre></li>
+<li id="pex-ref-103"><code>tree.go, lines 128 to 137</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-4">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">type endpoint struct {
+	// endpoint handler
+	handler http.Handler
+
+	// pattern is the routing pattern for handler nodes
+	pattern string
+
+	// parameter keys recorded on handler nodes
+	paramKeys []string
+}</pre></li>
+<li id="pex-ref-104"><code>tree.go, lines 302 to 319</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-5">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		} else if segStartIdx &gt; 0 {
+			// Route has some param
+
+			// starts with a static segment
+			child.typ = ntStatic
+			child.prefix = search[:segStartIdx]
+			child.rex = nil
+
+			// add the param edge node
+			search = search[segStartIdx:]
+
+			nn := &amp;node{
+				typ:   segTyp,
+				label: search[0],
+				tail:  segTail,
+			}
+			hn = child.addChild(nn, search)
+</pre></li>
+<li id="pex-ref-105"><code>tree.go, lines 209 to 236</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-6">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		// Split the node
+		child := &amp;node{
+			typ:    ntStatic,
+			prefix: search[:commonPrefix],
+		}
+		parent.replaceChild(search[0], segTail, child)
+
+		// Restore the existing node
+		n.label = n.prefix[commonPrefix]
+		n.prefix = n.prefix[commonPrefix:]
+		child.addChild(n, n.prefix)
+
+		// If the new key is a subset, set the method/handler on this node and finish.
+		search = search[commonPrefix:]
+		if len(search) == 0 {
+			child.setEndpoint(method, handler, pattern)
+			return child
+		}
+
+		// Create a new edge for the node
+		subchild := &amp;node{
+			typ:    ntStatic,
+			label:  search[0],
+			prefix: search,
+		}
+		hn := child.addChild(subchild, search)
+		hn.setEndpoint(method, handler, pattern)
+		return hn</pre></li>
+<li id="pex-ref-106"><code>tree.go, lines 414 to 415</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-7">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	for t, nds := range nn.children {
+		ntyp := nodeTyp(t)</pre></li>
+<li id="pex-ref-107"><code>tree.go, lines 839 to 848</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-8">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// tailSort pushes nodes with &#39;/&#39; as the tail to the end of the list for param nodes.
+// The list order determines the traversal order.
+func (ns nodes) tailSort() {
+	for i, n := range slices.Backward(ns) {
+		if n.typ &gt; ntStatic &amp;&amp; n.tail == &#39;/&#39; {
+			ns.Swap(i, len(ns)-1)
+			return
+		}
+	}
+}</pre></li>
+<li id="pex-ref-108"><code>tree.go, lines 541 to 552</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-9">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		// recursively find the next node..
+		fin := xn.findRoute(rctx, method, xsearch)
+		if fin != nil {
+			return fin
+		}
+
+		// Did not find final handler, let&#39;s remove the param here if it was set
+		if xn.typ &gt; ntStatic {
+			if len(rctx.routeParams.Values) &gt; 0 {
+				rctx.routeParams.Values = rctx.routeParams.Values[:len(rctx.routeParams.Values)-1]
+			}
+		}</pre></li>
+<li id="pex-ref-109"><code>tree.go, lines 506 to 510</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-10">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">		default:
+			// catch-all nodes
+			rctx.routeParams.Values = append(rctx.routeParams.Values, search)
+			xn = nds[0]
+			xsearch = &quot;&quot;</pre></li>
+<li id="pex-ref-110"><code>chi.go, lines 46 to 48</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-11">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// The special placeholder of asterisk (*) matches the rest of the requested
+// URL. Any trailing characters in the pattern are ignored. This is the only
+// placeholder which will match / characters.</pre></li>
+<li id="pex-ref-111"><code>mux.go, lines 94 to 99</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-12">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// Use appends a middleware handler to the Mux middleware stack.
+//
+// The middleware stack for any Mux will execute before searching for a matching
+// route to a specific handler, which provides opportunity to respond early,
+// change the course of the request execution, or set request-scoped values for
+// the next http.Handler.</pre></li>
+<li id="pex-ref-112"><code>mux.go, lines 242 to 263</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-13">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) With(middlewares ...func(http.Handler) http.Handler) Router {
+	// Similarly as in handle(), we must build the mux handler once additional
+	// middleware registration isn&#39;t allowed for this stack, like now.
+	if !mx.inline &amp;&amp; mx.handler == nil {
+		mx.updateRouteHandler()
+	}
+
+	// Copy middlewares from parent inline muxs
+	var mws Middlewares
+	if mx.inline {
+		mws = make(Middlewares, len(mx.middlewares))
+		copy(mws, mx.middlewares)
+	}
+	mws = append(mws, middlewares...)
+
+	im := &amp;Mux{
+		pool: mx.pool, inline: true, parent: mx, tree: mx.tree, middlewares: mws,
+		notFoundHandler: mx.notFoundHandler, methodNotAllowedHandler: mx.methodNotAllowedHandler,
+	}
+
+	return im
+}</pre></li>
+<li id="pex-ref-113"><code>mux.go, lines 440 to 447</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-14">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">	// Build endpoint handler with inline middlewares for the route
+	var h http.Handler
+	if mx.inline {
+		mx.handler = http.HandlerFunc(mx.routeHTTP)
+		h = Chain(mx.middlewares...).Handler(handler)
+	} else {
+		h = handler
+	}</pre></li>
+<li id="pex-ref-114"><code>mux.go, lines 268 to 274</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-15">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (mx *Mux) Group(fn func(r Router)) Router {
+	im := mx.With()
+	if fn != nil {
+		fn(im)
+	}
+	return im
+}</pre></li>
+<li id="pex-ref-115"><code>context.go, lines 45 to 79</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-16">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">type Context struct {
+	Routes Routes
+
+	// parentCtx is the parent of this one, for using Context as a
+	// context.Context directly. This is an optimization that saves
+	// 1 allocation.
+	parentCtx context.Context
+
+	// Routing path/method override used during the route search.
+	// See Mux#routeHTTP method.
+	RoutePath   string
+	RouteMethod string
+
+	// URLParams are the stack of routeParams captured during the
+	// routing lifecycle across a stack of sub-routers.
+	URLParams RouteParams
+
+	// Route parameters matched for the current sub-router. It is
+	// intentionally unexported so it can&#39;t be tampered.
+	routeParams RouteParams
+
+	// The endpoint routing pattern that matched the request URI path
+	// or `RoutePath` of the current sub-router. This value will update
+	// during the lifecycle of a request passing through a stack of
+	// sub-routers.
+	routePattern string
+
+	// Routing pattern stack throughout the lifecycle of the request,
+	// across all connected routers. It is a record of all matching
+	// patterns across a stack of sub-routers.
+	RoutePatterns []string
+
+	methodsAllowed   []methodTyp // allowed methods in case of a 405
+	methodNotAllowed bool
+}</pre></li>
+<li id="pex-ref-116"><code>mux.go, lines 52 to 57</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-17">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func NewMux() *Mux {
+	mux := &amp;Mux{tree: &amp;node{}, pool: &amp;sync.Pool{}}
+	mux.pool.New = func() any {
+		return NewRouteContext()
+	}
+	return mux</pre></li>
+<li id="pex-ref-117"><code>context.go, lines 82 to 96</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-18">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (x *Context) Reset() {
+	x.Routes = nil
+	x.RoutePath = &quot;&quot;
+	x.RouteMethod = &quot;&quot;
+	x.RoutePatterns = x.RoutePatterns[:0]
+	x.URLParams.Keys = x.URLParams.Keys[:0]
+	x.URLParams.Values = x.URLParams.Values[:0]
+
+	x.routePattern = &quot;&quot;
+	x.routeParams.Keys = x.routeParams.Keys[:0]
+	x.routeParams.Values = x.routeParams.Values[:0]
+	x.methodNotAllowed = false
+	x.methodsAllowed = x.methodsAllowed[:0]
+	x.parentCtx = nil
+}</pre></li>
+<li id="pex-ref-118"><code>context.go, lines 98 to 103</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-19">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// Clone a routing context so that it may be used outside of the request/response
+// lifecycle, e.g. in a goroutine that outlives the request handler.
+//
+// Clone must be called before the request handler returns; after that, the
+// original context is reset and put back into the pool for reuse by another
+// request, racing with the copy.</pre></li>
+<li id="pex-ref-119"><code>context.go, lines 147 to 158</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-20">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">func (x *Context) RoutePattern() string {
+	if x == nil {
+		return &quot;&quot;
+	}
+	routePattern := strings.Join(x.RoutePatterns, &quot;&quot;)
+	routePattern = replaceWildcards(routePattern)
+	if routePattern != &quot;/&quot; {
+		routePattern = strings.TrimSuffix(routePattern, &quot;//&quot;)
+		routePattern = strings.TrimSuffix(routePattern, &quot;/&quot;)
+	}
+	return routePattern
+}</pre></li>
+<li id="pex-ref-120"><code>context.go, lines 133 to 136</code> at the pinned commit <code>3a33ba578e0dd93444e0ff386cc26e665d92e31e</code>, cited by <a href="pages/tree.html#pex-cite-21">tree.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">// RoutePattern builds the routing pattern string for the particular
+// request, at the particular point during routing. This means, the value
+// will change throughout the execution of a request in a router. That is
+// why it&#39;s advised to only use this value after calling the next handler.</pre></li>
+</ol>
+<p><a href="index.html">Contents of this explanation</a></p>
+</main>
+</body>
+</html>

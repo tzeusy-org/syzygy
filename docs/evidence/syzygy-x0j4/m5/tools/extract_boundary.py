@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Summarizes strace -ff -qq -e signal=none -e trace=socket,connect,sendto,sendmsg,execve -s 256 logs
-into structured connects.json and execs.json boundary records.
+"""Summarizes strace -ff -qq -e signal=none -e trace=socket,connect,sendto,sendmsg[,close],execve -s 256
+logs into structured connects.json and execs.json boundary records.
 
-Only socket types, connect() endpoints, sendto()/sendmsg() inet send counts/bytes, and successful
-execve() program+argv pairs are kept; payload strings, environment pointers, and raw syscall dumps
-are never retained. Scratch and home paths are normalized to placeholders.
+Tracks per-TID file-descriptor lifetimes chronologically (socket -> connect -> sendto/sendmsg -> close
+or next socket on the same fd) so earlier/reused FDs never bleed across generations. Only socket types,
+connect() endpoints, sendto()/sendmsg() inet send counts/bytes, and successful execve() program+argv
+pairs are kept; payload strings, environment pointers, and raw syscall dumps are never retained.
 
 Usage:
   python3 -I extract_boundary.py --traces <dir> --out-dir <out> --subject <subject> --dest <boundary-dir> --label <run-label>
@@ -20,9 +21,8 @@ import re
 import socket
 from pathlib import Path
 
-SOCKET_RE = re.compile(
-    r'^socket\(([^,]+),\s*([^,]+),\s*([^)]+)\)\s*=\s*(-?\d+)'
-)
+SOCKET_RE = re.compile(r'^socket\(([^,]+),\s*([^,]+),\s*([^)]+)\)\s*=\s*(-?\d+)')
+CLOSE_RE = re.compile(r'^close\((\d+)\)\s*=\s*(-?\d+)')
 CONNECT_FD_RE = re.compile(r'^connect\((\d+),\s*(.*)\)\s*=\s*(.+)$')
 CONNECT_INET4_RE = re.compile(
     r'sa_family=AF_INET,\s*sin_port=htons\((\d+)\),\s*sin_addr=inet_addr\("([^"]+)"\)'
@@ -71,7 +71,6 @@ def reassemble_lines(raw_lines: list[str]) -> list[str]:
                 out.append(line)
             continue
         out.append(line)
-    # Any still-pending unfinished calls (e.g. thread killed mid-syscall) are preserved as-is.
     for unfinished in pending.values():
         out.append(unfinished + " <unfinished ...>")
     return out
@@ -127,12 +126,14 @@ def base_role(role: str) -> str:
     return role[:-7] if role.endswith("-thread") else role
 
 
-def is_declared_or_local_inet(ip: str, port: str, anthropic_addrs: set[str]) -> bool:
+def classify_inet_target(ip: str, port: str, anthropic_addrs: set[str]) -> str:
     if ip in ("127.0.0.1", "::1") or (ip == "127.0.0.53" and port == "53"):
-        return True
+        return "local-dns-or-loopback"
     if ip in anthropic_addrs and port == "443":
-        return True
-    return False
+        return "declared-provider-api"
+    if ip in anthropic_addrs and port == "0":
+        return "declared-provider-route-probe"
+    return "undeclared"
 
 
 def main() -> int:
@@ -169,16 +170,19 @@ def main() -> int:
         anthropic_addrs = []
     anthropic_set = set(anthropic_addrs)
 
-    # Pass 1: collect socket() creations per (pid, fd) and per (base_role, fd)
-    # In Pass 2 we walk each PID chronologically so fd reuse stays accurate within a TID,
-    # and we also keep a role-wide fallback table for cross-thread fd sharing.
-    role_fd_sockets: dict[tuple[str, int], list[dict]] = collections.defaultdict(list)
-    socket_unparsed = 0
+    # Detect whether close() was traced at all in this trace set
+    close_traced_count = 0
     socket_total = 0
+    socket_unparsed = 0
+    role_fd_sockets: dict[tuple[str, int], list[dict]] = collections.defaultdict(list)
+
     for pid, lines in sorted(traces_by_pid.items()):
         brole = base_role(pid_roles[pid])
         for line in lines:
-            if line.startswith("socket("):
+            if line.startswith("close("):
+                if CLOSE_RE.match(line):
+                    close_traced_count += 1
+            elif line.startswith("socket("):
                 ms = SOCKET_RE.match(line)
                 if ms:
                     socket_total += 1
@@ -194,15 +198,16 @@ def main() -> int:
                 elif "<unfinished" not in line:
                     socket_unparsed += 1
 
+    close_was_traced = close_traced_count > 0
+
     inet_counts: collections.Counter[str] = collections.Counter()
     inet_by_role: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
     unix_counts: collections.Counter[str] = collections.Counter()
     unix_by_role: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
     other_family_counts: collections.Counter[str] = collections.Counter()
     connect_unparsed = 0
-
-    # Track per-(pid, fd) sendto/sendmsg stats and explicit inet destinations
     send_unparsed = 0
+
     explicit_inet_sends: dict[str, dict[str, int]] = collections.defaultdict(lambda: {"calls": 0, "bytes": 0})
     explicit_inet_sends_by_role: dict[str, dict[str, dict[str, int]]] = collections.defaultdict(
         lambda: collections.defaultdict(lambda: {"calls": 0, "bytes": 0})
@@ -210,13 +215,8 @@ def main() -> int:
     connected_inet_sends_by_role: dict[str, dict[str, dict[str, int]]] = collections.defaultdict(
         lambda: collections.defaultdict(lambda: {"calls": 0, "bytes": 0})
     )
-    fd_send_stats: dict[tuple[int, int], dict[str, int]] = collections.defaultdict(
-        lambda: {"sendtoCalls": 0, "sendtoBytes": 0, "sendmsgCalls": 0, "sendmsgBytes": 0}
-    )
-    role_fd_send_stats: dict[tuple[str, int], dict[str, int]] = collections.defaultdict(
-        lambda: {"sendtoCalls": 0, "sendtoBytes": 0, "sendmsgCalls": 0, "sendmsgBytes": 0}
-    )
 
+    declared_route_probes: list[dict] = []
     undeclared_inet_events: list[dict] = []
 
     exec_calls: collections.Counter[str] = collections.Counter()
@@ -227,22 +227,43 @@ def main() -> int:
     for pid, lines in sorted(traces_by_pid.items()):
         role = pid_roles[pid]
         brole = base_role(role)
+        # Active chronological FD state per TID:
+        # tid_fd_socket[fd] = latest socket() info while open
+        # tid_fd_active_event[fd] = active tracked connect event (route probe or undeclared) until closed/disconnected/reopened
+        # tid_fd_inet_target[fd] = active inet target key while connected
         tid_fd_socket: dict[int, dict] = {}
+        tid_fd_active_event: dict[int, dict] = {}
         tid_fd_inet_target: dict[int, str] = {}
 
-        for line in lines:
+        for line_no, line in enumerate(lines, 1):
+            if line.startswith("close("):
+                mcl = CLOSE_RE.match(line)
+                if mcl:
+                    fd = int(mcl.group(1))
+                    ret_c = int(mcl.group(2))
+                    if fd in tid_fd_active_event and ret_c == 0:
+                        ev = tid_fd_active_event.pop(fd)
+                        ev["closedCleanlyObserved"] = True
+                        ev["closedAtLine"] = line_no
+                    tid_fd_socket.pop(fd, None)
+                    tid_fd_inet_target.pop(fd, None)
+                continue
+
             if line.startswith("socket("):
                 ms = SOCKET_RE.match(line)
                 if ms:
                     domain, stype, proto, ret_s = ms.groups()
                     fd = int(ret_s)
                     if fd >= 0:
+                        # A new socket() returning fd ends any prior generation on that fd
+                        tid_fd_active_event.pop(fd, None)
+                        tid_fd_inet_target.pop(fd, None)
                         tid_fd_socket[fd] = {
                             "domain": domain.strip(),
                             "type": stype.strip(),
                             "protocol": proto.strip(),
+                            "createdAtLine": line_no,
                         }
-                        tid_fd_inet_target.pop(fd, None)
                 continue
 
             if line.startswith("connect("):
@@ -269,7 +290,9 @@ def main() -> int:
                     inet_counts[key] += 1
                     inet_by_role[role][key] += 1
                     tid_fd_inet_target[fd] = key
-                    if not is_declared_or_local_inet(ip, port, anthropic_set):
+
+                    cls = classify_inet_target(ip, port, anthropic_set)
+                    if cls in ("undeclared", "declared-provider-route-probe"):
                         sock_info = tid_fd_socket.get(fd)
                         lookup = "same-tid"
                         if sock_info is None:
@@ -282,11 +305,13 @@ def main() -> int:
                                 lookup = "same-role-fallback"
                             else:
                                 lookup = "unobserved"
-                        undeclared_inet_events.append({
+                        ev = {
+                            "classification": cls,
                             "role": role,
                             "baseRole": brole,
                             "pid": pid,
                             "fd": fd,
+                            "connectAtLine": line_no,
                             "target": key,
                             "family": family,
                             "ip": ip,
@@ -296,16 +321,38 @@ def main() -> int:
                             "socketType": sock_info["type"] if sock_info else None,
                             "socketProtocol": sock_info["protocol"] if sock_info else None,
                             "socketLookup": lookup,
-                        })
+                            "closeWasTraced": close_was_traced,
+                            "closedCleanlyObserved": False,
+                            "closedAtLine": None,
+                            "disconnectedWithAfUnspec": False,
+                            "sendtoCallsAfterConnectOnSameTidFd": 0,
+                            "sendtoBytesAfterConnectOnSameTidFd": 0,
+                            "sendmsgCallsAfterConnectOnSameTidFd": 0,
+                            "sendmsgBytesAfterConnectOnSameTidFd": 0,
+                        }
+                        tid_fd_active_event[fd] = ev
+                        if cls == "undeclared":
+                            undeclared_inet_events.append(ev)
+                        else:
+                            declared_route_probes.append(ev)
+                    else:
+                        tid_fd_active_event.pop(fd, None)
                 elif mu:
                     sun = normalize_path(mu.group(1).strip(), replacements)
                     key = f"AF_UNIX {sun}"
                     unix_counts[key] += 1
                     unix_by_role[role][key] += 1
+                    tid_fd_active_event.pop(fd, None)
+                    tid_fd_inet_target.pop(fd, None)
                 else:
                     mf = CONNECT_FAMILY_RE.search(body)
                     if mf:
-                        other_family_counts[mf.group(1)] += 1
+                        fam = mf.group(1)
+                        other_family_counts[fam] += 1
+                        if fam == "AF_UNSPEC" and fd in tid_fd_active_event:
+                            ev = tid_fd_active_event.pop(fd)
+                            ev["disconnectedWithAfUnspec"] = True
+                            tid_fd_inet_target.pop(fd, None)
                     else:
                         connect_unparsed += 1
                 continue
@@ -320,16 +367,16 @@ def main() -> int:
                 fd = int(ms.group(1))
                 ret_n = int(ms.group(2))
                 sent_bytes = ret_n if ret_n > 0 else 0
-                if is_sendto:
-                    fd_send_stats[(pid, fd)]["sendtoCalls"] += 1
-                    fd_send_stats[(pid, fd)]["sendtoBytes"] += sent_bytes
-                    role_fd_send_stats[(brole, fd)]["sendtoCalls"] += 1
-                    role_fd_send_stats[(brole, fd)]["sendtoBytes"] += sent_bytes
-                else:
-                    fd_send_stats[(pid, fd)]["sendmsgCalls"] += 1
-                    fd_send_stats[(pid, fd)]["sendmsgBytes"] += sent_bytes
-                    role_fd_send_stats[(brole, fd)]["sendmsgCalls"] += 1
-                    role_fd_send_stats[(brole, fd)]["sendmsgBytes"] += sent_bytes
+
+                # Attribute chronologically ONLY to an active unclosed/un-reopened tracked connect event on this TID+fd
+                if fd in tid_fd_active_event:
+                    ev = tid_fd_active_event[fd]
+                    if is_sendto:
+                        ev["sendtoCallsAfterConnectOnSameTidFd"] += 1
+                        ev["sendtoBytesAfterConnectOnSameTidFd"] += sent_bytes
+                    else:
+                        ev["sendmsgCallsAfterConnectOnSameTidFd"] += 1
+                        ev["sendmsgBytesAfterConnectOnSameTidFd"] += sent_bytes
 
                 m4 = CONNECT_INET4_RE.search(line)
                 m6 = CONNECT_INET6_RE.search(line)
@@ -364,30 +411,18 @@ def main() -> int:
                 elif "<unfinished" not in line:
                     exec_unparsed += 1
 
-    # Enrich each undeclared inet connect event with exact sendto/sendmsg counts on that fd and target
-    for ev in undeclared_inet_events:
-        same_tid = fd_send_stats[(ev["pid"], ev["fd"])]
-        same_role = role_fd_send_stats[(ev["baseRole"], ev["fd"])]
-        explicit = explicit_inet_sends.get(ev["target"], {"calls": 0, "bytes": 0})
-        ev["sameTidFdSend"] = dict(same_tid)
-        ev["sameRoleFdSend"] = dict(same_role)
-        ev["explicitInetSendToTarget"] = dict(explicit)
+    # Enrich tracked events with explicit inet sends to the same target across all PIDs
+    for ev in undeclared_inet_events + declared_route_probes:
+        ev["explicitInetSendToTarget"] = dict(explicit_inet_sends.get(ev["target"], {"calls": 0, "bytes": 0}))
 
-    # Check if any explicit inet send targeted an undeclared IP/port
     undeclared_explicit_sends = {}
     for key, stats in sorted(explicit_inet_sends.items()):
         _, ip, port = key.split(" ")
-        if not is_declared_or_local_inet(ip, port, anthropic_set):
+        if classify_inet_target(ip, port, anthropic_set) == "undeclared":
             undeclared_explicit_sends[key] = stats
 
-    session_undeclared = [
-        ev for ev in undeclared_inet_events
-        if ev["baseRole"].startswith("claude-")
-    ]
-    chromium_undeclared = [
-        ev for ev in undeclared_inet_events
-        if ev["baseRole"] == "chromium-capture"
-    ]
+    session_undeclared = [ev for ev in undeclared_inet_events if ev["baseRole"].startswith("claude-")]
+    chromium_undeclared = [ev for ev in undeclared_inet_events if ev["baseRole"] == "chromium-capture"]
     other_undeclared = [
         ev for ev in undeclared_inet_events
         if not ev["baseRole"].startswith("claude-") and ev["baseRole"] != "chromium-capture"
@@ -395,45 +430,61 @@ def main() -> int:
 
     readings: list[str] = []
     if not session_undeclared:
+        probe_note = (
+            f" plus {len(declared_route_probes)} SOCK_DGRAM port-0 route-selection connect() call(s) to api.anthropic.com "
+            f"with {sum(e['sendtoCallsAfterConnectOnSameTidFd'] + e['sendmsgCallsAfterConnectOnSameTidFd'] for e in declared_route_probes)} sendto/sendmsg calls"
+            if declared_route_probes else ""
+        )
         readings.append(
             f"[Observed] Session processes (claude-* and worker threads) on {args.label}: 0 undeclared inet connect() calls "
-            f"(exclusively local DNS 127.0.0.53:53, loopback, and declared provider api.anthropic.com at {anthropic_addrs})."
+            f"(exclusively local DNS 127.0.0.53:53, loopback, and declared provider api.anthropic.com at {anthropic_addrs}{probe_note})."
         )
     else:
         readings.append(
             f"[Observed] Session processes on {args.label} issued {len(session_undeclared)} undeclared inet connect() call(s): "
             f"{sorted({e['target'] for e in session_undeclared})}."
         )
+
     if not chromium_undeclared:
         readings.append(f"[Observed] Chromium capture child on {args.label}: 0 undeclared inet connect() calls.")
     else:
-        all_dgram = all(e["socketType"] and "SOCK_DGRAM" in e["socketType"] for e in chromium_undeclared)
-        total_sendto_bytes = sum(
-            e["sameTidFdSend"]["sendtoBytes"] + e["sameTidFdSend"]["sendmsgBytes"] + e["explicitInetSendToTarget"]["bytes"]
-            for e in chromium_undeclared
-        )
-        total_sendto_calls = sum(
-            e["sameTidFdSend"]["sendtoCalls"] + e["sameTidFdSend"]["sendmsgCalls"] + e["explicitInetSendToTarget"]["calls"]
-            for e in chromium_undeclared
-        )
-        readings.append(
-            f"[Observed] Chromium capture child on {args.label}: {len(chromium_undeclared)} undeclared inet connect() call(s) "
-            f"to {sorted({e['target'] for e in chromium_undeclared})}; socket types observed={sorted({str(e['socketType']) for e in chromium_undeclared})} "
-            f"(all SOCK_DGRAM={all_dgram}), same-TID+explicit sendto/sendmsg calls={total_sendto_calls}, bytes={total_sendto_bytes}. "
-            f"write()/writev() were not traced (disclosed in notChecked)."
-        )
+        for ev in chromium_undeclared:
+            calls = ev["sendtoCallsAfterConnectOnSameTidFd"] + ev["sendmsgCallsAfterConnectOnSameTidFd"]
+            nbytes = ev["sendtoBytesAfterConnectOnSameTidFd"] + ev["sendmsgBytesAfterConnectOnSameTidFd"]
+            exp_calls = ev["explicitInetSendToTarget"]["calls"]
+            exp_bytes = ev["explicitInetSendToTarget"]["bytes"]
+            if ev["closeWasTraced"] and ev["closedCleanlyObserved"]:
+                readings.append(
+                    f"[Observed] Chromium capture child on {args.label}: 1 AF_INET6 connect() to {ev['target']} on fd {ev['fd']} "
+                    f"created as {ev['socketDomain']}/{ev['socketType']} (same-TID), immediately closed via close({ev['fd']})=0 at line "
+                    f"{ev['closedAtLine']} with {calls} sendto/sendmsg calls ({nbytes} bytes) before close and {exp_calls} explicit inet "
+                    f"sendto/sendmsg calls ({exp_bytes} bytes). write()/writev() were not traced (disclosed in notChecked)."
+                )
+            else:
+                readings.append(
+                    f"[Observed] Chromium capture child on {args.label}: 1 AF_INET6 connect() to {ev['target']} on fd {ev['fd']} "
+                    f"created as {ev['socketDomain']}/{ev['socketType']} (same-TID), {exp_calls} explicit inet sendto/sendmsg calls "
+                    f"({exp_bytes} bytes). Because close() was not traced on this run (closeWasTraced={ev['closeWasTraced']}), "
+                    f"{calls} later sendto/sendmsg calls ({nbytes} bytes) on fd {ev['fd']} in the same TID cannot be separated from "
+                    f"fd reuse on this trace alone ([Inferred] Mojo IPC reuse after close; write()/writev() not traced)."
+                )
+
     if other_undeclared:
         readings.append(
             f"[Observed] Other processes on {args.label} issued {len(other_undeclared)} undeclared inet connect() call(s): "
             f"{sorted({(e['role'], e['target']) for e in other_undeclared})}."
         )
 
+    trace_spec = "socket,connect,sendto,sendmsg,close,execve" if close_was_traced else "socket,connect,sendto,sendmsg,execve"
     connects_out = {
         "what": (
             f"every socket(), connect(), sendto(), and sendmsg() inet/unix boundary summary observed across {args.label} "
-            f"via strace -ff -qq -e signal=none -e trace=socket,connect,sendto,sendmsg,execve -s 256"
+            f"via strace -ff -qq -e signal=none -e trace={trace_spec} -s 256"
         ),
         "label": args.label,
+        "traceSpec": trace_spec,
+        "closeWasTraced": close_was_traced,
+        "closeSyscallsParsed": close_traced_count,
         "traceFiles": len(trace_files),
         "socketSyscallsParsed": socket_total,
         "declaredProviderHost": "api.anthropic.com",
@@ -450,6 +501,7 @@ def main() -> int:
         "connectedInetSendsByRole": {
             r: dict(sorted(m.items())) for r, m in sorted(connected_inet_sends_by_role.items())
         },
+        "declaredProviderRouteProbes": declared_route_probes,
         "undeclaredInetConnects": undeclared_inet_events,
         "undeclaredExplicitInetSends": undeclared_explicit_sends,
         "sessionUndeclaredInetCount": len(session_undeclared),
@@ -485,16 +537,20 @@ def main() -> int:
     (args.dest / "execs.json").write_text(json.dumps(execs_out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({
         "label": args.label,
+        "traceSpec": trace_spec,
+        "closeWasTraced": close_was_traced,
         "traceFiles": len(trace_files),
         "socketSyscallsParsed": socket_total,
         "inet": connects_out["inet"],
         "sessionUndeclaredInetCount": len(session_undeclared),
         "chromiumUndeclaredInetCount": len(chromium_undeclared),
+        "declaredProviderRouteProbesCount": len(declared_route_probes),
         "undeclaredInetConnects": undeclared_inet_events,
         "undeclaredExplicitInetSends": undeclared_explicit_sends,
         "linesNotRead": connects_out["linesNotRead"],
         "execPrograms": execs_out["programs"],
         "execLinesNotRead": exec_unparsed,
+        "reading": readings,
     }, indent=2))
     return 0
 

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: one request, step by step</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<header data-pex-framing="">
+  <p>chi, explained for a newcomer</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html" aria-current="page" class="current">One request, step by step</a></li>
+    <li><a href="branches.html">Branches and failures</a></li>
+    <li><a href="defaults.html">Defaults and registration rules</a></li>
+    <li><a href="state.html">Routing state</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<h1 data-pex-framing="">One request, step by step</h1>
+
+<section id="setup">
+  <h2 data-pex-framing="">Before the request: registering the route</h2>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L155-L157"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-1"></span>Calling
+    <code>r.Get("/users/{userID}", h)</code> registers <code>h</code> for the GET method only, through the
+    mux's internal <code>handle</code> method.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-117">[evidence: mux.go, lines 155 to 157]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L431-L438"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-2"></span><code>handle</code> panics unless the pattern
+    begins with <code>/</code>. On the first registration of a top-level (not inline) mux it also builds the
+    mux's single computed handler: the middleware chain wrapped around the router.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-118">[evidence: mux.go, lines 431 to 438]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="mux.go#L449-L450"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>It then inserts the handler into the radix
+    tree under that pattern.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-119">[evidence: mux.go, lines 449 to 450]</a></span></p>
+  <p data-pex-kind="implementation" data-pex-ref="tree.go#L302-L319"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-4"></span>When a pattern has static text before a
+    parameter, the tree stores the static part (here <code>/users/</code>) as one node and the parameter
+    (<code>{userID}</code>) as a child node of its own.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-120">[evidence: tree.go, lines 302 to 319]</a></span></p>
+</section>
+
+<section id="journey" data-pex-journey=""><span data-pex-shell="anchor" id="pex-journey-1"></span>
+  <h2 data-pex-framing="">The journey: <code>GET /users/42</code></h2>
+
+  <p id="input" class="input" data-pex-kind="declares" data-pex-input="" data-pex-ref="README.md#L254-L257"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-5"></span>The input:
+    an HTTP request <code>GET /users/42</code> reaches a router that has the route
+    <code>/users/{userID}</code>. The README says such named parameters are fetched at run time with
+    <code>chi.URLParam(r, "userID")</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-121">[evidence: README.md, lines 254 to 257]</a></span></p>
+
+  <ol class="steps" data-pex-framing="">
+    <li id="step-1" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L63-L68"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-6"></span>
+      <strong>ServeHTTP checks for routes.</strong> The <code>net/http</code> server calls
+      <code>Mux.ServeHTTP</code>. If the mux has no computed handler yet (for example because nothing has been
+      registered on it), it answers through the not-found handler and the journey ends there. Our mux has a
+      route, so it has a computed handler and the request continues.
+      <a href="#step-2">Next: step 2</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-122">[evidence: mux.go, lines 63 to 68]</a></span></li>
+
+    <li id="step-2" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L70-L87"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-7"></span>
+      <strong>A routing context from the pool.</strong> If a parent router already put a chi routing
+      <code>Context</code> on the request, <code>ServeHTTP</code> skips the rest of this step and runs its
+      computed handler with that context; that is how a mounted sub-router shares its parent's context.
+      Our request reaches a top-level router, so there is none: it takes a <code>Context</code> from its
+      <code>sync.Pool</code>, resets it, records the mux as its <code>Routes</code> and the request's
+      context as its parent, and attaches it to a copy of the request under <code>RouteCtxKey</code>.
+      <a href="#step-3">Next: step 3</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-123">[evidence: mux.go, lines 70 to 87]</a></span></li>
+
+    <li id="step-3" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L89-L90"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-8"></span>
+      <strong>The middleware chain runs.</strong> <code>ServeHTTP</code> calls the mux's computed handler,
+      which is <code>chain(mx.middlewares, routeHTTP)</code>
+      (<span data-pex-ref="mux.go#L525-L527"><span data-pex-shell="anchor" id="pex-cite-9"></span><code>mux.go</code> lines 525–527<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-125">[evidence: mux.go, lines 525 to 527]</a></span></span>).
+      <span data-pex-ref="chain.go#L42-L48"><span data-pex-shell="anchor" id="pex-cite-10"></span><code>chain</code> wraps the endpoint with the last middleware
+      first, so the first middleware given to <code>Use</code> is the outermost and runs first<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-126">[evidence: chain.go, lines 42 to 48]</a></span></span>; each
+      one calls the next, and the innermost calls <code>routeHTTP</code>. With no middleware,
+      <span data-pex-ref="chain.go#L37-L40"><span data-pex-shell="anchor" id="pex-cite-11"></span><code>chain</code> returns <code>routeHTTP</code> itself<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-127">[evidence: chain.go, lines 37 to 40]</a></span></span>.
+      A middleware may instead answer and not call the next one, which the code comment calls the
+      <span data-pex-ref="mux.go#L96-L99"><span data-pex-shell="anchor" id="pex-cite-12"></span>opportunity to respond early<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-128">[evidence: mux.go, lines 96 to 99]</a></span></span>; then the request never reaches
+      the router.
+      <a href="#step-4">Next: step 4</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-124">[evidence: mux.go, lines 89 to 90]</a></span></li>
+
+    <li id="step-4" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L457-L470"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-13"></span>
+      <strong>The routing path is chosen.</strong> <code>routeHTTP</code> reads the routing
+      <code>Context</code> back from the request. The path it matches is <code>rctx.RoutePath</code> when a
+      parent router set one; otherwise the request's raw, still-escaped URL path when it has one, or else
+      the decoded <code>URL.Path</code>; an empty path becomes <code>/</code>. For our request the path is
+      <code>/users/42</code>.
+      <a href="#step-5">Next: step 5</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-129">[evidence: mux.go, lines 457 to 470]</a></span></li>
+
+    <li id="step-5" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L472-L480"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-14"></span>
+      <strong>The method is checked.</strong> Unless something already set <code>rctx.RouteMethod</code>,
+      the request's own method is used. If that method is not in chi's method table, <code>routeHTTP</code>
+      calls the method-not-allowed handler (by default a bare 405) and stops. GET is in the table
+      (<span data-pex-ref="tree.go#L42-L53"><span data-pex-shell="anchor" id="pex-cite-15"></span><code>tree.go</code> lines 42–53<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-131">[evidence: tree.go, lines 42 to 53]</a></span></span>), so routing continues
+      with GET's bit.
+      <a href="#step-6">Next: step 6</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-130">[evidence: mux.go, lines 472 to 480]</a></span></li>
+
+    <li id="step-6" data-pex-step="" data-pex-kind="implementation" data-pex-ref="tree.go#L383-L406"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-16"></span>
+      <strong>The tree is searched.</strong> <code>FindRoute</code> clears the per-router parameters and
+      walks the radix tree. If the walk finds no node, it returns no handler and records nothing; then
+      <a href="branches.html#no-route">the no-route branch</a> applies. When it finds one, it appends the
+      parameters the walk captured to <code>rctx.URLParams</code>, and the matched endpoint's pattern to
+      <code>rctx.RoutePatterns</code>, and returns that endpoint's handler for the method.
+      <span data-pex-ref="tree.go#L414-L434"><span data-pex-shell="anchor" id="pex-cite-17"></span>At each node the walk tries children grouped by type, in the
+      order static, regexp, param, catch-all; a static child matches when the path starts with its
+      prefix.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-133">[evidence: tree.go, lines 414 to 434]</a></span></span>
+      <span data-pex-ref="tree.go#L436-L470"><span data-pex-shell="anchor" id="pex-cite-18"></span>A <code>{param}</code> child takes the text up to the node's
+      tail byte, or to the end of the path when that byte is <code>/</code> and none follows; it never takes
+      a stretch that contains <code>/</code>, and it does not match when nothing of the path is left; a
+      regexp child must also match its expression.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-134">[evidence: tree.go, lines 436 to 470]</a></span></span>
+      <span data-pex-ref="tree.go#L543-L554"><span data-pex-shell="anchor" id="pex-cite-19"></span>When a child leads nowhere, the walk drops the parameter it
+      took there and tries the next child.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-135">[evidence: tree.go, lines 543 to 554]</a></span></span>
+      For <code>/users/42</code>, the static node <code>/users/</code> matches, then the
+      <code>{userID}</code> node takes <code>42</code>, and that node holds a GET handler.
+      <a href="#step-7">Next: step 7</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-132">[evidence: tree.go, lines 383 to 406]</a></span></li>
+
+    <li id="step-7" data-pex-step="" data-pex-kind="implementation" data-pex-ref="mux.go#L483-L491"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-20"></span>
+      <strong>Path values are set and the handler is called.</strong> When the search returned a handler,
+      <code>routeHTTP</code> copies each URL parameter onto the standard request with
+      <code>r.SetPathValue</code>, so <code>r.PathValue("userID")</code> works too; sets
+      <code>r.Pattern</code> to the full matched pattern; and calls the handler.
+      <a href="#step-8">Next: step 8</a><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-136">[evidence: mux.go, lines 483 to 491]</a></span></li>
+
+    <li id="step-8" data-pex-step="" data-pex-kind="implementation" data-pex-ref="context.go#L10-L21"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-21"></span>
+      <strong>The handler reads the parameter.</strong> <code>chi.URLParam(r, "userID")</code> finds the
+      routing <code>Context</code> on the request and asks it for the key; with no routing
+      <code>Context</code> on the request it returns the empty string.
+      <span data-pex-ref="context.go#L124-L131"><span data-pex-shell="anchor" id="pex-cite-22"></span>The <code>Context</code> searches its parameters from the
+      last one back, so a value set by an inner sub-router wins over an outer one with the same name, and an
+      absent key gives the empty string.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-138">[evidence: context.go, lines 124 to 131]</a></span></span> Here it returns <code>42</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-137">[evidence: context.go, lines 10 to 21]</a></span></li>
+  </ol>
+
+  <p id="outcome" class="outcome" data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="mux.go#L89-L91"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-23"></span>The
+    outcome: the handler writes its response to the <code>ResponseWriter</code> that <code>net/http</code>
+    passed in, and when the whole chain has returned, <code>ServeHTTP</code> puts the routing
+    <code>Context</code> back into the pool for a later request.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-139">[evidence: mux.go, lines 89 to 91]</a></span></p>
+</section>
+
+<section id="after">
+  <h2 data-pex-framing="">Where the journey turns or stops</h2>
+  <p id="branch-no-route" class="branch" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="mux.go#L494-L498"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-24"></span>Branch,
+    no handler found: when the tree found the path but no handler for this method, <code>routeHTTP</code>
+    calls the method-not-allowed handler with the methods the path does allow (by default a 405 with an
+    <code>Allow</code> header); otherwise it calls the not-found handler (by default
+    <code>http.NotFound</code>). <a href="branches.html#no-route">More on this branch</a>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-140">[evidence: mux.go, lines 494 to 498]</a></span></p>
+  <p id="branch-panic" class="branch" data-pex-branch="" data-pex-kind="implementation" data-pex-ref="middleware/recoverer.go#L22-L49"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-25"></span>Branch,
+    the handler panics: if the <code>Recoverer</code> middleware is in the chain, it recovers the panic,
+    logs it with a stack trace and writes status 500, unless the request carries
+    <code>Connection: Upgrade</code>; a panic with <code>http.ErrAbortHandler</code> is re-raised instead.
+    <a href="branches.html#panic">More on panics</a>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-141">[evidence: middleware/recoverer.go, lines 22 to 49]</a></span></p>
+  <p id="limit-context" class="limit" data-pex-limit="" data-pex-kind="declares" data-pex-ref="context.go#L98-L103"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-26"></span>Limit,
+    the routing context ends with the request: the code comment says a goroutine that outlives the handler
+    must use <code>Clone</code>, called before the handler returns, because the original is then reset and
+    reused by another request. <a href="state.html#lifecycle">More on routing state</a><span data-pex-shell="failed-check" data-pex-check="link" id="pex-link-1"> Check failed: this link does not resolve in the site (pages/state.html holds no element with the id lifecycle; pages/state.html stands as a notice in place of the page, which publication refused (unlisted-construct)).</span><span data-pex-shell="what-a-check-shows"> What a check shows: a resolving reference shows only that the cited text exists at the pinned commit, not that a statement is right.</span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-142">[evidence: context.go, lines 98 to 103]</a></span></p>
+</section>
+
+<section id="figure">
+  <h2 data-pex-framing="">The journey as a figure</h2>
+  <figure id="fig-journey" data-pex-figure="" data-pex-kind="implementation"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 515" role="img" aria-label="The eight steps of one request">
+      <g fill="#f6f8fa" stroke="#57606a" stroke-width="1.5">
+        <rect x="30" y="15" width="400" height="36" rx="6"/>
+        <rect x="30" y="71" width="400" height="36" rx="6"/>
+        <rect x="30" y="127" width="400" height="36" rx="6"/>
+        <rect x="30" y="183" width="400" height="36" rx="6"/>
+        <rect x="30" y="239" width="400" height="36" rx="6"/>
+        <rect x="30" y="295" width="400" height="36" rx="6"/>
+        <rect x="30" y="351" width="400" height="36" rx="6"/>
+        <rect x="30" y="407" width="400" height="36" rx="6"/>
+      </g>
+      <rect x="30" y="463" width="400" height="36" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+      <g font-size="14" font-family="system-ui, sans-serif" fill="#1b1f24">
+        <text x="230" y="38" text-anchor="middle" data-pex-ref="mux.go#L63-L68">1. ServeHTTP checks for routes</text>
+        <text x="230" y="94" text-anchor="middle" data-pex-ref="mux.go#L77-L87">2. Routing context from the pool</text>
+        <text x="230" y="150" text-anchor="middle" data-pex-ref="mux.go#L89-L90">3. Middleware chain runs</text>
+        <text x="230" y="206" text-anchor="middle" data-pex-ref="mux.go#L459-L470">4. Routing path chosen</text>
+        <text x="230" y="262" text-anchor="middle" data-pex-ref="mux.go#L472-L480">5. Method checked</text>
+        <text x="230" y="318" text-anchor="middle" data-pex-ref="tree.go#L383-L406">6. Tree search</text>
+        <text x="230" y="374" text-anchor="middle" data-pex-ref="mux.go#L483-L491">7. Path values set, handler called</text>
+        <text x="230" y="430" text-anchor="middle" data-pex-ref="context.go#L10-L21">8. Handler reads URLParam</text>
+        <text x="230" y="486" text-anchor="middle" data-pex-ref="mux.go#L89-L91">Response written, context back to pool</text>
+      </g>
+      <g fill="none" stroke="#1b1f24" stroke-width="2">
+        <path data-pex-edge="" data-pex-ref="mux.go#L70-L81" d="M230 51 L230 71 M224 63 L230 71 L236 63"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L87-L90" d="M230 107 L230 127 M224 119 L230 127 L236 119"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L526" d="M230 163 L230 183 M224 175 L230 183 L236 175"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L459-L476" d="M230 219 L230 239 M224 231 L230 239 L236 231"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L476-L483" d="M230 275 L230 295 M224 287 L230 295 L236 287"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L483-L491" d="M230 331 L230 351 M224 343 L230 351 L236 343"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L491" d="M230 387 L230 407 M224 399 L230 407 L236 399"/>
+        <path data-pex-edge="" data-pex-ref="mux.go#L90-L91" d="M230 443 L230 463 M224 455 L230 463 L236 455"/>
+      </g>
+    </svg>
+    <figcaption>The eight steps of <code>GET /users/42</code>, in the order they run, ending in the response.</figcaption>
+    <div data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+      <p>Read top to bottom; each arrow means the next step runs once the one above has passed the request on.</p>
+      <ul>
+        <li>1. ServeHTTP checks for routes: continues only when the mux has a computed handler.</li>
+        <li>2. Routing context from the pool: taken, reset and attached, unless a parent router already attached one.</li>
+        <li>3. Middleware chain runs: outermost middleware first, the innermost calls routeHTTP; a middleware that answers early ends the journey here.</li>
+        <li>4. Routing path chosen: RoutePath, else the raw path, else the decoded path, else <code>/</code>.</li>
+        <li>5. Method checked: continues only when the method is in chi's table.</li>
+        <li>6. Tree search: continues only when a handler is found for the path and method.</li>
+        <li>7. Path values set, handler called.</li>
+        <li>8. Handler reads URLParam and gets <code>42</code>.</li>
+        <li>Outcome: Response written, context back to pool.</li>
+      </ul>
+    </div>
+    <p data-pex-gap="fig-journey">The figure draws only the path that reaches the handler. The exits at
+      steps 1, 5 and 6 (not-found and method-not-allowed answers) are drawn on the
+      <a href="branches.html#fig-branches">branches page</a>.</p>
+  <p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-100">[evidence: mux.go, lines 63 to 68]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-101">[evidence: mux.go, lines 77 to 87]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-102">[evidence: mux.go, lines 89 to 90]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-103">[evidence: mux.go, lines 459 to 470]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-104">[evidence: mux.go, lines 472 to 480]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-105">[evidence: tree.go, lines 383 to 406]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-106">[evidence: mux.go, lines 483 to 491]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-107">[evidence: context.go, lines 10 to 21]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-108">[evidence: mux.go, lines 89 to 91]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-109">[evidence: mux.go, lines 70 to 81]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-110">[evidence: mux.go, lines 87 to 90]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-111">[evidence: mux.go, line 526]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-112">[evidence: mux.go, lines 459 to 476]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-113">[evidence: mux.go, lines 476 to 483]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-114">[evidence: mux.go, lines 483 to 491]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-115">[evidence: mux.go, line 491]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-116">[evidence: mux.go, lines 90 to 91]</a></span></p></figure>
+</section>
+
+</main>
+</body>
+</html>

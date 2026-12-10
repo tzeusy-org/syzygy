@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chi: sources this site cites</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One request, step by step</a></li>
+    <li><a href="conditions.html">404, 405 and other conditions</a></li>
+    <li><a href="tree.html">The routing tree</a></li>
+    <li><a href="sources.html" aria-current="page">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">Sources</h1>
+<p data-pex-framing="">Every file this site cites, with what it holds. Paths are relative to the repository root at the commit this site describes. Each entry's reference points to the lines that best show what the file is about.</p>
+
+<section id="core">
+  <h2 data-pex-framing="">The router package (<code>github.com/go-chi/chi/v5</code>)</h2>
+  <dl data-pex-framing="">
+    <dt><code>chi.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chi.go#L61-L140"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-1"></span>Package documentation on URL patterns, <code>NewRouter</code>, and the <code>Router</code>, <code>Routes</code> and <code>Middlewares</code> types that every router satisfies.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-86">[evidence: chi.go, lines 61 to 140]</a></span></dd>
+    <dt><code>mux.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="mux.go#L21-L92"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-2"></span>The <code>Mux</code> type and its <code>ServeHTTP</code>, where every request enters; the same file holds route registration, <code>Mount</code>, <code>routeHTTP</code> and the default 404 and 405 handlers.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-87">[evidence: mux.go, lines 21 to 92]</a></span></dd>
+    <dt><code>tree.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="tree.go#L97-L122"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>The radix tree: node kinds, insertion of patterns, the recursive <code>findRoute</code> search, pattern parsing, the method table, and <code>Walk</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-88">[evidence: tree.go, lines 97 to 122]</a></span></dd>
+    <dt><code>context.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="context.go#L45-L79"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-4"></span>The routing <code>Context</code> carried by each request, <code>URLParam</code>, <code>RouteContext</code>, <code>Reset</code>, <code>Clone</code> and <code>RoutePattern</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-89">[evidence: context.go, lines 45 to 79]</a></span></dd>
+    <dt><code>chain.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="chain.go#L34-L49"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-5"></span>The <code>chain</code> function that wraps a handler in a list of middlewares, and the exported <code>Chain</code> and <code>ChainHandler</code> built on it.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-90">[evidence: chain.go, lines 34 to 49]</a></span></dd>
+  </dl>
+</section>
+
+<section id="middleware">
+  <h2 data-pex-framing="">The optional middleware package</h2>
+  <dl data-pex-framing="">
+    <dt><code>middleware/timeout.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="middleware/timeout.go#L32-L48"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-6"></span><code>Timeout</code>: puts a deadline on the request context and writes 504 if it passed.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-91">[evidence: middleware/timeout.go, lines 32 to 48]</a></span></dd>
+    <dt><code>middleware/recoverer.go</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="middleware/recoverer.go#L22-L49"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-7"></span><code>Recoverer</code>: recovers panics, logs them and writes 500; the rest of the file formats the stack trace.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-92">[evidence: middleware/recoverer.go, lines 22 to 49]</a></span></dd>
+  </dl>
+</section>
+
+<section id="docs">
+  <h2 data-pex-framing="">Project documents</h2>
+  <dl data-pex-framing="">
+    <dt><code>README.md</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="README.md#L6-L19"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-8"></span>The project's own description and aims, followed by install steps, features, examples, the <code>Router</code> interface, the list of middlewares, guidance on choosing one, and benchmarks.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-93">[evidence: README.md, lines 6 to 19]</a></span></dd>
+  </dl>
+</section>
+</main>
+</body>
+</html>

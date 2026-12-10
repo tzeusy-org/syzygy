@@ -1,0 +1,94 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "evidence.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/branches.html",
+      "pages/state.html",
+      "pages/defaults.html",
+      "pages/sources.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 0,
+      "why": "I read the first screen from reading order, because no capture was handed over. The authored overview (pages/index.html) was refused at publication, and what stands in its place is a refusal notice. The contents page (index.html) opens with the disclosure link, the authorship line and 'No stop: the published pages mark no opening, journey or figure.' Neither page says what chi is for, so the first screen is navigation and metadata. The only published pages are deep pages. defaults.html opens with a framing header, 'chi, explained for a newcomer', and then a table of defaults. A reader has to open source or the README entry on sources.html to learn that chi is a router. Reader task 1 cannot be answered from the opening."
+    },
+    "explanation and useful depth": {
+      "score": 0,
+      "why": "The journey page (pages/journey.html) was refused, and no published element carries data-pex-journey. The published pages are a defaults-and-panics table (defaults.html) and a file list (sources.html). They state facts with references but never say how a request goes from input to outcome. I tried reader tasks 2 and 3 from the pages alone and could not answer either: there is no journey, and branches.html is a refusal notice. Task 4 works from either published page, and task 5 works from sources.html#not-covered, which states two Unknowns with their reasons. Depth is good where the content exists, for example the 405 row and the Recoverer's Upgrade exception. The 0 anchor applies because the journey is absent."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "I read defaults.html and sources.html in full, text and markup. I judged density from the text and its blocks, since there was no capture. Their heading outlines read as an outline: 'Defaults and registration rules' > 'What happens when you configure nothing', 'Order rules', 'Registration mistakes that panic'; 'Sources' > router, optional middleware, documentation, 'Not covered'. The tables hold tabular facts and the prose holds the ordering rules. Qualifications mostly sit in their rows, for example '500, except when the request's Connection header is Upgrade'. This leans toward 4 but falls short: defaults.html opens straight into a ten-row table, with no sentence stating the page's point, and on sources.html the Recoverer entry drops a condition that is only stated on another page (see trust failures). The cap was not applied: the site publishes no opening or journey statements to filter."
+    },
+    "navigation and evidence access": {
+      "score": 1,
+      "why": "Evidence access is good. Each reference sits at its claim, in a row or paragraph. I followed defaults.html#pex-cite-11 to evidence.html#pex-ref-11 and sources.html#pex-cite-6 to evidence.html#pex-ref-34: each shows the cited lines at the pinned commit and links back to its citing anchor in one step. Route navigation fails. The contents page lists 'No stop', and four of the six items in the authored navigation on defaults.html and sources.html ('Overview', 'One request, step by step', 'Branches and failures', 'Routing state') lead to refusal notices whose only onward link goes back to the contents. A reader cannot tell where to begin or what comes next. The cap does not formally apply, because there is no published opening or journey step to stop at; their absence is why this sits at 1 and not 2."
+    },
+    "visual explanation": {
+      "score": 0,
+      "why": "No layout capture was handed over, so this score rests on markup only. Neither published page (defaults.html, sources.html) holds an element marked data-pex-figure or any SVG drawing. The pages that likely held figures (journey, branches, state, overview; each was refused for an unlisted attribute on <g>) are refusal notices. So no required relationship is drawn. In particular, the flow of a request from Mux.ServeHTTP through the middleware chain to routeHTTP, the tree lookup and the handler is not drawn anywhere published. A deleted or refused figure does not make this dimension not-applicable."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "checks.json records no keyboard check, and no desktop or narrow capture was handed over, so I could not score focus, tab order, contrast or reflow. From the markup, the two published pages each have one h1 with h2 sections, main and nav landmarks, and scoped table headers, but that is not enough evidence for a score."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "a request flows from Mux.ServeHTTP through the mux's middleware chain to routeHTTP, the tree's route search and the matched handler",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the not-found (404) and method-not-allowed (405) branches out of the route search",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "how Use, With, Group, Route and Mount compose middleware stacks and sub-routers over one shared tree, and that the mux handler is built once at the first route",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/sources.html#pex-cite-6",
+      "detail": "The block says Recoverer 'turns a panic into a logged stack trace and a 500' and cites middleware/recoverer.go lines 17-49. Those lines write the 500 only when the Connection header is not 'Upgrade' (lines 39-41), and they re-panic on http.ErrAbortHandler without logging it (lines 26-30). The Upgrade condition stands only in another statement's block, the defaults row pages/defaults.html#pex-cite-10, and is missing from this block."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "1. What is the project for?",
+      "where": "pages/index.html",
+      "criterion": "Orientation 4 anchor (the first screen states the purpose in the subject's own terms and offers one next step into the journey). Convention 'The opening': the first non-framing block of the element marked data-pex-opening is a declares block with a resolving reference.",
+      "evidence": "pages/index.html is a refusal notice: 'This page was refused at publication ... unlisted-construct: an unlisted attribute on <g>'. The contents page says 'No stop: the published pages mark no opening, journey or figure.' The opening check failed: 'no element carries data-pex-opening'.",
+      "consequence": "A newcomer cannot learn from the site what chi is for or who uses it, and has no first step to take into the explanation.",
+      "change": "The overview is published. It holds an element marked data-pex-opening whose first non-framing block states chi's purpose as the README declares it, with a resolving reference, and it links on to the journey page. Any figure on it uses only constructs the recipe lists.",
+      "check": "The contents page lists an opening stop. The opening check passes. pages/index.html shows authored text, not a refusal notice, with a declares block citing README.md and a link to journey.html."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html",
+      "criterion": "Explanation and useful depth 2/4 anchors (the journey runs from an input to an outcome and names its steps). Convention 'The journey': data-pex-journey holding data-pex-input, two or more data-pex-step blocks and data-pex-outcome. Visual explanation: at least one required relationship drawn.",
+      "evidence": "pages/journey.html is a refusal notice ('unlisted-construct: an unlisted attribute on <g>'). The journey check failed: 'the site marks no journey, and no Unknown stands in its place'. No published page holds a figure.",
+      "consequence": "A reader cannot follow one request from ServeHTTP to a handler's response, and sees no drawing of that flow.",
+      "change": "The journey page is published, with its input, steps and outcome marked, a link from each step on to the next, and its request-flow figure kept. The figure's SVG <g> elements carry only listed attributes, and its edges are marked data-pex-edge with a data-pex-ref each.",
+      "check": "The journey check passes. The contents route lists the journey's steps and its figure. pages/journey.html shows authored text, and a figure marked data-pex-figure has a text equivalent."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/branches.html",
+      "criterion": "Convention 'The journey' (after the outcome, at least one block marked data-pex-branch or data-pex-limit, reachable by links from the opening's page). Explanation 4 anchor: branches and limits stated where the reader meets them.",
+      "evidence": "pages/branches.html is a refusal notice listing two findings, 'unlisted-construct: an unlisted attribute on <g>'. The 'Branches and failures' link in the navigation of defaults.html and sources.html leads there.",
+      "consequence": "A reader cannot find what changes on the 404 or 405 branch, or under a panic or timeout, except as bare table rows on defaults.html that are not tied to any journey.",
+      "change": "The branches page is published, with at least one block marked data-pex-branch or data-pex-limit naming its condition, linked from the journey. Its figures use only listed attributes on <g>.",
+      "check": "pages/branches.html shows authored text, not a refusal notice. checks.json no longer lists it among refused pages. It holds a data-pex-branch or data-pex-limit block with a resolving reference."
+    }
+  ],
+  "question": null
+}
