@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: overview</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header data-pex-framing="">
+  <p class="site-name">Requests, explained</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html" aria-current="page">Overview</a></li>
+    <li><a href="journey.html">One call, step by step</a></li>
+    <li><a href="branches.html">Branches, failures and defaults</a></li>
+    <li><a href="response.html">Reading the Response</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<section id="opening" class="opening" data-pex-opening="">
+  <h1 data-pex-framing="">Requests: what it is for, who calls it, what it needs</h1>
+
+  <p class="lede" data-pex-kind="declares" data-pex-ref="src/requests/__init__.py#L10">The package describes itself in one line:
+    <q data-pex-ref="src/requests/__init__.py#L10" data-pex-quote="">Requests is an HTTP library, written in Python, for human beings.</q></p>
+
+  <p data-pex-kind="declares" data-pex-ref="README.md#L26">Its README says what that buys you: it sends HTTP/1.1 requests without you
+    building query strings by hand or form-encoding PUT and POST bodies yourself.</p>
+
+  <div data-pex-kind="declares" data-pex-ref="README.md#L12-L17">
+    <p><strong>Who calls it:</strong> Python application code, one function call per request. The README’s own example:</p>
+    <pre><code>&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get('https://httpbin.org/basic-auth/user/pass', auth=('user', 'pass'))
+&gt;&gt;&gt; r.status_code
+200
+&gt;&gt;&gt; r.headers['content-type']
+'application/json; charset=utf8'</code></pre>
+  </div>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L171">The package exports one function per HTTP method,
+    <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code>,
+    <code>head</code> and <code>options</code>, plus the general <code>request</code>, all from <code>requests.api</code>.</p>
+
+  <div data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L45-L96">
+    <p><strong>What it depends on</strong>, as the admitted code shows it:</p>
+    <ul>
+      <li><strong>urllib3</strong>, imported when the package loads; its version is checked to be 1.21.1 or later
+        <span data-pex-condition="">(a failed check only warns with <code>RequestsDependencyWarning</code>; it does not stop the import)</span>
+        <span class="where" data-pex-ref="src/requests/__init__.py#L111-L124">src/requests/__init__.py, lines 72–78 and 111–124</span></li>
+      <li><strong>chardet or charset_normalizer</strong>, for guessing a response’s text encoding: chardet is tried first, then charset_normalizer
+        <span data-pex-condition="">(with neither installed, the import warns, and the guess falls back to UTF-8)</span>
+        <span class="where" data-pex-ref="src/requests/compat.py#L36-L51">src/requests/compat.py, lines 36–51;</span>
+        <span class="where" data-pex-ref="src/requests/models.py#L896-L904">src/requests/models.py, lines 896–904</span></li>
+      <li><strong>idna</strong>, imported only when a host name is not plain ASCII
+        <span class="where" data-pex-ref="src/requests/models.py#L473-L481">src/requests/models.py, lines 473–481</span></li>
+      <li><strong>certifi</strong>, which supplies the default CA certificate bundle
+        <span class="where" data-pex-ref="src/requests/certs.py#L7-L15">src/requests/certs.py, lines 7–15</span></li>
+      <li><strong>Python 3.10 or later</strong>; <code>setup.py</code> exits with a message on anything older
+        <span class="where" data-pex-ref="setup.py#L3-L5">setup.py, lines 3–5</span></li>
+    </ul>
+  </div>
+
+  <p data-pex-kind="inference" data-pex-ref="docs/index.rst#L53-L56">So requests sits between your code and urllib3: it turns keyword
+    arguments into one prepared HTTP request and hands back a <code>Response</code> object, while the documentation credits urllib3 with
+    keep-alive and connection pooling.</p>
+
+  <p class="next" data-pex-framing=""><a href="journey.html#journey">Next: follow one call, <code>requests.get</code>, from your line to the Response it returns</a></p>
+</section>
+
+<section id="layers">
+  <h2 data-pex-framing="">The layers, as a picture</h2>
+  <figure id="layers-figure" data-pex-figure="" data-pex-kind="implementation">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 670 320" role="img" aria-label="Layers from your code through requests to urllib3">
+      <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1d1f21">
+        <rect x="20" y="20" width="170" height="48" rx="4" fill="#f3f7fb" stroke="#1b4f8a" stroke-width="2"/>
+        <text x="105" y="49" text-anchor="middle">Your Python code</text>
+
+        <rect x="250" y="20" width="150" height="48" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="325" y="49" text-anchor="middle" data-pex-ref="src/requests/api.py#L24-L26">requests.api</text>
+
+        <rect x="460" y="20" width="180" height="48" rx="4" fill="#fbf7ea" stroke="#8a6d1b" stroke-dasharray="5 3"/>
+        <text x="550" y="40" text-anchor="middle">Session</text>
+        <text x="550" y="58" text-anchor="middle" font-size="11">sessions.py, not admitted</text>
+
+        <rect x="460" y="140" width="180" height="48" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="550" y="161" text-anchor="middle" font-size="13">PreparedRequest</text>
+        <text x="550" y="179" text-anchor="middle" font-size="11">models.py</text>
+
+        <rect x="250" y="140" width="150" height="48" rx="4" fill="#f3f7fb" stroke="#1b4f8a" stroke-width="2"/>
+        <text x="325" y="161" text-anchor="middle">Response</text>
+        <text x="325" y="179" text-anchor="middle" font-size="11">models.py</text>
+
+        <rect x="460" y="260" width="180" height="48" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="550" y="289" text-anchor="middle">urllib3</text>
+      </g>
+
+      <g data-pex-ref="README.md#L12-L13" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="44" x2="243" y2="44" stroke-width="2"/>
+        <polygon data-pex-edge="" points="250,44 241,39 241,49"/>
+      </g>
+      <text x="220" y="35" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif">calls</text>
+
+      <g data-pex-ref="src/requests/api.py#L70-L71" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="400" y1="44" x2="453" y2="44" stroke-width="2"/>
+        <polygon data-pex-edge="" points="460,44 451,39 451,49"/>
+      </g>
+      <text x="430" y="35" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif">opens</text>
+
+      <g data-pex-ref="src/requests/models.py#L389-L395" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="550" y1="140" x2="550" y2="76" stroke-width="2"/>
+        <polygon data-pex-edge="" points="550,68 545,77 555,77"/>
+      </g>
+      <text x="558" y="112" font-size="11" font-family="Helvetica, Arial, sans-serif">send(prepared)</text>
+
+      <g data-pex-ref="docs/index.rst#L53-L56" stroke="#1d1f21" fill="none">
+        <path data-pex-edge="" d="M 640 44 L 656 44 L 656 284 L 647 284" stroke-width="2"/>
+        <polygon data-pex-edge="" points="640,284 649,279 649,289" fill="#1d1f21"/>
+      </g>
+      <text x="650" y="232" text-anchor="end" font-size="11" font-family="Helvetica, Arial, sans-serif">sends via</text>
+
+      <g data-pex-ref="src/requests/models.py#L394-L396" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="470" y1="68" x2="405" y2="135" stroke-width="2"/>
+        <polygon data-pex-edge="" points="400,140 403,130 410,137"/>
+      </g>
+      <text x="380" y="100" font-size="11" font-family="Helvetica, Arial, sans-serif" text-anchor="end">send() returns</text>
+
+      <g data-pex-ref="src/requests/api.py#L74-L76" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="250" y1="164" x2="111" y2="74" stroke-width="2"/>
+        <polygon data-pex-edge="" points="105,68 108,79 115,72"/>
+      </g>
+      <text x="60" y="124" font-size="11" font-family="Helvetica, Arial, sans-serif">returned</text>
+    </svg>
+    <figcaption>One call passes from your code through requests.api to a Session, which sends a PreparedRequest via urllib3 and gets a Response back.</figcaption>
+    <div class="equivalent" data-pex-text-equivalent="">
+      <p>Boxes: Your Python code; requests.api; Session (marked sessions.py, not admitted); PreparedRequest (models.py);
+        Response (models.py); urllib3. Arrows, in order:</p>
+      <ol>
+        <li>Your Python code calls requests.api (arrow labelled “calls”).</li>
+        <li>requests.api opens a Session (arrow labelled “opens”).</li>
+        <li>A PreparedRequest is handed to the Session’s send method (arrow labelled “send(prepared)”), as the PreparedRequest docstring shows.</li>
+        <li>The Session sends via urllib3, which the documentation credits with keep-alive and connection pooling (arrow labelled “sends via”).</li>
+        <li>The Session’s send() returns a Response (arrow labelled “send() returns”).</li>
+        <li>The Response is returned to Your Python code (arrow labelled “returned”).</li>
+      </ol>
+      <p>There is no condition in this picture: every call passes the same layers. The outcome is a Response object, unless an exception is raised on the way.</p>
+    </div>
+    <p class="gap" data-pex-gap="layers-figure">The figure leaves out two edges: how the Session gets from your arguments to a PreparedRequest, and the
+      transport adapter between Session and urllib3 (the <code>HTTPAdapter</code> type of <code>Response.connection</code>).
+      Both live in <code>sessions.py</code> and <code>adapters.py</code>, which are not among the files admitted for this run, so neither edge can be cited.</p>
+  </figure>
+</section>
+
+<section id="not-shown">
+  <h2 data-pex-framing="">What this site cannot show</h2>
+  <p class="not-known" data-pex-kind="unknown">How a Session merges its own settings into a call, chooses a transport adapter and follows redirects is not shown on this site:
+    <span data-pex-reason="">sessions.py and adapters.py are not among the files admitted for this run, so none of their lines can be cited.</span></p>
+  <p class="not-known" data-pex-kind="unknown">The exact list of install requirements and their version pins is not shown:
+    <span data-pex-reason="">the packaging metadata file is not admitted, and the admitted setup.py only checks the Python version and calls setup().</span></p>
+</section>
+
+<section id="pages">
+  <h2 data-pex-framing="">Where to go next</h2>
+  <ul data-pex-framing="">
+    <li><a href="journey.html">One call, step by step</a>: <code>requests.get</code> from your line to the Response.</li>
+    <li><a href="branches.html">Branches, failures and defaults</a>: what changes for a bad URL, a body, a HEAD request, a redirect, a timeout or an error status.</li>
+    <li><a href="response.html">Reading the Response</a>: what <code>.content</code>, <code>.text</code>, <code>.json()</code> and streaming do, and the states the body moves through.</li>
+    <li><a href="sources.html">Sources</a>: every file this site cites and what it holds.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

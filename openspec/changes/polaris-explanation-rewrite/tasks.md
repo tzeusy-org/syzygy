@@ -341,9 +341,25 @@ needs.
 - [x] 3.5 The full run record: every attempt's usage, Unknown where
   unreported, coverage on totals (PEX-REQ-052). The totals per measure,
   the dollars apart and Inferred, and the spend (`loop.ts`, A-468).
-- [ ] 3.6 Record the hash of the evaluation protocol
+- [x] 3.6 Record the hash of the evaluation protocol
   (`docs/polaris-explanation/EVALUATION.md`, protocol 1), then branch
-  one initial draft into an unrepaired copy and a looped copy.
+  one initial draft into an unrepaired copy and a looped copy. Done by
+  syzygy-x0j4.6.3 at `polaris-explanation` 0.2.12 (A-478, recipe v12,
+  design profile v6, proven Claude Code `2.1.341` in `bubblewrap 0.11.1`):
+  protocol 1 blob hash `2a7f5c78b95e447a26dbeb1b0caafc3d93b21c88` frozen
+  before any run (`docs/evidence/syzygy-x0j4/m3c/plan-2026-12-10.json`,
+  commit `0565a12848667103c7292f098e912753e7895408`), then two independent
+  first drafts on `psf/requests@76dfda3dbbe33933fa68700320ad889a3b97aa6a`
+  each branched into byte-identical Unrepaired and Looped copies
+  (`docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json`). Pair 1
+  Looped (strace-captured) published a 0-trust-failure site (772 checks,
+  3/3 Chromium-1255 captures) and stopped *recipe defect* after `coach-1`
+  hit `turn-limit` (15 turns, 0 repair rounds); Pair 2 Looped published
+  visible `unlisted-construct` refusal notices (`style.css`
+  `background-color: transparent`), ran 1 repair round that closed 0
+  defects, kept draft 1, and stopped *plateau*. The loop did not help on
+  either pair; no reader-comprehension claim is made here (milestone 4).
+  Conditions A, B and C of "What '0.2.0 achieved' means" below all hold.
 
 **Acceptance, milestone 3.** AC-1 to AC-11 for PEX-REQ-030 to 032, 050,
 051 and the full PEX-REQ-052. Beyond them: the keep rule and the

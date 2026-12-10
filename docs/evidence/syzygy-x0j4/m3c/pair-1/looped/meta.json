@@ -1,0 +1,10 @@
+{
+ "pair": 1,
+ "arm": "looped",
+ "exit": 0,
+ "started": "2026-12-10T19:53:19Z",
+ "ended": "2026-12-10T20:05:46Z",
+ "wallClockSeconds": 746.1,
+ "straceWrapped": true,
+ "traceFiles": 327
+}

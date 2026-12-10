@@ -1,0 +1,61 @@
+{
+  "format": "polaris-explanation/manifest/1",
+  "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+  "source": {
+    "clone": "/tmp/m3c/subject2",
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
+  },
+  "recipe": {
+    "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": true,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."
+  },
+  "pages": [
+    {
+      "path": "disclosure.html",
+      "sha256": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+    },
+    {
+      "path": "evidence.html",
+      "sha256": "a524a37156c797eb0c56b995e938831fc4308a0b9469dc7be3b55af7ccea493d"
+    },
+    {
+      "path": "index.html",
+      "sha256": "5fdd3319b4fa612f0fa8839d66c8d8eec3b556057befd86757b90ceef5f18579"
+    },
+    {
+      "path": "pages/branches.html",
+      "sha256": "49fd845413739daf0b08dcae028973bd09db06b9a75e0f55b7517022ee0c00bf"
+    },
+    {
+      "path": "pages/index.html",
+      "sha256": "c391f12d114556f9e5f111a69ca00e5f95e6774a8a02620fe158a3b5dd480a6c"
+    },
+    {
+      "path": "pages/journey.html",
+      "sha256": "a87e21342817499fb67caa547b910eb2370cba6d6ac1958e79997b21dc5a92d6"
+    },
+    {
+      "path": "pages/response.html",
+      "sha256": "a626f635cf858a6e3629b4a46a755c771d842f9b52c405387d979fd36079a794"
+    },
+    {
+      "path": "pages/sources.html",
+      "sha256": "a4227c1b37fdbb5f766f0361d15599909924d979013d590990f82b6749bf4f48"
+    },
+    {
+      "path": "shell.css",
+      "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+    },
+    {
+      "path": "source.html",
+      "sha256": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef"
+    }
+  ],
+  "evidenceReferences": []
+}

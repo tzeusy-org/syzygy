@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: failures and defaults</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+<nav data-pex-framing="">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="journey.html">One call, end to end</a></li>
+<li><a class="here" href="conditions.html" aria-current="page">Failures and defaults</a></li>
+<li><a href="response.html">The Response</a></li>
+<li><a href="sources.html">Sources</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1 data-pex-framing="">Failures and defaults</h1>
+<p data-pex-framing="">What changes in <a href="journey.html#journey">the journey</a> under named conditions: a bad URL, a bad status, a missing timeout, a redirect. A table of defaults with where each is set follows.</p>
+
+<section id="url">
+<h2 data-pex-framing="">When the URL is wrong</h2>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L505-L534">URL problems surface while the request is being prepared, before anything is sent. Every check below runs in <code>PreparedRequest.prepare_url</code>, and each failure raises an exception the caller can catch.</p>
+
+<figure id="fig-url" data-pex-figure="" data-pex-kind="implementation">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 390" role="img" aria-label="Checks prepare_url makes on a URL, in order, and what each one leads to">
+<g font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect x="20" y="20" width="240" height="36" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="140" y="43" text-anchor="middle">has a colon, not http at start?</text>
+<rect x="20" y="80" width="240" height="36" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="140" y="103" text-anchor="middle">parse_url fails?</text>
+<rect x="20" y="140" width="240" height="36" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="140" y="163" text-anchor="middle">no scheme?</text>
+<rect x="20" y="200" width="240" height="36" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="140" y="223" text-anchor="middle">no host?</text>
+<rect x="20" y="260" width="240" height="36" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="140" y="283" text-anchor="middle">bad host label?</text>
+<rect x="20" y="330" width="240" height="36" rx="4" fill="#eef3fa" stroke="#1f4e8c"/>
+<text x="140" y="353" text-anchor="middle">prepared URL</text>
+<rect x="380" y="20" width="200" height="36" rx="4" fill="#eef3fa" stroke="#1f4e8c"/>
+<text x="480" y="43" text-anchor="middle">stored unchanged</text>
+<rect x="380" y="80" width="200" height="36" rx="4" fill="#fff8ec" stroke="#9a5b00"/>
+<text x="480" y="103" text-anchor="middle">raise InvalidURL</text>
+<rect x="380" y="140" width="200" height="36" rx="4" fill="#fff8ec" stroke="#9a5b00"/>
+<text x="480" y="163" text-anchor="middle">raise MissingSchema</text>
+<rect x="380" y="200" width="200" height="36" rx="4" fill="#fff8ec" stroke="#9a5b00"/>
+<text x="480" y="223" text-anchor="middle">raise InvalidURL</text>
+<rect x="380" y="260" width="200" height="36" rx="4" fill="#fff8ec" stroke="#9a5b00"/>
+<text x="480" y="283" text-anchor="middle">raise InvalidURL</text>
+<text x="300" y="32">yes</text>
+<text x="300" y="92">yes</text>
+<text x="300" y="152">yes</text>
+<text x="300" y="212">yes</text>
+<text x="300" y="272">yes</text>
+<text x="148" y="72">no</text>
+<text x="148" y="132">no</text>
+<text x="148" y="192">no</text>
+<text x="148" y="252">no</text>
+<text x="148" y="317">no</text>
+</g>
+<g data-pex-ref="src/requests/models.py#L505-L507">
+<line data-pex-edge="" x1="260" y1="38" x2="372" y2="38" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="380,38 370,33 370,43" fill="#333333"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L505-L511">
+<line data-pex-edge="" x1="140" y1="56" x2="140" y2="72" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="140,80 135,70 145,70" fill="#333333"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L510-L513">
+<line data-pex-edge="" x1="260" y1="98" x2="372" y2="98" stroke="#9a5b00" stroke-width="2"/>
+<polygon data-pex-edge="" points="380,98 370,93 370,103" fill="#9a5b00"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L510-L515">
+<line data-pex-edge="" x1="140" y1="116" x2="140" y2="132" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="140,140 135,130 145,130" fill="#333333"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L515-L519">
+<line data-pex-edge="" x1="260" y1="158" x2="372" y2="158" stroke="#9a5b00" stroke-width="2"/>
+<polygon data-pex-edge="" points="380,158 370,153 370,163" fill="#9a5b00"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L515-L521">
+<line data-pex-edge="" x1="140" y1="176" x2="140" y2="192" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="140,200 135,190 145,190" fill="#333333"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L521-L522">
+<line data-pex-edge="" x1="260" y1="218" x2="372" y2="218" stroke="#9a5b00" stroke-width="2"/>
+<polygon data-pex-edge="" points="380,218 370,213 370,223" fill="#9a5b00"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L521-L528">
+<line data-pex-edge="" x1="140" y1="236" x2="140" y2="252" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="140,260 135,250 145,250" fill="#333333"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L528-L534">
+<line data-pex-edge="" x1="260" y1="278" x2="372" y2="278" stroke="#9a5b00" stroke-width="2"/>
+<polygon data-pex-edge="" points="380,278 370,273 370,283" fill="#9a5b00"/>
+</g>
+<g data-pex-ref="src/requests/models.py#L528-L563">
+<line data-pex-edge="" x1="140" y1="296" x2="140" y2="322" stroke="#333333" stroke-width="2"/>
+<polygon data-pex-edge="" points="140,330 135,320 145,320" fill="#333333"/>
+</g>
+</svg>
+<figcaption>prepare_url checks a URL five times, in order; the first "yes" decides the outcome.</figcaption>
+<div data-pex-text-equivalent="">
+<p>Five checks run top to bottom. At each one, "yes" leads right to an outcome and "no" leads down to the next check:</p>
+<ol>
+<li>has a colon, not http at start? If yes (for example <code>mailto:x</code>): stored unchanged, with no further checks. If no, go on.</li>
+<li>parse_url fails? If yes: raise InvalidURL. If no, go on.</li>
+<li>no scheme? If yes: raise MissingSchema. If no, go on.</li>
+<li>no host? If yes: raise InvalidURL. If no, go on.</li>
+<li>bad host label? Yes means a non-ASCII host that IDNA cannot encode, or an ASCII host that starts with <code>*</code> or <code>.</code>; then raise InvalidURL. If no, the result is the prepared URL: rebuilt, with params added and re-quoted.</li>
+</ol>
+</div>
+</figure>
+</section>
+
+<section id="status">
+<h2 data-pex-framing="">When the server answers with an error status</h2>
+<p class="branch" data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1160-L1171">A 4xx status gives the message <code>&lt;code&gt; Client Error: &lt;reason&gt; for url: &lt;url&gt;</code>, and a 5xx gives <code>&lt;code&gt; Server Error: ...</code>. <code>raise_for_status()</code> raises <code>HTTPError</code> with that message and the Response attached; any other status raises nothing.</p>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L861-L874"><code>r.ok</code> is <code>False</code> exactly when <code>raise_for_status()</code> would raise. <span data-pex-ref="src/requests/models.py#L837-L845"><code>bool(r)</code> returns <code>r.ok</code>, so a 3xx response counts as true.</span></p>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L160-L164">The quickstart warns that a successful <code>r.json()</code> does not mean the request succeeded: a server may send a JSON error body with a 500.</p>
+</section>
+
+<section id="network">
+<h2 data-pex-framing="">When the network fails, times out or redirects too often</h2>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L555-L556">On a network problem such as a DNS failure or a refused connection, the docs say Requests raises <code>ConnectionError</code>.</p>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L532-L535">The docs advise setting <code>timeout</code> in nearly all production code, since without one a program can hang indefinitely.</p>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L562-L566">A timeout raises <code>Timeout</code>, and going past the configured maximum number of redirects raises <code>TooManyRedirects</code>.</p>
+<p data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L91-L95"><code>ConnectTimeout</code> is both a <code>ConnectionError</code> and a <code>Timeout</code>, and its docstring says requests that raise it are safe to retry.</p>
+<p class="unknown" data-pex-kind="unknown">Whether a failed connection is retried automatically, and how many times, is Unknown. <span data-pex-reason="">The transport adapter that would set retries is in <code>src/requests/adapters.py</code>, which is not admitted for this run.</span></p>
+<p class="unknown" data-pex-kind="unknown">How a redirect is followed (which method and body the next request keeps, and which headers are dropped) is Unknown from code. <span data-pex-reason="">Redirect handling lives in <code>src/requests/sessions.py</code>, which is not admitted. The admitted files hold only the status list, the limit constant and the docs.</span></p>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L226">The docs do state one redirect rule: authorization headers are removed when a redirect goes to another host.</p>
+</section>
+
+<section id="defaults">
+<h2 data-pex-framing="">Defaults, and where each is set</h2>
+<table>
+<caption data-pex-framing="">Defaults a newcomer meets on the journey</caption>
+<thead data-pex-framing="">
+<tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where it is set</th></tr>
+</thead>
+<tbody>
+<tr data-pex-kind="declares" data-pex-ref="src/requests/api.py#L48"><td><code>allow_redirects</code> for get, options, post, put, patch, delete</td><td><code>True</code> (follow redirects)</td><td><code>src/requests/api.py</code>, line 48, docstring</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L113"><td><code>allow_redirects</code> for head</td><td><code>False</code> unless passed</td><td><code>src/requests/api.py</code>, line 113</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L95-L101"><td>Redirect statuses processed automatically</td><td>301, 302, 303, 307, 308</td><td><code>src/requests/models.py</code>, lines 95 to 101</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103"><td>Redirect limit constant</td><td><code>DEFAULT_REDIRECT_LIMIT = 30</code><span data-pex-condition="">; the code that applies it is in the withheld session file</span></td><td><code>src/requests/models.py</code>, line 103</td></tr>
+<tr data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L548-L549"><td><code>timeout</code></td><td>None: the call does not time out</td><td><code>docs/user/quickstart.rst</code>, lines 548 to 549</td></tr>
+<tr data-pex-kind="declares" data-pex-ref="src/requests/api.py#L51-L53"><td><code>verify</code></td><td><code>True</code>: the server's TLS certificate is checked</td><td><code>src/requests/api.py</code>, lines 51 to 53, docstring</td></tr>
+<tr class="unknown" data-pex-kind="unknown"><td><code>stream</code></td><td>Unknown</td><td><span data-pex-reason="">set in <code>src/requests/sessions.py</code>, which is not admitted</span></td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L662-L668"><td><code>Content-Length</code> with no body</td><td><code>0</code>, except for GET and HEAD, which get none</td><td><code>src/requests/models.py</code>, lines 662 to 668</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L639-L644"><td><code>Content-Type</code> for dict or list <code>data</code></td><td><code>application/x-www-form-urlencoded</code>; none for str or file-like data</td><td><code>src/requests/models.py</code>, lines 639 to 644</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L588-L591"><td><code>Content-Type</code> for <code>json=</code></td><td><code>application/json</code>, only when <code>data</code> is empty</td><td><code>src/requests/models.py</code>, lines 588 to 591</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L648-L650"><td>A caller's own <code>Content-Type</code></td><td>Kept; the computed one is added only if none was given</td><td><code>src/requests/models.py</code>, lines 648 to 650</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1074-L1079"><td>Text encoding when the response gives none</td><td>Guessed by <code>apparent_encoding</code>, then <code>utf-8</code> if still none</td><td><code>src/requests/models.py</code>, lines 1074 to 1079</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L104"><td>Chunk size when <code>.content</code> reads the body</td><td>10 × 1024 bytes</td><td><code>src/requests/models.py</code>, line 104</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L914-L916"><td><code>iter_content</code> chunk size</td><td>1 byte</td><td><code>src/requests/models.py</code>, lines 914 to 916</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L105"><td><code>iter_lines</code> chunk size</td><td>512 bytes</td><td><code>src/requests/models.py</code>, line 105</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="errors">
+<h2 data-pex-framing="">Exceptions raised in admitted code</h2>
+<table>
+<caption data-pex-framing="">Each exception, the condition that raises it, and where</caption>
+<thead data-pex-framing="">
+<tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">Where</th></tr>
+</thead>
+<tbody>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L515-L519"><td><code>MissingSchema</code></td><td>The URL has no scheme</td><td><code>src/requests/models.py</code>, lines 515 to 519</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L510-L513"><td><code>InvalidURL</code></td><td>urllib3 cannot parse the URL</td><td><code>src/requests/models.py</code>, lines 510 to 513</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L521-L522"><td><code>InvalidURL</code></td><td>The URL has no host</td><td><code>src/requests/models.py</code>, lines 521 to 522</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L528-L534"><td><code>InvalidURL</code></td><td>The host fails IDNA encoding or starts with <code>*</code> or <code>.</code></td><td><code>src/requests/models.py</code>, lines 528 to 534</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L593-L596"><td><code>InvalidJSONError</code></td><td>The <code>json=</code> value cannot be serialised; NaN is refused</td><td><code>src/requests/models.py</code>, lines 593 to 596</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L622-L625"><td><code>NotImplementedError</code></td><td>A streamed body and <code>files</code> are given together</td><td><code>src/requests/models.py</code>, lines 622 to 625</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1160-L1171"><td><code>HTTPError</code></td><td>The caller calls <code>raise_for_status()</code> on a 4xx or 5xx response</td><td><code>src/requests/models.py</code>, lines 1160 to 1171</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1119-L1124"><td><code>requests.JSONDecodeError</code></td><td><code>r.json()</code> meets a body that is not valid JSON</td><td><code>src/requests/models.py</code>, lines 1119 to 1124</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L937-L947"><td><code>ChunkedEncodingError</code>, <code>ContentDecodingError</code>, <code>ConnectionError</code>, <code>SSLError</code></td><td>Reading the body from urllib3 fails with, respectively, a protocol error, a decode error, a read timeout or an SSL error</td><td><code>src/requests/models.py</code>, lines 937 to 947</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L958-L959"><td><code>StreamConsumedError</code></td><td><code>iter_content</code> is called again after a streamed body was read without being kept</td><td><code>src/requests/models.py</code>, lines 958 to 959</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1038-L1041"><td><code>RuntimeError</code></td><td><code>.content</code> is read after the body was already consumed by streaming</td><td><code>src/requests/models.py</code>, lines 1038 to 1041</td></tr>
+</tbody>
+</table>
+<p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L568-L569">The docs say every exception Requests raises on purpose inherits from <code>requests.exceptions.RequestException</code>. The table's <code>NotImplementedError</code> and <code>RuntimeError</code> rows are built-in exceptions that do not; they come from the code above.</p>
+
+<figure id="fig-exceptions" data-pex-figure="" data-pex-kind="implementation">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-label="Inheritance among the main Requests exceptions">
+<g font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect x="270" y="10" width="160" height="34" rx="4" fill="#eef3fa" stroke="#1f4e8c"/>
+<text x="350" y="32" text-anchor="middle">RequestException</text>
+<rect x="4" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="60" y="132" text-anchor="middle">HTTPError</text>
+<rect x="124" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="180" y="132" text-anchor="middle">ConnectionError</text>
+<rect x="244" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="300" y="132" text-anchor="middle">Timeout</text>
+<rect x="364" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="420" y="132" text-anchor="middle">InvalidURL</text>
+<rect x="484" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="540" y="132" text-anchor="middle">MissingSchema</text>
+<rect x="604" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="660" y="132" text-anchor="middle">TooManyRedirects</text>
+<rect x="724" y="110" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="780" y="132" text-anchor="middle">InvalidJSONError</text>
+<rect x="4" y="210" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="60" y="232" text-anchor="middle">ProxyError</text>
+<rect x="124" y="210" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="180" y="232" text-anchor="middle">SSLError</text>
+<rect x="244" y="210" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="300" y="232" text-anchor="middle">ConnectTimeout</text>
+<rect x="364" y="210" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="420" y="232" text-anchor="middle">ReadTimeout</text>
+<rect x="724" y="210" width="112" height="34" rx="4" fill="#ffffff" stroke="#333333"/>
+<text x="780" y="232" text-anchor="middle">JSONDecodeError</text>
+</g>
+<g stroke="#333333" stroke-width="1.5">
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L66" x1="60" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L70" x1="180" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L82" x1="300" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L118" x1="420" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L110" x1="540" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L106" x1="660" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L38" x1="780" y1="110" x2="350" y2="44"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L74" x1="60" y1="210" x2="180" y2="144"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L78" x1="180" y1="210" x2="180" y2="144"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L91" x1="300" y1="210" x2="180" y2="144"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L91" x1="300" y1="210" x2="300" y2="144"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L98" x1="420" y1="210" x2="300" y2="144"/>
+<line data-pex-edge="" data-pex-ref="src/requests/exceptions.py#L42" x1="780" y1="210" x2="780" y2="144"/>
+</g>
+</svg>
+<figcaption>Each line joins an exception to the class above it that it inherits from.</figcaption>
+<div data-pex-text-equivalent="">
+<p>Three rows. A line means the lower class inherits from the upper one.</p>
+<ul>
+<li>RequestException is at the top. It is itself a subclass of Python's <code>IOError</code>.</li>
+<li>Directly under RequestException: HTTPError, ConnectionError, Timeout, InvalidURL, MissingSchema, TooManyRedirects and InvalidJSONError. InvalidURL and MissingSchema are also <code>ValueError</code>s.</li>
+<li>Under ConnectionError: ProxyError and SSLError.</li>
+<li>ConnectTimeout has two parents, ConnectionError and Timeout, so catching either one catches it.</li>
+<li>Under Timeout: ReadTimeout (and ConnectTimeout, above).</li>
+<li>Under InvalidJSONError: JSONDecodeError.</li>
+</ul>
+<p>The outcome for a caller: <code>except RequestException</code> catches every class shown, and <code>except Timeout</code> catches both ConnectTimeout and ReadTimeout.</p>
+</div>
+<p class="gap" data-pex-gap="fig-exceptions">The figure leaves out the less common classes in the same file, such as InvalidSchema, InvalidHeader, ChunkedEncodingError, ContentDecodingError, StreamConsumedError, RetryError and UnrewindableBodyError. <span data-pex-ref="src/requests/exceptions.py#L114-L147">Each of them also inherits from RequestException.</span></p>
+</figure>
+</section>
+</main>
+<footer>
+<p data-pex-framing="">Written from the files admitted for this run. Each statement links to the file and lines it rests on.</p>
+</footer>
+</body>
+</html>

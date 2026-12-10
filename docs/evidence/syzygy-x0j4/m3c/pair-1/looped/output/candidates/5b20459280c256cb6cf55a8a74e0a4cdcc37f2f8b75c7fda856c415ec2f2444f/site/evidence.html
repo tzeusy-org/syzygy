@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evidence routes</title>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="disclosure.html">About this run: providers and disclosure</a></nav>
+<p data-pex-shell="authorship">This account was composed by a model session: recipe <code>dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<main data-pex-shell="evidence">
+<h1>Evidence routes</h1>
+<p>Each entry names a path of the subject at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>
+<ol>
+<li id="pex-ref-1"><code>src/requests/models.py, lines 505 to 507</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if &quot;:&quot; in url and not url.lower().startswith(&quot;http&quot;):
+            self.url = url
+            return</pre></li>
+<li id="pex-ref-2"><code>src/requests/models.py, lines 505 to 511</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if &quot;:&quot; in url and not url.lower().startswith(&quot;http&quot;):
+            self.url = url
+            return
+
+        # Support for unicode domain names and paths.
+        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)</pre></li>
+<li id="pex-ref-3"><code>src/requests/models.py, lines 510 to 513</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)
+        except LocationParseError as e:
+            raise InvalidURL(*e.args)</pre></li>
+<li id="pex-ref-4"><code>src/requests/models.py, lines 510 to 515</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)
+        except LocationParseError as e:
+            raise InvalidURL(*e.args)
+
+        if not scheme:</pre></li>
+<li id="pex-ref-5"><code>src/requests/models.py, lines 515 to 519</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )</pre></li>
+<li id="pex-ref-6"><code>src/requests/models.py, lines 515 to 521</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )
+
+        if not host:</pre></li>
+<li id="pex-ref-7"><code>src/requests/models.py, lines 521 to 522</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not host:
+            raise InvalidURL(f&quot;Invalid URL {url!r}: No host supplied&quot;)</pre></li>
+<li id="pex-ref-8"><code>src/requests/models.py, lines 521 to 528</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not host:
+            raise InvalidURL(f&quot;Invalid URL {url!r}: No host supplied&quot;)
+
+        # In general, we want to try IDNA encoding the hostname if the string contains
+        # non-ASCII characters. This allows users to automatically get the correct IDNA
+        # behaviour. For strings containing only ASCII characters, we need to also verify
+        # it doesn&#39;t start with a wildcard (*), before allowing the unencoded hostname.
+        if not unicode_is_ascii(host):</pre></li>
+<li id="pex-ref-9"><code>src/requests/models.py, lines 528 to 534</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)
+            except UnicodeError:
+                raise InvalidURL(&quot;URL has an invalid label.&quot;)
+        elif host.startswith((&quot;*&quot;, &quot;.&quot;)):
+            raise InvalidURL(&quot;URL has an invalid label.&quot;)</pre></li>
+<li id="pex-ref-10"><code>src/requests/models.py, lines 528 to 563</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)
+            except UnicodeError:
+                raise InvalidURL(&quot;URL has an invalid label.&quot;)
+        elif host.startswith((&quot;*&quot;, &quot;.&quot;)):
+            raise InvalidURL(&quot;URL has an invalid label.&quot;)
+
+        # Carefully reconstruct the network location
+        netloc = auth or &quot;&quot;
+        if netloc:
+            netloc += &quot;@&quot;
+        netloc += host
+        if port:
+            netloc += f&quot;:{port}&quot;
+
+        # Bare domains aren&#39;t valid URLs.
+        if not path:
+            path = &quot;/&quot;
+
+        if isinstance(params, (str, bytes)):
+            params = to_native_string(params)
+
+        if params is not None:
+            enc_params = self._encode_params(params)
+        else:
+            enc_params = &quot;&quot;
+
+        if enc_params:
+            if query:
+                query = f&quot;{query}&amp;{enc_params}&quot;
+            else:
+                query = enc_params
+
+        url = requote_uri(urlunparse((scheme, netloc, path, &quot;&quot;, query, fragment)))
+        self.url = url</pre></li>
+<li id="pex-ref-11"><code>src/requests/exceptions.py, line 66</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class HTTPError(RequestException):</pre></li>
+<li id="pex-ref-12"><code>src/requests/exceptions.py, line 70</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ConnectionError(RequestException):</pre></li>
+<li id="pex-ref-13"><code>src/requests/exceptions.py, line 82</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class Timeout(RequestException):</pre></li>
+<li id="pex-ref-14"><code>src/requests/exceptions.py, line 118</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class InvalidURL(RequestException, ValueError):</pre></li>
+<li id="pex-ref-15"><code>src/requests/exceptions.py, line 110</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class MissingSchema(RequestException, ValueError):</pre></li>
+<li id="pex-ref-16"><code>src/requests/exceptions.py, line 106</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class TooManyRedirects(RequestException):</pre></li>
+<li id="pex-ref-17"><code>src/requests/exceptions.py, line 38</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class InvalidJSONError(RequestException):</pre></li>
+<li id="pex-ref-18"><code>src/requests/exceptions.py, line 74</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ProxyError(ConnectionError):</pre></li>
+<li id="pex-ref-19"><code>src/requests/exceptions.py, line 78</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class SSLError(ConnectionError):</pre></li>
+<li id="pex-ref-20"><code>src/requests/exceptions.py, line 91</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ConnectTimeout(ConnectionError, Timeout):</pre></li>
+<li id="pex-ref-21"><code>src/requests/exceptions.py, line 91</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ConnectTimeout(ConnectionError, Timeout):</pre></li>
+<li id="pex-ref-22"><code>src/requests/exceptions.py, line 98</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ReadTimeout(Timeout):</pre></li>
+<li id="pex-ref-23"><code>src/requests/exceptions.py, line 42</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-figure-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class JSONDecodeError(InvalidJSONError, CompatJSONDecodeError):</pre></li>
+<li id="pex-ref-24"><code>src/requests/models.py, lines 505 to 534</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-1">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if &quot;:&quot; in url and not url.lower().startswith(&quot;http&quot;):
+            self.url = url
+            return
+
+        # Support for unicode domain names and paths.
+        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)
+        except LocationParseError as e:
+            raise InvalidURL(*e.args)
+
+        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )
+
+        if not host:
+            raise InvalidURL(f&quot;Invalid URL {url!r}: No host supplied&quot;)
+
+        # In general, we want to try IDNA encoding the hostname if the string contains
+        # non-ASCII characters. This allows users to automatically get the correct IDNA
+        # behaviour. For strings containing only ASCII characters, we need to also verify
+        # it doesn&#39;t start with a wildcard (*), before allowing the unencoded hostname.
+        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)
+            except UnicodeError:
+                raise InvalidURL(&quot;URL has an invalid label.&quot;)
+        elif host.startswith((&quot;*&quot;, &quot;.&quot;)):
+            raise InvalidURL(&quot;URL has an invalid label.&quot;)</pre></li>
+<li id="pex-ref-25"><code>src/requests/models.py, lines 1160 to 1171</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-2">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if 400 &lt;= self.status_code &lt; 500:
+            http_error_msg = (
+                f&quot;{self.status_code} Client Error: {reason} for url: {self.url}&quot;
+            )
+
+        elif 500 &lt;= self.status_code &lt; 600:
+            http_error_msg = (
+                f&quot;{self.status_code} Server Error: {reason} for url: {self.url}&quot;
+            )
+
+        if http_error_msg:
+            raise HTTPError(http_error_msg, response=self)</pre></li>
+<li id="pex-ref-26"><code>src/requests/models.py, lines 861 to 874</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-3">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    @property
+    def ok(self) -&gt; bool:
+        &quot;&quot;&quot;Returns True if :attr:`status_code` is less than 400, False if not.
+
+        This attribute checks if the status code of the response is between
+        400 and 600 to see if there was a client error or a server error. If
+        the status code is between 200 and 400, this will return True. This
+        is **not** a check to see if the response code is ``200 OK``.
+        &quot;&quot;&quot;
+        try:
+            self.raise_for_status()
+        except HTTPError:
+            return False
+        return True</pre></li>
+<li id="pex-ref-27"><code>src/requests/models.py, lines 837 to 845</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-4">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def __bool__(self) -&gt; bool:
+        &quot;&quot;&quot;Returns True if :attr:`status_code` is less than 400.
+
+        This attribute checks if the status code of the response is between
+        400 and 600 to see if there was a client error or a server error. If
+        the status code, is between 200 and 400, this will return True. This
+        is **not** a check to see if the response code is ``200 OK``.
+        &quot;&quot;&quot;
+        return self.ok</pre></li>
+<li id="pex-ref-28"><code>docs/user/quickstart.rst, lines 160 to 164</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-5">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">It should be noted that the success of the call to ``r.json()`` does **not**
+indicate the success of the response. Some servers may return a JSON object in a
+failed response (e.g. error details with HTTP 500). Such JSON will be decoded
+and returned. To check that a request is successful, use
+``r.raise_for_status()`` or check ``r.status_code`` is what you expect.</pre></li>
+<li id="pex-ref-29"><code>docs/user/quickstart.rst, lines 555 to 556</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-6">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">In the event of a network problem (e.g. DNS failure, refused connection, etc),
+Requests will raise a :exc:`~requests.exceptions.ConnectionError` exception.</pre></li>
+<li id="pex-ref-30"><code>docs/user/quickstart.rst, lines 532 to 535</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-7">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">You can tell Requests to stop waiting for a response after a given number of
+seconds with the ``timeout`` parameter. Nearly all production code should use
+this parameter in nearly all requests. Failure to do so can cause your program
+to hang indefinitely::</pre></li>
+<li id="pex-ref-31"><code>docs/user/quickstart.rst, lines 562 to 566</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-8">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">If a request times out, a :exc:`~requests.exceptions.Timeout` exception is
+raised.
+
+If a request exceeds the configured number of maximum redirections, a
+:exc:`~requests.exceptions.TooManyRedirects` exception is raised.</pre></li>
+<li id="pex-ref-32"><code>src/requests/exceptions.py, lines 91 to 95</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-9">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class ConnectTimeout(ConnectionError, Timeout):
+    &quot;&quot;&quot;The request timed out while trying to connect to the remote server.
+
+    Requests that produced this error are safe to retry.
+    &quot;&quot;&quot;</pre></li>
+<li id="pex-ref-33"><code>docs/user/quickstart.rst, line 226</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-10">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">* Authorization headers will be removed if you get redirected off-host.</pre></li>
+<li id="pex-ref-34"><code>src/requests/api.py, line 48</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-11">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    :param allow_redirects: (optional) Boolean. Enable/disable GET/OPTIONS/POST/PUT/PATCH/DELETE/HEAD redirection. Defaults to ``True``.</pre></li>
+<li id="pex-ref-35"><code>src/requests/api.py, line 113</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-12">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    kwargs.setdefault(&quot;allow_redirects&quot;, False)</pre></li>
+<li id="pex-ref-36"><code>src/requests/models.py, lines 95 to 101</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-13">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">REDIRECT_STATI: Final[tuple[int, ...]] = (  # type: ignore[assignment]
+    codes.moved,  # 301
+    codes.found,  # 302
+    codes.other,  # 303
+    codes.temporary_redirect,  # 307
+    codes.permanent_redirect,  # 308
+)</pre></li>
+<li id="pex-ref-37"><code>src/requests/models.py, line 103</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-14">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">DEFAULT_REDIRECT_LIMIT: int = 30</pre></li>
+<li id="pex-ref-38"><code>docs/user/quickstart.rst, lines 548 to 549</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-15">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    received on the underlying socket for ``timeout`` seconds). If no timeout is specified explicitly, requests do
+    not time out.</pre></li>
+<li id="pex-ref-39"><code>src/requests/api.py, lines 51 to 53</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-16">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    :param verify: (optional) Either a boolean, in which case it controls whether we verify
+            the server&#39;s TLS certificate, or a string, in which case it must be a path
+            to a CA bundle to use. Defaults to ``True``.</pre></li>
+<li id="pex-ref-40"><code>src/requests/models.py, lines 662 to 668</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-17">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        elif (
+            self.method not in (&quot;GET&quot;, &quot;HEAD&quot;)
+            and self.headers.get(&quot;Content-Length&quot;) is None
+        ):
+            # Set Content-Length to 0 for methods that can have a body
+            # but don&#39;t provide one. (i.e. not GET or HEAD)
+            self.headers[&quot;Content-Length&quot;] = &quot;0&quot;</pre></li>
+<li id="pex-ref-41"><code>src/requests/models.py, lines 639 to 644</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-18">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">                if raw_data:
+                    body = self._encode_params(raw_data)
+                    if isinstance(data, basestring) or _t.has_read(data):
+                        content_type = None
+                    else:
+                        content_type = &quot;application/x-www-form-urlencoded&quot;</pre></li>
+<li id="pex-ref-42"><code>src/requests/models.py, lines 588 to 591</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-19">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not data and json is not None:
+            # urllib3 requires a bytes-like body. Python 2&#39;s json.dumps
+            # provides this natively, but Python 3 gives a Unicode string.
+            content_type = &quot;application/json&quot;</pre></li>
+<li id="pex-ref-43"><code>src/requests/models.py, lines 648 to 650</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-20">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            # Add content-type if it wasn&#39;t explicitly provided.
+            if content_type and (&quot;content-type&quot; not in self.headers):
+                self.headers[&quot;Content-Type&quot;] = content_type</pre></li>
+<li id="pex-ref-44"><code>src/requests/models.py, lines 1074 to 1079</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-21">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self.encoding is None:
+            encoding = self.apparent_encoding
+
+        # Decode unicode from given encoding.
+        try:
+            content = str(self.content, encoding or &quot;utf-8&quot;, errors=&quot;replace&quot;)</pre></li>
+<li id="pex-ref-45"><code>src/requests/models.py, line 104</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-22">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">CONTENT_CHUNK_SIZE: int = 10 * 1024</pre></li>
+<li id="pex-ref-46"><code>src/requests/models.py, lines 914 to 916</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-23">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def iter_content(
+        self, chunk_size: int | None = 1, decode_unicode: bool = False
+    ) -&gt; Iterator[str | bytes]:</pre></li>
+<li id="pex-ref-47"><code>src/requests/models.py, line 105</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-24">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">ITER_CHUNK_SIZE: int = 512</pre></li>
+<li id="pex-ref-48"><code>src/requests/models.py, lines 515 to 519</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-25">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )</pre></li>
+<li id="pex-ref-49"><code>src/requests/models.py, lines 510 to 513</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-26">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)
+        except LocationParseError as e:
+            raise InvalidURL(*e.args)</pre></li>
+<li id="pex-ref-50"><code>src/requests/models.py, lines 521 to 522</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-27">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not host:
+            raise InvalidURL(f&quot;Invalid URL {url!r}: No host supplied&quot;)</pre></li>
+<li id="pex-ref-51"><code>src/requests/models.py, lines 528 to 534</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-28">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)
+            except UnicodeError:
+                raise InvalidURL(&quot;URL has an invalid label.&quot;)
+        elif host.startswith((&quot;*&quot;, &quot;.&quot;)):
+            raise InvalidURL(&quot;URL has an invalid label.&quot;)</pre></li>
+<li id="pex-ref-52"><code>src/requests/models.py, lines 593 to 596</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-29">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            try:
+                body = complexjson.dumps(json, allow_nan=False)
+            except ValueError as ve:
+                raise InvalidJSONError(ve, request=self)</pre></li>
+<li id="pex-ref-53"><code>src/requests/models.py, lines 622 to 625</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-30">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            if files:
+                raise NotImplementedError(
+                    &quot;Streamed bodies and files are mutually exclusive.&quot;
+                )</pre></li>
+<li id="pex-ref-54"><code>src/requests/models.py, lines 1160 to 1171</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-31">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if 400 &lt;= self.status_code &lt; 500:
+            http_error_msg = (
+                f&quot;{self.status_code} Client Error: {reason} for url: {self.url}&quot;
+            )
+
+        elif 500 &lt;= self.status_code &lt; 600:
+            http_error_msg = (
+                f&quot;{self.status_code} Server Error: {reason} for url: {self.url}&quot;
+            )
+
+        if http_error_msg:
+            raise HTTPError(http_error_msg, response=self)</pre></li>
+<li id="pex-ref-55"><code>src/requests/models.py, lines 1119 to 1124</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-32">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        try:
+            return complexjson.loads(self.text, **kwargs)
+        except JSONDecodeError as e:
+            # Catch JSON-related errors and raise as requests.JSONDecodeError
+            # This aliases json.JSONDecodeError and simplejson.JSONDecodeError
+            raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)</pre></li>
+<li id="pex-ref-56"><code>src/requests/models.py, lines 937 to 947</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-33">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            if hasattr(self.raw, &quot;stream&quot;):
+                try:
+                    yield from self.raw.stream(chunk_size, decode_content=True)
+                except ProtocolError as e:
+                    raise ChunkedEncodingError(e)
+                except DecodeError as e:
+                    raise ContentDecodingError(e)
+                except ReadTimeoutError as e:
+                    raise ConnectionError(e)
+                except SSLError as e:
+                    raise RequestsSSLError(e)</pre></li>
+<li id="pex-ref-57"><code>src/requests/models.py, lines 958 to 959</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-34">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content_consumed and isinstance(self._content, bool):
+            raise StreamConsumedError()</pre></li>
+<li id="pex-ref-58"><code>src/requests/models.py, lines 1038 to 1041</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-35">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content is False:
+            # Read the contents.
+            if self._content_consumed:
+                raise RuntimeError(&quot;The content for this response was already consumed&quot;)</pre></li>
+<li id="pex-ref-59"><code>docs/user/quickstart.rst, lines 568 to 569</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-36">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">All exceptions that Requests explicitly raises inherit from
+:exc:`requests.exceptions.RequestException`.</pre></li>
+<li id="pex-ref-60"><code>src/requests/exceptions.py, lines 114 to 147</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/conditions.html#pex-cite-37">conditions.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class InvalidSchema(RequestException, ValueError):
+    &quot;&quot;&quot;The URL scheme provided is either invalid or unsupported.&quot;&quot;&quot;
+
+
+class InvalidURL(RequestException, ValueError):
+    &quot;&quot;&quot;The URL provided was somehow invalid.&quot;&quot;&quot;
+
+
+class InvalidHeader(RequestException, ValueError):
+    &quot;&quot;&quot;The header value provided was somehow invalid.&quot;&quot;&quot;
+
+
+class InvalidProxyURL(InvalidURL):
+    &quot;&quot;&quot;The proxy URL provided is invalid.&quot;&quot;&quot;
+
+
+class ChunkedEncodingError(RequestException):
+    &quot;&quot;&quot;The server declared chunked encoding but sent an invalid chunk.&quot;&quot;&quot;
+
+
+class ContentDecodingError(RequestException, BaseHTTPError):
+    &quot;&quot;&quot;Failed to decode response content.&quot;&quot;&quot;
+
+
+class StreamConsumedError(RequestException, TypeError):
+    &quot;&quot;&quot;The content for this response was already consumed.&quot;&quot;&quot;
+
+
+class RetryError(RequestException):
+    &quot;&quot;&quot;Custom retries logic failed&quot;&quot;&quot;
+
+
+class UnrewindableBodyError(RequestException):
+    &quot;&quot;&quot;Requests encountered an error when trying to rewind a body.&quot;&quot;&quot;</pre></li>
+<li id="pex-ref-61"><code>README.md, lines 12 to 13</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get(&#39;https://httpbin.org/basic-auth/user/pass&#39;, auth=(&#39;user&#39;, &#39;pass&#39;))</pre></li>
+<li id="pex-ref-62"><code>src/requests/api.py, lines 70 to 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    with sessions.Session() as session:
+        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-63"><code>src/requests/api.py, line 16</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">from .models import Response</pre></li>
+<li id="pex-ref-64"><code>src/requests/models.py, lines 27 to 36</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">from urllib3.exceptions import (
+    DecodeError,
+    LocationParseError,
+    ProtocolError,
+    ReadTimeoutError,
+    SSLError,
+)
+from urllib3.fields import RequestField
+from urllib3.filepost import encode_multipart_formdata
+from urllib3.util import parse_url</pre></li>
+<li id="pex-ref-65"><code>src/requests/models.py, lines 474 to 478</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def _get_idna_encoded_host(host: str) -&gt; str:
+        import idna
+
+        try:
+            host = idna.encode(host, uts46=True).decode(&quot;utf-8&quot;)</pre></li>
+<li id="pex-ref-66"><code>src/requests/models.py, lines 896 to 904</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-figure-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    @property
+    def apparent_encoding(self) -&gt; str | None:
+        &quot;&quot;&quot;The apparent encoding, provided by the charset_normalizer or chardet libraries.&quot;&quot;&quot;
+        if chardet is not None:
+            return chardet.detect(self.content)[&quot;encoding&quot;]
+        else:
+            # If no character detection library is available, we&#39;ll fall back
+            # to a standard Python utf-8 str.
+            return &quot;utf-8&quot;</pre></li>
+<li id="pex-ref-67"><code>src/requests/__init__.py, line 10</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-1">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">Requests is an HTTP library, written in Python, for human beings.</pre></li>
+<li id="pex-ref-68"><code>src/requests/__init__.py, line 10</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-2">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">Requests is an HTTP library, written in Python, for human beings.</pre></li>
+<li id="pex-ref-69"><code>README.md, lines 12 to 23</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-3">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get(&#39;https://httpbin.org/basic-auth/user/pass&#39;, auth=(&#39;user&#39;, &#39;pass&#39;))
+&gt;&gt;&gt; r.status_code
+200
+&gt;&gt;&gt; r.headers[&#39;content-type&#39;]
+&#39;application/json; charset=utf8&#39;
+&gt;&gt;&gt; r.encoding
+&#39;utf-8&#39;
+&gt;&gt;&gt; r.text
+&#39;{&quot;authenticated&quot;: true, ...&#39;
+&gt;&gt;&gt; r.json()
+{&#39;authenticated&#39;: True, ...}</pre></li>
+<li id="pex-ref-70"><code>README.md, lines 12 to 23</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-4">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get(&#39;https://httpbin.org/basic-auth/user/pass&#39;, auth=(&#39;user&#39;, &#39;pass&#39;))
+&gt;&gt;&gt; r.status_code
+200
+&gt;&gt;&gt; r.headers[&#39;content-type&#39;]
+&#39;application/json; charset=utf8&#39;
+&gt;&gt;&gt; r.encoding
+&#39;utf-8&#39;
+&gt;&gt;&gt; r.text
+&#39;{&quot;authenticated&quot;: true, ...&#39;
+&gt;&gt;&gt; r.json()
+{&#39;authenticated&#39;: True, ...}</pre></li>
+<li id="pex-ref-71"><code>src/requests/__init__.py, line 171</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-5">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">from .api import delete, get, head, options, patch, post, put, request</pre></li>
+<li id="pex-ref-72"><code>src/requests/__init__.py, lines 184 to 185</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-6">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">from .models import PreparedRequest, Request, Response
+from .sessions import Session, session</pre></li>
+<li id="pex-ref-73"><code>src/requests/__init__.py, line 45</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-7">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">import urllib3</pre></li>
+<li id="pex-ref-74"><code>docs/index.rst, lines 53 to 56</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-8">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">**Requests** allows you to send HTTP/1.1 requests extremely easily. 
+There&#39;s no need to manually add query strings to your
+URLs, or to form-encode your POST data. Keep-alive and HTTP connection pooling
+are 100% automatic, thanks to `urllib3 &lt;https://github.com/urllib3/urllib3&gt;`_.</pre></li>
+<li id="pex-ref-75"><code>src/requests/compat.py, lines 36 to 51</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-9">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">def _resolve_char_detection() -&gt; ModuleType | None:
+    &quot;&quot;&quot;Find supported character detection libraries.&quot;&quot;&quot;
+    chardet = None
+    for lib in (&quot;chardet&quot;, &quot;charset_normalizer&quot;):
+        if chardet is None:
+            try:
+                chardet = importlib.import_module(lib)
+            except ImportError:
+                pass
+    return chardet
+
+
+if TYPE_CHECKING:
+    import chardet
+else:
+    chardet = _resolve_char_detection()</pre></li>
+<li id="pex-ref-76"><code>src/requests/__init__.py, lines 91 to 96</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-10">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    else:
+        warnings.warn(
+            &quot;Unable to find acceptable character detection dependency &quot;
+            &quot;(chardet or charset_normalizer).&quot;,
+            RequestsDependencyWarning,
+        )</pre></li>
+<li id="pex-ref-77"><code>src/requests/models.py, lines 474 to 481</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-11">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def _get_idna_encoded_host(host: str) -&gt; str:
+        import idna
+
+        try:
+            host = idna.encode(host, uts46=True).decode(&quot;utf-8&quot;)
+        except idna.IDNAError:
+            raise UnicodeError
+        return host</pre></li>
+<li id="pex-ref-78"><code>src/requests/models.py, lines 528 to 530</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-12">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)</pre></li>
+<li id="pex-ref-79"><code>setup.py, lines 3 to 5</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/index.html#pex-cite-13">index.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">if sys.version_info &lt; (3, 10):  # noqa: UP036
+    sys.stderr.write(&quot;Requests requires Python 3.10 or later.\n&quot;)
+    sys.exit(1)</pre></li>
+<li id="pex-ref-80"><code>src/requests/api.py, line 87</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    return request(&quot;get&quot;, url, params=params, **kwargs)</pre></li>
+<li id="pex-ref-81"><code>src/requests/api.py, lines 70 to 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    with sessions.Session() as session:
+        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-82"><code>src/requests/models.py, lines 360 to 375</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def prepare(self) -&gt; PreparedRequest:
+        &quot;&quot;&quot;Constructs a :class:`PreparedRequest &lt;PreparedRequest&gt;` for transmission and returns it.&quot;&quot;&quot;
+        p = PreparedRequest()
+        p.prepare(
+            method=self.method,
+            url=self.url,
+            headers=self.headers,
+            files=self.files,
+            data=self.data,
+            json=self.json,
+            params=self.params,
+            auth=self.auth,
+            cookies=self.cookies,
+            hooks=self.hooks,
+        )
+        return p</pre></li>
+<li id="pex-ref-83"><code>src/requests/models.py, lines 389 to 395</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">      &gt;&gt;&gt; req = requests.Request(&#39;GET&#39;, &#39;https://httpbin.org/get&#39;)
+      &gt;&gt;&gt; r = req.prepare()
+      &gt;&gt;&gt; r
+      &lt;PreparedRequest [GET]&gt;
+
+      &gt;&gt;&gt; s = requests.Session()
+      &gt;&gt;&gt; s.send(r)</pre></li>
+<li id="pex-ref-84"><code>src/requests/models.py, lines 394 to 396</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">      &gt;&gt;&gt; s = requests.Session()
+      &gt;&gt;&gt; s.send(r)
+      &lt;Response [200]&gt;</pre></li>
+<li id="pex-ref-85"><code>src/requests/api.py, line 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-86"><code>src/requests/models.py, lines 440 to 441</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_method(method)
+        self.prepare_url(url, params)</pre></li>
+<li id="pex-ref-87"><code>src/requests/models.py, lines 441 to 442</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_url(url, params)
+        self.prepare_headers(headers)</pre></li>
+<li id="pex-ref-88"><code>src/requests/models.py, lines 442 to 443</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_headers(headers)
+        self.prepare_cookies(cookies)</pre></li>
+<li id="pex-ref-89"><code>src/requests/models.py, lines 443 to 444</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_cookies(cookies)
+        self.prepare_body(data, files, json)</pre></li>
+<li id="pex-ref-90"><code>src/requests/models.py, lines 444 to 448</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_body(data, files, json)
+        self.prepare_auth(auth, url)
+
+        # Note that prepare_auth must be last to enable authentication schemes
+        # such as OAuth to work on a fully prepared request.</pre></li>
+<li id="pex-ref-91"><code>src/requests/models.py, lines 445 to 451</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-figure-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        self.prepare_auth(auth, url)
+
+        # Note that prepare_auth must be last to enable authentication schemes
+        # such as OAuth to work on a fully prepared request.
+
+        # This MUST go after prepare_auth. Authenticators could add a hook
+        self.prepare_hooks(hooks)</pre></li>
+<li id="pex-ref-92"><code>docs/user/quickstart.rst, lines 65 to 66</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-1">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    &gt;&gt;&gt; payload = {&#39;key1&#39;: &#39;value1&#39;, &#39;key2&#39;: &#39;value2&#39;}
+    &gt;&gt;&gt; r = requests.get(&#39;https://httpbin.org/get&#39;, params=payload)</pre></li>
+<li id="pex-ref-93"><code>src/requests/api.py, line 87</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-2">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    return request(&quot;get&quot;, url, params=params, **kwargs)</pre></li>
+<li id="pex-ref-94"><code>src/requests/api.py, lines 67 to 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-3">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    # By using the &#39;with&#39; statement we are sure the session is closed, thus we
+    # avoid leaving sockets open which can trigger a ResourceWarning in some
+    # cases, and look like a memory leak in others.
+    with sessions.Session() as session:
+        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-95"><code>src/requests/models.py, lines 386 to 396</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-4">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    Usage::
+
+      &gt;&gt;&gt; import requests
+      &gt;&gt;&gt; req = requests.Request(&#39;GET&#39;, &#39;https://httpbin.org/get&#39;)
+      &gt;&gt;&gt; r = req.prepare()
+      &gt;&gt;&gt; r
+      &lt;PreparedRequest [GET]&gt;
+
+      &gt;&gt;&gt; s = requests.Session()
+      &gt;&gt;&gt; s.send(r)
+      &lt;Response [200]&gt;</pre></li>
+<li id="pex-ref-96"><code>src/requests/models.py, lines 336 to 355</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-5">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        # Default empty dicts for dict params.
+        data = [] if data is None else data
+        files = [] if files is None else files
+        headers = {} if headers is None else headers
+        params = {} if params is None else params
+        hooks = {} if hooks is None else hooks
+
+        self.hooks = default_hooks()
+        for k, v in list(hooks.items()):
+            self.register_hook(event=k, hook=v)
+
+        self.method = method
+        self.url = url
+        self.headers = headers
+        self.files = files
+        self.data = data
+        self.json = json
+        self.params = params
+        self.auth = auth
+        self.cookies = cookies</pre></li>
+<li id="pex-ref-97"><code>src/requests/models.py, lines 439 to 451</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-6">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        url = cast(&quot;_t.UriType&quot;, url)
+        self.prepare_method(method)
+        self.prepare_url(url, params)
+        self.prepare_headers(headers)
+        self.prepare_cookies(cookies)
+        self.prepare_body(data, files, json)
+        self.prepare_auth(auth, url)
+
+        # Note that prepare_auth must be last to enable authentication schemes
+        # such as OAuth to work on a fully prepared request.
+
+        # This MUST go after prepare_auth. Authenticators could add a hook
+        self.prepare_hooks(hooks)</pre></li>
+<li id="pex-ref-98"><code>src/requests/models.py, lines 467 to 471</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-7">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def prepare_method(self, method: str | None) -&gt; None:
+        &quot;&quot;&quot;Prepares the given HTTP method.&quot;&quot;&quot;
+        self.method = method
+        if self.method is not None:
+            self.method = to_native_string(self.method.upper())</pre></li>
+<li id="pex-ref-99"><code>src/requests/models.py, lines 509 to 522</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-8">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        # Support for unicode domain names and paths.
+        try:
+            scheme, auth, host, port, path, query, fragment = parse_url(url)
+        except LocationParseError as e:
+            raise InvalidURL(*e.args)
+
+        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )
+
+        if not host:
+            raise InvalidURL(f&quot;Invalid URL {url!r}: No host supplied&quot;)</pre></li>
+<li id="pex-ref-100"><code>src/requests/models.py, lines 505 to 507</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-9">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if &quot;:&quot; in url and not url.lower().startswith(&quot;http&quot;):
+            self.url = url
+            return</pre></li>
+<li id="pex-ref-101"><code>src/requests/models.py, lines 536 to 563</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-10">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        # Carefully reconstruct the network location
+        netloc = auth or &quot;&quot;
+        if netloc:
+            netloc += &quot;@&quot;
+        netloc += host
+        if port:
+            netloc += f&quot;:{port}&quot;
+
+        # Bare domains aren&#39;t valid URLs.
+        if not path:
+            path = &quot;/&quot;
+
+        if isinstance(params, (str, bytes)):
+            params = to_native_string(params)
+
+        if params is not None:
+            enc_params = self._encode_params(params)
+        else:
+            enc_params = &quot;&quot;
+
+        if enc_params:
+            if query:
+                query = f&quot;{query}&amp;{enc_params}&quot;
+            else:
+                query = enc_params
+
+        url = requote_uri(urlunparse((scheme, netloc, path, &quot;&quot;, query, fragment)))
+        self.url = url</pre></li>
+<li id="pex-ref-102"><code>src/requests/models.py, lines 528 to 534</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-11">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not unicode_is_ascii(host):
+            try:
+                host = self._get_idna_encoded_host(host)
+            except UnicodeError:
+                raise InvalidURL(&quot;URL has an invalid label.&quot;)
+        elif host.startswith((&quot;*&quot;, &quot;.&quot;)):
+            raise InvalidURL(&quot;URL has an invalid label.&quot;)</pre></li>
+<li id="pex-ref-103"><code>src/requests/models.py, lines 165 to 178</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-12">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        elif hasattr(data, &quot;__iter__&quot;):
+            result: list[tuple[bytes, bytes]] = []
+            for k, vs in to_key_val_list(data):
+                if isinstance(vs, basestring) or not hasattr(vs, &quot;__iter__&quot;):
+                    vs = [vs]
+                for v in vs:
+                    if v is not None:
+                        result.append(
+                            (
+                                k.encode(&quot;utf-8&quot;) if isinstance(k, str) else k,
+                                v.encode(&quot;utf-8&quot;) if isinstance(v, str) else v,
+                            )
+                        )
+            return urlencode(result, doseq=True)</pre></li>
+<li id="pex-ref-104"><code>src/requests/models.py, lines 565 to 574</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-13">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def prepare_headers(self, headers: Mapping[str, str | bytes] | None) -&gt; None:
+        &quot;&quot;&quot;Prepares the given HTTP headers.&quot;&quot;&quot;
+
+        self.headers = CaseInsensitiveDict()
+        if headers:
+            for header in headers.items():
+                # Raise exception on invalid header value.
+                check_header_validity(header)
+                name, value = header
+                self.headers[to_native_string(name)] = value</pre></li>
+<li id="pex-ref-105"><code>src/requests/models.py, lines 712 to 720</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-14">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if isinstance(cookies, cookielib.CookieJar):
+            self._cookies = cookies
+        else:
+            self._cookies = cookiejar_from_dict(cookies)
+
+        cookies_jar = cast(&quot;CookieJar&quot;, self._cookies)
+        cookie_header = get_cookie_header(cookies_jar, self)
+        if cookie_header is not None:
+            self.headers[&quot;Cookie&quot;] = cookie_header</pre></li>
+<li id="pex-ref-106"><code>src/requests/models.py, lines 631 to 652</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-15">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        else:
+            # After is_stream filtering, remaining data is raw (not streamed)
+            raw_data = cast(&quot;_t.RawDataType | None&quot;, data)
+
+            # Multi-part file uploads.
+            if files:
+                (body, content_type) = self._encode_files(files, raw_data)
+            else:
+                if raw_data:
+                    body = self._encode_params(raw_data)
+                    if isinstance(data, basestring) or _t.has_read(data):
+                        content_type = None
+                    else:
+                        content_type = &quot;application/x-www-form-urlencoded&quot;
+
+            self.prepare_content_length(body)
+
+            # Add content-type if it wasn&#39;t explicitly provided.
+            if content_type and (&quot;content-type&quot; not in self.headers):
+                self.headers[&quot;Content-Type&quot;] = content_type
+
+        self.body = body  # type: ignore[assignment]  # body transforms from DataType to BodyType</pre></li>
+<li id="pex-ref-107"><code>src/requests/models.py, lines 662 to 668</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-16">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        elif (
+            self.method not in (&quot;GET&quot;, &quot;HEAD&quot;)
+            and self.headers.get(&quot;Content-Length&quot;) is None
+        ):
+            # Set Content-Length to 0 for methods that can have a body
+            # but don&#39;t provide one. (i.e. not GET or HEAD)
+            self.headers[&quot;Content-Length&quot;] = &quot;0&quot;</pre></li>
+<li id="pex-ref-108"><code>src/requests/models.py, lines 588 to 603</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-17">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not data and json is not None:
+            # urllib3 requires a bytes-like body. Python 2&#39;s json.dumps
+            # provides this natively, but Python 3 gives a Unicode string.
+            content_type = &quot;application/json&quot;
+
+            try:
+                body = complexjson.dumps(json, allow_nan=False)
+            except ValueError as ve:
+                raise InvalidJSONError(ve, request=self)
+
+            if not isinstance(body, bytes):
+                body = body.encode(&quot;utf-8&quot;)
+
+        # data that proxies attributes to underlying objects needs hasattr
+        is_iterable = isinstance(data, Iterable) or hasattr(data, &quot;__iter__&quot;)
+        if is_iterable and not isinstance(data, (str, bytes, list, tuple, Mapping)):</pre></li>
+<li id="pex-ref-109"><code>src/requests/models.py, lines 677 to 682</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-18">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        # If no Auth is explicitly provided, extract it from the URL first.
+        if auth is None:
+            url_auth = get_auth_from_url(cast(str, self.url))
+            auth = url_auth if any(url_auth) else None
+
+        if auth:</pre></li>
+<li id="pex-ref-110"><code>src/requests/utils.py, lines 1076 to 1084</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-19">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    parsed = urlparse(url)
+
+    try:
+        # except handles parsed.username/password being None
+        auth = (unquote(parsed.username), unquote(parsed.password))  # type: ignore[arg-type]
+    except (AttributeError, TypeError):
+        auth = (&quot;&quot;, &quot;&quot;)
+
+    return auth</pre></li>
+<li id="pex-ref-111"><code>src/requests/models.py, lines 683 to 697</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-20">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            if isinstance(auth, tuple) and len(auth) == 2:  # type: ignore[arg-type]  # pyright widens tuple from Callable in AuthType
+                # special-case basic HTTP auth
+                auth_handler = HTTPBasicAuth(*auth)  # type: ignore[arg-type]  # pyright widens tuple from Callable in AuthType
+            else:
+                # TODO: can be fixed by flipping the conditionals
+                auth_handler = cast(&quot;Callable[..., PreparedRequest]&quot;, auth)
+
+            # Allow auth to make its changes.
+            r = auth_handler(self)
+
+            # Update self to reflect the auth changes.
+            self.__dict__.update(r.__dict__)
+
+            # Recompute Content-Length
+            self.prepare_content_length(self.body)</pre></li>
+<li id="pex-ref-112"><code>src/requests/models.py, lines 722 to 729</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-21">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def prepare_hooks(self, hooks: _t.HooksInputType | None) -&gt; None:
+        &quot;&quot;&quot;Prepares the given hooks.&quot;&quot;&quot;
+        # hooks can be passed as None to the prepare method and to this
+        # method. To prevent iterating over None, simply use an empty list
+        # if hooks is False-y
+        hooks = hooks or {}
+        for event in hooks:
+            self.register_hook(event, hooks[event])</pre></li>
+<li id="pex-ref-113"><code>src/requests/hooks.py, line 22</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-22">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">HOOKS: list[str] = [&quot;response&quot;]</pre></li>
+<li id="pex-ref-114"><code>src/requests/api.py, line 54</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-23">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    :param stream: (optional) if ``False``, the response content will be immediately downloaded.</pre></li>
+<li id="pex-ref-115"><code>src/requests/api.py, lines 70 to 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-24">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    with sessions.Session() as session:
+        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-116"><code>src/requests/api.py, lines 24 to 26</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-25">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">def request(
+    method: str, url: _t.UriType, **kwargs: Unpack[_t.RequestKwargs]
+) -&gt; Response:</pre></li>
+<li id="pex-ref-117"><code>src/requests/models.py, lines 515 to 519</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-26">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not scheme:
+            raise MissingSchema(
+                f&quot;Invalid URL {url!r}: No scheme supplied. &quot;
+                f&quot;Perhaps you meant https://{url}?&quot;
+            )</pre></li>
+<li id="pex-ref-118"><code>src/requests/models.py, lines 1160 to 1171</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-27">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if 400 &lt;= self.status_code &lt; 500:
+            http_error_msg = (
+                f&quot;{self.status_code} Client Error: {reason} for url: {self.url}&quot;
+            )
+
+        elif 500 &lt;= self.status_code &lt; 600:
+            http_error_msg = (
+                f&quot;{self.status_code} Server Error: {reason} for url: {self.url}&quot;
+            )
+
+        if http_error_msg:
+            raise HTTPError(http_error_msg, response=self)</pre></li>
+<li id="pex-ref-119"><code>src/requests/api.py, line 113</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-28">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    kwargs.setdefault(&quot;allow_redirects&quot;, False)</pre></li>
+<li id="pex-ref-120"><code>docs/user/quickstart.rst, lines 545 to 549</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-29">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    ``timeout`` is not a time limit on the entire response download;
+    rather, an exception is raised if the server has not issued a
+    response for ``timeout`` seconds (more precisely, if no bytes have been
+    received on the underlying socket for ``timeout`` seconds). If no timeout is specified explicitly, requests do
+    not time out.</pre></li>
+<li id="pex-ref-121"><code>docs/user/quickstart.rst, lines 565 to 566</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/journey.html#pex-cite-30">journey.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">If a request exceeds the configured number of maximum redirections, a
+:exc:`~requests.exceptions.TooManyRedirects` exception is raised.</pre></li>
+<li id="pex-ref-122"><code>src/requests/models.py, lines 1038 to 1048</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-figure-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content is False:
+            # Read the contents.
+            if self._content_consumed:
+                raise RuntimeError(&quot;The content for this response was already consumed&quot;)
+
+            if self.status_code == 0 or self.raw is None:
+                self._content = None
+            else:
+                self._content = b&quot;&quot;.join(self.iter_content(CONTENT_CHUNK_SIZE)) or b&quot;&quot;
+
+        self._content_consumed = True</pre></li>
+<li id="pex-ref-123"><code>src/requests/models.py, lines 935 to 956</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-figure-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        def generate() -&gt; Generator[bytes, None, None]:
+            # Special case for urllib3.
+            if hasattr(self.raw, &quot;stream&quot;):
+                try:
+                    yield from self.raw.stream(chunk_size, decode_content=True)
+                except ProtocolError as e:
+                    raise ChunkedEncodingError(e)
+                except DecodeError as e:
+                    raise ContentDecodingError(e)
+                except ReadTimeoutError as e:
+                    raise ConnectionError(e)
+                except SSLError as e:
+                    raise RequestsSSLError(e)
+            else:
+                # Standard file-like object.
+                while True:
+                    chunk = self.raw.read(chunk_size)
+                    if not chunk:
+                        break
+                    yield chunk
+
+            self._content_consumed = True</pre></li>
+<li id="pex-ref-124"><code>src/requests/models.py, lines 967 to 970</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-figure-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content_consumed:
+            # simulate reading small chunks of the content
+            content = cast(bytes, self._content)
+            chunks = iter_slices(content, chunk_size)</pre></li>
+<li id="pex-ref-125"><code>src/requests/models.py, lines 1038 to 1041</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-figure-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content is False:
+            # Read the contents.
+            if self._content_consumed:
+                raise RuntimeError(&quot;The content for this response was already consumed&quot;)</pre></li>
+<li id="pex-ref-126"><code>src/requests/models.py, lines 958 to 959</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-figure-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content_consumed and isinstance(self._content, bool):
+            raise StreamConsumedError()</pre></li>
+<li id="pex-ref-127"><code>src/requests/models.py, lines 765 to 810</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-1">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def __init__(self) -&gt; None:
+        self._content = False
+        self._content_consumed = False
+        self._next = None
+
+        #: Integer Code of responded HTTP Status, e.g. 404 or 200.
+        self.status_code = None  # type: ignore[assignment]
+
+        #: Case-insensitive Dictionary of Response Headers.
+        #: For example, ``headers[&#39;content-encoding&#39;]`` will return the
+        #: value of a ``&#39;Content-Encoding&#39;`` response header.
+        self.headers = CaseInsensitiveDict()
+
+        #: File-like object representation of response (for advanced usage).
+        #: Use of ``raw`` requires that ``stream=True`` be set on the request.
+        #: This requirement does not apply for use internally to Requests.
+        self.raw = None
+
+        #: Final URL location of Response.
+        self.url = None  # type: ignore[assignment]
+
+        #: Encoding to decode with when accessing r.text.
+        self.encoding = None
+
+        #: A list of :class:`Response &lt;Response&gt;` objects from
+        #: the history of the Request. Any redirect responses will end
+        #: up here. The list is sorted from the oldest to the most recent request.
+        self.history = []
+
+        #: Textual reason of responded HTTP Status, e.g. &quot;Not Found&quot; or &quot;OK&quot;.
+        self.reason = None  # type: ignore[assignment]
+
+        #: A CookieJar of Cookies the server sent back.
+        self.cookies = cookiejar_from_dict({})
+
+        #: The amount of time elapsed between sending the request
+        #: and the arrival of the response (as a timedelta).
+        #: This property specifically measures the time taken between sending
+        #: the first byte of the request and finishing parsing the headers. It
+        #: is therefore unaffected by consuming the response content or the
+        #: value of the ``stream`` keyword argument.
+        self.elapsed = datetime.timedelta(0)
+
+        #: The :class:`PreparedRequest &lt;PreparedRequest&gt;` object to which this
+        #: is a response.
+        self.request = None  # type: ignore[assignment]</pre></li>
+<li id="pex-ref-128"><code>src/requests/models.py, lines 770 to 771</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-2">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: Integer Code of responded HTTP Status, e.g. 404 or 200.
+        self.status_code = None  # type: ignore[assignment]</pre></li>
+<li id="pex-ref-129"><code>src/requests/models.py, lines 773 to 776</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-3">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: Case-insensitive Dictionary of Response Headers.
+        #: For example, ``headers[&#39;content-encoding&#39;]`` will return the
+        #: value of a ``&#39;Content-Encoding&#39;`` response header.
+        self.headers = CaseInsensitiveDict()</pre></li>
+<li id="pex-ref-130"><code>src/requests/models.py, lines 783 to 784</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-4">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: Final URL location of Response.
+        self.url = None  # type: ignore[assignment]</pre></li>
+<li id="pex-ref-131"><code>src/requests/models.py, lines 786 to 787</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-5">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: Encoding to decode with when accessing r.text.
+        self.encoding = None</pre></li>
+<li id="pex-ref-132"><code>src/requests/models.py, lines 789 to 792</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-6">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: A list of :class:`Response &lt;Response&gt;` objects from
+        #: the history of the Request. Any redirect responses will end
+        #: up here. The list is sorted from the oldest to the most recent request.
+        self.history = []</pre></li>
+<li id="pex-ref-133"><code>src/requests/models.py, lines 794 to 795</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-7">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: Textual reason of responded HTTP Status, e.g. &quot;Not Found&quot; or &quot;OK&quot;.
+        self.reason = None  # type: ignore[assignment]</pre></li>
+<li id="pex-ref-134"><code>src/requests/models.py, lines 797 to 798</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-8">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: A CookieJar of Cookies the server sent back.
+        self.cookies = cookiejar_from_dict({})</pre></li>
+<li id="pex-ref-135"><code>src/requests/models.py, lines 800 to 806</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-9">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: The amount of time elapsed between sending the request
+        #: and the arrival of the response (as a timedelta).
+        #: This property specifically measures the time taken between sending
+        #: the first byte of the request and finishing parsing the headers. It
+        #: is therefore unaffected by consuming the response content or the
+        #: value of the ``stream`` keyword argument.
+        self.elapsed = datetime.timedelta(0)</pre></li>
+<li id="pex-ref-136"><code>src/requests/models.py, lines 808 to 810</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-10">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: The :class:`PreparedRequest &lt;PreparedRequest&gt;` object to which this
+        #: is a response.
+        self.request = None  # type: ignore[assignment]</pre></li>
+<li id="pex-ref-137"><code>src/requests/models.py, lines 778 to 781</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-11">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        #: File-like object representation of response (for advanced usage).
+        #: Use of ``raw`` requires that ``stream=True`` be set on the request.
+        #: This requirement does not apply for use internally to Requests.
+        self.raw = None</pre></li>
+<li id="pex-ref-138"><code>src/requests/models.py, lines 1038 to 1048</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-12">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if self._content is False:
+            # Read the contents.
+            if self._content_consumed:
+                raise RuntimeError(&quot;The content for this response was already consumed&quot;)
+
+            if self.status_code == 0 or self.raw is None:
+                self._content = None
+            else:
+                self._content = b&quot;&quot;.join(self.iter_content(CONTENT_CHUNK_SIZE)) or b&quot;&quot;
+
+        self._content_consumed = True</pre></li>
+<li id="pex-ref-139"><code>src/requests/models.py, lines 1043 to 1044</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-13">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">            if self.status_code == 0 or self.raw is None:
+                self._content = None</pre></li>
+<li id="pex-ref-140"><code>src/requests/models.py, lines 935 to 956</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-14">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        def generate() -&gt; Generator[bytes, None, None]:
+            # Special case for urllib3.
+            if hasattr(self.raw, &quot;stream&quot;):
+                try:
+                    yield from self.raw.stream(chunk_size, decode_content=True)
+                except ProtocolError as e:
+                    raise ChunkedEncodingError(e)
+                except DecodeError as e:
+                    raise ContentDecodingError(e)
+                except ReadTimeoutError as e:
+                    raise ConnectionError(e)
+                except SSLError as e:
+                    raise RequestsSSLError(e)
+            else:
+                # Standard file-like object.
+                while True:
+                    chunk = self.raw.read(chunk_size)
+                    if not chunk:
+                        break
+                    yield chunk
+
+            self._content_consumed = True</pre></li>
+<li id="pex-ref-141"><code>src/requests/models.py, lines 1066 to 1089</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-15">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        # Try charset from content-type
+        content = None
+        encoding = self.encoding
+
+        if not self.content:
+            return &quot;&quot;
+
+        # Fallback to auto-detected encoding.
+        if self.encoding is None:
+            encoding = self.apparent_encoding
+
+        # Decode unicode from given encoding.
+        try:
+            content = str(self.content, encoding or &quot;utf-8&quot;, errors=&quot;replace&quot;)
+        except (LookupError, TypeError):
+            # A LookupError is raised if the encoding was not found which could
+            # indicate a misspelling or similar mistake.
+            #
+            # A TypeError can be raised if encoding is None
+            #
+            # So we try blindly encoding.
+            content = str(self.content, errors=&quot;replace&quot;)
+
+        return content</pre></li>
+<li id="pex-ref-142"><code>src/requests/models.py, lines 896 to 904</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-16">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    @property
+    def apparent_encoding(self) -&gt; str | None:
+        &quot;&quot;&quot;The apparent encoding, provided by the charset_normalizer or chardet libraries.&quot;&quot;&quot;
+        if chardet is not None:
+            return chardet.detect(self.content)[&quot;encoding&quot;]
+        else:
+            # If no character detection library is available, we&#39;ll fall back
+            # to a standard Python utf-8 str.
+            return &quot;utf-8&quot;</pre></li>
+<li id="pex-ref-143"><code>src/requests/models.py, lines 1101 to 1124</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-17">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">        if not self.encoding and self.content and len(self.content) &gt; 3:
+            # No encoding set. JSON RFC 4627 section 3 states we should expect
+            # UTF-8, -16 or -32. Detect which one to use; If the detection or
+            # decoding fails, fall back to `self.text` (using charset_normalizer to make
+            # a best guess).
+            encoding = guess_json_utf(self.content)
+            if encoding is not None:
+                try:
+                    return complexjson.loads(self.content.decode(encoding), **kwargs)
+                except UnicodeDecodeError:
+                    # Wrong UTF codec detected; usually because it&#39;s not UTF-8
+                    # but some other 8-bit codec.  This is an RFC violation,
+                    # and the server didn&#39;t bother to tell us what codec *was*
+                    # used.
+                    pass
+                except JSONDecodeError as e:
+                    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+
+        try:
+            return complexjson.loads(self.text, **kwargs)
+        except JSONDecodeError as e:
+            # Catch JSON-related errors and raise as requests.JSONDecodeError
+            # This aliases json.JSONDecodeError and simplejson.JSONDecodeError
+            raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)</pre></li>
+<li id="pex-ref-144"><code>src/requests/models.py, lines 876 to 881</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-18">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    @property
+    def is_redirect(self) -&gt; bool:
+        &quot;&quot;&quot;True if this Response is a well-formed HTTP redirect that could have
+        been processed automatically (by :meth:`Session.resolve_redirects`).
+        &quot;&quot;&quot;
+        return &quot;location&quot; in self.headers and self.status_code in REDIRECT_STATI</pre></li>
+<li id="pex-ref-145"><code>src/requests/models.py, lines 1126 to 1142</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-19">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    @property
+    def links(self) -&gt; dict[str, dict[str, str]]:
+        &quot;&quot;&quot;Returns the parsed header links of the response, if any.&quot;&quot;&quot;
+
+        header = self.headers.get(&quot;link&quot;)
+
+        resolved_links: dict[str, dict[str, str]] = {}
+
+        if header:
+            links = parse_header_links(header)
+
+            for link in links:
+                key = link.get(&quot;rel&quot;) or link.get(&quot;url&quot;)
+                if key is not None:
+                    resolved_links[key] = link
+
+        return resolved_links</pre></li>
+<li id="pex-ref-146"><code>src/requests/models.py, lines 1173 to 1184</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-20">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def close(self) -&gt; None:
+        &quot;&quot;&quot;Releases the connection back to the pool. Once this method has been
+        called the underlying ``raw`` object must not be accessed again.
+
+        *Note: Should not normally need to be called explicitly.*
+        &quot;&quot;&quot;
+        if not self._content_consumed:
+            self.raw.close()
+
+        release_conn = getattr(self.raw, &quot;release_conn&quot;, None)
+        if release_conn is not None:
+            release_conn()</pre></li>
+<li id="pex-ref-147"><code>src/requests/models.py, lines 812 to 816</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/response.html#pex-cite-21">response.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">    def __enter__(self) -&gt; Self:
+        return self
+
+    def __exit__(self, *args: Any) -&gt; None:
+        self.close()</pre></li>
+<li id="pex-ref-148"><code>src/requests/__init__.py, lines 6 to 39</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-1">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">&quot;&quot;&quot;
+Requests HTTP Library
+~~~~~~~~~~~~~~~~~~~~~
+
+Requests is an HTTP library, written in Python, for human beings.
+Basic GET usage:
+
+   &gt;&gt;&gt; import requests
+   &gt;&gt;&gt; r = requests.get(&#39;https://www.python.org&#39;)
+   &gt;&gt;&gt; r.status_code
+   200
+   &gt;&gt;&gt; b&#39;Python is a programming language&#39; in r.content
+   True
+
+... or POST:
+
+   &gt;&gt;&gt; payload = dict(key1=&#39;value1&#39;, key2=&#39;value2&#39;)
+   &gt;&gt;&gt; r = requests.post(&#39;https://httpbin.org/post&#39;, data=payload)
+   &gt;&gt;&gt; print(r.text)
+   {
+     ...
+     &quot;form&quot;: {
+       &quot;key1&quot;: &quot;value1&quot;,
+       &quot;key2&quot;: &quot;value2&quot;
+     },
+     ...
+   }
+
+The other HTTP methods are supported - see `requests.api`. Full documentation
+is at &lt;https://requests.readthedocs.io&gt;.
+
+:copyright: (c) 2017 by Kenneth Reitz.
+:license: Apache 2.0, see LICENSE for more details.
+&quot;&quot;&quot;</pre></li>
+<li id="pex-ref-149"><code>src/requests/api.py, lines 24 to 71</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-2">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">def request(
+    method: str, url: _t.UriType, **kwargs: Unpack[_t.RequestKwargs]
+) -&gt; Response:
+    &quot;&quot;&quot;Constructs and sends a :class:`Request &lt;Request&gt;`.
+
+    :param method: method for the new :class:`Request` object: ``GET``, ``OPTIONS``, ``HEAD``, ``POST``, ``PUT``, ``PATCH``, or ``DELETE``.
+    :param url: URL for the new :class:`Request` object.
+    :param params: (optional) Dictionary, list of tuples or bytes to send
+        in the query string for the :class:`Request`.
+    :param data: (optional) Dictionary, list of tuples, bytes, or file-like
+        object to send in the body of the :class:`Request`.
+    :param json: (optional) A JSON serializable Python object to send in the body of the :class:`Request`.
+    :param headers: (optional) Dictionary of HTTP Headers to send with the :class:`Request`.
+    :param cookies: (optional) Dict or CookieJar object to send with the :class:`Request`.
+    :param files: (optional) Dictionary of ``&#39;name&#39;: file-like-objects`` (or ``{&#39;name&#39;: file-tuple}``) for multipart encoding upload.
+        ``file-tuple`` can be a 2-tuple ``(&#39;filename&#39;, fileobj)``, 3-tuple ``(&#39;filename&#39;, fileobj, &#39;content_type&#39;)``
+        or a 4-tuple ``(&#39;filename&#39;, fileobj, &#39;content_type&#39;, custom_headers)``, where ``&#39;content_type&#39;`` is a string
+        defining the content type of the given file and ``custom_headers`` a dict-like object containing additional headers
+        to add for the file.
+    :param auth: (optional) Auth tuple to enable Basic/Digest/Custom HTTP Auth.
+    :param timeout: (optional) How many seconds to wait for the server to send data
+        before giving up, as a float, or a :ref:`(connect timeout, read
+        timeout) &lt;timeouts&gt;` tuple.
+    :type timeout: float or tuple
+    :param allow_redirects: (optional) Boolean. Enable/disable GET/OPTIONS/POST/PUT/PATCH/DELETE/HEAD redirection. Defaults to ``True``.
+    :type allow_redirects: bool
+    :param proxies: (optional) Dictionary mapping protocol to the URL of the proxy.
+    :param verify: (optional) Either a boolean, in which case it controls whether we verify
+            the server&#39;s TLS certificate, or a string, in which case it must be a path
+            to a CA bundle to use. Defaults to ``True``.
+    :param stream: (optional) if ``False``, the response content will be immediately downloaded.
+    :param cert: (optional) if String, path to ssl client cert file (.pem). If Tuple, (&#39;cert&#39;, &#39;key&#39;) pair.
+    :return: :class:`Response &lt;Response&gt;` object
+    :rtype: requests.Response
+
+    Usage::
+
+      &gt;&gt;&gt; import requests
+      &gt;&gt;&gt; req = requests.request(&#39;GET&#39;, &#39;https://httpbin.org/get&#39;)
+      &gt;&gt;&gt; req
+      &lt;Response [200]&gt;
+    &quot;&quot;&quot;
+
+    # By using the &#39;with&#39; statement we are sure the session is closed, thus we
+    # avoid leaving sockets open which can trigger a ResourceWarning in some
+    # cases, and look like a memory leak in others.
+    with sessions.Session() as session:
+        return session.request(method=method, url=url, **kwargs)</pre></li>
+<li id="pex-ref-150"><code>src/requests/models.py, lines 1 to 6</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-3">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">&quot;&quot;&quot;
+requests.models
+~~~~~~~~~~~~~~~
+
+This module contains the primary objects that power Requests.
+&quot;&quot;&quot;</pre></li>
+<li id="pex-ref-151"><code>src/requests/exceptions.py, lines 20 to 161</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-4">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">class RequestException(IOError):
+    &quot;&quot;&quot;There was an ambiguous exception that occurred while handling your
+    request.
+    &quot;&quot;&quot;
+
+    response: Response | None
+    request: Request | PreparedRequest | None
+
+    def __init__(self, *args: Any, **kwargs: Any) -&gt; None:
+        &quot;&quot;&quot;Initialize RequestException with `request` and `response` objects.&quot;&quot;&quot;
+        response: Response | None = kwargs.pop(&quot;response&quot;, None)
+        self.response = response
+        self.request = kwargs.pop(&quot;request&quot;, None)
+        if response is not None and not self.request and hasattr(response, &quot;request&quot;):
+            self.request = response.request
+        super().__init__(*args, **kwargs)
+
+
+class InvalidJSONError(RequestException):
+    &quot;&quot;&quot;A JSON error occurred.&quot;&quot;&quot;
+
+
+class JSONDecodeError(InvalidJSONError, CompatJSONDecodeError):
+    &quot;&quot;&quot;Couldn&#39;t decode the text into json&quot;&quot;&quot;
+
+    def __init__(self, *args: Any, **kwargs: Any) -&gt; None:
+        &quot;&quot;&quot;
+        Construct the JSONDecodeError instance first with all
+        args. Then use it&#39;s args to construct the IOError so that
+        the json specific args aren&#39;t used as IOError specific args
+        and the error message from JSONDecodeError is preserved.
+        &quot;&quot;&quot;
+        CompatJSONDecodeError.__init__(self, *args)
+        InvalidJSONError.__init__(self, *self.args, **kwargs)
+
+    def __reduce__(self) -&gt; tuple[Any, ...] | str:
+        &quot;&quot;&quot;
+        The __reduce__ method called when pickling the object must
+        be the one from the JSONDecodeError (be it json/simplejson)
+        as it expects all the arguments for instantiation, not just
+        one like the IOError, and the MRO would by default call the
+        __reduce__ method from the IOError due to the inheritance order.
+        &quot;&quot;&quot;
+        return CompatJSONDecodeError.__reduce__(self)
+
+
+class HTTPError(RequestException):
+    &quot;&quot;&quot;An HTTP error occurred.&quot;&quot;&quot;
+
+
+class ConnectionError(RequestException):
+    &quot;&quot;&quot;A Connection error occurred.&quot;&quot;&quot;
+
+
+class ProxyError(ConnectionError):
+    &quot;&quot;&quot;A proxy error occurred.&quot;&quot;&quot;
+
+
+class SSLError(ConnectionError):
+    &quot;&quot;&quot;An SSL error occurred.&quot;&quot;&quot;
+
+
+class Timeout(RequestException):
+    &quot;&quot;&quot;The request timed out.
+
+    Catching this error will catch both
+    :exc:`~requests.exceptions.ConnectTimeout` and
+    :exc:`~requests.exceptions.ReadTimeout` errors.
+    &quot;&quot;&quot;
+
+
+class ConnectTimeout(ConnectionError, Timeout):
+    &quot;&quot;&quot;The request timed out while trying to connect to the remote server.
+
+    Requests that produced this error are safe to retry.
+    &quot;&quot;&quot;
+
+
+class ReadTimeout(Timeout):
+    &quot;&quot;&quot;The server did not send any data in the allotted amount of time.&quot;&quot;&quot;
+
+
+class URLRequired(RequestException):
+    &quot;&quot;&quot;A valid URL is required to make a request.&quot;&quot;&quot;
+
+
+class TooManyRedirects(RequestException):
+    &quot;&quot;&quot;Too many redirects.&quot;&quot;&quot;
+
+
+class MissingSchema(RequestException, ValueError):
+    &quot;&quot;&quot;The URL scheme (e.g. http or https) is missing.&quot;&quot;&quot;
+
+
+class InvalidSchema(RequestException, ValueError):
+    &quot;&quot;&quot;The URL scheme provided is either invalid or unsupported.&quot;&quot;&quot;
+
+
+class InvalidURL(RequestException, ValueError):
+    &quot;&quot;&quot;The URL provided was somehow invalid.&quot;&quot;&quot;
+
+
+class InvalidHeader(RequestException, ValueError):
+    &quot;&quot;&quot;The header value provided was somehow invalid.&quot;&quot;&quot;
+
+
+class InvalidProxyURL(InvalidURL):
+    &quot;&quot;&quot;The proxy URL provided is invalid.&quot;&quot;&quot;
+
+
+class ChunkedEncodingError(RequestException):
+    &quot;&quot;&quot;The server declared chunked encoding but sent an invalid chunk.&quot;&quot;&quot;
+
+
+class ContentDecodingError(RequestException, BaseHTTPError):
+    &quot;&quot;&quot;Failed to decode response content.&quot;&quot;&quot;
+
+
+class StreamConsumedError(RequestException, TypeError):
+    &quot;&quot;&quot;The content for this response was already consumed.&quot;&quot;&quot;
+
+
+class RetryError(RequestException):
+    &quot;&quot;&quot;Custom retries logic failed&quot;&quot;&quot;
+
+
+class UnrewindableBodyError(RequestException):
+    &quot;&quot;&quot;Requests encountered an error when trying to rewind a body.&quot;&quot;&quot;
+
+
+# Warnings
+
+
+class RequestsWarning(Warning):
+    &quot;&quot;&quot;Base warning for Requests.&quot;&quot;&quot;
+
+
+class FileModeWarning(RequestsWarning, DeprecationWarning):
+    &quot;&quot;&quot;A file was opened in text mode, but Requests determined its binary length.&quot;&quot;&quot;
+
+
+class RequestsDependencyWarning(RequestsWarning):</pre></li>
+<li id="pex-ref-152"><code>src/requests/hooks.py, lines 22 to 48</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-5">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">HOOKS: list[str] = [&quot;response&quot;]
+
+
+def default_hooks() -&gt; dict[str, list[_t.HookType]]:
+    return {event: [] for event in HOOKS}
+
+
+# TODO: response is the only one
+
+
+def dispatch_hook(
+    key: str,
+    hooks: _t.HooksInputType | None,
+    hook_data: Response,
+    **kwargs: Any,
+) -&gt; Response:
+    &quot;&quot;&quot;Dispatches a hook dictionary on a given piece of data.&quot;&quot;&quot;
+    hooks_dict = hooks or {}
+    hook_list: Iterable[_t.HookType] | _t.HookType | None = hooks_dict.get(key)
+    if hook_list:
+        if isinstance(hook_list, Callable):
+            hook_list = [hook_list]
+        for hook in hook_list:
+            _hook_data = hook(hook_data, **kwargs)
+            if _hook_data is not None:
+                hook_data = _hook_data
+    return hook_data</pre></li>
+<li id="pex-ref-153"><code>src/requests/compat.py, lines 36 to 51</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-6">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">def _resolve_char_detection() -&gt; ModuleType | None:
+    &quot;&quot;&quot;Find supported character detection libraries.&quot;&quot;&quot;
+    chardet = None
+    for lib in (&quot;chardet&quot;, &quot;charset_normalizer&quot;):
+        if chardet is None:
+            try:
+                chardet = importlib.import_module(lib)
+            except ImportError:
+                pass
+    return chardet
+
+
+if TYPE_CHECKING:
+    import chardet
+else:
+    chardet = _resolve_char_detection()</pre></li>
+<li id="pex-ref-154"><code>src/requests/utils.py, lines 1070 to 1084</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-7">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">def get_auth_from_url(url: str) -&gt; tuple[str, str]:
+    &quot;&quot;&quot;Given a url with authentication components, extract them into a tuple of
+    username,password.
+
+    :rtype: (str,str)
+    &quot;&quot;&quot;
+    parsed = urlparse(url)
+
+    try:
+        # except handles parsed.username/password being None
+        auth = (unquote(parsed.username), unquote(parsed.password))  # type: ignore[arg-type]
+    except (AttributeError, TypeError):
+        auth = (&quot;&quot;, &quot;&quot;)
+
+    return auth</pre></li>
+<li id="pex-ref-155"><code>setup.py, lines 3 to 5</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-8">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">if sys.version_info &lt; (3, 10):  # noqa: UP036
+    sys.stderr.write(&quot;Requests requires Python 3.10 or later.\n&quot;)
+    sys.exit(1)</pre></li>
+<li id="pex-ref-156"><code>README.md, lines 9 to 26</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-9">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">**Requests** is a simple, yet elegant, HTTP library.
+
+```python
+&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get(&#39;https://httpbin.org/basic-auth/user/pass&#39;, auth=(&#39;user&#39;, &#39;pass&#39;))
+&gt;&gt;&gt; r.status_code
+200
+&gt;&gt;&gt; r.headers[&#39;content-type&#39;]
+&#39;application/json; charset=utf8&#39;
+&gt;&gt;&gt; r.encoding
+&#39;utf-8&#39;
+&gt;&gt;&gt; r.text
+&#39;{&quot;authenticated&quot;: true, ...&#39;
+&gt;&gt;&gt; r.json()
+{&#39;authenticated&#39;: True, ...}
+```
+
+Requests allows you to send HTTP/1.1 requests extremely easily. There’s no need to manually add query strings to your URLs, or to form-encode your `PUT` &amp; `POST` data — but nowadays, just use the `json` method!</pre></li>
+<li id="pex-ref-157"><code>docs/index.rst, lines 32 to 56</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-10">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">**Requests** is an elegant and simple HTTP library for Python, built for human beings.
+
+-------------------
+
+**Behold, the power of Requests**::
+
+    &gt;&gt;&gt; r = requests.get(&#39;https://api.github.com/user&#39;, auth=(&#39;user&#39;, &#39;pass&#39;))
+    &gt;&gt;&gt; r.status_code
+    200
+    &gt;&gt;&gt; r.headers[&#39;content-type&#39;]
+    &#39;application/json; charset=utf8&#39;
+    &gt;&gt;&gt; r.encoding
+    &#39;utf-8&#39;
+    &gt;&gt;&gt; r.text
+    &#39;{&quot;type&quot;:&quot;User&quot;...&#39;
+    &gt;&gt;&gt; r.json()
+    {&#39;private_gists&#39;: 419, &#39;total_private_repos&#39;: 77, ...}
+
+See `similar code, sans Requests &lt;https://gist.github.com/973705&gt;`_.
+
+
+**Requests** allows you to send HTTP/1.1 requests extremely easily. 
+There&#39;s no need to manually add query strings to your
+URLs, or to form-encode your POST data. Keep-alive and HTTP connection pooling
+are 100% automatic, thanks to `urllib3 &lt;https://github.com/urllib3/urllib3&gt;`_.</pre></li>
+<li id="pex-ref-158"><code>docs/user/quickstart.rst, lines 529 to 569</code> at the pinned commit <code>76dfda3dbbe33933fa68700320ad889a3b97aa6a</code>, cited by <a href="pages/sources.html#pex-cite-11">sources.html</a>
+<p>The cited text exists at the pinned commit:</p>
+<pre data-pex="cited-text">Timeouts
+--------
+
+You can tell Requests to stop waiting for a response after a given number of
+seconds with the ``timeout`` parameter. Nearly all production code should use
+this parameter in nearly all requests. Failure to do so can cause your program
+to hang indefinitely::
+
+    &gt;&gt;&gt; requests.get(&#39;https://github.com/&#39;, timeout=0.001)
+    Traceback (most recent call last):
+      File &quot;&lt;stdin&gt;&quot;, line 1, in &lt;module&gt;
+    requests.exceptions.Timeout: HTTPConnectionPool(host=&#39;github.com&#39;, port=80): Request timed out. (timeout=0.001)
+
+
+.. admonition:: Note
+
+    ``timeout`` is not a time limit on the entire response download;
+    rather, an exception is raised if the server has not issued a
+    response for ``timeout`` seconds (more precisely, if no bytes have been
+    received on the underlying socket for ``timeout`` seconds). If no timeout is specified explicitly, requests do
+    not time out.
+
+
+Errors and Exceptions
+---------------------
+
+In the event of a network problem (e.g. DNS failure, refused connection, etc),
+Requests will raise a :exc:`~requests.exceptions.ConnectionError` exception.
+
+:meth:`Response.raise_for_status() &lt;requests.Response.raise_for_status&gt;` will
+raise an :exc:`~requests.exceptions.HTTPError` if the HTTP request
+returned an unsuccessful status code.
+
+If a request times out, a :exc:`~requests.exceptions.Timeout` exception is
+raised.
+
+If a request exceeds the configured number of maximum redirections, a
+:exc:`~requests.exceptions.TooManyRedirects` exception is raised.
+
+All exceptions that Requests explicitly raises inherit from
+:exc:`requests.exceptions.RequestException`.</pre></li>
+</ol>
+<p><a href="index.html">Contents of this explanation</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,246 @@
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #fdfdfb;
+  color: #1d1f21;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+header, nav, main, footer {
+  display: block;
+  max-width: 50rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+header {
+  padding-top: 1rem;
+}
+
+.site-name {
+  margin: 0;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4a5560;
+}
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0 0;
+  padding: 0 0 0.75rem 0;
+  border-bottom: 1px solid #c9cfd4;
+  list-style-type: none;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.95rem;
+}
+
+nav a {
+  color: #1b4f8a;
+}
+
+a {
+  color: #1b4f8a;
+  text-decoration: underline;
+}
+
+h1, h2, h3 {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.25;
+  color: #14171a;
+}
+
+h1 {
+  font-size: 2rem;
+  margin: 1.25rem 0 0.75rem 0;
+}
+
+h2 {
+  font-size: 1.4rem;
+  margin: 2.25rem 0 0.5rem 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid #dde2e6;
+}
+
+h3 {
+  font-size: 1.1rem;
+  margin: 1.5rem 0 0.4rem 0;
+}
+
+p, ul, ol, dl, table, pre, figure {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+code, pre, kbd, samp {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.85em;
+}
+
+code {
+  background-color: #eef1f3;
+  padding: 0 0.2em;
+  border-radius: 3px;
+}
+
+pre {
+  background-color: #f1f3f5;
+  border: 1px solid #dde2e6;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  white-space: pre-wrap;
+}
+
+pre code {
+  background-color: transparent;
+  padding: 0;
+}
+
+q {
+  font-style: italic;
+}
+
+.lede {
+  font-size: 1.2rem;
+}
+
+.opening {
+  border-left: 4px solid #1b4f8a;
+  padding-left: 1rem;
+}
+
+.next {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+  margin-bottom: 0;
+}
+
+.not-known {
+  border-left: 4px solid #8a6d1b;
+  background-color: #fbf7ea;
+  padding: 0.5rem 0.75rem;
+}
+
+.steps {
+  list-style-type: none;
+  padding-left: 0;
+}
+
+.steps li {
+  border: 1px solid #dde2e6;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  background-color: #ffffff;
+}
+
+.steps li:target {
+  border-color: #1b4f8a;
+  border-width: 2px;
+}
+
+.step-name {
+  display: block;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-weight: bold;
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.where {
+  display: block;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.85rem;
+  color: #4a5560;
+  margin-top: 0.4rem;
+}
+
+.input, .outcome {
+  border: 2px solid #1b4f8a;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  background-color: #f3f7fb;
+}
+
+.branch {
+  border-left: 4px solid #8a2f1b;
+  padding-left: 0.85rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95rem;
+}
+
+caption {
+  caption-side: top;
+  text-align: left;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-weight: bold;
+  padding-bottom: 0.4rem;
+}
+
+th, td {
+  border: 1px solid #c9cfd4;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background-color: #eef1f3;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+figure {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 1rem;
+  border: 1px solid #c9cfd4;
+  border-radius: 4px;
+  background-color: #ffffff;
+}
+
+figure svg {
+  display: block;
+  width: 100%;
+  max-width: 44rem;
+  height: auto;
+}
+
+figcaption {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-weight: bold;
+  font-size: 0.95rem;
+  margin-top: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.equivalent {
+  font-size: 0.95rem;
+  border-top: 1px solid #dde2e6;
+  padding-top: 0.5rem;
+}
+
+.gap {
+  font-size: 0.95rem;
+  color: #5a4710;
+}
+
+footer {
+  margin-top: 3rem;
+  padding-top: 0.75rem;
+  padding-bottom: 2rem;
+  border-top: 1px solid #c9cfd4;
+  font-size: 0.9rem;
+  color: #4a5560;
+}
