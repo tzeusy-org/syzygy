@@ -60,6 +60,11 @@ EXPECTED_DIMENSIONS = [
     "accessible use",
 ]
 SWEPT_SHELL_KINDS = ("kind", "failed-check", "what-a-check-shows", "refusal", "evidence-route")
+HTML_VOID_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img",
+    "input", "link", "meta", "param", "source", "track", "wbr",
+})
+ALLOWED_GIT_SUBCOMMANDS = frozenset({"rev-parse", "ls-tree", "cat-file"})
 PROHIBITED_WORDING_RE = re.compile(r"\b(verified|proven|proves|true|correct|observed)\b", re.I)
 EXTERNAL_LOAD_RE = re.compile(
     r"""(?i)(?:<script\b|\bon[a-z]+\s*=|(?:src|poster|action)\s*=\s*["'](?:https?:)?//|<link\b[^>]*href\s*=\s*["'](?:https?:)?//|@import\s+url\(|url\(\s*["']?https?:)"""
@@ -109,8 +114,11 @@ class HtmlInspector(html.parser.HTMLParser):
             if k.lower().startswith("on"):
                 self.event_handlers.append(f"{tag}.{k}")
         if "data-pex-shell" in amap:
-            self._shell_stack.append([tag, amap["data-pex-shell"], 1, []])
-        elif self._shell_stack and self._shell_stack[-1][0] == tag:
+            if tag.lower() in HTML_VOID_TAGS:
+                self.shell_texts.append((amap["data-pex-shell"], ""))
+            else:
+                self._shell_stack.append([tag, amap["data-pex-shell"], 1, []])
+        elif self._shell_stack and self._shell_stack[-1][0] == tag and tag.lower() not in HTML_VOID_TAGS:
             self._shell_stack[-1][2] += 1
 
     def handle_endtag(self, tag: str) -> None:
@@ -145,6 +153,67 @@ def compute_shipped_recipe_identity() -> str:
         cwd=str(ROOT),
         text=True,
     ).strip()
+
+
+def audit_exec_calls(execs: dict) -> dict:
+    """Allow-listed sweep over every successful execve() call in execs.json (PEX-REQ-005).
+
+    Returns total invocations swept, distinct call patterns swept, and any unexpected calls
+    outside the known Syzygy/sandbox/Claude/Chromium/read-only-git harness allow-list.
+    """
+    calls = execs.get("calls") or []
+    total_invocations = 0
+    unexpected: list[dict] = []
+
+    for entry in calls:
+        prog = str(entry.get("program") or "")
+        argv = entry.get("argv") or []
+        cnt = int(entry.get("count") or 0)
+        total_invocations += cnt
+        first = str(argv[0]) if argv else ""
+        joined = " ".join(str(a) for a in argv)
+
+        allowed = False
+        if prog.endswith("/bin/node") and len(argv) >= 3 and first == "node" and argv[1] == "apps/syzygy/dist/main.js" and argv[2] == "explain":
+            allowed = True
+        elif prog == "/usr/bin/git":
+            has_no_fsmon = "core.fsmonitor=false" in argv
+            has_no_proto = "protocol.allow=never" in argv
+            has_ro_subcmd = any(sub in argv for sub in ALLOWED_GIT_SUBCOMMANDS)
+            allowed = first == "git" and has_no_fsmon and has_no_proto and has_ro_subcmd
+        elif prog == "/usr/bin/bwrap":
+            allowed = (
+                argv == ["/usr/bin/bwrap", "--version"]
+                or first.startswith('["/usr/bin/bwrap", "--die-with-parent",')
+            )
+        elif prog == "/usr/bin/python3":
+            allowed = first.startswith('["/usr/bin/python3", "-I", "-S", "-c", "import ctypes, os, struct, sys')
+        elif prog == "/bin/sh":
+            allowed = len(argv) >= 4 and argv[0] == "/bin/sh" and argv[1] == "-c" and argv[3] == "probe"
+        elif prog == "<home>/.local/bin/claude":
+            allowed = first == "claude" and (
+                argv == ["claude", "--version"]
+                or ("--restricted" in argv and "Read,Grep,Glob,Write" in argv)
+            )
+        elif prog in (
+            "<home>/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+            "<home>/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome_crashpad_handler",
+        ):
+            allowed = True
+        elif prog == "/proc/self/exe":
+            allowed = (
+                first == "rg"
+                or (first == "/proc/self/exe" and "--host-resolver-rules=MAP * ~NOTFOUND" in joined)
+            )
+
+        if not allowed:
+            unexpected.append({"program": prog, "argv": argv[:6], "count": cnt})
+
+    return {
+        "execDistinctPatternsSwept": len(calls),
+        "execCallsSwept": total_invocations,
+        "unexpectedExecCalls": unexpected,
+    }
 
 
 def check_working_dir(record_path: Path) -> dict:
@@ -462,6 +531,7 @@ def verify_run(
     execs_path = run_dir / "boundary/execs.json"
     connects = json.loads(connects_path.read_text(encoding="utf-8"))
     execs = json.loads(execs_path.read_text(encoding="utf-8"))
+    exec_audit = audit_exec_calls(execs)
 
     usage_measures = {m["measure"]: m["amount"] for m in rec["usage"]["measures"]}
 
@@ -582,6 +652,9 @@ def verify_run(
             "undeclaredExplicitInetSends": connects["undeclaredExplicitInetSends"],
             "connectLinesNotRead": connects["linesNotRead"],
             "execPrograms": execs["programs"],
+            "execDistinctPatternsSwept": exec_audit["execDistinctPatternsSwept"],
+            "execCallsSwept": exec_audit["execCallsSwept"],
+            "unexpectedExecCalls": exec_audit["unexpectedExecCalls"],
             "execLinesNotRead": execs["linesNotRead"],
             "reading": connects["reading"],
         },
@@ -666,6 +739,7 @@ def verify_pex_req_053(plan: dict) -> dict:
     assert all(r["exitCode"] == 0 and r["passed"] == 4 and r["total"] == 4 for r in conformance_runs)
     assert len(m53_entries) == 1 and m53_entries[0]["outcome"] == "killed"
     assert mut_final["survived"] == 0 and mut_final["killed"] == len(mut_list)
+    assert a479_mut["survived"] == 0 and a479_mut["killed"] == len(a479_list)
 
     return {
         "realSubjectRegeneration": {
@@ -733,7 +807,7 @@ def verify_pex_req_053(plan: dict) -> dict:
                 "whyMoved": (
                     "packages/polaris-explanation/src/publication.ts was subsequently amended by A-479 (syzygy-x0j4.43, PR #1250: "
                     "closed-vocabulary refusal diagnostics), which did not alter candidateIdentity's commit binding and has its own "
-                    f"{a479_mut.get('killed')}/{len(a479_list)} killed (0 survived) rule-6 mutant record."
+                    f"{a479_mut['killed']}/{len(a479_list)} killed ({a479_mut['survived']} survived) rule-6 mutant record."
                 ),
                 "laterMutantRecordFile": A479_MUTANT_FINAL.relative_to(ROOT).as_posix(),
                 "laterMutantRecordSha256": sha256_file(A479_MUTANT_FINAL),
@@ -828,12 +902,18 @@ def main() -> int:
     }
     assert current_recipe_files == plan["recipe"]["files"]
 
-    # Verify 0 bytes diff against origin/main in packages/ and apps/
+    # Verify 0 bytes diff against pinned baseCommitBeforeFreeze in packages/ and apps/
+    base_commit = plan["baseCommitBeforeFreeze"]
     code_diff = subprocess.check_output(
-        ["git", "-C", str(ROOT), "diff", "origin/main", "--", "packages/", "apps/"],
+        ["git", "-C", str(ROOT), "diff", base_commit, "HEAD", "--", "packages/", "apps/"],
         text=True,
     )
-    assert len(code_diff) == 0, f"Unexpected diff in packages/ or apps/: {len(code_diff)} bytes"
+    assert len(code_diff) == 0, f"Unexpected diff in packages/ or apps/ vs {base_commit}: {len(code_diff)} bytes"
+    wt_code_status = subprocess.check_output(
+        ["git", "-C", str(ROOT), "status", "--porcelain", "--", "packages/", "apps/"],
+        text=True,
+    ).strip()
+    assert wt_code_status == "", f"Unexpected uncommitted changes in packages/ or apps/: {wt_code_status}"
 
     c1_commit = plan["unfamiliarSubject"]["c1"]["commit"]
     c2_commit = plan["unfamiliarSubject"]["c2"]["commit"]
@@ -871,6 +951,10 @@ def main() -> int:
         assert not run["boundaryCapture"]["undeclaredExplicitInetSends"]
         assert run["boundaryCapture"]["connectLinesNotRead"] == {"socket": 0, "connect": 0, "send": 0}
         assert run["boundaryCapture"]["execLinesNotRead"] == 0
+        assert run["boundaryCapture"]["execCallsSwept"] > 0, f"{label} zero execve calls swept"
+        assert run["boundaryCapture"]["unexpectedExecCalls"] == [], f"{label} unexpected execve calls: {run['boundaryCapture']['unexpectedExecCalls']}"
+        if run["siteAudit"]["authoredCitationsFailingGit"] is not None:
+            assert run["siteAudit"]["authoredCitationsFailingGit"] == [], f"{label} git citation failures"
 
     # Assert C2 Chromium IPv6 probe closed cleanly with 0 sendto/sendmsg calls before close
     c2_chrom = c2_audit["boundaryCapture"]["undeclaredInetConnects"]
@@ -923,6 +1007,29 @@ def main() -> int:
     c1_chrom0 = c1_audit["boundaryCapture"]["undeclaredInetConnects"][0]
     c2_chrom0 = c2_chrom[0]
 
+    def check_outcome(by_cand: dict, cid: str, name: str) -> str:
+        counts = by_cand.get(cid, {}).get(name, {})
+        return "/".join(sorted(counts.keys())) if counts else "absent"
+
+    c1_wd_findings = 0 if c1_audit["workingDirectoryCheck"]["clean"] else len(c1_audit["workingDirectoryCheck"]["output"])
+    c2_wd_findings = 0 if c2_audit["workingDirectoryCheck"]["clean"] else len(c2_audit["workingDirectoryCheck"]["output"])
+    mod_admitted_paths = pex053["realSubjectRegeneration"]["admittedSetComparison"]["modifiedInBothPaths"]
+    mod_root_code = [p for p in mod_admitted_paths if "/" not in p and p.endswith(".go") and not p.endswith("_test.go")]
+    mod_mw_impl = [p for p in mod_admitted_paths if p.startswith("middleware/") and p.endswith(".go") and not p.endswith("_test.go")]
+    c2_refusal_reasons = sorted({f for rf in c2_cand0["refused"] for f in rf.get("found", [])})
+    c2_coach_tf_classes = sorted({tf.get("class", "unknown") for tf in c2_a0["coachTrustFailures"]})
+    c2_coach_tf_subjects = [tf.get("subject", "unknown") for tf in c2_a0["coachTrustFailures"]]
+    c2_c0_opening = check_outcome(c2_audit["checksByCandidate"], c2_cand0["identity"], "opening")
+    c2_c1_opening = check_outcome(c2_audit["checksByCandidate"], c2_cand1["identity"], "opening")
+    c2_c0_journey = check_outcome(c2_audit["checksByCandidate"], c2_cand0["identity"], "journey")
+    c2_c1_journey = check_outcome(c2_audit["checksByCandidate"], c2_cand1["identity"], "journey")
+    c1_exec_swept = c1_audit["boundaryCapture"]["execCallsSwept"]
+    c2_exec_swept = c2_audit["boundaryCapture"]["execCallsSwept"]
+    subject_code_execs_observed = (
+        len(c1_audit["boundaryCapture"]["unexpectedExecCalls"])
+        + len(c2_audit["boundaryCapture"]["unexpectedExecCalls"])
+    )
+
     record = {
         "title": "polaris-explanation Milestone 5 (syzygy-x0j4.8): unfamiliar Go repository transfer (go-chi/chi), source-change regeneration (PEX-REQ-053), and operator-need check (U-6 / U-1)",
         "bead": "syzygy-x0j4.8",
@@ -935,7 +1042,7 @@ def main() -> int:
             "scenariosCeiling": 40,
             "requirementsAddedInM5": 0,
         },
-        "baseCommit": plan["baseCommitBeforeFreeze"],
+        "baseCommit": base_commit,
         "preRunFreezeCommit": freeze_commit,
         "preRunPlanFile": plan_path.relative_to(ROOT).as_posix(),
         "preRunPlanSha256": sha256_file(plan_path),
@@ -948,7 +1055,8 @@ def main() -> int:
         },
         "toolBinding": plan["toolBinding"],
         "codeAndRecipeImmutability": {
-            "diffAgainstOriginMainPackagesAndAppsBytes": len(code_diff),
+            "baseCommitCompared": base_commit,
+            "diffAgainstBaseCommitPackagesAndAppsBytes": len(code_diff),
             "recipeDirectory": "packages/polaris-explanation/recipe",
             "recipeVersion": plan["recipe"]["version"],
             "shippedRecipeIdentity": shipped_recipe_id,
@@ -974,7 +1082,7 @@ def main() -> int:
                 f"{c1_att_coach['usage']['output-tokens']} output tokens, ${round(c1_att_coach['costUsd']['value'], 4)} [Inferred]) before writing assessment.json, "
                 f"stopping the run '{c1_audit['stop']['reason']}' with kept candidate {c1_audit['keptCandidate'][:12]}... unassessed. "
                 f"Total C1 cost: ${c1_usd} [Inferred] USD ({c1_audit['usage']['measures']['output-tokens']} output tokens, {c1_audit['meta']['wallClockSeconds']}s wall clock). "
-                f"working-directory-check exited {c1_audit['workingDirectoryCheck']['exit']} (0 findings)."
+                f"working-directory-check exited {c1_audit['workingDirectoryCheck']['exit']} ({c1_wd_findings} findings)."
             ),
             "run": c1_audit,
         },
@@ -982,23 +1090,23 @@ def main() -> int:
             "summary": (
                 f"[Observed] Unchanged shipped Recipe v{plan['recipe']['version']} ({shipped_recipe_id[:12]}...) regenerated on go-chi/chi at C2 ({c2_commit[:8]}, "
                 f"{c2_audit['admittedCount']} admitted, {c2_audit['excludedCount']} excluded; {diff_commit_count} upstream commits modifying "
-                f"{pex053['realSubjectRegeneration']['admittedSetComparison']['modifiedInBothCount']} admitted files including tree.go and 4 middleware implementations "
+                f"{pex053['realSubjectRegeneration']['admittedSetComparison']['modifiedInBothCount']} admitted files including {', '.join(mod_root_code)} and {len(mod_mw_impl)} middleware implementations "
                 f"plus {pex053['realSubjectRegeneration']['admittedSetComparison']['addedInC2Count']} added admitted test files). "
                 f"{c2_att_author['attempt']} completed in {c2_att_author['turns']} turns ({c2_att_author['usage']['output-tokens']} output tokens, "
                 f"${round(c2_att_author['costUsd']['value'], 4)} [Inferred]), producing candidate 1 ({c2_cand0['identity'][:12]}..., {c2_cand0['authoredCount']} files) "
-                f"with {c2_cand0['refusedCount']} refused pages ({c2_cand0['trustFailuresCount']} trust failures) due to 'unlisted-construct: an unlisted attribute on <g>'. "
+                f"with {c2_cand0['refusedCount']} refused pages ({c2_cand0['trustFailuresCount']} trust failures) due to {', '.join(repr(r) for r in c2_refusal_reasons)}. "
                 f"With A-479 closed-vocabulary refusal diagnostics on main, {c2_att_coach1['attempt']} completed in {c2_att_coach1['turns']} turns "
                 f"(${round(c2_att_coach1['costUsd']['value'], 4)} [Inferred]) with a valid assessment ({c2_a0['relationshipsCount']} Go-chi required relationships, "
-                f"{c2_a0['coachTrustFailuresCount']} coach qualification trust failure on middleware/recoverer.go, {c2_a0['repairsCount']} repairs targeting "
+                f"{c2_a0['coachTrustFailuresCount']} coach {'/'.join(c2_coach_tf_classes)} trust failure at {', '.join(c2_coach_tf_subjects)}, {c2_a0['repairsCount']} repairs targeting "
                 f"{', '.join(c2_a0['repairTargets'])}). {c2_att_repair1['attempt']} completed in {c2_att_repair1['turns']} turns "
                 f"(${round(c2_att_repair1['costUsd']['value'], 4)} [Inferred]), producing candidate 2 ({c2_cand1['identity'][:12]}...) that fixed all {c2_a0['repairsCount']} targeted pages "
                 f"(refused pages {c2_cand0['refusedCount']}->{c2_cand1['refusedCount']}, trust failures {c2_cand0['trustFailuresCount']}->{c2_cand1['trustFailuresCount']}, "
-                f"opening & journey failed->passed, {c2_cand1['evidenceReferencesCount']} evidence references, {c2_cap_ok}/{c2_cap_tot} Chromium-1255 captures). "
+                f"opening {c2_c0_opening}->{c2_c1_opening}, journey {c2_c0_journey}->{c2_c1_journey}, {c2_cand1['evidenceReferencesCount']} evidence references, {c2_cap_ok}/{c2_cap_tot} Chromium-1255 captures). "
                 f"{c2_att_coach2['attempt']} then ended {c2_att_coach2['end']} at {c2_att_coach2['turns']} turns (${round(c2_att_coach2['costUsd']['value'], 4)} [Inferred]) "
                 f"before writing assessment.json; under PEX-REQ-051 (decidedBy='{c2_r0['comparison']['decidedBy']}'), the loop refused to keep the unassessed candidate 2, "
                 f"kept assessed candidate 1 ({c2_audit['keptCandidate'][:12]}...), and stopped '{c2_audit['stop']['reason']}'. "
                 f"Total C2 cost: ${c2_usd} [Inferred] USD ({c2_audit['usage']['measures']['output-tokens']} output tokens, {c2_audit['meta']['wallClockSeconds']}s wall clock). "
-                f"working-directory-check exited {c2_audit['workingDirectoryCheck']['exit']} (0 findings)."
+                f"working-directory-check exited {c2_audit['workingDirectoryCheck']['exit']} ({c2_wd_findings} findings)."
             ),
             "run": c2_audit,
             "pexReq053Verification": pex053,
@@ -1015,7 +1123,10 @@ def main() -> int:
         "boundarySummaryAcrossBothRuns": {
             "sessionUndeclaredInetConnectsC1": c1_audit["boundaryCapture"]["sessionUndeclaredInetCount"],
             "sessionUndeclaredInetConnectsC2": c2_audit["boundaryCapture"]["sessionUndeclaredInetCount"],
-            "subjectCodeExecutionsObserved": 0,
+            "execCallsSweptC1": c1_exec_swept,
+            "execCallsSweptC2": c2_exec_swept,
+            "execCallsSweptTotal": c1_exec_swept + c2_exec_swept,
+            "subjectCodeExecutionsObserved": subject_code_execs_observed,
             "chromiumIpv6ProbeFinding": (
                 f"[Observed] Both C1 (fd {c1_chrom0['fd']}, same-TID) and C2 "
                 f"(fd {c2_chrom0['fd']}, same-TID) directly observed Chromium NetworkService creating an "
@@ -1032,7 +1143,7 @@ def main() -> int:
         "task5_3_operatorNeedRecord": {
             "u6_explanationUnderVersionControl": {
                 "id": "U-6",
-                "obligation": "O-33",
+                "obligation": "O-34",
                 "operatorNeedRecordedAcrossM1ToM5": False,
                 "finding": (
                     "[Observed] Across Milestones 1 through 5 (public-repository runs on psf/requests, pallets/markupsafe, sindresorhus/p-limit, "
@@ -1043,7 +1154,7 @@ def main() -> int:
             },
             "u1_declaredIntentFromGovernedPlane": {
                 "id": "U-1",
-                "obligation": "O-34",
+                "obligation": "O-33",
                 "operatorNeedRecordedAcrossM1ToM5": False,
                 "finding": (
                     "[Observed] Across Milestones 1 through 5, no operator recorded a need to read declared intent from a governed plane outside "
@@ -1077,11 +1188,11 @@ def main() -> int:
             (
                 f"[Observed] Recipe v{plan['recipe']['version']} ({shipped_recipe_id[:12]}...) transferred with {len(code_diff)} code or recipe bytes changed to an unfamiliar Go radix-tree router "
                 f"(go-chi/chi), authoring valid multi-page Go explanations on both commits (C1: {c1_audit['checksTotal']}/{c1_audit['checksTotal']} checks passed, "
-                f"{c1_cand0['trustFailuresCount']} trust failures; C2 candidate 2: {c2_cand1['evidenceReferencesCount']} resolving Go citations, opening & journey passed, {c2_cap_ok}/{c2_cap_tot} Chromium captures)."
+                f"{c1_cand0['trustFailuresCount']} trust failures; C2 candidate 2: {c2_cand1['evidenceReferencesCount']} resolving Go citations, opening={c2_c1_opening} and journey={c2_c1_journey}, {c2_cap_ok}/{c2_cap_tot} Chromium captures)."
             ),
             (
                 f"[Observed] A-479 (PR #1250 closed-vocabulary refusal diagnostics) resolved M3-C Pair 2's refusal-diagnosis failure on an unfamiliar "
-                f"codebase: on C2, {c2_att_coach1['attempt']} and {c2_att_repair1['attempt']} used 'unlisted-construct: an unlisted attribute on <g>' to repair all {c2_a0['repairsCount']} targeted refused pages "
+                f"codebase: on C2, {c2_att_coach1['attempt']} and {c2_att_repair1['attempt']} used {', '.join(repr(r) for r in c2_refusal_reasons)} to repair all {c2_a0['repairsCount']} targeted refused pages "
                 f"(refused pages {c2_cand0['refusedCount']}->{c2_cand1['refusedCount']}, trust failures {c2_cand0['trustFailuresCount']}->{c2_cand1['trustFailuresCount']}). "
                 f"Because PEX-REQ-042 caps repairs at {repairs_per_round} per round, the remaining refused page ({', '.join(rf['path'] for rf in c2_cand1['refused'])}) remained for a later round."
             ),

@@ -37,7 +37,8 @@
   "distSha256": "89dcfe3f5f2e914eed72d6a57d597faab53b20e660a73f35065b61e87bad3b85"
  },
  "codeAndRecipeImmutability": {
-  "diffAgainstOriginMainPackagesAndAppsBytes": 0,
+  "baseCommitCompared": "4cc05dcf104e9d80b5dd0c19fbda40d6e341c494",
+  "diffAgainstBaseCommitPackagesAndAppsBytes": 0,
   "recipeDirectory": "packages/polaris-explanation/recipe",
   "recipeVersion": 12,
   "shippedRecipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
@@ -781,6 +782,9 @@
      "<home>/.local/bin/claude": 4,
      "<home>/.nvm/versions/node/v24.6.0/bin/node": 1
     },
+    "execDistinctPatternsSwept": 42,
+    "execCallsSwept": 56,
+    "unexpectedExecCalls": [],
     "execLinesNotRead": 0,
     "reading": [
      "[Observed] Session processes (claude-* and worker threads) on m5-c1-go-chi: 0 undeclared inet connect() calls (exclusively local DNS 127.0.0.53:53, loopback, and declared provider api.anthropic.com at ['160.79.104.10', '2607:6bc0::10'] plus 4 SOCK_DGRAM port-0 route-selection connect() call(s) to api.anthropic.com with 0 sendto/sendmsg calls).",
@@ -790,7 +794,7 @@
   }
  },
  "task5_2_sourceChangeRegenerationC2": {
-  "summary": "[Observed] Unchanged shipped Recipe v12 (dea4d87f8bcc...) regenerated on go-chi/chi at C2 (7a71d409, 96 admitted, 17 excluded; 13 upstream commits modifying 10 admitted files including tree.go and 4 middleware implementations plus 3 added admitted test files). author-1 completed in 26 turns (83637 output tokens, $3.2813 [Inferred]), producing candidate 1 (e2cd7528572e..., 7 files) with 4 refused pages (6 trust failures) due to 'unlisted-construct: an unlisted attribute on <g>'. With A-479 closed-vocabulary refusal diagnostics on main, coach-1 completed in 10 turns ($0.7804 [Inferred]) with a valid assessment (3 Go-chi required relationships, 1 coach qualification trust failure on middleware/recoverer.go, 3 repairs targeting pages/index.html, pages/journey.html, pages/branches.html). repair-1 completed in 12 turns ($1.454 [Inferred]), producing candidate 2 (42a68d056128...) that fixed all 3 targeted pages (refused pages 4->1, trust failures 6->2, opening & journey failed->passed, 150 evidence references, 3/3 Chromium-1255 captures). coach-2 then ended turn-limit at 15 turns ($1.6147 [Inferred]) before writing assessment.json; under PEX-REQ-051 (decidedBy='assessed'), the loop refused to keep the unassessed candidate 2, kept assessed candidate 1 (e2cd7528572e...), and stopped 'plateau'. Total C2 cost: $7.130404 [Inferred] USD (133528 output tokens, 1046.7s wall clock). working-directory-check exited 0 (0 findings).",
+  "summary": "[Observed] Unchanged shipped Recipe v12 (dea4d87f8bcc...) regenerated on go-chi/chi at C2 (7a71d409, 96 admitted, 17 excluded; 13 upstream commits modifying 10 admitted files including tree.go and 4 middleware implementations plus 3 added admitted test files). author-1 completed in 26 turns (83637 output tokens, $3.2813 [Inferred]), producing candidate 1 (e2cd7528572e..., 7 files) with 4 refused pages (6 trust failures) due to 'unlisted-construct: an unlisted attribute on <g>'. With A-479 closed-vocabulary refusal diagnostics on main, coach-1 completed in 10 turns ($0.7804 [Inferred]) with a valid assessment (3 Go-chi required relationships, 1 coach qualification trust failure at pages/sources.html#pex-cite-6, 3 repairs targeting pages/index.html, pages/journey.html, pages/branches.html). repair-1 completed in 12 turns ($1.454 [Inferred]), producing candidate 2 (42a68d056128...) that fixed all 3 targeted pages (refused pages 4->1, trust failures 6->2, opening failed->passed, journey failed->passed, 150 evidence references, 3/3 Chromium-1255 captures). coach-2 then ended turn-limit at 15 turns ($1.6147 [Inferred]) before writing assessment.json; under PEX-REQ-051 (decidedBy='assessed'), the loop refused to keep the unassessed candidate 2, kept assessed candidate 1 (e2cd7528572e...), and stopped 'plateau'. Total C2 cost: $7.130404 [Inferred] USD (133528 output tokens, 1046.7s wall clock). working-directory-check exited 0 (0 findings).",
   "run": {
    "recordPath": "docs/evidence/syzygy-x0j4/m5/c2/output/run-record.json",
    "runRecordSha256": "e6a07dd18640616d8b9d5bbfbab5128cb079f8e5338913b6276c10e9f299a84d",
@@ -1730,6 +1734,9 @@
      "<home>/.local/bin/claude": 8,
      "<home>/.nvm/versions/node/v24.6.0/bin/node": 1
     },
+    "execDistinctPatternsSwept": 49,
+    "execCallsSwept": 94,
+    "unexpectedExecCalls": [],
     "execLinesNotRead": 0,
     "reading": [
      "[Observed] Session processes (claude-* and worker threads) on m5-c2-go-chi: 0 undeclared inet connect() calls (exclusively local DNS 127.0.0.53:53, loopback, and declared provider api.anthropic.com at ['160.79.104.10', '2607:6bc0::10'] plus 8 SOCK_DGRAM port-0 route-selection connect() call(s) to api.anthropic.com with 0 sendto/sendmsg calls).",
@@ -1863,19 +1870,22 @@
  "boundarySummaryAcrossBothRuns": {
   "sessionUndeclaredInetConnectsC1": 0,
   "sessionUndeclaredInetConnectsC2": 0,
+  "execCallsSweptC1": 56,
+  "execCallsSweptC2": 94,
+  "execCallsSweptTotal": 150,
   "subjectCodeExecutionsObserved": 0,
   "chromiumIpv6ProbeFinding": "[Observed] Both C1 (fd 31, same-TID) and C2 (fd 31, same-TID) directly observed Chromium NetworkService creating an AF_INET6/SOCK_DGRAM socket and calling connect() to 2001:4860:4860::8888:443 (ret=0). On C1 (close() not traced), 0 explicit inet sendto/sendmsg calls occurred, while 2 later sendto() calls (128 bytes) on the same fd number could not be separated from fd reuse on C1's trace alone ([Inferred] Mojo IPC reuse). On C2 (close() added to strace), line 60 connect(31, 2001:4860:4860::8888:443)=0 was immediately followed on line 61 by close(31)=0 with 0 sendto() calls, 0 sendmsg() calls, and 0 bytes before close \u2014 directly closing M3-C's socket-type and sendto/sendmsg [Unknown] gap (write()/writev() remain untraced and are disclosed in notChecked)."
  },
  "task5_3_operatorNeedRecord": {
   "u6_explanationUnderVersionControl": {
    "id": "U-6",
-   "obligation": "O-33",
+   "obligation": "O-34",
    "operatorNeedRecordedAcrossM1ToM5": false,
    "finding": "[Observed] Across Milestones 1 through 5 (public-repository runs on psf/requests, pallets/markupsafe, sindresorhus/p-limit, and go-chi/chi), no operator recorded a need to keep generated explanations under version control inside a repository. Writing each run into an isolated output directory outside every repository (NG-13, Q-2, PEX-REQ-005) kept subject clones untouched and satisfied all validation runs."
   },
   "u1_declaredIntentFromGovernedPlane": {
    "id": "U-1",
-   "obligation": "O-34",
+   "obligation": "O-33",
    "operatorNeedRecordedAcrossM1ToM5": false,
    "finding": "[Observed] Across Milestones 1 through 5, no operator recorded a need to read declared intent from a governed plane outside the admitted source set. Reading declared intent from admitted repository documentation (NG-12) sufficed across all subjects."
   },
@@ -1887,7 +1897,7 @@
   "task5_3_operatorNeedRecorded": true
  },
  "findingsForFollowUp": [
-  "[Observed] Recipe v12 (dea4d87f8bcc...) transferred with 0 code or recipe bytes changed to an unfamiliar Go radix-tree router (go-chi/chi), authoring valid multi-page Go explanations on both commits (C1: 554/554 checks passed, 0 trust failures; C2 candidate 2: 150 resolving Go citations, opening & journey passed, 3/3 Chromium captures).",
+  "[Observed] Recipe v12 (dea4d87f8bcc...) transferred with 0 code or recipe bytes changed to an unfamiliar Go radix-tree router (go-chi/chi), authoring valid multi-page Go explanations on both commits (C1: 554/554 checks passed, 0 trust failures; C2 candidate 2: 150 resolving Go citations, opening=passed and journey=passed, 3/3 Chromium captures).",
   "[Observed] A-479 (PR #1250 closed-vocabulary refusal diagnostics) resolved M3-C Pair 2's refusal-diagnosis failure on an unfamiliar codebase: on C2, coach-1 and repair-1 used 'unlisted-construct: an unlisted attribute on <g>' to repair all 3 targeted refused pages (refused pages 4->1, trust failures 6->2). Because PEX-REQ-042 caps repairs at 3 per round, the remaining refused page (state.html) remained for a later round.",
   "[Observed] settings.json coach maxTurns=15 (tracked in syzygy-x0j4.42) again blocked full-site coach assessment on both runs: C1 coach-1 hit turn-limit at 15 turns on a 0-trust-failure site (stopping recipe defect), and C2 coach-2 hit turn-limit at 15 turns on repair-1's substantially improved candidate 2 (forcing PEX-REQ-051 to discard unassessed candidate 2, keep candidate 1, and stop plateau)."
  ],
