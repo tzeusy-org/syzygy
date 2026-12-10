@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: branches, failures and defaults</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header data-pex-framing="">
+  <p class="site-name">Requests, explained</p>
+</header>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One call, step by step</a></li>
+    <li><a href="branches.html" aria-current="page">Branches, failures and defaults</a></li>
+    <li><a href="response.html">Reading the Response</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+
+<h1 data-pex-framing="">Branches, failures and defaults</h1>
+<p data-pex-framing="">What changes in <a href="journey.html#journey">the journey of one call</a> under a named condition, and where the code decides it.
+  Each section names the step of the journey it branches from.</p>
+
+<section id="url">
+  <h2 data-pex-framing="">A URL that is not plain HTTP, or not valid (journey step 8)</h2>
+
+  <figure id="url-figure" data-pex-figure="" data-pex-kind="implementation">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 490" role="img" aria-label="Decisions prepare_url takes on a URL">
+      <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1d1f21">
+        <rect x="40" y="20" width="300" height="36" rx="4" fill="#f3f7fb" stroke="#1b4f8a" stroke-width="2"/>
+        <text x="190" y="43" text-anchor="middle">URL from the caller</text>
+
+        <rect x="40" y="80" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="103" text-anchor="middle">colon, but no http prefix?</text>
+        <rect x="420" y="80" width="190" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="515" y="103" text-anchor="middle">stored as given</text>
+
+        <rect x="40" y="140" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="163" text-anchor="middle">parse_url fails?</text>
+        <rect x="420" y="140" width="190" height="36" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="515" y="163" text-anchor="middle">raises InvalidURL</text>
+
+        <rect x="40" y="200" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="223" text-anchor="middle">no scheme?</text>
+        <rect x="420" y="200" width="190" height="36" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="515" y="223" text-anchor="middle">raises MissingSchema</text>
+
+        <rect x="40" y="260" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="283" text-anchor="middle">no host?</text>
+        <rect x="420" y="260" width="190" height="36" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="515" y="283" text-anchor="middle">raises InvalidURL</text>
+
+        <rect x="40" y="320" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="343" text-anchor="middle">non-ASCII host fails IDNA?</text>
+        <rect x="420" y="320" width="190" height="36" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="515" y="343" text-anchor="middle">raises InvalidURL</text>
+
+        <rect x="40" y="380" width="300" height="36" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="190" y="403" text-anchor="middle">ASCII host starts with * or .?</text>
+        <rect x="420" y="380" width="190" height="36" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="515" y="403" text-anchor="middle">raises InvalidURL</text>
+
+        <rect x="40" y="440" width="300" height="36" rx="4" fill="#f3f7fb" stroke="#1b4f8a" stroke-width="2"/>
+        <text x="190" y="463" text-anchor="middle">URL rebuilt with params</text>
+      </g>
+
+      <g font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#1d1f21">
+        <text x="198" y="132">no</text>
+        <text x="198" y="192">no</text>
+        <text x="198" y="252">no</text>
+        <text x="198" y="312">no</text>
+        <text x="198" y="372">no</text>
+        <text x="198" y="432">no</text>
+        <text x="378" y="92" text-anchor="middle">yes</text>
+        <text x="378" y="152" text-anchor="middle">yes</text>
+        <text x="378" y="212" text-anchor="middle">yes</text>
+        <text x="378" y="272" text-anchor="middle">yes</text>
+        <text x="378" y="332" text-anchor="middle">yes</text>
+        <text x="378" y="392" text-anchor="middle">yes</text>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L494-L500" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="56" x2="190" y2="73" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,80 185,71 195,71"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L505-L507" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="340" y1="98" x2="413" y2="98" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,98 411,93 411,103"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L509-L511" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="116" x2="190" y2="133" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,140 185,131 195,131"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L510-L513" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="340" y1="158" x2="413" y2="158" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,158 411,153 411,163"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L515" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="176" x2="190" y2="193" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,200 185,191 195,191"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L515-L519" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="340" y1="218" x2="413" y2="218" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,218 411,213 411,223"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L521" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="236" x2="190" y2="253" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,260 185,251 195,251"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L521-L522" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="340" y1="278" x2="413" y2="278" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,278 411,273 411,283"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L524-L528" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="296" x2="190" y2="313" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,320 185,311 195,311"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L528-L532" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="340" y1="338" x2="413" y2="338" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,338 411,333 411,343"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L533" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="356" x2="190" y2="373" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,380 185,371 195,371"/>
+      </g>
+
+      <g data-pex-ref="src/requests/models.py#L533-L534" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="340" y1="398" x2="413" y2="398" stroke-width="2"/>
+        <polygon data-pex-edge="" points="420,398 411,393 411,403"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L536-L563" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="416" x2="190" y2="433" stroke-width="2"/>
+        <polygon data-pex-edge="" points="190,440 185,431 195,431"/>
+      </g>
+    </svg>
+    <figcaption>The questions prepare_url asks of a URL, in order; any “yes” ends the stage there.</figcaption>
+    <div class="equivalent" data-pex-text-equivalent="">
+      <p>Start: URL from the caller (decoded or passed through str(), leading whitespace stripped). Then these questions, top to bottom:</p>
+      <ol>
+        <li>colon, but no http prefix? If yes: stored as given, and none of the later questions are asked. If no: next question.</li>
+        <li>parse_url fails? If yes: raises InvalidURL. If no: next question.</li>
+        <li>no scheme? If yes: raises MissingSchema. If no: next question.</li>
+        <li>no host? If yes: raises InvalidURL. If no: next question.</li>
+        <li>non-ASCII host fails IDNA? If yes: raises InvalidURL. If no: next question.</li>
+        <li>ASCII host starts with * or .? If yes: raises InvalidURL. If no: URL rebuilt with params.</li>
+      </ol>
+      <p>Each “yes” arrow leads right to its outcome box; each “no” arrow leads down to the next question. The two good outcomes are
+        “stored as given” and “URL rebuilt with params”; the other four outcomes raise an exception and no request is sent.</p>
+    </div>
+  </figure>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L502-L507">
+    <strong>A non-HTTP URL is not checked at all.</strong> When the URL holds a colon and does not start with “http” (any case), such as a
+    <code>mailto:</code> or <code>data:</code> URL, it is stored exactly as given and the method returns; the comment says this avoids errors from a parser that only handles RFC 3986.</p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L515-L519">
+    <strong>No scheme.</strong> <code>MissingSchema</code> is raised with a message that repeats the URL and suggests the same URL with <code>https://</code> in front.</p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/exceptions.py#L110-L127">
+    <strong>Catching these.</strong> <code>MissingSchema</code> and <code>InvalidURL</code> are subclasses of both <code>RequestException</code> and
+    <code>ValueError</code>, so either <code>except</code> clause catches them.</p>
+</section>
+
+<section id="body">
+  <h2 data-pex-framing="">What the data, files and json arguments become (journey step 12)</h2>
+  <table>
+    <caption data-pex-framing="">The body chosen by prepare_body, by what the caller passed</caption>
+    <thead data-pex-framing="">
+      <tr><th scope="col">When the call passes</th><th scope="col">The body becomes</th><th scope="col">Headers added</th><th scope="col">Where</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L588-L599">
+        <td><code>json</code>, and <code>data</code> is empty</td>
+        <td>The JSON text, encoded to UTF-8 bytes. A value JSON cannot represent, such as NaN, raises <code>InvalidJSONError</code>.</td>
+        <td><code>Content-Type: application/json</code></td>
+        <td>models.py, lines 588–599</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L588">
+        <td>both <code>json</code> and non-empty <code>data</code></td>
+        <td>The <code>json</code> argument is ignored: its branch runs only when <code>data</code> is empty.</td>
+        <td>as for <code>data</code></td>
+        <td>models.py, line 588</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L639-L644">
+        <td><code>data</code> as a dict or list of pairs</td>
+        <td>Form-encoded text</td>
+        <td><code>Content-Type: application/x-www-form-urlencoded</code></td>
+        <td>models.py, lines 639–644</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L639-L643">
+        <td><code>data</code> as a string</td>
+        <td>The string as given (<span data-pex-ref="src/requests/models.py#L161-L162">lines 161–162</span>)</td>
+        <td>No Content-Type</td>
+        <td>models.py, lines 639–643</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L636-L637">
+        <td><code>files</code></td>
+        <td>A multipart/form-data body built by <code>_encode_files</code>, with any <code>data</code> fields included
+          (<span data-pex-ref="src/requests/models.py#L199-L251">lines 199–251</span>). String <code>data</code> with files raises <code>ValueError</code>
+          (<span data-pex-ref="src/requests/models.py#L194-L197">lines 194–197</span>).</td>
+        <td><code>Content-Type</code> from the multipart encoder</td>
+        <td>models.py, lines 636–637</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L602-L630">
+        <td><code>data</code> as a generator, file object or other iterable that is not str, bytes, list, tuple or mapping</td>
+        <td>The object itself, streamed. Its read position is recorded so it can be rewound on a redirect. Passing <code>files</code> too raises <code>NotImplementedError</code>.</td>
+        <td><code>Content-Length</code> when its length is known, otherwise <code>Transfer-Encoding: chunked</code></td>
+        <td>models.py, lines 602–630</td>
+      </tr>
+      <tr data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L656-L668">
+        <td>nothing, with a method other than GET or HEAD</td>
+        <td>No body</td>
+        <td><code>Content-Length: 0</code>, unless one is already set</td>
+        <td>models.py, lines 656–668</td>
+      </tr>
+    </tbody>
+  </table>
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L648-L650">In every non-streamed case, the chosen Content-Type is added only when the caller’s headers do not already hold a <code>content-type</code>.</p>
+</section>
+
+<section id="redirects">
+  <h2 data-pex-framing="">Redirects (inside journey step 15)</h2>
+  <p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L483-L484">The quickstart:
+    <q data-pex-ref="docs/user/quickstart.rst#L483-L484" data-pex-quote="">By default Requests will perform location redirection for all verbs except HEAD.</q></p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/api.py#L113-L114">
+    <strong>HEAD.</strong> <code>requests.head</code> sets <code>allow_redirects</code> to <code>False</code> unless the caller passed a value, then calls <code>request</code> like every other method.</p>
+
+  <p class="branch" data-pex-kind="declares" data-pex-branch="" data-pex-ref="docs/user/quickstart.rst#L507-L516">
+    <strong>Turning redirects off.</strong> Passing <code>allow_redirects=False</code> returns the redirect response itself, such as a 301, with an empty <code>history</code>.</p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L876-L881">
+    <strong>What counts as a redirect.</strong> A response is a redirect that could be followed automatically when it has a <code>Location</code> header
+    and its status is one of 301, 302, 303, 307 or 308
+    (<span data-pex-ref="src/requests/models.py#L95-L101">models.py, lines 95–101</span>).</p>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L789-L792">When redirects are followed, the Response you get is the last one; the redirect responses before it are in
+    <code>history</code>, oldest first.</p>
+
+  <p data-pex-kind="implementation" data-pex-ref="tests/test_lowlevel.py#L364-L402">A test shows the detail of a chain of two 302 responses: <code>history</code> holds two responses, the first with the
+    original URL, and a fragment given in a <code>Location</code> header is kept on every later request in place of the original fragment.</p>
+
+  <p class="branch" data-pex-kind="declares" data-pex-limit="" data-pex-ref="docs/user/quickstart.rst#L565-L566">
+    <strong>Too many redirects.</strong> When a request goes past the maximum number of redirections, <code>TooManyRedirects</code> is raised.
+    <span data-pex-ref="src/requests/models.py#L103">The constant <code>DEFAULT_REDIRECT_LIMIT</code> is 30.</span></p>
+
+  <p class="not-known" data-pex-kind="unknown">Where the limit of 30 is applied, and how a redirect’s method and headers are rewritten, is not shown:
+    <span data-pex-reason="">the redirect loop is in sessions.py, which is not admitted.</span></p>
+
+  <p class="branch" data-pex-kind="declares" data-pex-branch="" data-pex-ref="docs/user/quickstart.rst#L226">
+    <strong>Leaving the host.</strong> The quickstart says Authorization headers are removed when a redirect goes to another host.</p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/utils.py#L1139-L1155">
+    <strong>A streamed body on a redirect.</strong> <code>rewind_body</code> seeks the body back to the position recorded when it was prepared.
+    <span data-pex-condition="">If the body cannot seek, or its position was never recorded as a number, or seeking fails, it raises <code>UnrewindableBodyError</code>.</span></p>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L891-L894"><code>Response.next</code> returns the PreparedRequest for the next request in a redirect chain, if there is one.</p>
+  <p class="not-known" data-pex-kind="unknown">When <code>Response.next</code> is filled in is not shown:
+    <span data-pex-reason="">the code that sets it is in sessions.py, which is not admitted.</span></p>
+</section>
+
+<section id="timeouts">
+  <h2 data-pex-framing="">Timeouts and connection failures (inside journey steps 15 and 16)</h2>
+
+  <p class="branch" data-pex-kind="declares" data-pex-limit="" data-pex-ref="docs/user/quickstart.rst#L532-L549">
+    <strong>No timeout unless you pass one.</strong> The quickstart says a request with no explicit timeout never times out and can hang, and that
+    nearly all production code should pass <code>timeout</code>. It also says the timeout is not a limit on the whole download: it is the time allowed with no bytes received.</p>
+
+  <p data-pex-kind="declares" data-pex-ref="src/requests/api.py#L44-L47"><code>timeout</code> takes a number of seconds, or a <code>(connect timeout, read timeout)</code> tuple.</p>
+
+  <p data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L82-L99"><code>Timeout</code> is the parent of both <code>ConnectTimeout</code> and <code>ReadTimeout</code>;
+    <code>ConnectTimeout</code> is also a <code>ConnectionError</code>. Its docstring says
+    <q data-pex-ref="src/requests/exceptions.py#L94" data-pex-quote="">Requests that produced this error are safe to retry.</q></p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L937-L947">
+    <strong>A surprise while reading the body.</strong> <span data-pex-condition="">When the response has a urllib3 stream</span>, errors raised while reading it are renamed:
+    a read timeout becomes <code>ConnectionError</code>, not <code>ReadTimeout</code>; a protocol error becomes <code>ChunkedEncodingError</code>;
+    a decode error becomes <code>ContentDecodingError</code>; and an SSL error becomes requests’ own <code>SSLError</code>.</p>
+
+  <p data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L568-L569">Every exception requests raises on purpose inherits from <code>RequestException</code>,
+    <span data-pex-ref="src/requests/exceptions.py#L20">which is itself an <code>IOError</code></span>.</p>
+
+  <p class="not-known" data-pex-kind="unknown">How the timeout value reaches urllib3, and whether a failed connection is retried, is not shown:
+    <span data-pex-reason="">both are decided in adapters.py, which is not admitted; the admitted exceptions.py only defines a RetryError class.</span></p>
+</section>
+
+<section id="status">
+  <h2 data-pex-framing="">An error status code (after the outcome)</h2>
+
+  <p class="branch" data-pex-kind="declares" data-pex-branch="" data-pex-ref="docs/user/quickstart.rst#L384-L396">
+    <strong>4xx and 5xx do not raise by themselves.</strong> The quickstart’s 404 example returns a Response with <code>status_code</code> 404; the
+    <code>HTTPError</code> comes only when <code>raise_for_status()</code> is called
+    (<span data-pex-ref="src/requests/models.py#L1160-L1171">models.py, lines 1160–1171</span>).</p>
+
+  <figure id="status-figure" data-pex-figure="" data-pex-kind="implementation">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" role="img" aria-label="What raise_for_status does for each status range">
+      <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1d1f21">
+        <rect x="20" y="80" width="170" height="40" rx="4" fill="#f3f7fb" stroke="#1b4f8a" stroke-width="2"/>
+        <text x="105" y="105" text-anchor="middle">raise_for_status()</text>
+        <rect x="330" y="10" width="250" height="40" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="455" y="35" text-anchor="middle">raises HTTPError: Client Error</text>
+        <rect x="330" y="80" width="250" height="40" rx="4" fill="#fbeeea" stroke="#8a2f1b"/>
+        <text x="455" y="105" text-anchor="middle">raises HTTPError: Server Error</text>
+        <rect x="330" y="150" width="250" height="40" rx="4" fill="#ffffff" stroke="#4a5560"/>
+        <text x="455" y="175" text-anchor="middle">nothing raised</text>
+      </g>
+      <g font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#1d1f21">
+        <text x="236" y="56">400 to 499</text>
+        <text x="236" y="95">500 to 599</text>
+        <text x="236" y="160">otherwise</text>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L1160-L1163" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="190" y1="100" x2="321" y2="34" stroke-width="2"/>
+        <polygon data-pex-edge="" points="330,30 323,39 319,30"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L1165-L1168" stroke="#8a2f1b" fill="#8a2f1b">
+        <line data-pex-edge="" x1="190" y1="100" x2="321" y2="100" stroke-width="2"/>
+        <polygon data-pex-edge="" points="330,100 321,95 321,105"/>
+      </g>
+      <g data-pex-ref="src/requests/models.py#L1170-L1171" stroke="#1d1f21" fill="#1d1f21">
+        <line data-pex-edge="" x1="190" y1="100" x2="321" y2="166" stroke-width="2"/>
+        <polygon data-pex-edge="" points="330,170 319,170 323,161"/>
+      </g>
+    </svg>
+    <figcaption>raise_for_status() takes one of three paths, by the response’s status code.</figcaption>
+    <div class="equivalent" data-pex-text-equivalent="">
+      <p>From raise_for_status(), one of three arrows is taken:</p>
+      <ul>
+        <li>status 400 to 499: raises HTTPError: Client Error, with a message naming the status, the reason and the URL;</li>
+        <li>status 500 to 599: raises HTTPError: Server Error, with the same parts in its message;</li>
+        <li>otherwise (any other status, 200 and 3xx included): nothing raised; the method returns None.</li>
+      </ul>
+    </div>
+  </figure>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L837-L874">
+    <strong>A Response is false for an error status.</strong> <code>bool(response)</code> and <code>response.ok</code> both call <code>raise_for_status()</code>
+    and give <code>False</code> when it raises, so <code>if response:</code> tests the status code, not whether a response arrived.</p>
+
+  <p class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/models.py#L1148-L1156">
+    <strong>A reason phrase in bytes</strong> is decoded as UTF-8 for the error message, and as ISO-8859-1 when that fails.</p>
+</section>
+
+<section id="defaults">
+  <h2 data-pex-framing="">Defaults, and where each is set</h2>
+  <table>
+    <caption data-pex-framing="">Defaults a newcomer meets first</caption>
+    <thead data-pex-framing="">
+      <tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where it is set</th></tr>
+    </thead>
+    <tbody>
+      <tr data-pex-kind="declares" data-pex-ref="src/requests/api.py#L48">
+        <td><code>allow_redirects</code> for GET, OPTIONS, POST, PUT, PATCH, DELETE</td><td><code>True</code></td><td>api.py docstring, line 48</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L113">
+        <td><code>allow_redirects</code> for HEAD</td><td><code>False</code></td><td>api.py, line 113</td></tr>
+      <tr data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L548-L549">
+        <td><code>timeout</code></td><td>none: the request never times out</td><td>quickstart.rst, lines 548–549</td></tr>
+      <tr data-pex-kind="declares" data-pex-ref="src/requests/api.py#L51-L53">
+        <td><code>verify</code> (TLS certificate check)</td><td><code>True</code></td><td>api.py docstring, lines 51–53</td></tr>
+      <tr data-pex-kind="declares" data-pex-ref="src/requests/api.py#L54">
+        <td><code>stream</code></td><td>content downloaded at once unless set</td><td>api.py docstring, line 54</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103">
+        <td>Redirect limit</td><td>30</td><td>models.py, line 103 (applied in a file not admitted)</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L95-L101">
+        <td>Redirect status codes</td><td>301, 302, 303, 307, 308</td><td>models.py, lines 95–101</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L942-L948">
+        <td>User-Agent value</td><td><code>python-requests/</code> and the version, <span data-pex-ref="src/requests/__version__.py#L8">2.34.2</span></td><td>utils.py, lines 942–948 (applied in a file not admitted)</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1073-L1079">
+        <td>Text encoding when the response names none</td><td>Guessed by chardet or charset_normalizer; UTF-8 if the guess is empty</td><td>models.py, lines 1073–1079</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L104">
+        <td>Chunk size when reading <code>.content</code></td><td>10 × 1024 bytes</td><td>models.py, line 104</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L914-L916">
+        <td>Chunk size of <code>iter_content()</code></td><td>1 byte</td><td>models.py, lines 914–916</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L105">
+        <td>Chunk size of <code>iter_lines()</code></td><td>512 bytes</td><td>models.py, line 105</td></tr>
+      <tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L857-L859">
+        <td>Chunk size when iterating a Response directly</td><td>128 bytes</td><td>models.py, lines 857–859</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+</body>
+</html>

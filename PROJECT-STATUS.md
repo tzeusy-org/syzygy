@@ -1,6 +1,6 @@
 # Project status
 
-> **As-of: 2026-12-07 (Polaris v1 archived by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
+> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478, implemented under `tasks.md` A, B and C — reader confirmation still open; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
 > `git log -1 --date=short --format='%h %ad' PROJECT-STATUS.md`: it names the
 > commit that last touched this page. **If its date is later than the As-of
 > above, someone edited this page without restating this line**, and the rows
@@ -20,7 +20,8 @@
 Syzygy is in **bounded Three-Surface POC mode (non-release)**. Capability 1
 and its local runtime are implemented; the first-generation Polaris
 generator and dossier estate was archived on 2026-12-07 by owner direction
-and its rewrite is not yet specified; the Polaris project-wide Butlers (PWB)
+and its rewrite (`polaris-explanation` 0.2.0, at 0.2.12, A-478) is implemented
+under `tasks.md` A, B and C with Milestone 4 reader confirmation still open; the Polaris project-wide Butlers (PWB)
 runtime reads one content class. Since doctrine
 amendment D10 (2026-11-18), agents adopt every change outside four owner
 classes (next section). Each section cites the record that owns its rows.
@@ -87,25 +88,39 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   project-wide Butlers model with its `/polaris` surface, and every decision
   record, evidence record and retained review, which still name the old
   paths.
-- **Next:** [Observed] the rewrite has an adopted specification and its
-  first milestone built:
+- **Next:** [Observed] the rewrite is **implemented** at
   [`polaris-explanation` 0.2.12](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
-  (agent adoptions A-444; for design profile version 2, A-456; for PEX-REQ-012's amendment, A-458; for the session tool's confinement, A-459; for design profile version 3, A-463; for the opening, journey and relationship checks, A-461; for the session's bubblewrap namespace, A-465; for the clauses milestone 1 guessed at and the coachless stop, A-467; for design profile version 4, A-472; for U-4 after a version 5 not adopted, A-474; for the author's unscreened read of the pinned commit, A-475; for admitting safe in-tree tracked symbolic links in the author's view, A-477; for design profile version 6 and recipe version 12, A-478; 24 requirements and 39 scenarios under a stated
+  (agent adoptions A-444; for design profile version 2, A-456; for PEX-REQ-012's amendment, A-458; for the session tool's confinement, A-459; for design profile version 3, A-463; for the opening, journey and relationship checks, A-461; for the session's bubblewrap namespace, A-465; for the clauses milestone 1 guessed at and the coachless stop, A-467; for design profile version 4, A-472; for U-4 after a version 5 not adopted, A-474; for the author's unscreened read of the pinned commit, A-475; for Claude Code `2.1.341` confinement, A-476; for admitting safe in-tree tracked symbolic links in the author's view, A-477; for design profile version 6 and recipe version 12, A-478; 24 requirements and 39 scenarios under a stated
   ceiling of 24 and 40; its
   [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
   answers each gate), written from the
   [owner direction](.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md),
   the [proposal](openspec/changes/polaris-explanation-rewrite/proposal.md) and the
   [design boundaries](openspec/changes/polaris-explanation-rewrite/design.md).
-  Work is tracked under the bead epic `syzygy-x0j4`. As of 2026-12-08,
-  milestone 1 of
-  [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) is
-  built and decided item by item: the `explain` command publishes a site
-  for one mechanism, and one real author run on psf/requests ran end to end
-  and stopped "recipe defect", for want of a coach
-  ([record](docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json)).
-  Coach assessment and the repair loop, the epic `syzygy-x0j4.4`'s
-  milestones 2 and 3, are still open, so no run yet keeps a candidate. The
+  Work is tracked under the bead epic `syzygy-x0j4`. As of 2026-12-10,
+  milestones 1, 2 and 3 of
+  [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) are
+  built and ticked, and conditions A, B and C of `tasks.md` ("What '0.2.0
+  achieved' means") all hold at `0.2.12` (A-478): all 24 conformance tests
+  pass with retained mutant records (A); two real paired runs (Unrepaired
+  and Looped) of `syzygy explain` ran on `psf/requests@76dfda3d` under
+  frozen evaluation protocol 1
+  ([plan](docs/evidence/syzygy-x0j4/m3c/plan-2026-12-10.json), commit
+  `0565a1284`) with proven
+  Claude Code `2.1.341` in `bubblewrap 0.11.1`, default author's view and
+  Chromium-1255 captures — Pair 1 Looped (strace-captured) stopped *recipe
+  defect* after `coach-1` hit `turn-limit` (15 turns) on a 0-trust-failure
+  published site, and Pair 2 Looped stopped *plateau* after round 1 closed
+  0 defects on `style.css` `unlisted-construct` refusals and kept draft 1,
+  with 0 falsifiers observed across all exercised requirements (B); and
+  all outputs, boundary summaries and 0-hit secret scans are retained
+  ([M3-C record](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json),
+  C; earlier milestone 1 record:
+  [M1-F](docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json)).
+  The repair loop did not help on either M3-C pair, and **no
+  reader-comprehension claim is made here**: milestone 4 (`syzygy-x0j4.7`,
+  held-out reader tasks) and milestone 5 (`syzygy-x0j4.8`, unfamiliar
+  repository transfer and real-subject regeneration) remain open. The
   Polaris v1 generator does not run from this tree.
 
 The mechanics are one row of
@@ -417,7 +432,11 @@ surfaces:
 - **A new Polaris.** *(Marked 2026-12-07: this bullet read "The Polaris
   lean re-scope (epic `syzygy-jcgd`): a thin trusted core with
   skill-authored pages"; that estate is archived, section "Polaris v1 is
-  archived" above.)* [Unknown] The rewrite has no specification yet.
+  archived" above.)* [Observed] Implemented as `polaris-explanation` 0.2.0
+  (at `0.2.12`, A-478; conditions A, B and C of `tasks.md` all hold;
+  [`m3c-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json)).
+  Milestone 4 reader confirmation (`syzygy-x0j4.7`) and Milestone 5
+  transfer/regeneration (`syzygy-x0j4.8`) remain open.
 
 *(Marked 2026-12-06: the PWB order below is how project-wide Polaris work
 started; it is kept as written.)*

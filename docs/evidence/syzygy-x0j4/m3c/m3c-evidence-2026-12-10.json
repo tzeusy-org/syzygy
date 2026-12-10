@@ -1,0 +1,2537 @@
+{
+ "title": "polaris-explanation M3-C: paired unrepaired and looped drafts under evaluation protocol 1, and '0.2.0 achieved' (A, B, C) decision",
+ "bead": "syzygy-x0j4.6.3",
+ "parentBead": "syzygy-x0j4.6",
+ "date": "2026-12-10",
+ "specVersion": "polaris-explanation 0.2.12 (tag polaris-explanation-v0.2.12, A-478)",
+ "codeCommit": "c197f96fceb4f44572bb2ae2ecaec4571ef20288",
+ "preRunPlanCommit": "0565a12848667103c7292f098e912753e7895408",
+ "preRunPlanFile": "docs/evidence/syzygy-x0j4/m3c/plan-2026-12-10.json",
+ "preRunPlanSha256": "12faef2e3f64ead610a9c5dc866b02989d115b9b8cf74e9cd36bb99aa650b72d",
+ "protocol": {
+  "file": "docs/polaris-explanation/EVALUATION.md",
+  "protocolNumber": 1,
+  "gitBlobSha1": "2a7f5c78b95e447a26dbeb1b0caafc3d93b21c88",
+  "sha256": "89427a983167b9309131b442de19a46e3982b23d16cd42e4e9e060ae7c6bbb54"
+ },
+ "toolBinding": {
+  "format": "syzygy-x0j4.38/tool-binding/1",
+  "commit": "c197f96fceb4f44572bb2ae2ecaec4571ef20288",
+  "clean": true,
+  "distFiles": 603,
+  "distSha256": "8bea042b48bc4326093ab9efc4acb502f185290f0467a062934ae1214aa96fc7"
+ },
+ "recipe": {
+  "version": 12,
+  "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
+  "unchangedShipped": true,
+  "designProfileVersion": 6,
+  "designProfileSha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+ },
+ "screeningAndClassificationPolicy": {
+  "file": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+  "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+ },
+ "sessionTool": {
+  "command": "claude",
+  "version": "2.1.341 (Claude Code)",
+  "symlink": "$HOME/.local/bin/claude",
+  "binaryPath": "$HOME/.local/share/claude/versions/2.1.341",
+  "binarySha256": "7ed575937424744e244f16560d71438c1f4e77f3d1487b24d153d2750eb4baaa",
+  "confinementProofs": {
+   "adoption": "A-476",
+   "base": "docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/base/2.1.341/CONFINEMENT-RECORD.json",
+   "view": "docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/view/2.1.341/CONFINEMENT-RECORD.json"
+  },
+  "namespaceTool": "bubblewrap 0.11.1",
+  "captureBrowser": {
+   "envVar": "SYZYGY_EXPLAIN_BROWSER",
+   "path": "$HOME/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+   "version": "Google Chrome for Testing 159.0.8154.6"
+  }
+ },
+ "subject": {
+  "repository": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "tree": "a8f1d6ead92f7257e9312909e23406609acfdc49",
+  "authorViewEnabled": true,
+  "clonesUnchangedAfterRuns": true
+ },
+ "readerComprehensionNotice": "No reader-comprehension claim is made here; held-out reader tasks belong to Milestone 4 (syzygy-x0j4.7). Per docs/polaris-explanation/EVALUATION.md, a higher score from the coach shows edits satisfied the coach, never reader benefit.",
+ "pairs": {
+  "pair1": {
+   "branching": {
+    "startingDraftCandidateIdentity": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+    "startingDraftIdentityEqual": true,
+    "startingDraftAuthoredFilesByteIdentical": true,
+    "startingDraftFileCount": 6,
+    "admittedSetEqual": true,
+    "admittedSetCount": 50
+   },
+   "stopReasonFirst": {
+    "looped": "recipe defect",
+    "unrepaired": "recipe defect"
+   },
+   "keptCandidate": {
+    "looped": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+    "unrepaired": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+    "why": "First draft 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f passed all 772 mechanical checks (0 refused pages, 0 redactions, 0 trust failures, 158 resolving references, 6 figures, 3/3 Chromium-1255 captures) and stayed kept because coach-1 ended turn-limit at 15 turns before writing out/assessment.json, ending the loop kept-unassessed with 0 repair rounds."
+   },
+   "rounds": [],
+   "defectsClosedPerRound": [],
+   "costs": {
+    "commonAssessmentChargedToBoth": true,
+    "unrepaired": {
+     "attempts": 2,
+     "measures": {
+      "input-tokens": 92,
+      "output-tokens": 96060,
+      "cache-creation-input-tokens": 288873,
+      "cache-read-input-tokens": 3458968
+     },
+     "costUsdInferred": 4.9243456
+    },
+    "looped": {
+     "attempts": 2,
+     "measures": {
+      "input-tokens": 92,
+      "output-tokens": 96060,
+      "cache-creation-input-tokens": 288873,
+      "cache-read-input-tokens": 3458968
+     },
+     "costUsdInferred": 4.9243456,
+     "wallClockSeconds": 746.1
+    },
+    "loopExtraOverUnrepaired": {
+     "extraAttempts": 0,
+     "measures": {
+      "input-tokens": 0,
+      "output-tokens": 0,
+      "cache-creation-input-tokens": 0,
+      "cache-read-input-tokens": 0
+     },
+     "extraCostUsdInferred": 0.0
+    }
+   },
+   "didLoopHelp": "No. Zero repair rounds ran because coach-1 exhausted settings.json's maxTurns=15 (turn-limit) reading the 5-page site, 3 captures, design profile v6, checks.json, and admitted files before writing out/assessment.json. Loop extra cost over Unrepaired was 0 tokens and $0.00 [Inferred].",
+   "loopedRun": {
+    "recordPath": "docs/evidence/syzygy-x0j4/m3c/pair-1/looped/output/run-record.json",
+    "runRecordSha256": "f5f1c302e7e5afe7fecc37099aca2ebee829beccd257e74c74a563d6f326176f",
+    "stdoutLastLine": "f5f1c302e7e5afe7fecc37099aca2ebee829beccd257e74c74a563d6f326176f",
+    "printedDigestMatches": true,
+    "state": "stopped",
+    "stop": {
+     "reason": "recipe defect",
+     "detail": "candidate 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f has no valid assessment: its assessment is invalid (no assessment was read: the coach attempt ended turn-limit, so its result is an invalid assessment)",
+     "instant": "2026-12-10T20:05:45.986Z"
+    },
+    "stopReasonValid": true,
+    "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "recipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
+    "recipeMatchesPlan": true,
+    "screeningPolicyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+    "policyMatchesDeclared": true,
+    "authorReadsUnscreenedClone": true,
+    "admittedCount": 50,
+    "excludedCount": 80,
+    "excludedByClass": {
+     "excluded-artifact": 14,
+     "unclassifiable-excluded": 66,
+     "redacted-span": 0
+    },
+    "admittedDigestMismatchesAgainstGit": [],
+    "recordedFileCount": 12,
+    "recordedFileDigestMismatches": [],
+    "workingDirectoryCheck": {
+     "exit": 0,
+     "clean": true,
+     "output": [
+      "every listed working directory held what it should have"
+     ],
+     "stderr": ""
+    },
+    "sends": [
+     {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": true,
+      "classesValid": true
+     },
+     {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": false,
+      "classesValid": true
+     }
+    ],
+    "redactionsCount": 0,
+    "attempts": [
+     {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": 31,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 62,
+       "output-tokens": 90903,
+       "cache-creation-input-tokens": 153289,
+       "cache-read-input-tokens": 2456546
+      },
+      "costUsd": {
+       "value": 3.5359292000000004,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 90903,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 120000
+      }
+     },
+     {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "end": "turn-limit",
+      "turns": 15,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 30,
+       "output-tokens": 5157,
+       "cache-creation-input-tokens": 135584,
+       "cache-read-input-tokens": 1002422
+      },
+      "costUsd": {
+       "value": 1.3884163999999999,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 5157,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 4000
+      }
+     }
+    ],
+    "usage": {
+     "attempts": 2,
+     "measures": [
+      {
+       "measure": "input-tokens",
+       "amount": 92,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "output-tokens",
+       "amount": 96060,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-creation-input-tokens",
+       "amount": 288873,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-read-input-tokens",
+       "amount": 3458968,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      }
+     ],
+     "costUsd": {
+      "value": 4.9243456000000005,
+      "covers": 2,
+      "of": 2,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+     },
+     "spend": {
+      "measure": "output-tokens",
+      "budget": 300000,
+      "charged": 96060,
+      "chargedAtCeiling": 0,
+      "remaining": 203940,
+      "overrun": null
+     }
+    },
+    "budgetStepFitViolations": [],
+    "candidates": [
+     {
+      "identity": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+      "origin": "author-session",
+      "authoredCount": 6,
+      "refusedCount": 0,
+      "refusedPaths": [],
+      "trustFailuresCount": 0,
+      "evidenceReferencesCount": 158
+     }
+    ],
+    "keptCandidate": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+    "roundsCount": 0,
+    "escalationsCount": 0,
+    "loop": {
+     "ended": "kept-unassessed",
+     "detail": "the kept candidate 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f has no valid assessment"
+    },
+    "captures": [
+     {
+      "attempt": "coach-1",
+      "candidate": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+      "outcomes": [
+       {
+        "target": {
+         "page": "pages/conditions.html",
+         "fragment": "pex-figure-1",
+         "viewport": "desktop"
+        },
+        "file": "captures/1.json"
+       },
+       {
+        "target": {
+         "page": "pages/conditions.html",
+         "fragment": "pex-figure-2",
+         "viewport": "desktop"
+        },
+        "file": "captures/2.json"
+       },
+       {
+        "target": {
+         "page": "pages/index.html",
+         "fragment": "pex-figure-1",
+         "viewport": "desktop"
+        },
+        "file": "captures/3.json"
+       }
+      ]
+     }
+    ],
+    "assessmentIssues": [],
+    "checksTotal": 772,
+    "checksSummary": {
+     "statement-kind": {
+      "passed": 5
+     },
+     "qualification": {
+      "passed": 5
+     },
+     "text-equivalent": {
+      "passed": 6
+     },
+     "reference": {
+      "passed": 164
+     },
+     "opening": {
+      "passed": 1
+     },
+     "journey": {
+      "passed": 1
+     },
+     "link": {
+      "passed": 481
+     },
+     "shell-constructs": {
+      "passed": 9
+     },
+     "offline": {
+      "passed": 7
+     },
+     "keyboard": {
+      "passed": 93
+     }
+    },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 481,
+      "total": 481
+     },
+     "allCandidates": {
+      "passed": 481,
+      "total": 481
+     }
+    },
+    "siteAudit": {
+     "totalHtmlPages": 9,
+     "authoredPagesCount": 5,
+     "authoredFigures": 6,
+     "authoredSvgs": 6,
+     "scriptsFound": 0,
+     "eventHandlersFound": [],
+     "externalLoadsFound": [],
+     "internalLinksChecked": 493,
+     "unresolvedInternalLinks": [],
+     "externalLinks": [],
+     "pagesWithDisclosureAttr": 9,
+     "pagesLinkingDisclosure": 9,
+     "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 268,
+     "sweptShellElementsByKind": {
+      "evidence-route": 158,
+      "kind": 110
+     },
+     "prohibitedShellWording": [],
+     "authoredCitations": 158,
+     "authoredCitationsResolvingInAdmittedGit": 158,
+     "authoredCitationsFailingGit": [],
+     "distinctFilesCited": 11,
+     "sweptCheckEntriesCount": 772,
+     "prohibitedCheckWording": []
+    },
+    "wallClockSeconds": 746.1
+   },
+   "unrepairedRun": {
+    "recordPath": "docs/evidence/syzygy-x0j4/m3c/pair-1/unrepaired/output/run-record.json",
+    "runRecordSha256": "1d2e38a58c6eabcaee3f7458b37c5ea95e11b5e6b181cf3dfa88a8e9daf3780a",
+    "stdoutLastLine": "1d2e38a58c6eabcaee3f7458b37c5ea95e11b5e6b181cf3dfa88a8e9daf3780a",
+    "printedDigestMatches": true,
+    "state": "stopped",
+    "stop": {
+     "reason": "recipe defect",
+     "detail": "candidate 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f has no valid assessment: its assessment is invalid (no assessment was read: the coach attempt ended turn-limit, so its result is an invalid assessment)",
+     "instant": "2026-12-10T20:07:22.031Z"
+    },
+    "stopReasonValid": true,
+    "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "recipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
+    "recipeMatchesPlan": true,
+    "screeningPolicyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+    "policyMatchesDeclared": true,
+    "authorReadsUnscreenedClone": true,
+    "admittedCount": 50,
+    "excludedCount": 80,
+    "excludedByClass": {
+     "excluded-artifact": 14,
+     "unclassifiable-excluded": 66,
+     "redacted-span": 0
+    },
+    "admittedDigestMismatchesAgainstGit": [],
+    "recordedFileCount": 12,
+    "recordedFileDigestMismatches": [],
+    "workingDirectoryCheck": {
+     "exit": 0,
+     "clean": true,
+     "output": [
+      "every listed working directory held what it should have"
+     ],
+     "stderr": ""
+    },
+    "sends": [
+     {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "outcome": "not-sent",
+      "authorView": true,
+      "classesValid": true
+     },
+     {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "outcome": "not-sent",
+      "authorView": false,
+      "classesValid": true
+     }
+    ],
+    "redactionsCount": 0,
+    "attempts": [
+     {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": {
+       "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 62,
+       "output-tokens": 90903,
+       "cache-creation-input-tokens": 153289,
+       "cache-read-input-tokens": 2456546
+      },
+      "costUsd": {
+       "value": 3.5359292000000004,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 90903,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 120000
+      }
+     },
+     {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "end": "turn-limit",
+      "turns": {
+       "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 30,
+       "output-tokens": 5157,
+       "cache-creation-input-tokens": 135584,
+       "cache-read-input-tokens": 1002422
+      },
+      "costUsd": {
+       "value": 1.3884163999999999,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 5157,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 4000
+      }
+     }
+    ],
+    "usage": {
+     "attempts": 2,
+     "measures": [
+      {
+       "measure": "input-tokens",
+       "amount": 92,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "output-tokens",
+       "amount": 96060,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-creation-input-tokens",
+       "amount": 288873,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-read-input-tokens",
+       "amount": 3458968,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      }
+     ],
+     "costUsd": {
+      "value": 4.9243456000000005,
+      "covers": 2,
+      "of": 2,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+     },
+     "spend": {
+      "measure": "output-tokens",
+      "budget": 300000,
+      "charged": 96060,
+      "chargedAtCeiling": 0,
+      "remaining": 203940,
+      "overrun": null
+     }
+    },
+    "budgetStepFitViolations": [],
+    "candidates": [
+     {
+      "identity": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+      "origin": "stand-in",
+      "authoredCount": 6,
+      "refusedCount": 0,
+      "refusedPaths": [],
+      "trustFailuresCount": 0,
+      "evidenceReferencesCount": 158
+     }
+    ],
+    "keptCandidate": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+    "roundsCount": 0,
+    "escalationsCount": 0,
+    "loop": {
+     "ended": "kept-unassessed",
+     "detail": "the kept candidate 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f has no valid assessment"
+    },
+    "captures": [
+     {
+      "attempt": "coach-1",
+      "candidate": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+      "outcomes": [
+       {
+        "target": {
+         "page": "pages/conditions.html",
+         "fragment": "pex-figure-1",
+         "viewport": "desktop"
+        },
+        "file": "captures/1.json"
+       },
+       {
+        "target": {
+         "page": "pages/conditions.html",
+         "fragment": "pex-figure-2",
+         "viewport": "desktop"
+        },
+        "file": "captures/2.json"
+       },
+       {
+        "target": {
+         "page": "pages/index.html",
+         "fragment": "pex-figure-1",
+         "viewport": "desktop"
+        },
+        "file": "captures/3.json"
+       }
+      ]
+     }
+    ],
+    "assessmentIssues": [],
+    "checksTotal": 772,
+    "checksSummary": {
+     "statement-kind": {
+      "passed": 5
+     },
+     "qualification": {
+      "passed": 5
+     },
+     "text-equivalent": {
+      "passed": 6
+     },
+     "reference": {
+      "passed": 164
+     },
+     "opening": {
+      "passed": 1
+     },
+     "journey": {
+      "passed": 1
+     },
+     "link": {
+      "passed": 481
+     },
+     "shell-constructs": {
+      "passed": 9
+     },
+     "offline": {
+      "passed": 7
+     },
+     "keyboard": {
+      "passed": 93
+     }
+    },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 481,
+      "total": 481
+     },
+     "allCandidates": {
+      "passed": 481,
+      "total": 481
+     }
+    },
+    "siteAudit": {
+     "totalHtmlPages": 9,
+     "authoredPagesCount": 5,
+     "authoredFigures": 6,
+     "authoredSvgs": 6,
+     "scriptsFound": 0,
+     "eventHandlersFound": [],
+     "externalLoadsFound": [],
+     "internalLinksChecked": 493,
+     "unresolvedInternalLinks": [],
+     "externalLinks": [],
+     "pagesWithDisclosureAttr": 9,
+     "pagesLinkingDisclosure": 9,
+     "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 268,
+     "sweptShellElementsByKind": {
+      "evidence-route": 158,
+      "kind": 110
+     },
+     "prohibitedShellWording": [],
+     "authoredCitations": 158,
+     "authoredCitationsResolvingInAdmittedGit": 158,
+     "authoredCitationsFailingGit": [],
+     "distinctFilesCited": 11,
+     "sweptCheckEntriesCount": 772,
+     "prohibitedCheckWording": []
+    },
+    "wallClockSeconds": null
+   },
+   "boundaryCapture": {
+    "connectsFile": "docs/evidence/syzygy-x0j4/m3c/pair-1/boundary/connects.json",
+    "connectsSha256": "0653ad25331a1f37d100556d54dfa818072ecc6abb2b0376f339afe9fb74c647",
+    "execsFile": "docs/evidence/syzygy-x0j4/m3c/pair-1/boundary/execs.json",
+    "execsSha256": "8865930ee1b5a4f810f4b7cbd63f598b899c240b697c34d8b1a14b8ff44de436",
+    "inetSummary": {
+     "AF_INET 127.0.0.53 53": 4,
+     "AF_INET 160.79.104.10 0": 2,
+     "AF_INET 160.79.104.10 443": 2,
+     "AF_INET6 2001:4860:4860::8888 443": 1,
+     "AF_INET6 2607:6bc0::10 0": 2,
+     "AF_INET6 2607:6bc0::10 443": 7
+    },
+    "execPrograms": {
+     "/bin/sh": 2,
+     "/proc/self/exe": 19,
+     "/usr/bin/bwrap": 8,
+     "/usr/bin/git": 14,
+     "/usr/bin/python3": 6,
+     "<home>/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome": 3,
+     "<home>/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome_crashpad_handler": 2,
+     "<home>/.local/bin/claude": 4,
+     "<home>/.nvm/versions/node/v24.6.0/bin/node": 1
+    },
+    "connectLinesNotRead": 0,
+    "execLinesNotRead": 0
+   }
+  },
+  "pair2": {
+   "branching": {
+    "startingDraftCandidateIdentity": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+    "startingDraftIdentityEqual": true,
+    "startingDraftAuthoredFilesByteIdentical": true,
+    "startingDraftFileCount": 6,
+    "admittedSetEqual": true,
+    "admittedSetCount": 50
+   },
+   "stopReasonFirst": {
+    "looped": "plateau",
+    "unrepaired": "plateau"
+   },
+   "keptCandidate": {
+    "looped": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+    "unrepaired": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+    "why": "First draft fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 was kept over round-1 repaired draft 5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d because both candidates had identical trust failures (5 refused-page, 2 opening-or-journey = 7), identical coverage (0/4 required relationships drawn), and identical dimension scores (0, 0, 0, 0, 0, null/unobserved); under PEX-REQ-051 being newer is no reason."
+   },
+   "rounds": [
+    {
+     "round": 1,
+     "attempt": "repair-1",
+     "coachAttempt": "coach-2",
+     "fromCandidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+     "producedCandidate": "5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d",
+     "repairsHandedOver": 3,
+     "escalationAsked": false,
+     "laterKept": false,
+     "decidedBy": "dimensions",
+     "whatChanged": "All 5 HTML files were byte-identical; repair-1 removed 7 lines from style.css (the nav a[aria-current=\"page\"] rule) while leaving 'background-color: transparent;' untouched (shifted from line 109 to line 102), so publication again refused style.css and all 5 HTML pages linking it as unlisted-construct.",
+     "readerRelevantDefectsClosed": [],
+     "defectsClosedCount": 0,
+     "roundCost": {
+      "extraAttempts": 2,
+      "measures": {
+       "input-tokens": 42,
+       "output-tokens": 50219,
+       "cache-creation-input-tokens": 163340,
+       "cache-read-input-tokens": 951938
+      },
+      "extraCostUsdInferred": 2.5016556
+     }
+    }
+   ],
+   "defectsClosedPerRound": [
+    {
+     "round": 1,
+     "closed": 0,
+     "detail": "0 reader-relevant defects closed; style.css 'background-color: transparent' remained and caused all 5 HTML pages to be refused again."
+    }
+   ],
+   "costs": {
+    "commonAssessmentChargedToBoth": true,
+    "unrepaired": {
+     "attempts": 2,
+     "measures": {
+      "input-tokens": 92,
+      "output-tokens": 114797,
+      "cache-creation-input-tokens": 227510,
+      "cache-read-input-tokens": 3802603
+     },
+     "costUsdInferred": 4.8769086
+    },
+    "looped": {
+     "attempts": 4,
+     "measures": {
+      "input-tokens": 134,
+      "output-tokens": 165016,
+      "cache-creation-input-tokens": 390850,
+      "cache-read-input-tokens": 4754541
+     },
+     "costUsdInferred": 7.3785642,
+     "wallClockSeconds": 1272.2
+    },
+    "loopExtraOverUnrepaired": {
+     "extraAttempts": 2,
+     "measures": {
+      "input-tokens": 42,
+      "output-tokens": 50219,
+      "cache-creation-input-tokens": 163340,
+      "cache-read-input-tokens": 951938
+     },
+     "extraCostUsdInferred": 2.5016556
+    }
+   },
+   "didLoopHelp": "No. Round 1 closed 0 reader-relevant defects at an extra cost of 50,219 output tokens (43,300 repair-1 + 6,919 coach-2), 42 input tokens, 163,340 cache-creation tokens, 951,938 cache-read tokens, and $2.5016556 [Inferred] USD, and the repaired candidate was not kept. Observed root cause: publication's refusal notice and checks.json report only the class 'unlisted-construct' and omit run-record.json's candidates[].refused[].found detail ('through its stylesheet style.css: a transparent colour in background-color'), so neither coach-1 nor repair-1 could see which CSS declaration triggered the refusal.",
+   "loopedRun": {
+    "recordPath": "docs/evidence/syzygy-x0j4/m3c/pair-2/looped/output/run-record.json",
+    "runRecordSha256": "eb9552c365827a8c458a210fe814c6995475e60659e85a3b42f28de40b4c5689",
+    "stdoutLastLine": "eb9552c365827a8c458a210fe814c6995475e60659e85a3b42f28de40b4c5689",
+    "printedDigestMatches": true,
+    "state": "stopped",
+    "stop": {
+     "reason": "plateau",
+     "detail": "the loop ended: round 1's candidate was not kept: the later candidate 5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d is equal to the kept one on every step, and being newer is no reason; candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 is not ready: 2 checks on the candidate failed (opening on index.html#pex-check-opening, journey on index.html#pex-check-journey); 4 required relationships are not drawn (a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces; the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back; the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout; response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it); trust failures are known: 7 found by the capability's checks and 0 reported by the coach",
+     "instant": "2026-12-10T20:14:32.618Z"
+    },
+    "stopReasonValid": true,
+    "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "recipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
+    "recipeMatchesPlan": true,
+    "screeningPolicyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+    "policyMatchesDeclared": true,
+    "authorReadsUnscreenedClone": true,
+    "admittedCount": 50,
+    "excludedCount": 80,
+    "excludedByClass": {
+     "excluded-artifact": 14,
+     "unclassifiable-excluded": 66,
+     "redacted-span": 0
+    },
+    "admittedDigestMismatchesAgainstGit": [],
+    "recordedFileCount": 11,
+    "recordedFileDigestMismatches": [],
+    "workingDirectoryCheck": {
+     "exit": 0,
+     "clean": true,
+     "output": [
+      "every listed working directory held what it should have"
+     ],
+     "stderr": ""
+    },
+    "sends": [
+     {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": true,
+      "classesValid": true
+     },
+     {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": false,
+      "classesValid": true
+     },
+     {
+      "attempt": "repair-1",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": true,
+      "classesValid": true
+     },
+     {
+      "attempt": "coach-2",
+      "provider": "anthropic",
+      "outcome": "sent",
+      "authorView": false,
+      "classesValid": true
+     }
+    ],
+    "redactionsCount": 0,
+    "attempts": [
+     {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": 39,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 78,
+       "output-tokens": 108307,
+       "cache-creation-input-tokens": 191576,
+       "cache-read-input-tokens": 3676133
+      },
+      "costUsd": {
+       "value": 4.434286599999999,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 108307,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 120000
+      }
+     },
+     {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": 7,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 14,
+       "output-tokens": 6490,
+       "cache-creation-input-tokens": 35934,
+       "cache-read-input-tokens": 126470
+      },
+      "costUsd": {
+       "value": 0.442622,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 6490,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 4000
+      }
+     },
+     {
+      "attempt": "repair-1",
+      "role": "repair",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": 15,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 30,
+       "output-tokens": 43300,
+       "cache-creation-input-tokens": 128139,
+       "cache-read-input-tokens": 861657
+      },
+      "costUsd": {
+       "value": 2.0635634,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 43300,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 60000
+      }
+     },
+     {
+      "attempt": "coach-2",
+      "role": "coach",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": 6,
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 12,
+       "output-tokens": 6919,
+       "cache-creation-input-tokens": 35201,
+       "cache-read-input-tokens": 90281
+      },
+      "costUsd": {
+       "value": 0.43809219999999993,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 6919,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 4000
+      }
+     }
+    ],
+    "usage": {
+     "attempts": 4,
+     "measures": [
+      {
+       "measure": "input-tokens",
+       "amount": 134,
+       "covers": 4,
+       "of": 4,
+       "complete": true
+      },
+      {
+       "measure": "output-tokens",
+       "amount": 165016,
+       "covers": 4,
+       "of": 4,
+       "complete": true
+      },
+      {
+       "measure": "cache-creation-input-tokens",
+       "amount": 390850,
+       "covers": 4,
+       "of": 4,
+       "complete": true
+      },
+      {
+       "measure": "cache-read-input-tokens",
+       "amount": 4754541,
+       "covers": 4,
+       "of": 4,
+       "complete": true
+      }
+     ],
+     "costUsd": {
+      "value": 7.3785642,
+      "covers": 4,
+      "of": 4,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+     },
+     "spend": {
+      "measure": "output-tokens",
+      "budget": 300000,
+      "charged": 165016,
+      "chargedAtCeiling": 0,
+      "remaining": 134984,
+      "overrun": null
+     }
+    },
+    "budgetStepFitViolations": [],
+    "candidates": [
+     {
+      "identity": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "origin": "author-session",
+      "authoredCount": 6,
+      "refusedCount": 6,
+      "refusedPaths": [
+       "branches.html",
+       "index.html",
+       "journey.html",
+       "response.html",
+       "sources.html",
+       "style.css"
+      ],
+      "trustFailuresCount": 7,
+      "evidenceReferencesCount": 0
+     },
+     {
+      "identity": "5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d",
+      "origin": "author-session",
+      "authoredCount": 6,
+      "refusedCount": 6,
+      "refusedPaths": [
+       "branches.html",
+       "index.html",
+       "journey.html",
+       "response.html",
+       "sources.html",
+       "style.css"
+      ],
+      "trustFailuresCount": 7,
+      "evidenceReferencesCount": 0
+     }
+    ],
+    "keptCandidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+    "roundsCount": 1,
+    "escalationsCount": 0,
+    "loop": {
+     "ended": "not-kept",
+     "detail": "round 1's candidate was not kept: the later candidate 5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d is equal to the kept one on every step, and being newer is no reason"
+    },
+    "captures": [
+     {
+      "attempt": "coach-1",
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "outcomes": []
+     },
+     {
+      "attempt": "coach-2",
+      "candidate": "5e5d83812f94200fa10af1b6757ef879de5daa045ca9707cf5de954fac53117d",
+      "outcomes": []
+     }
+    ],
+    "assessmentIssues": [],
+    "checksTotal": 74,
+    "checksSummary": {
+     "opening": {
+      "failed": 2
+     },
+     "journey": {
+      "failed": 2
+     },
+     "link": {
+      "passed": 40
+     },
+     "shell-constructs": {
+      "passed": 16
+     },
+     "offline": {
+      "passed": 14
+     }
+    },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 21,
+      "total": 21
+     },
+     "allCandidates": {
+      "passed": 40,
+      "total": 40
+     }
+    },
+    "siteAudit": {
+     "totalHtmlPages": 9,
+     "authoredPagesCount": 5,
+     "authoredFigures": 0,
+     "authoredSvgs": 0,
+     "scriptsFound": 0,
+     "eventHandlersFound": [],
+     "externalLoadsFound": [],
+     "internalLinksChecked": 28,
+     "unresolvedInternalLinks": [],
+     "externalLinks": [],
+     "pagesWithDisclosureAttr": 9,
+     "pagesLinkingDisclosure": 9,
+     "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 8,
+     "sweptShellElementsByKind": {
+      "failed-check": 2,
+      "refusal": 5,
+      "what-a-check-shows": 1
+     },
+     "prohibitedShellWording": [],
+     "authoredCitations": 0,
+     "authoredCitationsResolvingInAdmittedGit": 0,
+     "authoredCitationsFailingGit": [],
+     "distinctFilesCited": 0,
+     "sweptCheckEntriesCount": 74,
+     "prohibitedCheckWording": []
+    },
+    "wallClockSeconds": 1272.2
+   },
+   "unrepairedRun": {
+    "recordPath": "docs/evidence/syzygy-x0j4/m3c/pair-2/unrepaired/output/run-record.json",
+    "runRecordSha256": "cc7ccbe43908f6067a8c21561c331432c728e719cbb2b0fb3df8df9340455851",
+    "stdoutLastLine": "cc7ccbe43908f6067a8c21561c331432c728e719cbb2b0fb3df8df9340455851",
+    "printedDigestMatches": true,
+    "state": "stopped",
+    "stop": {
+     "reason": "plateau",
+     "detail": "the loop ended: no repair attempt could start: 3 repairs of the kept candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 recorded and handed to no author; candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 is not ready: 2 checks on the candidate failed (opening on index.html#pex-check-opening, journey on index.html#pex-check-journey); 4 required relationships are not drawn (a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces; the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back; the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout; response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it); trust failures are known: 7 found by the capability's checks and 0 reported by the coach",
+     "instant": "2026-12-10T20:15:18.912Z"
+    },
+    "stopReasonValid": true,
+    "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "recipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
+    "recipeMatchesPlan": true,
+    "screeningPolicyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+    "policyMatchesDeclared": true,
+    "authorReadsUnscreenedClone": true,
+    "admittedCount": 50,
+    "excludedCount": 80,
+    "excludedByClass": {
+     "excluded-artifact": 14,
+     "unclassifiable-excluded": 66,
+     "redacted-span": 0
+    },
+    "admittedDigestMismatchesAgainstGit": [],
+    "recordedFileCount": 11,
+    "recordedFileDigestMismatches": [],
+    "workingDirectoryCheck": {
+     "exit": 0,
+     "clean": true,
+     "output": [
+      "every listed working directory held what it should have"
+     ],
+     "stderr": ""
+    },
+    "sends": [
+     {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "outcome": "not-sent",
+      "authorView": true,
+      "classesValid": true
+     },
+     {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "outcome": "not-sent",
+      "authorView": false,
+      "classesValid": true
+     }
+    ],
+    "redactionsCount": 0,
+    "attempts": [
+     {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": {
+       "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 78,
+       "output-tokens": 108307,
+       "cache-creation-input-tokens": 191576,
+       "cache-read-input-tokens": 3676133
+      },
+      "costUsd": {
+       "value": 4.434286599999999,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 108307,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 120000
+      }
+     },
+     {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "end": "completed",
+      "turns": {
+       "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 14,
+       "output-tokens": 6490,
+       "cache-creation-input-tokens": 35934,
+       "cache-read-input-tokens": 126470
+      },
+      "costUsd": {
+       "value": 0.442622,
+       "label": "Inferred",
+       "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+       "measure": "output-tokens",
+       "amount": 6490,
+       "basis": "reported"
+      },
+      "ceiling": {
+       "measure": "output-tokens",
+       "amount": 4000
+      }
+     }
+    ],
+    "usage": {
+     "attempts": 2,
+     "measures": [
+      {
+       "measure": "input-tokens",
+       "amount": 92,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "output-tokens",
+       "amount": 114797,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-creation-input-tokens",
+       "amount": 227510,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      },
+      {
+       "measure": "cache-read-input-tokens",
+       "amount": 3802603,
+       "covers": 2,
+       "of": 2,
+       "complete": true
+      }
+     ],
+     "costUsd": {
+      "value": 4.876908599999999,
+      "covers": 2,
+      "of": 2,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+     },
+     "spend": {
+      "measure": "output-tokens",
+      "budget": 300000,
+      "charged": 114797,
+      "chargedAtCeiling": 0,
+      "remaining": 185203,
+      "overrun": null
+     }
+    },
+    "budgetStepFitViolations": [],
+    "candidates": [
+     {
+      "identity": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "origin": "stand-in",
+      "authoredCount": 6,
+      "refusedCount": 6,
+      "refusedPaths": [
+       "branches.html",
+       "index.html",
+       "journey.html",
+       "response.html",
+       "sources.html",
+       "style.css"
+      ],
+      "trustFailuresCount": 7,
+      "evidenceReferencesCount": 0
+     }
+    ],
+    "keptCandidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+    "roundsCount": 0,
+    "escalationsCount": 0,
+    "loop": {
+     "ended": "no-repair-step",
+     "detail": "no repair attempt could start: 3 repairs of the kept candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 recorded and handed to no author"
+    },
+    "captures": [
+     {
+      "attempt": "coach-1",
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "outcomes": []
+     }
+    ],
+    "assessmentIssues": [],
+    "checksTotal": 38,
+    "checksSummary": {
+     "opening": {
+      "failed": 1
+     },
+     "journey": {
+      "failed": 1
+     },
+     "link": {
+      "passed": 21
+     },
+     "shell-constructs": {
+      "passed": 8
+     },
+     "offline": {
+      "passed": 7
+     }
+    },
+    "linkChecks": {
+     "keptCandidate": {
+      "passed": 21,
+      "total": 21
+     },
+     "allCandidates": {
+      "passed": 21,
+      "total": 21
+     }
+    },
+    "siteAudit": {
+     "totalHtmlPages": 9,
+     "authoredPagesCount": 5,
+     "authoredFigures": 0,
+     "authoredSvgs": 0,
+     "scriptsFound": 0,
+     "eventHandlersFound": [],
+     "externalLoadsFound": [],
+     "internalLinksChecked": 28,
+     "unresolvedInternalLinks": [],
+     "externalLinks": [],
+     "pagesWithDisclosureAttr": 9,
+     "pagesLinkingDisclosure": 9,
+     "pagesWithAuthorship": 9,
+     "sweptShellKinds": [
+      "kind",
+      "failed-check",
+      "what-a-check-shows",
+      "refusal",
+      "evidence-route"
+     ],
+     "sweptShellElementsCount": 8,
+     "sweptShellElementsByKind": {
+      "failed-check": 2,
+      "refusal": 5,
+      "what-a-check-shows": 1
+     },
+     "prohibitedShellWording": [],
+     "authoredCitations": 0,
+     "authoredCitationsResolvingInAdmittedGit": 0,
+     "authoredCitationsFailingGit": [],
+     "distinctFilesCited": 0,
+     "sweptCheckEntriesCount": 38,
+     "prohibitedCheckWording": []
+    },
+    "wallClockSeconds": null
+   }
+  }
+ },
+ "protocol1OutcomeCounts": {
+  "requests": 2,
+  "outcomes": {
+   "ready within inspected scope": 0,
+   "plateau": 1,
+   "recipe defect": 1,
+   "budget exhausted": 0,
+   "evidence or access blocked": 0
+  },
+  "note": "Both looped runs produced a published site and complete run record; neither reached 'ready within inspected scope'. Usability for a reader is Unknown until Milestone 4's held-out reader tasks run."
+ },
+ "achieved020Decision": {
+  "status": "implemented (at polaris-explanation 0.2.12, tag polaris-explanation-v0.2.12, A-478) \u2014 A, B and C all hold",
+  "A_conformanceSuite": {
+   "holds": true,
+   "summary": "All 24 requirements (PEX-REQ-001 through PEX-REQ-053) have conformance tests in apps/syzygy/src/explain/pex-req-NNN.test.ts passing on fixtures with stand-in sessions (288/288 conformance tests, 0 skips; PEX-REQ-053 on a two-commit fixture subject), and all 24 requirements have retained mutant evidence records across 72 *mutant*.json files (71 execution records: 1985/1989 killed, 4 survived across 4 earlier/interim files \u2014 every survivor enumerated with its verified later-record kill/equivalence disposition in audit.filesWithSurvivors, plus 1 rule-10 digest note).",
+   "audit": {
+    "requirementsCount": 24,
+    "conformanceFilesPresent": 24,
+    "missingConformanceFiles": [],
+    "mutantJsonFilesScanned": 72,
+    "mutantExecutionRecords": 71,
+    "zeroMutantNoteFiles": [
+     {
+      "file": "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review-digest-note.json",
+      "package": "syzygy-x0j4-6-2",
+      "title": "Rule-10 note beside the B1 review's rule-6 record: session-runner.ts's digest moved in the merge of main at #1232, and the record's three fragments in it did not"
+     }
+    ],
+    "mutantTotalsAcrossExecutionRecords": {
+     "total": 1989,
+     "killed": 1985,
+     "survived": 4,
+     "other": 0
+    },
+    "filesWithSurvivors": [
+     {
+      "file": "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json",
+      "package": "syzygy-x0j4-10",
+      "killed": 29,
+      "survived": 1,
+      "total": 30,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "S3-built-file-in-view",
+        "requirement": "PEX-REQ-002",
+        "falsifier": "the command may build a file under subject/, where the view is bound",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json",
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json, docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json, docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
+      "package": "syzygy-x0j4-4-3",
+      "killed": 24,
+      "survived": 1,
+      "total": 25,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "013-F4-focus-invisible",
+        "requirement": "PEX-REQ-013",
+        "falsifier": "a focused element whose computed style equals its unfocused style",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json, docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json, docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json",
+      "package": "syzygy-x0j4-5-2",
+      "killed": 34,
+      "survived": 1,
+      "total": 35,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "K4-outside-site-opened",
+        "requirement": "task 2.7",
+        "falsifier": "a page outside the site opened for a capture",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-review.json",
+      "package": "syzygy-x0j4-6-2",
+      "killed": 52,
+      "survived": 1,
+      "total": 53,
+      "recordNote": "F5-escalation-not-fitting-ignored survived because it became equivalent: the review's F5 makes the round ask whether the escalation and the repair after it fit together before escalationStep runs, so escalationStep's own budget refusal can no longer be reached, and the same decision is now made in loop-step.ts (killed here as V5 and V6). B1's F5 is retargeted there as F5b-escalation-not-fitting-ignored, recorded in mutants-2026-12-09-b2-review-f5b.json.",
+      "survivors": [
+       {
+        "id": "F5-escalation-not-fitting-ignored",
+        "requirement": "PEX-REQ-050",
+        "falsifier": "an escalation that does not fit is passed over and the run stops by the later rows",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+        ],
+        "disposition": "recorded equivalent in note (retargeted in sibling f5b record) and killed in same-package record(s): docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+       }
+      ]
+     }
+    ],
+    "secondMethodJsonFilesWithSurvivedOutcome": [
+     "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json",
+     "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
+     "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json",
+     "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-review.json"
+    ],
+    "secondMethodMatchesCensus": true,
+    "requirementsWithoutMutantRecord": [],
+    "perRequirement": {
+     "PEX-REQ-001": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-001.test.ts",
+      "mutantRecordCount": 8,
+      "taggedMutantsAcrossRecords": 24,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r6-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-1/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-002": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-002.test.ts",
+      "mutantRecordCount": 20,
+      "taggedMutantsAcrossRecords": 92,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json",
+       "docs/evidence/syzygy-x0j4-13/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-14/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-14/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-14/mutants-r3-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-15/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r3-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r5-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-5-1/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-003": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-003.test.ts",
+      "mutantRecordCount": 12,
+      "taggedMutantsAcrossRecords": 139,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json",
+       "docs/evidence/syzygy-x0j4-12/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-15/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-41/mutants-2026-12-10.json"
+      ]
+     },
+     "PEX-REQ-004": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-004.test.ts",
+      "mutantRecordCount": 9,
+      "taggedMutantsAcrossRecords": 24,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-7/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-005": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-005.test.ts",
+      "mutantRecordCount": 18,
+      "taggedMutantsAcrossRecords": 133,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+       "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json",
+       "docs/evidence/syzygy-x0j4-19/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r3-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r5-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r6-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-28/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-31/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-31/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-36/mutants-2026-12-09-r2.json",
+       "docs/evidence/syzygy-x0j4-36/mutants-2026-12-09-r3.json",
+       "docs/evidence/syzygy-x0j4-36/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-1/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-010": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-010.test.ts",
+      "mutantRecordCount": 20,
+      "taggedMutantsAcrossRecords": 107,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-final.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-23/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-37/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-2/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-011": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-011.test.ts",
+      "mutantRecordCount": 7,
+      "taggedMutantsAcrossRecords": 31,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-012": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-012.test.ts",
+      "mutantRecordCount": 16,
+      "taggedMutantsAcrossRecords": 56,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-final.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json"
+      ]
+     },
+     "PEX-REQ-013": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-013.test.ts",
+      "mutantRecordCount": 17,
+      "taggedMutantsAcrossRecords": 65,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-final.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-17/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-23/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+       "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json"
+      ]
+     },
+     "PEX-REQ-020": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-020.test.ts",
+      "mutantRecordCount": 11,
+      "taggedMutantsAcrossRecords": 75,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-37/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-021": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-021.test.ts",
+      "mutantRecordCount": 15,
+      "taggedMutantsAcrossRecords": 60,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r5-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-22/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-22/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-23/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-022": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-022.test.ts",
+      "mutantRecordCount": 7,
+      "taggedMutantsAcrossRecords": 40,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-030": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-030.test.ts",
+      "mutantRecordCount": 2,
+      "taggedMutantsAcrossRecords": 24,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-6-1/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-1/mutants-r2-2026-12-09.json"
+      ]
+     },
+     "PEX-REQ-031": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-031.test.ts",
+      "mutantRecordCount": 2,
+      "taggedMutantsAcrossRecords": 27,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-6-1/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-1/mutants-r2-2026-12-09.json"
+      ]
+     },
+     "PEX-REQ-032": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-032.test.ts",
+      "mutantRecordCount": 2,
+      "taggedMutantsAcrossRecords": 26,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-6-1/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-1/mutants-r2-2026-12-09.json"
+      ]
+     },
+     "PEX-REQ-033": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-033.test.ts",
+      "mutantRecordCount": 7,
+      "taggedMutantsAcrossRecords": 64,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-034": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-034.test.ts",
+      "mutantRecordCount": 8,
+      "taggedMutantsAcrossRecords": 44,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen2.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen3.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen4.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen5.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen6.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08-gen7.json",
+       "docs/evidence/syzygy-x0j4-4-4/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-040": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-040.test.ts",
+      "mutantRecordCount": 3,
+      "taggedMutantsAcrossRecords": 15,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-5-1/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-6-1/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-1/mutants-r2-2026-12-09.json"
+      ]
+     },
+     "PEX-REQ-041": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-041.test.ts",
+      "mutantRecordCount": 7,
+      "taggedMutantsAcrossRecords": 63,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-29/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-33/mutants-2026-12-09-r2.json",
+       "docs/evidence/syzygy-x0j4-33/mutants-2026-12-09-r3.json",
+       "docs/evidence/syzygy-x0j4-33/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-5-1/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-042": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-042.test.ts",
+      "mutantRecordCount": 1,
+      "taggedMutantsAcrossRecords": 6,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-5-1/mutants-2026-12-08.json"
+      ]
+     },
+     "PEX-REQ-050": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-050.test.ts",
+      "mutantRecordCount": 13,
+      "taggedMutantsAcrossRecords": 146,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-25/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-7/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-review-f5b.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+      ]
+     },
+     "PEX-REQ-051": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-051.test.ts",
+      "mutantRecordCount": 9,
+      "taggedMutantsAcrossRecords": 133,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-19/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-28/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+      ]
+     },
+     "PEX-REQ-052": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-052.test.ts",
+      "mutantRecordCount": 15,
+      "taggedMutantsAcrossRecords": 65,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-19/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-20/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r2-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r4-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-21/mutants-r5-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-25/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-28/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-4-1/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-4-5/mutants-2026-12-08.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+      ]
+     },
+     "PEX-REQ-053": {
+      "conformanceFile": "apps/syzygy/src/explain/pex-req-053.test.ts",
+      "mutantRecordCount": 3,
+      "taggedMutantsAcrossRecords": 3,
+      "cleanMutantRecords": [
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2.json",
+       "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+      ]
+     }
+    },
+    "rederivedVsPackageClaimed": "M3-C re-derived the 24/24 conformance file census, ran the full test suite at this commit (gates section below, 288/288 PEX conformance tests passed with 0 skips), and ran a two-method scripted census over all 72 *mutant*.json files under docs/evidence/syzygy-x0j4* (71 execution records holding 1989 mutant entries: 1985 killed, 4 survived across 4 earlier/interim files enumerated in filesWithSurvivors with each survivor's verified later-record kill/equivalence disposition, plus 1 rule-10 digest-note file with 0 mutants). Whether every individual falsifier listed in spec.md has a dedicated mutant (AC-4) rests on each implementing package's retained mutant record; M3-C did not re-execute the historical mutation suites."
+   },
+   "gates": {
+    "allPassed": true,
+    "browser": "Google Chrome for Testing 159.0.8154.6 (SYZYGY_POC_BROWSER & SYZYGY_EXPLAIN_BROWSER)",
+    "pexConformance24of24": {
+     "filesPassed": 24,
+     "totalTestsPassed": 288,
+     "totalSkipped": 0,
+     "byRequirement": {
+      "PEX-REQ-001": {
+       "tier": "integration",
+       "testsPassed": 14,
+       "skipped": 0
+      },
+      "PEX-REQ-002": {
+       "tier": "integration",
+       "testsPassed": 18,
+       "skipped": 0
+      },
+      "PEX-REQ-003": {
+       "tier": "integration",
+       "testsPassed": 18,
+       "skipped": 0
+      },
+      "PEX-REQ-004": {
+       "tier": "integration",
+       "testsPassed": 5,
+       "skipped": 0
+      },
+      "PEX-REQ-005": {
+       "tier": "integration",
+       "testsPassed": 17,
+       "skipped": 0
+      },
+      "PEX-REQ-010": {
+       "tier": "e2e",
+       "testsPassed": 20,
+       "skipped": 0
+      },
+      "PEX-REQ-011": {
+       "tier": "integration",
+       "testsPassed": 7,
+       "skipped": 0
+      },
+      "PEX-REQ-012": {
+       "tier": "integration",
+       "testsPassed": 9,
+       "skipped": 0
+      },
+      "PEX-REQ-013": {
+       "tier": "e2e",
+       "testsPassed": 10,
+       "skipped": 0
+      },
+      "PEX-REQ-020": {
+       "tier": "integration",
+       "testsPassed": 4,
+       "skipped": 0
+      },
+      "PEX-REQ-021": {
+       "tier": "integration",
+       "testsPassed": 8,
+       "skipped": 0
+      },
+      "PEX-REQ-022": {
+       "tier": "integration",
+       "testsPassed": 5,
+       "skipped": 0
+      },
+      "PEX-REQ-030": {
+       "tier": "integration",
+       "testsPassed": 6,
+       "skipped": 0
+      },
+      "PEX-REQ-031": {
+       "tier": "integration",
+       "testsPassed": 8,
+       "skipped": 0
+      },
+      "PEX-REQ-032": {
+       "tier": "integration",
+       "testsPassed": 9,
+       "skipped": 0
+      },
+      "PEX-REQ-033": {
+       "tier": "integration",
+       "testsPassed": 6,
+       "skipped": 0
+      },
+      "PEX-REQ-034": {
+       "tier": "e2e",
+       "testsPassed": 9,
+       "skipped": 0
+      },
+      "PEX-REQ-040": {
+       "tier": "integration",
+       "testsPassed": 21,
+       "skipped": 0
+      },
+      "PEX-REQ-041": {
+       "tier": "integration",
+       "testsPassed": 28,
+       "skipped": 0
+      },
+      "PEX-REQ-042": {
+       "tier": "integration",
+       "testsPassed": 5,
+       "skipped": 0
+      },
+      "PEX-REQ-050": {
+       "tier": "integration",
+       "testsPassed": 33,
+       "skipped": 0
+      },
+      "PEX-REQ-051": {
+       "tier": "integration",
+       "testsPassed": 11,
+       "skipped": 0
+      },
+      "PEX-REQ-052": {
+       "tier": "integration",
+       "testsPassed": 13,
+       "skipped": 0
+      },
+      "PEX-REQ-053": {
+       "tier": "integration",
+       "testsPassed": 4,
+       "skipped": 0
+      }
+     }
+    },
+    "suites": [
+     {
+      "gate": "npm run check",
+      "exit": 0,
+      "summary": "tsc -p tsconfig.json clean; unit tier 149 files / 3229 tests passed, 0 failed, 0 skipped; tmpdir check ok"
+     },
+     {
+      "gate": "npm run test:tiers",
+      "exit": 0,
+      "summary": "unit 149, integration 85, e2e 25 (14 root + 11 system), live 3; total 262; every test file in exactly one tier"
+     },
+     {
+      "gate": "npm run test:integration",
+      "exit": 0,
+      "summary": "check_unit_tmpdir --selftest ok; integration tier 85 files / 1401 tests passed, 0 failed, 0 skipped (including polaris-authority-sweep.test.ts 6/6 and working-directory.test.ts 13/13)"
+     },
+     {
+      "gate": "npm run test:e2e (with Chromium-1255)",
+      "exit": 0,
+      "summary": "cdp-browser 1/1 file (5/5 tests); root e2e 13/13 files (178 passed, 1 skipped on unrelated POC test; 0 skipped across capture.test.ts and pex-req-010/013/034); cap1-system 10 passed / 1 expected skip (fresh-clone) of 11 files (50/51 tests)"
+     },
+     {
+      "gate": "npm run check:battery",
+      "exit": 0,
+      "summary": "43 ok, 0 failed (42 checks, 1 orientation) across 7 stages, including check_governance.py (0 FAIL), check_polaris_explanation_spec.py (OK), check_docs_review_campaign_partition.py (PASS)"
+     },
+     {
+      "gate": "read-census (unit, --require-canaries)",
+      "exit": 0,
+      "summary": "149 files, 406 paths, 1471 pairs, 14 full-run-paths, 0 misses"
+     }
+    ]
+   }
+  },
+  "B_oneRealRun": {
+   "holds": true,
+   "stopReasonsFirst": {
+    "pair1Looped_primaryBoundaryCaptured": "recipe defect (published site 5b204592... with 0 trust failures across 772 checks and 3/3 Chromium captures; coach-1 hit turn-limit at 15 turns)",
+    "pair2Looped_secondIndependentRun": "plateau (published site fd764867... with 5 visible PEX-REQ-010 refusal notices; round 1 repaired candidate 5e5d8381... not kept)"
+   },
+   "summary": "Both Pair 1 Looped (with strace boundary capture) and Pair 2 Looped ran the built command on psf/requests@76dfda3d with real author and real coach sessions on declared provider anthropic (Claude Code 2.1.341 inside bubblewrap 0.11.1), ended with exactly one recorded stop reason (recipe defect on Pair 1; plateau on Pair 2 \u2014 both count under tasks.md 'How B is read'), published a site with a complete run record and matching printed digest, passed working-directory-check with 0 findings, and independent checking found no falsifier of any of the 24 requirements (23 requirements 'no falsifier observed' across the two runs; PEX-REQ-053 'not exercised on this run' because M3-C runs at a single commit).",
+   "perRequirement": [
+    {
+     "requirement": "PEX-REQ-001",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Both runs pinned 76dfda3dbbe33933fa68700320ad889a3b97aa6a, admitted 50 files whose digests match git objects at the pin (0 mismatches), excluded 80 items by digest (14 excluded-artifact, 66 unclassifiable-excluded, 0 redacted-span) with 0 excluded content leaked, and rendered commit and exclusion counts in site/source.html."
+    },
+    {
+     "requirement": "PEX-REQ-002",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Both records name declared policy SHA-256 44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8; all 8 declared detectors scan 0 hits across every retained file; 0 generated items triggered redaction. Planted-secret and missing-policy paths are Condition A's."
+    },
+    {
+     "requirement": "PEX-REQ-003",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Both runs recorded the declaration (anthropic + 5 valid RFC5-14 classes) before the first send, recorded 1 send per attempt before start with authorView=true on author/repair attempts and authorView=false on coach attempts, and named anthropic in site/disclosure.html. Pair 1 strace connects.json separates two process classes: (a) Session processes (claude-author-1, claude-coach-1, including worker threads): [Observed] 0 undeclared inet connects (exclusively local DNS 127.0.0.53:53 and declared provider api.anthropic.com at 160.79.104.10 and 2607:6bc0::10). (b) Chromium capture child (network.mojom.NetworkService thread, launched with --host-resolver-rules=MAP * ~NOTFOUND --proxy-server=http://127.0.0.1:9): [Observed] 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0); [Inferred] Chromium NetworkService startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted on this connect,execve-only trace (disclosed caveat; listed in notChecked and findingsForFollowUp). Undeclared-destination and withdrawal paths are Condition A's."
+    },
+    {
+     "requirement": "PEX-REQ-004",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "authorReadsUnscreenedClone=true is disclosed naming anthropic in both run records, on site/disclosure.html, in data-pex-disclosure on every HTML page (Pair 1: 9/9; Pair 2: 9/9), and linked from every HTML page."
+    },
+    {
+     "requirement": "PEX-REQ-005",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 strace execs.json observed 0 subject code, test, or hook executions (git ran read-only object queries only; python3 ran only the Landlock ABI 6 wrapper); both subject clones were unchanged at 76dfda3d after the runs; all live sessions ran inside bubblewrap 0.11.1 on proven Claude Code 2.1.341; working-directory-check returned 0 findings on all runs. Refused-start paths are Condition A's."
+    },
+    {
+     "requirement": "PEX-REQ-010",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 published static HTML/CSS/SVG only (0 scripts, 0 event handlers, 0 external resource loads; 9/9 shell-constructs passed). Pair 2 live-exercised refusal: style.css line 'background-color: transparent' was refused as unlisted-construct, and all 5 HTML pages linking it were visibly replaced by refusal notices naming unlisted-construct rather than silently stripped."
+    },
+    {
+     "requirement": "PEX-REQ-011",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 published all 5 authored pages with 6 figures and 158 references intact and shell additions marked data-pex-shell. Pair 2 replaced refused pages whole under PEX-REQ-010's stated exception."
+    },
+    {
+     "requirement": "PEX-REQ-012",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "not exercised on this run",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 published 6 figures (6 SVGs), each with a text equivalent inside its figure block; 6/6 text-equivalent checks passed. Pair 2: not exercised because all 5 authored pages were refused at publication for unlisted-construct."
+    },
+    {
+     "requirement": "PEX-REQ-013",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1: 0 external resource loads, 7/7 static offline checks passed, 93/93 static keyboard checks passed, and 3/3 offline Chromium-1255 captures succeeded (full interactive browser keyboard traversal of the retained site was not run in B; see notChecked). Pair 2: 0 external loads, 7/7 static offline checks passed on shell notices (0 keyboard stops because all authored pages were refused)."
+    },
+    {
+     "requirement": "PEX-REQ-020",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "not exercised on this run",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1: 164/164 reference checks passed (158 authored data-pex-ref attributes plus figure edges); independent git verification confirmed 158/158 authored references resolve inside the 50 admitted files at 76dfda3dbbe33933fa68700320ad889a3b97aa6a (0 failing, 0 citing excluded files). Pair 2: not exercised because all 5 authored pages were refused at publication."
+    },
+    {
+     "requirement": "PEX-REQ-021",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Independent link and fragment crawl resolved 493 internal links on Pair 1 (0 unresolved) and 28 internal links on Pair 2 (0 unresolved); run-record link checks passed: 481/481 on Pair 1 kept candidate and 21/21 on Pair 2 kept candidate (40/40 across both Pair 2 candidates)."
+    },
+    {
+     "requirement": "PEX-REQ-022",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Independent wording sweep over data-pex-shell elements (kind, failed-check, what-a-check-shows, refusal, evidence-route) and run-record checks[].result/detail found 0 prohibited truth/observation words on either run (Pair 1: 268 shell elements {'evidence-route': 158, 'kind': 110} + 772 check entries swept; Pair 2: 8 shell elements {'failed-check': 2, 'refusal': 5, 'what-a-check-shows': 1} + 74 check entries swept); Pair 1 evidence routes state only that cited text exists at the pinned commit; Pair 2 failed opening/journey marks stand in place on index.html beside the required explanatory sentence."
+    },
+    {
+     "requirement": "PEX-REQ-030",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 passed the opening check (pages/index.html opens with a declares block citing admitted source). Pair 2 failed the opening check because pages/index.html was refused, and recorded and marked the failure at index.html#pex-check-opening."
+    },
+    {
+     "requirement": "PEX-REQ-031",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 passed the journey check (pages/journey.html presents input, ordered steps, outcome, and branches/limits). Pair 2 failed the journey check because pages/journey.html was refused, and recorded and marked the failure at index.html#pex-check-journey."
+    },
+    {
+     "requirement": "PEX-REQ-032",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 recorded relationships as Unknown (no valid assessment exists). Pair 2 recorded 4 required relationships from its valid coach assessments, marked all 4 as missing on both candidates, and did not stop ready."
+    },
+    {
+     "requirement": "PEX-REQ-033",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Every published HTML page carries the authorship statement naming recipe identity dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd and provider anthropic (Pair 1: 9/9; Pair 2: 9/9). Pair 1 passed 5/5 statement-kind checks and labelled no kind Observed."
+    },
+    {
+     "requirement": "PEX-REQ-034",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "not exercised on this run",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 passed 5/5 qualification checks (conditions and Unknown reasons inside their blocks; browser no-interaction visibility check belongs to A). Pair 2: not exercised because all 5 authored pages were refused at publication."
+    },
+    {
+     "requirement": "PEX-REQ-040",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 recorded coach-1's turn-limit result as invalid without correction and left all 6 dimensions unobserved. Pair 2 recorded 2 valid assessments (coach-1, coach-2), each with exactly the 6 dimensions as whole numbers 0..4 or reasoned null (accessible use: unobserved), and no cross-dimension total or average anywhere."
+    },
+    {
+     "requirement": "PEX-REQ-041",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Every assessment names its candidate identity and inspected scope (Pair 1: invalid coach-1 bound to 5b204592...; Pair 2: coach-1 bound to fd764867... and coach-2 bound to 5e5d8381..., with no cross-candidate score carry)."
+    },
+    {
+     "requirement": "PEX-REQ-042",
+     "pair1Looped": "not exercised on this run",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1: not exercised because coach-1 ended turn-limit and produced no valid assessment or repair list. Pair 2: both coach-1 and coach-2 handed over 3 repairs (<= 3), each containing all 7 required parts, beside all 4 required relationships."
+    },
+    {
+     "requirement": "PEX-REQ-050",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Both runs recorded budget 300000 output-tokens before the first send and never raised it; every started step's ceiling fit remaining budget (0 fit violations). Pair 1: 0 repair rounds, 0 escalations, coach-1 turn-limit ended its step, charged 5157, and was not retried. Pair 2: 1 repair round (<= 2), 3 repairs (<= 3), 0 escalations (<= 1). Budget-exhausted overrun paths are Condition A's."
+    },
+    {
+     "requirement": "PEX-REQ-051",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Pair 1 kept its sole published candidate 5b204592... and recorded exactly 1 stop reason: recipe defect. Pair 2 ran the ordered comparison (trust -> coverage -> dimensions) between fd764867... and 5e5d8381..., refused to keep the equal newer candidate ('being newer is no reason'), published kept candidate fd764867... in site/, and recorded exactly 1 stop reason: plateau."
+    },
+    {
+     "requirement": "PEX-REQ-052",
+     "pair1Looped": "no falsifier observed",
+     "pair2Looped": "no falsifier observed",
+     "combined": "no falsifier observed",
+     "detail": "Both records closed state='stopped' with all attempts counted (Pair 1: 2/2 including turn-limit coach-1; Pair 2: 4/4), provider and models named, 4 usage measures kept separate with complete coverage, costUsd labelled Inferred with formula, 0 file-digest mismatches across manifest and site files, and stdout last line equal to run-record.json SHA-256."
+    },
+    {
+     "requirement": "PEX-REQ-053",
+     "pair1Looped": "not exercised on this run",
+     "pair2Looped": "not exercised on this run",
+     "combined": "not exercised on this run",
+     "detail": "Both runs pinned the single reference commit 76dfda3dbbe33933fa68700320ad889a3b97aa6a. Regeneration at a second commit is exercised on fixtures in Condition A (pex-req-053.test.ts) and on a real subject in Milestone 5 (task 5.2)."
+    }
+   ],
+   "baselineObservation": {
+    "note": "Recorded beside M3-C as an observation only (tasks.md 'How B is read'); not a pass condition, and no reader comprehension is claimed for any site.",
+    "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "baselineRecords": [
+     "docs/evidence/syzygy-x0j4/baseline/baseline-record.json",
+     "docs/evidence/syzygy-x0j4/baseline/baseline-usage-record-2026-12-08.json"
+    ],
+    "baselineRuns": {
+     "run-a": {
+      "model": "claude-fable-5-2 [Inferred: the launching session's model; the subagent's own model label was not captured]",
+      "usage": "Unknown",
+      "counts": {
+       "pages": 7,
+       "figureElements": 16,
+       "svgElements": 22,
+       "citations": 372,
+       "citationsResolvingAtCommit": 349,
+       "citationsIntoWithheldFiles": 213,
+       "citationsWithNoFileFound": 23,
+       "citationTextsNotRead": 0,
+       "distinctFilesCited": 14,
+       "fileLineInsideSvgTextNotCounted": 22
+      }
+     },
+     "run-b": {
+      "model": "claude-fable-5-2 [Inferred: the launching session's model; the subagent's own model label was not captured]",
+      "usage": "Unknown",
+      "counts": {
+       "pages": 6,
+       "figureElements": 20,
+       "svgElements": 26,
+       "citations": 297,
+       "citationsResolvingAtCommit": 297,
+       "citationsIntoWithheldFiles": 191,
+       "citationsWithNoFileFound": 0,
+       "citationTextsNotRead": 0,
+       "distinctFilesCited": 18,
+       "fileLineInsideSvgTextNotCounted": 0
+      }
+     },
+     "run-c": {
+      "modelsReported": [
+       "claude-fable-5-2"
+      ],
+      "turns": 44,
+      "usage": {
+       "input-tokens": 32,
+       "output-tokens": 104205,
+       "cache-creation-input-tokens": 208605,
+       "cache-read-input-tokens": 1926705
+      },
+      "costUsdInferred": 7.891477,
+      "wallClockSeconds": 866.1,
+      "counts": {
+       "pages": 6,
+       "figureElements": 22,
+       "svgElements": 28,
+       "citations": 308,
+       "citationsResolvingAtCommit": 308,
+       "citationsIntoWithheldFiles": 188,
+       "citationsWithNoFileFound": 0,
+       "citationTextsNotRead": 0,
+       "distinctFilesCited": 17,
+       "fileLineInsideSvgTextNotCounted": 0
+      }
+     },
+     "run-d": {
+      "modelsReported": [
+       "claude-fable-5-2"
+      ],
+      "turns": 45,
+      "usage": {
+       "input-tokens": 40,
+       "output-tokens": 106499,
+       "cache-creation-input-tokens": 204257,
+       "cache-read-input-tokens": 2521739
+      },
+      "costUsdInferred": 8.0327398,
+      "wallClockSeconds": 893.4,
+      "counts": {
+       "pages": 8,
+       "figureElements": 22,
+       "svgElements": 29,
+       "citations": 378,
+       "citationsResolvingAtCommit": 344,
+       "citationsIntoWithheldFiles": 223,
+       "citationsWithNoFileFound": 34,
+       "citationTextsNotRead": 0,
+       "distinctFilesCited": 11,
+       "fileLineInsideSvgTextNotCounted": 0
+      }
+     }
+    },
+    "m1fReferenceRun": {
+     "record": "docs/evidence/syzygy-x0j4/m1f/m1f-evidence-2026-12-08.json",
+     "stop": "recipe defect",
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "usage": {
+      "input-tokens": 54,
+      "output-tokens": 84285,
+      "cache-creation-input-tokens": 140612,
+      "cache-read-input-tokens": 1861239
+     },
+     "costUsdInferred": 3.183059799999999,
+     "wallClockSeconds": 633.6,
+     "counts": {
+      "pages": 5,
+      "figureElements": 3,
+      "svgElements": 3,
+      "citations": 133,
+      "citationsResolvingAtCommit": 133,
+      "citationsIntoWithheldFiles": 0,
+      "citationsWithNoFileFound": 0,
+      "citationTextsNotRead": 0,
+      "distinctFilesCited": 12
+     }
+    },
+    "m3cRuns": {
+     "pair-1-looped": {
+      "stop": "recipe defect",
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 92,
+       "output-tokens": 96060,
+       "cache-creation-input-tokens": 288873,
+       "cache-read-input-tokens": 3458968
+      },
+      "costUsdInferred": 4.9243456,
+      "wallClockSeconds": 746.1,
+      "counts": {
+       "authoredPages": 5,
+       "figureElements": 6,
+       "svgElements": 6,
+       "citations": 158,
+       "citationsResolvingInAdmittedGit": 158,
+       "citationsIntoWithheldFiles": 0,
+       "distinctFilesCited": 11,
+       "refusedPages": 0,
+       "withheldItems": 0
+      }
+     },
+     "pair-2-looped": {
+      "stop": "plateau",
+      "models": [
+       "claude-opus-5-5"
+      ],
+      "usage": {
+       "input-tokens": 134,
+       "output-tokens": 165016,
+       "cache-creation-input-tokens": 390850,
+       "cache-read-input-tokens": 4754541
+      },
+      "costUsdInferred": 7.3785642,
+      "wallClockSeconds": 1272.2,
+      "counts": {
+       "authoredPages": 5,
+       "figureElements": 0,
+       "svgElements": 0,
+       "citations": 0,
+       "citationsResolvingInAdmittedGit": 0,
+       "citationsIntoWithheldFiles": 0,
+       "distinctFilesCited": 0,
+       "refusedPages": 5,
+       "withheldItems": 0
+      }
+     }
+    },
+    "notComparable": [
+     "models differ: baseline runs C and D used claude-fable-5-2; M3-C used claude-opus-5-5 (the default of Claude Code 2.1.341 when settings.json names no model)",
+     "baseline runs had no publication allow-list, no reference/link/opening/journey checker, no coach, and no repair loop, and 188-223 of their citations pointed into files SEC-5 withholds",
+     "reader comprehension is unmeasured on all sites (Milestone 4, syzygy-x0j4.7)"
+    ]
+   }
+  },
+  "C_evidenceRetained": {
+   "holds": true,
+   "directory": "docs/evidence/syzygy-x0j4/m3c/",
+   "summary": "Pre-run freeze plan (with Protocol 1 blob hash committed before any run at commit 0565a1284), all 4 output directories (Pair 1 & Pair 2 Looped and Unrepaired), Pair 1 boundary summaries (connects.json, execs.json), audit and screening scripts, and this record naming commit, subject & pin, recipe identity, printed digests, conformance suite result, and mutant record census are retained under docs/evidence/syzygy-x0j4/m3c/ (181 other retained files + m3c-evidence-2026-12-10.json itself = 182 total files scanned with 0 secret-detector hits across all 8 declared detectors)."
+  },
+  "notPartOfAchievedStillOpen": [
+   "Milestone 4 (syzygy-x0j4.7): held-out reader confirmation tasks on the paired drafts \u2014 no reader-comprehension claim is made here",
+   "Milestone 5 (syzygy-x0j4.8): unfamiliar repository transfer run (5.1), real-subject second-commit regeneration (5.2), and operator-need check (5.3)",
+   "Follow-up findings observed in M3-C: (1) settings.json coach maxTurns=15 was exhausted on Pair 1's full 5-page illustrated site before coach-1 wrote assessment.json; (2) publication refusal notices and checks.json omit run-record.json's refused[].found construct detail, preventing coach-1 and repair-1 on Pair 2 from identifying style.css's 'background-color: transparent' declaration; (3) Chromium's NetworkService issued 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) where socket type and whether 0 bytes were transmitted are [Unknown] on this connect,execve-only trace"
+  ]
+ },
+ "findingsForFollowUp": [
+  "Pair 1 coach-1 hit settings.json maxTurns=15 (turn-limit) after reading the 5-page site, 3 captures, design profile v6, checks.json, and admitted files, leaving a 0-trust-failure published site unassessed (recipe defect).",
+  "Pair 2 author-1 wrote 'background-color: transparent;' on style.css:109, causing PEX-REQ-010 to refuse style.css and all 5 HTML pages linking it; because refusal notices and checks.json report only the class 'unlisted-construct' and omit run-record.json's candidates[].refused[].found string, coach-1 and repair-1 could not diagnose which declaration failed, and repair-1 spent 43,300 output tokens deleting an unrelated CSS rule (nav a[aria-current=\"page\"]) without fixing the refusal.",
+  "Pair 1 Chromium-1255 offline capture succeeded 3/3 under /etc/apparmor.d/agy, and strace observed 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) from Chromium's NetworkService thread; [Inferred] Chromium startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted because strace traced connect,execve only (not socket, sendto, sendmsg, or write)."
+ ],
+ "notChecked": [
+  "Reader understanding on any site (Milestone 4, syzygy-x0j4.7).",
+  "Interactive headless-browser keyboard traversal over the retained Pair 1 site (the command's static keyboard check passed 93/93 stops, and Chromium-1255 rendered 3/3 offline desktop captures; browser keyboard conformance is verified on fixtures in pex-req-013.test.ts in Condition A).",
+  "Re-execution of the 71 historical package mutation suites (A re-derived the 24-requirement census and enumerated all 4 surviving-mutant files with their verified dispositions, and ran the full test suite at this commit; AC-4 per-falsifier completeness rests on each implementing package's retained mutant record).",
+  "Socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted on Chromium NetworkService's AF_INET6 connect() to 2001:4860:4860::8888:443 ([Unknown]: strace traced connect and execve only, not socket, sendto, sendmsg, or write).",
+  "Second-commit real-subject regeneration (PEX-REQ-053 is exercised on a two-commit fixture in Condition A and on a real subject in Milestone 5 task 5.2).",
+  "The session tool's own reported token counts and total_cost_usd figures (recorded as reported; costUsd labelled Inferred)."
+ ],
+ "secretScan": {
+  "declaredPolicyDetectors": {
+   "policyIdentity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+   "detectorCount": 8,
+   "detectorIds": [
+    "private-key-material",
+    "known-token-formats",
+    "credential-assignment",
+    "credential-bearing-url",
+    "private-key-header",
+    "credential-url-any-scheme",
+    "known-token-formats-extended",
+    "config-secret-directive"
+   ],
+   "filesScanned": 182,
+   "hitCount": 0,
+   "hits": []
+  },
+  "independentPythonCheck": {
+   "filesScanned": 182,
+   "hitCount": 0,
+   "hits": []
+  },
+  "denominatorNote": "181 other retained files + m3c-evidence-2026-12-10.json itself = 182 total files under docs/evidence/syzygy-x0j4/m3c/, re-verified after final write of m3c-evidence-2026-12-10.json"
+ }
+}

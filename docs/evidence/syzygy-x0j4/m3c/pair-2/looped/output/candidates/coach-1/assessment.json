@@ -1,0 +1,91 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "evidence.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/branches.html",
+      "pages/response.html",
+      "pages/sources.html"
+    ],
+    "captures": []
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 0,
+      "why": "Read from reading order; no capture was handed over. No page carries data-pex-opening: every authored page was refused at publication as unlisted-construct, and the site's first page (index.html) is the shell's contents, whose first screen is the disclosure link, the authorship note, and a route that reads 'No stop: the published pages mark no opening, journey or figure.' Nothing on the site says what the subject is for, who uses it or where to read next, so reader task 1 cannot be answered from the site. That is the 0 anchor: the first screen is navigation and metadata."
+    },
+    "explanation and useful depth": {
+      "score": 0,
+      "why": "The journey is absent: no element carries data-pex-journey and no Unknown stands in its place (index.html#pex-check-journey). pages/journey.html and pages/branches.html are the shell's refusal notices only ('This page was refused at publication ... Refused: unlisted-construct'). I tried reader tasks 2 (input to outcome) and 3 (a named branch) from the pages, and neither can be answered. Task 5 (something not known) cannot be answered either: no Unknown block is published."
+    },
+    "information structure": {
+      "score": 0,
+      "why": "I read all seven pages in full, text and markup. No capture was handed over, so density was judged from the text and its blocks. Heading outline: index.html has h1 'Contents of this explanation' and h2s 'Primary reading route', 'Published pages', 'Refused at publication' and 'Withheld by secret screening'. Each of the five pages/*.html has only h1 'This page was refused at publication', and evidence.html has h1 'Evidence routes'. These are the shell's headings. No authored page was published, so no page makes a point about the subject, and there is nothing to order or skim. The cap was not applied because there is no opening or journey statement to read against cited lines. The score is 0 because no page holds an explanation whose structure could be judged better."
+    },
+    "navigation and evidence access": {
+      "score": 0,
+      "why": "The navigation cap's stops do not exist: there is no opening and no journey step. The contents' route says 'No stop', so a reader cannot tell what comes next. No statement cites an evidence reference: evidence.html says 'No page cites an evidence reference.' That means no reference could be followed from any page and back, and reader task 4 cannot be answered. I checked navigation on index.html and on two refusal pages (pages/index.html, pages/journey.html). Their links are labelled and resolve, and the link checks passed, but they only cycle between the contents and the refusal notices. That is the 0 anchor: a reader cannot get from a statement to the lines it cites."
+    },
+    "visual explanation": {
+      "score": 0,
+      "why": "No layout capture was handed over (captures.json is empty), and no published page holds a figure marked data-pex-figure or any SVG drawing. So no required relationship is drawn: the request flow from requests.get through api.request and a Session to a Response, the Request-to-PreparedRequest-to-Response lifecycle, the exception hierarchy under RequestException, and hook dispatch are all missing (see relationships). That is the one 0 case the profile lets a coach see without a capture. It is not not-applicable, because deleting or refusing a figure never makes this dimension not-applicable."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "checks.json records no keyboard check result, only offline, link and shell-construct checks. No desktop or narrow capture was handed over, so focus, contrast and reflow were not observed. The heading and landmark outline of the shell pages is ordered (one h1, then h2s in index.html; a nav and a main on each page), but the profile's other evidence is missing, so I cannot score this dimension."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [],
+  "repairs": [
+    {
+      "task": "1. What is the project for?",
+      "where": "pages/index.html",
+      "criterion": "Orientation, 4 anchor (the first screen states the purpose, names who it serves and its main parts, and offers one next step); conventions, 'The opening' (the first element marked data-pex-opening, whose first non-framing block is a declares block with a resolving reference).",
+      "evidence": "pages/index.html is the shell's notice 'This page was refused at publication ... Refused: unlisted-construct'. The contents read 'No stop: the published pages mark no opening, journey or figure.' and 'Check failed: the site marks no opening: no element carries data-pex-opening.'",
+      "consequence": "A reader cannot learn from the site what the subject is for, who uses it or where to start. The whole explanation is unreachable.",
+      "change": "A published opening page, built only from constructs on the publication list, whose element marked data-pex-opening starts with a declares block quoting or citing the project's own statement of purpose (for instance from README.md), names its main parts, and links on to the journey.",
+      "check": "The contents' 'Primary reading route' lists an opening stop instead of 'No stop'. pages/index.html is no longer a refusal notice. The opening check in checks.json is passed."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html",
+      "criterion": "Explanation and useful depth, 2 and 4 anchors (a journey that runs from an input to an outcome and names its steps); conventions, 'The journey' (data-pex-input, two or more data-pex-step blocks, data-pex-outcome, then a branch or limit); navigation cap (each step links on to the next).",
+      "evidence": "pages/journey.html and pages/branches.html are both refusal notices ('Refused: unlisted-construct'). The contents read 'Check failed: the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey.'",
+      "consequence": "A reader cannot follow how a call becomes a Response, or what changes on any branch, so reader tasks 2 and 3 cannot be answered.",
+      "change": "A published journey page, built only from listed constructs, holding an element marked data-pex-journey with a referenced input, referenced steps each linking on to the next, a referenced outcome, and at least one referenced branch or limit block, with a figure of the call flow carrying its caption and text equivalent.",
+      "check": "pages/journey.html renders authored content, not a refusal notice. The journey check in checks.json is passed. The contents' route lists the journey's steps and its figure."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "evidence.html",
+      "criterion": "Navigation and evidence access, 4 anchor (a reference sits at its claim and opens on the cited lines at the pinned commit); conventions, 'Evidence references'.",
+      "evidence": "evidence.html reads 'No page cites an evidence reference.' Every authored page, and style.css, is listed under 'Refused at publication' as unlisted-construct.",
+      "consequence": "A reader cannot trace any statement to the file and lines it rests on, so the site gives no grounds for trusting what it would say.",
+      "change": "The evidence page lists entries for the published statements: each shows the cited path at the pinned commit, its lines and their text, with a way back to the citing statement.",
+      "check": "evidence.html holds at least one entry whose lines resolve, and a reference followed from the opening lands on its entry and returns to the statement."
+    }
+  ],
+  "question": null
+}

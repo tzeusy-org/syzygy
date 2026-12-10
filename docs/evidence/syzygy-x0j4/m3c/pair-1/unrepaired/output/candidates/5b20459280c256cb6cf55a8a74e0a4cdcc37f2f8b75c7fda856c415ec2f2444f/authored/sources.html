@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: sources</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+<nav data-pex-framing="">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="journey.html">One call, end to end</a></li>
+<li><a href="conditions.html">Failures and defaults</a></li>
+<li><a href="response.html">The Response</a></li>
+<li><a class="here" href="sources.html" aria-current="page">Sources</a></li>
+</ul>
+</nav>
+</header>
+<main>
+<h1 data-pex-framing="">Sources</h1>
+<p data-pex-framing="">Every file this site cites, with what it holds. Paths are relative to the project root at the pinned commit.</p>
+
+<section id="code">
+<h2 data-pex-framing="">Code</h2>
+<dl class="facts">
+<dt data-pex-framing=""><code>src/requests/__init__.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L6-L39">The package entry point. Its docstring describes the library with GET and POST examples. Below that it checks the urllib3 and character-detection versions, then re-exports the public names.</dd>
+<dt data-pex-framing=""><code>src/requests/api.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L24-L71">The module-level call functions. <code>request()</code> opens a Session for one call; <code>get</code>, <code>post</code> and the rest set the method and pass everything on.</dd>
+<dt data-pex-framing=""><code>src/requests/models.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1-L6">The core objects, which its docstring calls the primary objects of Requests. They are <code>Request</code> (what the caller asked for), <code>PreparedRequest</code> (the exact bytes to send) and <code>Response</code>. Preparation, URL checks, body encoding, body reading, and text and JSON decoding all live here.</dd>
+<dt data-pex-framing=""><code>src/requests/exceptions.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20-L161">The library's exception classes, all under <code>RequestException</code>, followed by its warning classes.</dd>
+<dt data-pex-framing=""><code>src/requests/hooks.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/hooks.py#L22-L48">The hook system: the one event name <code>response</code>, and the dispatcher that lets each hook replace the response.</dd>
+<dt data-pex-framing=""><code>src/requests/compat.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/compat.py#L36-L51">Compatibility imports, including the choice between <code>chardet</code> and <code>charset_normalizer</code>.</dd>
+<dt data-pex-framing=""><code>src/requests/utils.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L1070-L1084">Helpers used during preparation. This site cites the one that pulls credentials out of a URL.</dd>
+<dt data-pex-framing=""><code>setup.py</code></dt>
+<dd data-pex-kind="implementation" data-pex-ref="setup.py#L3-L5">The install script, which refuses Python older than 3.10.</dd>
+</dl>
+</section>
+
+<section id="docs">
+<h2 data-pex-framing="">Documentation</h2>
+<dl class="facts">
+<dt data-pex-framing=""><code>README.md</code></dt>
+<dd data-pex-kind="declares" data-pex-ref="README.md#L9-L26">The project's one-line description and its first usage example.</dd>
+<dt data-pex-framing=""><code>docs/index.rst</code></dt>
+<dd data-pex-kind="declares" data-pex-ref="docs/index.rst#L32-L56">The documentation's front page, including the credit to urllib3 for connection pooling.</dd>
+<dt data-pex-framing=""><code>docs/user/quickstart.rst</code></dt>
+<dd data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L529-L569">The user guide's first page. The site cites its params example and its sections on status codes, redirects, timeouts, and the errors a caller should expect.</dd>
+</dl>
+</section>
+
+<section id="withheld">
+<h2 data-pex-framing="">Not admitted for this run</h2>
+<p class="unknown" data-pex-kind="unknown">What <code>Session</code> and the HTTP adapter do is Unknown on this site. That covers merging session settings, choosing an adapter, applying timeouts, proxies and TLS settings, following redirects, retrying and building the Response from urllib3's answer. <span data-pex-reason="">Their files, <code>src/requests/sessions.py</code> and <code>src/requests/adapters.py</code>, are not among the files admitted for this run, so no statement here cites them.</span></p>
+</section>
+</main>
+<footer>
+<p data-pex-framing="">Written from the files admitted for this run. Each statement links to the file and lines it rests on.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,1014 @@
+{
+  "format": "polaris-explanation/manifest/1",
+  "candidate": "5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f",
+  "source": {
+    "clone": "/tmp/m3c/subject1",
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
+  },
+  "recipe": {
+    "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": true,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."
+  },
+  "pages": [
+    {
+      "path": "disclosure.html",
+      "sha256": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+    },
+    {
+      "path": "evidence.html",
+      "sha256": "71d9fc58d1ee05a43761aa9cf20969d0575cb8c3ec60bb3ec18a82c6c0ba2dcd"
+    },
+    {
+      "path": "index.html",
+      "sha256": "b709c155deb8e13dba43153e33d6b4be08e7d7abfe8980cfb7dcb263a7770a64"
+    },
+    {
+      "path": "pages/conditions.html",
+      "sha256": "c5604768caeaa68d439512cc52f83d1f64f6fc9ae7d1f952155f5bf0ed40af60"
+    },
+    {
+      "path": "pages/index.html",
+      "sha256": "72cb0047ebca45e431848bae29d50a2885e2fb91fff849fb4e32f7a7b3c45bba"
+    },
+    {
+      "path": "pages/journey.html",
+      "sha256": "80721995dc68f1b276a47a7de3f700b96c5498cb6ec0e439e81193a8f78accba"
+    },
+    {
+      "path": "pages/response.html",
+      "sha256": "e3ac08708bb48a3fc9f29f474d048db483328d5cee55bbfac79f7366b20f4574"
+    },
+    {
+      "path": "pages/site.css",
+      "sha256": "8dd8d9f193bd1890bb8599a0e3a5a1ab6a93862e275207b950b03e2aa23d13e0"
+    },
+    {
+      "path": "pages/sources.html",
+      "sha256": "b386d6480926b3a4a486da4f68f0cc8845b8dd2d7329f68e1ede8c57b4574441"
+    },
+    {
+      "path": "shell.css",
+      "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+    },
+    {
+      "path": "source.html",
+      "sha256": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef"
+    }
+  ],
+  "evidenceReferences": [
+    {
+      "id": "pex-ref-1",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L505-L507",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-2",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L505-L511",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-3",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L510-L513",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-4",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L510-L515",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-5",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L515-L519",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-6",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L515-L521",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-7",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L521-L522",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-8",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L521-L528",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-9",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L528-L534",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-10",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L528-L563",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-11",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L66",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-12",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L70",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-13",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L82",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-14",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L118",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-15",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L110",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-16",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L106",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-17",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L38",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-18",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L74",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-19",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L78",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-20",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L91",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-21",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L91",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-22",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L98",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-23",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L42",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-24",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L505-L534",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-25",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L1160-L1171",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-26",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L861-L874",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-27",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L837-L845",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-28",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L160-L164",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-29",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L555-L556",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-30",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L532-L535",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-31",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L562-L566",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-32",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L91-L95",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-33",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L226",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-34",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/api.py#L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-35",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/api.py#L113",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-36",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L95-L101",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-37",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L103",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-38",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L548-L549",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-39",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/api.py#L51-L53",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-40",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L662-L668",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-41",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L639-L644",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-42",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L588-L591",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-43",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L648-L650",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-44",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L1074-L1079",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-45",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L104",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-46",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L914-L916",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-47",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L105",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-48",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L515-L519",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-49",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L510-L513",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-50",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L521-L522",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-51",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L528-L534",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-52",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L593-L596",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-53",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L622-L625",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-54",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L1160-L1171",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-55",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L1119-L1124",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-56",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L937-L947",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-57",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L958-L959",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-58",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/models.py#L1038-L1041",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-59",
+      "page": "pages/conditions.html",
+      "reference": "docs/user/quickstart.rst#L568-L569",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-60",
+      "page": "pages/conditions.html",
+      "reference": "src/requests/exceptions.py#L114-L147",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-61",
+      "page": "pages/index.html",
+      "reference": "README.md#L12-L13",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-62",
+      "page": "pages/index.html",
+      "reference": "src/requests/api.py#L70-L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-63",
+      "page": "pages/index.html",
+      "reference": "src/requests/api.py#L16",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-64",
+      "page": "pages/index.html",
+      "reference": "src/requests/models.py#L27-L36",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-65",
+      "page": "pages/index.html",
+      "reference": "src/requests/models.py#L474-L478",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-66",
+      "page": "pages/index.html",
+      "reference": "src/requests/models.py#L896-L904",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-67",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L10",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-68",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L10",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-69",
+      "page": "pages/index.html",
+      "reference": "README.md#L12-L23",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-70",
+      "page": "pages/index.html",
+      "reference": "README.md#L12-L23",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-71",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L171",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-72",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L184-L185",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-73",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L45",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-74",
+      "page": "pages/index.html",
+      "reference": "docs/index.rst#L53-L56",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-75",
+      "page": "pages/index.html",
+      "reference": "src/requests/compat.py#L36-L51",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-76",
+      "page": "pages/index.html",
+      "reference": "src/requests/__init__.py#L91-L96",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-77",
+      "page": "pages/index.html",
+      "reference": "src/requests/models.py#L474-L481",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-78",
+      "page": "pages/index.html",
+      "reference": "src/requests/models.py#L528-L530",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-79",
+      "page": "pages/index.html",
+      "reference": "setup.py#L3-L5",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-80",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L87",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-81",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L70-L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-82",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L360-L375",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-83",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L389-L395",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-84",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L394-L396",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-85",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-86",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L440-L441",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-87",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L441-L442",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-88",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L442-L443",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-89",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L443-L444",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-90",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L444-L448",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-91",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L445-L451",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-92",
+      "page": "pages/journey.html",
+      "reference": "docs/user/quickstart.rst#L65-L66",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-93",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L87",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-94",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L67-L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-95",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L386-L396",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-96",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L336-L355",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-97",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L439-L451",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-98",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L467-L471",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-99",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L509-L522",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-100",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L505-L507",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-101",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L536-L563",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-102",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L528-L534",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-103",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L165-L178",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-104",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L565-L574",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-105",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L712-L720",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-106",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L631-L652",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-107",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L662-L668",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-108",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L588-L603",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-109",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L677-L682",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-110",
+      "page": "pages/journey.html",
+      "reference": "src/requests/utils.py#L1076-L1084",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-111",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L683-L697",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-112",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L722-L729",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-113",
+      "page": "pages/journey.html",
+      "reference": "src/requests/hooks.py#L22",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-114",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L54",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-115",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L70-L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-116",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L24-L26",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-117",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L515-L519",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-118",
+      "page": "pages/journey.html",
+      "reference": "src/requests/models.py#L1160-L1171",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-119",
+      "page": "pages/journey.html",
+      "reference": "src/requests/api.py#L113",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-120",
+      "page": "pages/journey.html",
+      "reference": "docs/user/quickstart.rst#L545-L549",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-121",
+      "page": "pages/journey.html",
+      "reference": "docs/user/quickstart.rst#L565-L566",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-122",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1038-L1048",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-123",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L935-L956",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-124",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L967-L970",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-125",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1038-L1041",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-126",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L958-L959",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-127",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L765-L810",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-128",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L770-L771",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-129",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L773-L776",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-130",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L783-L784",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-131",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L786-L787",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-132",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L789-L792",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-133",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L794-L795",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-134",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L797-L798",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-135",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L800-L806",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-136",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L808-L810",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-137",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L778-L781",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-138",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1038-L1048",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-139",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1043-L1044",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-140",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L935-L956",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-141",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1066-L1089",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-142",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L896-L904",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-143",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1101-L1124",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-144",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L876-L881",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-145",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1126-L1142",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-146",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L1173-L1184",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-147",
+      "page": "pages/response.html",
+      "reference": "src/requests/models.py#L812-L816",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-148",
+      "page": "pages/sources.html",
+      "reference": "src/requests/__init__.py#L6-L39",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-149",
+      "page": "pages/sources.html",
+      "reference": "src/requests/api.py#L24-L71",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-150",
+      "page": "pages/sources.html",
+      "reference": "src/requests/models.py#L1-L6",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-151",
+      "page": "pages/sources.html",
+      "reference": "src/requests/exceptions.py#L20-L161",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-152",
+      "page": "pages/sources.html",
+      "reference": "src/requests/hooks.py#L22-L48",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-153",
+      "page": "pages/sources.html",
+      "reference": "src/requests/compat.py#L36-L51",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-154",
+      "page": "pages/sources.html",
+      "reference": "src/requests/utils.py#L1070-L1084",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-155",
+      "page": "pages/sources.html",
+      "reference": "setup.py#L3-L5",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-156",
+      "page": "pages/sources.html",
+      "reference": "README.md#L9-L26",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-157",
+      "page": "pages/sources.html",
+      "reference": "docs/index.rst#L32-L56",
+      "result": "resolves"
+    },
+    {
+      "id": "pex-ref-158",
+      "page": "pages/sources.html",
+      "reference": "docs/user/quickstart.rst#L529-L569",
+      "result": "resolves"
+    }
+  ]
+}

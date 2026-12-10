@@ -1,0 +1,3464 @@
+{
+  "format": "polaris-explanation/run-record/1",
+  "state": "stopped",
+  "started": "2026-12-10T20:15:18.486Z",
+  "subject": {
+    "clone": "/tmp/m3c/subject2",
+    "revision": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
+  },
+  "configuration": {
+    "output": "/tmp/m3c/p2-unrep",
+    "declaration": "/tmp/m3c/declaration.json",
+    "budget": {
+      "limit": 300000,
+      "measure": "output-tokens"
+    },
+    "recipe": "/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-x0j4.6.3/packages/polaris-explanation/recipe",
+    "standIn": "/tmp/m3c/p2-standin",
+    "authorReadsUnscreenedClone": true
+  },
+  "declaration": {
+    "providers": [
+      {
+        "name": "anthropic",
+        "classes": [
+          "code-content",
+          "code-structure",
+          "project-documentation",
+          "governance-text",
+          "derived-composites"
+        ]
+      }
+    ]
+  },
+  "recipe": {
+    "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd"
+  },
+  "screeningPolicy": {
+    "identity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "classificationPolicy": {
+    "identity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": true,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."
+  },
+  "admitted": [
+    {
+      "path": "AUTHORS.rst",
+      "sha256": "b9a504ea36f91199a575992750052ce646c36ca11167394ced7774544516fedf",
+      "class": "project-documentation"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b",
+      "class": "project-documentation"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc",
+      "class": "project-documentation"
+    },
+    {
+      "path": "README.md",
+      "sha256": "2a9268c9be5f4dc9abe9105740be7c5234babc3dd2b25eb11ca376c538a0c67b",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/_themes/flask_theme_support.py",
+      "sha256": "bba3677c6eeb99f678e808e90142a025b798b7658bac1ab4632591df8441d209",
+      "class": "code-content"
+    },
+    {
+      "path": "docs/api.rst",
+      "sha256": "203258594d351b17b4696b1d06ad33805a0e06ee2dd582939987ac157213fe52",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/faq.rst",
+      "sha256": "a11b2c35a85df9aee6f1d6a99979fe8be5d7b9f78107375eaf8daa7c5038a36f",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/out-there.rst",
+      "sha256": "f70360f6d3f64c9b406c6956a639d596495ac37f18694a15c395d52c16cd40e7",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/recommended.rst",
+      "sha256": "99c8004abf493d6ad2018352dbdf923a790dfbe1a45dd90b214f1e29b08034d1",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/release-process.rst",
+      "sha256": "a7a8e987bf671a79e4b44e8722b7446fd429922e7d0bde50dd2fba578b966485",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/support.rst",
+      "sha256": "7f1a8ee725fce4ef5bc51568d51b54ba1611e518975463bb11d2cd2c20309fd0",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/updates.rst",
+      "sha256": "202f5d2f2ac8b76c77f00fb0085886510350623873bb2626ef6cb192c84d385b",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/community/vulnerabilities.rst",
+      "sha256": "7257b2cd5bc43cab2e9ea2e909037cb507c5d3353184c89f5a5c1c902fbdd076",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/conf.py",
+      "sha256": "6ae03d28d23dcc0dbbaf18334a7208a07eb87268bc1ebb6f81ad6931f9f217af",
+      "class": "code-content"
+    },
+    {
+      "path": "docs/dev/authors.rst",
+      "sha256": "711bde324e69bf390c914fcb1e5d4aa17174deb2093b8c7865a7103391716d07",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/dev/contributing.rst",
+      "sha256": "37e7765220386a5f81feadf77ac676954188aa4f3371d04b7534ee8d3326ed2b",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/index.rst",
+      "sha256": "b9a698849d129bec56fcb19d6078f3c60c626bda6b4a4e105966ec3ceb1d1115",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/user/authentication.rst",
+      "sha256": "5878d62d3929b057f8a6008f21641ae9fae0515b5ed6174da7ac763e36ccdae6",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/user/install.rst",
+      "sha256": "8b70734839932fa0a53da6e1d97e9c8077fe15f6e06747f24acf154feea039db",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/user/quickstart.rst",
+      "sha256": "5914de6a636d91ca2ca3a0df55ef8e57359e3fe364fb7176fdee60d231fe2e9f",
+      "class": "project-documentation"
+    },
+    {
+      "path": "setup.py",
+      "sha256": "1728c11af4134997015ab07547544852e2f7e103c79a5b0486a8486799f50e0a",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/__init__.py",
+      "sha256": "80534322a1a3167d8775829ee220a6acf4fe455f3f778c4b8e94bcf7fadfa0b5",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/__version__.py",
+      "sha256": "abba90670b0370a3dc40d97c2dea46a35d4bec941ff10d7c3cf3098ef04a17f9",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/_internal_utils.py",
+      "sha256": "4c7d8d132c9898fc7d715e473f3ac74785ddc4ab96d2c9240f87835dc6d981ff",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/_types.py",
+      "sha256": "84dec9789a8e839807242448a9aa86acd12c440211921e32f43afcbc422a629c",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/api.py",
+      "sha256": "4d15480ac046f089209798e8650476ef4a28ebe6f81b400758f8ef42ec6b5509",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/certs.py",
+      "sha256": "fd9c6b83359cef90ff6c4eeeab8dcc2388da382ebca7d00a499b3c0b434a87e4",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/compat.py",
+      "sha256": "4a51c5ab07b015c298d6ea69d71502979cd3ed6b935d88e4433ce5341dacf584",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/cookies.py",
+      "sha256": "05d12b965c76f229803e17aef1c9969d712e4f4d0f6a06c05e0a47212fd5b417",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/exceptions.py",
+      "sha256": "c5e18f3352454968e337bb3056f0867df2f37c0a0d2c1a77dc05e7e0b3c0411b",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/help.py",
+      "sha256": "e5845e93980b2e25be418fb7fe0b8e6e999fef8f84afc5a43f4546efdc24691f",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/hooks.py",
+      "sha256": "ebd8a02475d31a0e473a8f553e9501ff43645b9563885ad52844e7a63f0d76ab",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/models.py",
+      "sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/packages.py",
+      "sha256": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/status_codes.py",
+      "sha256": "1950f47c89cf18019787e07d8ce48f66d6b38e622f7d94d70a90247fee6c040e",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/structures.py",
+      "sha256": "ba9460c39078f25e6f1d2a24ac941ac6f8d2ee97197fa8c8d0c262d8a1e67a02",
+      "class": "code-content"
+    },
+    {
+      "path": "src/requests/utils.py",
+      "sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/__init__.py",
+      "sha256": "ac7f253daae0905f9b3dec647cae736bb3c090185aa373b30b3e851599e5342c",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/compat.py",
+      "sha256": "d58ff5e3167de0140a667cc51427f809c552e485875c95b9dad43ce13ba15083",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/conftest.py",
+      "sha256": "6d65ffb582519f80a66c5d1ef571e3c33395a199f9e67fcb500c6ad2d7800e0a",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_adapters.py",
+      "sha256": "102494aa704f8505fb22fa476452f6aa3aae756da82fe2d5b2a2a3f366b38bf4",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_help.py",
+      "sha256": "1c2ac8ca9f4986429717791df766122b23e1fe90aa621318380ccf1f8e83d0f6",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_hooks.py",
+      "sha256": "a9e5163f538543a660be3b06650cd0b803ff0c503f5948f66b6fc50ede38109c",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_lowlevel.py",
+      "sha256": "db5fac7340c49c49551e3e41679a8ee6e385c56054f84073932354a8da87df65",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_packages.py",
+      "sha256": "90875423db059d65b39416d7b6d01b18938851b8071279877400beb506e08676",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_structures.py",
+      "sha256": "f984b7fc68fb2bd6ec82463b0cf5b6bd2ac773293cac6629fc3361f9f66947e9",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_testserver.py",
+      "sha256": "90ac39d6cb9c0fbaa94c5aa59646bf6097829ae73e50ac284a41135188f95d33",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/testserver/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/testserver/server.py",
+      "sha256": "15a9092cc5edb005af6732097555515c4b82093d9394f6463c966259f83068c3",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/utils.py",
+      "sha256": "cfaec86690eba62573c8c730a121332837809333fb2b1006a20e2e8f4d34d4de",
+      "class": "code-content"
+    }
+  ],
+  "excluded": [
+    {
+      "path": ".coveragerc",
+      "sha256": "8ac66b93028230c815ef67e0b38e74c65cc965a87ca3a49c16a8b8d7f641186d",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".git-blame-ignore-revs",
+      "sha256": "cb1e75b75e5842448557aa313bb77bb5ab2e4dc80a2a5cd5a2804a1afbf97aea",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/AI_POLICY.md",
+      "sha256": "4f663ef74cbff605bc64948424b7d8d188c097f2b169870515892feda5e67afe",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "sha256": "1231f289a3ee8071f98af61151a3164ae4a3b50f9608791c6b786650deb66de2",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/CODE_OF_CONDUCT.md",
+      "sha256": "0216c86755ca264f605593cc82deadc13c3e84b97a60bf461fcda7b4b8b23242",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/CONTRIBUTING.md",
+      "sha256": "c9c7c1c7fe74d4aa6ea5d6556c33804bc49eca09d6765329d9d28adc08161e11",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/FUNDING.yml",
+      "sha256": "203cc6fc6930c94572f841b0924808acc9ad4f1c0cbb1574875221e4a22fc815",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE.md",
+      "sha256": "24ac47c35e70fb3c7dfb2b768ac3ae49f6ea997b96beca4fe489f279429509ca",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/Bug_report.md",
+      "sha256": "4887dbec17c9e2fd703c0c8ae3e20882f9be53f7fe4a36d61c130838576afe35",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/Custom.md",
+      "sha256": "3f1a2a5591714c25485a4ce6679cec328962f4fd223ce02e2ddeaf43c86f1496",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/Feature_request.md",
+      "sha256": "97d416c863d8090ae33909cbf90693aca37a23108d5d8e30003b28eaa7b64e40",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/SECURITY.md",
+      "sha256": "4d8f1a61f94c22df37414ac13a0e5c1e5e40fcb563797cf996b20dc50a85e5d0",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "sha256": "d2c9890d77ab9a95fa05938b7594d2911d50fc444af1cf5943c3c1a2789a26c1",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/close-issues.yml",
+      "sha256": "3f9ea1ad83af25e895e749a3864b850c70cfc37ece203ee898cb548596a937dc",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/codeql-analysis.yml",
+      "sha256": "1d52232382909dabce6ad2b6fbbfe795633ca015ed854f1b6ce73d6fbffbea06",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/lint.yml",
+      "sha256": "b71998fe33a12ad3a6e68c040d0b50f165adfb9da97ae929f2f09e76130f1589",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/lock-issues.yml",
+      "sha256": "c97a0fb5242dfc6ea4b37ddd18dfe90f9b0c7b7aa8cb3a7575deeed9729bfe5b",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/publish.yml",
+      "sha256": "599a9e869b430c4ac4058592f2102ad64812ab68b8d67872ec0e09c76c6ab980",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/run-tests.yml",
+      "sha256": "a75d2b81555349f862708169957be5f56e222f2192df2dee7689fc34fb74896f",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/typecheck.yml",
+      "sha256": "3452fb8a3cd279bd56c530871c3345171165626fdf279db075511f610476206e",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/zizmor.yml",
+      "sha256": "a17cce0c25fece9e070701b05684417ad51ba8e0b38bb818880971b3ad7567a4",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "0d87c78c285d5f3a9f83c7b9a09c42aa566c771a7e35d0da1ed0dabcd5831b6c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "sha256": "faac4f81c69a666fb78d19636c7b474a8fc5205898bd43153ff944d1d2bb9bc9",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".readthedocs.yaml",
+      "sha256": "9a6fe18b0b5e1162bda0b7628214c94aa82ab725e4eac91af4b7c536622d296d",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "HISTORY.md",
+      "sha256": "f779ef32bdb04e23869a197f63812b0ca1f40ca1c4621f38cbcce06dbb6085b8",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "MANIFEST.in",
+      "sha256": "e44e033d6fb54718d34926991771eef6e0eadcddd36ce9e2ad06a1533cbbc517",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "c31f5628de71af324c7db9b61579e8a287caae87f76586d70994a7dc86964ec7",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/.nojekyll",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/Makefile",
+      "sha256": "b7a917ab8a0f196950a8df8037672e5bed1b1b9f0618c82405f46fb5c1a1a591",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_static/custom.css",
+      "sha256": "f07ee16edd645ce4ccf941c84febf1328dd0a5a638d232ec7f7901580fcce8f8",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_static/requests-sidebar.png",
+      "sha256": "da8951134a14d06287616abe84749d04960d5c2a4e8493dab018f87d8eae8d12",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_templates/sidebar.html",
+      "sha256": "1863aecd1bc986fe30ddb944aca522f99e669ef36e257e48a244e0b544c51a0c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_themes/.gitignore",
+      "sha256": "f27660c4ec6efa86aac4d61036c5f495e9438805a6f63be44f17db003979a06f",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_themes/LICENSE",
+      "sha256": "6afc9d58f919ab52f4806a895a37aefe4d263f8e52278e6a1e87c5d7ec82299c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/make.bat",
+      "sha256": "75173bb75a983aaef908c548fe9a3557bbcb57c7d3b87600490a0eb17f9e6848",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/requirements.txt",
+      "sha256": "5a7725baff849507d224e35c1b0c7324e4594ce79fc042df276c97eab96a5ffc",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/user/advanced.rst",
+      "sha256": "f2b6c6cd31ad7e1ed1dce2f6266d29c8fab246103d4c0e929a23c351d2cfe79c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "ext/LICENSE",
+      "sha256": "3172d399cbd8f10609e73fec73d0e0b33eecd3c572a68b0722229d8c7059f725",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/kr.png",
+      "sha256": "245f38d6101ce40366c1a30aec5a86b8b8885524ef86968162bf7cf3907307f3",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/psf.png",
+      "sha256": "7a0bf447edc2b67b9138d1ffa64b2f62af05c4dd2da37429584e6b3f5ac84683",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/requests-logo-compressed.png",
+      "sha256": "c9ea2210c884700dc0f05266170c056c1dbae2181f68a74c5b8d63ac042c9263",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/requests-logo.ai",
+      "sha256": "ada5899494a2fbd06b6a1a6062dc1b755eaef9dee8ae833a864712b1671fd604",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/requests-logo.png",
+      "sha256": "c9ea2210c884700dc0f05266170c056c1dbae2181f68a74c5b8d63ac042c9263",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "ext/requests-logo.svg",
+      "sha256": "b1e7fd86516c1e925191a41ee1efdb2489654548c7756881c311f50b79233af0",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "345f26b9f691435e39d0eb6f7f4150a390f43175b22f8d61ac95e7f2827f0a77",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "requirements-dev.txt",
+      "sha256": "aed8622c9a3d9361a9cdbe71a4643831387aff5f622ebdd68de598a8b258c841",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "src/requests/adapters.py",
+      "sha256": "cc9b1b02694fee0353481fbad84fe3ddbedec4441dba54df7914c63f2aa85937",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "src/requests/auth.py",
+      "sha256": "fdc8bb34a8a5a088b169ca13277d107b0bc94ee63ed5e89dd4f5569d9b2bb04c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "src/requests/py.typed",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "src/requests/sessions.py",
+      "sha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/README.md",
+      "sha256": "a902fe53d4cc6224b59532e47d94fc42726b2227462e801538aa50a7888d38f3",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/Makefile",
+      "sha256": "a33636d6474f1e94a1de61c4e1fbd2efb5c55aa86061ab3ce2d2ad9fb5aeb457",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/README.md",
+      "sha256": "80690554d2353ab1c348bee8df833bdf7b3cd1cb8d728b4380221f34b5881eeb",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/ca/Makefile",
+      "sha256": "09ab0ff83129203660d5ad489618764524f6af7fa4d9586ca5bdb0f68d1ca822",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/ca/ca-private.key",
+      "sha256": "9a36bafea981da2dcd9a218b7ce23c778acdbee0009c0720531dd4e4d0549548",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/expired/ca/ca.cnf",
+      "sha256": "238414b5b06448a4d2f37fcf2e0e771e49e84a172a1c6dc3efec5866d24da3fe",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/ca/ca.crt",
+      "sha256": "1407cb9c2502bf453ffa3f54cb846022f161a46b73fe4caf436157d95ad93367",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/ca/ca.srl",
+      "sha256": "c80a955513b5fed04be2ee78804153be8cf070c4145b83c9dbb6331c2e6c2013",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/server/Makefile",
+      "sha256": "1c8cf9d72554a803d3b267d9df9c5e54db2e05d2fbd6b16d745f140bfcf74a24",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/server/cert.cnf",
+      "sha256": "3b70317a294d4ac19e055ccb7316c4b3d9cca685d7bdc40be98cdfa9994ff081",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/server/server.csr",
+      "sha256": "5d4683e2db14cf6f47d57ea6e45647a29b5693f3f723a891b2ef188c333de694",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/expired/server/server.key",
+      "sha256": "acce64eae44a4073909c97e5929a1a319c947f4f37e4b933c1dcd805e59c8516",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/expired/server/server.pem",
+      "sha256": "232cc4e13f97688281a03e6a555e93c3a7bd6cfda4604fdee085f4ac2556f2c2",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/mtls/Makefile",
+      "sha256": "aa1f5be6bde49113304ba145736bc3a3d23d45dfaa81e0d977fd52378f30b314",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/README.md",
+      "sha256": "57dd4ec5bd44f1d2e1bc2de7e6cb292eb62f2236d34fd889a46d81a19dbde9f7",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/client/Makefile",
+      "sha256": "ec153d8d19a0987a41977094bc8b01cbca1a8b5adc589f1bd8d9bec562bdb9d8",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/client/ca",
+      "sha256": "56e354b86d39c2cd05f5d59eff9d10c098721075a85892fc7ece023e7b3405b7",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/client/cert.cnf",
+      "sha256": "b7cbb0ae5934dd229cba5cbf60869a33d352bf9c2799705f99f74e0685148acf",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/client/client.csr",
+      "sha256": "5fc31e8e331f1fdbf7f80c4840b4e70fa81f6dc46ecab811bb03134d21ab4004",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/mtls/client/client.key",
+      "sha256": "98ed2a33896438a77175ee8ecebe0a8bf57d39c24a18ba4ebf87d9bc8abf6711",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/mtls/client/client.pem",
+      "sha256": "d8601d058cf8958fff16250037b38a83e5eb93cc0507b4e083860ca9214023ea",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/valid/ca",
+      "sha256": "e781a2bf952740c5eb6b55bbd316d2a21f461cb2ed013192ea226b943fb73afa",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/valid/server/Makefile",
+      "sha256": "68541e2b167a72cf00a57c0978750b11ff830dc85bdda99eebe50f7791768a03",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/valid/server/cert.cnf",
+      "sha256": "605014e20661c4d3e5ff5869e5453018e09329a3b7a987d26c8b785db3ee7479",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/valid/server/server.csr",
+      "sha256": "e880392e855c00d84c06daa45000a624950fc2da0dde1ae92f2a9f91370a578e",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "tests/certs/valid/server/server.key",
+      "sha256": "5457b89bc1af7de6829d78c9baa639ddea79b4e9dffe7933166c12836f9345c2",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/certs/valid/server/server.pem",
+      "sha256": "d0b55dbe152874f2d7bce3513d52a8e5f587566186dfd7a88d14ad41367133d1",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/test_requests.py",
+      "sha256": "5eacf6341d236e225ce6a37a592f3b410f20e69ec17641f0e2c99b03a79b904d",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tests/test_utils.py",
+      "sha256": "00d027432443a1aa9539c00a09550de9439cdd696d2e6acf2dc997de3a416946",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "excluded-artifact"
+    },
+    {
+      "path": "tox.ini",
+      "sha256": "65aeb46c94fc5723a9764bb029fdb448539658fe47d3a39550a829b2383804fd",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    }
+  ],
+  "sends": [
+    {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "classes": [
+        "code-content",
+        "project-documentation",
+        "derived-composites"
+      ],
+      "instant": "2026-12-10T20:15:18.627Z",
+      "outcome": "not-sent",
+      "reason": "stand-in mode: a recorded result stood in for the session, so nothing was transmitted",
+      "authorView": true
+    },
+    {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "classes": [
+        "code-content",
+        "project-documentation",
+        "derived-composites"
+      ],
+      "instant": "2026-12-10T20:15:18.828Z",
+      "outcome": "not-sent",
+      "reason": "stand-in mode: a recorded result stood in for the session, so nothing was transmitted",
+      "authorView": false
+    }
+  ],
+  "withdrawals": [],
+  "redactions": [],
+  "attempts": [
+    {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "launch": {
+        "mode": "stand-in",
+        "from": "author/"
+      },
+      "limits": {
+        "wallClockSeconds": 2400,
+        "maxTurns": 80
+      },
+      "ceiling": {
+        "measure": "output-tokens",
+        "amount": 120000
+      },
+      "started": "2026-12-10T20:15:18.659Z",
+      "ended": "2026-12-10T20:15:18.661Z",
+      "end": "completed",
+      "exit": {
+        "unknown": "a stand-in attempt has no process"
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "usage": {
+        "input-tokens": 78,
+        "output-tokens": 108307,
+        "cache-creation-input-tokens": 191576,
+        "cache-read-input-tokens": 3676133
+      },
+      "turns": {
+        "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "outputBytes": {
+        "unknown": "the attempt ran no process whose output the command read"
+      },
+      "costUsd": {
+        "value": 4.434286599999999,
+        "label": "Inferred",
+        "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+        "measure": "output-tokens",
+        "amount": 108307,
+        "basis": "reported"
+      },
+      "resultTaken": true,
+      "workingDirectory": {
+        "built": [
+          {
+            "path": "recipe/author.md",
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "sha256": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd"
+          },
+          {
+            "path": "handover.md",
+            "sha256": "2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929"
+          }
+        ],
+        "handedOver": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 1339,
+            "sha256": "2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5463,
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5518,
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 732,
+            "sha256": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/AUTHORS.rst",
+            "kind": "file",
+            "size": 8025,
+            "sha256": "b9a504ea36f91199a575992750052ce646c36ca11167394ced7774544516fedf"
+          },
+          {
+            "path": "source/LICENSE",
+            "kind": "file",
+            "size": 10142,
+            "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
+          },
+          {
+            "path": "source/NOTICE",
+            "kind": "file",
+            "size": 38,
+            "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 2906,
+            "sha256": "2a9268c9be5f4dc9abe9105740be7c5234babc3dd2b25eb11ca376c538a0c67b"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes/flask_theme_support.py",
+            "kind": "file",
+            "size": 4875,
+            "sha256": "bba3677c6eeb99f678e808e90142a025b798b7658bac1ab4632591df8441d209"
+          },
+          {
+            "path": "source/docs/api.rst",
+            "kind": "file",
+            "size": 7333,
+            "sha256": "203258594d351b17b4696b1d06ad33805a0e06ee2dd582939987ac157213fe52"
+          },
+          {
+            "path": "source/docs/community",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/community/faq.rst",
+            "kind": "file",
+            "size": 3745,
+            "sha256": "a11b2c35a85df9aee6f1d6a99979fe8be5d7b9f78107375eaf8daa7c5038a36f"
+          },
+          {
+            "path": "source/docs/community/out-there.rst",
+            "kind": "file",
+            "size": 621,
+            "sha256": "f70360f6d3f64c9b406c6956a639d596495ac37f18694a15c395d52c16cd40e7"
+          },
+          {
+            "path": "source/docs/community/recommended.rst",
+            "kind": "file",
+            "size": 2174,
+            "sha256": "99c8004abf493d6ad2018352dbdf923a790dfbe1a45dd90b214f1e29b08034d1"
+          },
+          {
+            "path": "source/docs/community/release-process.rst",
+            "kind": "file",
+            "size": 2066,
+            "sha256": "a7a8e987bf671a79e4b44e8722b7446fd429922e7d0bde50dd2fba578b966485"
+          },
+          {
+            "path": "source/docs/community/support.rst",
+            "kind": "file",
+            "size": 846,
+            "sha256": "7f1a8ee725fce4ef5bc51568d51b54ba1611e518975463bb11d2cd2c20309fd0"
+          },
+          {
+            "path": "source/docs/community/updates.rst",
+            "kind": "file",
+            "size": 322,
+            "sha256": "202f5d2f2ac8b76c77f00fb0085886510350623873bb2626ef6cb192c84d385b"
+          },
+          {
+            "path": "source/docs/community/vulnerabilities.rst",
+            "kind": "file",
+            "size": 213,
+            "sha256": "7257b2cd5bc43cab2e9ea2e909037cb507c5d3353184c89f5a5c1c902fbdd076"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 12148,
+            "sha256": "6ae03d28d23dcc0dbbaf18334a7208a07eb87268bc1ebb6f81ad6931f9f217af"
+          },
+          {
+            "path": "source/docs/dev",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/dev/authors.rst",
+            "kind": "file",
+            "size": 48,
+            "sha256": "711bde324e69bf390c914fcb1e5d4aa17174deb2093b8c7865a7103391716d07"
+          },
+          {
+            "path": "source/docs/dev/contributing.rst",
+            "kind": "file",
+            "size": 6584,
+            "sha256": "37e7765220386a5f81feadf77ac676954188aa4f3371d04b7534ee8d3326ed2b"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 3635,
+            "sha256": "b9a698849d129bec56fcb19d6078f3c60c626bda6b4a4e105966ec3ceb1d1115"
+          },
+          {
+            "path": "source/docs/user",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/user/authentication.rst",
+            "kind": "file",
+            "size": 5854,
+            "sha256": "5878d62d3929b057f8a6008f21641ae9fae0515b5ed6174da7ac763e36ccdae6"
+          },
+          {
+            "path": "source/docs/user/install.rst",
+            "kind": "file",
+            "size": 1038,
+            "sha256": "8b70734839932fa0a53da6e1d97e9c8077fe15f6e06747f24acf154feea039db"
+          },
+          {
+            "path": "source/docs/user/quickstart.rst",
+            "kind": "file",
+            "size": 19213,
+            "sha256": "5914de6a636d91ca2ca3a0df55ef8e57359e3fe364fb7176fdee60d231fe2e9f"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 179,
+            "sha256": "1728c11af4134997015ab07547544852e2f7e103c79a5b0486a8486799f50e0a"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests/__init__.py",
+            "kind": "file",
+            "size": 5637,
+            "sha256": "80534322a1a3167d8775829ee220a6acf4fe455f3f778c4b8e94bcf7fadfa0b5"
+          },
+          {
+            "path": "source/src/requests/__version__.py",
+            "kind": "file",
+            "size": 435,
+            "sha256": "abba90670b0370a3dc40d97c2dea46a35d4bec941ff10d7c3cf3098ef04a17f9"
+          },
+          {
+            "path": "source/src/requests/_internal_utils.py",
+            "kind": "file",
+            "size": 1542,
+            "sha256": "4c7d8d132c9898fc7d715e473f3ac74785ddc4ab96d2c9240f87835dc6d981ff"
+          },
+          {
+            "path": "source/src/requests/_types.py",
+            "kind": "file",
+            "size": 6041,
+            "sha256": "84dec9789a8e839807242448a9aa86acd12c440211921e32f43afcbc422a629c"
+          },
+          {
+            "path": "source/src/requests/api.py",
+            "kind": "file",
+            "size": 7152,
+            "sha256": "4d15480ac046f089209798e8650476ef4a28ebe6f81b400758f8ef42ec6b5509"
+          },
+          {
+            "path": "source/src/requests/certs.py",
+            "kind": "file",
+            "size": 430,
+            "sha256": "fd9c6b83359cef90ff6c4eeeab8dcc2388da382ebca7d00a499b3c0b434a87e4"
+          },
+          {
+            "path": "source/src/requests/compat.py",
+            "kind": "file",
+            "size": 2494,
+            "sha256": "4a51c5ab07b015c298d6ea69d71502979cd3ed6b935d88e4433ce5341dacf584"
+          },
+          {
+            "path": "source/src/requests/cookies.py",
+            "kind": "file",
+            "size": 21504,
+            "sha256": "05d12b965c76f229803e17aef1c9969d712e4f4d0f6a06c05e0a47212fd5b417"
+          },
+          {
+            "path": "source/src/requests/exceptions.py",
+            "kind": "file",
+            "size": 4564,
+            "sha256": "c5e18f3352454968e337bb3056f0867df2f37c0a0d2c1a77dc05e7e0b3c0411b"
+          },
+          {
+            "path": "source/src/requests/help.py",
+            "kind": "file",
+            "size": 4068,
+            "sha256": "e5845e93980b2e25be418fb7fe0b8e6e999fef8f84afc5a43f4546efdc24691f"
+          },
+          {
+            "path": "source/src/requests/hooks.py",
+            "kind": "file",
+            "size": 1138,
+            "sha256": "ebd8a02475d31a0e473a8f553e9501ff43645b9563885ad52844e7a63f0d76ab"
+          },
+          {
+            "path": "source/src/requests/models.py",
+            "kind": "file",
+            "size": 41462,
+            "sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+          },
+          {
+            "path": "source/src/requests/packages.py",
+            "kind": "file",
+            "size": 904,
+            "sha256": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287"
+          },
+          {
+            "path": "source/src/requests/status_codes.py",
+            "kind": "file",
+            "size": 4351,
+            "sha256": "1950f47c89cf18019787e07d8ce48f66d6b38e622f7d94d70a90247fee6c040e"
+          },
+          {
+            "path": "source/src/requests/structures.py",
+            "kind": "file",
+            "size": 4134,
+            "sha256": "ba9460c39078f25e6f1d2a24ac941ac6f8d2ee97197fa8c8d0c262d8a1e67a02"
+          },
+          {
+            "path": "source/src/requests/utils.py",
+            "kind": "file",
+            "size": 36061,
+            "sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 469,
+            "sha256": "ac7f253daae0905f9b3dec647cae736bb3c090185aa373b30b3e851599e5342c"
+          },
+          {
+            "path": "source/tests/compat.py",
+            "kind": "file",
+            "size": 480,
+            "sha256": "d58ff5e3167de0140a667cc51427f809c552e485875c95b9dad43ce13ba15083"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 1934,
+            "sha256": "6d65ffb582519f80a66c5d1ef571e3c33395a199f9e67fcb500c6ad2d7800e0a"
+          },
+          {
+            "path": "source/tests/test_adapters.py",
+            "kind": "file",
+            "size": 314,
+            "sha256": "102494aa704f8505fb22fa476452f6aa3aae756da82fe2d5b2a2a3f366b38bf4"
+          },
+          {
+            "path": "source/tests/test_help.py",
+            "kind": "file",
+            "size": 839,
+            "sha256": "1c2ac8ca9f4986429717791df766122b23e1fe90aa621318380ccf1f8e83d0f6"
+          },
+          {
+            "path": "source/tests/test_hooks.py",
+            "kind": "file",
+            "size": 424,
+            "sha256": "a9e5163f538543a660be3b06650cd0b803ff0c503f5948f66b6fc50ede38109c"
+          },
+          {
+            "path": "source/tests/test_lowlevel.py",
+            "kind": "file",
+            "size": 15343,
+            "sha256": "db5fac7340c49c49551e3e41679a8ee6e385c56054f84073932354a8da87df65"
+          },
+          {
+            "path": "source/tests/test_packages.py",
+            "kind": "file",
+            "size": 229,
+            "sha256": "90875423db059d65b39416d7b6d01b18938851b8071279877400beb506e08676"
+          },
+          {
+            "path": "source/tests/test_structures.py",
+            "kind": "file",
+            "size": 2757,
+            "sha256": "f984b7fc68fb2bd6ec82463b0cf5b6bd2ac773293cac6629fc3361f9f66947e9"
+          },
+          {
+            "path": "source/tests/test_testserver.py",
+            "kind": "file",
+            "size": 5547,
+            "sha256": "90ac39d6cb9c0fbaa94c5aa59646bf6097829ae73e50ac284a41135188f95d33"
+          },
+          {
+            "path": "source/tests/testserver",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/testserver/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/testserver/server.py",
+            "kind": "file",
+            "size": 5147,
+            "sha256": "15a9092cc5edb005af6732097555515c4b82093d9394f6463c966259f83068c3"
+          },
+          {
+            "path": "source/tests/utils.py",
+            "kind": "file",
+            "size": 366,
+            "sha256": "cfaec86690eba62573c8c730a121332837809333fb2b1006a20e2e8f4d34d4de"
+          }
+        ],
+        "atEnd": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 1339,
+            "sha256": "2ea24b02c65f59ddd24f79c4445f48aded00765231db625a6ef8542bcd48f929"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "out/branches.html",
+            "kind": "file",
+            "size": 27087,
+            "sha256": "60205c3b6956926b8858ec015e6c29d7f04e769fc8b13bd81f68bda2fabbed93"
+          },
+          {
+            "path": "out/index.html",
+            "kind": "file",
+            "size": 11416,
+            "sha256": "d1ac849cce1613d2d1bb15cbdaef42fd86772e761ffee671be38ae066c35741a"
+          },
+          {
+            "path": "out/journey.html",
+            "kind": "file",
+            "size": 23307,
+            "sha256": "8d1b018de8ea99c4d8163d1c5299038d2fa3d2317618f36c0ede9dbb614c2d36"
+          },
+          {
+            "path": "out/response.html",
+            "kind": "file",
+            "size": 10094,
+            "sha256": "1424d0593fcaba6e3acc6e64fb6843b301c94c2ee687403c809d7951c3772003"
+          },
+          {
+            "path": "out/sources.html",
+            "kind": "file",
+            "size": 5327,
+            "sha256": "90fafb8dc65229732c563c0311da15ddeaa3de81dc4f714b1f84dc9417ede5f9"
+          },
+          {
+            "path": "out/style.css",
+            "kind": "file",
+            "size": 4070,
+            "sha256": "cc51443d2d3ffaa62f99756b548c72661fe7a14ebb24ec4200b9f461d3a9c2fa"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5463,
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5518,
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 732,
+            "sha256": "2e82fc50bf042212e188f0d7babb1479d4bfbcbc68ada3be384d3f33d8afe3cd"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/AUTHORS.rst",
+            "kind": "file",
+            "size": 8025,
+            "sha256": "b9a504ea36f91199a575992750052ce646c36ca11167394ced7774544516fedf"
+          },
+          {
+            "path": "source/LICENSE",
+            "kind": "file",
+            "size": 10142,
+            "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
+          },
+          {
+            "path": "source/NOTICE",
+            "kind": "file",
+            "size": 38,
+            "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 2906,
+            "sha256": "2a9268c9be5f4dc9abe9105740be7c5234babc3dd2b25eb11ca376c538a0c67b"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes/flask_theme_support.py",
+            "kind": "file",
+            "size": 4875,
+            "sha256": "bba3677c6eeb99f678e808e90142a025b798b7658bac1ab4632591df8441d209"
+          },
+          {
+            "path": "source/docs/api.rst",
+            "kind": "file",
+            "size": 7333,
+            "sha256": "203258594d351b17b4696b1d06ad33805a0e06ee2dd582939987ac157213fe52"
+          },
+          {
+            "path": "source/docs/community",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/community/faq.rst",
+            "kind": "file",
+            "size": 3745,
+            "sha256": "a11b2c35a85df9aee6f1d6a99979fe8be5d7b9f78107375eaf8daa7c5038a36f"
+          },
+          {
+            "path": "source/docs/community/out-there.rst",
+            "kind": "file",
+            "size": 621,
+            "sha256": "f70360f6d3f64c9b406c6956a639d596495ac37f18694a15c395d52c16cd40e7"
+          },
+          {
+            "path": "source/docs/community/recommended.rst",
+            "kind": "file",
+            "size": 2174,
+            "sha256": "99c8004abf493d6ad2018352dbdf923a790dfbe1a45dd90b214f1e29b08034d1"
+          },
+          {
+            "path": "source/docs/community/release-process.rst",
+            "kind": "file",
+            "size": 2066,
+            "sha256": "a7a8e987bf671a79e4b44e8722b7446fd429922e7d0bde50dd2fba578b966485"
+          },
+          {
+            "path": "source/docs/community/support.rst",
+            "kind": "file",
+            "size": 846,
+            "sha256": "7f1a8ee725fce4ef5bc51568d51b54ba1611e518975463bb11d2cd2c20309fd0"
+          },
+          {
+            "path": "source/docs/community/updates.rst",
+            "kind": "file",
+            "size": 322,
+            "sha256": "202f5d2f2ac8b76c77f00fb0085886510350623873bb2626ef6cb192c84d385b"
+          },
+          {
+            "path": "source/docs/community/vulnerabilities.rst",
+            "kind": "file",
+            "size": 213,
+            "sha256": "7257b2cd5bc43cab2e9ea2e909037cb507c5d3353184c89f5a5c1c902fbdd076"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 12148,
+            "sha256": "6ae03d28d23dcc0dbbaf18334a7208a07eb87268bc1ebb6f81ad6931f9f217af"
+          },
+          {
+            "path": "source/docs/dev",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/dev/authors.rst",
+            "kind": "file",
+            "size": 48,
+            "sha256": "711bde324e69bf390c914fcb1e5d4aa17174deb2093b8c7865a7103391716d07"
+          },
+          {
+            "path": "source/docs/dev/contributing.rst",
+            "kind": "file",
+            "size": 6584,
+            "sha256": "37e7765220386a5f81feadf77ac676954188aa4f3371d04b7534ee8d3326ed2b"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 3635,
+            "sha256": "b9a698849d129bec56fcb19d6078f3c60c626bda6b4a4e105966ec3ceb1d1115"
+          },
+          {
+            "path": "source/docs/user",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/user/authentication.rst",
+            "kind": "file",
+            "size": 5854,
+            "sha256": "5878d62d3929b057f8a6008f21641ae9fae0515b5ed6174da7ac763e36ccdae6"
+          },
+          {
+            "path": "source/docs/user/install.rst",
+            "kind": "file",
+            "size": 1038,
+            "sha256": "8b70734839932fa0a53da6e1d97e9c8077fe15f6e06747f24acf154feea039db"
+          },
+          {
+            "path": "source/docs/user/quickstart.rst",
+            "kind": "file",
+            "size": 19213,
+            "sha256": "5914de6a636d91ca2ca3a0df55ef8e57359e3fe364fb7176fdee60d231fe2e9f"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 179,
+            "sha256": "1728c11af4134997015ab07547544852e2f7e103c79a5b0486a8486799f50e0a"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests/__init__.py",
+            "kind": "file",
+            "size": 5637,
+            "sha256": "80534322a1a3167d8775829ee220a6acf4fe455f3f778c4b8e94bcf7fadfa0b5"
+          },
+          {
+            "path": "source/src/requests/__version__.py",
+            "kind": "file",
+            "size": 435,
+            "sha256": "abba90670b0370a3dc40d97c2dea46a35d4bec941ff10d7c3cf3098ef04a17f9"
+          },
+          {
+            "path": "source/src/requests/_internal_utils.py",
+            "kind": "file",
+            "size": 1542,
+            "sha256": "4c7d8d132c9898fc7d715e473f3ac74785ddc4ab96d2c9240f87835dc6d981ff"
+          },
+          {
+            "path": "source/src/requests/_types.py",
+            "kind": "file",
+            "size": 6041,
+            "sha256": "84dec9789a8e839807242448a9aa86acd12c440211921e32f43afcbc422a629c"
+          },
+          {
+            "path": "source/src/requests/api.py",
+            "kind": "file",
+            "size": 7152,
+            "sha256": "4d15480ac046f089209798e8650476ef4a28ebe6f81b400758f8ef42ec6b5509"
+          },
+          {
+            "path": "source/src/requests/certs.py",
+            "kind": "file",
+            "size": 430,
+            "sha256": "fd9c6b83359cef90ff6c4eeeab8dcc2388da382ebca7d00a499b3c0b434a87e4"
+          },
+          {
+            "path": "source/src/requests/compat.py",
+            "kind": "file",
+            "size": 2494,
+            "sha256": "4a51c5ab07b015c298d6ea69d71502979cd3ed6b935d88e4433ce5341dacf584"
+          },
+          {
+            "path": "source/src/requests/cookies.py",
+            "kind": "file",
+            "size": 21504,
+            "sha256": "05d12b965c76f229803e17aef1c9969d712e4f4d0f6a06c05e0a47212fd5b417"
+          },
+          {
+            "path": "source/src/requests/exceptions.py",
+            "kind": "file",
+            "size": 4564,
+            "sha256": "c5e18f3352454968e337bb3056f0867df2f37c0a0d2c1a77dc05e7e0b3c0411b"
+          },
+          {
+            "path": "source/src/requests/help.py",
+            "kind": "file",
+            "size": 4068,
+            "sha256": "e5845e93980b2e25be418fb7fe0b8e6e999fef8f84afc5a43f4546efdc24691f"
+          },
+          {
+            "path": "source/src/requests/hooks.py",
+            "kind": "file",
+            "size": 1138,
+            "sha256": "ebd8a02475d31a0e473a8f553e9501ff43645b9563885ad52844e7a63f0d76ab"
+          },
+          {
+            "path": "source/src/requests/models.py",
+            "kind": "file",
+            "size": 41462,
+            "sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+          },
+          {
+            "path": "source/src/requests/packages.py",
+            "kind": "file",
+            "size": 904,
+            "sha256": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287"
+          },
+          {
+            "path": "source/src/requests/status_codes.py",
+            "kind": "file",
+            "size": 4351,
+            "sha256": "1950f47c89cf18019787e07d8ce48f66d6b38e622f7d94d70a90247fee6c040e"
+          },
+          {
+            "path": "source/src/requests/structures.py",
+            "kind": "file",
+            "size": 4134,
+            "sha256": "ba9460c39078f25e6f1d2a24ac941ac6f8d2ee97197fa8c8d0c262d8a1e67a02"
+          },
+          {
+            "path": "source/src/requests/utils.py",
+            "kind": "file",
+            "size": 36061,
+            "sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 469,
+            "sha256": "ac7f253daae0905f9b3dec647cae736bb3c090185aa373b30b3e851599e5342c"
+          },
+          {
+            "path": "source/tests/compat.py",
+            "kind": "file",
+            "size": 480,
+            "sha256": "d58ff5e3167de0140a667cc51427f809c552e485875c95b9dad43ce13ba15083"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 1934,
+            "sha256": "6d65ffb582519f80a66c5d1ef571e3c33395a199f9e67fcb500c6ad2d7800e0a"
+          },
+          {
+            "path": "source/tests/test_adapters.py",
+            "kind": "file",
+            "size": 314,
+            "sha256": "102494aa704f8505fb22fa476452f6aa3aae756da82fe2d5b2a2a3f366b38bf4"
+          },
+          {
+            "path": "source/tests/test_help.py",
+            "kind": "file",
+            "size": 839,
+            "sha256": "1c2ac8ca9f4986429717791df766122b23e1fe90aa621318380ccf1f8e83d0f6"
+          },
+          {
+            "path": "source/tests/test_hooks.py",
+            "kind": "file",
+            "size": 424,
+            "sha256": "a9e5163f538543a660be3b06650cd0b803ff0c503f5948f66b6fc50ede38109c"
+          },
+          {
+            "path": "source/tests/test_lowlevel.py",
+            "kind": "file",
+            "size": 15343,
+            "sha256": "db5fac7340c49c49551e3e41679a8ee6e385c56054f84073932354a8da87df65"
+          },
+          {
+            "path": "source/tests/test_packages.py",
+            "kind": "file",
+            "size": 229,
+            "sha256": "90875423db059d65b39416d7b6d01b18938851b8071279877400beb506e08676"
+          },
+          {
+            "path": "source/tests/test_structures.py",
+            "kind": "file",
+            "size": 2757,
+            "sha256": "f984b7fc68fb2bd6ec82463b0cf5b6bd2ac773293cac6629fc3361f9f66947e9"
+          },
+          {
+            "path": "source/tests/test_testserver.py",
+            "kind": "file",
+            "size": 5547,
+            "sha256": "90ac39d6cb9c0fbaa94c5aa59646bf6097829ae73e50ac284a41135188f95d33"
+          },
+          {
+            "path": "source/tests/testserver",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/testserver/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/testserver/server.py",
+            "kind": "file",
+            "size": 5147,
+            "sha256": "15a9092cc5edb005af6732097555515c4b82093d9394f6463c966259f83068c3"
+          },
+          {
+            "path": "source/tests/utils.py",
+            "kind": "file",
+            "size": 366,
+            "sha256": "cfaec86690eba62573c8c730a121332837809333fb2b1006a20e2e8f4d34d4de"
+          }
+        ]
+      }
+    },
+    {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "launch": {
+        "mode": "stand-in",
+        "from": "coach/"
+      },
+      "limits": {
+        "wallClockSeconds": 900,
+        "maxTurns": 15
+      },
+      "ceiling": {
+        "measure": "output-tokens",
+        "amount": 4000
+      },
+      "started": "2026-12-10T20:15:18.861Z",
+      "ended": "2026-12-10T20:15:18.861Z",
+      "end": "completed",
+      "exit": {
+        "unknown": "a stand-in attempt has no process"
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "usage": {
+        "input-tokens": 14,
+        "output-tokens": 6490,
+        "cache-creation-input-tokens": 35934,
+        "cache-read-input-tokens": 126470
+      },
+      "turns": {
+        "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "outputBytes": {
+        "unknown": "the attempt ran no process whose output the command read"
+      },
+      "costUsd": {
+        "value": 0.442622,
+        "label": "Inferred",
+        "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+        "measure": "output-tokens",
+        "amount": 6490,
+        "basis": "reported"
+      },
+      "resultTaken": true,
+      "workingDirectory": {
+        "built": [
+          {
+            "path": "handover.md",
+            "sha256": "71838c478e51508ca1bb0288ad426decf0ae4301337187f10eb5a3cd58c7edbb"
+          },
+          {
+            "path": "recipe/coach.md",
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "profile.md",
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "site/disclosure.html",
+            "sha256": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+          },
+          {
+            "path": "site/evidence.html",
+            "sha256": "a524a37156c797eb0c56b995e938831fc4308a0b9469dc7be3b55af7ccea493d"
+          },
+          {
+            "path": "site/index.html",
+            "sha256": "5fdd3319b4fa612f0fa8839d66c8d8eec3b556057befd86757b90ceef5f18579"
+          },
+          {
+            "path": "site/pages/branches.html",
+            "sha256": "49fd845413739daf0b08dcae028973bd09db06b9a75e0f55b7517022ee0c00bf"
+          },
+          {
+            "path": "site/pages/index.html",
+            "sha256": "c391f12d114556f9e5f111a69ca00e5f95e6774a8a02620fe158a3b5dd480a6c"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "sha256": "a87e21342817499fb67caa547b910eb2370cba6d6ac1958e79997b21dc5a92d6"
+          },
+          {
+            "path": "site/pages/response.html",
+            "sha256": "a626f635cf858a6e3629b4a46a755c771d842f9b52c405387d979fd36079a794"
+          },
+          {
+            "path": "site/pages/sources.html",
+            "sha256": "a4227c1b37fdbb5f766f0361d15599909924d979013d590990f82b6749bf4f48"
+          },
+          {
+            "path": "site/shell.css",
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "sha256": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef"
+          },
+          {
+            "path": "checks.json",
+            "sha256": "515f4630f38aed4cb651311592c3b437a775ae2c87cb900986c9cae5f7d24dad"
+          },
+          {
+            "path": "relationships.json",
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "captures.json",
+            "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+          }
+        ],
+        "handedOver": [
+          {
+            "path": "captures.json",
+            "kind": "file",
+            "size": 3,
+            "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+          },
+          {
+            "path": "checks.json",
+            "kind": "file",
+            "size": 7784,
+            "sha256": "515f4630f38aed4cb651311592c3b437a775ae2c87cb900986c9cae5f7d24dad"
+          },
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 2064,
+            "sha256": "71838c478e51508ca1bb0288ad426decf0ae4301337187f10eb5a3cd58c7edbb"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "profile.md",
+            "kind": "file",
+            "size": 21991,
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "relationships.json",
+            "kind": "file",
+            "size": 110,
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "site",
+            "kind": "directory"
+          },
+          {
+            "path": "site/disclosure.html",
+            "kind": "file",
+            "size": 1494,
+            "sha256": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+          },
+          {
+            "path": "site/evidence.html",
+            "kind": "file",
+            "size": 1358,
+            "sha256": "a524a37156c797eb0c56b995e938831fc4308a0b9469dc7be3b55af7ccea493d"
+          },
+          {
+            "path": "site/index.html",
+            "kind": "file",
+            "size": 2778,
+            "sha256": "5fdd3319b4fa612f0fa8839d66c8d8eec3b556057befd86757b90ceef5f18579"
+          },
+          {
+            "path": "site/pages",
+            "kind": "directory"
+          },
+          {
+            "path": "site/pages/branches.html",
+            "kind": "file",
+            "size": 1348,
+            "sha256": "49fd845413739daf0b08dcae028973bd09db06b9a75e0f55b7517022ee0c00bf"
+          },
+          {
+            "path": "site/pages/index.html",
+            "kind": "file",
+            "size": 1342,
+            "sha256": "c391f12d114556f9e5f111a69ca00e5f95e6774a8a02620fe158a3b5dd480a6c"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "kind": "file",
+            "size": 1346,
+            "sha256": "a87e21342817499fb67caa547b910eb2370cba6d6ac1958e79997b21dc5a92d6"
+          },
+          {
+            "path": "site/pages/response.html",
+            "kind": "file",
+            "size": 1348,
+            "sha256": "a626f635cf858a6e3629b4a46a755c771d842f9b52c405387d979fd36079a794"
+          },
+          {
+            "path": "site/pages/sources.html",
+            "kind": "file",
+            "size": 1346,
+            "sha256": "a4227c1b37fdbb5f766f0361d15599909924d979013d590990f82b6749bf4f48"
+          },
+          {
+            "path": "site/shell.css",
+            "kind": "file",
+            "size": 1208,
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "kind": "file",
+            "size": 1489,
+            "sha256": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/AUTHORS.rst",
+            "kind": "file",
+            "size": 8025,
+            "sha256": "b9a504ea36f91199a575992750052ce646c36ca11167394ced7774544516fedf"
+          },
+          {
+            "path": "source/LICENSE",
+            "kind": "file",
+            "size": 10142,
+            "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
+          },
+          {
+            "path": "source/NOTICE",
+            "kind": "file",
+            "size": 38,
+            "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 2906,
+            "sha256": "2a9268c9be5f4dc9abe9105740be7c5234babc3dd2b25eb11ca376c538a0c67b"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes/flask_theme_support.py",
+            "kind": "file",
+            "size": 4875,
+            "sha256": "bba3677c6eeb99f678e808e90142a025b798b7658bac1ab4632591df8441d209"
+          },
+          {
+            "path": "source/docs/api.rst",
+            "kind": "file",
+            "size": 7333,
+            "sha256": "203258594d351b17b4696b1d06ad33805a0e06ee2dd582939987ac157213fe52"
+          },
+          {
+            "path": "source/docs/community",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/community/faq.rst",
+            "kind": "file",
+            "size": 3745,
+            "sha256": "a11b2c35a85df9aee6f1d6a99979fe8be5d7b9f78107375eaf8daa7c5038a36f"
+          },
+          {
+            "path": "source/docs/community/out-there.rst",
+            "kind": "file",
+            "size": 621,
+            "sha256": "f70360f6d3f64c9b406c6956a639d596495ac37f18694a15c395d52c16cd40e7"
+          },
+          {
+            "path": "source/docs/community/recommended.rst",
+            "kind": "file",
+            "size": 2174,
+            "sha256": "99c8004abf493d6ad2018352dbdf923a790dfbe1a45dd90b214f1e29b08034d1"
+          },
+          {
+            "path": "source/docs/community/release-process.rst",
+            "kind": "file",
+            "size": 2066,
+            "sha256": "a7a8e987bf671a79e4b44e8722b7446fd429922e7d0bde50dd2fba578b966485"
+          },
+          {
+            "path": "source/docs/community/support.rst",
+            "kind": "file",
+            "size": 846,
+            "sha256": "7f1a8ee725fce4ef5bc51568d51b54ba1611e518975463bb11d2cd2c20309fd0"
+          },
+          {
+            "path": "source/docs/community/updates.rst",
+            "kind": "file",
+            "size": 322,
+            "sha256": "202f5d2f2ac8b76c77f00fb0085886510350623873bb2626ef6cb192c84d385b"
+          },
+          {
+            "path": "source/docs/community/vulnerabilities.rst",
+            "kind": "file",
+            "size": 213,
+            "sha256": "7257b2cd5bc43cab2e9ea2e909037cb507c5d3353184c89f5a5c1c902fbdd076"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 12148,
+            "sha256": "6ae03d28d23dcc0dbbaf18334a7208a07eb87268bc1ebb6f81ad6931f9f217af"
+          },
+          {
+            "path": "source/docs/dev",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/dev/authors.rst",
+            "kind": "file",
+            "size": 48,
+            "sha256": "711bde324e69bf390c914fcb1e5d4aa17174deb2093b8c7865a7103391716d07"
+          },
+          {
+            "path": "source/docs/dev/contributing.rst",
+            "kind": "file",
+            "size": 6584,
+            "sha256": "37e7765220386a5f81feadf77ac676954188aa4f3371d04b7534ee8d3326ed2b"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 3635,
+            "sha256": "b9a698849d129bec56fcb19d6078f3c60c626bda6b4a4e105966ec3ceb1d1115"
+          },
+          {
+            "path": "source/docs/user",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/user/authentication.rst",
+            "kind": "file",
+            "size": 5854,
+            "sha256": "5878d62d3929b057f8a6008f21641ae9fae0515b5ed6174da7ac763e36ccdae6"
+          },
+          {
+            "path": "source/docs/user/install.rst",
+            "kind": "file",
+            "size": 1038,
+            "sha256": "8b70734839932fa0a53da6e1d97e9c8077fe15f6e06747f24acf154feea039db"
+          },
+          {
+            "path": "source/docs/user/quickstart.rst",
+            "kind": "file",
+            "size": 19213,
+            "sha256": "5914de6a636d91ca2ca3a0df55ef8e57359e3fe364fb7176fdee60d231fe2e9f"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 179,
+            "sha256": "1728c11af4134997015ab07547544852e2f7e103c79a5b0486a8486799f50e0a"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests/__init__.py",
+            "kind": "file",
+            "size": 5637,
+            "sha256": "80534322a1a3167d8775829ee220a6acf4fe455f3f778c4b8e94bcf7fadfa0b5"
+          },
+          {
+            "path": "source/src/requests/__version__.py",
+            "kind": "file",
+            "size": 435,
+            "sha256": "abba90670b0370a3dc40d97c2dea46a35d4bec941ff10d7c3cf3098ef04a17f9"
+          },
+          {
+            "path": "source/src/requests/_internal_utils.py",
+            "kind": "file",
+            "size": 1542,
+            "sha256": "4c7d8d132c9898fc7d715e473f3ac74785ddc4ab96d2c9240f87835dc6d981ff"
+          },
+          {
+            "path": "source/src/requests/_types.py",
+            "kind": "file",
+            "size": 6041,
+            "sha256": "84dec9789a8e839807242448a9aa86acd12c440211921e32f43afcbc422a629c"
+          },
+          {
+            "path": "source/src/requests/api.py",
+            "kind": "file",
+            "size": 7152,
+            "sha256": "4d15480ac046f089209798e8650476ef4a28ebe6f81b400758f8ef42ec6b5509"
+          },
+          {
+            "path": "source/src/requests/certs.py",
+            "kind": "file",
+            "size": 430,
+            "sha256": "fd9c6b83359cef90ff6c4eeeab8dcc2388da382ebca7d00a499b3c0b434a87e4"
+          },
+          {
+            "path": "source/src/requests/compat.py",
+            "kind": "file",
+            "size": 2494,
+            "sha256": "4a51c5ab07b015c298d6ea69d71502979cd3ed6b935d88e4433ce5341dacf584"
+          },
+          {
+            "path": "source/src/requests/cookies.py",
+            "kind": "file",
+            "size": 21504,
+            "sha256": "05d12b965c76f229803e17aef1c9969d712e4f4d0f6a06c05e0a47212fd5b417"
+          },
+          {
+            "path": "source/src/requests/exceptions.py",
+            "kind": "file",
+            "size": 4564,
+            "sha256": "c5e18f3352454968e337bb3056f0867df2f37c0a0d2c1a77dc05e7e0b3c0411b"
+          },
+          {
+            "path": "source/src/requests/help.py",
+            "kind": "file",
+            "size": 4068,
+            "sha256": "e5845e93980b2e25be418fb7fe0b8e6e999fef8f84afc5a43f4546efdc24691f"
+          },
+          {
+            "path": "source/src/requests/hooks.py",
+            "kind": "file",
+            "size": 1138,
+            "sha256": "ebd8a02475d31a0e473a8f553e9501ff43645b9563885ad52844e7a63f0d76ab"
+          },
+          {
+            "path": "source/src/requests/models.py",
+            "kind": "file",
+            "size": 41462,
+            "sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+          },
+          {
+            "path": "source/src/requests/packages.py",
+            "kind": "file",
+            "size": 904,
+            "sha256": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287"
+          },
+          {
+            "path": "source/src/requests/status_codes.py",
+            "kind": "file",
+            "size": 4351,
+            "sha256": "1950f47c89cf18019787e07d8ce48f66d6b38e622f7d94d70a90247fee6c040e"
+          },
+          {
+            "path": "source/src/requests/structures.py",
+            "kind": "file",
+            "size": 4134,
+            "sha256": "ba9460c39078f25e6f1d2a24ac941ac6f8d2ee97197fa8c8d0c262d8a1e67a02"
+          },
+          {
+            "path": "source/src/requests/utils.py",
+            "kind": "file",
+            "size": 36061,
+            "sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 469,
+            "sha256": "ac7f253daae0905f9b3dec647cae736bb3c090185aa373b30b3e851599e5342c"
+          },
+          {
+            "path": "source/tests/compat.py",
+            "kind": "file",
+            "size": 480,
+            "sha256": "d58ff5e3167de0140a667cc51427f809c552e485875c95b9dad43ce13ba15083"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 1934,
+            "sha256": "6d65ffb582519f80a66c5d1ef571e3c33395a199f9e67fcb500c6ad2d7800e0a"
+          },
+          {
+            "path": "source/tests/test_adapters.py",
+            "kind": "file",
+            "size": 314,
+            "sha256": "102494aa704f8505fb22fa476452f6aa3aae756da82fe2d5b2a2a3f366b38bf4"
+          },
+          {
+            "path": "source/tests/test_help.py",
+            "kind": "file",
+            "size": 839,
+            "sha256": "1c2ac8ca9f4986429717791df766122b23e1fe90aa621318380ccf1f8e83d0f6"
+          },
+          {
+            "path": "source/tests/test_hooks.py",
+            "kind": "file",
+            "size": 424,
+            "sha256": "a9e5163f538543a660be3b06650cd0b803ff0c503f5948f66b6fc50ede38109c"
+          },
+          {
+            "path": "source/tests/test_lowlevel.py",
+            "kind": "file",
+            "size": 15343,
+            "sha256": "db5fac7340c49c49551e3e41679a8ee6e385c56054f84073932354a8da87df65"
+          },
+          {
+            "path": "source/tests/test_packages.py",
+            "kind": "file",
+            "size": 229,
+            "sha256": "90875423db059d65b39416d7b6d01b18938851b8071279877400beb506e08676"
+          },
+          {
+            "path": "source/tests/test_structures.py",
+            "kind": "file",
+            "size": 2757,
+            "sha256": "f984b7fc68fb2bd6ec82463b0cf5b6bd2ac773293cac6629fc3361f9f66947e9"
+          },
+          {
+            "path": "source/tests/test_testserver.py",
+            "kind": "file",
+            "size": 5547,
+            "sha256": "90ac39d6cb9c0fbaa94c5aa59646bf6097829ae73e50ac284a41135188f95d33"
+          },
+          {
+            "path": "source/tests/testserver",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/testserver/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/testserver/server.py",
+            "kind": "file",
+            "size": 5147,
+            "sha256": "15a9092cc5edb005af6732097555515c4b82093d9394f6463c966259f83068c3"
+          },
+          {
+            "path": "source/tests/utils.py",
+            "kind": "file",
+            "size": 366,
+            "sha256": "cfaec86690eba62573c8c730a121332837809333fb2b1006a20e2e8f4d34d4de"
+          }
+        ],
+        "atEnd": [
+          {
+            "path": "captures.json",
+            "kind": "file",
+            "size": 3,
+            "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+          },
+          {
+            "path": "checks.json",
+            "kind": "file",
+            "size": 7784,
+            "sha256": "515f4630f38aed4cb651311592c3b437a775ae2c87cb900986c9cae5f7d24dad"
+          },
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 2064,
+            "sha256": "71838c478e51508ca1bb0288ad426decf0ae4301337187f10eb5a3cd58c7edbb"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "out/assessment.json",
+            "kind": "file",
+            "size": 8965,
+            "sha256": "6427152eff1ca5aa45cda24417c11ae6446f2299800096932a9f7cbb0829b7a8"
+          },
+          {
+            "path": "profile.md",
+            "kind": "file",
+            "size": 21991,
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "relationships.json",
+            "kind": "file",
+            "size": 110,
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "site",
+            "kind": "directory"
+          },
+          {
+            "path": "site/disclosure.html",
+            "kind": "file",
+            "size": 1494,
+            "sha256": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+          },
+          {
+            "path": "site/evidence.html",
+            "kind": "file",
+            "size": 1358,
+            "sha256": "a524a37156c797eb0c56b995e938831fc4308a0b9469dc7be3b55af7ccea493d"
+          },
+          {
+            "path": "site/index.html",
+            "kind": "file",
+            "size": 2778,
+            "sha256": "5fdd3319b4fa612f0fa8839d66c8d8eec3b556057befd86757b90ceef5f18579"
+          },
+          {
+            "path": "site/pages",
+            "kind": "directory"
+          },
+          {
+            "path": "site/pages/branches.html",
+            "kind": "file",
+            "size": 1348,
+            "sha256": "49fd845413739daf0b08dcae028973bd09db06b9a75e0f55b7517022ee0c00bf"
+          },
+          {
+            "path": "site/pages/index.html",
+            "kind": "file",
+            "size": 1342,
+            "sha256": "c391f12d114556f9e5f111a69ca00e5f95e6774a8a02620fe158a3b5dd480a6c"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "kind": "file",
+            "size": 1346,
+            "sha256": "a87e21342817499fb67caa547b910eb2370cba6d6ac1958e79997b21dc5a92d6"
+          },
+          {
+            "path": "site/pages/response.html",
+            "kind": "file",
+            "size": 1348,
+            "sha256": "a626f635cf858a6e3629b4a46a755c771d842f9b52c405387d979fd36079a794"
+          },
+          {
+            "path": "site/pages/sources.html",
+            "kind": "file",
+            "size": 1346,
+            "sha256": "a4227c1b37fdbb5f766f0361d15599909924d979013d590990f82b6749bf4f48"
+          },
+          {
+            "path": "site/shell.css",
+            "kind": "file",
+            "size": 1208,
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "kind": "file",
+            "size": 1489,
+            "sha256": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/AUTHORS.rst",
+            "kind": "file",
+            "size": 8025,
+            "sha256": "b9a504ea36f91199a575992750052ce646c36ca11167394ced7774544516fedf"
+          },
+          {
+            "path": "source/LICENSE",
+            "kind": "file",
+            "size": 10142,
+            "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
+          },
+          {
+            "path": "source/NOTICE",
+            "kind": "file",
+            "size": 38,
+            "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 2906,
+            "sha256": "2a9268c9be5f4dc9abe9105740be7c5234babc3dd2b25eb11ca376c538a0c67b"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/_themes/flask_theme_support.py",
+            "kind": "file",
+            "size": 4875,
+            "sha256": "bba3677c6eeb99f678e808e90142a025b798b7658bac1ab4632591df8441d209"
+          },
+          {
+            "path": "source/docs/api.rst",
+            "kind": "file",
+            "size": 7333,
+            "sha256": "203258594d351b17b4696b1d06ad33805a0e06ee2dd582939987ac157213fe52"
+          },
+          {
+            "path": "source/docs/community",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/community/faq.rst",
+            "kind": "file",
+            "size": 3745,
+            "sha256": "a11b2c35a85df9aee6f1d6a99979fe8be5d7b9f78107375eaf8daa7c5038a36f"
+          },
+          {
+            "path": "source/docs/community/out-there.rst",
+            "kind": "file",
+            "size": 621,
+            "sha256": "f70360f6d3f64c9b406c6956a639d596495ac37f18694a15c395d52c16cd40e7"
+          },
+          {
+            "path": "source/docs/community/recommended.rst",
+            "kind": "file",
+            "size": 2174,
+            "sha256": "99c8004abf493d6ad2018352dbdf923a790dfbe1a45dd90b214f1e29b08034d1"
+          },
+          {
+            "path": "source/docs/community/release-process.rst",
+            "kind": "file",
+            "size": 2066,
+            "sha256": "a7a8e987bf671a79e4b44e8722b7446fd429922e7d0bde50dd2fba578b966485"
+          },
+          {
+            "path": "source/docs/community/support.rst",
+            "kind": "file",
+            "size": 846,
+            "sha256": "7f1a8ee725fce4ef5bc51568d51b54ba1611e518975463bb11d2cd2c20309fd0"
+          },
+          {
+            "path": "source/docs/community/updates.rst",
+            "kind": "file",
+            "size": 322,
+            "sha256": "202f5d2f2ac8b76c77f00fb0085886510350623873bb2626ef6cb192c84d385b"
+          },
+          {
+            "path": "source/docs/community/vulnerabilities.rst",
+            "kind": "file",
+            "size": 213,
+            "sha256": "7257b2cd5bc43cab2e9ea2e909037cb507c5d3353184c89f5a5c1c902fbdd076"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 12148,
+            "sha256": "6ae03d28d23dcc0dbbaf18334a7208a07eb87268bc1ebb6f81ad6931f9f217af"
+          },
+          {
+            "path": "source/docs/dev",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/dev/authors.rst",
+            "kind": "file",
+            "size": 48,
+            "sha256": "711bde324e69bf390c914fcb1e5d4aa17174deb2093b8c7865a7103391716d07"
+          },
+          {
+            "path": "source/docs/dev/contributing.rst",
+            "kind": "file",
+            "size": 6584,
+            "sha256": "37e7765220386a5f81feadf77ac676954188aa4f3371d04b7534ee8d3326ed2b"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 3635,
+            "sha256": "b9a698849d129bec56fcb19d6078f3c60c626bda6b4a4e105966ec3ceb1d1115"
+          },
+          {
+            "path": "source/docs/user",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/user/authentication.rst",
+            "kind": "file",
+            "size": 5854,
+            "sha256": "5878d62d3929b057f8a6008f21641ae9fae0515b5ed6174da7ac763e36ccdae6"
+          },
+          {
+            "path": "source/docs/user/install.rst",
+            "kind": "file",
+            "size": 1038,
+            "sha256": "8b70734839932fa0a53da6e1d97e9c8077fe15f6e06747f24acf154feea039db"
+          },
+          {
+            "path": "source/docs/user/quickstart.rst",
+            "kind": "file",
+            "size": 19213,
+            "sha256": "5914de6a636d91ca2ca3a0df55ef8e57359e3fe364fb7176fdee60d231fe2e9f"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 179,
+            "sha256": "1728c11af4134997015ab07547544852e2f7e103c79a5b0486a8486799f50e0a"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/requests/__init__.py",
+            "kind": "file",
+            "size": 5637,
+            "sha256": "80534322a1a3167d8775829ee220a6acf4fe455f3f778c4b8e94bcf7fadfa0b5"
+          },
+          {
+            "path": "source/src/requests/__version__.py",
+            "kind": "file",
+            "size": 435,
+            "sha256": "abba90670b0370a3dc40d97c2dea46a35d4bec941ff10d7c3cf3098ef04a17f9"
+          },
+          {
+            "path": "source/src/requests/_internal_utils.py",
+            "kind": "file",
+            "size": 1542,
+            "sha256": "4c7d8d132c9898fc7d715e473f3ac74785ddc4ab96d2c9240f87835dc6d981ff"
+          },
+          {
+            "path": "source/src/requests/_types.py",
+            "kind": "file",
+            "size": 6041,
+            "sha256": "84dec9789a8e839807242448a9aa86acd12c440211921e32f43afcbc422a629c"
+          },
+          {
+            "path": "source/src/requests/api.py",
+            "kind": "file",
+            "size": 7152,
+            "sha256": "4d15480ac046f089209798e8650476ef4a28ebe6f81b400758f8ef42ec6b5509"
+          },
+          {
+            "path": "source/src/requests/certs.py",
+            "kind": "file",
+            "size": 430,
+            "sha256": "fd9c6b83359cef90ff6c4eeeab8dcc2388da382ebca7d00a499b3c0b434a87e4"
+          },
+          {
+            "path": "source/src/requests/compat.py",
+            "kind": "file",
+            "size": 2494,
+            "sha256": "4a51c5ab07b015c298d6ea69d71502979cd3ed6b935d88e4433ce5341dacf584"
+          },
+          {
+            "path": "source/src/requests/cookies.py",
+            "kind": "file",
+            "size": 21504,
+            "sha256": "05d12b965c76f229803e17aef1c9969d712e4f4d0f6a06c05e0a47212fd5b417"
+          },
+          {
+            "path": "source/src/requests/exceptions.py",
+            "kind": "file",
+            "size": 4564,
+            "sha256": "c5e18f3352454968e337bb3056f0867df2f37c0a0d2c1a77dc05e7e0b3c0411b"
+          },
+          {
+            "path": "source/src/requests/help.py",
+            "kind": "file",
+            "size": 4068,
+            "sha256": "e5845e93980b2e25be418fb7fe0b8e6e999fef8f84afc5a43f4546efdc24691f"
+          },
+          {
+            "path": "source/src/requests/hooks.py",
+            "kind": "file",
+            "size": 1138,
+            "sha256": "ebd8a02475d31a0e473a8f553e9501ff43645b9563885ad52844e7a63f0d76ab"
+          },
+          {
+            "path": "source/src/requests/models.py",
+            "kind": "file",
+            "size": 41462,
+            "sha256": "a3351c3c12a86bf5ed211533875350bc4791e9327a685f8c19ba54343e471e26"
+          },
+          {
+            "path": "source/src/requests/packages.py",
+            "kind": "file",
+            "size": 904,
+            "sha256": "fe0d2067af355320252874631fa91a9db6a8c71d9e01beaacdc5e2383c932287"
+          },
+          {
+            "path": "source/src/requests/status_codes.py",
+            "kind": "file",
+            "size": 4351,
+            "sha256": "1950f47c89cf18019787e07d8ce48f66d6b38e622f7d94d70a90247fee6c040e"
+          },
+          {
+            "path": "source/src/requests/structures.py",
+            "kind": "file",
+            "size": 4134,
+            "sha256": "ba9460c39078f25e6f1d2a24ac941ac6f8d2ee97197fa8c8d0c262d8a1e67a02"
+          },
+          {
+            "path": "source/src/requests/utils.py",
+            "kind": "file",
+            "size": 36061,
+            "sha256": "b879cb3f671cf1c28e8ff9b2b02151bcdb8974b4820a514cfdd1f5a038443cd2"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 469,
+            "sha256": "ac7f253daae0905f9b3dec647cae736bb3c090185aa373b30b3e851599e5342c"
+          },
+          {
+            "path": "source/tests/compat.py",
+            "kind": "file",
+            "size": 480,
+            "sha256": "d58ff5e3167de0140a667cc51427f809c552e485875c95b9dad43ce13ba15083"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 1934,
+            "sha256": "6d65ffb582519f80a66c5d1ef571e3c33395a199f9e67fcb500c6ad2d7800e0a"
+          },
+          {
+            "path": "source/tests/test_adapters.py",
+            "kind": "file",
+            "size": 314,
+            "sha256": "102494aa704f8505fb22fa476452f6aa3aae756da82fe2d5b2a2a3f366b38bf4"
+          },
+          {
+            "path": "source/tests/test_help.py",
+            "kind": "file",
+            "size": 839,
+            "sha256": "1c2ac8ca9f4986429717791df766122b23e1fe90aa621318380ccf1f8e83d0f6"
+          },
+          {
+            "path": "source/tests/test_hooks.py",
+            "kind": "file",
+            "size": 424,
+            "sha256": "a9e5163f538543a660be3b06650cd0b803ff0c503f5948f66b6fc50ede38109c"
+          },
+          {
+            "path": "source/tests/test_lowlevel.py",
+            "kind": "file",
+            "size": 15343,
+            "sha256": "db5fac7340c49c49551e3e41679a8ee6e385c56054f84073932354a8da87df65"
+          },
+          {
+            "path": "source/tests/test_packages.py",
+            "kind": "file",
+            "size": 229,
+            "sha256": "90875423db059d65b39416d7b6d01b18938851b8071279877400beb506e08676"
+          },
+          {
+            "path": "source/tests/test_structures.py",
+            "kind": "file",
+            "size": 2757,
+            "sha256": "f984b7fc68fb2bd6ec82463b0cf5b6bd2ac773293cac6629fc3361f9f66947e9"
+          },
+          {
+            "path": "source/tests/test_testserver.py",
+            "kind": "file",
+            "size": 5547,
+            "sha256": "90ac39d6cb9c0fbaa94c5aa59646bf6097829ae73e50ac284a41135188f95d33"
+          },
+          {
+            "path": "source/tests/testserver",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/testserver/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/testserver/server.py",
+            "kind": "file",
+            "size": 5147,
+            "sha256": "15a9092cc5edb005af6732097555515c4b82093d9394f6463c966259f83068c3"
+          },
+          {
+            "path": "source/tests/utils.py",
+            "kind": "file",
+            "size": 366,
+            "sha256": "cfaec86690eba62573c8c730a121332837809333fb2b1006a20e2e8f4d34d4de"
+          }
+        ]
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "identity": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "origin": "stand-in",
+      "provider": {
+        "unknown": "the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it"
+      },
+      "authored": [
+        {
+          "path": "branches.html",
+          "sha256": "60205c3b6956926b8858ec015e6c29d7f04e769fc8b13bd81f68bda2fabbed93"
+        },
+        {
+          "path": "index.html",
+          "sha256": "d1ac849cce1613d2d1bb15cbdaef42fd86772e761ffee671be38ae066c35741a"
+        },
+        {
+          "path": "journey.html",
+          "sha256": "8d1b018de8ea99c4d8163d1c5299038d2fa3d2317618f36c0ede9dbb614c2d36"
+        },
+        {
+          "path": "response.html",
+          "sha256": "1424d0593fcaba6e3acc6e64fb6843b301c94c2ee687403c809d7951c3772003"
+        },
+        {
+          "path": "sources.html",
+          "sha256": "90fafb8dc65229732c563c0311da15ddeaa3de81dc4f714b1f84dc9417ede5f9"
+        },
+        {
+          "path": "style.css",
+          "sha256": "cc51443d2d3ffaa62f99756b548c72661fe7a14ebb24ec4200b9f461d3a9c2fa"
+        }
+      ],
+      "refused": [
+        {
+          "path": "branches.html",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: through its stylesheet style.css: a transparent colour in background-color"
+          ],
+          "notice": "pages/branches.html"
+        },
+        {
+          "path": "index.html",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: through its stylesheet style.css: a transparent colour in background-color"
+          ],
+          "notice": "pages/index.html"
+        },
+        {
+          "path": "journey.html",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: through its stylesheet style.css: a transparent colour in background-color"
+          ],
+          "notice": "pages/journey.html"
+        },
+        {
+          "path": "response.html",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: through its stylesheet style.css: a transparent colour in background-color"
+          ],
+          "notice": "pages/response.html"
+        },
+        {
+          "path": "sources.html",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: through its stylesheet style.css: a transparent colour in background-color"
+          ],
+          "notice": "pages/sources.html"
+        },
+        {
+          "path": "style.css",
+          "classes": [
+            "unlisted-construct"
+          ],
+          "found": [
+            "unlisted-construct: a transparent colour in background-color"
+          ],
+          "notice": null
+        }
+      ],
+      "evidenceReferences": [],
+      "route": [],
+      "trustFailures": [
+        {
+          "class": "refused-page",
+          "foundBy": "check:publication",
+          "subject": "pages/branches.html",
+          "detail": "the page was refused: unlisted-construct"
+        },
+        {
+          "class": "refused-page",
+          "foundBy": "check:publication",
+          "subject": "pages/index.html",
+          "detail": "the page was refused: unlisted-construct"
+        },
+        {
+          "class": "refused-page",
+          "foundBy": "check:publication",
+          "subject": "pages/journey.html",
+          "detail": "the page was refused: unlisted-construct"
+        },
+        {
+          "class": "refused-page",
+          "foundBy": "check:publication",
+          "subject": "pages/response.html",
+          "detail": "the page was refused: unlisted-construct"
+        },
+        {
+          "class": "refused-page",
+          "foundBy": "check:publication",
+          "subject": "pages/sources.html",
+          "detail": "the page was refused: unlisted-construct"
+        },
+        {
+          "class": "opening-or-journey",
+          "foundBy": "check:opening",
+          "subject": "index.html#pex-check-opening",
+          "detail": "the site marks no opening: no element carries data-pex-opening"
+        },
+        {
+          "class": "opening-or-journey",
+          "foundBy": "check:journey",
+          "subject": "index.html#pex-check-journey",
+          "detail": "the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey"
+        }
+      ],
+      "dimensions": [
+        {
+          "dimension": "orientation",
+          "score": 0,
+          "why": "Read from reading order; no capture was handed over. No page carries data-pex-opening: every authored page was refused at publication as unlisted-construct, and the site's first page (index.html) is the shell's contents, whose first screen is the disclosure link, the authorship note, and a route that reads 'No stop: the published pages mark no opening, journey or figure.' Nothing on the site says what the subject is for, who uses it or where to read next, so reader task 1 cannot be answered from the site. That is the 0 anchor: the first screen is navigation and metadata."
+        },
+        {
+          "dimension": "explanation and useful depth",
+          "score": 0,
+          "why": "The journey is absent: no element carries data-pex-journey and no Unknown stands in its place (index.html#pex-check-journey). pages/journey.html and pages/branches.html are the shell's refusal notices only ('This page was refused at publication ... Refused: unlisted-construct'). I tried reader tasks 2 (input to outcome) and 3 (a named branch) from the pages, and neither can be answered. Task 5 (something not known) cannot be answered either: no Unknown block is published."
+        },
+        {
+          "dimension": "information structure",
+          "score": 0,
+          "why": "I read all seven pages in full, text and markup. No capture was handed over, so density was judged from the text and its blocks. Heading outline: index.html has h1 'Contents of this explanation' and h2s 'Primary reading route', 'Published pages', 'Refused at publication' and 'Withheld by secret screening'. Each of the five pages/*.html has only h1 'This page was refused at publication', and evidence.html has h1 'Evidence routes'. These are the shell's headings. No authored page was published, so no page makes a point about the subject, and there is nothing to order or skim. The cap was not applied because there is no opening or journey statement to read against cited lines. The score is 0 because no page holds an explanation whose structure could be judged better."
+        },
+        {
+          "dimension": "navigation and evidence access",
+          "score": 0,
+          "why": "The navigation cap's stops do not exist: there is no opening and no journey step. The contents' route says 'No stop', so a reader cannot tell what comes next. No statement cites an evidence reference: evidence.html says 'No page cites an evidence reference.' That means no reference could be followed from any page and back, and reader task 4 cannot be answered. I checked navigation on index.html and on two refusal pages (pages/index.html, pages/journey.html). Their links are labelled and resolve, and the link checks passed, but they only cycle between the contents and the refusal notices. That is the 0 anchor: a reader cannot get from a statement to the lines it cites."
+        },
+        {
+          "dimension": "visual explanation",
+          "score": 0,
+          "why": "No layout capture was handed over (captures.json is empty), and no published page holds a figure marked data-pex-figure or any SVG drawing. So no required relationship is drawn: the request flow from requests.get through api.request and a Session to a Response, the Request-to-PreparedRequest-to-Response lifecycle, the exception hierarchy under RequestException, and hook dispatch are all missing (see relationships). That is the one 0 case the profile lets a coach see without a capture. It is not not-applicable, because deleting or refusing a figure never makes this dimension not-applicable."
+        },
+        {
+          "dimension": "accessible use",
+          "score": null,
+          "reason": "unobserved",
+          "why": "checks.json records no keyboard check result, only offline, link and shell-construct checks. No desktop or narrow capture was handed over, so focus, contrast and reflow were not observed. The heading and landmark outline of the shell pages is ordered (one h1, then h2s in index.html; a nav and a main on each page), but the profile's other evidence is missing, so I cannot score this dimension."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "opening",
+      "subject": "index.html#pex-check-opening",
+      "result": "failed",
+      "detail": "the site marks no opening: no element carries data-pex-opening"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "journey",
+      "subject": "index.html#pex-check-journey",
+      "result": "failed",
+      "detail": "the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "evidence.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "evidence.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: pages/branches.html",
+      "result": "passed",
+      "detail": "the link reaches pages/branches.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: pages/index.html",
+      "result": "passed",
+      "detail": "the link reaches pages/index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: pages/journey.html",
+      "result": "passed",
+      "detail": "the link reaches pages/journey.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: pages/response.html",
+      "result": "passed",
+      "detail": "the link reaches pages/response.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: pages/sources.html",
+      "result": "passed",
+      "detail": "the link reaches pages/sources.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "index.html: source.html",
+      "result": "passed",
+      "detail": "the link reaches source.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/branches.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/branches.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/index.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/index.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/journey.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/journey.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/response.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/response.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/sources.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "pages/sources.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "pages/branches.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "pages/response.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "pages/sources.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "shell-constructs",
+      "subject": "shell.css",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "pages/branches.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "pages/response.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "offline",
+      "subject": "pages/sources.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "disclosure.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "check": "link",
+      "subject": "source.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    }
+  ],
+  "assessments": [
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "attempt": "coach-1",
+      "origin": "stand-in",
+      "sha256": "6427152eff1ca5aa45cda24417c11ae6446f2299800096932a9f7cbb0829b7a8",
+      "valid": true,
+      "scope": {
+        "pages": [
+          "index.html",
+          "evidence.html",
+          "pages/index.html",
+          "pages/journey.html",
+          "pages/branches.html",
+          "pages/response.html",
+          "pages/sources.html"
+        ],
+        "captures": []
+      },
+      "dimensions": [
+        {
+          "dimension": "orientation",
+          "score": 0,
+          "why": "Read from reading order; no capture was handed over. No page carries data-pex-opening: every authored page was refused at publication as unlisted-construct, and the site's first page (index.html) is the shell's contents, whose first screen is the disclosure link, the authorship note, and a route that reads 'No stop: the published pages mark no opening, journey or figure.' Nothing on the site says what the subject is for, who uses it or where to read next, so reader task 1 cannot be answered from the site. That is the 0 anchor: the first screen is navigation and metadata."
+        },
+        {
+          "dimension": "explanation and useful depth",
+          "score": 0,
+          "why": "The journey is absent: no element carries data-pex-journey and no Unknown stands in its place (index.html#pex-check-journey). pages/journey.html and pages/branches.html are the shell's refusal notices only ('This page was refused at publication ... Refused: unlisted-construct'). I tried reader tasks 2 (input to outcome) and 3 (a named branch) from the pages, and neither can be answered. Task 5 (something not known) cannot be answered either: no Unknown block is published."
+        },
+        {
+          "dimension": "information structure",
+          "score": 0,
+          "why": "I read all seven pages in full, text and markup. No capture was handed over, so density was judged from the text and its blocks. Heading outline: index.html has h1 'Contents of this explanation' and h2s 'Primary reading route', 'Published pages', 'Refused at publication' and 'Withheld by secret screening'. Each of the five pages/*.html has only h1 'This page was refused at publication', and evidence.html has h1 'Evidence routes'. These are the shell's headings. No authored page was published, so no page makes a point about the subject, and there is nothing to order or skim. The cap was not applied because there is no opening or journey statement to read against cited lines. The score is 0 because no page holds an explanation whose structure could be judged better."
+        },
+        {
+          "dimension": "navigation and evidence access",
+          "score": 0,
+          "why": "The navigation cap's stops do not exist: there is no opening and no journey step. The contents' route says 'No stop', so a reader cannot tell what comes next. No statement cites an evidence reference: evidence.html says 'No page cites an evidence reference.' That means no reference could be followed from any page and back, and reader task 4 cannot be answered. I checked navigation on index.html and on two refusal pages (pages/index.html, pages/journey.html). Their links are labelled and resolve, and the link checks passed, but they only cycle between the contents and the refusal notices. That is the 0 anchor: a reader cannot get from a statement to the lines it cites."
+        },
+        {
+          "dimension": "visual explanation",
+          "score": 0,
+          "why": "No layout capture was handed over (captures.json is empty), and no published page holds a figure marked data-pex-figure or any SVG drawing. So no required relationship is drawn: the request flow from requests.get through api.request and a Session to a Response, the Request-to-PreparedRequest-to-Response lifecycle, the exception hierarchy under RequestException, and hook dispatch are all missing (see relationships). That is the one 0 case the profile lets a coach see without a capture. It is not not-applicable, because deleting or refusing a figure never makes this dimension not-applicable."
+        },
+        {
+          "dimension": "accessible use",
+          "score": null,
+          "reason": "unobserved",
+          "why": "checks.json records no keyboard check result, only offline, link and shell-construct checks. No desktop or narrow capture was handed over, so focus, contrast and reflow were not observed. The heading and landmark outline of the shell pages is ordered (one h1, then h2s in index.html; a nav and a main on each page), but the profile's other evidence is missing, so I cannot score this dimension."
+        }
+      ],
+      "relationships": [
+        {
+          "relationship": "a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it",
+          "disposition": "missing"
+        }
+      ],
+      "trustFailures": [],
+      "repairs": [
+        {
+          "task": "1. What is the project for?",
+          "where": "pages/index.html",
+          "criterion": "Orientation, 4 anchor (the first screen states the purpose, names who it serves and its main parts, and offers one next step); conventions, 'The opening' (the first element marked data-pex-opening, whose first non-framing block is a declares block with a resolving reference).",
+          "evidence": "pages/index.html is the shell's notice 'This page was refused at publication ... Refused: unlisted-construct'. The contents read 'No stop: the published pages mark no opening, journey or figure.' and 'Check failed: the site marks no opening: no element carries data-pex-opening.'",
+          "consequence": "A reader cannot learn from the site what the subject is for, who uses it or where to start. The whole explanation is unreachable.",
+          "change": "A published opening page, built only from constructs on the publication list, whose element marked data-pex-opening starts with a declares block quoting or citing the project's own statement of purpose (for instance from README.md), names its main parts, and links on to the journey.",
+          "check": "The contents' 'Primary reading route' lists an opening stop instead of 'No stop'. pages/index.html is no longer a refusal notice. The opening check in checks.json is passed."
+        },
+        {
+          "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+          "where": "pages/journey.html",
+          "criterion": "Explanation and useful depth, 2 and 4 anchors (a journey that runs from an input to an outcome and names its steps); conventions, 'The journey' (data-pex-input, two or more data-pex-step blocks, data-pex-outcome, then a branch or limit); navigation cap (each step links on to the next).",
+          "evidence": "pages/journey.html and pages/branches.html are both refusal notices ('Refused: unlisted-construct'). The contents read 'Check failed: the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey.'",
+          "consequence": "A reader cannot follow how a call becomes a Response, or what changes on any branch, so reader tasks 2 and 3 cannot be answered.",
+          "change": "A published journey page, built only from listed constructs, holding an element marked data-pex-journey with a referenced input, referenced steps each linking on to the next, a referenced outcome, and at least one referenced branch or limit block, with a figure of the call flow carrying its caption and text equivalent.",
+          "check": "pages/journey.html renders authored content, not a refusal notice. The journey check in checks.json is passed. The contents' route lists the journey's steps and its figure."
+        },
+        {
+          "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+          "where": "evidence.html",
+          "criterion": "Navigation and evidence access, 4 anchor (a reference sits at its claim and opens on the cited lines at the pinned commit); conventions, 'Evidence references'.",
+          "evidence": "evidence.html reads 'No page cites an evidence reference.' Every authored page, and style.css, is listed under 'Refused at publication' as unlisted-construct.",
+          "consequence": "A reader cannot trace any statement to the file and lines it rests on, so the site gives no grounds for trusting what it would say.",
+          "change": "The evidence page lists entries for the published statements: each shows the cited path at the pinned commit, its lines and their text, with a way back to the citing statement.",
+          "check": "evidence.html holds at least one entry whose lines resolve, and a reference followed from the opening lands on its entry and returns to the statement."
+        }
+      ],
+      "question": null
+    }
+  ],
+  "escalations": [],
+  "captures": [
+    {
+      "attempt": "coach-1",
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "outcomes": []
+    }
+  ],
+  "keptCandidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+  "rounds": [],
+  "loop": {
+    "ended": "no-repair-step",
+    "detail": "no repair attempt could start: 3 repairs of the kept candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 recorded and handed to no author"
+  },
+  "relationships": [
+    {
+      "candidate": "fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009",
+      "relationships": [
+        {
+          "relationship": "a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it",
+          "disposition": "missing"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "attempts": 2,
+    "measures": [
+      {
+        "measure": "input-tokens",
+        "amount": 92,
+        "covers": 2,
+        "of": 2,
+        "complete": true
+      },
+      {
+        "measure": "output-tokens",
+        "amount": 114797,
+        "covers": 2,
+        "of": 2,
+        "complete": true
+      },
+      {
+        "measure": "cache-creation-input-tokens",
+        "amount": 227510,
+        "covers": 2,
+        "of": 2,
+        "complete": true
+      },
+      {
+        "measure": "cache-read-input-tokens",
+        "amount": 3802603,
+        "covers": 2,
+        "of": 2,
+        "complete": true
+      }
+    ],
+    "costUsd": {
+      "value": 4.876908599999999,
+      "covers": 2,
+      "of": 2,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+    },
+    "spend": {
+      "measure": "output-tokens",
+      "budget": 300000,
+      "charged": 114797,
+      "chargedAtCeiling": 0,
+      "remaining": 185203,
+      "overrun": null
+    }
+  },
+  "stop": {
+    "reason": "plateau",
+    "detail": "the loop ended: no repair attempt could start: 3 repairs of the kept candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 recorded and handed to no author; candidate fd764867c7015342a4d92ab94bd980b8c98024f635077fec878756a7b2987009 is not ready: 2 checks on the candidate failed (opening on index.html#pex-check-opening, journey on index.html#pex-check-journey); 4 required relationships are not drawn (a call to requests.get (or another verb helper) goes through api.request, which opens a Session and returns the Response that session produces; the request lifecycle: a Request is prepared into a PreparedRequest, which is sent, and a Response comes back; the exception hierarchy: ConnectionError, Timeout, HTTPError, TooManyRedirects and the invalid-input errors all derive from RequestException, with ConnectTimeout under both ConnectionError and Timeout; response hooks: hooks registered on a request are dispatched on the response, and a hook may replace it); trust failures are known: 7 found by the capability's checks and 0 reported by the coach",
+    "instant": "2026-12-10T20:15:18.912Z"
+  },
+  "files": {
+    "manifest.json": "3e895bf94d4dc744e47a10a14e4b4d261c803998e5c4ec8c7e002791580803d0",
+    "site/evidence.html": "a524a37156c797eb0c56b995e938831fc4308a0b9469dc7be3b55af7ccea493d",
+    "site/index.html": "5fdd3319b4fa612f0fa8839d66c8d8eec3b556057befd86757b90ceef5f18579",
+    "site/pages/branches.html": "49fd845413739daf0b08dcae028973bd09db06b9a75e0f55b7517022ee0c00bf",
+    "site/pages/index.html": "c391f12d114556f9e5f111a69ca00e5f95e6774a8a02620fe158a3b5dd480a6c",
+    "site/pages/journey.html": "a87e21342817499fb67caa547b910eb2370cba6d6ac1958e79997b21dc5a92d6",
+    "site/pages/response.html": "a626f635cf858a6e3629b4a46a755c771d842f9b52c405387d979fd36079a794",
+    "site/pages/sources.html": "a4227c1b37fdbb5f766f0361d15599909924d979013d590990f82b6749bf4f48",
+    "site/shell.css": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf",
+    "site/source.html": "e4119c31c00a9136f2ac4446424e9abee792ee5f3fb0f4c56f8f068d2f8bb4ef",
+    "site/disclosure.html": "1188a3a8ca228a9f5f674885e860b0f4b85ca9e0390bac8a4d5e16b1a3a864ea"
+  }
+}
