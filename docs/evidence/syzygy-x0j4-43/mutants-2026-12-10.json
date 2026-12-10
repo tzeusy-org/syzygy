@@ -1,0 +1,456 @@
+{
+  "title": "syzygy-x0j4.43 rule-6 mutants: safe refusal diagnostics in refusal notices, checks.json, and repairHandOver",
+  "behavioural": [
+    "syzygy-x0j4.43",
+    "PEX-REQ-010",
+    "refusal",
+    "checks.json",
+    "repair"
+  ],
+  "bead": "syzygy-x0j4.43",
+  "commit": "bcb63288f6d6e737857e6d8509c8e6fb901a3dea",
+  "subject": [
+    "packages/polaris-explanation/src/admission.ts",
+    "packages/polaris-explanation/src/assessment.ts",
+    "packages/polaris-explanation/src/coach.ts",
+    "packages/polaris-explanation/src/css.ts",
+    "packages/polaris-explanation/src/publication.ts"
+  ],
+  "subjectSha256": {
+    "packages/polaris-explanation/src/admission.ts": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+    "packages/polaris-explanation/src/assessment.ts": "fdd7e8a9add021a2574143a5370c46fbcc30109cd5d6e4d307c6544d37df3b6d",
+    "packages/polaris-explanation/src/coach.ts": "c61751f9e77390e8718eb96b5856e35698817f65f44e103c16330a6ae6a5c389",
+    "packages/polaris-explanation/src/css.ts": "59bbe4340820e0dbf1e3d261a1bfc90b132a064ae66cea849457b3a5959777d5",
+    "packages/polaris-explanation/src/publication.ts": "4872696895cde65ac008e06cf5854dd4a1ab5383c297e15b86ff405ed96da7e6"
+  },
+  "tool": "docs/evidence/syzygy-x0j4-43/tools/run_mutants.py",
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 21,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 39,
+      "failed": []
+    },
+    {
+      "attempt": 1,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/coach.test.ts",
+        "packages/polaris-explanation/src/rounds.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 243,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "e2e",
+      "files": [
+        "apps/syzygy/src/explain/pex-req-010.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 21,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "integration",
+      "files": [
+        "apps/syzygy/src/explain/coach-packet.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 39,
+      "failed": []
+    },
+    {
+      "attempt": 2,
+      "project": "unit",
+      "files": [
+        "packages/polaris-explanation/src/publication.test.ts",
+        "packages/polaris-explanation/src/coach.test.ts",
+        "packages/polaris-explanation/src/rounds.test.ts"
+      ],
+      "exitCode": 0,
+      "total": 243,
+      "failed": []
+    }
+  ],
+  "mutants": [
+    {
+      "id": "M1-omit-found-from-refusal-notice",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "refusalNotice omits safe found diagnostics from rendered refusal HTML",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "4872696895cde65ac008e06cf5854dd4a1ab5383c297e15b86ff405ed96da7e6",
+      "old": "    ...details,\n",
+      "new": "",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 21,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused and safe structural diagnostics in each refused page's place",
+        "PEX-REQ-010: refusal is visible, in the site and the run record refuses every page, visibly, when the recipe holds no closed list, and says why in the notice and record",
+        "PEX-REQ-010: refusal is visible, in the site and the run record surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused and safe structural diagnostics in each refused page's place",
+        "PEX-REQ-010: refusal is visible, in the site and the run record refuses every page, visibly, when the recipe holds no closed list, and says why in the notice and record",
+        "PEX-REQ-010: refusal is visible, in the site and the run record surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M2-unescaped-found-in-refusal-notice",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "refusalNotice inserts found lines without HTML escaping",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "4872696895cde65ac008e06cf5854dd4a1ab5383c297e15b86ff405ed96da7e6",
+      "old": "      ...found.map((line) => `<li>${escapeHtml(line)}</li>`),\n",
+      "new": "      ...found.map((line) => `<li>${line}</li>`),\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "publication keeps every file it publishes on the recipe's list, the shell's included",
+        "publication refuses the script page with a notice in its place, and names the file it does not publish at all",
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices",
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) escapes HTML element names in refusal notices so active or unlisted tags render as text only and pass shell-constructs",
+        "the publication checks the 2026-12-08 audit found escaping (syzygy-x0j4.17, syzygy-x0j4.18) refuses in place a page the shell's marks would make one admission refuses, and publishes the rest without it (x0j4.18 item 2)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices",
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) escapes HTML element names in refusal notices so active or unlisted tags render as text only and pass shell-constructs"
+      ]
+    },
+    {
+      "id": "M3-omit-found-from-refused-page-trust-failure",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "refused-page trust failure omits safe found diagnostics",
+      "file": "packages/polaris-explanation/src/publication.ts",
+      "subjectSha256": "4872696895cde65ac008e06cf5854dd4a1ab5383c297e15b86ff405ed96da7e6",
+      "old": "      const detail = found.length === 0\n        ? `the page was refused: ${classes.join(', ')}`\n        : `the page was refused (${classes.join(', ')}): ${found.join('; ')}`;",
+      "new": "      const detail = `the page was refused: ${classes.join(', ')}`;",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 21,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M4-omit-refused-from-coach-checks",
+      "requirement": "PEX-REQ-042",
+      "falsifier": "coachChecks omits refused from checks.json",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "c61751f9e77390e8718eb96b5856e35698817f65f44e103c16330a6ae6a5c389",
+      "old": "    refused: published?.refused ?? [],\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the coach is handed exactly its packet, each file screened as it is built builds the pages, the recipe files, the profile, the checks, the relationship lists and the captures, and nothing else",
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M5-empty-refused-in-coach-checks",
+      "requirement": "PEX-REQ-042",
+      "falsifier": "coachChecks always emits an empty refused list instead of the candidate's refusals",
+      "file": "packages/polaris-explanation/src/coach.ts",
+      "subjectSha256": "c61751f9e77390e8718eb96b5856e35698817f65f44e103c16330a6ae6a5c389",
+      "old": "    refused: published?.refused ?? [],\n",
+      "new": "    refused: [],\n",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M6-omit-refused-from-repair-handover",
+      "requirement": "PEX-REQ-042",
+      "falsifier": "repairHandOver omits checks.refused from repairs.json",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "fdd7e8a9add021a2574143a5370c46fbcc30109cd5d6e4d307c6544d37df3b6d",
+      "old": "      refused: published.refused,\n",
+      "new": "",
+      "command": "npx vitest run --project integration apps/syzygy/src/explain/coach-packet.test.ts",
+      "exitCode": 1,
+      "total": 39,
+      "failedTests": [
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "the coach is handed exactly its packet, each file screened as it is built surfaces safe stylesheet and HTML refusal diagnostics to both the coach (notice + checks.json) and the repair session (repairs.json) without leaking markers (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M7-empty-refused-in-repair-handover",
+      "requirement": "PEX-REQ-042",
+      "falsifier": "repairHandOver drops candidate refusals and emits an empty checks.refused list",
+      "file": "packages/polaris-explanation/src/assessment.ts",
+      "subjectSha256": "fdd7e8a9add021a2574143a5370c46fbcc30109cd5d6e4d307c6544d37df3b6d",
+      "old": "      refused: published.refused,\n",
+      "new": "      refused: [],\n",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/coach.test.ts packages/polaris-explanation/src/rounds.test.ts",
+      "exitCode": 1,
+      "total": 69,
+      "failedTests": [
+        "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) includes refused files with their safe found lines in checks.json and repairHandOver, and answers empty lists when none exist or the candidate is unknown (syzygy-x0j4.43)",
+        "the repair hand-over names only what its working directory holds hands refused files and refused-page diagnostics into the repair round hand-over (syzygy-x0j4.43)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "an outside link's result reaches the coach and the author as `external`, never as a check not run (0.2.7, PEX-REQ-021) includes refused files with their safe found lines in checks.json and repairHandOver, and answers empty lists when none exist or the candidate is unknown (syzygy-x0j4.43)",
+        "the repair hand-over names only what its working directory holds hands refused files and refused-page diagnostics into the repair round hand-over (syzygy-x0j4.43)"
+      ]
+    },
+    {
+      "id": "M8-leak-css-load-address",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "stylesheet resource load finding echoes the raw refused URL into found and refusal notices",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "    findings.push({ class: cls, detail: 'a resource load (url() or @import)' });",
+      "new": "    findings.push({ class: cls, detail: `the stylesheet loads ${JSON.stringify(address)}` });",
+      "command": "npx vitest run --project e2e apps/syzygy/src/explain/pex-req-010.test.ts",
+      "exitCode": 1,
+      "total": 21,
+      "failedTests": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused and safe structural diagnostics in each refused page's place"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "PEX-REQ-010: refusal is visible, in the site and the run record publishes no byte of any refused construct: no fixture marker occurs in any published file",
+        "PEX-REQ-010: refusal is visible, in the site and the run record puts a notice naming the class refused and safe structural diagnostics in each refused page's place"
+      ]
+    },
+    {
+      "id": "M9-leak-html-address",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "HTML address-attribute finding echoes the raw refused URL or javascript payload",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "      findings.push({ class: classOfAddress(loaded.trim()), detail: `the address in ${said}` });",
+      "new": "      findings.push({ class: classOfAddress(loaded.trim()), detail: `the address ${JSON.stringify(address)} in ${said}` });",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M10-leak-html-link-rel",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "HTML link rel finding echoes the raw refused attribute value",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "      findings.push({ class: 'unlisted-construct', detail: `a link relation other than stylesheet on ${where}` });",
+      "new": "      findings.push({ class: 'unlisted-construct', detail: `a link relation other than stylesheet: ${JSON.stringify(attribute.value)}` });",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M11-leak-shell-id-value",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "HTML reserved pex- id finding echoes the raw attribute value",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "      findings.push({ class: 'reserved-for-shell', detail: `an id on ${where} whose prefix pex- is the shell's` });",
+      "new": "      findings.push({ class: 'reserved-for-shell', detail: `the id ${attribute.value}, whose prefix pex- is the shell's` });",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M12-leak-duplicate-id-value",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "duplicate id finding echoes the raw id attribute value",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "    if (seen.has(id)) fault(`a duplicate id attribute on <${element.name}>`);",
+      "new": "    if (seen.has(id)) fault(`the id ${JSON.stringify(id)} on more than one element`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices",
+        "the #1205 review: what an authored page or stylesheet may not do to the shell refuses one id on two elements (N3)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M13-leak-rgba-arguments",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "non-opaque colour function finding echoes raw function argument bytes",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "      if (components.length > 3 && !OPAQUE.test(components[3]!)) refused.push(`a colour that is not opaque (${call.name}())`);",
+      "new": "      if (components.length > 3 && !OPAQUE.test(components[3]!)) refused.push(`a colour that is not opaque (${call.name}(${call.arguments}))`);",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M14-leak-css-selector-id",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "CSS shell-prefix id selector finding echoes the raw id selector text",
+      "file": "packages/polaris-explanation/src/admission.ts",
+      "subjectSha256": "ffc78f54025821b913bf3cb367e6d69d6f73eb2ddec0b514688669f7456863a4",
+      "old": "      if (id.toLowerCase().startsWith('pex-')) findings.push({ class: 'reserved-for-shell', detail: \"a selector naming an id with the shell's prefix pex-\" });",
+      "new": "      if (id.toLowerCase().startsWith('pex-')) findings.push({ class: 'reserved-for-shell', detail: `a selector naming the shell's id #${id}` });",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices",
+        "the #1205 review: what an authored page or stylesheet may not do to the shell refuses a selector naming a shell mark or a shell id, in any case (B1)"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M15-leak-css-string-bytes",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "CSS disallowed string fault echoes raw string bytes",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "59bbe4340820e0dbf1e3d261a1bfc90b132a064ae66cea849457b3a5959777d5",
+      "old": "      else if (!STRING_TEXT.test(inner)) return { fault: 'a string holding a character other than letters, digits, spaces and \",._-\"' };",
+      "new": "      else if (!STRING_TEXT.test(inner)) return { fault: `a string holding a character other than letters, digits, spaces and \",._-\": ${JSON.stringify(inner.slice(0, 24))}` };",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M16-leak-css-unreadable-value-token",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "CSS unreadable value fault echoes raw value token bytes",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "59bbe4340820e0dbf1e3d261a1bfc90b132a064ae66cea849457b3a5959777d5",
+      "old": "      return 'a token this reader does not read';",
+      "new": "      return `\"${rest.slice(0, 16)}\" is not read`;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    },
+    {
+      "id": "M17-leak-css-attribute-selector",
+      "requirement": "PEX-REQ-010",
+      "falsifier": "CSS unreadable attribute selector fault echoes raw selector text",
+      "file": "packages/polaris-explanation/src/css.ts",
+      "subjectSha256": "59bbe4340820e0dbf1e3d261a1bfc90b132a064ae66cea849457b3a5959777d5",
+      "old": "      if (attribute === null) return 'an attribute selector this reader does not read';",
+      "new": "      if (attribute === null) return `an attribute selector this reader does not read: ${selector}`;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/publication.test.ts",
+      "exitCode": 1,
+      "total": 174,
+      "failedTests": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "refusal notices and refused-page trust failures surface safe structural diagnostics (syzygy-x0j4.43) echoes no raw URLs, attribute values, selector payloads, or CSS string/value bytes in found or refusal notices"
+      ]
+    }
+  ],
+  "killed": 17,
+  "survived": 0,
+  "of": 17
+}
