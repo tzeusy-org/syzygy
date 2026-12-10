@@ -184,9 +184,10 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   then the integration and e2e jobs in parallel; the job named `node` (the
   required check) passes only when all three passed.
 - **What `check:all` leaves to CI:** the node-segment-rules pin and the egress
-  and Redis-observation builders, which `node-ci` runs in its unit job, and
-  `governance-docs.yml`, whose battery `check:battery` reads from
-  `PROJECT-STATUS.md` ("How to verify this page") and never copies.
+  and Redis-observation builders, which `node-ci` runs in its unit job.
+  `governance-docs.yml` and `npm run check:battery` both run the single
+  canonical battery defined in `scripts/battery.json` via
+  `python3 scripts/run_battery.py`.
 
 ### Adoption collision preflight
 

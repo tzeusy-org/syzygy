@@ -464,74 +464,28 @@ offerings — including P-12 knowledge hygiene — remain candidate/open.
 
 ## How to verify this page
 
-Run the block below from the repository root and read each check's own
-output; it is the canonical battery.
+Run the canonical governance battery from the repository root and read each
+stage's output and denominators; [`scripts/battery.json`](scripts/battery.json)
+is the single canonical definition of every check and stage (GT-4,
+`syzygy-bpyt.2.4`).
 
 ```sh
-python3 scripts/check_governance.py
-python3 scripts/check_governance.py --selftest
-python3 scripts/check_merge_conflict_markers.py  # unresolved delimiters in the checked-out Git commit
-python3 scripts/check_merge_conflict_markers.py --selftest
-python3 scripts/check_act_ledger.py              # frozen performed-act ledger: 84 acts, 72 aggregate blocks, 81 dedicated records, manifests, review raws and subject currency (GT-2)
-python3 scripts/check_act_ledger.py --selftest
-python3 scripts/build_act_ledger.py --check      # act_ledger.json matches regeneration
-python3 scripts/validate_launch_administration.py --selftest # the structured record path
-python3 scripts/render_launch_administration.py --selftest
-CS=.syzygy/governance/contracts/candidates/scripts
-python3 $CS/verify_final_prespec.py
-python3 $CS/build_contract_index.py --check
-python3 $CS/build_contract_index.py --selftest   # needs PyYAML (test-only); without it the YAML cases fail, never skip
-python3 $CS/build_dependency_index.py --check
-python3 $CS/build_budget_report.py --check
-python3 $CS/build_active_manifest.py --check
-python3 $CS/build_task_router.py --check
-python3 $CS/build_task_router.py --selftest
-python3 $CS/build_capability_1_views.py --check      # capability 1: charter -> views
-python3 $CS/build_capability_1_views.py --selftest
-python3 scripts/build_capability_1_spec_dependencies.py --check  # capability 1 spec: warrants -> generated union
-python3 scripts/build_capability_1_spec_dependencies.py --selftest
-python3 scripts/build_polaris_project_wide_contract_coverage.py --check
-python3 scripts/build_polaris_project_wide_spec_dependencies.py --check
-python3 scripts/build_pwb_registry_machine_ceiling_amendment.py --check   # P-114 approved registry row and current applied constant/gate guard
-python3 scripts/check_polaris_response_ceiling_reading.py --check   # P-77 Q2 reading: quotes intact, compression only under the 2026-09-30 direction
-python3 scripts/check_polaris_response_ceiling_reading.py --selftest
-python3 scripts/build_three_surface_poc_spec_dependencies.py --check
-python3 scripts/build_directive_register.py --check     # every identifier -> its definition site
-python3 scripts/build_directive_register.py --selftest
-python3 scripts/check_quotations.py     # a quotation beside a path:line locator was said by that file (RD-6, syzygy-0wf)
-python3 scripts/check_quotations.py --selftest
-python3 scripts/check_docs_review_campaign_partition.py --check   # every docs/reviews/ file in exactly one docs/review-campaigns/ fragment
-python3 scripts/check_docs_review_campaign_partition.py --selftest
-python3 scripts/build_evidence_index.py --selftest   # the on-demand docs/evidence/ index's fixtures (syzygy-bpyt.9.1)
-python3 scripts/check_polaris_explanation_spec.py   # polaris-explanation: the 24/40 ceiling, groups, warrants and coverage files agree (A-444)
-python3 scripts/check_polaris_explanation_spec.py --selftest
-python3 scripts/build_polaris_explanation_spec_dependencies.py --check
-python3 scripts/build_polaris_explanation_spec_dependencies.py --selftest
-DR=.syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json
-python3 scripts/validate_launch_administration.py $DR
-python3 scripts/render_launch_administration.py $DR --check
-git tag --list 'doctrine-*'
+python3 scripts/run_battery.py
 ```
 
-The forty checks above are the same forty the hosted workflow runs
-(`.github/workflows/governance-docs.yml`), so "hosted CI is green" and "the
-battery is clean" are one claim rather than two a reader conflates. The
-`git tag` line is orientation, not a check — it prints and cannot fail.
-**CG-26** compares the two command lists and fails on command-list divergence.
-*(Marked 2026-11-04: superseded. The 2026-10-21 text said "Its
-count-sentence reader does not match the word form above 99, so it does not
-validate the two numbers in the sentence above". PR #630 (`syzygy-8tsz`)
-merged; CG-26 now reads three-digit word counts such as "one hundred and
-thirteen".)* The independent
-physical-command, YAML/shell-command and sentence-number comparison for
-this revision is retained in `docs/evidence/p114-machine-ceiling-install-2026-10-21.md`
-and `docs/evidence/p114-machine-ceiling-battery-counts-2026-10-21.json`;
-changing either sentence value to 110 is refused.
-*(Marked 2026-10-21: "this revision" means the `PROJECT-STATUS.md` bytes that
-the JSON record hashes, at its `source_commit`. Later prose edits to this
-file, such as the `syzygy-sin5` direction marks, change its digest and leave
-both command lists unchanged, so that comparison is not re-run for them. The
-evidence file is not edited.)*
+Both this page and the hosted workflow (`.github/workflows/governance-docs.yml`)
+run `python3 scripts/run_battery.py` over `scripts/battery.json`, so "hosted CI
+is green" and "the battery is clean" are one claim backed by one definition
+rather than two duplicated lists. **CG-26** verifies that `scripts/battery.json`
+is valid and non-empty, that this section names `python3 scripts/run_battery.py`
+and `scripts/battery.json` without duplicating commands, and that the hosted
+workflow runs `python3 scripts/run_battery.py` with `fetch-depth: 0`.
+*(Historical note: prior to GT-4 `syzygy-bpyt.2.4`, this section and
+`.github/workflows/governance-docs.yml` each repeated the full command list and
+carried a spelled-out count sentence; the 2026-10-21 snapshot comparison in
+`docs/evidence/p114-machine-ceiling-install-2026-10-21.md` and
+`docs/evidence/p114-machine-ceiling-battery-counts-2026-10-21.json` remains
+retained as history at its `source_commit`.)*
 
 *(Marked 2026-12-07: a paragraph here named two node-dependent builders,
 `scripts/build_public_repo_admission.py --check` and
