@@ -1,0 +1,89 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": ["pages/index.html", "pages/journey.html", "pages/notes.html"],
+    "captures": [
+      "pages/journey.html#pex-figure-1",
+      "pages/index.html#pex-opening-1",
+      "pages/index.html#pex-opening-1"
+    ]
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "Read from the desktop and narrow captures of the opening and from reading order. The first block after the h1 is a declares block quoting index.d.ts line 62 ('Run multiple promise-returning & async functions with limited concurrency.'), with a resolving reference. The audience (a JavaScript or TypeScript engineer using pLimit and limit(fn, ...args)) comes next, marked as the author's inference. 'The four parts' follows. Two things hold it at 3. The only link into the journey ('Start the journey…') comes after the four dense implementation statements, below the first screen. The 'four parts' are four statements about the code, not named parts a newcomer could map to the journey. The quotation also carries two identical '[evidence: index.d.ts, line 62]' links in a row."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "The journey runs from limit(fn, ...args) (step 1 input) through enqueue, the activeCount < concurrency check, resumeNext, run and next, to the caller's promise settling (step 4 outcome). Branches follow: clearQueue with and without rejectOnClear, the concurrency setter, limit.map's iteration error, and the README's deadlock warning. Terms such as FIFO queue, activeCount and resumeNext are introduced before use. The Unknown is on notes.html#unknowns: how yocto-queue stores items, with a reason. Mostly 'what' is told, rarely 'why': the source comments on preserving async context in enqueue and on catching so rejections stay unhandled-free are not explained as reasons. Step 1 puts the pLimit options and validation detail ahead of the main flow. Task 5 (an Unknown) and tasks 1 to 3 are answerable from the pages."
+    },
+    "information structure": {
+      "score": 2,
+      "why": "Capped at 2 by one statement in journey step 4, pages/journey.html#pex-cite-11 (data-pex-branch, cites index.js L78-L89): 'Calling limit.clearQueue() dequeues each pending task and rejects its promise with AbortSignal.abort().reason.' Lines 79-82 hold a guard, 'if (!rejectOnClear) { queue.clear(); return; }', and rejectOnClear defaults to false. Under that guard clearQueue clears the queue and rejects nothing. The block reads as unconditional, and the condition appears only in the next block (pex-cite-12, L79-L82). Otherwise the structure is good. Headings read as an outline (Overview → 'Scheduling and running one limited call, in four steps' → Step 1 to 4 → 'Branches and limits' → 'Not known'), each page opens with its point, and the other opening and journey statements keep their conditions in their own blocks (e.g. pex-cite-7, pex-cite-5, pex-cite-13). Density was judged from the desktop opening capture and from text."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "The opening links on to journey.html#step-1. Steps 1, 2 and 3 each end with a 'Next: step N' link, and step 4, the last, links on to notes.html#branches, so the navigation cap does not apply. Notes links back to the journey, and the site-pages nav with aria-current appears on every page. The recorded link checks all pass. Following one reference (evidence.html#pex-ref-35, pex-ref-36) shows the path, the pinned commit and the cited lines, and links back to the citing page and block. Held at 3 by link clutter: the figure ends with a blob of 16 evidence links, several with identical text ('lines 61 to 63' ×3, 'lines 50 to 58' ×2, 'lines 27 to 30' ×2) and nothing saying which edge or box each supports. The quotation in the opening carries two identical links."
+    },
+    "visual explanation": {
+      "score": 2,
+      "why": "Scored from captures/1.json (desktop, view pages/journey.html#pex-figure-1, the figure's own drawing in view), read with the SVG markup, caption and text equivalent. The figure draws the main flow: limit → enqueue on FIFO queue → 'active < limit?' with yes → resumeNext: dequeue and no → waits in FIFO queue, then run: resolve(result), await → next: active--, resumeNext back to waiting items. The capture places the labels where the markup and text equivalent say, at 13px and 11px, with dark strokes on white and amber and blue fills. All 8 marked edges carry references, and the text equivalent gives the order, the yes/no condition and the settlement outcome. The gap statement names what the figure omits. Held at 2 for two reasons. Other required relationships are left to prose: the clearQueue branch on rejectOnClear and the concurrency setter resuming waiting tasks. The drawing is also hard to read: the lines and polylines carry no arrowheads, so direction rests on the text equivalent, and the unlabelled waits → resumeNext and next → waits loop is easy to misread. Amber means both the decision and the waiting box, and the caption does not say what to notice."
+    },
+    "accessible use": {
+      "score": 3,
+      "why": "From the recorded keyboard checks (all passed, but they only confirm stops are navigation links), shell.css (a:focus-visible has a 3px outline), the markup, and the narrow and desktop opening captures. Heading order is h1 then h2, the landmarks are header, nav, main with a labelled nav, and aria-current is set. Body text is 17px, rgb(27,27,27) on white, and links are rgb(11,79,156) on white. The narrow opening capture (390px) shows prose reflowing within 318px with no sideways scroll. Not observed: the figure at a narrow width, where the 680-wide viewBox scales down and the 13px labels may become very small, and a real tab pass. Both could lower this score."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "one limit(fn, ...args) call is queued, then either starts at once or waits depending on activeCount versus concurrency, runs, and on settlement wakes the next queued task",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#pex-figure-1"
+    },
+    {
+      "relationship": "clearQueue behaves differently by rejectOnClear: clear silently when false, reject each pending promise when true",
+      "disposition": "missing"
+    },
+    {
+      "relationship": "assigning limit.concurrency validates, then resumes waiting tasks while activeCount < concurrency",
+      "disposition": "missing"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "qualification",
+      "subject": "pages/journey.html#pex-cite-11",
+      "detail": "The block says clearQueue() 'dequeues each pending task and rejects its promise with AbortSignal.abort().reason'. Its cited lines, index.js L78-L89, begin with 'if (!rejectOnClear) { queue.clear(); return; }', so with the default rejectOnClear = false nothing is rejected. That limiting condition stands only in the next block (pex-cite-12), not in this one."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#pex-cite-11",
+      "criterion": "Profile information structure: a qualification sits with its statement; the cap for a journey statement that claims more than its cited lines support. Conventions: a condition is written inside the block it limits.",
+      "evidence": "The step 4 branch block reads 'Calling limit.clearQueue() dequeues each pending task and rejects its promise with AbortSignal.abort().reason' and cites index.js L78-L89. Those lines open with 'if (!rejectOnClear) { queue.clear(); return; }'. The guard appears only in the following block (pex-cite-12, 'When rejectOnClear is false (the default)…').",
+      "consequence": "A reader who takes this block alone, or follows its evidence link, learns that clearQueue always rejects pending promises. With the default option it silently drops them and they never settle.",
+      "change": "The clearQueue statement carries its own condition: it rejects pending promises only when rejectOnClear is true, and with the default false it clears the queue without rejecting. The cited lines cover exactly what the block says, and the other branch is its own statement.",
+      "check": "Reading the clearQueue block alone beside L78-L89 no longer claims rejection unconditionally; the rejectOnClear condition appears inside that same block or its citation is narrowed to the rejecting branch (L84-L88)."
+    },
+    {
+      "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+      "where": "pages/journey.html#figure-schedule",
+      "criterion": "Profile visual explanation, the 2 and 4 anchors: figures are hard to read when edges are unlabelled, and a caption should say what to notice. Another required relationship is left to prose.",
+      "evidence": "In the SVG, the 8 data-pex-edge lines and polylines have stroke but no arrowhead or marker, and none of the other edges (waits → resumeNext, next → waits, run → next) is labelled. The caption is one sentence of summary. In captures/1.json, the line and polyline boxes show positions only. The clearQueue/rejectOnClear branch and the concurrency setter are not drawn.",
+      "consequence": "A reader sees boxes joined by lines, and cannot tell which way the loop from next back to waiting tasks runs without reading the text equivalent. The two other branches of the journey can only be found in prose.",
+      "change": "The figure shows the direction of every edge, labels the loop (a finished task wakes the next waiting one), and its caption says what to notice. The clearQueue branch is drawn, or a gap statement says it is deliberately left to step 4.",
+      "check": "Every edge in the drawing shows its direction, the loop edges carry labels that also appear in the text equivalent, and a figure or gap statement covers the clearQueue branch."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "pages/journey.html#figure-schedule",
+      "criterion": "Profile navigation and evidence access, the 4 anchor: a reference sits at its claim and links are told apart at a glance. The 2 anchor: the reference is far from the claim.",
+      "evidence": "The figure ends with 16 evidence links in a row. '[evidence: index.js, lines 61 to 63]' appears 3 times, 'lines 50 to 58' twice and 'lines 27 to 30' twice. Nothing says which edge or box each belongs to. The quotation in pages/index.html is followed by two identical '[evidence: index.d.ts, line 62]' links.",
+      "consequence": "A reader who wants the source of one edge, for example the 'no' branch of the check, cannot pick its link out of the blob. A reader who follows the wrong one lands on the same lines as another link.",
+      "change": "Each figure reference is distinguishable at its edge or box, with repeated citations merged and no two adjacent links to the same lines. The opening quote shows a single evidence link.",
+      "check": "The figure's evidence list has no two links with the same text, or each link is identifiable with the edge or box it supports, and the opening's quotation block holds one link to index.d.ts line 62."
+    }
+  ],
+  "question": null
+}

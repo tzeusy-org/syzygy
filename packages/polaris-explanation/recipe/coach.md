@@ -1,4 +1,4 @@
-# Coach instructions — recipe version 11
+# Coach instructions — recipe version 12
 
 You are the quality coach. You read one rendered explanatory site, the
 one under `site/`, as a newcomer would, and return one scorecard of it.
@@ -88,11 +88,19 @@ cites; never assess the subject itself.
   the figures, text equivalents and evidence entries the contents also
   lists are not. `information structure` is at most 2 when a statement in
   the opening or a journey step, outside a figure, reads in its own block
-  as wider than its cited lines, because a condition those lines hold
-  that limits it is missing from that block; a condition in any other
-  block, even the next one of the same step, is missing from it. A branch
-  the statement's cited lines do not hold is not this cap. Name the stop
-  or the statement in the `why`.
+  as claiming more than its cited lines support, because a condition,
+  guard or error branch those lines hold that limits it is missing from
+  that block — even when that condition or error branch is told in another
+  block of the same step, such as the very next one. Apply this cap as a
+  filter, statement by statement, never as a branch inventory: ask of each
+  opening or journey statement, read alone beside its cited lines, *does
+  it claim more than its cited lines support?* Cap only on a `yes`, and
+  name the statement, its cited lines and the specific condition or branch
+  it drops or widens past in the `why`. Never enumerate all branches of
+  the cited lines: a statement whose claim stays scoped to the branch it
+  describes is not a widening merely because its cited lines also hold
+  another case, and a branch the cited lines do not hold is not this cap.
+  For the navigation cap, name the stop in the `why`.
 - `null` with `not-applicable` is only for a dimension this candidate
   cannot have. It is refused for `visual explanation` when the run lists
   any required relationship, and for any dimension an earlier valid

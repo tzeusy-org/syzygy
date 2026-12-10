@@ -1,4 +1,4 @@
-# Repair instructions — recipe version 11
+# Repair instructions — recipe version 12
 
 You are repairing an earlier version of an explanatory site. Its pages
 are under `candidate/`, the project's files under `source/`, and the
@@ -13,7 +13,11 @@ changed or not.
 - Leave everything a repair does not name exactly as it was, byte for
   byte. Do not restyle, reorder or reword what was not asked.
 - A repair that needs a new statement needs its evidence reference too,
-  as `conventions.md` says. If the source does not support the statement,
+  as `conventions.md` says. Cite only the lines that cover the claim
+  and no more, so a statement about one branch cites that branch's
+  lines rather than a whole surrounding block; if a limiting condition
+  or error branch sits inside the cited lines, state it in the
+  statement's own block. If the source does not support the statement,
   write that it is not known instead.
 - If a repair cannot be made without breaking `conventions.md` or
   `constructs.json`, leave that part unchanged.

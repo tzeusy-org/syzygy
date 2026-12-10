@@ -1,4 +1,4 @@
-# Polaris explanation — design profile, version 4
+# Polaris explanation — design profile, version 6
 
 **Working guidance, never authority.** This page tells an author session
 what a good explanation looks like and tells a coach what each score
@@ -12,7 +12,7 @@ version.
 
 `[Observed]` Version 1 was written on 2026-12-08 from the owner's design
 bar. Each version since answers what the trial of the version before it
-found, and "What changed from version 3" at the end says how this one
+found, and "What changed from version 4 (after version 5's trial)" at the end says how this one
 does. What each version's trial found, on which cases and with how many
 runs, is in the specification's open question U-4 and the records it
 names, never here: this page holds the anchors. A trial on calibration
@@ -108,23 +108,41 @@ skip what they do not need?
 
 **Cap.** When a statement on the primary reading route, in the opening
 or a journey step and outside a figure, reads in its own block as
-holding more widely than its cited lines say, because a condition those
-lines hold, and that limits it, is missing from that block, the score is
-at most 2, whatever else holds: a reader who reads that block alone
-takes away a rule that is not true. A condition stated anywhere but the
-statement's own block is missing from it: in another block of the same
-step, even the next one, in another step, in a link's words, in a heading or on another
-page. Name the statement and the condition in the `why`.
+holding more widely than its cited lines say, because a condition or
+branch those lines hold, and that limits it, is missing from that block,
+the score is at most 2, whatever else holds: a reader who reads that
+block alone takes away a rule that is not true. A condition stated
+anywhere but the statement's own block is missing from it: in another
+block of the same step, even the very next one and even one that cites
+its own lines, in another step, in a link's words, in a heading or on
+another page.
+
+A coach applies the cap as a filter, statement by statement, never as a
+branch inventory. For each opening or journey statement, read its block
+alone beside its cited lines and ask one question: *does this block
+claim more than its cited lines support?* Answer `yes` only when the
+cited lines hold a specific condition, guard or error branch (a raise,
+throw, early return or alternate outcome) that makes the block's claim
+false or narrower than stated — including when that condition or error
+branch is told only in another block of the same step. Cap only on a
+`yes`, and name in the `why` the statement, its cited lines and the
+specific condition or branch the claim drops or widens past. Never
+enumerate all branches of a statement's cited lines, and do not cap a
+statement merely because its cited lines contain other branches it does
+not name: a statement whose claim stays scoped to the case or branch it
+describes (for instance, "when X holds, it returns Y", where the cited
+lines also handle not-X) is narrower than its lines, not a widening.
 
 The cap reads the statement's cited lines and nothing wider. A branch
 those lines do not hold is not this cap, even where the source has it
 just beside them; whether a reader needs that branch told is explanation
 and useful depth. So an author meets the cap in one of two ways: write
-the condition into the statement's block, or cite only the lines the
-statement describes and tell the branch as a statement of its own. Two
-neighbours are not this cap either: a figure's text equivalent that
-leaves out a condition is scored under visual explanation, and an
-Unknown stated on another page under explanation and useful depth.
+every condition that limits the statement into the statement's own
+block, or cite only the lines that cover the claim and no more, telling
+other branches as statements of their own. Two neighbours are not this
+cap either: a figure's text equivalent that leaves out a condition is
+scored under visual explanation, and an Unknown stated on another page
+under explanation and useful depth.
 
 **Evidence a coach needs:** the heading outline of every inspected page;
 two inspected pages read in full, text and markup. A layout capture, where
@@ -213,7 +231,36 @@ measured values or a capture; otherwise say what was not observed.
   freely inside the anchors, and consistency within one site is what
   dimensions 4 and 5 ask for.
 
-## What changed from version 3
+## What changed from version 4 (after version 5's trial)
+
+Each change answers the trial of version 5, which was not adopted (the
+open question U-4 names the records).
+
+- **Information structure, the widening question as a filter.** Version
+  4's sibling-block rule did not move the coach; version 5 kept that
+  rule and told the coach to list every branch of each statement's cited
+  lines and look for each in the statement's block. That caught sibling-block
+  conditions and error branches, and also turned the cap into a
+  branch-completeness inventory that capped statements narrower than
+  their cited lines. Version 6 replaces the branch inventory with one
+  filter question asked of each opening or journey statement, read alone
+  beside its cited lines: *does this block claim more than its cited
+  lines support?* The coach caps only on a `yes` — when a specific
+  condition, guard or error branch those lines hold makes the block's
+  claim false or narrower than stated, including when told only in
+  another block of the same step — and names that condition or branch in
+  the `why`. It never enumerates all branches of cited lines, and a
+  statement whose claim stays scoped to the branch it describes is not a
+  widening merely because its cited lines also handle another case.
+- **Author narrow citations (recipe version 12).** Beside this profile,
+  `author.md` and `repair.md` ask for a citation that covers the claim
+  and no more, so a statement about one branch cites that branch's lines
+  rather than a whole surrounding block.
+
+Nothing else changed from version 4: the other anchors, the evidence
+each dimension needs and how a coach uses this page are as in version 4.
+
+## What changed from version 3 to version 4
 
 Each change answers the trial of version 3 or the review of that trial
 (the open question U-4 names the records).

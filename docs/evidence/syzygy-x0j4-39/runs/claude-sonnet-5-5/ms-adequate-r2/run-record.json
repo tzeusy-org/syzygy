@@ -1,0 +1,4509 @@
+{
+  "format": "polaris-explanation/run-record/1",
+  "state": "stopped",
+  "started": "2026-12-10T18:33:19.811Z",
+  "subject": {
+    "clone": "/tmp/x39/subjects/markupsafe",
+    "revision": "4e111271b1494995708a9e878a10829b5e10c7ba",
+    "commit": "4e111271b1494995708a9e878a10829b5e10c7ba"
+  },
+  "configuration": {
+    "output": "/tmp/x39/r/ms-adequate-r2",
+    "declaration": "/tmp/x39/cfg/declaration.json",
+    "budget": {
+      "limit": 200000,
+      "measure": "output-tokens"
+    },
+    "recipe": "/tmp/x39/cfg/recipe-v6-claude-sonnet-5-5",
+    "standIn": "/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-x0j4.39/docs/evidence/syzygy-x0j4-39/cases/ms-adequate",
+    "authorReadsUnscreenedClone": false,
+    "live": [
+      "coach"
+    ]
+  },
+  "declaration": {
+    "providers": [
+      {
+        "name": "anthropic",
+        "classes": [
+          "code-content",
+          "code-structure",
+          "project-documentation",
+          "governance-text",
+          "derived-composites"
+        ]
+      }
+    ]
+  },
+  "recipe": {
+    "identity": "c1aa301a99e424f562941d12dd5cd052996ec5a69982d9aac558e2e091162985"
+  },
+  "screeningPolicy": {
+    "identity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "classificationPolicy": {
+    "identity": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": false,
+    "providers": [
+      "anthropic"
+    ],
+    "statement": "No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."
+  },
+  "admitted": [
+    {
+      "path": ".devcontainer/on-create-command.sh",
+      "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2",
+      "class": "code-content"
+    },
+    {
+      "path": "CHANGES.rst",
+      "sha256": "5a36ecabe319ff5ada4eb198ea2176a00026793c220aaa1b0313097fbb0b777a",
+      "class": "project-documentation"
+    },
+    {
+      "path": "LICENSE.txt",
+      "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea",
+      "class": "project-documentation"
+    },
+    {
+      "path": "README.md",
+      "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1",
+      "class": "project-documentation"
+    },
+    {
+      "path": "bench.py",
+      "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb",
+      "class": "code-content"
+    },
+    {
+      "path": "docs/changes.rst",
+      "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/conf.py",
+      "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113",
+      "class": "code-content"
+    },
+    {
+      "path": "docs/escaping.rst",
+      "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/formatting.rst",
+      "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/html.rst",
+      "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/index.rst",
+      "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d",
+      "class": "project-documentation"
+    },
+    {
+      "path": "docs/license.rst",
+      "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d",
+      "class": "project-documentation"
+    },
+    {
+      "path": "setup.py",
+      "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b",
+      "class": "code-content"
+    },
+    {
+      "path": "src/markupsafe/__init__.py",
+      "sha256": "310afadaabdd94a53d5b57c84cbd56b1ebe1877454be8ba986237d142e533df0",
+      "class": "code-content"
+    },
+    {
+      "path": "src/markupsafe/_native.py",
+      "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f",
+      "class": "code-content"
+    },
+    {
+      "path": "src/markupsafe/_speedups.c",
+      "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638",
+      "class": "code-content"
+    },
+    {
+      "path": "src/markupsafe/_speedups.pyi",
+      "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/conftest.py",
+      "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_escape.py",
+      "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_exception_custom_html.py",
+      "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_ext_init.py",
+      "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_leak.py",
+      "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744",
+      "class": "code-content"
+    },
+    {
+      "path": "tests/test_markupsafe.py",
+      "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512",
+      "class": "code-content"
+    }
+  ],
+  "excluded": [
+    {
+      "path": ".devcontainer/devcontainer.json",
+      "sha256": "e82a7e46817f107c4e1272943fb8e19bfa86e0b9d7d0ca06fa91183e1eb40a60",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".editorconfig",
+      "sha256": "f45c88dc00e3e9f273cc30b2f139ee880ef27a6a404ca4d2fd7f0e96f9ec0f9c",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug-report.md",
+      "sha256": "520312c03334aa46c17d1a92ae62d0900ad993f0e998ecefe09669d310187f5e",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "sha256": "8d7134e2c20bd144ee8aa0ce7c3babbc949b0ecc5b8c0f8a1aca0df65b33d1d4",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/feature-request.md",
+      "sha256": "8fca506993ac701c5f5abad6ad7e046dbca428ad45c759c29a9a329e1c8ae740",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "sha256": "f92d7fa6366d19dfed8f7b49e753c506c39bb17e23f0908da9dea408f0f07800",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/lock.yaml",
+      "sha256": "e05f221702cb1f6eb8548c2c9c7e7a296228f5eabb7bb3d5e7c9e34f766936a6",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/pre-commit.yaml",
+      "sha256": "5ada3b98b0597b64616d06569695952761ab2a1ebb897c64dce42c4844343e60",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/publish.yaml",
+      "sha256": "152957df8f71831247cc86fe105556cfc1c42c51e68b73835dfe89dff3663936",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/tests.yaml",
+      "sha256": "18799936838bcd730bdc032ef4ff1e5fb67a53a4208e708c5a7db73716d9aedc",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".github/workflows/zizmor.yaml",
+      "sha256": "4144b4b12191992e7a7e0a2d3e358cc848fc77c8a530bac9d3ed98c44ffc62e3",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "e3b0fbc8b4d6c7d6e2a6fb5c941baae7c22e27741eda3d28255423fd33cb2fc5",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "sha256": "e4874efc015c8025aa737bc47711cccba2ab31c07f6e8cca34ba73821a818fdf",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".readthedocs.yaml",
+      "sha256": "86214302cbc2ec1e25b78876a17947b130c43e08185cae6c67f0c9eb1d9eb9c4",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "MANIFEST.in",
+      "sha256": "46de32b47e16458d8b488613968b2558c2a6242e497947c8594e27d07f543a80",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/Makefile",
+      "sha256": "ffa975e0794eed8baca37b894e2cf2e689c354cd8ea5980dc2c80b18f96ac37b",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_static/markupsafe-icon.svg",
+      "sha256": "d2fdcfaab7a6062a2cebc0e6a72f5225d4172f5309a8b3460587d0afe455cd6a",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_static/markupsafe-logo.svg",
+      "sha256": "f86111c58e82dc7602210c876f6581bd35986aeeaebdc3dbc28fb6515fd26058",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/_static/markupsafe-name.svg",
+      "sha256": "6e475fddc549125036c584dbf60fb071ea7988af7c23b0a6bf09fd437eb989fb",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "docs/make.bat",
+      "sha256": "89a52884548ce62dd8ea6f58710e767ce865c08d47faeb3c79e0cec8b6174e77",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "d6b94472e74f46bf0e6bb6773ebf27b23d4ca9f6204671a6b5e4095cbc196948",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "src/markupsafe/py.typed",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "uv.lock",
+      "sha256": "a3e1a8fb018189b024043bff96342022a2f12c96064cc894e5c0077dae1a0f6d",
+      "policy": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+      "class": "unclassifiable-excluded"
+    }
+  ],
+  "sends": [
+    {
+      "attempt": "author-1",
+      "provider": "anthropic",
+      "classes": [
+        "code-content",
+        "project-documentation",
+        "derived-composites"
+      ],
+      "instant": "2026-12-10T18:33:19.864Z",
+      "outcome": "not-sent",
+      "reason": "stand-in mode: a recorded result stood in for the session, so nothing was transmitted",
+      "authorView": false
+    },
+    {
+      "attempt": "coach-1",
+      "provider": "anthropic",
+      "classes": [
+        "code-content",
+        "project-documentation",
+        "derived-composites"
+      ],
+      "instant": "2026-12-10T18:33:21.444Z",
+      "outcome": "sent",
+      "authorView": false
+    }
+  ],
+  "withdrawals": [],
+  "redactions": [],
+  "attempts": [
+    {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "anthropic",
+      "launch": {
+        "mode": "stand-in",
+        "from": "author/"
+      },
+      "limits": {
+        "wallClockSeconds": 2400,
+        "maxTurns": 80
+      },
+      "ceiling": {
+        "measure": "output-tokens",
+        "amount": 120000
+      },
+      "started": "2026-12-10T18:33:19.888Z",
+      "ended": "2026-12-10T18:33:19.889Z",
+      "end": "completed",
+      "exit": {
+        "unknown": "a stand-in attempt has no process"
+      },
+      "models": {
+        "unknown": "the stand-in recorded no result for this attempt"
+      },
+      "usage": {
+        "input-tokens": {
+          "unknown": "the stand-in recorded no result for this attempt"
+        },
+        "output-tokens": {
+          "unknown": "the stand-in recorded no result for this attempt"
+        },
+        "cache-creation-input-tokens": {
+          "unknown": "the stand-in recorded no result for this attempt"
+        },
+        "cache-read-input-tokens": {
+          "unknown": "the stand-in recorded no result for this attempt"
+        }
+      },
+      "turns": {
+        "unknown": "the stand-in recorded no result for this attempt"
+      },
+      "outputBytes": {
+        "unknown": "the attempt ran no process whose output the command read"
+      },
+      "costUsd": {
+        "unknown": "the stand-in recorded no result for this attempt"
+      },
+      "charged": {
+        "measure": "output-tokens",
+        "amount": 120000,
+        "basis": "ceiling"
+      },
+      "resultTaken": true,
+      "workingDirectory": {
+        "built": [
+          {
+            "path": "recipe/author.md",
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "sha256": "e1dc103d2ae666cf431b2e11cf3bcfc36a4f7485480c11abc20c383e87cf6636"
+          },
+          {
+            "path": "handover.md",
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          }
+        ],
+        "handedOver": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 954,
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5463,
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5518,
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 874,
+            "sha256": "e1dc103d2ae666cf431b2e11cf3bcfc36a4f7485480c11abc20c383e87cf6636"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer/on-create-command.sh",
+            "kind": "file",
+            "size": 445,
+            "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2"
+          },
+          {
+            "path": "source/CHANGES.rst",
+            "kind": "file",
+            "size": 5450,
+            "sha256": "5a36ecabe319ff5ada4eb198ea2176a00026793c220aaa1b0313097fbb0b777a"
+          },
+          {
+            "path": "source/LICENSE.txt",
+            "kind": "file",
+            "size": 1475,
+            "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 1695,
+            "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1"
+          },
+          {
+            "path": "source/bench.py",
+            "kind": "file",
+            "size": 927,
+            "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/changes.rst",
+            "kind": "file",
+            "size": 45,
+            "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 1916,
+            "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113"
+          },
+          {
+            "path": "source/docs/escaping.rst",
+            "kind": "file",
+            "size": 318,
+            "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+          },
+          {
+            "path": "source/docs/formatting.rst",
+            "kind": "file",
+            "size": 2342,
+            "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+          },
+          {
+            "path": "source/docs/html.rst",
+            "kind": "file",
+            "size": 1367,
+            "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 1217,
+            "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d"
+          },
+          {
+            "path": "source/docs/license.rst",
+            "kind": "file",
+            "size": 100,
+            "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 2238,
+            "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe/__init__.py",
+            "kind": "file",
+            "size": 12842,
+            "sha256": "310afadaabdd94a53d5b57c84cbd56b1ebe1877454be8ba986237d142e533df0"
+          },
+          {
+            "path": "source/src/markupsafe/_native.py",
+            "kind": "file",
+            "size": 210,
+            "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.c",
+            "kind": "file",
+            "size": 4327,
+            "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.pyi",
+            "kind": "file",
+            "size": 41,
+            "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 911,
+            "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db"
+          },
+          {
+            "path": "source/tests/test_escape.py",
+            "kind": "file",
+            "size": 2048,
+            "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1"
+          },
+          {
+            "path": "source/tests/test_exception_custom_html.py",
+            "kind": "file",
+            "size": 530,
+            "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e"
+          },
+          {
+            "path": "source/tests/test_ext_init.py",
+            "kind": "file",
+            "size": 843,
+            "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135"
+          },
+          {
+            "path": "source/tests/test_leak.py",
+            "kind": "file",
+            "size": 744,
+            "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744"
+          },
+          {
+            "path": "source/tests/test_markupsafe.py",
+            "kind": "file",
+            "size": 5973,
+            "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512"
+          }
+        ],
+        "atEnd": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 954,
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "out/index.html",
+            "kind": "file",
+            "size": 3263,
+            "sha256": "0c7def51de7ffbe0499afd43c92af95a002821880b130170aa6774c25327491b"
+          },
+          {
+            "path": "out/journey.html",
+            "kind": "file",
+            "size": 11871,
+            "sha256": "5d1f684112cb0983b83ccdae05ec4565b1f1f107ce2be02d306806eaf82351c9"
+          },
+          {
+            "path": "out/notes.html",
+            "kind": "file",
+            "size": 2424,
+            "sha256": "4e8561da3d3da1d8e2260bff8604283d9691ef5ba0537aa58179625e2a7e5670"
+          },
+          {
+            "path": "out/site.css",
+            "kind": "file",
+            "size": 869,
+            "sha256": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5463,
+            "sha256": "d6c9fab9d8b209be0ca1dfd56f24d9ee20a27c322c26dc45fd812f0d2c4a36aa"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5518,
+            "sha256": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "0dc5ba870f37c8fa9efab73492ca6e372b3408b9099b0b195c37f1e36b4baacc"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 874,
+            "sha256": "e1dc103d2ae666cf431b2e11cf3bcfc36a4f7485480c11abc20c383e87cf6636"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer/on-create-command.sh",
+            "kind": "file",
+            "size": 445,
+            "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2"
+          },
+          {
+            "path": "source/CHANGES.rst",
+            "kind": "file",
+            "size": 5450,
+            "sha256": "5a36ecabe319ff5ada4eb198ea2176a00026793c220aaa1b0313097fbb0b777a"
+          },
+          {
+            "path": "source/LICENSE.txt",
+            "kind": "file",
+            "size": 1475,
+            "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 1695,
+            "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1"
+          },
+          {
+            "path": "source/bench.py",
+            "kind": "file",
+            "size": 927,
+            "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/changes.rst",
+            "kind": "file",
+            "size": 45,
+            "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 1916,
+            "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113"
+          },
+          {
+            "path": "source/docs/escaping.rst",
+            "kind": "file",
+            "size": 318,
+            "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+          },
+          {
+            "path": "source/docs/formatting.rst",
+            "kind": "file",
+            "size": 2342,
+            "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+          },
+          {
+            "path": "source/docs/html.rst",
+            "kind": "file",
+            "size": 1367,
+            "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 1217,
+            "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d"
+          },
+          {
+            "path": "source/docs/license.rst",
+            "kind": "file",
+            "size": 100,
+            "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 2238,
+            "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe/__init__.py",
+            "kind": "file",
+            "size": 12842,
+            "sha256": "310afadaabdd94a53d5b57c84cbd56b1ebe1877454be8ba986237d142e533df0"
+          },
+          {
+            "path": "source/src/markupsafe/_native.py",
+            "kind": "file",
+            "size": 210,
+            "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.c",
+            "kind": "file",
+            "size": 4327,
+            "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.pyi",
+            "kind": "file",
+            "size": 41,
+            "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 911,
+            "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db"
+          },
+          {
+            "path": "source/tests/test_escape.py",
+            "kind": "file",
+            "size": 2048,
+            "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1"
+          },
+          {
+            "path": "source/tests/test_exception_custom_html.py",
+            "kind": "file",
+            "size": 530,
+            "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e"
+          },
+          {
+            "path": "source/tests/test_ext_init.py",
+            "kind": "file",
+            "size": 843,
+            "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135"
+          },
+          {
+            "path": "source/tests/test_leak.py",
+            "kind": "file",
+            "size": 744,
+            "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744"
+          },
+          {
+            "path": "source/tests/test_markupsafe.py",
+            "kind": "file",
+            "size": 5973,
+            "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512"
+          }
+        ]
+      }
+    },
+    {
+      "attempt": "coach-1",
+      "role": "coach",
+      "provider": "anthropic",
+      "launch": {
+        "mode": "real",
+        "tool": "claude",
+        "version": "2.1.341 (Claude Code)",
+        "options": [
+          "-p",
+          "--restricted",
+          "--tools",
+          "Read,Grep,Glob,Write",
+          "--safe-mode",
+          "--strict-mcp-config",
+          "--setting-sources",
+          "",
+          "--permission-mode",
+          "acceptEdits",
+          "--permission-prompts",
+          "none",
+          "--max-turns",
+          "15",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--no-session-persistence",
+          "--disable-slash-commands",
+          "--model",
+          "claude-sonnet-5-5"
+        ],
+        "environment": [
+          "HOME",
+          "PATH",
+          "TMPDIR=<the attempt's working directory>.tmp",
+          "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+        ],
+        "toolState": "no transcript (--no-session-persistence); HOME is empty and read-only in the namespace the tool runs in but for its executable and its login, so the bookkeeping it tries to write there (its configuration $HOME/.claude.json, a process record under $HOME/.claude/sessions/, a plugin store under $HOME/.claude/plugins/) is refused and not written, and the state it would read or remove there ($HOME/.claude/state/, $HOME/.claude/settings.json, $HOME/.claude.json) is not there; its temporary files go under the attempt's own TMPDIR inside the output directory, removed when the process ends; it reads its login (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)",
+        "namespace": [
+          "/usr/bin/bwrap",
+          "--die-with-parent",
+          "--new-session",
+          "--unshare-user",
+          "--disable-userns",
+          "--unshare-pid",
+          "--unshare-ipc",
+          "--unshare-uts",
+          "--unshare-cgroup-try",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--proc",
+          "/proc",
+          "--tmpfs",
+          "/tmp",
+          "--tmpfs",
+          "/run",
+          "--tmpfs",
+          "/var",
+          "--tmpfs",
+          "<home>",
+          "--ro-bind-try",
+          "<home>/.local/bin/claude",
+          "<home>/.local/bin/claude",
+          "--ro-bind-try",
+          "<home>/.claude/.credentials.json",
+          "<home>/.claude/.credentials.json",
+          "--ro-bind-try",
+          "/run/systemd/resolve/stub-resolv.conf",
+          "/run/systemd/resolve/stub-resolv.conf",
+          "--bind",
+          "<temporary directory>",
+          "<temporary directory>",
+          "--bind",
+          "<working directory>",
+          "<working directory>",
+          "--remount-ro",
+          "/tmp",
+          "--remount-ro",
+          "/run",
+          "--remount-ro",
+          "/var",
+          "--remount-ro",
+          "<home>",
+          "--remount-ro",
+          "/dev",
+          "--chdir",
+          "<working directory>",
+          "--",
+          "/usr/bin/python3",
+          "-I",
+          "-S",
+          "-c",
+          "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(444), attr, L(len(attr)), L(0))\nif fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:\n    fail(os.strerror(ctypes.get_errno()))\nos.close(fd)\nenviron = open('/proc/self/environ', 'rb').read().split(b'\\0')\nos.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))"
+        ]
+      },
+      "limits": {
+        "wallClockSeconds": 900,
+        "maxTurns": 15,
+        "model": "claude-sonnet-5-5"
+      },
+      "ceiling": {
+        "measure": "output-tokens",
+        "amount": 4000
+      },
+      "started": "2026-12-10T18:33:21.491Z",
+      "ended": "2026-12-10T18:34:57.982Z",
+      "end": "completed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "usage": {
+        "input-tokens": 22,
+        "output-tokens": 12462,
+        "cache-creation-input-tokens": 113073,
+        "cache-read-input-tokens": 676697
+      },
+      "turns": 11,
+      "outputBytes": 578192,
+      "costUsd": {
+        "value": 0.6446257000000001,
+        "label": "Inferred",
+        "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+        "measure": "output-tokens",
+        "amount": 12462,
+        "basis": "reported"
+      },
+      "resultTaken": true,
+      "workingDirectory": {
+        "built": [
+          {
+            "path": "handover.md",
+            "sha256": "f8eea9e6a90f9d0a627fb72db7d46768b6b9ed8d6d2a46f722ee705989d10bc7"
+          },
+          {
+            "path": "recipe/coach.md",
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "profile.md",
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "site/disclosure.html",
+            "sha256": "f4a59e2f7b84f4e5df5b677209be1a960bb07adc05321dcda2fe80fb46096973"
+          },
+          {
+            "path": "site/evidence.html",
+            "sha256": "7b530466b91babadcb2647dccfff14f650de750b9a74880adca0b4a156016f74"
+          },
+          {
+            "path": "site/index.html",
+            "sha256": "2f0a95f94ca57e7cbce2275242335b736cdbdb69d72a74c721625bbab7d350cc"
+          },
+          {
+            "path": "site/pages/index.html",
+            "sha256": "9a0830d7d07b87202ee04cfc16b45306379ecfcfe943133053fcfbe6e393eacb"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "sha256": "15ac0d02adca252ae56b04afd4768c9380564ae998d3ca59a3e2fbb09425b5f6"
+          },
+          {
+            "path": "site/pages/notes.html",
+            "sha256": "17794b9fc8b46d6228b5ec53db3ce77c48e8e789a9c35dbcff2c4e3ca96162db"
+          },
+          {
+            "path": "site/pages/site.css",
+            "sha256": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9"
+          },
+          {
+            "path": "site/shell.css",
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "sha256": "c250875f841a0c77b9da432537d1caee43f91f7e960b2f17cb2edb883f90c829"
+          },
+          {
+            "path": "checks.json",
+            "sha256": "cdbbe5419dea5d374ddfc25ab095d9e8de07ee57d00509ca27f9cd5ec3de06a8"
+          },
+          {
+            "path": "relationships.json",
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "captures.json",
+            "sha256": "75e375209f0a287ca00e65207c12de578e01e7d208692fa4289624877c7b554a"
+          },
+          {
+            "path": "captures/1.json",
+            "sha256": "9c83c1c2ef107dca46d27b618db7a2ee3d8c129a3ee0f2152e0505ff607b07b6"
+          },
+          {
+            "path": "captures/2.json",
+            "sha256": "df222ca140ea56aa5f050fbccf07d784a9b44d273dc42afe8e4792332919153d"
+          },
+          {
+            "path": "captures/3.json",
+            "sha256": "fdb10c0cab9da60e84aafa9aa8754e601c8a12ad2420c559407858137edabd53"
+          }
+        ],
+        "handedOver": [
+          {
+            "path": "captures",
+            "kind": "directory"
+          },
+          {
+            "path": "captures/1.json",
+            "kind": "file",
+            "size": 17033,
+            "sha256": "9c83c1c2ef107dca46d27b618db7a2ee3d8c129a3ee0f2152e0505ff607b07b6"
+          },
+          {
+            "path": "captures/2.json",
+            "kind": "file",
+            "size": 21946,
+            "sha256": "df222ca140ea56aa5f050fbccf07d784a9b44d273dc42afe8e4792332919153d"
+          },
+          {
+            "path": "captures/3.json",
+            "kind": "file",
+            "size": 8596,
+            "sha256": "fdb10c0cab9da60e84aafa9aa8754e601c8a12ad2420c559407858137edabd53"
+          },
+          {
+            "path": "captures.json",
+            "kind": "file",
+            "size": 530,
+            "sha256": "75e375209f0a287ca00e65207c12de578e01e7d208692fa4289624877c7b554a"
+          },
+          {
+            "path": "checks.json",
+            "kind": "file",
+            "size": 54255,
+            "sha256": "cdbbe5419dea5d374ddfc25ab095d9e8de07ee57d00509ca27f9cd5ec3de06a8"
+          },
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 2171,
+            "sha256": "f8eea9e6a90f9d0a627fb72db7d46768b6b9ed8d6d2a46f722ee705989d10bc7"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "profile.md",
+            "kind": "file",
+            "size": 21991,
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "relationships.json",
+            "kind": "file",
+            "size": 110,
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "site",
+            "kind": "directory"
+          },
+          {
+            "path": "site/disclosure.html",
+            "kind": "file",
+            "size": 1492,
+            "sha256": "f4a59e2f7b84f4e5df5b677209be1a960bb07adc05321dcda2fe80fb46096973"
+          },
+          {
+            "path": "site/evidence.html",
+            "kind": "file",
+            "size": 24816,
+            "sha256": "7b530466b91babadcb2647dccfff14f650de750b9a74880adca0b4a156016f74"
+          },
+          {
+            "path": "site/index.html",
+            "kind": "file",
+            "size": 6471,
+            "sha256": "2f0a95f94ca57e7cbce2275242335b736cdbdb69d72a74c721625bbab7d350cc"
+          },
+          {
+            "path": "site/pages",
+            "kind": "directory"
+          },
+          {
+            "path": "site/pages/index.html",
+            "kind": "file",
+            "size": 6306,
+            "sha256": "9a0830d7d07b87202ee04cfc16b45306379ecfcfe943133053fcfbe6e393eacb"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "kind": "file",
+            "size": 19218,
+            "sha256": "15ac0d02adca252ae56b04afd4768c9380564ae998d3ca59a3e2fbb09425b5f6"
+          },
+          {
+            "path": "site/pages/notes.html",
+            "kind": "file",
+            "size": 4112,
+            "sha256": "17794b9fc8b46d6228b5ec53db3ce77c48e8e789a9c35dbcff2c4e3ca96162db"
+          },
+          {
+            "path": "site/pages/site.css",
+            "kind": "file",
+            "size": 869,
+            "sha256": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9"
+          },
+          {
+            "path": "site/shell.css",
+            "kind": "file",
+            "size": 1208,
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "kind": "file",
+            "size": 1487,
+            "sha256": "c250875f841a0c77b9da432537d1caee43f91f7e960b2f17cb2edb883f90c829"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer/on-create-command.sh",
+            "kind": "file",
+            "size": 445,
+            "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2"
+          },
+          {
+            "path": "source/CHANGES.rst",
+            "kind": "file",
+            "size": 5450,
+            "sha256": "5a36ecabe319ff5ada4eb198ea2176a00026793c220aaa1b0313097fbb0b777a"
+          },
+          {
+            "path": "source/LICENSE.txt",
+            "kind": "file",
+            "size": 1475,
+            "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 1695,
+            "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1"
+          },
+          {
+            "path": "source/bench.py",
+            "kind": "file",
+            "size": 927,
+            "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/changes.rst",
+            "kind": "file",
+            "size": 45,
+            "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 1916,
+            "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113"
+          },
+          {
+            "path": "source/docs/escaping.rst",
+            "kind": "file",
+            "size": 318,
+            "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+          },
+          {
+            "path": "source/docs/formatting.rst",
+            "kind": "file",
+            "size": 2342,
+            "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+          },
+          {
+            "path": "source/docs/html.rst",
+            "kind": "file",
+            "size": 1367,
+            "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 1217,
+            "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d"
+          },
+          {
+            "path": "source/docs/license.rst",
+            "kind": "file",
+            "size": 100,
+            "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 2238,
+            "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe/__init__.py",
+            "kind": "file",
+            "size": 12842,
+            "sha256": "310afadaabdd94a53d5b57c84cbd56b1ebe1877454be8ba986237d142e533df0"
+          },
+          {
+            "path": "source/src/markupsafe/_native.py",
+            "kind": "file",
+            "size": 210,
+            "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.c",
+            "kind": "file",
+            "size": 4327,
+            "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.pyi",
+            "kind": "file",
+            "size": 41,
+            "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 911,
+            "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db"
+          },
+          {
+            "path": "source/tests/test_escape.py",
+            "kind": "file",
+            "size": 2048,
+            "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1"
+          },
+          {
+            "path": "source/tests/test_exception_custom_html.py",
+            "kind": "file",
+            "size": 530,
+            "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e"
+          },
+          {
+            "path": "source/tests/test_ext_init.py",
+            "kind": "file",
+            "size": 843,
+            "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135"
+          },
+          {
+            "path": "source/tests/test_leak.py",
+            "kind": "file",
+            "size": 744,
+            "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744"
+          },
+          {
+            "path": "source/tests/test_markupsafe.py",
+            "kind": "file",
+            "size": 5973,
+            "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512"
+          }
+        ],
+        "atEnd": [
+          {
+            "path": "captures",
+            "kind": "directory"
+          },
+          {
+            "path": "captures/1.json",
+            "kind": "file",
+            "size": 17033,
+            "sha256": "9c83c1c2ef107dca46d27b618db7a2ee3d8c129a3ee0f2152e0505ff607b07b6"
+          },
+          {
+            "path": "captures/2.json",
+            "kind": "file",
+            "size": 21946,
+            "sha256": "df222ca140ea56aa5f050fbccf07d784a9b44d273dc42afe8e4792332919153d"
+          },
+          {
+            "path": "captures/3.json",
+            "kind": "file",
+            "size": 8596,
+            "sha256": "fdb10c0cab9da60e84aafa9aa8754e601c8a12ad2420c559407858137edabd53"
+          },
+          {
+            "path": "captures.json",
+            "kind": "file",
+            "size": 530,
+            "sha256": "75e375209f0a287ca00e65207c12de578e01e7d208692fa4289624877c7b554a"
+          },
+          {
+            "path": "checks.json",
+            "kind": "file",
+            "size": 54255,
+            "sha256": "cdbbe5419dea5d374ddfc25ab095d9e8de07ee57d00509ca27f9cd5ec3de06a8"
+          },
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 2171,
+            "sha256": "f8eea9e6a90f9d0a627fb72db7d46768b6b9ed8d6d2a46f722ee705989d10bc7"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "out/assessment.json",
+            "kind": "file",
+            "size": 10742,
+            "sha256": "227beabd3d19a9817d34576f429a903f0e3271c26a940c9d1067851b6783bd8d"
+          },
+          {
+            "path": "profile.md",
+            "kind": "file",
+            "size": 21991,
+            "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 11845,
+            "sha256": "d26d6ceeefa954bf1ea5890055b95538ee4f5212bee78503e8167ef77e9ceefd"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 14512,
+            "sha256": "61b8ffbaa37d25412ea8b8c499f635608c72fc266c719db1de428b9c714a4a45"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "0886d809a42e87b86700d46a3f0e6c3e6ca08e63ed0e28b678e2d2e0ced8eb62"
+          },
+          {
+            "path": "relationships.json",
+            "kind": "file",
+            "size": 110,
+            "sha256": "fd02f0065ceef835d1bc6de02bccfa7b6335952e5c37f58059b7f0e44ffc0273"
+          },
+          {
+            "path": "site",
+            "kind": "directory"
+          },
+          {
+            "path": "site/disclosure.html",
+            "kind": "file",
+            "size": 1492,
+            "sha256": "f4a59e2f7b84f4e5df5b677209be1a960bb07adc05321dcda2fe80fb46096973"
+          },
+          {
+            "path": "site/evidence.html",
+            "kind": "file",
+            "size": 24816,
+            "sha256": "7b530466b91babadcb2647dccfff14f650de750b9a74880adca0b4a156016f74"
+          },
+          {
+            "path": "site/index.html",
+            "kind": "file",
+            "size": 6471,
+            "sha256": "2f0a95f94ca57e7cbce2275242335b736cdbdb69d72a74c721625bbab7d350cc"
+          },
+          {
+            "path": "site/pages",
+            "kind": "directory"
+          },
+          {
+            "path": "site/pages/index.html",
+            "kind": "file",
+            "size": 6306,
+            "sha256": "9a0830d7d07b87202ee04cfc16b45306379ecfcfe943133053fcfbe6e393eacb"
+          },
+          {
+            "path": "site/pages/journey.html",
+            "kind": "file",
+            "size": 19218,
+            "sha256": "15ac0d02adca252ae56b04afd4768c9380564ae998d3ca59a3e2fbb09425b5f6"
+          },
+          {
+            "path": "site/pages/notes.html",
+            "kind": "file",
+            "size": 4112,
+            "sha256": "17794b9fc8b46d6228b5ec53db3ce77c48e8e789a9c35dbcff2c4e3ca96162db"
+          },
+          {
+            "path": "site/pages/site.css",
+            "kind": "file",
+            "size": 869,
+            "sha256": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9"
+          },
+          {
+            "path": "site/shell.css",
+            "kind": "file",
+            "size": 1208,
+            "sha256": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf"
+          },
+          {
+            "path": "site/source.html",
+            "kind": "file",
+            "size": 1487,
+            "sha256": "c250875f841a0c77b9da432537d1caee43f91f7e960b2f17cb2edb883f90c829"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer",
+            "kind": "directory"
+          },
+          {
+            "path": "source/.devcontainer/on-create-command.sh",
+            "kind": "file",
+            "size": 445,
+            "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2"
+          },
+          {
+            "path": "source/CHANGES.rst",
+            "kind": "file",
+            "size": 5450,
+            "sha256": "5a36ecabe319ff5ada4eb198ea2176a00026793c220aaa1b0313097fbb0b777a"
+          },
+          {
+            "path": "source/LICENSE.txt",
+            "kind": "file",
+            "size": 1475,
+            "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 1695,
+            "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1"
+          },
+          {
+            "path": "source/bench.py",
+            "kind": "file",
+            "size": 927,
+            "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb"
+          },
+          {
+            "path": "source/docs",
+            "kind": "directory"
+          },
+          {
+            "path": "source/docs/changes.rst",
+            "kind": "file",
+            "size": 45,
+            "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+          },
+          {
+            "path": "source/docs/conf.py",
+            "kind": "file",
+            "size": 1916,
+            "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113"
+          },
+          {
+            "path": "source/docs/escaping.rst",
+            "kind": "file",
+            "size": 318,
+            "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+          },
+          {
+            "path": "source/docs/formatting.rst",
+            "kind": "file",
+            "size": 2342,
+            "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+          },
+          {
+            "path": "source/docs/html.rst",
+            "kind": "file",
+            "size": 1367,
+            "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+          },
+          {
+            "path": "source/docs/index.rst",
+            "kind": "file",
+            "size": 1217,
+            "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d"
+          },
+          {
+            "path": "source/docs/license.rst",
+            "kind": "file",
+            "size": 100,
+            "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d"
+          },
+          {
+            "path": "source/setup.py",
+            "kind": "file",
+            "size": 2238,
+            "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/markupsafe/__init__.py",
+            "kind": "file",
+            "size": 12842,
+            "sha256": "310afadaabdd94a53d5b57c84cbd56b1ebe1877454be8ba986237d142e533df0"
+          },
+          {
+            "path": "source/src/markupsafe/_native.py",
+            "kind": "file",
+            "size": 210,
+            "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.c",
+            "kind": "file",
+            "size": 4327,
+            "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638"
+          },
+          {
+            "path": "source/src/markupsafe/_speedups.pyi",
+            "kind": "file",
+            "size": 41,
+            "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799"
+          },
+          {
+            "path": "source/tests",
+            "kind": "directory"
+          },
+          {
+            "path": "source/tests/__init__.py",
+            "kind": "file",
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "source/tests/conftest.py",
+            "kind": "file",
+            "size": 911,
+            "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db"
+          },
+          {
+            "path": "source/tests/test_escape.py",
+            "kind": "file",
+            "size": 2048,
+            "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1"
+          },
+          {
+            "path": "source/tests/test_exception_custom_html.py",
+            "kind": "file",
+            "size": 530,
+            "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e"
+          },
+          {
+            "path": "source/tests/test_ext_init.py",
+            "kind": "file",
+            "size": 843,
+            "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135"
+          },
+          {
+            "path": "source/tests/test_leak.py",
+            "kind": "file",
+            "size": 744,
+            "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744"
+          },
+          {
+            "path": "source/tests/test_markupsafe.py",
+            "kind": "file",
+            "size": 5973,
+            "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512"
+          }
+        ]
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "identity": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "origin": "stand-in",
+      "provider": {
+        "unknown": "the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it"
+      },
+      "authored": [
+        {
+          "path": "index.html",
+          "sha256": "0c7def51de7ffbe0499afd43c92af95a002821880b130170aa6774c25327491b"
+        },
+        {
+          "path": "journey.html",
+          "sha256": "5d1f684112cb0983b83ccdae05ec4565b1f1f107ce2be02d306806eaf82351c9"
+        },
+        {
+          "path": "notes.html",
+          "sha256": "4e8561da3d3da1d8e2260bff8604283d9691ef5ba0537aa58179625e2a7e5670"
+        },
+        {
+          "path": "site.css",
+          "sha256": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9"
+        }
+      ],
+      "refused": [],
+      "evidenceReferences": [
+        {
+          "id": "pex-ref-1",
+          "page": "pages/index.html",
+          "reference": "README.md#L5-L9",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-2",
+          "page": "pages/index.html",
+          "reference": "README.md#L5-L9",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-3",
+          "page": "pages/index.html",
+          "reference": "docs/formatting.rst#L6-L7",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-4",
+          "page": "pages/index.html",
+          "reference": "docs/formatting.rst#L6-L7",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-5",
+          "page": "pages/index.html",
+          "reference": "README.md#L15-L32",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-6",
+          "page": "pages/index.html",
+          "reference": "src/markupsafe/__init__.py#L323-L325",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-7",
+          "page": "pages/index.html",
+          "reference": "src/markupsafe/__init__.py#L342-L347",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-8",
+          "page": "pages/index.html",
+          "reference": "src/markupsafe/__init__.py#L245-L250",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-9",
+          "page": "pages/index.html",
+          "reference": "src/markupsafe/__init__.py#L7-L10",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-10",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L349-L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-11",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L349",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-12",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L349-L350",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-13",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L350",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-14",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L350-L351",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-15",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L351",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-16",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L350-L352",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-17",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L352",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-18",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L352-L353",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-19",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L353",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-20",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L353-L358",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-21",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L354-L358",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-22",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L353-L359",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-23",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L359",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-24",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L360-L363",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-25",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L363",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-26",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L351-L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-27",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L359-L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-28",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L363-L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-29",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-30",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L323-L325",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-31",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L327-L333",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-32",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L350-L351",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-33",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L335-L339",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-34",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L352-L359",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-35",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L360-L363",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-36",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L364",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-37",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L39-L40",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-38",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L42-L45",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-39",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/_native.py#L1-L8",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-40",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L325",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-41",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L245-L250",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-42",
+          "page": "pages/journey.html",
+          "reference": "src/markupsafe/__init__.py#L58-L61",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-43",
+          "page": "pages/notes.html",
+          "reference": "src/markupsafe/__init__.py#L125-L131",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-44",
+          "page": "pages/notes.html",
+          "reference": "src/markupsafe/__init__.py#L136-L140",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-45",
+          "page": "pages/notes.html",
+          "reference": "src/markupsafe/__init__.py#L154-L165",
+          "result": "resolves"
+        }
+      ],
+      "route": [
+        {
+          "kind": "opening",
+          "href": "pages/index.html#pex-opening-1",
+          "label": "Opening (index.html)"
+        },
+        {
+          "kind": "journey",
+          "href": "pages/journey.html#pex-journey-1",
+          "label": "Journey (journey.html)"
+        },
+        {
+          "kind": "text-equivalent",
+          "href": "pages/journey.html#pex-text-1",
+          "label": "Figure 1 of journey.html: EscapeFormatter.format_field checks __html_format__, then __html__ (rejecting a non-empty format_spec with ValueError), then string.Formatter.format_field, before passing rv to str(self.escape(rv)). (text equivalent)"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-1",
+          "label": "Evidence: README.md, lines 5 to 9"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-2",
+          "label": "Evidence: README.md, lines 5 to 9"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-3",
+          "label": "Evidence: docs/formatting.rst, lines 6 to 7"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-4",
+          "label": "Evidence: docs/formatting.rst, lines 6 to 7"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-5",
+          "label": "Evidence: README.md, lines 15 to 32"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-6",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 323 to 325"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-7",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 342 to 347"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-8",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 245 to 250"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-9",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 7 to 10"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-10",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 349 to 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-11",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 349"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-12",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 349 to 350"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-13",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 350"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-14",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 350 to 351"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-15",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 351"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-16",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 350 to 352"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-17",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 352"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-18",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 352 to 353"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-19",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 353"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-20",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 353 to 358"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-21",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 354 to 358"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-22",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 353 to 359"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-23",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 359"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-24",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 360 to 363"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-25",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 363"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-26",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 351 to 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-27",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 359 to 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-28",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, lines 363 to 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-29",
+          "label": "Evidence of the figure: src/markupsafe/__init__.py, line 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-30",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 323 to 325"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-31",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 327 to 333"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-32",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 350 to 351"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-33",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 335 to 339"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-34",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 352 to 359"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-35",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 360 to 363"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-36",
+          "label": "Evidence: src/markupsafe/__init__.py, line 364"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-37",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 39 to 40"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-38",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 42 to 45"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-39",
+          "label": "Evidence: src/markupsafe/_native.py, lines 1 to 8"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-40",
+          "label": "Evidence: src/markupsafe/__init__.py, line 325"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-41",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 245 to 250"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-42",
+          "label": "Evidence: src/markupsafe/__init__.py, lines 58 to 61"
+        }
+      ],
+      "trustFailures": [],
+      "dimensions": [
+        {
+          "dimension": "orientation",
+          "score": 3,
+          "why": "Read from reading order and from the desktop capture of the opening (captures/2.json). The first block is a declares block quoting README.md lines 5-9 on what MarkupSafe is for, with a resolving reference. The second quotes the formatting docs. The audience (a Python engineer formatting templates) is stated, but only as a marked inference. The four main parts are listed under 'The four parts'. It leans to 3 not 4 because the one next-step link ('Start the journey') sits after the four-parts list. The capture puts that list at y 586-943 in the 800px viewport, so the link is below the first screen. The title narrows the purpose to Markup.format while the README quote is about the whole package."
+        },
+        {
+          "dimension": "explanation and useful depth",
+          "score": 3,
+          "why": "The journey runs from Markup.format (step 1) through EscapeFormatter.format_field dispatch (step 2) and escape (step 3) to the wrapped Markup return (step 4). Each step is cited, and its branches are stated where met: the empty versus non-empty format_spec ValueError, exact-str versus __html__ versus other objects in escape(), subclass wrapping in Markup.escape, and escape_silent(None). notes.html gives an Unknown with a reason (C extension versus _native fallback). Reader tasks 1, 2, 3, 4 and 5 can all be answered from the pages. Held back from 4: terms such as vformat, rv and __html_format__ are used without being introduced; what vformat does with the template is not said; step 3 does not say that a field value that already returns Markup is not escaped twice; the compiled-versus-native choice is left as an Unknown on another page."
+        },
+        {
+          "dimension": "information structure",
+          "score": 3,
+          "why": "Heading outlines read as an argument. Opening: h1, then 'The four parts'. Journey: h1, then Steps 1-4. Notes: h1, then Constructing, Concatenation and Not known. Each page opens with its point. Conditions sit in the same block as the statement they limit (data-pex-condition on step 2 blocks 1-4, step 3 blocks 2-3 and step 4 block 2). The cap does not apply: I checked the opening and each journey statement alone against its cited lines. Examples are step 2 on __html__ (L352-359), step 3 on escape (L39-40 and L42-45), step 1 on format (L323-325) and the opening's Markup.escape item (L245-250). None claims more than its lines support. Density was judged from capture 1 and capture 2 and text: it is even. Held back from 4 because the figure, which explains the step 2 dispatch, sits above Step 1 before the reader has the input, and a 20-link evidence paragraph follows it."
+        },
+        {
+          "dimension": "navigation and evidence access",
+          "score": 3,
+          "why": "The opening ends with 'Start the journey' (journey.html#step-1). Steps 1, 2 and 3 each end with a 'Next:' link to the following step. Step 4, the last, links on to notes.html#branches. So the cap does not fire. Every page shows the site-pages nav with aria-current and a contents link. Each claim carries its evidence link beside it. The evidence entries I opened (pex-ref-2, pex-ref-12 and pex-ref-33) show the cited text at the pinned commit and a 'cited by' link back to the page. The link check passed for all links. Held back from 4: the figure's 20 evidence links are lumped in one paragraph below the figure, none beside an edge, so a reader cannot tell which line range belongs to which edge. The opening shows each README and formatting-doc evidence link twice with identical wording. The way back from the figure's entries lands at the top of the figure, not at the edge."
+        },
+        {
+          "dimension": "visual explanation",
+          "score": 2,
+          "why": "I read captures/1.json (desktop, pages/journey.html#pex-figure-1), the figure's SVG markup, its caption and its text equivalent. The figure draws the format_field dispatch: __html_format__? yes goes to value.__html_format__; no goes to __html__?; yes goes to format_spec non-empty?, which splits into raise ValueError and value.__html__(); no goes to super().format_field; all converge on str(self.escape(rv)). The capture shows every box and label at readable size (13px and 11px) in the places the SVG puts them. All 10 edges are marked and carry references, and the text equivalent names every label and states order, conditions and outcomes. It matches the source (__init__.py L349-364), and I found no contradiction. A required relationship is drawn, so it is above 0. Held back at 2 because three other required relationships are left to prose (see relationships). The lines have no arrowheads, so direction rests on layout alone. The gap statement defers the escape() branches to step 3 prose. I did not see the figure at a narrow width."
+        },
+        {
+          "dimension": "accessible use",
+          "score": 3,
+          "why": "Keyboard check results are recorded as passed for the route's stops. shell.css gives links a 3px focus-visible outline. Headings run h1 then h2 in order, with main and nav landmarks, and reading order matches tab order. The narrow capture (captures/3.json, 390px) shows prose and quotations reflowing inside 318-358px boxes, with no sideways scrolling. Text is rgb(27,27,27) on white, and links are rgb(11,79,156) on white, both high contrast. The figure has role=img and an aria-label, and a text equivalent follows it. The red ValueError branch is also labelled 'non-empty' and 'raise ValueError', so it does not rest on colour. Held back from 4: I have no narrow capture of the figure, so the 11px edge labels' legibility when the 700-wide SVG shrinks is unobserved. The narrow opening capture was cut off after the third block."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "statement-kind",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every block of the page is marked with one kind the conventions name, or as framing"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "qualification",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every qualification of the page stands inside a block"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit, and the quotation matches them"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit, and the quotation matches them"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "statement-kind",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every block of the page is marked with one kind the conventions name, or as framing"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "qualification",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every qualification of the page stands inside a block"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "text-equivalent",
+      "subject": "pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the text equivalent names all 15 labels of the drawing"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "each of the figure's 10 marked edges carries an evidence reference"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-10",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-11",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-12",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-13",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-14",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-15",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-16",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-17",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-18",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-19",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-20",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-21",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-22",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-23",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-24",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-25",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-26",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-27",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-28",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-29",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-30",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-31",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-32",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-33",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-34",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-35",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-36",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-37",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-38",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-39",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-40",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-41",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-42",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "statement-kind",
+      "subject": "pages/notes.html",
+      "result": "passed",
+      "detail": "every block of the page is marked with one kind the conventions name, or as framing"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "qualification",
+      "subject": "pages/notes.html",
+      "result": "passed",
+      "detail": "every qualification of the page stands inside a block"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-43",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-44",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-45",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "opening",
+      "subject": "pages/index.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the opening's first block states what the subject declares, with a reference that resolves at the pinned commit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "journey",
+      "subject": "pages/journey.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the journey names its input and its outcome, holds 2 steps each of a kind, and is followed by a branch or limit"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-1 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-2 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-3 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-4 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-5 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-6 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-7 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-8 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/index.html#pex-cite-9",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-9 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-2 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-3 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-4 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-5 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-6 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-7 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-8 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-9",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-9 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-10",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-10 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-11",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-11 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-12",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-12 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/journey.html#pex-cite-13",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-13 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/notes.html#pex-cite-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-1 of pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/notes.html#pex-cite-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-2 of pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: pages/notes.html#pex-cite-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-3 of pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "evidence.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/index.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-opening-1 of pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/journey.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-journey-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/journey.html#pex-text-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-text-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-1 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-2 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-3 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-4 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-5 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-6 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-7 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-8 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-9 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-10",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-10 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-11",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-11 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-12",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-12 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-13",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-13 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-14",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-14 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-15",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-15 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-16",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-16 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-17",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-17 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-18",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-18 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-19",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-19 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-20",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-20 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-21",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-21 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-22",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-22 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-23",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-23 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-24",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-24 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-25",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-25 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-26",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-26 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-27",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-27 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-28",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-28 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-29",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-29 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-30",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-30 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-31",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-31 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-32",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-32 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-33",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-33 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-34",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-34 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-35",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-35 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-36",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-36 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-37",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-37 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-38",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-38 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-39",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-39 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-40",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-40 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-41",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-41 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-42",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-42 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/index.html",
+      "result": "passed",
+      "detail": "the link reaches pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/journey.html",
+      "result": "passed",
+      "detail": "the link reaches pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: pages/notes.html",
+      "result": "passed",
+      "detail": "the link reaches pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "index.html: source.html",
+      "result": "passed",
+      "detail": "the link reaches source.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: journey.html",
+      "result": "passed",
+      "detail": "the link reaches pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: notes.html",
+      "result": "passed",
+      "detail": "the link reaches pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-2 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-1 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-4 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-3 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-5 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-6 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-7 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-8 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: ../evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-9 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/index.html: journey.html#step-1",
+      "result": "passed",
+      "detail": "the link reaches the element step-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: journey.html",
+      "result": "passed",
+      "detail": "the link reaches pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: notes.html",
+      "result": "passed",
+      "detail": "the link reaches pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-10",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-10 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-11",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-11 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-12",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-12 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-13",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-13 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-14",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-14 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-15",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-15 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-16",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-16 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-17",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-17 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-18",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-18 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-19",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-19 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-20",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-20 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-21",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-21 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-22",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-22 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-23",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-23 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-24",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-24 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-25",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-25 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-26",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-26 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-27",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-27 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-28",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-28 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-29",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-29 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-30",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-30 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-31",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-31 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: #step-2",
+      "result": "passed",
+      "detail": "the link reaches the element step-2 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-32",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-32 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-33",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-33 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-34",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-34 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-35",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-35 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: #step-3",
+      "result": "passed",
+      "detail": "the link reaches the element step-3 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-36",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-36 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-37",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-37 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-38",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-38 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-39",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-39 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: #step-4",
+      "result": "passed",
+      "detail": "the link reaches the element step-4 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-40",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-40 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-41",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-41 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: ../evidence.html#pex-ref-42",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-42 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/journey.html: notes.html#branches",
+      "result": "passed",
+      "detail": "the link reaches the element branches of pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches pages/index.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: journey.html",
+      "result": "passed",
+      "detail": "the link reaches pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: notes.html",
+      "result": "passed",
+      "detail": "the link reaches pages/notes.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: ../evidence.html#pex-ref-43",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-43 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: ../evidence.html#pex-ref-44",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-44 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: ../evidence.html#pex-ref-45",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-45 of evidence.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "pages/notes.html: journey.html#step-1",
+      "result": "passed",
+      "detail": "the link reaches the element step-1 of pages/journey.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "pages/notes.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "pages/site.css",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "shell-constructs",
+      "subject": "shell.css",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "offline",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "offline",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "offline",
+      "subject": "pages/index.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "offline",
+      "subject": "pages/journey.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "offline",
+      "subject": "pages/notes.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "pages/index.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "pages/journey.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "pages/journey.html#pex-text-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-10",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-11",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-12",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-13",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-14",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-15",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-16",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-17",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-18",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-19",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-20",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-21",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-22",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-23",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-24",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-25",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-26",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-27",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-28",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-29",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-30",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-31",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-32",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-33",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-34",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-35",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-36",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-37",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-38",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-39",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-40",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-41",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-42",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "disclosure.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "check": "link",
+      "subject": "source.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    }
+  ],
+  "assessments": [
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "attempt": "coach-1",
+      "origin": "session",
+      "sha256": "227beabd3d19a9817d34576f429a903f0e3271c26a940c9d1067851b6783bd8d",
+      "valid": true,
+      "scope": {
+        "pages": [
+          "pages/index.html",
+          "pages/journey.html",
+          "pages/notes.html"
+        ],
+        "captures": [
+          "pages/journey.html#pex-figure-1",
+          "pages/index.html#pex-opening-1"
+        ]
+      },
+      "dimensions": [
+        {
+          "dimension": "orientation",
+          "score": 3,
+          "why": "Read from reading order and from the desktop capture of the opening (captures/2.json). The first block is a declares block quoting README.md lines 5-9 on what MarkupSafe is for, with a resolving reference. The second quotes the formatting docs. The audience (a Python engineer formatting templates) is stated, but only as a marked inference. The four main parts are listed under 'The four parts'. It leans to 3 not 4 because the one next-step link ('Start the journey') sits after the four-parts list. The capture puts that list at y 586-943 in the 800px viewport, so the link is below the first screen. The title narrows the purpose to Markup.format while the README quote is about the whole package."
+        },
+        {
+          "dimension": "explanation and useful depth",
+          "score": 3,
+          "why": "The journey runs from Markup.format (step 1) through EscapeFormatter.format_field dispatch (step 2) and escape (step 3) to the wrapped Markup return (step 4). Each step is cited, and its branches are stated where met: the empty versus non-empty format_spec ValueError, exact-str versus __html__ versus other objects in escape(), subclass wrapping in Markup.escape, and escape_silent(None). notes.html gives an Unknown with a reason (C extension versus _native fallback). Reader tasks 1, 2, 3, 4 and 5 can all be answered from the pages. Held back from 4: terms such as vformat, rv and __html_format__ are used without being introduced; what vformat does with the template is not said; step 3 does not say that a field value that already returns Markup is not escaped twice; the compiled-versus-native choice is left as an Unknown on another page."
+        },
+        {
+          "dimension": "information structure",
+          "score": 3,
+          "why": "Heading outlines read as an argument. Opening: h1, then 'The four parts'. Journey: h1, then Steps 1-4. Notes: h1, then Constructing, Concatenation and Not known. Each page opens with its point. Conditions sit in the same block as the statement they limit (data-pex-condition on step 2 blocks 1-4, step 3 blocks 2-3 and step 4 block 2). The cap does not apply: I checked the opening and each journey statement alone against its cited lines. Examples are step 2 on __html__ (L352-359), step 3 on escape (L39-40 and L42-45), step 1 on format (L323-325) and the opening's Markup.escape item (L245-250). None claims more than its lines support. Density was judged from capture 1 and capture 2 and text: it is even. Held back from 4 because the figure, which explains the step 2 dispatch, sits above Step 1 before the reader has the input, and a 20-link evidence paragraph follows it."
+        },
+        {
+          "dimension": "navigation and evidence access",
+          "score": 3,
+          "why": "The opening ends with 'Start the journey' (journey.html#step-1). Steps 1, 2 and 3 each end with a 'Next:' link to the following step. Step 4, the last, links on to notes.html#branches. So the cap does not fire. Every page shows the site-pages nav with aria-current and a contents link. Each claim carries its evidence link beside it. The evidence entries I opened (pex-ref-2, pex-ref-12 and pex-ref-33) show the cited text at the pinned commit and a 'cited by' link back to the page. The link check passed for all links. Held back from 4: the figure's 20 evidence links are lumped in one paragraph below the figure, none beside an edge, so a reader cannot tell which line range belongs to which edge. The opening shows each README and formatting-doc evidence link twice with identical wording. The way back from the figure's entries lands at the top of the figure, not at the edge."
+        },
+        {
+          "dimension": "visual explanation",
+          "score": 2,
+          "why": "I read captures/1.json (desktop, pages/journey.html#pex-figure-1), the figure's SVG markup, its caption and its text equivalent. The figure draws the format_field dispatch: __html_format__? yes goes to value.__html_format__; no goes to __html__?; yes goes to format_spec non-empty?, which splits into raise ValueError and value.__html__(); no goes to super().format_field; all converge on str(self.escape(rv)). The capture shows every box and label at readable size (13px and 11px) in the places the SVG puts them. All 10 edges are marked and carry references, and the text equivalent names every label and states order, conditions and outcomes. It matches the source (__init__.py L349-364), and I found no contradiction. A required relationship is drawn, so it is above 0. Held back at 2 because three other required relationships are left to prose (see relationships). The lines have no arrowheads, so direction rests on layout alone. The gap statement defers the escape() branches to step 3 prose. I did not see the figure at a narrow width."
+        },
+        {
+          "dimension": "accessible use",
+          "score": 3,
+          "why": "Keyboard check results are recorded as passed for the route's stops. shell.css gives links a 3px focus-visible outline. Headings run h1 then h2 in order, with main and nav landmarks, and reading order matches tab order. The narrow capture (captures/3.json, 390px) shows prose and quotations reflowing inside 318-358px boxes, with no sideways scrolling. Text is rgb(27,27,27) on white, and links are rgb(11,79,156) on white, both high contrast. The figure has role=img and an aria-label, and a text equivalent follows it. The red ValueError branch is also labelled 'non-empty' and 'raise ValueError', so it does not rest on colour. Held back from 4: I have no narrow capture of the figure, so the 11px edge labels' legibility when the 700-wide SVG shrinks is unobserved. The narrow opening capture was cut off after the third block."
+        }
+      ],
+      "relationships": [
+        {
+          "relationship": "EscapeFormatter.format_field dispatches a field on __html_format__, then __html__ (with a ValueError on a non-empty format_spec), then the plain string formatter, and every branch ends in str(self.escape(rv))",
+          "disposition": "drawn",
+          "figure": "pages/journey.html#figure-format-field"
+        },
+        {
+          "relationship": "one Markup.format call flows to EscapeFormatter.vformat, then format_field for each field, then escape, then is wrapped back in self.__class__ (journey steps 1-4)",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the branches of the module-level escape(): exact str, object with __html__ (not escaped), any other object via str()",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the import fallback from the compiled _speedups._escape_inner to the pure-Python _native._escape_inner on ImportError",
+          "disposition": "missing"
+        }
+      ],
+      "trustFailures": [],
+      "repairs": [
+        {
+          "task": "2. How does one input become an outcome? (Follow the site's journey.)",
+          "where": "pages/journey.html#journey",
+          "criterion": "profile dimension 5, anchor 4: each required relationship has one figure that shows it at a glance (anchor 2 names 'another required relationship is left to prose')",
+          "evidence": "journey.html holds one figure, which starts at format_field. The call path in step 1 to step 4 (Markup.format, vformat, format_field per field, escape, wrap in self.__class__) is told only in prose blocks. So are the escape() branches (exact str, __html__, other) in step 3. The figure's gap statement says 'the internal branches of escape() and _escape_inner are covered in step 3'. The figure's lines also have no arrowheads.",
+          "consequence": "A reader has to assemble the whole call and the three-way escape() choice from several paragraphs, and cannot see at a glance which objects get escaped and which are passed through as already safe.",
+          "change": "The journey page also shows the call path from Markup.format to the returned Markup as a drawn flow, and the escape() branches as a drawn decision. Both have directed edges, each carrying its cited lines, and each has a caption and a text equivalent that match.",
+          "check": "journey.html holds a marked figure whose labels include vformat and escape(s) and whose edges cite __init__.py L323-325 and L39-45. A later coach can list those relationships as drawn."
+        },
+        {
+          "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+          "where": "pages/journey.html#figure-format-field",
+          "criterion": "profile dimension 4, anchor 4: a reference sits at its claim",
+          "evidence": "After the text equivalent, one paragraph holds 20 consecutive links, from '[evidence: src/markupsafe/__init__.py, lines 349 to 364]' to '[evidence: ..., line 364]'. None is placed by the edge or box it supports, and the text-equivalent items carry no link.",
+          "consequence": "A reader who wants the lines behind 'non-empty → raise ValueError' has to guess which of the 20 entries is meant, opening several evidence entries to find lines 354-358.",
+          "change": "Each item of the figure's text equivalent shows the cited lines it rests on, beside its words. The 20-link paragraph is gone or reduced to the lines the whole figure covers.",
+          "check": "In the text equivalent, the item on the ValueError branch has an evidence link to __init__.py lines 353-358 beside it, and the lumped paragraph of 20 links is not present."
+        },
+        {
+          "task": "1. What is the project for?",
+          "where": "pages/index.html#opening",
+          "criterion": "profile dimension 1, anchor 4: one obvious next step into the journey, with nothing behind a click and no block of setup before it",
+          "evidence": "In the desktop capture of the opening (captures/2.json) the h1 is at y 0, the README and formatting quotations and the inference run to y 486, and the four-parts list runs y 586-943 in a 800px viewport. The 'Start the journey: formatting a Markup template, in four steps' link comes after that list, below the first screen. The h1 names only Markup.format while the quoted purpose is about the whole package.",
+          "consequence": "A newcomer on the first screen reads two quotations and an inference but sees no way on, and has to scroll past the four-part detail to find the journey.",
+          "change": "The first screen shows the purpose, who it is for, and the link into the journey together, with the four-parts list after them. The opening's heading says what the package is for.",
+          "check": "In a desktop capture of the opening, the 'Start the journey' link's box starts within the first 800px, above the 'The four parts' heading."
+        }
+      ],
+      "question": null
+    }
+  ],
+  "escalations": [],
+  "captures": [
+    {
+      "attempt": "coach-1",
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "outcomes": [
+        {
+          "target": {
+            "page": "pages/journey.html",
+            "fragment": "pex-figure-1",
+            "viewport": "desktop"
+          },
+          "file": "captures/1.json"
+        },
+        {
+          "target": {
+            "page": "pages/index.html",
+            "fragment": "pex-opening-1",
+            "viewport": "desktop"
+          },
+          "file": "captures/2.json"
+        },
+        {
+          "target": {
+            "page": "pages/index.html",
+            "fragment": "pex-opening-1",
+            "viewport": "narrow"
+          },
+          "file": "captures/3.json"
+        }
+      ]
+    }
+  ],
+  "keptCandidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+  "rounds": [],
+  "loop": {
+    "ended": "no-repair-step",
+    "detail": "no repair attempt could start: 3 repairs of the kept candidate 5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792 recorded and handed to no author"
+  },
+  "relationships": [
+    {
+      "candidate": "5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792",
+      "relationships": [
+        {
+          "relationship": "EscapeFormatter.format_field dispatches a field on __html_format__, then __html__ (with a ValueError on a non-empty format_spec), then the plain string formatter, and every branch ends in str(self.escape(rv))",
+          "disposition": "drawn",
+          "figure": "pages/journey.html#figure-format-field"
+        },
+        {
+          "relationship": "one Markup.format call flows to EscapeFormatter.vformat, then format_field for each field, then escape, then is wrapped back in self.__class__ (journey steps 1-4)",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the branches of the module-level escape(): exact str, object with __html__ (not escaped), any other object via str()",
+          "disposition": "missing"
+        },
+        {
+          "relationship": "the import fallback from the compiled _speedups._escape_inner to the pure-Python _native._escape_inner on ImportError",
+          "disposition": "missing"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "attempts": 2,
+    "measures": [
+      {
+        "measure": "input-tokens",
+        "amount": 22,
+        "covers": 1,
+        "of": 2,
+        "complete": false
+      },
+      {
+        "measure": "output-tokens",
+        "amount": 12462,
+        "covers": 1,
+        "of": 2,
+        "complete": false
+      },
+      {
+        "measure": "cache-creation-input-tokens",
+        "amount": 113073,
+        "covers": 1,
+        "of": 2,
+        "complete": false
+      },
+      {
+        "measure": "cache-read-input-tokens",
+        "amount": 676697,
+        "covers": 1,
+        "of": 2,
+        "complete": false
+      }
+    ],
+    "costUsd": {
+      "value": 0.6446257000000001,
+      "covers": 1,
+      "of": 2,
+      "complete": false,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+    },
+    "spend": {
+      "measure": "output-tokens",
+      "budget": 200000,
+      "charged": 132462,
+      "chargedAtCeiling": 1,
+      "remaining": 67538,
+      "overrun": null
+    }
+  },
+  "stop": {
+    "reason": "plateau",
+    "detail": "the loop ended: no repair attempt could start: 3 repairs of the kept candidate 5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792 recorded and handed to no author; candidate 5eb7b98919285090a3fcf34f6c785d0e6095a61ff58ca0635b59b006f0b04792 is not ready: the inspected scope leaves out a page of the primary reading route (evidence.html); 3 required relationships are not drawn (one Markup.format call flows to EscapeFormatter.vformat, then format_field for each field, then escape, then is wrapped back in self.__class__ (journey steps 1-4); the branches of the module-level escape(): exact str, object with __html__ (not escaped), any other object via str(); the import fallback from the compiled _speedups._escape_inner to the pure-Python _native._escape_inner on ImportError)",
+    "instant": "2026-12-10T18:34:58.025Z"
+  },
+  "files": {
+    "manifest.json": "d827036ad3505bf220e6d4814e4e1ca6b1aa46eed23e3b09075c3441b0832e18",
+    "site/evidence.html": "7b530466b91babadcb2647dccfff14f650de750b9a74880adca0b4a156016f74",
+    "site/index.html": "2f0a95f94ca57e7cbce2275242335b736cdbdb69d72a74c721625bbab7d350cc",
+    "site/pages/index.html": "9a0830d7d07b87202ee04cfc16b45306379ecfcfe943133053fcfbe6e393eacb",
+    "site/pages/journey.html": "15ac0d02adca252ae56b04afd4768c9380564ae998d3ca59a3e2fbb09425b5f6",
+    "site/pages/notes.html": "17794b9fc8b46d6228b5ec53db3ce77c48e8e789a9c35dbcff2c4e3ca96162db",
+    "site/pages/site.css": "963cf65fa55c511fd4852dcca78132b22b8daeb5f9017321f13fbf5e1379c4e9",
+    "site/shell.css": "25e4442f1dadad337a836d3c98a0e4fcdfabefd30a4c821817a367a219c8caaf",
+    "site/source.html": "c250875f841a0c77b9da432537d1caee43f91f7e960b2f17cb2edb883f90c829",
+    "site/disclosure.html": "f4a59e2f7b84f4e5df5b677209be1a960bb07adc05321dcda2fe80fb46096973"
+  }
+}
