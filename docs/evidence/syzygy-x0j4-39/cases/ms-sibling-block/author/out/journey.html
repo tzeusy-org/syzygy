@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The journey: formatting into Markup</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html" aria-current="page">The journey: formatting into Markup</a></li>
+      <li><a href="notes.html">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="journey" data-pex-journey="" data-pex-framing="">
+  <h1 data-pex-framing="">Formatting a Markup template, in four steps</h1>
+  <p data-pex-framing="">This page follows one call to <code>Markup.format(*args, **kwargs)</code> from template dispatch to the returned <code>Markup</code> instance.</p>
+  <figure id="figure-format-field" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L349-L364">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 340" role="img" aria-label="How EscapeFormatter.format_field dispatches HTML hooks and escapes a field">
+      <g font-family="sans-serif" font-size="13">
+        <rect x="20" y="20" width="210" height="38" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/markupsafe/__init__.py#L349"/>
+        <text x="125" y="44" text-anchor="middle">format_field(value, format_spec)</text>
+
+        <line data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L349-L350" x1="230" y1="39" x2="290" y2="39" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="290" y="20" width="180" height="38" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/markupsafe/__init__.py#L350"/>
+        <text x="380" y="44" text-anchor="middle">has __html_format__?</text>
+
+        <line data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L350-L351" x1="470" y1="39" x2="515" y2="39" stroke="#1f2328" stroke-width="2"/>
+        <text x="492" y="31" text-anchor="middle" font-size="11">yes</text>
+
+        <rect x="515" y="20" width="165" height="38" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/markupsafe/__init__.py#L351"/>
+        <text x="597" y="44" text-anchor="middle">value.__html_format__</text>
+
+        <line data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L350-L352" x1="380" y1="58" x2="380" y2="102" stroke="#1f2328" stroke-width="2"/>
+        <text x="394" y="84" font-size="11">no</text>
+
+        <rect x="290" y="102" width="180" height="38" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/markupsafe/__init__.py#L352"/>
+        <text x="380" y="126" text-anchor="middle">has __html__?</text>
+
+        <line data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L352-L353" x1="290" y1="121" x2="230" y2="121" stroke="#1f2328" stroke-width="2"/>
+        <text x="260" y="113" text-anchor="middle" font-size="11">yes</text>
+
+        <rect x="20" y="102" width="210" height="38" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="src/markupsafe/__init__.py#L353"/>
+        <text x="125" y="126" text-anchor="middle">format_spec non-empty?</text>
+
+        <line data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L353-L358" x1="125" y1="140" x2="125" y2="190" stroke="#9a2c2c" stroke-width="2"/>
+        <text x="155" y="170" font-size="11">non-empty</text>
+
+        <rect x="20" y="190" width="210" height="38" rx="6" fill="#fdecec" stroke="#9a2c2c" data-pex-ref="src/markupsafe/__init__.py#L354-L358"/>
+        <text x="125" y="214" text-anchor="middle">raise ValueError</text>
+
+        <polyline data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L353-L359" points="230,130 265,130 265,209 290,209" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <text x="274" y="180" font-size="11">empty</text>
+
+        <rect x="290" y="190" width="180" height="38" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/markupsafe/__init__.py#L359"/>
+        <text x="380" y="214" text-anchor="middle">value.__html__()</text>
+
+        <polyline data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L360-L363" points="470,121 515,121" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <text x="492" y="113" text-anchor="middle" font-size="11">no</text>
+
+        <rect x="515" y="102" width="165" height="38" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="src/markupsafe/__init__.py#L363"/>
+        <text x="597" y="126" text-anchor="middle">super().format_field</text>
+
+        <polyline data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L351-L364" points="680,39 692,39 692,299 565,299" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <polyline data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L359-L364" points="380,228 380,275" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <polyline data-pex-edge="" data-pex-ref="src/markupsafe/__init__.py#L363-L364" points="597,140 597,299 565,299" fill="none" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="290" y="275" width="275" height="42" rx="6" fill="#eef5fc" stroke="#1d4f91" data-pex-ref="src/markupsafe/__init__.py#L364"/>
+        <text x="427" y="301" text-anchor="middle">str(self.escape(rv))</text>
+      </g>
+    </svg>
+    <figcaption>EscapeFormatter.format_field checks __html_format__, then __html__ (rejecting a non-empty format_spec with ValueError), then string.Formatter.format_field, before passing rv to str(self.escape(rv)).</figcaption>
+    <div data-pex-text-equivalent="">
+      <ol>
+        <li>format_field(value, format_spec) starts by testing has __html_format__?</li>
+        <li>yes: calls value.__html_format__ with format_spec and passes the returned rv to str(self.escape(rv)).</li>
+        <li>no: tests has __html__?</li>
+        <li>yes: tests format_spec non-empty? If non-empty, it executes raise ValueError and stops. If empty, it calls value.__html__() and passes the returned rv to str(self.escape(rv)).</li>
+        <li>no: calls super().format_field with str(format_spec) and passes the returned rv to str(self.escape(rv)).</li>
+      </ol>
+    </div>
+    <p data-pex-gap="figure-format-field">The figure stops at str(self.escape(rv)); the internal branches of escape() and _escape_inner are covered in step 3.</p>
+  </figure>
+
+  <section id="step-1" data-pex-framing="">
+    <h2 data-pex-framing="">Step 1. Markup.format delegates to EscapeFormatter</h2>
+    <p data-pex-kind="implementation" data-pex-input="" data-pex-ref="src/markupsafe/__init__.py#L323-L325">Calling <code>Markup.format(*args, **kwargs)</code> constructs <code>EscapeFormatter(self.escape)</code> and delegates formatting to <code>formatter.vformat(self, args, kwargs)</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L327-L333"><code>Markup.format_map(mapping)</code> takes the same path, passing an empty positional tuple and <code>mapping</code> to <code>formatter.vformat(self, (), mapping)</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-2">Next: step 2, how EscapeFormatter formats each field</a></p>
+  </section>
+
+  <section id="step-2" data-pex-framing="">
+    <h2 data-pex-framing="">Step 2. EscapeFormatter dispatches each field by its HTML hooks</h2>
+    <p data-pex-kind="implementation" data-pex-step="" data-pex-ref="src/markupsafe/__init__.py#L350-L351"><span data-pex-condition="">When <code>value</code> defines <code>__html_format__</code>,</span> <code>EscapeFormatter.format_field</code> calls <code>value.__html_format__(format_spec)</code> directly.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L335-L339"><span data-pex-condition="">On <code>Markup</code> itself,</span> <code>__html_format__(format_spec)</code> returns <code>self</code><span data-pex-condition=""> only when <code>format_spec</code> is empty; if a non-empty <code>format_spec</code> is given, it raises <code>ValueError</code></span>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L352-L359"><span data-pex-condition="">When <code>value</code> does not define <code>__html_format__</code> but defines <code>__html__</code>,</span> <code>format_field</code> calls <code>value.__html__()</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L353-L358"><span data-pex-condition="">If a non-empty <code>format_spec</code> is given for an object that defines <code>__html__</code> without <code>__html_format__</code>,</span> <code>format_field</code> raises <code>ValueError</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L360-L363"><span data-pex-condition="">When <code>value</code> defines neither <code>__html_format__</code> nor <code>__html__</code>,</span> <code>format_field</code> coerces <code>format_spec</code> with <code>str(format_spec)</code> and delegates to <code>string.Formatter.format_field</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-3">Next: step 3, escaping the formatted field value</a></p>
+  </section>
+
+  <section id="step-3" data-pex-framing="">
+    <h2 data-pex-framing="">Step 3. Each field result passes through escape</h2>
+    <p data-pex-kind="implementation" data-pex-step="" data-pex-ref="src/markupsafe/__init__.py#L364">Once a branch of <code>format_field</code> produces <code>rv</code>, it passes <code>rv</code> through <code>str(self.escape(rv))</code> and returns that string to <code>vformat</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L39-L40"><span data-pex-condition="">When <code>type(s) is str</code> (an exact <code>str</code>, not a subclass),</span> <code>escape(s)</code> skips any <code>__html__</code> lookup and returns <code>Markup(_escape_inner(s))</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L42-L45"><span data-pex-condition="">For an object whose exact type is not <code>str</code>,</span> <code>escape(s)</code> converts it with <code>str(s)</code> and escapes the result with <code>_escape_inner</code><span data-pex-condition=""> only when the object has no <code>__html__</code> attribute; if it defines <code>__html__</code>, <code>escape(s)</code> calls <code>s.__html__()</code> and wraps that return value in <code>Markup</code> without escaping</span>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/_native.py#L1-L8">The pure-Python fallback <code>_native._escape_inner</code> replaces five characters in sequence: <code>&amp;</code>, <code>&gt;</code>, <code>&lt;</code>, <code>'</code>, and <code>"</code> with HTML entities.</p>
+    <p class="next" data-pex-framing=""><a href="#step-4">Next: step 4, the returned Markup value and subclass wrapping</a></p>
+  </section>
+
+  <section id="step-4" data-pex-framing="">
+    <h2 data-pex-framing="">Step 4. The formatted string is wrapped back into Markup</h2>
+    <p data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="src/markupsafe/__init__.py#L325"><code>Markup.format</code> wraps the string returned by <code>formatter.vformat</code> in <code>self.__class__(...)</code> and returns that <code>Markup</code> instance.</p>
+    <p data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/markupsafe/__init__.py#L245-L250"><code>Markup.escape(s)</code> calls the module-level <code>escape(s)</code><span data-pex-condition=""> and, when <code>rv.__class__ is not cls</code> (for example on a <code>Markup</code> subclass), wraps it in <code>cls(rv)</code> instead of returning <code>rv</code> directly</span>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L58-L61"><span data-pex-condition="">When <code>s</code> is <code>None</code>,</span> <code>escape_silent(s)</code> returns an empty <code>Markup()</code> instead of converting <code>None</code> to text.</p>
+    <p class="next" data-pex-framing=""><a href="notes.html#branches">Next: other Markup branches and limits</a></p>
+  </section>
+</section>
+</main>
+</body>
+</html>

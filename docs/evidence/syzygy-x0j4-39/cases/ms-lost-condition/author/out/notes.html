@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branches and limits</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: formatting into Markup</a></li>
+      <li><a href="notes.html" aria-current="page">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="branches" data-pex-framing="">
+  <h1 data-pex-framing="">Branches and limits</h1>
+  <h2 id="constructor" data-pex-framing="">Constructing Markup directly</h2>
+  <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L125-L131"><code>Markup.__new__</code> unwraps <code>object.__html__()</code> <span data-pex-condition="">if <code>object</code> defines <code>__html__</code></span>, and passes <code>encoding</code> and <code>errors</code> to <code>str.__new__</code> <span data-pex-condition="">only when <code>encoding</code> is not <code>None</code></span>; it marks the resulting text safe without escaping it.</p>
+  <h2 id="operators" data-pex-framing="">Concatenation and percent formatting</h2>
+  <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L136-L140"><code>Markup.__add__</code> escapes the right-hand operand and returns a concatenated <code>self.__class__</code> instance <span data-pex-condition="">when the operand is a <code>str</code> or defines <code>__html__</code>; otherwise it returns <code>NotImplemented</code></span>.</p>
+  <p data-pex-kind="implementation" data-pex-ref="src/markupsafe/__init__.py#L154-L165"><code>Markup.__mod__</code> wraps tuple arguments element-wise, mapping arguments directly, and any other single argument in a one-tuple of <code>_MarkupEscapeHelper</code> before delegating to <code>str.__mod__</code>.</p>
+  <h2 id="unknowns" data-pex-framing="">Not known</h2>
+  <p data-pex-kind="unknown">Whether a given deployment runs the compiled C extension <code>_speedups._escape_inner</code> or falls back to <code>_native._escape_inner</code> is Unknown: <span data-pex-reason="">it depends on whether the compiled extension was built and installed for that Python runtime, which no admitted file determines</span>.</p>
+  <p class="next" data-pex-framing=""><a href="journey.html#step-1">Back to the journey</a></p>
+</section>
+</main>
+</body>
+</html>

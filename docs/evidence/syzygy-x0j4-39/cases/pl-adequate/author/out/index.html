@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>p-limit: how a queued async task runs under a concurrency cap</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html" aria-current="page">Overview</a></li>
+      <li><a href="journey.html">The journey: limiting a task</a></li>
+      <li><a href="notes.html">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="opening" data-pex-opening="" data-pex-framing="">
+  <h1 data-pex-framing="">p-limit: how a queued async task runs under a concurrency cap</h1>
+  <p data-pex-kind="declares" data-pex-ref="index.d.ts#L62">The package states its purpose in one line: <q data-pex-ref="index.d.ts#L62" data-pex-quote="">Run multiple promise-returning &amp; async functions with limited concurrency.</q></p>
+  <p data-pex-kind="declares" data-pex-ref="readme.md#L5">The README notes that it runs in both Node.js and browser environments.</p>
+  <p data-pex-kind="inference" data-pex-ref="readme.md#L16-L28">This site is for a JavaScript or TypeScript engineer who creates a limiter with <code>pLimit(concurrency)</code> and wraps async calls in <code>limit(fn, ...args)</code>, and wants to follow how tasks queue, start, settle, and clear.</p>
+  <h2 data-pex-framing="">The four parts</h2>
+  <ul data-pex-framing="">
+    <li data-pex-kind="implementation" data-pex-ref="index.js#L16-L17">Each limiter holds a FIFO <code>Queue</code> (from <code>yocto-queue</code>) of waiting items and an <code>activeCount</code> counter initialized to <code>0</code>.</li>
+    <li data-pex-kind="implementation" data-pex-ref="index.js#L66-L68">The returned <code>limit(fn, ...args)</code> function creates a <code>Promise</code> and passes its <code>resolve</code> and <code>reject</code> callbacks to <code>enqueue</code>.</li>
+    <li data-pex-kind="implementation" data-pex-ref="index.js#L19-L25"><code>resumeNext</code> increments <code>activeCount</code>, dequeues the oldest waiting item, and calls its <code>run()</code> trigger<span data-pex-condition=""> only when <code>activeCount &lt; concurrency</code> and <code>queue.size &gt; 0</code></span>.</li>
+    <li data-pex-kind="implementation" data-pex-ref="index.js#L32-L48"><code>run</code> invokes <code>fn(...args)</code> inside an async wrapper, resolves the caller's promise with that result promise immediately, awaits settlement inside a <code>try/catch</code> so rejections do not leak as unhandled inside the limiter, and calls <code>next()</code>.</li>
+  </ul>
+  <p class="next" data-pex-framing=""><a href="journey.html#step-1">Start the journey: scheduling and running one limited call, in four steps</a></p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The journey: limiting a task</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html" aria-current="page">The journey: limiting a task</a></li>
+      <li><a href="notes.html">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="journey" data-pex-journey="" data-pex-framing="">
+  <h1 data-pex-framing="">Scheduling and running one limited call, in four steps</h1>
+  <p data-pex-framing="">This page follows one call to <code>limit(fn, ...args)</code> from limiter creation through queueing, execution, and completion.</p>
+  <figure id="figure-schedule" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="index.js#L19-L68">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 320" role="img" aria-label="How limit(fn, ...args) queues, starts, runs, and advances tasks">
+      <g font-family="sans-serif" font-size="13">
+        <rect x="20" y="20" width="200" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="index.js#L66-L68"/>
+        <text x="120" y="45" text-anchor="middle">limit(fn, ...args)</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L50-L58" x1="220" y1="40" x2="275" y2="40" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="275" y="20" width="180" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="index.js#L50-L58"/>
+        <text x="365" y="45" text-anchor="middle">enqueue on FIFO queue</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L61-L63" x1="455" y1="40" x2="500" y2="40" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="500" y="20" width="160" height="40" rx="18" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="index.js#L61"/>
+        <text x="580" y="45" text-anchor="middle">active &lt; limit?</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L61-L63" x1="580" y1="60" x2="580" y2="120" stroke="#1f2328" stroke-width="2"/>
+        <text x="595" y="95" font-size="11">yes</text>
+
+        <polyline data-pex-edge="" data-pex-ref="index.js#L61-L63" points="500,52 365,52 365,120" fill="none" stroke="#1f2328" stroke-width="2"/>
+        <text x="380" y="95" font-size="11">no</text>
+
+        <rect x="275" y="120" width="180" height="40" rx="6" fill="#fff8e6" stroke="#8a6d1d" data-pex-ref="index.js#L55-L63"/>
+        <text x="365" y="145" text-anchor="middle">waits in FIFO queue</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L21-L30" x1="455" y1="140" x2="500" y2="140" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="500" y="120" width="160" height="40" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="index.js#L21-L24"/>
+        <text x="580" y="145" text-anchor="middle">resumeNext: dequeue</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L23-L34" x1="580" y1="160" x2="580" y2="230" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="440" y="230" width="220" height="44" rx="6" fill="#eef5fc" stroke="#1d4f91" data-pex-ref="index.js#L32-L48"/>
+        <text x="550" y="257" text-anchor="middle">run: resolve(result), await</text>
+
+        <line data-pex-edge="" data-pex-ref="index.js#L47-L48" x1="440" y1="252" x2="220" y2="252" stroke="#1f2328" stroke-width="2"/>
+
+        <rect x="20" y="230" width="200" height="44" rx="6" fill="#ffffff" stroke="#1f2328" data-pex-ref="index.js#L27-L30"/>
+        <text x="120" y="257" text-anchor="middle">next: active--, resumeNext</text>
+
+        <polyline data-pex-edge="" data-pex-ref="index.js#L27-L30" points="120,230 120,140 275,140" fill="none" stroke="#1f2328" stroke-width="2"/>
+      </g>
+    </svg>
+    <figcaption>Every call to limit(fn, ...args) enters the FIFO queue first, runs immediately only when activeCount is below concurrency, and decrements activeCount to wake the next queued task after settling.</figcaption>
+    <div data-pex-text-equivalent="">
+      <ol>
+        <li>limit(fn, ...args) calls enqueue on FIFO queue.</li>
+        <li>enqueue checks active &lt; limit?</li>
+        <li>yes: calls resumeNext: dequeue immediately to increment activeCount and trigger the item.</li>
+        <li>no: the item stays in waits in FIFO queue until a running task finishes.</li>
+        <li>resumeNext: dequeue triggers run: resolve(result), await, which hands the inner promise to the caller and awaits settlement.</li>
+        <li>On settlement (fulfillment or rejection), run calls next: active--, resumeNext, which decrements activeCount and wakes the next item waiting in waits in FIFO queue.</li>
+      </ol>
+    </div>
+    <p data-pex-gap="figure-schedule">The figure leaves out constructor validation in pLimit(), queue clearing via clearQueue(), and dynamic updates to limit.concurrency, which steps 1 and 4 cover.</p>
+  </figure>
+
+  <section id="step-1" data-pex-framing="">
+    <h2 data-pex-framing="">Step 1. Creating the limiter and submitting a call</h2>
+    <p data-pex-kind="implementation" data-pex-input="" data-pex-ref="index.js#L66-L68">Calling <code>limit(fn, ...args)</code> creates a new <code>Promise</code> and passes <code>fn</code>, <code>resolve</code>, <code>reject</code>, and <code>args</code> to <code>enqueue</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L4-L14"><code>pLimit(concurrency)</code> configures a limiter from a concurrency value or an options object <code>{concurrency, rejectOnClear}</code> (defaulting <code>rejectOnClear</code> to <code>false</code>, <span data-pex-condition="">destructuring when <code>typeof concurrency === 'object'</code>, where <code>null</code> throws a <code>TypeError</code> on destructuring</span>)<span data-pex-condition=""> once <code>validateConcurrency(concurrency)</code> passes</span>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L144-L148"><span data-pex-condition="">When <code>concurrency</code> is neither a positive integer nor <code>Number.POSITIVE_INFINITY</code>,</span> <code>validateConcurrency</code> throws a <code>TypeError</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-2">Next: step 2, queueing and checking the concurrency limit</a></p>
+  </section>
+
+  <section id="step-2" data-pex-framing="">
+    <h2 data-pex-framing="">Step 2. Queueing the task and checking the concurrency limit</h2>
+    <p data-pex-kind="implementation" data-pex-step="" data-pex-ref="index.js#L50-L58"><code>enqueue</code> creates a <code>queueItem</code> holding <code>{reject}</code>, wraps an internal promise whose <code>internalResolve</code> is stored on <code>queueItem.run</code>, appends <code>queueItem</code> to the FIFO <code>queue</code>, and chains <code>.then(run.bind(undefined, fn, resolve, args))</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L61-L63"><span data-pex-condition="">When <code>activeCount &lt; concurrency</code> at the end of <code>enqueue</code>,</span> it calls <code>resumeNext()</code> immediately.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L19-L25"><span data-pex-condition="">When <code>activeCount &lt; concurrency</code> and <code>queue.size &gt; 0</code>,</span> <code>resumeNext</code> increments <code>activeCount</code>, dequeues the oldest item, and invokes <code>queueItem.run()</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-3">Next: step 3, executing the function and advancing the queue</a></p>
+  </section>
+
+  <section id="step-3" data-pex-framing="">
+    <h2 data-pex-framing="">Step 3. Running the function and advancing the queue</h2>
+    <p data-pex-kind="implementation" data-pex-step="" data-pex-ref="index.js#L32-L37">When the dequeued item's <code>.then</code> callback executes, <code>run</code> calls <code>fn(...args)</code> inside an immediately invoked async function and passes the resulting promise straight to the caller's <code>resolve(result)</code>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L42-L47"><code>run</code> then awaits <code>result</code> inside a <code>try { ... } catch {}</code> block so rejections do not become unhandled inside the limiter, and calls <code>next()</code> whether <code>result</code> fulfilled or rejected.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L27-L30"><code>next()</code> decrements <code>activeCount</code> and calls <code>resumeNext()</code>.</p>
+    <p class="next" data-pex-framing=""><a href="#step-4">Next: step 4, caller outcome and clearing queued tasks</a></p>
+  </section>
+
+  <section id="step-4" data-pex-framing="">
+    <h2 data-pex-framing="">Step 4. Caller outcome, clearing queued tasks, and changing concurrency</h2>
+    <p data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="index.js#L34-L37">Because <code>resolve(result)</code> resolves the outer promise with the inner async promise, the caller's promise settles with the fulfillment value or rejection of <code>fn(...args)</code>.</p>
+    <p data-pex-kind="implementation" data-pex-branch="" data-pex-ref="index.js#L78-L89">Calling <code>limit.clearQueue()</code> discards pending tasks that have not started yet<span data-pex-condition="">: when <code>rejectOnClear</code> is <code>false</code> (the default), it clears the queue and returns early without rejecting their promises; when <code>rejectOnClear</code> is <code>true</code>, it dequeues each pending item and rejects its promise with <code>AbortSignal.abort().reason</code></span>.</p>
+    <p data-pex-kind="implementation" data-pex-ref="index.js#L94-L104">Assigning <code>limit.concurrency</code> validates the new value with <code>validateConcurrency</code><span data-pex-condition=""> (throwing a <code>TypeError</code> if invalid)</span>, updates <code>concurrency</code>, and schedules a microtask calling <code>resumeNext()</code><span data-pex-condition=""> only while <code>activeCount &lt; concurrency</code> and <code>queue.size &gt; 0</code></span>.</p>
+    <p class="next" data-pex-framing=""><a href="notes.html#branches">Next: limit.map, limitFunction, and limits</a></p>
+  </section>
+</section>
+</main>
+</body>
+</html>

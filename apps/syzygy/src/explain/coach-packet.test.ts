@@ -536,13 +536,13 @@ describe('a coach attempt with no usable result, and a stand-in that records no 
 });
 
 describe('the shipped recipe carries the coach half (task 2.6)', () => {
-  it('names design profile version 4 by the digest of the file the specification names', () => {
+  it('names design profile version 6 by the digest of the file the specification names', () => {
     const shipped = new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url);
     const reference = JSON.parse(readFileSync(new URL('profile.json', shipped), 'utf8')) as Record<string, unknown>;
     const profile = readFileSync(new URL('../../../../docs/polaris-explanation/DESIGN-PROFILE.md', import.meta.url));
-    expect(reference).toEqual({ format: 'polaris-explanation/profile-reference/1', version: 4, file: 'DESIGN-PROFILE.md', sha256: sha256Hex(profile) });
+    expect(reference).toEqual({ format: 'polaris-explanation/profile-reference/1', version: 6, file: 'DESIGN-PROFILE.md', sha256: sha256Hex(profile) });
     // The file is the version the reference names (A change to an anchor is a new version: syzygy-x0j4.5.2 part 3).
-    expect(profile.toString('utf8').split('\n', 1)[0]).toBe('# Polaris explanation — design profile, version 4');
+    expect(profile.toString('utf8').split('\n', 1)[0]).toBe('# Polaris explanation — design profile, version 6');
     expect(readFileSync(new URL('coach.md', shipped), 'utf8')).toContain('"format": "polaris-explanation/assessment/1"');
     expect(writeCoachRecipe).toBeTypeOf('function');
   });

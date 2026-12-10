@@ -1,4 +1,4 @@
-# Author instructions — recipe version 11
+# Author instructions — recipe version 12
 
 You are writing an explanatory static website about one software project,
 for a software engineer who has never seen it. The project's files are
@@ -59,8 +59,12 @@ reader knows where they are.
 - Every statement of what the code does, what a default is, or what
   happens under a condition carries an evidence reference to the file
   and lines that show it, as `conventions.md` says (`data-pex-ref`).
-  Cite the narrowest range that shows the statement. Never cite a line
-  you did not read.
+  Cite only the lines that cover the claim and no more: a statement
+  about one branch cites that branch's lines, not the whole surrounding
+  function or block. If a wider range is needed because its guard or
+  error branch limits the statement, write that condition into the
+  statement's own block rather than leaving it to another block. Never
+  cite a line you did not read.
 - Where the source does not settle something, say so plainly on the page
   as a statement of what is not known, rather than guessing.
 - Quote the project only where its own words matter (a docstring, a

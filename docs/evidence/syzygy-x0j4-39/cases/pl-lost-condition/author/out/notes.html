@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branches and limits</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Site pages" data-pex-framing="">
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="journey.html">The journey: limiting a task</a></li>
+      <li><a href="notes.html" aria-current="page">Branches and limits</a></li>
+    </ul>
+  </nav>
+</header>
+<main>
+<section id="branches" data-pex-framing="">
+  <h1 data-pex-framing="">Branches and limits</h1>
+  <h2 id="map" data-pex-framing="">Batch mapping with limit.map</h2>
+  <p data-pex-kind="implementation" data-pex-ref="index.js#L107-L126"><code>limit.map(iterable, fn)</code> iterates <code>iterable</code> with <code>Array.from</code>, schedules each item through the limiter, and returns <code>Promise.all(promises)</code><span data-pex-condition="">; if iterating <code>iterable</code> throws synchronously, it attaches no-op <code>.catch()</code> handlers to the already-scheduled promises and rethrows the iteration error</span>.</p>
+  <h2 id="wrapper" data-pex-framing="">Wrapping one function and reading counts</h2>
+  <p data-pex-kind="implementation" data-pex-ref="index.js#L133-L142"><code>limitFunction(fn, options)</code> creates a private limiter with <code>pLimit(options)</code>, returns a wrapper that calls <code>fn</code> through that limiter, and exposes its <code>clearQueue</code> method.</p>
+  <p data-pex-kind="implementation" data-pex-ref="index.js#L71-L76"><code>limit.activeCount</code> returns the current <code>activeCount</code>, and <code>limit.pendingCount</code> returns <code>queue.size</code>.</p>
+  <p data-pex-kind="declares" data-pex-ref="readme.md#L76">The README warns against calling the same limiter inside a function already limited by it because doing so can deadlock inner tasks.</p>
+  <h2 id="unknowns" data-pex-framing="">Not known</h2>
+  <p data-pex-kind="unknown">How <code>yocto-queue</code> stores and dequeues items internally is Unknown: <span data-pex-reason=""><code>yocto-queue</code> is an external dependency imported at line 1 of <code>index.js</code>, and its implementation is not in the admitted files of this repository</span>.</p>
+  <p class="next" data-pex-framing=""><a href="journey.html#step-1">Back to the journey</a></p>
+</section>
+</main>
+</body>
+</html>
