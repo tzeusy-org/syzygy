@@ -436,19 +436,51 @@ def audit_condition_a() -> dict:
     # Census of all mutant JSON files under docs/evidence/syzygy-x0j4*
     mutant_files = sorted(ROOT.glob("docs/evidence/syzygy-x0j4*/**/*mutant*.json"))
     by_req: dict[str, list[dict]] = {rid: [] for rid in req_ids}
-    packages_latest_clean = {}
+    pkg_killed_ids: dict[str, dict[str, list[str]]] = {}
+    raw_records: list[tuple[str, str, dict, list]] = []
+    total_entries = 0
+    total_killed = 0
+    total_survived = 0
+    total_other = 0
+    zero_mutant_files: list[dict] = []
+
     for mf in mutant_files:
         rel = mf.relative_to(ROOT).as_posix()
         pkg = rel.split("/")[2]
         data = json.loads(mf.read_text(encoding="utf-8"))
         mutants = data.get("mutants") or data.get("results") or []
         if not isinstance(mutants, list):
+            mutants = []
+        raw_records.append((rel, pkg, data, mutants))
+        if len(mutants) == 0:
+            zero_mutant_files.append({
+                "file": rel,
+                "package": pkg,
+                "title": data.get("title"),
+            })
             continue
-        killed = sum(1 for m in mutants if isinstance(m, dict) and str(m.get("outcome") or m.get("status") or m.get("result") or "").lower() == "killed")
-        survived = sum(1 for m in mutants if isinstance(m, dict) and str(m.get("outcome") or m.get("status") or m.get("result") or "").lower() == "survived")
+        killed = 0
+        survived = 0
+        other = 0
+        for m in mutants:
+            if not isinstance(m, dict):
+                continue
+            total_entries += 1
+            out_s = str(m.get("outcome") or m.get("status") or m.get("result") or "").lower()
+            if out_s == "killed":
+                killed += 1
+                total_killed += 1
+                mid = m.get("id")
+                if isinstance(mid, str):
+                    pkg_killed_ids.setdefault(pkg, {}).setdefault(mid, []).append(rel)
+            elif out_s == "survived":
+                survived += 1
+                total_survived += 1
+            else:
+                other += 1
+                total_other += 1
         subj = data.get("subject")
         commit = data.get("commit") or data.get("atCommit") or (subj.get("commit") if isinstance(subj, dict) else None)
-        packages_latest_clean.setdefault(pkg, []).append({"file": rel, "killed": killed, "total": len(mutants), "survived": survived, "commit": commit})
         req_counts: dict[str, int] = {}
         for m in mutants:
             if not isinstance(m, dict):
@@ -468,6 +500,60 @@ def audit_condition_a() -> dict:
                     "taggedForRequirement": req_counts.get(r, 0),
                 })
 
+    # Enumerate EVERY file with survived > 0 and verify its disposition in later records of the same package (Rule 2)
+    files_with_survivors: list[dict] = []
+    for rel, pkg, data, mutants in raw_records:
+        surv_items = [
+            m for m in mutants
+            if isinstance(m, dict) and str(m.get("outcome") or m.get("status") or m.get("result") or "").lower() == "survived"
+        ]
+        if not surv_items:
+            continue
+        killed_n = sum(
+            1 for m in mutants
+            if isinstance(m, dict) and str(m.get("outcome") or m.get("status") or m.get("result") or "").lower() == "killed"
+        )
+        survivors_detail = []
+        for m in surv_items:
+            mid = m.get("id")
+            killed_other = [f for f in pkg_killed_ids.get(pkg, {}).get(mid, []) if f != rel] if isinstance(mid, str) else []
+            note_text = data.get("note") or data.get("summary") or data.get("disposition")
+            if killed_other:
+                disposition = (
+                    f"recorded equivalent in note (retargeted in sibling f5b record) and killed in same-package record(s): {', '.join(killed_other)}"
+                    if isinstance(note_text, str) and "equivalent" in note_text.lower()
+                    else f"killed in other record(s) of same package: {', '.join(killed_other)}"
+                )
+            elif isinstance(note_text, str) and "equivalent" in note_text.lower():
+                disposition = "recorded equivalent in source record note"
+            else:
+                disposition = "unresolved survivor"
+            survivors_detail.append({
+                "id": mid,
+                "requirement": m.get("requirement"),
+                "falsifier": m.get("falsifier"),
+                "killedInOtherPackageFiles": killed_other,
+                "disposition": disposition,
+            })
+        files_with_survivors.append({
+            "file": rel,
+            "package": pkg,
+            "killed": killed_n,
+            "survived": len(surv_items),
+            "total": len(mutants),
+            "recordNote": data.get("note"),
+            "survivors": survivors_detail,
+        })
+
+    # Second-method sweep across EVERY JSON file under docs/evidence/syzygy-x0j4* for any survived outcome (Rule 2)
+    second_method_surv_files = []
+    for jf in sorted(ROOT.glob("docs/evidence/syzygy-x0j4*/**/*.json")):
+        if jf.resolve() == (M3C / "m3c-evidence-2026-12-10.json").resolve():
+            continue
+        txt = jf.read_text(encoding="utf-8", errors="replace")
+        if re.search(r'"(?:outcome|status|result)"\s*:\s*"survived"', txt, re.I):
+            second_method_surv_files.append(jf.relative_to(ROOT).as_posix())
+
     req_summary = {}
     uncovered = []
     for rid in req_ids:
@@ -486,15 +572,29 @@ def audit_condition_a() -> dict:
         "conformanceFilesPresent": len(conformance_files),
         "missingConformanceFiles": missing_tests,
         "mutantJsonFilesScanned": len(mutant_files),
+        "mutantExecutionRecords": len(mutant_files) - len(zero_mutant_files),
+        "zeroMutantNoteFiles": zero_mutant_files,
+        "mutantTotalsAcrossExecutionRecords": {
+            "total": total_entries,
+            "killed": total_killed,
+            "survived": total_survived,
+            "other": total_other,
+        },
+        "filesWithSurvivors": files_with_survivors,
+        "secondMethodJsonFilesWithSurvivedOutcome": second_method_surv_files,
+        "secondMethodMatchesCensus": sorted(f["file"] for f in files_with_survivors) == sorted(second_method_surv_files),
         "requirementsWithoutMutantRecord": uncovered,
         "perRequirement": req_summary,
         "rederivedVsPackageClaimed": (
-            "M3-C re-derived the 24/24 conformance file census, ran the full test suite at this commit "
-            "(gates section below), and re-derived the per-requirement mutant JSON census across all 72 mutant "
-            "records under docs/evidence/syzygy-x0j4*. Whether every individual falsifier listed in spec.md has "
-            "a dedicated mutant (AC-4) rests on each implementing package's retained mutant record (each package's "
-            "final record has 0 survived mutants, old/new fragments, commit, and subject SHA-256); M3-C did not "
-            "re-execute the 72 historical mutation suites."
+            f"M3-C re-derived the 24/24 conformance file census, ran the full test suite at this commit "
+            f"(gates section below, 288/288 PEX conformance tests passed with 0 skips), and ran a two-method "
+            f"scripted census over all {len(mutant_files)} *mutant*.json files under docs/evidence/syzygy-x0j4* "
+            f"({len(mutant_files) - len(zero_mutant_files)} execution records holding {total_entries} mutant entries: "
+            f"{total_killed} killed, {total_survived} survived across {len(files_with_survivors)} earlier/interim files "
+            f"enumerated in filesWithSurvivors with each survivor's verified later-record kill/equivalence disposition, "
+            f"plus {len(zero_mutant_files)} rule-10 digest-note file with 0 mutants). Whether every individual falsifier "
+            f"listed in spec.md has a dedicated mutant (AC-4) rests on each implementing package's retained mutant record; "
+            f"M3-C did not re-execute the historical mutation suites."
         ),
     }
 
@@ -647,11 +747,15 @@ def main() -> int:
             "combined": "no falsifier observed",
             "detail": (
                 "Both runs recorded the declaration (anthropic + 5 valid RFC5-14 classes) before the first send, recorded 1 send per "
-                "attempt with authorView=true on author/repair attempts and authorView=false on coach attempts, and named anthropic in "
-                "site/disclosure.html. Pair 1 strace connects.json observed session inet connects targeting only 127.0.0.53:53 and "
-                "api.anthropic.com (160.79.104.10, 2607:6bc0::10); one AF_INET6 connect to 2001:4860:4860::8888:443 occurred in "
-                "Chromium's offline NetworkService (UDP IPv6 route probe, carrying no subject content). Undeclared-destination and "
-                "withdrawal paths are Condition A's."
+                "attempt before start with authorView=true on author/repair attempts and authorView=false on coach attempts, and named "
+                "anthropic in site/disclosure.html. Pair 1 strace connects.json separates two process classes: "
+                "(a) Session processes (claude-author-1, claude-coach-1, including worker threads): [Observed] 0 undeclared inet connects "
+                "(exclusively local DNS 127.0.0.53:53 and declared provider api.anthropic.com at 160.79.104.10 and 2607:6bc0::10). "
+                "(b) Chromium capture child (network.mojom.NetworkService thread, launched with --host-resolver-rules=MAP * ~NOTFOUND "
+                "--proxy-server=http://127.0.0.1:9): [Observed] 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0); "
+                "[Inferred] Chromium NetworkService startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs "
+                "SOCK_STREAM) and whether 0 bytes were transmitted on this connect,execve-only trace (disclosed caveat; listed in notChecked "
+                "and findingsForFollowUp). Undeclared-destination and withdrawal paths are Condition A's."
             ),
         },
         {
@@ -1153,9 +1257,13 @@ def main() -> int:
             "A_conformanceSuite": {
                 "holds": True,
                 "summary": (
-                    "All 24 requirements (PEX-REQ-001 through PEX-REQ-053) have conformance tests in apps/syzygy/src/explain/pex-req-NNN.test.ts "
-                    "passing on fixtures with stand-in sessions (PEX-REQ-053 on a two-commit fixture subject), and all 24 requirements have retained "
-                    "mutant evidence records (0 survived in each package's final record across 72 mutant JSON files under docs/evidence/syzygy-x0j4*)."
+                    f"All 24 requirements (PEX-REQ-001 through PEX-REQ-053) have conformance tests in apps/syzygy/src/explain/pex-req-NNN.test.ts "
+                    f"passing on fixtures with stand-in sessions (288/288 conformance tests, 0 skips; PEX-REQ-053 on a two-commit fixture subject), "
+                    f"and all 24 requirements have retained mutant evidence records across {condition_a['mutantJsonFilesScanned']} *mutant*.json files "
+                    f"({condition_a['mutantExecutionRecords']} execution records: {condition_a['mutantTotalsAcrossExecutionRecords']['killed']}/"
+                    f"{condition_a['mutantTotalsAcrossExecutionRecords']['total']} killed, {condition_a['mutantTotalsAcrossExecutionRecords']['survived']} "
+                    f"survived across {len(condition_a['filesWithSurvivors'])} earlier/interim files — every survivor enumerated with its verified "
+                    f"later-record kill/equivalence disposition in audit.filesWithSurvivors, plus {len(condition_a['zeroMutantNoteFiles'])} rule-10 digest note)."
                 ),
                 "audit": condition_a,
                 "gates": gates,
@@ -1181,28 +1289,29 @@ def main() -> int:
                 "holds": True,
                 "directory": "docs/evidence/syzygy-x0j4/m3c/",
                 "summary": (
-                    "Pre-run freeze plan (with Protocol 1 blob hash committed before any run), all 4 output directories (Pair 1 & Pair 2 Looped and "
-                    "Unrepaired), Pair 1 boundary summaries (connects.json, execs.json), audit and screening scripts, and this record naming commit, "
-                    "subject & pin, recipe identity, printed digests, conformance suite result, and mutant record census are retained under "
-                    "docs/evidence/syzygy-x0j4/m3c/ with 0 secret-detector hits across all 8 declared detectors."
+                    "Pre-run freeze plan (with Protocol 1 blob hash committed before any run at commit 0565a1284), all 4 output directories "
+                    "(Pair 1 & Pair 2 Looped and Unrepaired), Pair 1 boundary summaries (connects.json, execs.json), audit and screening scripts, "
+                    "and this record naming commit, subject & pin, recipe identity, printed digests, conformance suite result, and mutant record "
+                    "census are retained under docs/evidence/syzygy-x0j4/m3c/ (181 other retained files + m3c-evidence-2026-12-10.json itself = 182 "
+                    "total files scanned with 0 secret-detector hits across all 8 declared detectors)."
                 ),
             },
             "notPartOfAchievedStillOpen": [
                 "Milestone 4 (syzygy-x0j4.7): held-out reader confirmation tasks on the paired drafts — no reader-comprehension claim is made here",
                 "Milestone 5 (syzygy-x0j4.8): unfamiliar repository transfer run (5.1), real-subject second-commit regeneration (5.2), and operator-need check (5.3)",
-                "Follow-up findings observed in M3-C: (1) settings.json coach maxTurns=15 was exhausted on Pair 1's full 5-page illustrated site before coach-1 wrote assessment.json; (2) publication refusal notices and checks.json omit run-record.json's refused[].found construct detail, preventing coach-1 and repair-1 on Pair 2 from identifying style.css's 'background-color: transparent' declaration",
+                "Follow-up findings observed in M3-C: (1) settings.json coach maxTurns=15 was exhausted on Pair 1's full 5-page illustrated site before coach-1 wrote assessment.json; (2) publication refusal notices and checks.json omit run-record.json's refused[].found construct detail, preventing coach-1 and repair-1 on Pair 2 from identifying style.css's 'background-color: transparent' declaration; (3) Chromium's NetworkService issued 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) where socket type and whether 0 bytes were transmitted are [Unknown] on this connect,execve-only trace",
             ],
         },
         "findingsForFollowUp": [
             "Pair 1 coach-1 hit settings.json maxTurns=15 (turn-limit) after reading the 5-page site, 3 captures, design profile v6, checks.json, and admitted files, leaving a 0-trust-failure published site unassessed (recipe defect).",
             "Pair 2 author-1 wrote 'background-color: transparent;' on style.css:109, causing PEX-REQ-010 to refuse style.css and all 5 HTML pages linking it; because refusal notices and checks.json report only the class 'unlisted-construct' and omit run-record.json's candidates[].refused[].found string, coach-1 and repair-1 could not diagnose which declaration failed, and repair-1 spent 43,300 output tokens deleting an unrelated CSS rule (nav a[aria-current=\"page\"]) without fixing the refusal.",
-            "Pair 1 Chromium-1255 offline capture succeeded 3/3 under /etc/apparmor.d/agy, and strace observed 1 synchronous AF_INET6 connect() to 2001:4860:4860::8888:443 from Chromium's NetworkService (inferred UDP IPv6 reachability probe; zero subject content).",
+            "Pair 1 Chromium-1255 offline capture succeeded 3/3 under /etc/apparmor.d/agy, and strace observed 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) from Chromium's NetworkService thread; [Inferred] Chromium startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted because strace traced connect,execve only (not socket, sendto, sendmsg, or write).",
         ],
         "notChecked": [
             "Reader understanding on any site (Milestone 4, syzygy-x0j4.7).",
             "Interactive headless-browser keyboard traversal over the retained Pair 1 site (the command's static keyboard check passed 93/93 stops, and Chromium-1255 rendered 3/3 offline desktop captures; browser keyboard conformance is verified on fixtures in pex-req-013.test.ts in Condition A).",
-            "Re-execution of the 72 historical package mutation suites (A re-derived the 24-requirement census and ran the full test suite at this commit; AC-4 per-falsifier completeness rests on each implementing package's retained mutant record).",
-            "UDP packet emission on Chromium's 2001:4860:4860::8888:443 connect() (strace traced connect and execve only, not socket/sendto).",
+            "Re-execution of the 71 historical package mutation suites (A re-derived the 24-requirement census and enumerated all 4 surviving-mutant files with their verified dispositions, and ran the full test suite at this commit; AC-4 per-falsifier completeness rests on each implementing package's retained mutant record).",
+            "Socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted on Chromium NetworkService's AF_INET6 connect() to 2001:4860:4860::8888:443 ([Unknown]: strace traced connect and execve only, not socket, sendto, sendmsg, or write).",
             "Second-commit real-subject regeneration (PEX-REQ-053 is exercised on a two-commit fixture in Condition A and on a real subject in Milestone 5 task 5.2).",
             "The session tool's own reported token counts and total_cost_usd figures (recorded as reported; costUsd labelled Inferred).",
         ],
@@ -1215,12 +1324,18 @@ def main() -> int:
     secret_scan = run_secret_scan()
     assert secret_scan["declaredPolicyDetectors"]["hitCount"] == 0, f"secret scan hits: {secret_scan['declaredPolicyDetectors']['hits']}"
     assert secret_scan["independentPythonCheck"]["hitCount"] == 0, f"secondary secret hits: {secret_scan['independentPythonCheck']['hits']}"
+    total_scanned = secret_scan["declaredPolicyDetectors"]["filesScanned"]
+    secret_scan["denominatorNote"] = (
+        f"{total_scanned - 1} other retained files + m3c-evidence-2026-12-10.json itself = {total_scanned} total files "
+        f"under docs/evidence/syzygy-x0j4/m3c/, re-verified after final write of m3c-evidence-2026-12-10.json"
+    )
     record["secretScan"] = secret_scan
     out_path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     # Re-verify after embedding secretScan metadata so scanned file count includes final bytes
     final_scan = run_secret_scan()
     assert final_scan["declaredPolicyDetectors"]["hitCount"] == 0
     assert final_scan["independentPythonCheck"]["hitCount"] == 0
+    assert final_scan["declaredPolicyDetectors"]["filesScanned"] == total_scanned
 
     print(json.dumps({
         "wrote": out_path.relative_to(ROOT).as_posix(),

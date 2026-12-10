@@ -105,7 +105,8 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   pass with retained mutant records (A); two real paired runs (Unrepaired
   and Looped) of `syzygy explain` ran on `psf/requests@76dfda3d` under
   frozen evaluation protocol 1
-  ([plan](docs/evidence/syzygy-x0j4/m3c/plan-2026-12-10.json)) with proven
+  ([plan](docs/evidence/syzygy-x0j4/m3c/plan-2026-12-10.json), commit
+  `0565a1284`) with proven
   Claude Code `2.1.341` in `bubblewrap 0.11.1`, default author's view and
   Chromium-1255 captures — Pair 1 Looped (strace-captured) stopped *recipe
   defect* after `coach-1` hit `turn-limit` (15 turns) on a 0-trust-failure

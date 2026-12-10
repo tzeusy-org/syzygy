@@ -165,8 +165,8 @@ def main() -> int:
         "unixByProcessRole": {r: dict(sorted(c.items())) for r, c in sorted(unix_by_role.items())},
         "linesNotRead": connect_unparsed,
         "reading": [
-            "[Observed] Every inet connect() from both Claude Code session attempts (claude-author-1 and claude-coach-1, including worker threads) targeted only 127.0.0.53:53 (local DNS resolver) and api.anthropic.com (160.79.104.10 and 2607:6bc0::10, declared provider anthropic).",
-            "[Observed] One AF_INET6 connect() to 2001:4860:4860::8888:443 returning 0 immediately occurred in a thread of Chromium's network.mojom.NetworkService during offline layout capture (launched with --host-resolver-rules=MAP * ~NOTFOUND --proxy-server=http://127.0.0.1:9). [Inferred] That is Chromium HostResolverManager's UDP route-table IPv6 reachability probe, which carries no subject content; socket() and sendto() were not traced, so zero-packet transmission is inferred rather than observed from the trace."
+            "[Observed] Session processes (claude-author-1 and claude-coach-1, including worker threads): every inet connect() targeted exclusively 127.0.0.53:53 (local DNS resolver) and api.anthropic.com (160.79.104.10 and 2607:6bc0::10, declared provider anthropic); 0 undeclared inet connects.",
+            "[Observed] Chromium capture child (network.mojom.NetworkService thread, launched with --host-resolver-rules=MAP * ~NOTFOUND --proxy-server=http://127.0.0.1:9): 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 returning 0. [Inferred] Chromium's NetworkService executes an IPv6 route-table reachability probe during startup. [Unknown] Socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted are Unknown on this connect,execve-only trace (socket, sendto, sendmsg, and write were not traced)."
         ]
     }
 

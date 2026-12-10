@@ -662,7 +662,7 @@
    },
    "boundaryCapture": {
     "connectsFile": "docs/evidence/syzygy-x0j4/m3c/pair-1/boundary/connects.json",
-    "connectsSha256": "d411ea27550a4cf865701cf17369c06831a4935f28dc26cdb092dd788f2d2e2b",
+    "connectsSha256": "0653ad25331a1f37d100556d54dfa818072ecc6abb2b0376f339afe9fb74c647",
     "execsFile": "docs/evidence/syzygy-x0j4/m3c/pair-1/boundary/execs.json",
     "execsSha256": "8865930ee1b5a4f810f4b7cbd63f598b899c240b697c34d8b1a14b8ff44de436",
     "inetSummary": {
@@ -1366,12 +1366,118 @@
   "status": "implemented (at polaris-explanation 0.2.12, tag polaris-explanation-v0.2.12, A-478) \u2014 A, B and C all hold",
   "A_conformanceSuite": {
    "holds": true,
-   "summary": "All 24 requirements (PEX-REQ-001 through PEX-REQ-053) have conformance tests in apps/syzygy/src/explain/pex-req-NNN.test.ts passing on fixtures with stand-in sessions (PEX-REQ-053 on a two-commit fixture subject), and all 24 requirements have retained mutant evidence records (0 survived in each package's final record across 72 mutant JSON files under docs/evidence/syzygy-x0j4*).",
+   "summary": "All 24 requirements (PEX-REQ-001 through PEX-REQ-053) have conformance tests in apps/syzygy/src/explain/pex-req-NNN.test.ts passing on fixtures with stand-in sessions (288/288 conformance tests, 0 skips; PEX-REQ-053 on a two-commit fixture subject), and all 24 requirements have retained mutant evidence records across 72 *mutant*.json files (71 execution records: 1985/1989 killed, 4 survived across 4 earlier/interim files \u2014 every survivor enumerated with its verified later-record kill/equivalence disposition in audit.filesWithSurvivors, plus 1 rule-10 digest note).",
    "audit": {
     "requirementsCount": 24,
     "conformanceFilesPresent": 24,
     "missingConformanceFiles": [],
     "mutantJsonFilesScanned": 72,
+    "mutantExecutionRecords": 71,
+    "zeroMutantNoteFiles": [
+     {
+      "file": "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review-digest-note.json",
+      "package": "syzygy-x0j4-6-2",
+      "title": "Rule-10 note beside the B1 review's rule-6 record: session-runner.ts's digest moved in the merge of main at #1232, and the record's three fragments in it did not"
+     }
+    ],
+    "mutantTotalsAcrossExecutionRecords": {
+     "total": 1989,
+     "killed": 1985,
+     "survived": 4,
+     "other": 0
+    },
+    "filesWithSurvivors": [
+     {
+      "file": "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json",
+      "package": "syzygy-x0j4-10",
+      "killed": 29,
+      "survived": 1,
+      "total": 30,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "S3-built-file-in-view",
+        "requirement": "PEX-REQ-002",
+        "falsifier": "the command may build a file under subject/, where the view is bound",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json",
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json",
+         "docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-10/mutants-2026-12-09-s3.json, docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-merged.json, docs/evidence/syzygy-x0j4-10/mutants-2026-12-10-review.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
+      "package": "syzygy-x0j4-4-3",
+      "killed": 24,
+      "survived": 1,
+      "total": 25,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "013-F4-focus-invisible",
+        "requirement": "PEX-REQ-013",
+        "falsifier": "a focused element whose computed style equals its unfocused style",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json",
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json",
+         "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run2.json, docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run3.json, docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json",
+      "package": "syzygy-x0j4-5-2",
+      "killed": 34,
+      "survived": 1,
+      "total": 35,
+      "recordNote": null,
+      "survivors": [
+       {
+        "id": "K4-outside-site-opened",
+        "requirement": "task 2.7",
+        "falsifier": "a page outside the site opened for a capture",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+        ],
+        "disposition": "killed in other record(s) of same package: docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08.json"
+       }
+      ]
+     },
+     {
+      "file": "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-review.json",
+      "package": "syzygy-x0j4-6-2",
+      "killed": 52,
+      "survived": 1,
+      "total": 53,
+      "recordNote": "F5-escalation-not-fitting-ignored survived because it became equivalent: the review's F5 makes the round ask whether the escalation and the repair after it fit together before escalationStep runs, so escalationStep's own budget refusal can no longer be reached, and the same decision is now made in loop-step.ts (killed here as V5 and V6). B1's F5 is retargeted there as F5b-escalation-not-fitting-ignored, recorded in mutants-2026-12-09-b2-review-f5b.json.",
+      "survivors": [
+       {
+        "id": "F5-escalation-not-fitting-ignored",
+        "requirement": "PEX-REQ-050",
+        "falsifier": "an escalation that does not fit is passed over and the run stops by the later rows",
+        "killedInOtherPackageFiles": [
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json",
+         "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+        ],
+        "disposition": "recorded equivalent in note (retargeted in sibling f5b record) and killed in same-package record(s): docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-merged.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-review.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09.json, docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-10-b2-review2.json"
+       }
+      ]
+     }
+    ],
+    "secondMethodJsonFilesWithSurvivedOutcome": [
+     "docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json",
+     "docs/evidence/syzygy-x0j4-4-3/mutants-2026-12-08-run1.json",
+     "docs/evidence/syzygy-x0j4-5-2/mutants-2026-12-08-run1.json",
+     "docs/evidence/syzygy-x0j4-6-2/mutants-2026-12-09-b2-review.json"
+    ],
+    "secondMethodMatchesCensus": true,
     "requirementsWithoutMutantRecord": [],
     "perRequirement": {
      "PEX-REQ-001": {
@@ -1760,7 +1866,7 @@
       ]
      }
     },
-    "rederivedVsPackageClaimed": "M3-C re-derived the 24/24 conformance file census, ran the full test suite at this commit (gates section below), and re-derived the per-requirement mutant JSON census across all 72 mutant records under docs/evidence/syzygy-x0j4*. Whether every individual falsifier listed in spec.md has a dedicated mutant (AC-4) rests on each implementing package's retained mutant record (each package's final record has 0 survived mutants, old/new fragments, commit, and subject SHA-256); M3-C did not re-execute the 72 historical mutation suites."
+    "rederivedVsPackageClaimed": "M3-C re-derived the 24/24 conformance file census, ran the full test suite at this commit (gates section below, 288/288 PEX conformance tests passed with 0 skips), and ran a two-method scripted census over all 72 *mutant*.json files under docs/evidence/syzygy-x0j4* (71 execution records holding 1989 mutant entries: 1985 killed, 4 survived across 4 earlier/interim files enumerated in filesWithSurvivors with each survivor's verified later-record kill/equivalence disposition, plus 1 rule-10 digest-note file with 0 mutants). Whether every individual falsifier listed in spec.md has a dedicated mutant (AC-4) rests on each implementing package's retained mutant record; M3-C did not re-execute the historical mutation suites."
    },
    "gates": {
     "allPassed": true,
@@ -1953,7 +2059,7 @@
      "pair1Looped": "no falsifier observed",
      "pair2Looped": "no falsifier observed",
      "combined": "no falsifier observed",
-     "detail": "Both runs recorded the declaration (anthropic + 5 valid RFC5-14 classes) before the first send, recorded 1 send per attempt with authorView=true on author/repair attempts and authorView=false on coach attempts, and named anthropic in site/disclosure.html. Pair 1 strace connects.json observed session inet connects targeting only 127.0.0.53:53 and api.anthropic.com (160.79.104.10, 2607:6bc0::10); one AF_INET6 connect to 2001:4860:4860::8888:443 occurred in Chromium's offline NetworkService (UDP IPv6 route probe, carrying no subject content). Undeclared-destination and withdrawal paths are Condition A's."
+     "detail": "Both runs recorded the declaration (anthropic + 5 valid RFC5-14 classes) before the first send, recorded 1 send per attempt before start with authorView=true on author/repair attempts and authorView=false on coach attempts, and named anthropic in site/disclosure.html. Pair 1 strace connects.json separates two process classes: (a) Session processes (claude-author-1, claude-coach-1, including worker threads): [Observed] 0 undeclared inet connects (exclusively local DNS 127.0.0.53:53 and declared provider api.anthropic.com at 160.79.104.10 and 2607:6bc0::10). (b) Chromium capture child (network.mojom.NetworkService thread, launched with --host-resolver-rules=MAP * ~NOTFOUND --proxy-server=http://127.0.0.1:9): [Observed] 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0); [Inferred] Chromium NetworkService startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted on this connect,execve-only trace (disclosed caveat; listed in notChecked and findingsForFollowUp). Undeclared-destination and withdrawal paths are Condition A's."
     },
     {
      "requirement": "PEX-REQ-004",
@@ -2284,24 +2390,24 @@
   "C_evidenceRetained": {
    "holds": true,
    "directory": "docs/evidence/syzygy-x0j4/m3c/",
-   "summary": "Pre-run freeze plan (with Protocol 1 blob hash committed before any run), all 4 output directories (Pair 1 & Pair 2 Looped and Unrepaired), Pair 1 boundary summaries (connects.json, execs.json), audit and screening scripts, and this record naming commit, subject & pin, recipe identity, printed digests, conformance suite result, and mutant record census are retained under docs/evidence/syzygy-x0j4/m3c/ with 0 secret-detector hits across all 8 declared detectors."
+   "summary": "Pre-run freeze plan (with Protocol 1 blob hash committed before any run at commit 0565a1284), all 4 output directories (Pair 1 & Pair 2 Looped and Unrepaired), Pair 1 boundary summaries (connects.json, execs.json), audit and screening scripts, and this record naming commit, subject & pin, recipe identity, printed digests, conformance suite result, and mutant record census are retained under docs/evidence/syzygy-x0j4/m3c/ (181 other retained files + m3c-evidence-2026-12-10.json itself = 182 total files scanned with 0 secret-detector hits across all 8 declared detectors)."
   },
   "notPartOfAchievedStillOpen": [
    "Milestone 4 (syzygy-x0j4.7): held-out reader confirmation tasks on the paired drafts \u2014 no reader-comprehension claim is made here",
    "Milestone 5 (syzygy-x0j4.8): unfamiliar repository transfer run (5.1), real-subject second-commit regeneration (5.2), and operator-need check (5.3)",
-   "Follow-up findings observed in M3-C: (1) settings.json coach maxTurns=15 was exhausted on Pair 1's full 5-page illustrated site before coach-1 wrote assessment.json; (2) publication refusal notices and checks.json omit run-record.json's refused[].found construct detail, preventing coach-1 and repair-1 on Pair 2 from identifying style.css's 'background-color: transparent' declaration"
+   "Follow-up findings observed in M3-C: (1) settings.json coach maxTurns=15 was exhausted on Pair 1's full 5-page illustrated site before coach-1 wrote assessment.json; (2) publication refusal notices and checks.json omit run-record.json's refused[].found construct detail, preventing coach-1 and repair-1 on Pair 2 from identifying style.css's 'background-color: transparent' declaration; (3) Chromium's NetworkService issued 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) where socket type and whether 0 bytes were transmitted are [Unknown] on this connect,execve-only trace"
   ]
  },
  "findingsForFollowUp": [
   "Pair 1 coach-1 hit settings.json maxTurns=15 (turn-limit) after reading the 5-page site, 3 captures, design profile v6, checks.json, and admitted files, leaving a 0-trust-failure published site unassessed (recipe defect).",
   "Pair 2 author-1 wrote 'background-color: transparent;' on style.css:109, causing PEX-REQ-010 to refuse style.css and all 5 HTML pages linking it; because refusal notices and checks.json report only the class 'unlisted-construct' and omit run-record.json's candidates[].refused[].found string, coach-1 and repair-1 could not diagnose which declaration failed, and repair-1 spent 43,300 output tokens deleting an unrelated CSS rule (nav a[aria-current=\"page\"]) without fixing the refusal.",
-  "Pair 1 Chromium-1255 offline capture succeeded 3/3 under /etc/apparmor.d/agy, and strace observed 1 synchronous AF_INET6 connect() to 2001:4860:4860::8888:443 from Chromium's NetworkService (inferred UDP IPv6 reachability probe; zero subject content)."
+  "Pair 1 Chromium-1255 offline capture succeeded 3/3 under /etc/apparmor.d/agy, and strace observed 1 AF_INET6 connect() to undeclared 2001:4860:4860::8888:443 (ret=0) from Chromium's NetworkService thread; [Inferred] Chromium startup IPv6 route-table reachability probe; [Unknown] socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted because strace traced connect,execve only (not socket, sendto, sendmsg, or write)."
  ],
  "notChecked": [
   "Reader understanding on any site (Milestone 4, syzygy-x0j4.7).",
   "Interactive headless-browser keyboard traversal over the retained Pair 1 site (the command's static keyboard check passed 93/93 stops, and Chromium-1255 rendered 3/3 offline desktop captures; browser keyboard conformance is verified on fixtures in pex-req-013.test.ts in Condition A).",
-  "Re-execution of the 72 historical package mutation suites (A re-derived the 24-requirement census and ran the full test suite at this commit; AC-4 per-falsifier completeness rests on each implementing package's retained mutant record).",
-  "UDP packet emission on Chromium's 2001:4860:4860::8888:443 connect() (strace traced connect and execve only, not socket/sendto).",
+  "Re-execution of the 71 historical package mutation suites (A re-derived the 24-requirement census and enumerated all 4 surviving-mutant files with their verified dispositions, and ran the full test suite at this commit; AC-4 per-falsifier completeness rests on each implementing package's retained mutant record).",
+  "Socket type (SOCK_DGRAM vs SOCK_STREAM) and whether 0 bytes were transmitted on Chromium NetworkService's AF_INET6 connect() to 2001:4860:4860::8888:443 ([Unknown]: strace traced connect and execve only, not socket, sendto, sendmsg, or write).",
   "Second-commit real-subject regeneration (PEX-REQ-053 is exercised on a two-commit fixture in Condition A and on a real subject in Milestone 5 task 5.2).",
   "The session tool's own reported token counts and total_cost_usd figures (recorded as reported; costUsd labelled Inferred)."
  ],
@@ -2327,6 +2433,7 @@
    "filesScanned": 182,
    "hitCount": 0,
    "hits": []
-  }
+  },
+  "denominatorNote": "181 other retained files + m3c-evidence-2026-12-10.json itself = 182 total files under docs/evidence/syzygy-x0j4/m3c/, re-verified after final write of m3c-evidence-2026-12-10.json"
  }
 }
