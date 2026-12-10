@@ -125,7 +125,7 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     });
     expect(run.record['stop']).toEqual({
       reason: 'plateau',
-      detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (3 repairs are recorded and handed to no author); candidate ${identity} is not ready: a check on the candidate failed (link on pages/notes.html#pex-link-1); the inspected scope leaves out a page of the primary reading route (evidence.html); 2 required relationships are not drawn (an import skips the print; the notes refer to the run); trust failures are known: 1 found by the capability's checks and 4 reported by the coach`,
+      detail: `the loop ended: no repair attempt could start: 3 repairs of the kept candidate ${identity} recorded and handed to no author; candidate ${identity} is not ready: a check on the candidate failed (link on pages/notes.html#pex-link-1); the inspected scope leaves out a page of the primary reading route (evidence.html); 2 required relationships are not drawn (an import skips the print; the notes refer to the run); trust failures are known: 1 found by the capability's checks and 4 reported by the coach`,
       instant: '2026-12-08T00:00:00.000Z',
     });
   });

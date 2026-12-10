@@ -52,10 +52,12 @@ function record(parts: { readonly kept?: boolean; readonly assessment?: Assessme
     keptCandidate: parts.kept === false ? null : KEPT,
     assessments: parts.assessment === undefined ? [] : [parts.assessment],
     checks: parts.checks ?? [check('passed')],
+    // The stop's detail opens with the loop's end as recorded, copied in verbatim (`rounds.ts` decides it).
+    loop: { ended: 'no-repairs', detail: 'the fixture loop ended at Decide' },
   };
 }
 
-const READY_DETAIL = `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${KEPT} meets each condition within the inspected scope (pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`;
+const READY_DETAIL = `the loop ended: the fixture loop ended at Decide; candidate ${KEPT} meets each condition within the inspected scope (pages/index.html, pages/journey.html), which is not a statement that the explanation is complete, correct or verified`;
 const FOUND = 'the site holds what neither publication nor the command wrote there, or not as written, left out of the manifest and the record: a.html, b.html';
 const OVERRUN = 'the run passed its budget: 1200 output-tokens charged against a budget of 1000 output-tokens, an overrun of 200, after attempt coach-1';
 const NOT_STARTED = 'the coach step was not started: its ceiling of 100 output-tokens is more than the 50 left of the budget of 1000 output-tokens (950 charged over 1 attempt)';
@@ -87,7 +89,7 @@ describe('decideStop: one stop reason, the first row of the table that applies (
     ['a kept candidate meeting every condition', record({ assessment: valid() }), {}, { reason: 'ready within inspected scope', detail: READY_DETAIL }],
     // Row 5, plateau.
     ['a kept candidate whose scope leaves out a route page', record({ assessment: valid(['pages/index.html']) }), {},
-      { reason: 'plateau', detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${KEPT} is not ready: the inspected scope leaves out a page of the primary reading route (pages/journey.html)` }],
+      { reason: 'plateau', detail: `the loop ended: the fixture loop ended at Decide; candidate ${KEPT} is not ready: the inspected scope leaves out a page of the primary reading route (pages/journey.html)` }],
     // Two rows apply: the earlier is recorded.
     ['blocked and over budget: blocked', record({ attempts: [charged('author-1', 600), charged('coach-1', 600)] }), { blocked: 'the provider anthropic refused the coach attempt' },
       { reason: 'evidence or access blocked', detail: 'the provider anthropic refused the coach attempt' }],
@@ -115,7 +117,7 @@ describe('decideStop: one stop reason, the first row of the table that applies (
     const failure = { class: 'reference' as const, foundBy: 'check:reference', subject: 'pages/notes.html', detail: 'path-absent' };
     expect(decideStop(record({ assessment: valid(), failures: [failure] }), {})).toEqual({
       reason: 'plateau',
-      detail: `the loop ended at the first assessment, because this version of the explain command has no repair step (0 repairs are recorded and handed to no author); candidate ${KEPT} is not ready: trust failures are known: 1 found by the capability's checks and 0 reported by the coach`,
+      detail: `the loop ended: the fixture loop ended at Decide; candidate ${KEPT} is not ready: trust failures are known: 1 found by the capability's checks and 0 reported by the coach`,
     });
   });
 });

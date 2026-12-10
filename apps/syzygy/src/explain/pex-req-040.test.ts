@@ -7,14 +7,16 @@
 // contributes no score. A search of the run record and the site finds no cross-dimension figure. Bounded by six stand-in outputs.
 // The stand-ins and their expected verdicts are the checker's, fixed before the run.
 //
-// The first five each go through the command as a stand-in coach's `out/assessment.json`. The sixth needs two candidates in one
-// run, and the loop that makes a second candidate arrives with task 3 (`tasks.md`), so it is taken in by the core over a record
-// holding both, the earlier one assessed: the same intake the command calls, observed on the record it returns.
+// The first five each go through the command as a stand-in coach's `out/assessment.json`. The sixth goes through the command's
+// loop (syzygy-x0j4.6.2): the first candidate holds a figure its coach scores; a stand-in repair returns the candidate with the
+// figure deleted; the second coach marks visual explanation not-applicable. The core-level cases beside it, over a record that
+// holds both candidates, keep the narrower variants (any dimension, a relationship alone).
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stopRunRecord, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
-import { SETTINGS, asText, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, SETTINGS, asText, fixtureRepair, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { runCoached, standInCapturer, standInDrawingLayout } from './coach-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { sha256Hex } from './fixtures.testkit.js';
 
@@ -324,5 +326,51 @@ describe('PEX-REQ-040: not-applicable is refused where the run already scored th
   it('accepts not-applicable where no earlier assessment scored the dimension and no relationship is listed', () => {
     const only = taken(recordWithCandidates([EARLIER]), EARLIER, scored({ score: null, reason: 'not-applicable' }, [])).assessments[0]!;
     expect(only.valid).toBe(true);
+  });
+});
+
+describe('PEX-REQ-040: through the loop, a repair that deletes a scored figure cannot be marked not-applicable (case 6, scenario 2)', () => {
+  const RELATIONSHIP = 'the script reaches print';
+  const FIGURE = [
+    '<figure id="flow" data-pex-figure="" data-pex-kind="implementation">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40"><text x="10" y="20" data-pex-ref="src/main.py#L1">print</text></svg>',
+    '<figcaption>The script calls print</figcaption>',
+    '<div data-pex-text-equivalent=""><p>The script calls print once.</p></div>',
+    '</figure>',
+  ].join('\n');
+  const WITH_FIGURE = { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('</main>', `${FIGURE}\n</main>`) };
+  const assessed = (visual: unknown, relationship: unknown, repairs: number): string => {
+    const value = wellFormed();
+    value['scope'] = { pages: ['pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: ['pages/index.html#pex-opening-1'] };
+    (value['dimensions'] as Record<string, unknown>)['visual explanation'] = visual;
+    value['relationships'] = [relationship];
+    value['repairs'] = Array.from({ length: repairs }, (_unused, at) => fixtureRepair(at + 1));
+    return asText(value);
+  };
+
+  it('records the repaired candidate\'s assessment invalid, its relationship Unknown, and keeps the first by the assessed step', async () => {
+    const run = await runCoached({
+      // Every capture shows a drawing in view, so the visual score rests on one (syzygy-x0j4.33).
+      capture: standInCapturer([], (request) => request.targets.map((target) => ({ target, text: standInDrawingLayout(target) }))),
+      candidate: WITH_FIGURE,
+      coach: assessed({ score: 3 }, { relationship: RELATIONSHIP, disposition: 'drawn', figure: 'pages/notes.html#flow' }, 1),
+      repair: CANDIDATE,
+      attempts: { 'coach-2/out/assessment.json': assessed({ score: null, reason: 'not-applicable' }, { relationship: RELATIONSHIP, disposition: 'missing' }, 0) },
+    });
+    const [first, second] = (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1', 'coach-2']);
+    const assessments = run.record['assessments'] as { candidate: string; attempt: string; valid: boolean; reasons?: string[]; dimensions: unknown }[];
+    expect(assessments.map(({ candidate, attempt, valid }) => [candidate, attempt, valid])).toEqual([[first, 'coach-1', true], [second, 'coach-2', false]]);
+    expect(assessments[1]!.reasons).toEqual([
+      `"visual explanation" is marked not-applicable, but an earlier valid assessment of this run, of candidate ${first}, scored it 3`,
+      '"visual explanation" is marked not-applicable, but the run lists one required relationship',
+    ]);
+    expect(assessments[1]!.dimensions).toEqual(UNOBSERVED_SIX);
+    expect(run.record['relationships']).toEqual([
+      { candidate: first, relationships: [{ relationship: RELATIONSHIP, disposition: 'drawn', figure: 'pages/notes.html#flow' }] },
+      { candidate: second, relationships: [{ relationship: RELATIONSHIP, disposition: { unknown: 'not assessed for this candidate' } }] },
+    ]);
+    const [round] = run.record['rounds'] as { candidate: string; comparison: { decidedBy: string; laterKept: boolean } }[];
+    expect([round!.candidate, round!.comparison.decidedBy, round!.comparison.laterKept, run.record['keptCandidate']]).toEqual([second, 'assessed', false, first]);
   });
 });

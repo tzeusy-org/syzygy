@@ -17,7 +17,7 @@ import {
 } from './fixtures.testkit.js';
 import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
 import { standInLauncher } from './session-runner.js';
-import { CANDIDATE, asText, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, asText, fixtureRepair, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 
 const RECIPE_IDENTITY = '37fbb9c1756e3ddb588d78b3761ce494bec6c5eea7cfbc9aad10f63c7585a4d5';
@@ -222,17 +222,17 @@ describe('PEX-REQ-052: a check that cannot run is recorded as not run, never pas
 });
 
 describe('PEX-REQ-052: every attempt\'s usage totalled, each measure apart, saying what each total covers', () => {
-  // Three attempts: an author that reports usage, a coach whose usage report is absent, and an escalation that fails after its
-  // provider reported usage. The figures are the checker's stand-in values.
+  // Three attempts: an author that reports usage, a coach whose usage report is absent, and a repair that fails after its provider
+  // reported usage (an escalation until the loop had a repair step, syzygy-x0j4.6.2). The figures are the checker's stand-in values.
   const AUTHOR = toolResult({ total_cost_usd: 0.25, usage: { input_tokens: 12, output_tokens: 640, cache_creation_input_tokens: 2048, cache_read_input_tokens: 4096 } });
   const FAILED = toolResult({
     subtype: 'error_during_execution', is_error: true, total_cost_usd: 0.125,
     usage: { input_tokens: 5, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 7 },
   });
   const coached = () => runCoached({
-    coach: asText({ ...wellFormed(), question: 'Does src/main.py print once per run, or once per call?' }),
-    answer: 'Once per run.\n',
-    results: { author: AUTHOR, escalation: FAILED },
+    coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }),
+    repair: CANDIDATE,
+    results: { author: AUTHOR, repair: FAILED },
   });
 
   it('lists all three attempts, the failed one with its usage and the absent one Unknown with why, never zero', async () => {
@@ -245,7 +245,7 @@ describe('PEX-REQ-052: every attempt\'s usage totalled, each measure apart, sayi
         'cache-creation-input-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
         'cache-read-input-tokens': { unknown: 'the stand-in recorded no result for this attempt' },
       }, charged: { measure: 'output-tokens', amount: 100, basis: 'ceiling' } },
-      { attempt: 'escalation-1', end: 'tool-error', usage: { 'input-tokens': 5, 'output-tokens': 30, 'cache-creation-input-tokens': 0, 'cache-read-input-tokens': 7 }, charged: { measure: 'output-tokens', amount: 30, basis: 'reported' } },
+      { attempt: 'repair-1', end: 'tool-error', usage: { 'input-tokens': 5, 'output-tokens': 30, 'cache-creation-input-tokens': 0, 'cache-read-input-tokens': 7 }, charged: { measure: 'output-tokens', amount: 30, basis: 'reported' } },
     ]);
   });
 
@@ -272,7 +272,7 @@ describe('PEX-REQ-052: every attempt\'s usage totalled, each measure apart, sayi
     const sends = run.record['sends'] as { attempt: string; provider: string }[];
     const attempts = run.record['attempts'] as { attempt: string; provider: string }[];
     expect(attempts.map((attempt) => [attempt.attempt, attempt.provider])).toEqual([
-      ['author-1', 'fixture-provider'], ['coach-1', 'fixture-provider'], ['escalation-1', 'fixture-provider'],
+      ['author-1', 'fixture-provider'], ['coach-1', 'fixture-provider'], ['repair-1', 'fixture-provider'],
     ]);
     expect(attempts.map((attempt) => sends.filter((send) => send.attempt === attempt.attempt).map((send) => send.provider)))
       .toEqual(attempts.map((attempt) => [attempt.provider]));

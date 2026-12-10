@@ -572,6 +572,35 @@ describe('publication', () => {
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 's', constructs: list, authored: one }).candidate).not.toBe(base);
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate).toBe(base);
   });
+
+  it('gives two candidates that differ in their withheld items different identities, independent of item or detector order', () => {
+    const marker = '[withheld: this content matched the secret-detection policy]';
+    const one = [{ path: 'a.html', bytes: encode('a') }];
+    const markerFile = [{ path: 'a.html', bytes: encode(marker) }];
+    const clean = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one }).candidate;
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one, withheld: [] }).candidate).toBe(clean);
+    const nameItem = { item: 'name' as const, file: marker, class: 'excluded-artifact' as const, sha256: 'a'.repeat(64), detectors: ['d2', 'd1'] };
+    const nameReordered = { ...nameItem, detectors: ['d1', 'd2'] };
+    const withName = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one, withheld: [nameItem] }).candidate;
+    expect(withName).not.toBe(clean);
+    expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one, withheld: [nameReordered] }).candidate).toBe(withName);
+    const bodyA = { item: 'body' as const, file: 'a.html', class: 'excluded-artifact' as const, sha256: '1'.repeat(64), detectors: ['d1'] };
+    const bodyB = { ...bodyA, sha256: '2'.repeat(64) };
+    const bodyUnread = { item: 'body' as const, file: 'a.html', class: 'unclassifiable-excluded' as const, sha256: '', detectors: [], unread: 'not-a-regular-file' as const };
+    const bodyPastLimit = { ...bodyUnread, unread: 'past-the-byte-limit' as const };
+    const idBodyA = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyA] }).candidate;
+    const idBodyB = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyB] }).candidate;
+    const idUnread = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyUnread] }).candidate;
+    const idPastLimit = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyPastLimit] }).candidate;
+    expect(idBodyA).not.toBe(idBodyB);
+    expect(idBodyA).not.toBe(idUnread);
+    expect(idUnread).not.toBe(idPastLimit);
+    // Order of withheld items does not change the digest.
+    const bothAB = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [nameItem, bodyA] }).candidate;
+    const bothBA = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyA, nameItem] }).candidate;
+    expect(bothAB).toBe(bothBA);
+    expect(bothAB).not.toBe(idBodyA);
+  });
 });
 
 describe('the contents route in reading order (x0j4.24)', () => {

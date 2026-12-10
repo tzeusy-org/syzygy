@@ -91,6 +91,7 @@ describe('the stop reads a relationship Unknown for the candidate as not drawn (
       candidates: [{ identity: 'c-2', route: [{ kind: 'opening', href: 'pages/index.html#pex-opening-1' }], trustFailures: [] }],
       checks: [],
       escalations: [],
+      loop: { ended: 'no-repairs', detail: 'the valid assessment of the kept candidate c-2 names no repair' },
     } as unknown as RunRecord;
     const stop = stopAfterAssessment(record, 'c-2');
     expect(stop.reason).toBe('plateau');

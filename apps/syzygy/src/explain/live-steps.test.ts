@@ -8,12 +8,13 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { asText, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 import { dependencies, runExplain, scratchWithSubject, writeDeclaration } from './fixtures.testkit.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 
-const asked = (question: string): string => asText({ ...wellFormed(), question });
+// The escalation is asked on the way to a repair round, so the assessment that asks names a repair too.
+const asked = (question: string): string => asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question });
 
 describe('--live: the steps it names start on the launcher given no stand-in', () => {
   it('a live coach assesses the stand-in author\'s candidate, though the stand-in records no coach', async () => {
@@ -41,15 +42,25 @@ describe('--live: the steps it names start on the launcher given no stand-in', (
   });
 
   it('an escalation --live does not name stands in, though the coach that asked was live', async () => {
-    const run = await runCoached({ answer: 'stand-in answer\n', live: { roles: 'coach', coach: asked('Which file sets the encoding?') } });
+    const run = await runCoached({ answer: 'stand-in answer\n', repair: CANDIDATE, live: { roles: 'coach', coach: asked('Which file sets the encoding?') } });
     expect(run.liveSeen.map(({ attempt }) => attempt)).toEqual(['coach-1']);
-    expect(run.seen.map(({ attempt }) => attempt)).toEqual(['author-1', 'escalation-1']);
+    expect(run.seen.map(({ attempt }) => attempt)).toEqual(['author-1', 'escalation-1', 'repair-1']);
   });
 
   it('an escalation --live names is live too', async () => {
-    const run = await runCoached({ live: { roles: 'coach,escalation', coach: asked('Which file sets the encoding?'), answer: 'live answer\n' } });
+    const run = await runCoached({ repair: CANDIDATE, live: { roles: 'coach,escalation', coach: asked('Which file sets the encoding?'), answer: 'live answer\n' } });
     expect(run.liveSeen.map(({ attempt }) => attempt)).toEqual(['coach-1', 'escalation-1']);
-    expect(run.seen.map(({ attempt }) => attempt)).toEqual(['author-1']);
+    expect(run.seen.map(({ attempt }) => attempt)).toEqual(['author-1', 'repair-1']);
+  });
+
+  it('a repair --live names is live, though the stand-in records no repair (syzygy-x0j4.6.2)', async () => {
+    const run = await runCoached({ coach: asked('Which file sets the encoding?'), answer: 'stand-in answer\n', live: { roles: 'repair', repair: CANDIDATE } });
+    expect(run.seen.map(({ attempt }) => attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
+    expect(run.liveSeen.map(({ attempt, role }) => ({ attempt, role }))).toEqual([{ attempt: 'repair-1', role: 'repair' }]);
+    expect((run.record['configuration'] as Record<string, unknown>)['live']).toEqual(['repair']);
+    expect((run.record['rounds'] as { attempt: string; candidate: unknown }[]).map(({ attempt, candidate }) => ({ attempt, candidate }))).toEqual([
+      { attempt: 'repair-1', candidate: run.record['keptCandidate'] },
+    ]);
   });
 
   it('a live coach is asked for the model the settings name, and the record keeps the request beside what was reported', async () => {
@@ -69,7 +80,6 @@ describe('--live is refused unless it names distinct steps beside --stand-in', (
     ['an unknown step', ['--stand-in', 'SI', '--live', 'pairwise'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "pairwise"'],
     ['a step twice', ['--stand-in', 'SI', '--live', 'coach,coach'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "coach,coach"'],
     ['an empty name', ['--stand-in', 'SI', '--live', 'coach,'], '--live must name distinct steps among author, repair, coach, escalation, comma-separated; got "coach,"'],
-    ['the repair step, which explain does not have yet', ['--stand-in', 'SI', '--live', 'coach,repair'], '--live repair is refused: explain has no repair step yet, so it would start nothing'],
   ])('%s', async (_name, extra, refusal) => {
     const { scratch, subject } = scratchWithSubject();
     const out = join(scratch, 'out');

@@ -260,13 +260,25 @@ function namesLabel(said: string, label: string): boolean {
 const escapeHtml = (text: string): string =>
   text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
 
-/** A candidate's identity: one digest over the pinned commit, the recipe and every authored byte, so two candidates that differ
- * in any of them differ in identity (the specification's reader notes, "Candidate"). */
-export function candidateIdentity(commit: string, recipeIdentity: string | undefined, authored: readonly AuthoredFile[]): string {
+/** A candidate's identity: one digest over the pinned commit, the recipe, every kept authored byte and every withheld item's
+ * metadata, so two candidates that differ in any of them (a withheld file name removed, or a body withheld for different content)
+ * differ in identity (the specification's reader notes, "Candidate"). When nothing was withheld, nothing extra is hashed. */
+export function candidateIdentity(
+  commit: string,
+  recipeIdentity: string | undefined,
+  authored: readonly AuthoredFile[],
+  withheld: readonly WithheldItem[] = [],
+): string {
   const lines = [...authored]
     .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
     .map((file) => `${sha256(file.bytes)}  ${file.path}\n`);
-  return sha256(`polaris-explanation/candidate/1\n${commit}\n${recipeIdentity ?? 'unknown'}\n${lines.join('')}`);
+  const withheldLines = withheld
+    .map((item) => {
+      const detectors = [...item.detectors].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+      return `withheld\t${JSON.stringify([item.item, item.file, item.class, item.sha256, detectors, item.unread ?? null])}\n`;
+    })
+    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+  return sha256(`polaris-explanation/candidate/1\n${commit}\n${recipeIdentity ?? 'unknown'}\n${lines.join('')}${withheldLines.join('')}`);
 }
 
 /** A reference as the conventions write it, `<path>#L<start>` or `<path>#L<start>-L<end>`, said in words. */
@@ -923,7 +935,7 @@ function besideFirstMark(text: string): string {
 
 /** Publishes one candidate. */
 export function publish(input: PublicationInput): Publication {
-  const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored);
+  const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored, input.withheld);
   const authorship = authorshipStatement(input.recipeIdentity, input.provider);
   const authored = [...input.authored].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   // What classifying the authored files decides, before any page is published: notices, refusals and trust failures.

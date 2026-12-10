@@ -4,8 +4,9 @@
 // attempt as it ended, and reads back only its `out/`, through the screened intake. An attempt that ended any way but
 // `completed` has its `out/` removed unread: its result is no candidate, it is charged, and it is not tried again (PEX-REQ-050).
 //
-// Stand-in mode (`--stand-in <dir>`): a recorded `<dir>/<role>/out/` is copied into the attempt's `out/` in place of a process,
-// and an optional `<dir>/<role>/result.json` is read as the tool's result. Every conformance test uses it.
+// Stand-in mode (`--stand-in <dir>`): a recorded `<dir>/<attempt>/out/` (`coach-2/`, `repair-1/`), or else `<dir>/<role>/out/`,
+// is copied into the attempt's `out/` in place of a process, and an optional `result.json` beside it is read as the tool's result.
+// Every conformance test uses it.
 //
 // Real mode: one child process of the installed agent tool per attempt, started in the working directory with only `PATH` and
 // `HOME` of the command's environment (so it finds its own login where it keeps it, and the command copies none) and the tool's
@@ -96,7 +97,7 @@ export interface SessionLauncher {
   readonly origin: CandidateOrigin;
   /** Whether a step of `role` has a recorded result to stand in for it; absent for a launcher that starts real sessions, which
    * runs every step. A stand-in without a recorded coach result starts no coach attempt. */
-  readonly recorded?: (role: StepRole) => Promise<boolean>;
+  readonly recorded?: (role: StepRole, attempt: string) => Promise<boolean>;
   /** Why no attempt may start on this launcher now, asked before each attempt's working directory is built or its send is
    * recorded, with the run's output directory (where a check may make, and then remove, a scratch directory); absent, or
    * answering undefined, when one may. `view` says whether the attempt is given the author's view, whose namespace is another; absent, it is not. */
@@ -241,11 +242,11 @@ export async function runAttempt(
 
 /** Whether a step of `role` may start under the run's budget (PEX-REQ-050): undefined when its ceiling fits in what remains, else
  * why the run is exhausted. A step that prepares anything before its attempt (the coach's captures) asks this first, so nothing is
- * made or recorded for an attempt that will not start. The settings' measure is the budget's (`readStepSettings`), so a refusal to
+ * made or recorded for an attempt that will not start; with `then`, the step after it must fit too (`stepFits`). The settings' measure is the budget's (`readStepSettings`), so a refusal to
  * compare the two is the command's own defect. */
-export function withinBudget(run: PreparedRun, settings: RecipeSettings, role: StepRole): { readonly exhausted: string } | undefined {
+export function withinBudget(run: PreparedRun, settings: RecipeSettings, role: StepRole, then?: StepRole): { readonly exhausted: string } | undefined {
   const record = run.record();
-  const fits = stepFits(record.configuration.budget, record.attempts, settings, role);
+  const fits = stepFits(record.configuration.budget, record.attempts, settings, role, then);
   if (fits === undefined) return undefined;
   if ('refused' in fits) throw new Error(fits.refused);
   return { exhausted: fits.exhausted };
@@ -337,21 +338,33 @@ async function copyRegularFiles(from: string, to: string): Promise<void> {
 
 const absent = (cause: unknown): boolean => (cause as NodeJS.ErrnoException).code === 'ENOENT';
 
-/** The stand-in launcher: a recorded `<stand-in>/<role>/out/` in place of a process, and its recorded `result.json` if any. */
+const isDirectory = async (directory: string): Promise<boolean> => {
+  try {
+    return (await lstat(directory)).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** The stand-in's recording for an attempt: `<stand-in>/<attempt>/` when it holds one, else `<stand-in>/<role>/`, by its name under
+ * the stand-in directory. */
+async function recordingFor(standIn: string, role: StepRole, attempt: string): Promise<string> {
+  return attempt !== role && await isDirectory(path.join(standIn, attempt)) ? attempt : role;
+}
+
+/** The stand-in launcher: a recorded `<stand-in>/<attempt>/out/`, or else `<stand-in>/<role>/out/`, in place of a process, and its
+ * recorded `result.json` if any. */
 export function standInLauncher(standIn: string): SessionLauncher {
   return {
     provider: undefined,
     origin: 'stand-in',
-    async recorded(role) {
-      try {
-        return (await lstat(path.join(standIn, role))).isDirectory();
-      } catch {
-        return false;
-      }
+    async recorded(role, attempt) {
+      return isDirectory(path.join(standIn, await recordingFor(standIn, role, attempt)));
     },
     async launch(request) {
       const started = request.now();
-      const recorded = path.join(standIn, request.role);
+      const name = await recordingFor(standIn, request.role, request.attempt);
+      const recorded = path.join(standIn, name);
       let report: ToolReport;
       try {
         await copyRegularFiles(path.join(recorded, 'out'), path.join(request.directory, 'out'));
@@ -364,11 +377,11 @@ export function standInLauncher(standIn: string): SessionLauncher {
         report = result === undefined ? unreportedAttempt('completed', 'the stand-in recorded no result for this attempt') : readToolResult(result);
       } catch (cause) {
         report = unreportedAttempt('tool-error', absent(cause)
-          ? `the stand-in holds no recorded ${request.role}/out/`
-          : `the stand-in's recorded ${request.role} result cannot be read`);
+          ? `the stand-in holds no recorded ${name}/out/`
+          : `the stand-in's recorded ${name} result cannot be read`);
       }
       return {
-        launch: { mode: 'stand-in', from: `${request.role}/` },
+        launch: { mode: 'stand-in', from: `${name}/` },
         started,
         ended: request.now(),
         exit: unknownBecause('a stand-in attempt has no process'),
