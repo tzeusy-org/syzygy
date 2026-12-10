@@ -9,11 +9,11 @@
 // each attempt's working directory; the site's list of providers. Nothing reaches a provider or the network: the stand-ins are
 // the checker's own. The author step (task 1.17) is exercised through its stand-in launcher, wrapped so the checker sees the
 // directory and the record at the moment the attempt starts.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
-import { filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
+import { checkerGit, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
 import {
   PLANTED_ASSIGNMENT, declaredDependencies, directoryFiles, policyFileBytes, writeSessionRecipe, writeStandIn, type PreparedRun, type Start,
 } from './sessions.testkit.js';
@@ -472,5 +472,81 @@ describe('PEX-REQ-003: an author attempt given the author\'s view, only on a clo
     const record = readJson(join(out, 'run-record.json'));
     expect((record['sends'] as Record<string, unknown>[]).map((send) => send['authorView'])).toEqual([false]);
     expect(filesUnder(join(out, 'candidates/author-1'))).toEqual(['index.html']);
+  });
+
+  it('admits a clone with safe in-tree tracked directory symlinks (psf/requests shape) through pre- and post-attempt checks (0.2.11)', async () => {
+    const { out, subject, standIn, args } = viewFixture();
+    mkdirSync(join(subject, 'tests', 'certs', 'expired', 'ca'), { recursive: true });
+    writeFileSync(join(subject, 'tests', 'certs', 'expired', 'ca', 'ca.pem'), 'fixture cert\n');
+    mkdirSync(join(subject, 'tests', 'certs', 'mtls', 'client'), { recursive: true });
+    symlinkSync('../../expired/ca/', join(subject, 'tests', 'certs', 'mtls', 'client', 'ca'));
+    mkdirSync(join(subject, 'tests', 'certs', 'valid'), { recursive: true });
+    symlinkSync('../expired/ca', join(subject, 'tests', 'certs', 'valid', 'ca'));
+    checkerGit(subject, 'add', '-A');
+    checkerGit(subject, 'commit', '-q', '-m', 'add safe relative directory symlinks');
+    const views: (string | undefined)[] = [];
+    const watching: SessionLauncher = {
+      ...standInLauncher(standIn),
+      launch: (request) => {
+        views.push(request.view);
+        return standInLauncher(standIn).launch(request);
+      },
+    };
+    expect((await runExplain(args, declaredDependencies(authorStep(watching)))).status).toBe(0);
+    expect(views).toEqual([realpathSync(subject)]);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['sends'] as Record<string, unknown>[]).map((send) => [send['attempt'], send['authorView']])).toEqual([['author-1', true]]);
+    const attempts = record['attempts'] as Record<string, unknown>[];
+    expect(attempts.map((attempt) => [attempt['attempt'], attempt['end'], attempt['resultTaken']])).toEqual([['author-1', 'completed', true]]);
+    expect(filesUnder(join(out, 'candidates/author-1'))).toEqual(['index.html']);
+    // PEX-REQ-002 screening still withholds tracked symlinks from the admitted set (source/).
+    const excluded = record['excluded'] as { path: string; class: string }[];
+    expect(excluded.filter((entry) => entry.path.endsWith('/ca')).map((entry) => [entry.path, entry.class])).toEqual([
+      ['tests/certs/mtls/client/ca', 'unclassifiable-excluded'],
+      ['tests/certs/valid/ca', 'unclassifiable-excluded'],
+    ]);
+  });
+
+  it('refuses a clone whose tracked symlink escapes the tree before any author attempt starts (0.2.11)', async () => {
+    const { out, subject, standIn, args } = viewFixture();
+    symlinkSync('../outside.txt', join(subject, 'escape-link'));
+    checkerGit(subject, 'add', '-A');
+    checkerGit(subject, 'commit', '-q', '-m', 'add escaping symlink');
+    const seen: (Start & { readonly record: Record<string, unknown> })[] = [];
+    expect((await runExplain(args, declaredDependencies(authorStep(seeing(seen, out, standInLauncher(standIn)))))).status).toBe(0);
+    expect(seen).toEqual([]);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['sends']).toEqual([]);
+    expect(record['attempts']).toEqual([]);
+    expect(record['stop']).toEqual({
+      reason: 'evidence or access blocked',
+      detail: "the author's view cannot be given: a tracked symbolic link leaves the pinned tree, so no author attempt was started (PEX-REQ-003)",
+      instant: '2026-12-08T00:00:01.000Z',
+    });
+  });
+
+  it('stops evidence or access blocked with nothing taken in when a tracked symlink is swapped on disk during the attempt (0.2.11)', async () => {
+    const { out, subject, standIn, args } = viewFixture();
+    symlinkSync('README.md', join(subject, 'readme-link'));
+    checkerGit(subject, 'add', '-A');
+    checkerGit(subject, 'commit', '-q', '-m', 'add safe file symlink');
+    const swapping: SessionLauncher = {
+      ...standInLauncher(standIn),
+      async launch(request) {
+        const launched = await standInLauncher(standIn).launch(request);
+        rmSync(join(subject, 'readme-link'));
+        symlinkSync('src/main.py', join(subject, 'readme-link'));
+        return launched;
+      },
+    };
+    expect((await runExplain(args, declaredDependencies(authorStep(swapping)))).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const attempts = record['attempts'] as Record<string, unknown>[];
+    expect(attempts.map((attempt) => [attempt['attempt'], attempt['end'], attempt['resultTaken']])).toEqual([['author-1', 'unreadable-result', false]]);
+    expect((record['stop'] as Record<string, unknown>)['reason']).toBe('evidence or access blocked');
+    expect((record['stop'] as Record<string, unknown>)['detail']).toBe(
+      "the clone changed during the author attempt, which was given the author's view: a tracked symbolic link in the working tree differs from its blob at the pinned commit; nothing of the attempt was taken in (PEX-REQ-003)");
+    expect(existsSync(join(out, 'candidates'))).toBe(false);
+    expect(record['candidates']).toEqual([]);
   });
 });
