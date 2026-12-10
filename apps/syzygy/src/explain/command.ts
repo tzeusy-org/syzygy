@@ -360,8 +360,9 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
   }
   const authorStepRuns = deps.sessions === undefined && deps.launcher !== undefined;
   const repairStepRuns = deps.launcher !== undefined;
-  const liveAuthorReads = ((authorLive && authorStepRuns) || (repairLive && repairStepRuns)) && !inputs.admittedOnly;
-  const authorReadsUnscreenedClone = liveAuthorReads || (!authorLive && standIn.authorReadsUnscreenedClone);
+  const authorGivesView = authorLive ? authorStepRuns && !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
+  const repairGivesView = repairLive && repairStepRuns && !inputs.admittedOnly;
+  const authorReadsUnscreenedClone = authorGivesView || repairGivesView;
 
   if (!verdict.exists) {
     try {
@@ -401,7 +402,6 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
     // Each step's launcher: the stand-in's, unless `--live` names the step, which then launches as it would with no stand-in.
     const launcherFor = (role: StepRole): SessionLauncher | undefined => deps.launcher?.(inputs.live.includes(role) ? null : inputs.standIn);
     const authorLauncher = launcherFor('author');
-    const authorGivesView = authorLive ? !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
     const step = deps.sessions ?? (authorLauncher === undefined ? undefined : authorStep(authorLauncher, undefined, authorGivesView));
     let run: PreparedRun | undefined;
     if (ended.blocked === undefined && step !== undefined) {
@@ -446,7 +446,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
             recipe: prepared.recipe,
             repairLauncher: run === undefined ? undefined : repairLauncher,
             escalationLauncher: launcherFor('escalation'),
-            admittedOnly: inputs.admittedOnly,
+            repairGivesView,
             assess: (candidate, attempt) => assess(candidate, attempt, launcherFor('coach'), run, inputs.standIn, prepared, deps, out, write, () => record),
             publish: (attempt, origin) => publishFrom(path.join(out, 'candidates', attempt), origin, attempt),
             staged,

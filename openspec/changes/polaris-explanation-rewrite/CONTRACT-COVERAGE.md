@@ -113,8 +113,8 @@ population and fails if a clause is missing, repeated or in two parts.
 ## Part A — mapped clauses, per observable consequence
 
 `[Inferred]` One row per obligation limb of the clause that the
-capability touches, as the author read the accepted text: 51 rows over
-14 clauses, 44 covered and 7 N/A with a reason. No row is left
+capability touches, as the author read the accepted text: 52 rows over
+14 clauses, 44 covered and 8 N/A with a reason. No row is left
 Unknown. A limb the capability does not touch has no row; no method
 shows the limb set is complete. The clause
 set of this part is exactly the `contracts` union in the generated

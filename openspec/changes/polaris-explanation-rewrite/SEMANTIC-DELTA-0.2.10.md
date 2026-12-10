@@ -373,7 +373,7 @@ read is permitted, never required (`--admitted-only`).
   extends with the author's namespace (`design.md`, "The author's view").
 - `docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json`, for 2.1.339 and 2.1.340:
   each version re-proven in the author's namespace by `reprove_session_tool.py --view`, with the four predicates it adds.
-- `docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json`, `mutants-2026-12-09-s3.json` and `mutants-2026-12-10-merged.json`: the rule-6 records for task 1.19's code, including the repair loop's author's view after merging #1239 (A-469).
+- `docs/evidence/syzygy-x0j4-10/mutants-2026-12-09.json`, `mutants-2026-12-09-s3.json`, `mutants-2026-12-10-merged.json` and `mutants-2026-12-10-review.json`: the rule-6 records for task 1.19's code, including the repair loop's author's view after merging #1239 (A-469) and the PR #1238 review corrections.
 
 ## Terms introduced / retired
 

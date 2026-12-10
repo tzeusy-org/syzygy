@@ -80,8 +80,8 @@ export interface LoopContext {
   readonly recipe: readonly RecipeFile[] | undefined;
   readonly repairLauncher: SessionLauncher | undefined;
   readonly escalationLauncher: SessionLauncher | undefined;
-  /** `--admitted-only`: a live repair attempt is not given PEX-REQ-003's author's view. */
-  readonly admittedOnly?: boolean;
+  /** Whether a live repair attempt is given PEX-REQ-003's author's view, unified with the run's PEX-REQ-004 disclosure. */
+  readonly repairGivesView?: boolean;
   /** The coach step for a published candidate, by the coach attempt's name. */
   readonly assess: (candidate: PublishedCandidate, attempt: string) => Promise<AssessOutcome>;
   /** Publishes the result intake kept of an attempt; a result the run published already answers that candidate. */
@@ -164,9 +164,10 @@ async function round(
   }
 
   // The repair attempt: the source, the recipe, the kept candidate's authored files, the repairs and the hand-over; a live repair
-  // attempt is an author attempt and is also given PEX-REQ-003's author's view unless --admitted-only, checked before and after it.
+  // attempt is an author attempt and is also given PEX-REQ-003's author's view when configured (`repairGivesView`), checked before
+  // and after it. A stand-in repair never receives the view.
   const repairNoun = `the repair attempt of round ${decision.round}`;
-  const viewing = launcher.origin !== 'stand-in' && !context.admittedOnly
+  const viewing = launcher.origin !== 'stand-in' && context.repairGivesView === true
     ? await authorView(run, true, repairNoun)
     : {};
   if ('blocked' in viewing) return { blocked: viewing.blocked };

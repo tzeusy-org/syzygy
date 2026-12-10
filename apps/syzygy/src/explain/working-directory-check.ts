@@ -42,5 +42,5 @@ export async function checkWorkingDirectories(recordFile: string, recipeDirector
     ...attempt,
     workingDirectory: { ...attempt.workingDirectory, built: { unknown: 'the run record holds no account of what the run built' } },
   });
-  return [...findings, ...workingDirectoryFindings({ admitted: record.admitted, attempts: accounted }, recipe)];
+  return [...findings, ...workingDirectoryFindings({ admitted: record.admitted, attempts: accounted, sends: Array.isArray(record.sends) ? record.sends : [] }, recipe)];
 }

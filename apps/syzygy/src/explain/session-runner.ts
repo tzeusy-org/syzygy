@@ -277,7 +277,11 @@ export async function authorView(
   noun?: string,
 ): Promise<{ readonly view?: AuthorView } | { readonly blocked: string }> {
   const record = run.record();
-  if (!(give ?? record.configuration.authorReadsUnscreenedClone)) return {};
+  const want = give ?? record.configuration.authorReadsUnscreenedClone;
+  if (!want) return {};
+  if (!record.configuration.authorReadsUnscreenedClone) {
+    throw new Error(`cannot give ${noun ?? 'the author attempt'} the author's view: the run record did not disclose authorReadsUnscreenedClone (PEX-REQ-004)`);
+  }
   const commit = record.subject.commit;
   const cannot = (why: string): string => noun === undefined
     ? `the author's view cannot be given: ${why}, so no author attempt was started (PEX-REQ-003)`
@@ -696,15 +700,17 @@ export const NAMESPACE_CHECK = 'namespace-check.tmp';
 
 /** What the check runs inside the namespace, with the system shell (HOME, where the command's own node may be, is empty there): its
  * first argument counts the files after it that it tries to write, each outside every path the namespace leaves writable; then it
- * writes each file after those, never over one that stands. The launcher judges by what stands afterwards, never by what the probe
- * reports. */
+ * writes each file after those, never over one that stands. Any write that succeeds on a read-only target exits 2 (catching a
+ * writable ephemeral tmpfs such as `subject/.git` that vanishes on exit), while the launcher still checks host paths directly so it
+ * never relies on exit 0 alone. */
 const NAMESPACE_SHELL = '/bin/sh';
 const NAMESPACE_PROBE = [
   'set -C',
   'count=$1; shift',
-  'while [ "$count" -gt 0 ]; do { echo outside > "$1"; } 2>/dev/null; shift; count=$((count - 1)); done',
+  'breached=0',
+  'while [ "$count" -gt 0 ]; do if (echo outside > "$1") 2>/dev/null; then breached=2; fi; shift; count=$((count - 1)); done',
   'for file in "$@"; do echo inside > "$file" || exit 1; done',
-  'exit 0',
+  'exit "$breached"',
 ].join('\n');
 
 /** The HOME a namespace is set up at, which it replaces with an empty file system, or why none is: HOME must be set, an absolute
@@ -815,15 +821,20 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
     const inside = [path.join(places.directory, 'inside'), path.join(places.temporary, 'inside')];
     const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', String(1 + viewed.length), outside, ...viewed, ...inside], environment);
     if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);
-    if (probe.code !== 0) return cannot(`its check ended ${probe.code === null ? `on ${probe.signal}` : `with exit code ${probe.code}`}`);
-    for (const file of inside) {
-      if (!(await present(file))) return cannot(`its check could not write ${path.relative(root, file)}, which it leaves writable`);
-    }
-    for (const file of [outside, ...landed]) {
+    // Check host-visible breach targets first (including `viewed` in case `--ro-bind` of `subject/` was omitted), then the
+    // probe's breach exit code 2 (which catches a writable ephemeral tmpfs such as `subject/.git` that disappears on exit).
+    for (const file of [outside, ...landed, ...viewed]) {
       if (await present(file)) {
         return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote ${NAMESPACE_CHECK}/${path.relative(root, file)},`
           + ` ${file === outside ? 'beside the paths it leaves writable' : "into the author's view, which it binds read-only"}: no session was started` };
       }
+    }
+    if (probe.code === 2) {
+      return { refused: `the namespace a session runs in (${namespace.command}) does not confine a write: its check wrote to a path it binds read-only: no session was started` };
+    }
+    if (probe.code !== 0) return cannot(`its check ended ${probe.code === null ? `on ${probe.signal}` : `with exit code ${probe.code}`}`);
+    for (const file of inside) {
+      if (!(await present(file))) return cannot(`its check could not write ${path.relative(root, file)}, which it leaves writable`);
     }
     // The version, asked inside the same namespace: no process of the tool runs outside one.
     const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment);
@@ -891,9 +902,9 @@ export function unprovenVersion(tool: AgentTool, version: string | Unknown, view
 /** The real launcher: one child process of `tool` per attempt, inside its namespace, each started only after the namespace was
  * checked and only on a version of the tool proven to confine a session in it. */
 export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
-  // The version the last preflight read inside a namespace it checked: the attempt records the version its start was allowed on.
-  // Undefined when no preflight passed the namespace since the last start.
-  let checked: string | Unknown | undefined;
+  // The version and namespace mode (`view`) the last preflight checked: the attempt records the version its start was allowed on,
+  // and starts only when the preflight checked the same namespace mode as `request.view !== undefined`.
+  let checked: { readonly version: string | Unknown; readonly view: boolean } | undefined;
   return {
     provider: tool.provider,
     origin: 'author-session',
@@ -901,18 +912,24 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       checked = undefined;
       const checking = await checkNamespace(tool, output, sessionEnvironment(tool), view);
       if ('refused' in checking) return checking.refused;
-      checked = checking.version;
-      return unprovenVersion(tool, checked, view);
+      checked = { version: checking.version, view };
+      return unprovenVersion(tool, checking.version, view);
     },
     async launch(request) {
       const environment = sessionEnvironment(tool);
-      // A start no preflight checked the namespace and the version for starts nothing.
-      const version = checked ?? unknownBecause('no preflight checked the namespace and the version before this start');
+      const view = request.view;
+      const wantView = view !== undefined;
+      const prior = checked;
       checked = undefined;
+      // A start whose namespace mode no preflight checked starts nothing.
+      const version = prior === undefined
+        ? unknownBecause('no preflight checked the namespace and the version before this start')
+        : prior.view !== wantView
+          ? unknownBecause(`the preflight checked the ${prior.view ? "author's-view" : 'base'} namespace, not the ${wantView ? "author's-view" : 'base'} namespace this start asks for`)
+          : prior.version;
       const options = tool.options(request.limits.maxTurns, request.limits.model);
       // Said again at the start itself, so a caller that skips the preflight still starts nothing.
-      const view = request.view;
-      const unproven = unprovenVersion(tool, version, view !== undefined);
+      const unproven = unprovenVersion(tool, version, wantView);
       // The tool's own temporary files go in a directory of the attempt's, beside its working directory and under the output
       // directory, and are removed once the process has ended: they are its bookkeeping, never the session's result.
       const temporary = `${request.directory}${TEMPORARY_SUFFIX}`;

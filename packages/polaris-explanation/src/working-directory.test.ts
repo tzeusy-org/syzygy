@@ -146,7 +146,7 @@ describe('what the run builds for an author attempt, as the checker derives it',
 
   it("holds an author attempt's record of what the run built to it, and every other role's hand-over to that record alone", () => {
     const recipe = [{ path: 'author.md', bytes: new TextEncoder().encode('fixture author instructions\n') }];
-    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }, role)] });
+    const record = (role: AttemptRecord['role']) => ({ admitted: ADMITTED, attempts: [attempt({ built: BUILT, handedOver: CLEAN, atEnd: CLEAN }, role)], sends: [] });
     // BUILT carries the fixture's digests, not the recipe's: an author attempt's record of it is held to the recipe.
     expect(workingDirectoryFindings(record('author'), recipe)).toEqual([
       `author-1: the run's record of what it built holds recipe/author.md as sha256 ${C}, where the recipe and hand-over give 111b38e1fc03b2f385ba08abd96c0dfd4949b57de2689d2a8b5aaca1627c765c`,

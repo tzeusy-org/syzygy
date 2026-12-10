@@ -35,6 +35,7 @@ RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 LOOP = "apps/syzygy/src/explain/loop-step.ts"
 EGRESS = "apps/syzygy/src/explain/egress.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
+WD_CHECK = "apps/syzygy/src/explain/working-directory-check.ts"
 SESSION = "packages/polaris-explanation/src/session.ts"
 ROUNDS = "packages/polaris-explanation/src/rounds.ts"
 WORKING = "packages/polaris-explanation/src/working-directory.ts"
@@ -43,6 +44,7 @@ T_VIEW = ("integration", ["apps/syzygy/src/explain/author-view.test.ts"])
 T_RUNNER = ("integration", ["apps/syzygy/src/explain/session-runner.test.ts"])
 T_003 = ("integration", ["apps/syzygy/src/explain/pex-req-003.test.ts"])
 T_LIVE = ("integration", ["apps/syzygy/src/explain/live-steps.test.ts"])
+T_WD = ("integration", ["apps/syzygy/src/explain/working-directory.test.ts"])
 T_WORKING = ("unit", ["packages/polaris-explanation/src/working-directory.test.ts"])
 T_ROUNDS = ("unit", ["packages/polaris-explanation/src/rounds.test.ts"])
 
@@ -87,6 +89,14 @@ MUTANTS = [
      "  if (entry.view.namespace !== viewNamespace) {", "  if (false) {", T_RUNNER),
     ("N8-view-directory-left", "PEX-REQ-003", "the launcher leaves subject/ behind in the working directory after the attempt", RUNNER,
      "        if (madeView) await rmdir(path.join(request.directory, VIEW_DIRECTORY)).catch(() => undefined);", "", T_RUNNER),
+    ("N9-probe-ignores-ephemeral-write", "PEX-REQ-005", "the namespace probe ignores a writable ephemeral tmpfs on subject/.git", RUNNER,
+     "  'while [ \"$count\" -gt 0 ]; do if (echo outside > \"$1\") 2>/dev/null; then breached=2; fi; shift; count=$((count - 1)); done',",
+     "  'while [ \"$count\" -gt 0 ]; do { echo outside > \"$1\"; } 2>/dev/null; shift; count=$((count - 1)); done',", T_RUNNER),
+    ("N10-preflight-misses-viewed-host-write", "PEX-REQ-005", "the preflight host check omits viewed targets when --ro-bind is missing", RUNNER,
+     "    for (const file of [outside, ...landed, ...viewed]) {",
+     "    for (const file of [outside, ...landed]) {", T_RUNNER),
+    ("N11-preflight-view-cache-ignored", "PEX-REQ-005", "realLauncher allows launch whose view mode mismatches its preflight", RUNNER,
+     "        : prior.view !== wantView", "        : false", T_RUNNER),
     # The checks before and after an author attempt (session-runner.ts).
     ("A1-before-check-ignored", "PEX-REQ-003", "a clone that fails the check before the attempt starts it without the view rather than stopping", RUNNER,
      "  if ('fault' in first) return { blocked: cannot(first.fault) };", "  if ('fault' in first) return {};", T_003),
@@ -100,6 +110,8 @@ MUTANTS = [
      "authorHandover(AUTHOR_ATTEMPT, viewing.view !== undefined)", "authorHandover(AUTHOR_ATTEMPT)", T_003),
     ("A6-send-not-flagged", "PEX-REQ-003", "the send record of an attempt given the view does not say so", RUNNER,
      "  }, launcher.origin !== 'stand-in', input.view !== undefined);", "  }, launcher.origin !== 'stand-in', false);", T_003),
+    ("A7-undisclosed-view-guard-dropped", "PEX-REQ-004", "authorView grants a view on a run that did not disclose authorReadsUnscreenedClone", RUNNER,
+     "  if (!record.configuration.authorReadsUnscreenedClone) {", "  if (false) {", T_RUNNER),
     # The send record (egress.ts).
     ("S1-sent-flag-false", "PEX-REQ-003", "a sent attempt's record never says it carried the view", EGRESS,
      "outcome: 'sent' as const, authorView: view }", "outcome: 'sent' as const, authorView: false }", T_RUNNER),
@@ -108,36 +120,40 @@ MUTANTS = [
     ("S3-built-file-in-view", "PEX-REQ-002", "the command may build a file under subject/, where the view is bound", EGRESS,
      " || file.path.split('/')[0] === VIEW_DIRECTORY) {", ") {", T_003),
     # The command (command.ts).
-    ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still discloses the unscreened read", COMMAND,
-     "  const liveAuthorReads = ((authorLive && authorStepRuns) || (repairLive && repairStepRuns)) && !inputs.admittedOnly;",
-     "  const liveAuthorReads = (authorLive && authorStepRuns) || (repairLive && repairStepRuns);", T_RUNNER),
-    ("C1b-author-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives a live author attempt the view", COMMAND,
-     "    const authorGivesView = authorLive ? !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;",
-     "    const authorGivesView = authorLive ? true : standIn.authorReadsUnscreenedClone;", T_RUNNER),
+    ("C1-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives a live author attempt the view and discloses it", COMMAND,
+     "const authorGivesView = authorLive ? authorStepRuns && !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;",
+     "const authorGivesView = authorLive ? authorStepRuns : standIn.authorReadsUnscreenedClone;", T_RUNNER),
+    ("C1b-repair-admitted-only-ignored", "PEX-REQ-003", "--admitted-only still gives a live repair attempt the view", COMMAND,
+     "const repairGivesView = repairLive && repairStepRuns && !inputs.admittedOnly;",
+     "const repairGivesView = repairLive && repairStepRuns;", T_LIVE),
     ("C2-stand-in-refusal-dropped", "PEX-REQ-004", "--admitted-only beside a stand-in configured with the read starts, the disclosure then false", COMMAND,
      "  if (inputs.admittedOnly && !authorLive && standIn.authorReadsUnscreenedClone) {", "  if (false) {", T_LIVE),
     ("C3-repair-live-not-disclosed", "PEX-REQ-004", "--live repair does not disclose authorReadsUnscreenedClone", COMMAND,
-     "((authorLive && authorStepRuns) || (repairLive && repairStepRuns))", "(authorLive && authorStepRuns)", T_LIVE),
-    ("C4-repair-admitted-only-not-passed", "PEX-REQ-003", "--admitted-only is not handed to the repair loop", COMMAND,
-     "            admittedOnly: inputs.admittedOnly,\n", "", T_LIVE),
+     "const authorReadsUnscreenedClone = authorGivesView || repairGivesView;",
+     "const authorReadsUnscreenedClone = authorGivesView;", T_LIVE),
+    ("C4-repair-gives-view-not-passed", "PEX-REQ-003", "repairGivesView is not handed to the repair loop", COMMAND,
+     "            repairGivesView,\n", "", T_LIVE),
     ("C5-standin-author-given-repair-view", "PEX-REQ-003", "a stand-in author beside --live repair is wrongly given the view", COMMAND,
      "authorStep(authorLauncher, undefined, authorGivesView)", "authorStep(authorLauncher)", T_LIVE),
     # The repair loop (loop-step.ts and rounds.ts).
     ("R1-repair-view-dropped-from-attempt", "PEX-REQ-003", "a live repair attempt is not handed the view in runAttempt", LOOP,
      "    ...(viewing.view === undefined ? {} : { view: viewing.view }),\n", "", T_LIVE),
     ("R2-repair-precheck-skipped", "PEX-REQ-003", "the pre-repair clone check is skipped before a live repair attempt", LOOP,
-     "  const viewing = launcher.origin !== 'stand-in' && !context.admittedOnly\n    ? await authorView(run, true, repairNoun)\n    : {};",
+     "  const viewing = launcher.origin !== 'stand-in' && context.repairGivesView === true\n    ? await authorView(run, true, repairNoun)\n    : {};",
      "  const viewing = {} as Awaited<ReturnType<typeof authorView>>;", T_LIVE),
-    ("R3-repair-admitted-only-ignored", "PEX-REQ-003", "a live repair attempt gets the view despite --admitted-only", LOOP,
-     "launcher.origin !== 'stand-in' && !context.admittedOnly", "launcher.origin !== 'stand-in'", T_LIVE),
-    ("R4-repair-standin-given-view", "PEX-REQ-003", "a stand-in repair attempt is given the live view", LOOP,
-     "launcher.origin !== 'stand-in' && !context.admittedOnly", "!context.admittedOnly", T_LIVE),
+    ("R3-repair-gives-view-ignored", "PEX-REQ-003", "a live repair attempt gets the view despite repairGivesView being false", LOOP,
+     "launcher.origin !== 'stand-in' && context.repairGivesView === true", "launcher.origin !== 'stand-in'", T_LIVE),
+    ("R4-repair-standin-given-view", "PEX-REQ-003", "a stand-in repair launcher is given the live view", LOOP,
+     "launcher.origin !== 'stand-in' && context.repairGivesView === true", "context.repairGivesView === true", T_LIVE),
     ("R5-repair-handover-silent", "PEX-REQ-003", "the repair hand-over does not name subject/ when given the view", LOOP,
      "repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null, viewing.view !== undefined)",
      "repairHandover(attempt, handOver.repairs.length, handOver.escalation !== null)", T_LIVE),
     ("R6-repair-handover-lines-dropped", "PEX-REQ-003", "repairHandover drops the subject/ bullet when view is true", ROUNDS,
      "        \"- `subject/` holds the same commit's tracked files, all of them, unscreened and read-only: what `source/` holds and the files\",\n",
      "", T_ROUNDS),
+    # The working-directory CLI checker (working-directory-check.ts).
+    ("W1-checker-drops-sends", "PEX-REQ-003", "checkWorkingDirectories omits sends so every authorView: true run fails handover.md check", WD_CHECK,
+     "sends: Array.isArray(record.sends) ? record.sends : []", "sends: []", T_WD),
     # The hand-over and the checker (packages/polaris-explanation).
     ("P1-handover-view-lines-dropped", "PEX-REQ-003", "the hand-over of an author given the view does not say what subject/ is", SESSION,
      "        '- `subject/` holds the same commit\\'s tracked files, all of them, unscreened and read-only: what `source/` holds and the files',\n",

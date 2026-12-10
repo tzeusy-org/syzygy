@@ -9,9 +9,10 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
-import { runCoached } from './coach-fixtures.testkit.js';
-import { dependencies, filesUnder, runExplain, scratchWithSubject, writeDeclaration } from './fixtures.testkit.js';
+import { runCoached, writeCoachRecipe } from './coach-fixtures.testkit.js';
+import { dependencies, filesUnder, readJson, runExplain, scratchWithSubject, writeDeclaration } from './fixtures.testkit.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
+import { standInLauncher } from './session-runner.js';
 
 // The escalation is asked on the way to a repair round, so the assessment that asks names a repair too.
 const asked = (question: string): string => asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question });
@@ -227,6 +228,32 @@ describe('--live: the steps it names start on the launcher given no stand-in', (
       reason: 'evidence or access blocked',
       detail: "the clone changed during the repair attempt of round 1, which was given the author's view: a tracked file in the working tree differs from its blob at the pinned commit; nothing of the attempt was taken in (PEX-REQ-003)",
     });
+  });
+
+  it('a repair launcher with stand-in origin never receives the author\'s view even when --live repair is set (PEX-REQ-003)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const recipe = writeCoachRecipe(scratch);
+    const standIn = join(scratch, 'stand-in');
+    for (const [name, text] of Object.entries(CANDIDATE)) {
+      mkdirSync(join(standIn, 'author', 'out'), { recursive: true });
+      writeFileSync(join(standIn, 'author', 'out', name), text);
+      mkdirSync(join(standIn, 'repair', 'out'), { recursive: true });
+      writeFileSync(join(standIn, 'repair', 'out', name), text);
+    }
+    mkdirSync(join(standIn, 'coach', 'out'), { recursive: true });
+    writeFileSync(join(standIn, 'coach', 'out', 'assessment.json'), asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }));
+    const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out,
+      '--declaration', writeDeclaration(scratch, '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n'),
+      '--budget', '100000', '--recipe', recipe, '--stand-in', standIn, '--live', 'repair'];
+    const result = await runExplain(args, { ...dependencies(() => loadDeclaredPolicy()), launcher: () => standInLauncher(standIn) });
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['sends'] as { attempt: string; authorView: boolean }[]).map(({ attempt, authorView }) => [attempt, authorView])).toEqual([
+      ['author-1', false],
+      ['coach-1', false],
+      ['repair-1', false],
+    ]);
   });
 
   it('a live coach is asked for the model the settings name, and the record keeps the request beside what was reported', async () => {

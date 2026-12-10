@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
@@ -1255,5 +1255,84 @@ describe('the real launcher: an author given the author\'s view reads the pinned
     const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
     expect(await launcher.preflight!(scratch, true)).toBeUndefined();
     expect(existsSync(join(scratch, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it('preflight refuses a namespace whose subject/.git tmpfs stays writable or whose subject/ read-only bind is missing (0.2.10)', async () => {
+    const wrapBwrap = (name: string, filter: string): string => {
+      const { scratch } = scratchWithSubject();
+      const file = join(scratch, name);
+      writeFileSync(file, [
+        `#!${process.execPath}`,
+        "const { spawn } = require('node:child_process');",
+        'const args = process.argv.slice(2);',
+        filter,
+        "spawn('/usr/bin/bwrap', filtered, { stdio: 'inherit' }).on('exit', (code, signal) => { if (signal) process.kill(process.pid, signal); process.exit(code ?? 1); });",
+      ].join('\n'));
+      chmodSync(file, 0o755);
+      return file;
+    };
+    // 1. Strip `--remount-ro <view>/.git` so `subject/.git` stays a writable ephemeral tmpfs that vanishes when bwrap exits.
+    const writableGit = wrapBwrap('writable-git-bwrap', [
+      'const filtered = [];',
+      'for (let i = 0; i < args.length; i += 1) {',
+      "  if (args[i] === '--remount-ro' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      '  filtered.push(args[i]);',
+      '}',
+    ].join('\n'));
+    const { scratch: s1 } = scratchWithSubject();
+    const stub1 = stubTool(s1, 'success', 'fixture-provider', STUB_VERSION, writableGit);
+    expect(await realLauncher(provenAsBuilt(stub1)).preflight!(s1, true)).toBe(
+      `the namespace a session runs in (${writableGit}) does not confine a write: its check wrote to a path it binds read-only: no session was started`);
+    expect(existsSync(join(s1, 'namespace-check.tmp'))).toBe(false);
+
+    // 2. Strip `--ro-bind <subject> <view>` so `work/subject/` stays writable on the host.
+    const missingRoBind = wrapBwrap('missing-ro-bind-bwrap', [
+      'const filtered = [];',
+      'for (let i = 0; i < args.length; i += 1) {',
+      "  if (args[i] === '--ro-bind' && (args[i + 2] ?? '').endsWith('/subject')) { i += 2; continue; }",
+      "  if (args[i] === '--tmpfs' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      "  if (args[i] === '--remount-ro' && (args[i + 1] ?? '').endsWith('/subject/.git')) { i += 1; continue; }",
+      '  filtered.push(args[i]);',
+      '}',
+    ].join('\n'));
+    const { scratch: s2 } = scratchWithSubject();
+    const stub2 = stubTool(s2, 'success', 'fixture-provider', STUB_VERSION, missingRoBind);
+    expect(await realLauncher(provenAsBuilt(stub2)).preflight!(s2, true)).toBe(
+      `the namespace a session runs in (${missingRoBind}) does not confine a write: its check wrote namespace-check.tmp/work/subject/outside, into the author's view, which it binds read-only: no session was started`);
+    expect(existsSync(join(s2, 'namespace-check.tmp'))).toBe(false);
+  });
+
+  it('refuses a launch whose view mode differs from the preflight that preceded it (0.2.10)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success')));
+    // Preflight checked base namespace, then launch asks for author's-view namespace.
+    expect(await launcher.preflight!(scratch, false)).toBeUndefined();
+    const askedView = { ...request(scratch), view: subject };
+    const first = await launcher.launch(askedView);
+    expect([first.exit, first.report.end, first.launch.mode === 'real' && first.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error',
+      { unknown: "the preflight checked the base namespace, not the author's-view namespace this start asks for" },
+    ]);
+    // Preflight checked author's-view namespace, then launch asks for base namespace.
+    expect(await launcher.preflight!(scratch, true)).toBeUndefined();
+    rmSync(join(scratch, 'work'), { recursive: true, force: true });
+    const second = await launcher.launch(request(scratch));
+    expect([second.exit, second.report.end, second.launch.mode === 'real' && second.launch.version]).toEqual([
+      { unknown: 'no process was started' }, 'tool-error',
+      { unknown: "the preflight checked the author's-view namespace, not the base namespace this start asks for" },
+    ]);
+  });
+
+  it('authorView fails fast when asked to grant a view on a run that did not disclose authorReadsUnscreenedClone (PEX-REQ-004)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
+    let caught: unknown;
+    const sessions = async (run: Parameters<typeof authorView>[0]) => {
+      caught = await authorView(run, true, 'the repair attempt of round 1').then(() => 'allowed', (cause: Error) => cause.message);
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(caught).toBe("cannot give the repair attempt of round 1 the author's view: the run record did not disclose authorReadsUnscreenedClone (PEX-REQ-004)");
   });
 });

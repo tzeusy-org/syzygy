@@ -165,10 +165,10 @@ export function attemptDirectoryFindings(
  * author attempt's record of that against the recipe as the checker reads it, with the hand-over of the author's view when the
  * attempt's send record says it carried the view. */
 export function workingDirectoryFindings(
-  record: { readonly admitted: readonly AdmittedFile[] | Unknown; readonly attempts: readonly AttemptRecord[]; readonly sends?: readonly SendRecord[] },
+  record: { readonly admitted: readonly AdmittedFile[] | Unknown; readonly attempts: readonly AttemptRecord[]; readonly sends: readonly SendRecord[] },
   recipe: readonly RecipeFile[],
 ): readonly string[] {
-  const viewed = new Set((record.sends ?? []).filter((send) => send.authorView).map((send) => send.attempt));
+  const viewed = new Set(record.sends.filter((send) => send.authorView).map((send) => send.attempt));
   return record.attempts.flatMap((attempt) =>
     attemptDirectoryFindings(attempt, record.admitted, attempt.role === 'author' ? authorExpectation(attempt.attempt, recipe, viewed.has(attempt.attempt)) : undefined));
 }
