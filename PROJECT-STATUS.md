@@ -472,7 +472,9 @@ python3 scripts/check_governance.py
 python3 scripts/check_governance.py --selftest
 python3 scripts/check_merge_conflict_markers.py  # unresolved delimiters in the checked-out Git commit
 python3 scripts/check_merge_conflict_markers.py --selftest
-python3 scripts/launch_gate_results.py --selftest            # historical Markdown records
+python3 scripts/check_act_ledger.py              # frozen performed-act ledger: 84 acts, 72 aggregate blocks, 81 dedicated records, manifests, review raws and subject currency (GT-2)
+python3 scripts/check_act_ledger.py --selftest
+python3 scripts/build_act_ledger.py --check      # act_ledger.json matches regeneration
 python3 scripts/validate_launch_administration.py --selftest # the structured record path
 python3 scripts/render_launch_administration.py --selftest
 CS=.syzygy/governance/contracts/candidates/scripts
@@ -488,61 +490,11 @@ python3 $CS/build_capability_1_views.py --check      # capability 1: charter -> 
 python3 $CS/build_capability_1_views.py --selftest
 python3 scripts/build_capability_1_spec_dependencies.py --check  # capability 1 spec: warrants -> generated union
 python3 scripts/build_capability_1_spec_dependencies.py --selftest
-python3 scripts/build_cap1_trusted_bootstrap_consent_adoption.py --selftest
 python3 scripts/build_polaris_project_wide_contract_coverage.py --check
 python3 scripts/build_polaris_project_wide_spec_dependencies.py --check
-python3 scripts/build_pwb_truth_policy_amendment.py --check
-python3 scripts/record_versioned_signoff.py --check pwb-missing-currency-disclosure-scenario --version 1.0   # missing-currency sign-off, v1.0 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-dismissal-expiry-amendment --version 1.0   # dismissal-expiry sign-off, v1.0 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-container-shape-profile-amendment --version 1.0   # container-shape sign-off, v1.0 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-item-depth-amendment --version 1.0   # item-depth sign-off, v1.0 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-readability-successor --version 1.0   # PWB readability sign-off, v1.0 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-tree-framing-amendment --version 1.0   # tree-framing sign-off, v1.0 2026-10-03: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-anchor-resolution-amendment --version 1.0   # anchor-resolution sign-off, v1.0 2026-10-14: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check three-surface-poc-block-provenance-amendment --version 1.0   # POC block-provenance sign-off, v1.0 2026-10-14: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-class-granular-extraction-amendment --version 1.0   # class-granular sign-off, v1.0 2026-10-14: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-accessible-name-amendment --version 1.0   # accessible-name sign-off, v1.0 2026-10-15: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check pwb-opening-index-amendment --version 1.0   # opening-index sign-off, v1.0 2026-10-15: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check three-surface-poc-governing-intent-amendment --version 1.0   # POC governing-intent sign-off, v1.0 2026-10-14: record, applied rows, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check three-surface-poc-vocabulary-epistemic-amendment --version 1.0   # POC vocabulary/epistemic sign-off, v1.0 2026-10-15: record, aggregate block and applied tree
-python3 scripts/record_versioned_signoff.py --check three-surface-poc-governedby-reference-amendment --version 1.0   # P-115 v1.0 sign-off, 2026-10-27: exact records, successor chain and six applied subjects
-python3 scripts/record_versioned_signoff.py --check cap1-trusted-bootstrap-consent --version 1.0   # CAP1 consent adoption, v1.0 2026-10-15: record, aggregate block and applied overlay
-# Lane B and its RFC-0007 successor are declined (decisions/POLARIS-LANE-B-DECLINED-AND-TARGET-REVISED-DIRECTION.md); their checks left the battery.
-python3 scripts/record_pwb_behavior_amendment_acts.py --check render-mode 527be5ac3732619608355ae9658c92cee45341e831521bc526398481dd915785 --date 2026-10-02   # render-mode act, performed 2026-10-02: record, aggregate block and applied tree
-python3 scripts/record_pwb_behavior_amendment_acts.py --check machine-view acabc7915e4461186b5878ce40cc0c62ed7cf91eadd7eead1cb179c80f672e72 --date 2026-10-02   # machine-view act, performed 2026-10-02: record, aggregate block and applied tree
-python3 scripts/prepare_three_surface_poc_governedby_reference_recording.py --check   # P-115 unsigned candidate or exact signed successor; grants no authority
-python3 scripts/build_three_surface_poc_vocabulary_epistemic_amendment.py --selftest   # P-108 historical fixtures retain the adopted POC-REQ-014 guard
-python3 scripts/pwb_signed_selftest.py --selftest   # reruns a signed builder's fixtures against its pre-adoption tree (git archive; needs full history)
-python3 scripts/build_pwb_missing_currency_disclosure_scenario.py --selftest   # missing-currency builder fixtures, at its pre-adoption tree
-python3 scripts/build_pwb_dismissal_expiry_amendment.py --selftest   # dismissal-expiry builder fixtures, at its pre-adoption tree
-python3 scripts/build_pwb_container_shape_profile_amendment.py --selftest   # container-shape builder fixtures, at its pre-adoption tree
-python3 scripts/build_pwb_item_depth_amendment.py --selftest   # item-depth builder fixtures, at its pre-adoption tree
-python3 scripts/build_pwb_readability_successor.py --selftest   # PWB readability successor builder fixtures, at its pre-adoption tree
-python3 scripts/build_pwb_tree_framing_amendment.py --selftest   # tree-framing builder fixtures, at its pre-adoption tree
-python3 scripts/record_pwb_behavior_amendment_acts.py --check opening-band 7f80cb05f644dd1e4f49e7b212d6972ee4754e40682450e59a6c3245546d5c46 --date 2026-10-01   # opening-band act, performed 2026-10-01: record, aggregate block and applied subjects regenerate exactly
-python3 scripts/build_pwb_registry_currency_briefing_amendment.py --check   # registry amendment, performed 2026-09-30, superseded 2026-10-02: the re-pinned subject reverses to its proposed bytes
-python3 scripts/build_pwb_registry_currency_briefing_amendment.py --selftest
-python3 scripts/record_pwb_registry_currency_amendment.py --check 2356b9ed3235b3dff79caeb352803a30c446b7365a2a7ea74df302b9fa51386a --date 2026-09-30  # registry act record and aggregate block regenerate exactly
-python3 scripts/record_pwb_registry_currency_amendment.py --selftest
-python3 scripts/build_pwb_behavior_contract_repin.py --selftest
-python3 scripts/record_pwb_behavior_contract_repin_acts.py --check registry ad9cd6769bffbb1a3ef94625c73226dec133fb7c9f1e0bc40186b09b15e165fa --date 2026-10-02   # registry re-pin act: record, aggregate block and applied subject
-python3 scripts/record_pwb_behavior_contract_repin_acts.py --selftest
 python3 scripts/build_pwb_registry_machine_ceiling_amendment.py --check   # P-114 approved registry row and current applied constant/gate guard
-python3 scripts/record_pwb_registry_machine_ceiling_act.py --builder-selftest   # P-114 frozen builder: actual 22 predicates in pre-install tree with v4 installed
-python3 scripts/record_pwb_registry_machine_ceiling_act.py --check   # P-114 paired version/Ask-2 act, exact registry row and aggregate block
-python3 scripts/record_pwb_registry_machine_ceiling_act.py --selftest   # P-114 recorder predicates and filesystem rollback fixtures
-python3 scripts/record_public_source_screening_scope_v8_act.py --check 44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8 --date 2026-11-09 --owner-words 'Sign screening scope version 8, variant pv'   # screening-scope v8 policy act: record, aggregate block and applied bytes
-python3 scripts/record_public_source_screening_scope_v8_act.py --selftest
 python3 scripts/check_polaris_response_ceiling_reading.py --check   # P-77 Q2 reading: quotes intact, compression only under the 2026-09-30 direction
 python3 scripts/check_polaris_response_ceiling_reading.py --selftest
-python3 scripts/build_contract_readability_restyle.py --selftest
-python3 scripts/record_contract_readability_restyle.py --selftest
-python3 scripts/build_spec_policy_readability_restyle.py --selftest
-python3 scripts/record_spec_policy_readability_restyle.py --selftest
-python3 scripts/build_three_surface_poc_readability_successor.py --check   # POC readability successor: candidate = exact regeneration, or installed rows
-python3 scripts/build_three_surface_poc_readability_successor.py --selftest
-python3 scripts/readability_successor.py --package .syzygy/governance/contracts/candidates/capability-1-readability-successor --check   # Capability 1 readability successor, performed 2026-09-29: installed bytes = rows (the Polaris v1 successors left with the 2026-12-07 archive)
-python3 scripts/readability_successor.py --selftest
 python3 scripts/build_three_surface_poc_spec_dependencies.py --check
 python3 scripts/build_directive_register.py --check     # every identifier -> its definition site
 python3 scripts/build_directive_register.py --selftest
@@ -559,10 +511,9 @@ DR=.syzygy/governance/contracts/candidates/round-2026-08f/fixtures/DRY-RUN-ADMIN
 python3 scripts/validate_launch_administration.py $DR
 python3 scripts/render_launch_administration.py $DR --check
 git tag --list 'doctrine-*'
-python3 scripts/record_rfc5_project_documentation_act.py --selftest   # rfc5 --selftest
 ```
 
-The eighty-eight checks above are the same eighty-eight the hosted workflow runs
+The forty checks above are the same forty the hosted workflow runs
 (`.github/workflows/governance-docs.yml`), so "hosted CI is green" and "the
 battery is clean" are one claim rather than two a reader conflates. The
 `git tag` line is orientation, not a check — it prints and cannot fail.
@@ -604,6 +555,15 @@ replaced:
 Those scripts stay in the tree because kept scripts import them.
 `readability_successor.py` now checks the Capability 1 package alone; `--all`
 would also read the two archived Polaris packages.
+
+[Observed] Greenfield-parity GT-2 (`syzygy-bpyt.2.2`) replaced fifty-one
+historical act re-verifier lines across both lists with three ledger checks
+(`check_act_ledger.py`, `check_act_ledger.py --selftest`, and
+`build_act_ledger.py --check`) reading the derived ledger
+`scripts/syzygy_gov/act_ledger.json`, which hashes all eighty-four performed
+acts, seventy-two aggregate blocks, eighty-one dedicated records, manifests,
+bound review raws, and supersession chains directly. The historical scripts
+stay in the tree until `syzygy-bpyt.2.3`.
 
 **Read the output, not the exit code** — a PASS over zero examined items
 verified nothing. Every check prints its own denominator; the WARNs are
