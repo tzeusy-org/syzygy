@@ -699,7 +699,7 @@ async function publishAuthored(
     withheld, known: [...staged.keys()],
   });
   // A result the run published already (a repair that changed nothing) is that candidate again: not recorded, staged or assessed a
-  // second time (`design.md`, "The budget and the one stop"; syzygy-x0j4.6.2).
+  // second time (`design.md`, "The loop"; syzygy-x0j4.6.2).
   const known = staged.get(publication.candidate);
   if (known !== undefined) return known;
   const settings = readSettings(recipe?.find((file) => file.path === SETTINGS_FILE)?.bytes);

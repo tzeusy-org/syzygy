@@ -19,6 +19,7 @@ import {
   MOST_ROUNDS,
   CANDIDATE_DIRECTORY,
   REPAIRS_FILE,
+  ROUND_OPEN,
   SETTINGS_FILE,
   compareCandidates,
   decideLoop,
@@ -91,9 +92,6 @@ export interface LoopContext {
 /** The bounds the loop reads when the recipe's settings cannot be read: then no repair attempt can start either. */
 const UNREAD_BOUNDS: Pick<RecipeSettings, 'bounds'> = { bounds: { repairRounds: MOST_ROUNDS, repairsPerRound: MOST_REPAIRS, escalations: 1 } };
 
-/** Why a round has no candidate yet, while its repair attempt runs. */
-const ROUND_OPEN = 'the round had not reached its candidate';
-
 const encoder = new TextEncoder();
 
 /** The loop, from the first candidate's assessment to its end. */
@@ -128,6 +126,16 @@ async function round(
   decision: { readonly round: number; readonly from: string; readonly repairs: readonly unknown[]; readonly question: string | undefined },
 ): Promise<LoopOutcome | undefined> {
   const { current, write } = context;
+  const kept = context.staged.get(decision.from);
+  if (kept === undefined) throw new Error(`the kept candidate ${decision.from} was not staged by this run`);
+
+  // The budget before the round is recorded: a round that cannot start sends nothing and leaves no unstarted round in the record.
+  // An escalation's answer is read only by the repair, so it is sent only when the repair's ceiling fits after its own.
+  const room = decision.question !== undefined
+    ? withinBudget(run, settings, 'escalation', 'repair')
+    : withinBudget(run, settings, 'repair');
+  if (room !== undefined) return room;
+
   const attempt = repairAttempt(decision.round);
   const update = (patch: Partial<RoundRecord>, extra: Partial<RunRecord> = {}): Promise<void> => write({
     ...current(),
@@ -140,15 +148,10 @@ async function round(
       round: decision.round, from: decision.from, repairs: decision.repairs.length, escalation: null, attempt, candidate: unknownBecause(ROUND_OPEN), comparison: null,
     }],
   });
-  const kept = context.staged.get(decision.from);
-  if (kept === undefined) throw new Error(`the kept candidate ${decision.from} was not staged by this run`);
 
-  // The escalation, on the way to the repair (`design.md`: Decide, Escalate, Repair). Its answer is read only by the repair, so it
-  // is sent only when the repair's ceiling fits after its own; else the run is exhausted and nothing is sent.
+  // The escalation, on the way to the repair (`design.md`: Decide, Escalate, Repair).
   let answer: string | undefined;
   if (decision.question !== undefined) {
-    const room = withinBudget(run, settings, 'escalation', 'repair');
-    if (room !== undefined) return room;
     const asked = await escalationStep({
       run, launcher: context.escalationLauncher ?? launcher, out: context.out, recipe: context.recipe, candidate: decision.from,
       question: decision.question, pages: kept.pages, directory: kept.directory, write, current,

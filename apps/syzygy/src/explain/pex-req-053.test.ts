@@ -1,5 +1,5 @@
-// PEX-REQ-053 — A new source commit starts a new lineage and inherits no assessment (syzygy-x0j4.6.2, tasks.md milestone 3's
-// acceptance row A: "a fixture subject with two commits, a fixture candidate and a stand-in coach at each").
+// PEX-REQ-053 — A new source commit starts a new lineage and inherits no assessment (syzygy-x0j4.6.2, tasks.md "What \"0.2.0
+// achieved\" means" row A: "a fixture subject with two commits, a fixture candidate and a stand-in coach at each").
 //
 // Case: a run at R1 (the fixture subject's first commit) that stops ready within inspected scope, then a run at R2 (its second)
 // on the same clone, with a stand-in coach that returns nothing. Observable: the second run's record and site. Oracle: the
@@ -58,6 +58,8 @@ describe('PEX-REQ-053: a new source commit starts a new lineage and inherits no 
   });
 
   it('shows the second candidate\'s dimensions unobserved and does not stop ready', () => {
+    const [candidate] = second.record['candidates'] as { dimensions: { score: unknown; reason?: string }[] }[];
+    expect(candidate!.dimensions.map((entry) => [entry.score, entry.reason])).toEqual(Array.from({ length: 6 }, () => [null, 'unobserved']));
     const [assessment] = second.record['assessments'] as { valid: boolean; dimensions: { score: unknown; reason?: string }[] }[];
     expect(assessment!.valid).toBe(false);
     expect(assessment!.dimensions.map((entry) => [entry.score, entry.reason])).toEqual(Array.from({ length: 6 }, () => [null, 'unobserved']));

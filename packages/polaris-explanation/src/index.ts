@@ -9,7 +9,7 @@ export { readDeclaration } from './declaration.js';
 export type { Declaration, DeclarationReading, DeclaredProvider } from './declaration.js';
 export { recipeIdentity } from './recipe-identity.js';
 export type { RecipeFile } from './recipe-identity.js';
-export { RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
+export { ROUND_OPEN, RUN_RECORD_FORMAT, closeUnreached, openRunRecord, serializeRunRecord, stopRunRecord } from './run-record.js';
 export type { CandidateOrigin, CandidateRecord, CaptureRecord, GeneratedRedaction, RecordedCheck, RunConfiguration, RunRecord, RunStop } from './run-record.js';
 export { decideStop, stopAfterAssessment, stopWithoutLoop } from './stop.js';
 export type { StopInputs } from './stop.js';

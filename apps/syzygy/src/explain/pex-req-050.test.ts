@@ -8,7 +8,7 @@
 // never changed; a step starts only when its ceiling fits in what remains, else the run stops *budget exhausted* with no further
 // step; an attempt whose charge takes the run past the budget stops it at once, the overrun recorded and nothing the attempt
 // returned used further. Each path with usage reported, usage missing (charged at the ceiling) and usage over the ceiling. The
-// rounds and the repairs per round belong to the loop's repair step (syzygy-x0j4.6.2's second part).
+// rounds (at most two) and repairs per round (at most three) are exercised beside them in this file (syzygy-x0j4.6.2, A-469).
 //
 // Observable: the run record's sends, attempts (end, charge), escalations, redactions, usage and stop, and the record as it stood
 // when each attempt started; the output directory's candidates, and each attempt's directory as the step answers or as the
@@ -333,6 +333,7 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
     expect((run.record['assessments'] as { valid: boolean; question: string }[]).map(({ valid, question }) => [valid, question])).toEqual([[true, QUESTION]]);
     expect(run.record['escalations']).toEqual([]);
+    expect(run.record['rounds']).toEqual([]);
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
       detail: "the escalation step was not started: its ceiling of 100 and the repair step's after it of 500, 600 output-tokens together, are more than the 50 left of the budget of 1150 output-tokens (1100 charged over 2 attempts)",
@@ -351,10 +352,7 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     const run = await runCoached({ coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question: QUESTION }), answer: 'Once per run.\n', repair: CANDIDATE, budget: '1699' });
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
     expect(run.record['escalations']).toEqual([]);
-    expect(run.record['rounds']).toEqual([{
-      round: 1, from: run.record['keptCandidate'], repairs: 1, escalation: null, attempt: 'repair-1',
-      candidate: { unknown: 'the round had not reached its candidate' }, comparison: null,
-    }]);
+    expect(run.record['rounds']).toEqual([]);
     expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1699, charged: 1100, chargedAtCeiling: 2, remaining: 599, overrun: null });
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
@@ -362,12 +360,58 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     });
   });
 
+  it('stops at once when an escalation attempt overruns the budget: no escalation recorded, no repair started, and the open round closed', async () => {
+    // 1100 charged leaves 600: escalation (100) + repair (500) fit, so round 1 starts; escalation-1 reports 700 (1800 > 1700).
+    const run = await runCoached({
+      coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question: QUESTION }),
+      answer: 'Once per run.\n',
+      repair: CANDIDATE,
+      budget: '1700',
+      results: { escalation: reporting(700) },
+    });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1']);
+    expect(run.record['escalations']).toEqual([]);
+    expect(run.record['rounds']).toEqual([{
+      round: 1, from: run.record['keptCandidate'], repairs: 1, escalation: null, attempt: 'repair-1',
+      candidate: { unknown: 'not reached: the run stopped first (budget exhausted)' }, comparison: null,
+    }]);
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1700, charged: 1800, chargedAtCeiling: 2, remaining: 0, overrun: 100 });
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the run passed its budget: 1800 output-tokens charged against a budget of 1700 output-tokens, an overrun of 100, after attempt escalation-1',
+    });
+  });
+
   it('charges the repair to the budget: with no question, a repair that does not fit is not started', async () => {
     const run = await runCoached({ coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }), repair: CANDIDATE, budget: '1599' });
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
+    expect(run.record['rounds']).toEqual([]);
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
       detail: 'the repair step was not started: its ceiling of 500 output-tokens is more than the 499 left of the budget of 1599 output-tokens (1100 charged over 2 attempts)',
+    });
+  });
+
+  it('stops at once when a repair attempt overruns the budget: its output is not published and the open round is closed', async () => {
+    // 1100 charged leaves 600 >= 500: repair-1 starts, returns distinct bytes, and reports 700 (1800 > 1700).
+    const repaired = { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('These notes add nothing about the subject.', 'An overrunning repair.') };
+    const run = await runCoached({
+      coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }),
+      repair: repaired,
+      budget: '1700',
+      results: { repair: reporting(700) },
+    });
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1']);
+    expect((run.record['candidates'] as unknown[]).length).toBe(1);
+    expect(readFileSync(join(run.site, 'pages', 'notes.html'), 'utf8')).not.toContain('An overrunning repair.');
+    expect(run.record['rounds']).toEqual([{
+      round: 1, from: run.record['keptCandidate'], repairs: 1, escalation: null, attempt: 'repair-1',
+      candidate: { unknown: 'not reached: the run stopped first (budget exhausted)' }, comparison: null,
+    }]);
+    expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1700, charged: 1800, chargedAtCeiling: 2, remaining: 0, overrun: 100 });
+    expect(stopOf(run.record)).toEqual({
+      reason: 'budget exhausted',
+      detail: 'the run passed its budget: 1800 output-tokens charged against a budget of 1700 output-tokens, an overrun of 100, after attempt repair-1',
     });
   });
 });

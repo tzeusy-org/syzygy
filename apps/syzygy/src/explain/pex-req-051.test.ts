@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached, standInCapturer, standInDrawingLayout, type CoachedRun } from './coach-fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 
 const GOOD_REF = 'data-pex-ref="src/main.py#L1"';
 const BAD_REF = 'data-pex-ref="src/main.py#L9"';
@@ -175,6 +176,35 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect([only!.comparison!.decidedBy, only!.comparison!.laterKept, only!.comparison!.why, only!.comparison!.trust])
       .toEqual(['assessed', false, `the later candidate ${second} has no valid assessment`, null]);
     expect([loopEnd(run), stopReason(run)]).toEqual(['not-kept', 'plateau']);
+  });
+
+  it('gives a clean repair a distinct identity and keeps it on step 2 (trust) when it removes a file whose name was withheld', async () => {
+    // Synthetic secret-matching filename (AC-8): intake withholds the file by name and drops it from candidates/author-1/,
+    // leaving the same kept files as repair-1's clean output. Without withheld metadata in candidateIdentity, repair-1 would
+    // collide with author-1, skip coach-2 and be discarded as unchanged.
+    const syntheticName = `${PLANTED_ASSIGNMENT.replace(/ /gu, '')}.html`;
+    const withSecretName = { ...variant(0), [syntheticName]: '<p>synthetic secret-named file</p>\n' };
+    const run = await oneRound(withSecretName, assessment({ repairs: 1 }), variant(0), assessment());
+    const [first, second] = identities(run);
+    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'repair-1', 'coach-2']);
+    expect(identities(run)).toHaveLength(2);
+    expect(second).not.toBe(first);
+    expect(run.record['keptCandidate']).toBe(second);
+    const [only] = rounds(run);
+    expect([only!.round, only!.attempt, only!.candidate, only!.comparison!.decidedBy, only!.comparison!.laterKept]).toEqual([1, 'repair-1', second, 'trust', true]);
+    expect(only!.comparison!.why).toBe(`the later candidate ${second} has fewer trust failures of class redaction and no more of any`);
+    expect({
+      kept: only!.comparison!.trust!.kept.find((entry) => entry.class === 'redaction'),
+      later: only!.comparison!.trust!.later.find((entry) => entry.class === 'redaction'),
+    }).toEqual({
+      kept: { class: 'redaction', found: 1, reported: 0, both: 0 },
+      later: { class: 'redaction', found: 0, reported: 0, both: 0 },
+    });
+    expect([loopEnd(run), stopReason(run)]).toEqual(['no-repairs', 'plateau']);
+    const marker = '[withheld: this content matched the secret-detection policy]';
+    expect(readFileSync(join(run.out, 'candidates', first!, 'site', 'index.html'), 'utf8')).toContain(marker);
+    expect(readFileSync(join(run.out, 'site', 'index.html'), 'utf8')).not.toContain(marker);
+    expect(readFileSync(join(run.out, 'run-record.json'), 'utf8')).not.toContain(syntheticName);
   });
 });
 

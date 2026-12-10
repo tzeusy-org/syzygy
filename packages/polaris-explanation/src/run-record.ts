@@ -1,17 +1,16 @@
-// The run record's shape (PEX-REQ-052, the minimal record of task 1.14): what a run names, written as the run goes. The command
+// The run record's shape (PEX-REQ-052, tasks 1.14 and 3.5): what a run names, written as the run goes. The command
 // writes it after every step; until a stop is recorded its `state` is `incomplete` and it holds no `stop`, so the record of a run
 // whose process ended between two steps reads as incomplete. A stopped record holds the content digest of the manifest and of
 // every published file. Every value not reached is Unknown with its reason, never empty and never zero (VIS-2): an empty list
 // in a stopped record is an observed absence.
 //
-// This is the record of a run with no loop. A run of this version starts at most one author attempt, recorded in `attempts`
-// with how it was launched, how it ended and the usage as reported (tasks 1.17 and 1.18). A run whose author attempt hands back
-// a result, or that is handed a stand-in author's result, publishes it and records the candidate and its check results
-// (syzygy-x0j4.4.3, tasks 1.6 to 1.9). A coach's assessment of that candidate, handed in with `--stand-in`, is taken in valid or
-// invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Each repair round is recorded as it goes, with the comparison
-// that decided whether its candidate was kept, and the loop's end with why (PEX-REQ-050, 051; `rounds.ts`). A stopped record totals every attempt's usage, each measure apart and saying how many attempts it covers, and
-// what the run spent against its budget (PEX-REQ-052, `loop.ts`). A stopped record says, for every candidate, the disposition of each required relationship on the
-// run's list (PEX-REQ-032, `relationships.ts`).
+// Every session attempt (author, coach, escalation, repair) is recorded in `attempts` with how it was launched, how it ended and
+// the usage as reported (tasks 1.17 and 1.18). Each published result records its candidate and check results (syzygy-x0j4.4.3,
+// tasks 1.6 to 1.9), and its one assessment, valid or invalid (syzygy-x0j4.5.1, tasks 2.1 to 2.3, `assessment.ts`). Each repair
+// round is recorded as it goes, with the comparison that decided whether its candidate was kept, and the loop's end with why
+// (PEX-REQ-050, 051; `rounds.ts`). A stopped record totals every attempt's usage, each measure apart and saying how many attempts
+// it covers, and what the run spent against its budget (PEX-REQ-052, `loop.ts`). A stopped record says, for every candidate, the
+// disposition of each required relationship on the run's list (PEX-REQ-032, `relationships.ts`).
 import type { AssessmentRecord, DimensionValue } from './assessment.js';
 import type { CaptureOutcome, EscalationRecord } from './coach.js';
 import type { Declaration } from './declaration.js';
@@ -147,6 +146,8 @@ export interface RunRecord {
 }
 
 const NOT_REACHED = 'the run had not reached this step';
+/** Why an in-progress round has no candidate yet, while its escalation or repair runs; `closeUnreached` closes it at the stop. */
+export const ROUND_OPEN = 'the round had not reached its candidate';
 
 /** The record a run writes first, before it reads any input but its arguments. */
 export function openRunRecord(input: {
@@ -207,6 +208,9 @@ export function closeUnreached(record: RunRecord, why: string): RunRecord {
       : record.disclosure,
     admitted: close(record.admitted),
     excluded: close(record.excluded),
+    rounds: record.rounds.map((entry) => (isUnknown(entry.candidate) && entry.candidate.unknown === ROUND_OPEN
+      ? { ...entry, candidate: unknownBecause(reason) }
+      : entry)),
   };
 }
 

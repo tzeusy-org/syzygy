@@ -13,10 +13,11 @@ Usage, from the repository root of a clean checkout at the commit to record:
     [--only <id,id,...>] [--with-b1 [--b1-only <B1 id,...>]] [--review]
 
 `--only` runs the named mutants alone. `--with-b1` adds B1's mutants (`run_mutants.py`), whose subjects B2 and the merges of
-main edited: each as B1 wrote it, but F6 and S6, whose lines B2 rewrote, and F1 and F2, whose line the review's F5 rewrote, retargeted at the lines that now hold the same
-decision (`B1_RETARGETED`). Used after a merge moved subjects, so every mutant over a moved subject is run again there.
-`--review` adds the mutants for the repairs of the review of #1239 (`REVIEW_MUTANTS`), K4 among them at the line that now
-counts a class's failures. `--b1-only` limits `--with-b1` to the B1 mutants named (by B1's ids).
+main edited: each as B1 wrote it (skipping any id already in `MUTANTS`, such as `F5-escalation-not-fitting-ignored`, which now
+runs on `coach-step.ts` alongside `F5b-escalation-not-fitting-ignored` on `loop-step.ts`), with F6 and S6 (rewritten by B2)
+and F1 and F2 (rewritten by F5) retargeted at the lines that now hold the same decision (`B1_RETARGETED`). `--review` is
+accepted for compatibility; all B2 and review-repair mutants are included in `MUTANTS` by default so the documented invocation
+runs cleanly without `--only`. `--b1-only` limits `--with-b1` to the B1 mutants named (by B1's ids).
 
 It rewrites sources in place while it runs: do not edit the tree until it exits.
 """
@@ -35,11 +36,15 @@ T050 = ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")
 T051 = ("integration", "apps/syzygy/src/explain/pex-req-051.test.ts")
 T053 = ("integration", "apps/syzygy/src/explain/pex-req-053.test.ts")
 TROUNDS = ("unit", "packages/polaris-explanation/src/rounds.test.ts")
+TLOOP = ("unit", "packages/polaris-explanation/src/loop.test.ts")
 ROUNDS = "packages/polaris-explanation/src/rounds.ts"
+LOOP = "packages/polaris-explanation/src/loop.ts"
 STOP = "packages/polaris-explanation/src/stop.ts"
 COACH = "packages/polaris-explanation/src/coach.ts"
 PUBLICATION = "packages/polaris-explanation/src/publication.ts"
+RUN_RECORD = "packages/polaris-explanation/src/run-record.ts"
 SHELL = "packages/polaris-explanation/src/shell-pages.ts"
+COACH_STEP = "apps/syzygy/src/explain/coach-step.ts"
 LOOP_STEP = "apps/syzygy/src/explain/loop-step.ts"
 RUNNER = "apps/syzygy/src/explain/session-runner.ts"
 COMMAND = "apps/syzygy/src/explain/command.ts"
@@ -71,7 +76,7 @@ MUTANTS = [
     ("K3-fewer-trust-failures-ignored", "PEX-REQ-051", "a later candidate with fewer trust failures is judged on its scores", ROUNDS,
      "  if (fewer.length > 0) return", "  if (false) return", T051),
     ("K4-reported-not-counted", "PEX-REQ-051", "the coach's reported trust failures are not counted", ROUNDS,
-     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found + count.reported, 0);",
+     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);",
      "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found, 0);", TROUNDS),
     ("K5-lost-relationship-ignored", "PEX-REQ-051", "a later candidate that stops drawing a relationship is judged on its scores", ROUNDS,
      "  if (lacks.length > 0) return", "  if (false) return", TROUNDS),
@@ -101,16 +106,7 @@ MUTANTS = [
     # PEX-REQ-053: a new commit's candidates form a new lineage.
     ("N1-identity-without-the-commit", "PEX-REQ-053", "a candidate's identity is the same at two commits", PUBLICATION,
      "  return sha256(`polaris-explanation/candidate/1\\n${commit}\\n", "  return sha256(`polaris-explanation/candidate/1\\n\\n", T053),
-]
-
-
-# The review of #1239 at cb8618959 (reviewer-n, CORRECTIONS): a mutant for each repair, and K4 at the line that now counts.
-TLOOP = ("unit", "packages/polaris-explanation/src/loop.test.ts")
-LOOP = "packages/polaris-explanation/src/loop.ts"
-REVIEW_MUTANTS = [
-    ("K4b-reported-not-counted", "PEX-REQ-051", "the coach's reported trust failures are not counted", ROUNDS,
-     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);",
-     "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found, 0);", TROUNDS),
+    # Repairs of the reviews of #1239.
     ("V1-found-and-reported-summed", "PEX-REQ-051", "a failure a check found and the coach also reported counts twice (F1)", ROUNDS,
      "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + classFailures(count), 0);",
      "    counts.filter((count) => count.class === name).reduce((sum, count) => sum + count.found + count.reported, 0);", TROUNDS),
@@ -121,15 +117,31 @@ REVIEW_MUTANTS = [
     ("V4-round-1-recording-for-every-round", "PEX-REQ-051", "every round asks the stand-in for repair-1's recording (F3)", LOOP_STEP,
      "launcher.recorded('repair', repairAttempt(next))", "launcher.recorded('repair', repairAttempt(1))", T050),
     ("V5-escalation-before-the-repair-fits", "PEX-REQ-050", "the escalation is sent though the repair after it cannot fit (F5)", LOOP_STEP,
-     "    if (room !== undefined) return room;", "    void room;", T050),
+     "  if (room !== undefined) return room;", "  void room;", T050),
     ("V6-escalation-room-alone", "PEX-REQ-050", "the escalation's room is checked without the repair after it (F5)", LOOP_STEP,
      "withinBudget(run, settings, 'escalation', 'repair')", "withinBudget(run, settings, 'escalation')", T050),
     ("V7-next-step-ceiling-ignored", "PEX-REQ-050", "stepFits ignores the ceiling of the step after (F5)", LOOP,
      "  if (ceiling + after > remaining) {", "  if (ceiling > remaining) {", TLOOP),
+    # Both F5 (escalation overrun in coach-step.ts) and F5b (not-fitting round entry in loop-step.ts) are reachable and tested.
+    ("F5-escalation-not-fitting-ignored", "PEX-REQ-050", "an escalation attempt that overruns the budget is passed over and the round goes on to repair", COACH_STEP,
+     "  if ('exhausted' in asked) return { exhausted: asked.exhausted };", "  if ('exhausted' in asked) return {};", T050),
+    ("F5b-escalation-not-fitting-ignored", "PEX-REQ-050", "a round whose escalation and repair do not fit is passed over and the run stops by the later rows", LOOP_STEP,
+     "  if (room !== undefined) return room;", "  if (room !== undefined) return {};", T050),
+    ("V8-withheld-dropped-from-identity", "PEX-REQ-051", "withheld items are left out of candidateIdentity, so a clean repair collides with a withheld-name candidate", PUBLICATION,
+     "  const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored, input.withheld);",
+     "  const candidate = candidateIdentity(input.commit, input.recipeIdentity, input.authored);", T051),
+    ("V9-round-open-not-closed", "PEX-REQ-052", "closeUnreached leaves ROUND_OPEN unclosed on a round stopped mid-round", RUN_RECORD,
+     "    rounds: record.rounds.map((entry) => (isUnknown(entry.candidate) && entry.candidate.unknown === ROUND_OPEN",
+     "    rounds: record.rounds.map((entry) => (false && isUnknown(entry.candidate) && entry.candidate.unknown === ROUND_OPEN", T050),
+    ("V10-repair-room-not-checked-before-round", "PEX-REQ-050", "an unstarted round is appended to rounds when repair does not fit", LOOP_STEP,
+     "    : withinBudget(run, settings, 'repair');", "    : undefined;", T050),
+    ("V11-repair-overrun-ignored", "PEX-REQ-050", "a repair attempt that overruns the budget still has its output published", LOOP_STEP,
+     "  if ('blocked' in repaired || 'exhausted' in repaired) return repaired;", "  if ('blocked' in repaired) return repaired;", T050),
 ]
 
 
-# B1's mutants whose lines B2 rewrote, at the lines that now make the same decision.
+# B1's mutants whose lines B2 or F5 rewrote, at the lines that now make the same decision.
+# B1's F5 stays on coach-step.ts (above in MUTANTS, killed by the escalation-overrun test) beside F5b on loop-step.ts.
 B1_RETARGETED = {
     "F6-author-not-fitting-falls-through": ("F6b-author-not-fitting-falls-through", "PEX-REQ-050",
         "the command publishes and assesses after the author step did not fit", COMMAND,
@@ -145,12 +157,6 @@ B1_RETARGETED = {
         "a step whose ceiling equals what remains is not started", "packages/polaris-explanation/src/loop.ts",
         "  if (ceiling + after > remaining) {", "  if (ceiling + after >= remaining) {",
         ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
-    # F5's line in `escalationStep` became unreachable once the round asks whether the escalation and the repair fit together
-    # before it sends the escalation (the review's F5): the same decision is now made there.
-    "F5-escalation-not-fitting-ignored": ("F5b-escalation-not-fitting-ignored", "PEX-REQ-050",
-        "an escalation that does not fit is passed over and the run stops by the later rows", LOOP_STEP,
-        "    if (room !== undefined) return room;", "    if (room !== undefined) return {};",
-        ("integration", "apps/syzygy/src/explain/pex-req-050.test.ts")),
     "S6-no-coach-below-budget": ("S6b-no-coach-below-budget", "PEX-REQ-051",
         "a run with no coach and a step that did not fit stops budget exhausted", STOP,
         "  if (coachless !== undefined && inputs.noCoach !== undefined) return",
@@ -163,7 +169,6 @@ def main() -> int:
     argv = sys.argv[1:]
     only: set[str] | None = None
     with_b1 = False
-    review = False
     b1_only: set[str] | None = None
     rest: list[str] = []
     at = 0
@@ -179,14 +184,22 @@ def main() -> int:
             at += 2
             continue
         elif argv[at] == "--review":
-            review = True
+            # Compatibility flag: review-repair mutants are part of MUTANTS by default.
+            pass
         else:
             rest.append(argv[at])
         at += 1
     sys.argv[1:] = rest
-    chosen = [mutant for mutant in MUTANTS + (REVIEW_MUTANTS if review else []) if only is None or mutant[0] in only]
+    chosen = [mutant for mutant in MUTANTS if only is None or mutant[0] in only]
     if with_b1:
-        chosen += [B1_RETARGETED.get(mutant[0], mutant) for mutant in list(base.MUTANTS) if b1_only is None or mutant[0] in b1_only]
+        seen_ids = {mutant[0] for mutant in chosen}
+        for mutant in list(base.MUTANTS):
+            if b1_only is not None and mutant[0] not in b1_only:
+                continue
+            target = B1_RETARGETED.get(mutant[0], mutant)
+            if target[0] not in seen_ids:
+                chosen.append(target)
+                seen_ids.add(target[0])
     base.MUTANTS[:] = chosen
     out = None
     for at, arg in enumerate(rest):
