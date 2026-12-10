@@ -108,7 +108,6 @@ At 0.2.11:
 >   in-tree relative symbolic link (admitted) and unsafe symbolic links
 >   that are absolute, escape the tree, enter `.git`, dangle, cycle or
 >   differ on disk (refused).
-> - **Observable**: destinations seen at the network boundary; the run
 
 PEX-REQ-003's oracle, at 0.2.10:
 
@@ -132,6 +131,7 @@ PEX-REQ-003's oracle, at 0.2.10:
 
 At 0.2.11:
 
+> - **Oracle**: every destination observed is a declared provider; every
 >   session attempt the checker's stand-ins saw start has exactly one send
 >   record, made before it started, and each record names a class from the
 >   seven, a session attempt and whether it carries the author's view; the

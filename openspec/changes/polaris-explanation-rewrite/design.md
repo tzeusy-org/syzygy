@@ -393,7 +393,7 @@ preparation (`docs/evidence/syzygy-x0j4-10/`). How it is built:
   directory-traversal-cycle rejection) without ever leaving the pinned
   tree even transiently (`..` at root refused) or entering `.git` to a
   tracked regular file or tracked directory (a directory when the target
-  ends with `/`), and its on-disk `realpath` and `lstat` confirm the
+  ends with `/`, `.` or `..`), and its on-disk `realpath` and `lstat` confirm the
   expected tracked target strictly inside the clone and outside `.git`;
   and a walk of the working tree, `.git` left out, finds exactly the
   pinned tree's files and tracked symbolic links, each matching its blob
