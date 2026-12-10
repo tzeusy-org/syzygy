@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-d",
+  "taskId": "T6",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 10.35,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 10268,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1297,
+      "cache_creation_input_tokens": 3476,
+      "cache_read_input_tokens": 23686
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1297,
+        "cacheReadInputTokens": 23686,
+        "cacheCreationInputTokens": 3476,
+        "webSearchRequests": 0,
+        "costUSD": 0.029258600000000003,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 3476,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.029258600000000003,
+    "result": "**Short answer:** The site does not establish an exact encoding name for `apparent_encoding`, and it does not establish an exact string for `response.text`. Both depend on the detector that is installed and on what that detector guesses, and the site doesn't give either of those for these three bytes.\n\n**What the site establishes**\n- `application/octet-stream` has no `charset`. It doesn't contain \"text\", and it isn't `application/json`. So it falls into the \"none of these\" branch, and `r.encoding` is `None` (FIG 20, based on `utils.py:569-591`).\n- With `r.encoding` set to `None`, `r.text` decodes `r.content` using `apparent_encoding`. That is \"a guess from the installed detector\" (`models.py:1053-1089`, `models.py:896-904`).\n- The detector is `charset_normalizer` or `chardet`, chosen in `compat.py:36-45`. The site says that with no detector at all the fallback is `\"utf-8\"`.\n- Undecodable bytes become replacement characters. If the codec name is unknown, Python's default is used instead.\n- The `ISO-8859-1` fallback applies only to `text/*` types. It does not apply here.\n\n**What the site does not establish**\n- It doesn't say what any detector returns for `\\xe9\\xe8\\xe0`. Those bytes would be \"\u00e9\u00e8\u00e0\" in Latin-1, but the site doesn't claim that anywhere. Naming `ISO-8859-1`, `windows-1252` or any other encoding would be a guess from outside the site.\n- If the guess were `utf-8`, the output would be replacement characters (U+FFFD). The site doesn't say whether that happens.\n- It doesn't say which detector is installed in your environment, so the name and the text can differ between environments.\n\n**What requests itself guarantees**\n- `r.encoding` stays `None` because the header gives no basis for choosing an encoding.\n- `r.text` falls back to a heuristic guess. It will not raise on bad bytes, because it substitutes replacement characters.\n- `r.content` always holds the raw bytes.\n\n**What a caller or operator should do**\n- Don't treat `r.text` as reliable for this response. Three bytes with no declared charset give a detector very little to work with.\n- If you know the real encoding, set `r.encoding` before reading `r.text`. The `text` docstring advises this (`models.py:1060-1063`). For example, set it to `\"latin-1\"` if you know the data is Latin-1.\n- Otherwise use `r.content` and decode it yourself with an explicit codec.\n- For octet-stream data, treat it as binary unless the API contract says otherwise.\n- If you need a definite result, pin and record which detector is installed (`charset_normalizer` or `chardet`), and run the three bytes through it in your own environment. The site gives no detector output.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

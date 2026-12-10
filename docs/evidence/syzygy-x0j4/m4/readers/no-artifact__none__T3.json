@@ -1,0 +1,52 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "no-artifact",
+  "candidate": "none",
+  "taskId": "T3",
+  "maxTurns": 4,
+  "sandboxMounts": [],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 12.23,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 1,
+    "durationMs": 12136,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 1744,
+      "cache_creation_input_tokens": 804,
+      "cache_read_input_tokens": 4701
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 1744,
+        "cacheReadInputTokens": 4701,
+        "cacheCreationInputTokens": 804,
+        "webSearchRequests": 0,
+        "costUSD": 0.021130100000000002,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 949,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 804,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.021130100000000002,
+    "result": "**Response A (`application/vnd.api+json`): returns `{'a': 1}`.**\n\n- `get_encoding_from_headers` finds no `charset` parameter. It returns `ISO-8859-1` only if `\"text\"` is in the content type, and `utf-8` only if `\"application/json\"` is a substring. `application/vnd.api+json` matches neither, so it returns `None`. The adapter therefore sets `response.encoding = None`.\n- In `Response.json()`, the guard is `if not self.encoding and self.content and len(self.content) > 3`. All three parts are true here, so the body goes to `guess_json_utf(self.content)` in `utils.py`.\n- `guess_json_utf` finds no BOM. It counts NUL bytes in the first 4 bytes, `{\\x00\"\\x00`, and gets 2. `sample[1::2]` is `\\x00\\x00`, so it returns `\"utf-16-le\"`.\n- `json()` then runs `complexjson.loads(self.content.decode(\"utf-16-le\"))`. The decode succeeds and the result is `{\"a\": 1}`.\n\n**Response B (`application/json`): raises `requests.exceptions.JSONDecodeError`.**\n\n- `get_encoding_from_headers` has a branch for `\"application/json\"` that returns `\"utf-8\"`, following RFC 4627. So `response.encoding = \"utf-8\"`.\n- `not self.encoding` is now false, so the `guess_json_utf` branch is skipped entirely.\n- `json()` falls through to `complexjson.loads(self.text)`. `self.text` decodes the bytes as UTF-8. That decode doesn't fail, because NUL bytes are valid UTF-8. The result is the string `'{\\x00\"\\x00a\\x00...'`.\n- The stdlib parser fails right after `{`, with something like \"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\". `json()` catches the stdlib `JSONDecodeError` and re-raises it as `requests.exceptions.JSONDecodeError`. That class inherits from both `InvalidJSONError` (a `RequestException`) and the json library's `JSONDecodeError`, so it is also a `ValueError`.\n\n**Caveats.** I'm working from memory of the code, not the pinned commit. The exact error message text and the details of the `utils.py` branches may differ slightly.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

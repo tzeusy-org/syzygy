@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-d",
+  "taskId": "T3",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 15.424,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 5,
+    "durationMs": 15345,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1997,
+      "cache_creation_input_tokens": 4333,
+      "cache_read_input_tokens": 23735
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1997,
+        "cacheReadInputTokens": 23735,
+        "cacheCreationInputTokens": 4333,
+        "webSearchRequests": 0,
+        "costUSD": 0.039691500000000005,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 320,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4333,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.039691500000000005,
+    "result": "**Short answer**\n\n- **Response A** (`application/vnd.api+json`): `.json()` returns `{\"a\": 1}`. The site's description says this works, but it doesn't spell out the sniffing details.\n- **Response B** (`application/json`): `.json()` raises `requests.JSONDecodeError`, which is also a `json.JSONDecodeError`. This follows from the site's description, with one inference noted below.\n\n**Step 1: the header sets `response.encoding`** (`get_encoding_from_headers`, `utils.py:569-591`, per site Fig 20 on `response.html`). The rules run in this order:\n1. If there is a `charset=` parameter, use it.\n2. Otherwise, if the media type contains \"text\", use ISO-8859-1.\n3. Otherwise, if the media type is `application/json`, use `utf-8`.\n4. Otherwise use `None`.\n\n- A has no charset, doesn't contain \"text\", and isn't exactly `application/json`. So `encoding = None`.\n- B has no charset and no \"text\", but is `application/json`. So `encoding = \"utf-8\"`.\n\n**Step 2: `json()` branches on that value** (`models.py:1101-1124`, per `response.html`, \"JSON\" section). The site says the `Content-Type` header is not checked by `json()` itself, so only `encoding` matters.\n- **A:** `encoding` is `None` and the body is 14 bytes, which is more than 3. `json()` therefore sniffs UTF-8, UTF-16 or UTF-32 from the leading bytes and decodes directly (`models.py:1101-1109`).\n  - The leading bytes `{\\x00\"\\x00` match the UTF-16 case, so the body decodes as UTF-16-LE and parses as `{\"a\": 1}`.\n  - The site doesn't give the helper's name or the exact byte patterns it checks. I searched for `guess_json_utf` and found no match. So I can't confirm that function name or its exact UTF-16-LE test from the site.\n  - Reaching a UTF-16-LE result is my reading of the site's general statement that it sniffs UTF-16.\n- **B:** `encoding` is already `\"utf-8\"`, so the sniff branch is skipped. The site says the sniff applies only when no encoding is set. `json()` then parses `r.text` (`models.py:1110-1120`), which decodes the bytes as UTF-8.\n  - These bytes are valid UTF-8, with `\\x00` as NUL characters, so decoding doesn't fail. `json.loads` then rejects the text, because NULs sit between the tokens.\n  - That failure is re-raised as `requests.JSONDecodeError` (`models.py:1121-1124`, `exceptions.py:42`).\n  - The site doesn't give the exact error message or position. That the text decodes cleanly as UTF-8 is my inference from the bytes.\n\n**Helpers named on the site**\n- `get_encoding_from_headers`\n- the `Response.text` property (`models.py:1053-1089`)\n- `apparent_encoding`, which is not reached in either case here because B has an encoding set and A takes the sniff branch\n- the JSON sniffing inside `Response.json()`, which the site describes but doesn't name\n\n**Not established by the site:** the sniffing function's name and exact byte tests, the precise exception message, and what happens if the direct decode fails (the site only says it then falls back to `r.text`).",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

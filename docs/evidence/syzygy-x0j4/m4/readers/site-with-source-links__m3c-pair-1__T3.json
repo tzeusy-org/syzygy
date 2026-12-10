@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "m3c/pair-1",
+  "taskId": "T3",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 22.321,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 10,
+    "durationMs": 22241,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 3092,
+      "cache_creation_input_tokens": 9887,
+      "cache_read_input_tokens": 54972
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 12,
+        "outputTokens": 3092,
+        "cacheReadInputTokens": 54972,
+        "cacheCreationInputTokens": 9887,
+        "webSearchRequests": 0,
+        "costUSD": 0.0759892,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 412,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 9887,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0759892,
+    "result": "**Result**\n- **A (`application/vnd.api+json`)** returns `{\"a\": 1}`, a dict with `a` equal to the int 1.\n- **B (`application/json`)** raises `requests.exceptions.JSONDecodeError`.\n\nI traced this by reading the source, not by running it. The site's `conditions.html` and `response.html` pages cite `Response.json` (`models.py` 1101\u20131124) and `Response.text`/`apparent_encoding` in `evidence.html`. I followed those into `src/requests/models.py` and `src/requests/utils.py`. I read `get_encoding_from_headers` and `guess_json_utf` in `utils.py` from the source directly, since they are called from the cited code.\n\n**Step 1: `get_encoding_from_headers` (`utils.py:569-591`)**\n\nThe task says the adapter sets `response.encoding` from this function. It checks the following in order:\n1. If there is no Content-Type, it returns None.\n2. If a `charset` parameter is present, it returns that. Neither response has one.\n3. If `\"text\" in content_type`, it returns `ISO-8859-1`.\n4. If `\"application/json\" in content_type`, it returns `\"utf-8\"`. This is a substring test.\n5. Otherwise it returns None.\n\n- **A:** `application/vnd.api+json` does not contain the substring `application/json`, because `vnd.api+` sits in the middle. It has no `text` either. So `encoding` is `None`.\n- **B:** `application/json` matches step 4, so `encoding` is `\"utf-8\"`.\n\n**Step 2: `Response.json` (`models.py:1091-1124`)**\n\nThe detection branch runs only if `not self.encoding and self.content and len(self.content) > 3`.\n\n**Response A**\n1. `encoding` is None and the body is 14 bytes, so the branch is taken.\n2. `guess_json_utf` (`utils.py:1008-1037`) looks at `data[:4]`, which is `{ \\x00 \" \\x00`.\n3. There is no UTF-32, UTF-8 or UTF-16 BOM, because the sample is not a BOM.\n4. The null count is 2.\n5. `sample[::2]` is `{\"`, not two nulls, so it is not utf-16-be.\n6. `sample[1::2]` is `\\x00\\x00`, so it returns `\"utf-16-le\"`.\n7. `json` decodes the content as UTF-16-LE, giving `{\"a\":1}`, and `complexjson.loads` returns `{'a': 1}`.\n8. `self.text` is never reached.\n\n**Response B**\n1. `self.encoding` is `\"utf-8\"`, which is truthy, so the `guess_json_utf` branch is skipped.\n2. `json()` calls `complexjson.loads(self.text)`.\n3. `text` (`models.py:1054-1089`) uses the header encoding. It runs `str(content, \"utf-8\", errors=\"replace\")`.\n4. The `apparent_encoding` fallback runs only when `encoding is None`, so it is not used here.\n5. Every `\\x00` byte is valid UTF-8 and decodes to U+0000, so nothing is replaced. The text is `'{\\x00\"\\x00a\\x00\"\\x00:\\x001\\x00}\\x00'`.\n6. A NUL character is not JSON whitespace, so the parser fails right after `{`. This is the standard `json` module's \"Expecting property name enclosed in double quotes\" error at position 1.\n7. `except JSONDecodeError` at line 1121 re-raises it as `RequestsJSONDecodeError(e.msg, e.doc, e.pos)`. That class is `requests.exceptions.JSONDecodeError`, which subclasses `InvalidJSONError` and the json library's `JSONDecodeError`, so it is also a `ValueError`. I did not open `exceptions.py` to confirm the class hierarchy.\n\n**Why the two differ and what it means for a caller**\n- Both responses have identical bytes. The only difference is the header-derived `encoding`.\n- For A, the header gave no encoding, so `json()` falls back to RFC 4627-style sniffing. That sniffing handles UTF-16 and UTF-32 without a BOM.\n- For B, the header made `requests` assume UTF-8, and `json()` trusts it. The UTF-16 sniffing is bypassed, so B fails.\n- A caller who knows the payload is UTF-16 can set `r.encoding = None` before calling `r.json()`. B then takes the sniffing path and returns `{'a': 1}`. Alternatively, set `r.encoding = \"utf-16-le\"` explicitly.\n- Nothing in the source guards against a wrong header-derived encoding for B. `requests` does not validate or override it.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

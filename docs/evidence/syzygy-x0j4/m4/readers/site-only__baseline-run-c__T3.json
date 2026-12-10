@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-c",
+  "taskId": "T3",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 17.354,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 17273,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2196,
+      "cache_creation_input_tokens": 6338,
+      "cache_read_input_tokens": 25799
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 2196,
+        "cacheReadInputTokens": 25799,
+        "cacheCreationInputTokens": 6338,
+        "webSearchRequests": 0,
+        "costUSD": 0.0499079,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 369,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6338,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0499079,
+    "result": "**Short answer:** the site establishes B fully. It establishes only the branch structure for A, because it never describes how the \"UTF flavour\" is guessed.\n\n## Response B (`application/json`, no charset)\n- **Encoding:** the adapter sets `r.encoding = get_encoding_from_headers(headers)`. For a header with no charset, a media type that doesn't contain \"text\" and is `application/json`, the site says the result is `utf-8` (`utils.py:569-591`, `adapters.py:384-385`, state.html Fig 22).\n- **Guessing skipped:** step 1 of `.json()` applies only if `r.encoding` is unset. Here it is set, so no UTF guessing happens.\n- **Fallback path:** `.json()` parses `r.text` instead (`models.py:1110-1120`). `text` uses `r.encoding` (utf-8) and decodes with errors replaced. The bytes are valid UTF-8, because `\\x00` is a legal NUL character. The decoded string is therefore `{`, NUL, `\"`, NUL, `a`, and so on.\n- **Result:** the NULs make the JSON parse fail, and the failure is raised as **`requests.JSONDecodeError`** (`models.py:1116-1124`). The site says this class is also a `json.JSONDecodeError`, or simplejson's if that is installed. The site doesn't give the exact message.\n\n## Response A (`application/vnd.api+json`, no charset)\n- **Encoding:** there is no charset parameter and the media type doesn't contain \"text\". The site's last check is \"media type is `application/json`?\", and `application/vnd.api+json` doesn't appear to match it. So `r.encoding = None`. I'm assuming that check is an exact match. The site's wording suggests this, but I didn't see the code.\n- **Guessing applies:** step 1 applies when `r.encoding` is unset and the body is longer than three bytes. This body is 14 bytes, so it qualifies. The UTF flavour is guessed from the first bytes and the body is decoded with it (`models.py:1101-1109`).\n- **What happens next depends on the guess, and the site doesn't establish it:**\n  - It doesn't name the guessing helper (I found no `guess_json_utf`).\n  - It doesn't say how BOM-less UTF-16-LE is detected.\n  - If the guess gives UTF-16-LE and the decode succeeds, the text is `{\"a\":1}` and `.json()` would presumably return `{'a': 1}`. This is my inference, not something the site states.\n  - If the decode raises `UnicodeDecodeError`, `.json()` falls back to `r.text`. With `encoding=None`, `text` uses detected `apparent_encoding` (charset_normalizer or chardet) and replaces undecodable bytes. This would probably end in `requests.JSONDecodeError`, but the site doesn't say.\n  - The site doesn't say what happens if the guess returns a wrong but decodable codec. Any later parse failure is still raised as `requests.JSONDecodeError`.\n\n## Helpers and conditions the site names\n- `get_encoding_from_headers` (`utils.py`) checks in this order: a charset parameter wins, then a media type containing \"text\" gives ISO-8859-1, then `application/json` gives utf-8, otherwise `None`.\n- `adapters.py` assigns the result to `r.encoding`.\n- `Response.json()` guesses the UTF flavour only if `encoding` is unset and `len(content) > 3`. It catches `UnicodeDecodeError` and falls back to `r.text`. It wraps parse errors in `requests.JSONDecodeError`.\n- `Response.text` and `apparent_encoding` are used in the fallback.\n- `.json()` doesn't check the status code or `Content-Type` beyond what feeds `r.encoding`.\n\n## Bottom line\n- **B** raises `requests.JSONDecodeError`. The header forces UTF-8, so the UTF guessing is bypassed.\n- **A** goes through UTF guessing because `encoding` is `None`. The site doesn't describe the guesser, so it doesn't establish whether A returns `{'a': 1}` or raises. The site gives no basis to name a specific helper or a definite return value for A.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

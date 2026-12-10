@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-only",
+  "candidate": "baseline/run-d",
+  "taskId": "T2",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 9.537,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 5,
+    "durationMs": 9459,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1216,
+      "cache_creation_input_tokens": 4344,
+      "cache_read_input_tokens": 23254
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1216,
+        "cacheReadInputTokens": 23254,
+        "cacheCreationInputTokens": 4344,
+        "webSearchRequests": 0,
+        "costUSD": 0.0318774,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 62,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4344,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0318774,
+    "result": "The site doesn't establish the behavior you're asking about, so I can't give return values or exception classes for these four operations from it alone.\n\n**What the site says about cookie jars** (`state.html`, \"Cookies\" section):\n- A session owns a `RequestsCookieJar`. The site describes it as \"a standard-library `CookieJar` with a dictionary interface\" (`cookies.py:191`, `sessions.py:498`).\n- Cookies are merged into a fresh jar when a request is prepared. They are updated from `Set-Cookie` headers when a response arrives.\n- The `Cookie` header is generated once per prepared request (`models.py:704-710`).\n\n**What the site doesn't establish:**\n- It doesn't say what `jar['token']` does when two cookies share a name but have different domains.\n- It doesn't say what `jar.get('token', 'dflt')` returns in that case.\n- It doesn't say what `'token' in jar` evaluates to in that case.\n- It doesn't say whether `jar.get('token', domain='a.example.com')` accepts a `domain` argument or returns the matching cookie's value.\n- It doesn't name any cookie-conflict exception. A search of all pages for `CookieConflictError` and \"multiple cookies\" found nothing.\n- It doesn't give the base class of such an exception, or say whether it subclasses `requests.exceptions.RequestException` or `KeyError`.\n- The site's exception material (`failures.html`, plus names such as `MissingSchema`, `InvalidURL`, `TooManyRedirects` and `UnrewindableBodyError`) says nothing about cookie lookups. The `sources.html` index lists `cookies.py` only for `extract_cookies_to_jar`, `get_cookie_header` and `merge_cookies`.\n\nI haven't filled in the answer from memory of the library's source, because you asked me to report only what the site supports. To settle it, check `RequestsCookieJar.__getitem__`, `get`, `__contains__` and `_find_no_duplicates` in `cookies.py` at commit 76dfda3d, along with the exception class defined in that file.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

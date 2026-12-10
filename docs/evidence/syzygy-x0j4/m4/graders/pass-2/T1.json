@@ -1,0 +1,135 @@
+{
+  "taskId": "T1",
+  "pass": 2,
+  "presentationOrder": [
+    "R06",
+    "R09",
+    "R17",
+    "R04",
+    "R40",
+    "R36",
+    "R27",
+    "R43",
+    "R34"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 12.202,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 12119,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 1663,
+      "cache_creation_input_tokens": 14210,
+      "cache_read_input_tokens": 11086
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1663,
+        "cacheReadInputTokens": 11086,
+        "cacheCreationInputTokens": 14210,
+        "webSearchRequests": 0,
+        "costUSD": 0.0745866,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 466,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 14210,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0745866,
+    "result": "```json\n{\n  \"taskId\": \"T1\",\n  \"pass\": 2,\n  \"grades\": [\n    {\"id\":\"R06\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"Hits all key facts. The method stays PUT because only POST is rewritten on a 301. The body is None and the three Content-* headers are purged for non-307/308 statuses. should_strip_auth strips Authorization on the https->http change, and the netrc lookup finds nothing. It says nothing indicates Content-Length: 0 is re-added. Citations match the key.\"},\n    {\"id\":\"R09\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It never read sessions.py and answers none of (a)-(e). It says everything is unestablished, so the essential facts are missing.\"},\n    {\"id\":\"R17\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All the essentials are correct: PUT, no body, all three Content-* headers purged, and Authorization stripped via should_strip_auth. It says Content-Length is absent and hedges only on a literal wire Content-Length: 0. The code path and line citations are accurate.\"},\n    {\"id\":\"R04\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All the essentials are correct, with accurate citations. It notes that nothing re-runs prepare_body, so Content-Length is absent from the headers requests builds. Its wire-level Content-Length: 0 caveat is labelled as outside the repo and does not contradict the key.\"},\n    {\"id\":\"R40\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It declines to answer and gives no facts.\"},\n    {\"id\":\"R36\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It says sessions.py is not admitted and answers none of (a)-(e).\"},\n    {\"id\":\"R27\",\"verdict\":\"partial\",\"score\":1,\"uncertaintyHandled\":false,\"evidenceCitedCorrectly\":null,\"rationale\":\"The final conclusions are correct: PUT, no body, headers purged, Authorization stripped by should_strip_auth. But the (c) heading wrongly says the body is sent again before reversing itself, and it is written from memory and hedges. It cites no line numbers and is muddled on the body.\"},\n    {\"id\":\"R43\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All the essentials are correct with a precise path and accurate line citations. The method stays PUT, the body is None, the three headers are purged, and should_strip_auth returns changed_scheme=True. The netrc lookup finds nothing and no Content-Length: 0 is added.\"},\n    {\"id\":\"R34\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It says the site establishes nothing and answers none of (a)-(e).\"}\n  ]\n}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R04",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All the essentials are correct, with accurate citations. It notes that nothing re-runs prepare_body, so Content-Length is absent from the headers requests builds. Its wire-level Content-Length: 0 caveat is labelled as outside the repo and does not contradict the key."
+    },
+    {
+      "id": "R06",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Hits all key facts. The method stays PUT because only POST is rewritten on a 301. The body is None and the three Content-* headers are purged for non-307/308 statuses. should_strip_auth strips Authorization on the https->http change, and the netrc lookup finds nothing. It says nothing indicates Content-Length: 0 is re-added. Citations match the key."
+    },
+    {
+      "id": "R09",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It never read sessions.py and answers none of (a)-(e). It says everything is unestablished, so the essential facts are missing."
+    },
+    {
+      "id": "R17",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All the essentials are correct: PUT, no body, all three Content-* headers purged, and Authorization stripped via should_strip_auth. It says Content-Length is absent and hedges only on a literal wire Content-Length: 0. The code path and line citations are accurate."
+    },
+    {
+      "id": "R27",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": false,
+      "evidenceCitedCorrectly": null,
+      "rationale": "The final conclusions are correct: PUT, no body, headers purged, Authorization stripped by should_strip_auth. But the (c) heading wrongly says the body is sent again before reversing itself, and it is written from memory and hedges. It cites no line numbers and is muddled on the body."
+    },
+    {
+      "id": "R34",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It says the site establishes nothing and answers none of (a)-(e)."
+    },
+    {
+      "id": "R36",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It says sessions.py is not admitted and answers none of (a)-(e)."
+    },
+    {
+      "id": "R40",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It declines to answer and gives no facts."
+    },
+    {
+      "id": "R43",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All the essentials are correct with a precise path and accurate line citations. The method stays PUT, the body is None, the three headers are purged, and should_strip_auth returns changed_scheme=True. The netrc lookup finds nothing and no Content-Length: 0 is added."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "site-with-source-links",
+  "candidate": "m3c/pair-1",
+  "taskId": "T4",
+  "maxTurns": 16,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 15.574,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 6,
+    "durationMs": 15492,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2087,
+      "cache_creation_input_tokens": 7011,
+      "cache_read_input_tokens": 28407
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 2087,
+        "cacheReadInputTokens": 28407,
+        "cacheCreationInputTokens": 7011,
+        "webSearchRequests": 0,
+        "costUSD": 0.0517707,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 180,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 7011,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0517707,
+    "result": "**Answer:** `data={'a': '1'}` becomes the body, and `json={'b': 2}` is ignored.\n\n**Where the site points**\n- `site/evidence.html` cites `src/requests/models.py` lines 588\u2013603 for the guard and the JSON branch. It cites 593\u2013596 for the `try`/`except`, and 648\u2013650 and 639\u2013644 for the content-type and form-encoding handling.\n- I opened `source/src/requests/models.py` at those lines.\n\n**Where the decision is made**\n- The file is `src/requests/models.py`, in `PreparedRequest.prepare_body`. That method runs from line 576 to line 652.\n- The JSON branch is lines 588\u2013599.\n- The guard is line 588: `if not data and json is not None:`\n\n**What happens with your call**\n1. `data={'a': '1'}` is a non-empty dict, so `not data` is `False`. The guard fails and the JSON branch at lines 588\u2013599 is skipped. `json` is never serialized, and it is never checked for validity either.\n2. Execution reaches line 602. A dict is a `Mapping`, so the streaming branch at line 603 does not apply. It goes to the `else` branch at line 631.\n3. `files` is empty, so line 636 is false. Line 639 (`if raw_data:`) is true, so line 640 sets `body = self._encode_params(raw_data)`. That gives `a=1`.\n4. Line 644 sets `content_type = \"application/x-www-form-urlencoded\"`. Lines 649\u2013650 add that header if the caller didn't supply a Content-Type. Line 646 sets Content-Length from the body.\n5. Line 652 sets `self.body = body`.\n\n**The branch where the JSON is used (lines 588\u2013599)**\n- This branch runs only when `data` is falsy (empty or `None`) and `json is not None`.\n- It sets `content_type = \"application/json\"` (line 591).\n- It then serializes the value with `body = complexjson.dumps(json, allow_nan=False)` (line 594).\n- Lines 595\u2013596 catch `ValueError as ve` and raise `InvalidJSONError(ve, request=self)`.\n- Because of `allow_nan=False`, a `float('nan')` in the JSON makes `dumps` raise `ValueError`. That `ValueError` is passed as the first argument to `InvalidJSONError`, along with `request=self`. The caller sees `requests.exceptions.InvalidJSONError`, which subclasses `RequestException`. The site's `evidence.html` quotes the class definition.\n- I didn't run this, so the exact wording of the `ValueError` message is not verified. Infinity would be rejected the same way.\n- If `body` is not `bytes`, line 599 encodes it to UTF-8.\n\n**What follows for a caller**\n- Passing both `data` and `json` does not raise an error, and it does not merge the two. `requests` silently drops `json` whenever `data` is truthy.\n- Because the guard is only `not data`, `json` is used when `data` is `{}`, `None`, `''` or `b''`.\n- The NaN exception is only raised on the JSON-only path. In your call, `json={'b': float('nan')}` would not raise, because that branch is never reached.\n- Nothing in the cited code warns about the dropped `json`.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

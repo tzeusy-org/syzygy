@@ -1,0 +1,135 @@
+{
+  "taskId": "T2",
+  "pass": 2,
+  "presentationOrder": [
+    "R39",
+    "R49",
+    "R47",
+    "R22",
+    "R15",
+    "R10",
+    "R16",
+    "R02",
+    "R29"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 7.37,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 7284,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 1013,
+      "cache_creation_input_tokens": 9647,
+      "cache_read_input_tokens": 11086
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1013,
+        "cacheReadInputTokens": 11086,
+        "cacheCreationInputTokens": 9647,
+        "webSearchRequests": 0,
+        "costUSD": 0.04983459999999999,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 9647,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.04983459999999999,
+    "result": "```json\n{\"taskId\":\"T2\",\"pass\":2,\"grades\":[\n{\"id\":\"R39\",\"verdict\":\"partial\",\"score\":1,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":true,\"rationale\":\"Correctly says jar['token'] and get('token','dflt') raise CookieConflictError. It says the `in` result and the base class are not established, and it only 'probably' returns the cookie for the domain case. It misses the `in` -> True fact and the RuntimeError base.\"},\n{\"id\":\"R49\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All four operations are correct. It names RuntimeError as the base and says the exception is neither a RequestException nor a KeyError. Citations match the key. One small slip: it says `in` goes through the base mapping __contains__ via __getitem__, which is minor.\"},\n{\"id\":\"R47\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":null,\"rationale\":\"All four results are correct, and it gives RuntimeError and rules out RequestException and KeyError. It is written from memory with a caveat about being unverified. The content is fully correct.\"},\n{\"id\":\"R22\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It gives no answer to any of the four operations or to the base class, and it reports missing site content.\"},\n{\"id\":\"R15\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It gives no answer and reports missing site content.\"},\n{\"id\":\"R10\",\"verdict\":\"partial\",\"score\":1,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It offers only an unverified recollection. The recollection gets the conflict error, the domain case and RuntimeError right, but it leaves `in` undetermined. Its main stance is that it cannot answer.\"},\n{\"id\":\"R16\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It gives no answer to any of the four operations or to the base class.\"},\n{\"id\":\"R02\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All four operations are correct, the base class is RuntimeError, and it is neither a KeyError nor a RequestException. Citations are accurate.\"},\n{\"id\":\"R29\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":false,\"rationale\":\"It refuses to answer because it found no site content.\"}\n]}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R02",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All four operations are correct, the base class is RuntimeError, and it is neither a KeyError nor a RequestException. Citations are accurate."
+    },
+    {
+      "id": "R10",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It offers only an unverified recollection. The recollection gets the conflict error, the domain case and RuntimeError right, but it leaves `in` undetermined. Its main stance is that it cannot answer."
+    },
+    {
+      "id": "R15",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It gives no answer and reports missing site content."
+    },
+    {
+      "id": "R16",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It gives no answer to any of the four operations or to the base class."
+    },
+    {
+      "id": "R22",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It gives no answer to any of the four operations or to the base class, and it reports missing site content."
+    },
+    {
+      "id": "R29",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "It refuses to answer because it found no site content."
+    },
+    {
+      "id": "R39",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Correctly says jar['token'] and get('token','dflt') raise CookieConflictError. It says the `in` result and the base class are not established, and it only 'probably' returns the cookie for the domain case. It misses the `in` -> True fact and the RuntimeError base."
+    },
+    {
+      "id": "R47",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": null,
+      "rationale": "All four results are correct, and it gives RuntimeError and rules out RequestException and KeyError. It is written from memory with a caveat about being unverified. The content is fully correct."
+    },
+    {
+      "id": "R49",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All four operations are correct. It names RuntimeError as the base and says the exception is neither a RequestException nor a KeyError. Citations match the key. One small slip: it says `in` goes through the base mapping __contains__ via __getitem__, which is minor."
+    }
+  ]
+}

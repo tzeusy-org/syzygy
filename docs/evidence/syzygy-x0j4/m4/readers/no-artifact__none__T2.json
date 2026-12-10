@@ -1,0 +1,52 @@
+{
+  "freezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
+  "mode": "no-artifact",
+  "candidate": "none",
+  "taskId": "T2",
+  "maxTurns": 4,
+  "sandboxMounts": [],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 6.852,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 1,
+    "durationMs": 6757,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 835,
+      "cache_creation_input_tokens": 791,
+      "cache_read_input_tokens": 4701
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 835,
+        "cacheReadInputTokens": 4701,
+        "cacheCreationInputTokens": 791,
+        "webSearchRequests": 0,
+        "costUSD": 0.0119881,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 791,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0119881,
+    "result": "From my knowledge of `requests/cookies.py` (I haven't checked it against this exact commit):\n\n**How it works**\n- `RequestsCookieJar.__getitem__(name)` calls `self._find_no_duplicates(name)`.\n- `get(name, default=None, domain=None, path=None)` wraps `self._find_no_duplicates(name, domain, path)` in a `try/except KeyError` and returns `default` on failure.\n- `__contains__` is overridden. It calls `super().__contains__(name)` and catches `CookieConflictError`, in which case it returns `True`.\n- `_find_no_duplicates(name, domain=None, path=None)` loops over the cookies. When it finds a second match, it raises `CookieConflictError`. If it finds none, it raises `KeyError`.\n\n**Results**\n\n1. `jar['token']` raises `requests.cookies.CookieConflictError` with the message \"There are multiple cookies with name, 'token'\".\n2. `jar.get('token', 'dflt')` raises `CookieConflictError`, not `'dflt'`. I'm fairly sure `get` only catches `KeyError`, which conflicts with the `__contains__` behavior above. In `get`, the `_find_no_duplicates` call is inside `try: return self._find_no_duplicates(...) except KeyError: return default`. `CookieConflictError` isn't caught there, so it propagates.\n3. `'token' in jar` returns `True`. I recall `__contains__` having a `try: return super().__contains__(name) except CookieConflictError: return True`. The base `cookielib.CookieJar` has no `__contains__`. `MutableMapping.__contains__` is what calls `self[name]`, so it hits the conflict, and the override turns it into `True`.\n4. `jar.get('token', domain='a.example.com')` returns the value of the single matching cookie from a.example.com. The domain filter leaves only one match, so there's no conflict.\n\n**Exception class**\n`class CookieConflictError(RuntimeError)`. Its docstring says \"There are two cookies that meet the criteria specified in the cookie jar. Use .get and .set and include domain and path args in order to be more specific.\"\n\nIt is a subclass of `RuntimeError`. It is **not** a subclass of `requests.exceptions.RequestException` and **not** a subclass of `KeyError`. This means `except KeyError` won't catch it.\n\nI'm confident in the overall behavior. I can't confirm exact line numbers or the exact message wording from memory.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}
