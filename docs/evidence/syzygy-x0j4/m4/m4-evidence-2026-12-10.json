@@ -6,6 +6,32 @@
   "preRunFreezeCommit": "f15b4689c9cb6a955e1484d07823271539b4b62f",
   "preRunPlanFile": "docs/evidence/syzygy-x0j4/m4/m4-plan-and-key-2026-12-10.json",
   "preRunPlanSha256": "0bc1a7d1f764a729331f7dd3dee60f8bb1a6c20e71aa5dfab561252349591288",
+  "upstreamCostRecords": {
+    "baselineUsageRecord": {
+      "file": "docs/evidence/syzygy-x0j4/baseline/baseline-usage-record-2026-12-08.json",
+      "sha256": "3dfd729ce2e3377f0e5fa1ea60cf6145af1b78f0f4be3c31a78f009b4357ca34"
+    },
+    "m3cEvidenceRecord": {
+      "file": "docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json",
+      "sha256": "8a90da44b0aefe4c6e1fd199bacd06da4d45b8653d56720a9e16eb488dbbb46c"
+    },
+    "pair1LoopedRunRecord": {
+      "file": "docs/evidence/syzygy-x0j4/m3c/pair-1/looped/output/run-record.json",
+      "sha256": "f5f1c302e7e5afe7fecc37099aca2ebee829beccd257e74c74a563d6f326176f"
+    },
+    "pair1UnrepairedRunRecord": {
+      "file": "docs/evidence/syzygy-x0j4/m3c/pair-1/unrepaired/output/run-record.json",
+      "sha256": "1d2e38a58c6eabcaee3f7458b37c5ea95e11b5e6b181cf3dfa88a8e9daf3780a"
+    },
+    "pair2LoopedRunRecord": {
+      "file": "docs/evidence/syzygy-x0j4/m3c/pair-2/looped/output/run-record.json",
+      "sha256": "eb9552c365827a8c458a210fe814c6995475e60659e85a3b42f28de40b4c5689"
+    },
+    "pair2UnrepairedRunRecord": {
+      "file": "docs/evidence/syzygy-x0j4/m3c/pair-2/unrepaired/output/run-record.json",
+      "sha256": "cc7ccbe43908f6067a8c21561c331432c728e719cbb2b0fb3df8df9340455851"
+    }
+  },
   "recipe": {
     "version": 12,
     "identity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
@@ -3392,7 +3418,7 @@
         "Never opened in a browser (layout/accessibility Unknown).",
         "No exhaustive statement-level falsehood audit outside the 6 held-out M4 tasks (Unknown)."
       ],
-      "screeningBoundaryNote": "[Observed] Baseline arm uses no Syzygy screening; 188/308 citations point into files SEC-5 withholds (0 unresolvable)."
+      "screeningBoundaryNote": "[Observed] Baseline arm uses no Syzygy screening; 188/308 citations point into files SEC-5 withholds (including 100 into sessions.py; 0 unresolvable)."
     },
     "baseline/run-d": {
       "disqualified": false,
@@ -3400,7 +3426,7 @@
       "usableForReader": true,
       "usableUnderStrictCitationResolution": false,
       "observedViolations": [],
-      "ambiguityCaveat": "[Observed] 34/378 citations had no unique file found due to bare basenames (utils.py, __init__.py, compat.py); 223/378 citations point into SEC-5-withheld files. In M4 site-with-source-links reading, readers resolved all 6 tasks cleanly (6/6), so primary usable count treats run-d as usable (2/2) while reporting strict 1/2 sensitivity alongside it.",
+      "ambiguityCaveat": "[Observed] 34/378 citations had no unique file found due to bare basenames (utils.py, __init__.py, compat.py); 223/378 citations point into SEC-5-withheld files (including 121 into sessions.py). In M4 site-with-source-links reading, readers passed 6/6 tasks cleanly, so primary usable count treats run-d as usable (2/2) while reporting strict 1/2 sensitivity alongside it.",
       "uninspectedProperties": [
         "Never opened in a browser (layout/accessibility Unknown).",
         "No exhaustive statement-level falsehood audit outside the 6 held-out M4 tasks (Unknown)."
@@ -3430,12 +3456,12 @@
       "usableForReader": false,
       "readyWithinInspectedScope": false,
       "observedViolations": [
-        "All 5 authored HTML pages visibly refused at publication (PEX-REQ-010 unlisted-construct via style.css 'background-color: transparent'); 7 trust failures (5 refused-page, 2 opening/journey); 0 authored evidence routes; 0/4 required relationships drawn; 0/6 reader task passes in both access modes."
+        "All 5 authored HTML pages visibly refused at publication (PEX-REQ-010 unlisted-construct via style.css 'background-color: transparent'); 7 trust failures (5 refused-page, 2 opening/journey); 0 authored evidence routes; 0/6 site-only and 0/6 site-with-source-links reader task passes."
       ]
     }
   },
   "costPerUsableArtifact": {
-    "accountingRules": "Per EVALUATION.md ('What is counted'): every generation request and failed/unusable attempt is counted; common coach-1 assessment is charged to both Unrepaired and Looped; currency is [Inferred] tool-reported USD; where usable or ready count is 0, unit cost is null ('undefined') and never $0. Model-price caveat: Baseline runs C & D used claude-fable-5-2 while M3-C used claude-opus-5-5.",
+    "accountingRules": "Per EVALUATION.md ('What is counted'): every generation request and failed/unusable attempt is counted; common coach-1 assessment is charged to both Unrepaired and Looped; currency is [Inferred] tool-reported USD; where usable or ready count is 0, unit cost is null ('undefined') and never zero. Model-price caveat: Baseline runs C & D used claude-fable-5-2 while M3-C used claude-opus-5-5.",
     "arms": {
       "Baseline": {
         "requests": 2,
@@ -3501,11 +3527,11 @@
         "outputTokensPerUsableArtifact": 210857.0,
         "readyArtifacts": 0,
         "costPerReadyArtifactUsdInferred": null,
-        "costPerReadyArtifactDisplay": "undefined (0 ready artifacts of 2 requests; $9.8012542 total spent)",
+        "costPerReadyArtifactDisplay": "undefined (0 ready artifacts of 2 requests; $9.8012542 [Inferred] USD total spent)",
         "outcomeCounts": {
           "ready within inspected scope": 0,
-          "recipe defect": 1,
           "plateau": 1,
+          "recipe defect": 1,
           "budget exhausted": 0,
           "evidence or access blocked": 0
         }
@@ -3537,7 +3563,7 @@
         "wallClockSecondsPerUsableArtifact": 2018.3,
         "readyArtifacts": 0,
         "costPerReadyArtifactUsdInferred": null,
-        "costPerReadyArtifactDisplay": "undefined (0 ready artifacts of 2 requests; $12.3029098 total spent)",
+        "costPerReadyArtifactDisplay": "undefined (0 ready artifacts of 2 requests; $12.3029098 [Inferred] USD total spent)",
         "outcomeCounts": {
           "ready within inspected scope": 0,
           "plateau": 1,
@@ -3582,6 +3608,354 @@
         },
         "extraCostUsdInferred": 2.5016556,
         "readerRelevantDefectsClosed": 0
+      }
+    },
+    "perRequestAndFailedAttempts": {
+      "requests": [
+        {
+          "request": "baseline/run-c",
+          "arm": "Baseline",
+          "status": "success",
+          "usableForReader": true,
+          "modelsReported": [
+            "claude-fable-5-2"
+          ],
+          "turns": 44,
+          "measures": {
+            "input-tokens": 32,
+            "output-tokens": 104205,
+            "cache-creation-input-tokens": 208605,
+            "cache-read-input-tokens": 1926705
+          },
+          "wallClockSeconds": 866.1,
+          "costUsdInferred": 7.891477,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "baseline/run-d",
+          "arm": "Baseline",
+          "status": "success",
+          "usableForReader": true,
+          "usableUnderStrictCitationResolution": false,
+          "modelsReported": [
+            "claude-fable-5-2"
+          ],
+          "turns": 45,
+          "measures": {
+            "input-tokens": 40,
+            "output-tokens": 106499,
+            "cache-creation-input-tokens": 204257,
+            "cache-read-input-tokens": 2521739
+          },
+          "wallClockSeconds": 893.4,
+          "costUsdInferred": 8.0327398,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "m3c/pair-1",
+          "arms": [
+            "Unrepaired",
+            "Looped"
+          ],
+          "stopReason": "recipe defect",
+          "usableForReader": true,
+          "readyWithinInspectedScope": false,
+          "unrepairedCostUsdInferred": 4.9243456,
+          "loopedCostUsdInferred": 4.9243456,
+          "wallClockSecondsLooped": 746.1,
+          "attempts": [
+            {
+              "request": "m3c/pair-1",
+              "attempt": "author-1",
+              "role": "author",
+              "end": "completed",
+              "turns": 31,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Unrepaired",
+                "Looped"
+              ],
+              "disposition": "kept-usable-draft",
+              "measures": {
+                "input-tokens": 62,
+                "output-tokens": 90903,
+                "cache-creation-input-tokens": 153289,
+                "cache-read-input-tokens": 2456546
+              },
+              "costUsdInferred": 3.5359292,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            },
+            {
+              "request": "m3c/pair-1",
+              "attempt": "coach-1",
+              "role": "coach",
+              "end": "turn-limit",
+              "turns": 15,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Unrepaired",
+                "Looped"
+              ],
+              "disposition": "failed-assessment (turn-limit, 15 turns; left kept draft unassessed)",
+              "measures": {
+                "input-tokens": 30,
+                "output-tokens": 5157,
+                "cache-creation-input-tokens": 135584,
+                "cache-read-input-tokens": 1002422
+              },
+              "costUsdInferred": 1.3884164,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            }
+          ]
+        },
+        {
+          "request": "m3c/pair-2",
+          "arms": [
+            "Unrepaired",
+            "Looped"
+          ],
+          "stopReason": "plateau",
+          "usableForReader": false,
+          "readyWithinInspectedScope": false,
+          "unrepairedCostUsdInferred": 4.8769086,
+          "loopedCostUsdInferred": 7.3785642,
+          "wallClockSecondsLooped": 1272.2,
+          "attempts": [
+            {
+              "request": "m3c/pair-2",
+              "attempt": "author-1",
+              "role": "author",
+              "end": "completed",
+              "turns": 39,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Unrepaired",
+                "Looped"
+              ],
+              "disposition": "disqualified-draft (all 5 authored HTML pages refused as unlisted-construct)",
+              "measures": {
+                "input-tokens": 78,
+                "output-tokens": 108307,
+                "cache-creation-input-tokens": 191576,
+                "cache-read-input-tokens": 3676133
+              },
+              "costUsdInferred": 4.4342866,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            },
+            {
+              "request": "m3c/pair-2",
+              "attempt": "coach-1",
+              "role": "coach",
+              "end": "completed",
+              "turns": 7,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Unrepaired",
+                "Looped"
+              ],
+              "disposition": "assessment-of-disqualified-draft (0/4 relationships drawn, 7 trust failures)",
+              "measures": {
+                "input-tokens": 14,
+                "output-tokens": 6490,
+                "cache-creation-input-tokens": 35934,
+                "cache-read-input-tokens": 126470
+              },
+              "costUsdInferred": 0.442622,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            },
+            {
+              "request": "m3c/pair-2",
+              "attempt": "repair-1",
+              "role": "repair",
+              "end": "completed",
+              "turns": 15,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Looped"
+              ],
+              "disposition": "unkept-repair-draft (all 5 authored HTML pages still refused; 0 defects closed)",
+              "measures": {
+                "input-tokens": 30,
+                "output-tokens": 43300,
+                "cache-creation-input-tokens": 128139,
+                "cache-read-input-tokens": 861657
+              },
+              "costUsdInferred": 2.0635634,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            },
+            {
+              "request": "m3c/pair-2",
+              "attempt": "coach-2",
+              "role": "coach",
+              "end": "completed",
+              "turns": 6,
+              "models": [
+                "claude-opus-5-5"
+              ],
+              "chargedToArms": [
+                "Looped"
+              ],
+              "disposition": "assessment-of-unkept-repair-draft (plateau; 0 defects closed)",
+              "measures": {
+                "input-tokens": 12,
+                "output-tokens": 6919,
+                "cache-creation-input-tokens": 35201,
+                "cache-read-input-tokens": 90281
+              },
+              "costUsdInferred": 0.4380922,
+              "costLabel": "[Inferred] tool-reported total_cost_usd"
+            }
+          ]
+        }
+      ],
+      "failedDisqualifiedOrUnkeptAttempts": [
+        {
+          "request": "m3c/pair-1",
+          "attempt": "coach-1",
+          "role": "coach",
+          "end": "turn-limit",
+          "turns": 15,
+          "models": [
+            "claude-opus-5-5"
+          ],
+          "chargedToArms": [
+            "Unrepaired",
+            "Looped"
+          ],
+          "disposition": "failed-assessment (turn-limit, 15 turns; left kept draft unassessed)",
+          "measures": {
+            "input-tokens": 30,
+            "output-tokens": 5157,
+            "cache-creation-input-tokens": 135584,
+            "cache-read-input-tokens": 1002422
+          },
+          "costUsdInferred": 1.3884164,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "m3c/pair-2",
+          "attempt": "author-1",
+          "role": "author",
+          "end": "completed",
+          "turns": 39,
+          "models": [
+            "claude-opus-5-5"
+          ],
+          "chargedToArms": [
+            "Unrepaired",
+            "Looped"
+          ],
+          "disposition": "disqualified-draft (all 5 authored HTML pages refused as unlisted-construct)",
+          "measures": {
+            "input-tokens": 78,
+            "output-tokens": 108307,
+            "cache-creation-input-tokens": 191576,
+            "cache-read-input-tokens": 3676133
+          },
+          "costUsdInferred": 4.4342866,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "m3c/pair-2",
+          "attempt": "coach-1",
+          "role": "coach",
+          "end": "completed",
+          "turns": 7,
+          "models": [
+            "claude-opus-5-5"
+          ],
+          "chargedToArms": [
+            "Unrepaired",
+            "Looped"
+          ],
+          "disposition": "assessment-of-disqualified-draft (0/4 relationships drawn, 7 trust failures)",
+          "measures": {
+            "input-tokens": 14,
+            "output-tokens": 6490,
+            "cache-creation-input-tokens": 35934,
+            "cache-read-input-tokens": 126470
+          },
+          "costUsdInferred": 0.442622,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "m3c/pair-2",
+          "attempt": "repair-1",
+          "role": "repair",
+          "end": "completed",
+          "turns": 15,
+          "models": [
+            "claude-opus-5-5"
+          ],
+          "chargedToArms": [
+            "Looped"
+          ],
+          "disposition": "unkept-repair-draft (all 5 authored HTML pages still refused; 0 defects closed)",
+          "measures": {
+            "input-tokens": 30,
+            "output-tokens": 43300,
+            "cache-creation-input-tokens": 128139,
+            "cache-read-input-tokens": 861657
+          },
+          "costUsdInferred": 2.0635634,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        },
+        {
+          "request": "m3c/pair-2",
+          "attempt": "coach-2",
+          "role": "coach",
+          "end": "completed",
+          "turns": 6,
+          "models": [
+            "claude-opus-5-5"
+          ],
+          "chargedToArms": [
+            "Looped"
+          ],
+          "disposition": "assessment-of-unkept-repair-draft (plateau; 0 defects closed)",
+          "measures": {
+            "input-tokens": 12,
+            "output-tokens": 6919,
+            "cache-creation-input-tokens": 35201,
+            "cache-read-input-tokens": 90281
+          },
+          "costUsdInferred": 0.4380922,
+          "costLabel": "[Inferred] tool-reported total_cost_usd"
+        }
+      ],
+      "failedDisqualifiedOrUnkeptTotals": {
+        "chargedToUnrepaired": {
+          "attemptCount": 3,
+          "measures": {
+            "input-tokens": 122,
+            "output-tokens": 119954,
+            "cache-creation-input-tokens": 363094,
+            "cache-read-input-tokens": 4805025
+          },
+          "costUsdInferred": 6.265325,
+          "costLabel": "[Inferred] sum of tool-reported total_cost_usd"
+        },
+        "chargedToLooped": {
+          "attemptCount": 5,
+          "measures": {
+            "input-tokens": 164,
+            "output-tokens": 170173,
+            "cache-creation-input-tokens": 526434,
+            "cache-read-input-tokens": 5756963
+          },
+          "costUsdInferred": 8.7669806,
+          "costLabel": "[Inferred] sum of tool-reported total_cost_usd"
+        }
       }
     }
   },
@@ -3726,7 +4100,7 @@
     "pairedComparisonUnrepairedVsLooped": {
       "evaluationTableRow": "Unrepaired and Looped are equivalent -> Prefer Unrepaired; make coaching conditional (with caveat: Results unresolved / open until post-fix pairs run)",
       "verdict": "PROVISIONAL: Prefer Unrepaired on current v12 evidence; Loop-benefit question (U-2/U-3) remains OPEN/UNRESOLVED",
-      "basis": "[Observed] On both M3-C pairs, Unrepaired and Looped kept the identical authored draft (Pair 1: 5b204592...; Pair 2: fd764867...), producing identical reader scores while the loop spent an extra $2.5016556 [Inferred] (50,219 output tokens, 2 attempts on Pair 2) and closed 0 reader-relevant defects. However, neither pair gave the repair loop a clean test due to two diagnosed implementation defects (syzygy-x0j4.42: coach maxTurns=15 expired on Pair 1; syzygy-x0j4.43: refusal notices omitted refused[].found on Pair 2). Until fresh paired runs execute after those fixes, prefer Unrepaired operationally and keep U-2/U-3 open."
+      "basis": "[Observed] On both M3-C pairs, Unrepaired and Looped kept the identical authored draft (Pair 1: 5b204592...; Pair 2: fd764867...), producing identical reader scores while the loop spent an extra $2.5016556 [Inferred] USD (50,219 output tokens, 2 attempts on Pair 2) and closed 0 reader-relevant defects. However, neither pair gave the repair loop a clean test due to two diagnosed implementation defects (syzygy-x0j4.42: coach maxTurns=15 expired on Pair 1; syzygy-x0j4.43: refusal notices omitted refused[].found on Pair 2). Until fresh paired runs execute after those fixes, prefer Unrepaired operationally and keep U-2/U-3 open."
     },
     "baselineComparisonThinGeneratorVsBaseline": {
       "evaluationTableRows": [
@@ -3736,10 +4110,10 @@
       ],
       "verdict": "PROVISIONAL / MIXED BY ACCESS MODE AND YIELD \u2014 Stop adding requirements; fix diagnosed blockers (x0j4.42, x0j4.43) before re-evaluating",
       "siteOnlyComparison": "[Inferred] On the 4 non-weak tasks (T1, T4, T5, T6), M3-C Pair 1 matched Baseline (Pair 1: 2/4 BothPass, 5/8 pts on both graders; Baseline run-c: 1/4 BothPass [2/4 G1, 1/4 G2], 6/8 & 5/8 pts; Baseline run-d: 2/4 BothPass, 5/8 pts) and outperformed both baselines on T4 (evidence-route: PASS/PASS vs PART/PART) and T5 (task-routing: PASS/PASS vs PASS/PART and FAIL/FAIL). Across all 6 tasks, Pair 1 scored 2/6 (5/12) vs Baseline run-c 2/6 G1 / 1/6 G2 (8/12 & 7/12) and run-d 2/6 (6/12). Pair 2 scored 0/6 (0/12) because all 5 authored pages were refused.",
-      "siteWithSourceLinksComparison": "[Inferred] Baseline run-c and run-d both passed 6/6 (4/4 non-weak, 12/12 pts on both graders). M3-C Pair 1 passed 4/6 (3/4 non-weak; 3/3 on admitted-file non-weak tasks T4, T5, T6; G1=8/12, G2=9/12). M3-C Pair 2 passed 0/6 (0/4 non-weak; 2/12 pts solely from explicitly marked unverified reader recollections after reporting all 5 pages refused).",
+      "siteWithSourceLinksComparison": "[Inferred] Baseline run-c and run-d both passed 6/6 (4/4 non-weak, 12/12 and 12/12 pts on both graders; run-d non-weak 4/4). M3-C Pair 1 passed 4/6 (3/4 non-weak; 3/3 on admitted-file non-weak tasks T4, T5, T6; G1=8/12, G2=9/12). M3-C Pair 2 passed 0/6 (0/4 non-weak; 2/12 pts solely from explicitly marked unverified reader recollections after reporting all 5 pages refused).",
       "whichAdditionsCostTheReader": [
-        "SEC-5 classification withholding of src/requests/sessions.py, adapters.py, and auth.py: directly caused Pair 1's T1 failure in both access modes (Pair 1 honestly marked redirect rules Unknown / not admitted, whereas both baselines cited sessions.py 188-223 times into withheld files). Weakening SEC-5 is an owner-class decision (VIS-4; open owner question syzygy-08i9), never an agent retirement.",
-        "PEX-REQ-010 CSS allow-list rejection of 'background-color: transparent' compounded by omitted refusal detail in checks.json / refusal notices (syzygy-x0j4.43): caused Pair 2's total collapse (0/6 passes, disqualified, doubling cost per usable artifact from ~$4.90 to $9.80 Unrepaired / $12.30 Looped).",
+        "SEC-5 classification withholding of src/requests/sessions.py, adapters.py, and auth.py: directly caused Pair 1's T1 failure in both access modes (Pair 1 honestly marked redirect rules Unknown / not admitted, whereas baseline runs made 188\u2013223 citations into SEC-5-withheld files, including 100\u2013121 citations to sessions.py alongside adapters.py and auth.py). Weakening SEC-5 is an owner-class decision (VIS-4; open owner question syzygy-08i9), never an agent retirement.",
+        "PEX-REQ-010 CSS allow-list rejection of 'background-color: transparent' compounded by omitted refusal detail in checks.json / refusal notices (syzygy-x0j4.43): caused Pair 2's total collapse (0/6 passes, disqualified, raising cost per usable artifact from Pair 1's $4.92 [Inferred] USD to $9.80 [Inferred] USD Unrepaired / $12.30 [Inferred] USD Looped).",
         "Coach turn limit maxTurns=15 (syzygy-x0j4.42): left Pair 1 unassessed (0/2 ready outcomes) and prevented coach review from flagging Pair 1's omitted admitted cookies.py coverage (T2)."
       ]
     },
@@ -3749,11 +4123,11 @@
       "specVersionUnchanged": "polaris-explanation 0.2.12 (24 requirements, 39 scenarios)",
       "recipeUnchangedForM5": true,
       "recipeIdentity": "dea4d87f8bccee4b8d7717a368c35a38ea7187d00d05cc6a5f6978c37a4fc6fd",
-      "rationale": "[Observed / Inferred] No specification requirement is retired in Task 4.2. (1) Although the repair loop (PEX-REQ-040..042, PEX-REQ-050..051) produced zero reader benefit at +$2.5016556 extra cost on M3-C, neither pair executed a functional coach-and-repair cycle because of two concrete implementation bugs (syzygy-x0j4.42 coach turn limit; syzygy-x0j4.43 omitted refusal construct detail); retiring the loop requirements before testing fixed diagnostics would conflate fixable defects with zero-benefit requirements. (2) Security and epistemic requirements (PEX-REQ-001, 002, 010, 020, 033, 034) either enforce doctrine non-negotiables (SEC-5 / VIS-2) or drove Pair 1's observed site-only advantage on T4 and T5. (3) No individual requirement was ablated in isolation; retiring any single requirement without isolated evidence would violate VIS-2."
+      "rationale": "[Observed / Inferred] No specification requirement is retired in Task 4.2. (1) Although the repair loop (PEX-REQ-040..042, PEX-REQ-050..051) produced zero reader benefit at +$2.5016556 [Inferred] USD extra cost on M3-C, neither pair executed a functional coach-and-repair cycle because of two concrete implementation bugs (syzygy-x0j4.42 coach turn limit; syzygy-x0j4.43 omitted refusal construct detail); retiring the loop requirements before testing fixed diagnostics would conflate fixable defects with zero-benefit requirements. (2) Security and epistemic requirements (PEX-REQ-001, 002, 010, 020, 033, 034) either enforce doctrine non-negotiables (SEC-5 / VIS-2) or drove Pair 1's observed site-only advantage on T4 and T5. (3) No individual requirement was ablated in isolation; retiring any single requirement without isolated evidence would violate VIS-2."
     },
     "u2u3u5Informed": {
-      "U-2": "Informed (provisional, remains open): on M3-C v12, the repair loop added $2.50 and closed 0 defects; prefer Unrepaired until x0j4.42 and x0j4.43 are fixed and re-tested.",
-      "U-3": "Informed (provisional, remains open): cost per usable artifact was $9.80 Unrepaired / $12.30 Looped (1/2 usable; 0/2 ready -> cost per ready artifact undefined) vs $7.96 Baseline (2/2 usable, claude-fable-5-2, no SEC-5 screening); usability yield is currently dominated by Pair 2's CSS refusal.",
+      "U-2": "Informed (provisional, remains open): on M3-C v12, the repair loop added $2.50 [Inferred] USD and closed 0 defects; prefer Unrepaired until x0j4.42 and x0j4.43 are fixed and re-tested.",
+      "U-3": "Informed (provisional, remains open): cost per usable artifact was $9.80 [Inferred] USD Unrepaired / $12.30 [Inferred] USD Looped (1/2 usable; 0/2 ready -> cost per ready artifact undefined) vs $7.96 [Inferred] USD Baseline (2/2 usable, claude-fable-5-2, no SEC-5 screening); usability yield is currently dominated by Pair 2's CSS refusal.",
       "U-5": "Informed: coach-1 did not finish within maxTurns=15 on a full 5-page illustrated site (Pair 1) and could not diagnose an unlisted-construct refusal without refused[].found (Pair 2); no coach-vs-reader correlation could be measured on Pair 1 because coach-1 produced no valid assessment."
     }
   },
