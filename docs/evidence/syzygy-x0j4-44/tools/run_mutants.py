@@ -7,9 +7,10 @@ Covers every new predicate across:
     wholeArtifactFragments, wholeArtifactLinePattern, empty/marked re-screen fail-closed, redactedClasses gate,
     generated-content whole withholding, unplaceable-span rejection);
   - packages/polaris-explanation/src/source-preparation.ts (redacted bytes in admittedBytes, malformed redacted
-    fail-closed validation, withholding redacted-span refusal);
-  - packages/polaris-explanation/src/evidence.ts (withheld-line overlap rejection, bare-CR marker check,
-    cited-text re-screen fail-closed);
+    fail-closed validation, BYTES_PER_ELEMENT/byteOffset/length checks, post-copy NUL guard, throwing-getter catch,
+    withholding redacted-span refusal);
+  - packages/polaris-explanation/src/evidence.ts (withheld-line overlap rejection, bare-CR to LF withheld-line
+    alignment, cited-text re-screen fail-closed);
   - packages/polaris-explanation/src/publication.ts (evidence.html withheld-line count disclosure);
   - packages/polaris-explanation/src/shell-pages.ts (source.html redacted-span-files section);
   - apps/syzygy/src/explain/screening-policy.ts (overlapping regex scan, undeclared wholeArtifactDetectors id,
@@ -92,17 +93,17 @@ MUTANTS = [
      "        admittedBytes.set(file.path, decision.redacted.bytes);",
      "        admittedBytes.set(file.path, file.bytes);", U_CORE),
     ("R12-malformed-redacted-accepted", "PEX-REQ-001", "prepareSource accepts a malformed redacted payload instead of failing closed to unclassifiable-excluded", SOURCE_PREP,
-     "    const checked = validRedacted(redacted);\n    if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };",
-     "    const checked = redacted as RedactedSource;", U_CORE),
+     "      const checked = validRedacted(redacted);\n      if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };",
+     "      const checked = redacted as RedactedSource;", U_CORE),
     ("R13-withholding-redacted-span-accepted", "PEX-REQ-001", "a withholding decision naming redacted-span is not forced to unclassifiable-excluded", SOURCE_PREP,
      "  if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };",
      "  if (admit === false && oneOf(['excluded-artifact', 'unclassifiable-excluded', 'redacted-span'] as const, withheldAs)) return { admit: false, class: withheldAs as WithholdingClass };", U_CORE),
     ("R14-withheld-line-overlap-allowed", "PEX-REQ-020", "a citation overlapping a withheld line resolves instead of failing excluded-content", EVIDENCE,
-     "      if (withheld.has(line)) {\n        return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n      }\n",
+     "      if (withheldLf.has(line)) {\n        return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n      }\n",
      "", U_EVIDENCE),
-    ("R15-bare-cr-marker-check-removed", "PEX-REQ-020", "a bare-CR cited slice containing the redaction marker is not rejected fail-closed", EVIDENCE,
-     "  if (withheld !== undefined && withheld.size > 0 && cited.includes(WITHHELD_LINE_MARKER)) {\n    return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n  }\n",
-     "", U_EVIDENCE),
+    ("R15-bare-cr-lf-mapping-skipped", "PEX-REQ-020", "bare-CR policy withheld lines are not mapped onto LF line numbers, breaking mixed-CR and all-CR alignment", EVIDENCE,
+     "    const withheldLf = withheldLfLines(text, withheld);",
+     "    const withheldLf = withheld;", U_EVIDENCE),
     ("R16-cited-text-rescreen-removed", "PEX-REQ-020", "cited text matching screenText is not rejected as excluded-content", EVIDENCE,
      "  if (source.screenText !== undefined) {",
      "  if (false && source.screenText !== undefined) {", U_EVIDENCE),
@@ -130,6 +131,15 @@ MUTANTS = [
     ("R24-command-uses-raw-bytes-fallback", "PEX-REQ-002", "end-to-end PEX-REQ-002 fails when redacted-span is disabled in declared policy screen", SCREENING,
      "      const redacted = redactSourceBody(policy, redaction, text, onBody);",
      "      const redacted = undefined;", I_REQ002),
+    ("R25-valid-redacted-bytes-per-element-removed", "PEX-REQ-001", "validRedacted accepts non-byte views such as ArrayBuffer or Uint16Array", SOURCE_PREP,
+     "    view.BYTES_PER_ELEMENT !== 1\n    || typeof view.byteLength !== 'number'\n    || typeof view.byteOffset !== 'number'\n    || typeof view.length !== 'number'\n    || view.byteLength !== view.length",
+     "    typeof view.byteLength !== 'number'", U_CORE),
+    ("R26-valid-redacted-copy-nul-check-removed", "PEX-REQ-001", "validRedacted does not reject NUL bytes produced by copying a byte-like view (mod-256 NUL smuggling)", SOURCE_PREP,
+     "  if (copy.byteLength !== view.byteLength || copy.includes(0) || decodeUtf8(copy) === undefined) return undefined;",
+     "  if (copy.byteLength !== view.byteLength || decodeUtf8(copy) === undefined) return undefined;", U_CORE),
+    ("R27-decision-of-getter-catch-removed", "PEX-REQ-001", "a throwing getter on a screen decision or redacted payload escapes instead of failing closed to unclassifiable-excluded", SOURCE_PREP,
+     "    if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };\n    return { admit: false, class: 'unclassifiable-excluded' };\n  } catch {\n    return { admit: false, class: 'unclassifiable-excluded' };\n  }",
+     "    if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };\n    return { admit: false, class: 'unclassifiable-excluded' };\n  } catch (err) {\n    throw err;\n  }", U_CORE),
 ]
 
 BEHAVIOURAL = (
