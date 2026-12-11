@@ -103,15 +103,12 @@ class BuildEvidenceIndexTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         files, links = _fixture_inputs()
         cls.fixture_dir = Path(tempfile.mkdtemp(prefix="evidence-index-test-"))
+        cls.addClassCleanup(shutil.rmtree, cls.fixture_dir, True)
         init_temp_git_repo(cls.fixture_dir)
         write_files(cls.fixture_dir, files=files, links=links)
         subprocess.run(["git", "-C", str(cls.fixture_dir), "add", "-A"], check=True, capture_output=True)
         cls.first_text, _ = mod.build(cls.fixture_dir)
         cls.rows = {r["path"]: r for r in map(json.loads, cls.first_text.splitlines())}
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        shutil.rmtree(cls.fixture_dir, ignore_errors=True)
 
     def _rel(self, name: str) -> str:
         return self.rows[E + name]["reliance"]

@@ -6,7 +6,6 @@ from collections.abc import Callable
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import unittest
 
 from pathlib import Path as _Path
@@ -376,12 +375,7 @@ class BuildProjectStatusTest(unittest.TestCase):
             dirty_findings = mod.verify_project_status(repo)
             updated, _s, _r = mod.render_updated_status(repo)
             (repo / mod.STATUS_REL).write_text(updated, encoding="utf-8")
-            subprocess.run(["git", "-C", str(repo), "add", mod.DOCTRINE_LOG_REL, mod.STATUS_REL], check=True, capture_output=True)
-            subprocess.run(
-                ["git", "-C", str(repo), "commit", "-q", "-m", "atomic doctrine + status update"],
-                check=True,
-                capture_output=True,
-            )
+            git_commit_all(repo, "atomic doctrine + status update")
             post_commit_findings = mod.verify_project_status(repo)
             self.assertTrue(dirty_findings)
             self.assertEqual(post_commit_findings, [])
