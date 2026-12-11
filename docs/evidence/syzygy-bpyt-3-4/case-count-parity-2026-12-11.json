@@ -3,7 +3,7 @@
   "bead": "syzygy-bpyt.3.4",
   "date": "2026-12-11",
   "baseline_commit": "3ee6b0946631e386d947046fa21babd2b6ce3351",
-  "subject_commit": "b8f371986831869b138ec146892ffad681ba9178",
+  "subject_commit": "8bb16c6bda76c8828ba864c8067be176ceea198f",
   "battery_manifest": "scripts/battery.json",
   "battery_manifest_sha256": "eee71d9948c663bce7f08b9cde7a4f63528234d9a3529634ef0ef26f9ebfd4ad",
   "battery_command": "python3 -m unittest discover -s scripts/tests",
@@ -99,7 +99,7 @@
       "script": "scripts/check_polaris_explanation_spec.py",
       "script_sha256": "2f32b8e05629b4848c94b00485a0ceae056bf333ab1790722c8751a3e0f278d7",
       "test_module": "scripts/tests/test_check_polaris_explanation_spec.py",
-      "test_module_sha256": "72a5cd11aa1e62293bdb3a470a42c4f1794aeacd34483315ebfa0b3af824f33d",
+      "test_module_sha256": "42e6c47562794c6afe1840f04200693f4caa86a119f7792e417d42561c10265f",
       "was_in_battery_selftest": true,
       "cases_before": 11,
       "tests_after": 11,
@@ -123,7 +123,7 @@
       "script": "scripts/build_directive_register.py",
       "script_sha256": "d05b6d1a54840b6d2c1f62561923884446b08b80d64ec75b65d60b47c8970706",
       "test_module": "scripts/tests/test_build_directive_register.py",
-      "test_module_sha256": "3b8679cd0edbc49475bb377cc2d03a8bd5db143fdf3cd717d74a00760867c2b0",
+      "test_module_sha256": "fa5edef174395e176498f439d72735f7a35fd0f602e278532f9389affab0b765",
       "was_in_battery_selftest": true,
       "cases_before": 30,
       "tests_after": 30,
@@ -135,7 +135,7 @@
       "script": "scripts/build_project_status.py",
       "script_sha256": "6f21f57f58591a680cc9f67e378b2b09656f8827f7edf80d0370e038e00b8696",
       "test_module": "scripts/tests/test_build_project_status.py",
-      "test_module_sha256": "d6546a9d1a58cebd9cc1bbc629a270525237c2cc2643e5d571a93ab29ffd8c46",
+      "test_module_sha256": "d89d95e474e66446cefec2c12fda31cbeb5d07062646b98e1bf78ed6523ad072",
       "was_in_battery_selftest": true,
       "cases_before": 23,
       "tests_after": 23,
@@ -171,7 +171,7 @@
       "script": "scripts/build_evidence_index.py",
       "script_sha256": "6c9f6835e58b3505fccf2129e27b68f44a14786badda7751f2dcf737c820c404",
       "test_module": "scripts/tests/test_build_evidence_index.py",
-      "test_module_sha256": "b31d61a5a64ff20c9a1172a387403ca5f7c6e71b35a3c0f66b362eeba30d0b93",
+      "test_module_sha256": "ab52aff181b842ac3120abc19071de24e732eaff0766ebb9faa521efaf37b0ed",
       "was_in_battery_selftest": true,
       "cases_before": 36,
       "tests_after": 36,
@@ -424,5 +424,6 @@
       "category": "standalone-non-battery",
       "reason": "One-shot DE-4 register split tool excluded from battery; SHA-256 recorded in docs/evidence/syzygy-bpyt-9-4/mutants-2026-12-11.json."
     }
-  ]
+  ],
+  "merged_main_commit": "1ef8ae3c94042e832a0711507ce052ca5d4ea68b"
 }

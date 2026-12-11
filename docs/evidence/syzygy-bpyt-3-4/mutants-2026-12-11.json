@@ -2,13 +2,13 @@
   "schema": "syzygy-rule6-mutation-evidence/2",
   "bead": "syzygy-bpyt.3.4",
   "date": "2026-12-11",
-  "commit": "b8f371986831869b138ec146892ffad681ba9178",
+  "commit": "8bb16c6bda76c8828ba864c8067be176ceea198f",
   "bytecode_isolation": "Executed in fresh git clone with PYTHONDONTWRITEBYTECODE=1 python3 -B and __pycache__/*.pyc purge + zero-.pyc assertion before and after every mutant.",
   "totals": {
-    "mutants": 17,
-    "killed": 17,
+    "mutants": 18,
+    "killed": 18,
     "survived": 0,
-    "signature_matched": 17,
+    "signature_matched": 18,
     "unexpected_errors": 0
   },
   "mutants": [
@@ -188,7 +188,7 @@
       "unexpected_errors": false,
       "excerpt": [
         "FAIL: test_01_three_more_scenarios_pass_the_ceiling (test_check_polaris_explanation_spec.CheckPolarisExplanationSpecTest.test_01_three_more_scenarios_pass_the_ceiling)",
-        "AssertionError: [] is not true : mutation passed: three more scenarios pass the ceiling",
+        "AssertionError: False is not true : mutation 'three more scenarios pass the ceiling': expected finding containing 'exceed the ceiling of', got []",
         "FAILED (failures=1)"
       ]
     },
@@ -352,8 +352,27 @@
       "unexpected_errors": false,
       "excerpt": [
         "FAIL: test_30_empty_input_digest_cites_no_file (test_build_evidence_index.BuildEvidenceIndexTest.test_30_empty_input_digest_cites_no_file)",
-        "  File \"scripts/tests/test_build_evidence_index.py\", line 210, in test_30_empty_input_digest_cites_no_file",
+        "  File \"scripts/tests/test_build_evidence_index.py\", line 207, in test_30_empty_input_digest_cites_no_file",
         "AssertionError: 'digest-cited' != 'none'",
+        "FAILED (failures=1)"
+      ]
+    },
+    {
+      "id": "M18-polaris-explanation-retired-scenario-guard",
+      "family": "scripts/check_polaris_explanation_spec.py (PR #1262 Finding 2 / F04)",
+      "file": "scripts/check_polaris_explanation_spec.py",
+      "subject_sha256": "2f32b8e05629b4848c94b00485a0ceae056bf333ab1790722c8751a3e0f278d7",
+      "old": "if SCENARIO.search(body):",
+      "new": "if False:",
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_check_polaris_explanation_spec.py",
+      "expected_signature": "test_08_a_retired_requirement_that_keeps_a_scenario",
+      "returncode": 1,
+      "killed": true,
+      "signature_matched": true,
+      "unexpected_errors": false,
+      "excerpt": [
+        "FAIL: test_08_a_retired_requirement_that_keeps_a_scenario (test_check_polaris_explanation_spec.CheckPolarisExplanationSpecTest.test_08_a_retired_requirement_that_keeps_a_scenario)",
+        "AssertionError: False is not true : mutation 'a retired requirement that keeps a scenario': expected finding containing 'retired, but still holds a scenario', got ['O-30: names PEX-REQ-053, which does not exist', 'tasks.md names PEX-REQ-053, which does not exist']",
         "FAILED (failures=1)"
       ]
     }
