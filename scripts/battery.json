@@ -152,7 +152,7 @@
     },
     {
       "name": "docs-and-registers",
-      "description": "Directive register, quotation fidelity, review-campaign partition, and on-demand evidence index fixtures",
+      "description": "Directive register, project status current-state page, quotation fidelity, review-campaign partition, and on-demand evidence index fixtures",
       "commands": [
         {
           "name": "build_directive_register_check",
@@ -161,6 +161,14 @@
         {
           "name": "build_directive_register_selftest",
           "command": "python3 scripts/build_directive_register.py --selftest"
+        },
+        {
+          "name": "build_project_status_check",
+          "command": "python3 scripts/build_project_status.py --check"
+        },
+        {
+          "name": "build_project_status_selftest",
+          "command": "python3 scripts/build_project_status.py --selftest"
         },
         {
           "name": "check_quotations",
