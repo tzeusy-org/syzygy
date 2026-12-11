@@ -1,11 +1,23 @@
 """Routing decisions over bounded, invented metadata."""
 
-import io
-import unittest
+from __future__ import annotations
+
 from contextlib import redirect_stderr, redirect_stdout
+import io
+from pathlib import Path
+import sys
+import unittest
 from unittest.mock import patch
 
-from polaris_reading_plan import main, reading_plan
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
+
+from support import ensure_scripts_on_path  # noqa: E402
+
+ensure_scripts_on_path()
+
+from polaris_reading_plan import main, reading_plan  # noqa: E402
 
 
 def packet(files, units, *, audience="newcomer", **states):

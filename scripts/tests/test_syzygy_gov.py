@@ -12,11 +12,22 @@ import re
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
-SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+_TESTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
+
+from support import (  # noqa: E402
+    REPO_ROOT,
+    SCRIPTS_DIR,
+    ensure_scripts_on_path,
+    git_commit_all,
+    init_temp_git_repo,
+    repin_tree_framing_scratch,
+)
+
+ensure_scripts_on_path()
 
 from syzygy_gov import (  # noqa: E402
     battery,
@@ -505,13 +516,8 @@ class PatchPackageTest(unittest.TestCase):
                 package.PackageDescriptor.from_dict(bad)
 
     def test_lifecycle_states_operations_and_rule6_mutations(self) -> None:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = package.engine_selftest()
-        self.assertEqual(rc, 0, buf.getvalue())
-        self.assertIn("0 failing", buf.getvalue())
-
-        # Also verify noop patch rejection & stray non-.patch file rejection
+        # Verify noop patch rejection & stray non-.patch file rejection
+        # (full 25+9 engine & order fixtures live in test_syzygy_gov_package.py)
         with tempfile.TemporaryDirectory() as tmp:
             tree = pathlib.Path(tmp)
             subj = pathlib.Path("doc.md")
@@ -553,7 +559,7 @@ class PatchPackageTest(unittest.TestCase):
         # 1. repin-tree-framing & 2. loaded-profile over replayed pre-act base
         with tempfile.TemporaryDirectory() as tmp:
             clean = pathlib.Path(tmp) / "clean"
-            tf._scratch(clean)
+            repin_tree_framing_scratch(clean)
             tf_built = tf.PACKAGE.build(clean)
             tf_committed = (repo_root / tf.OUT).read_text(encoding="utf-8")
             self.assertEqual(tf_built.manifest_text, tf_committed)
@@ -563,19 +569,9 @@ class PatchPackageTest(unittest.TestCase):
             lp_built = lp.PACKAGE.build(repo_root, base_overrides={lp.SUBJECT: reg_base})
             lp_committed = (repo_root / lp.OUT).read_text(encoding="utf-8")
             self.assertEqual(lp_built.manifest_text, lp_committed)
-            spec_text = (repo_root / lp.SPEC).read_text(encoding="utf-8")
-            lp_count, lp_failures = lp.run_domain_selftest(
-                reg_base, lp_built.proposed[lp.SUBJECT], spec_text, include_behaviour=False
-            )
-            self.assertGreaterEqual(lp_count, 100)
-            self.assertEqual(lp_failures, [])
 
-        # Unified v1.7 check path through PatchPackage & non-archived domain selftest
+        # Unified v1.7 check path through PatchPackage
         self.assertEqual(v17.check(repo_root), v17.PACKAGE.verify(repo_root)[0])
-        v17_buf = io.StringIO()
-        with redirect_stdout(v17_buf):
-            self.assertEqual(v17.selftest(), 0, v17_buf.getvalue())
-        self.assertIn("0 failing", v17_buf.getvalue())
 
         # 3. polaris-dossier-local-agent-mode-v1-7 over drafted base commit 243467c5f
         cand = repo_root / ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7"
@@ -746,11 +742,25 @@ class ActRecorderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing or invalid"):
                 recorder.load_phrase_acts(pa_sh)
 
-    def test_engine_selftest_passes(self) -> None:
-        results = recorder.engine_selftest()
-        self.assertGreaterEqual(len(results), 24)
-        failed = [name for name, ok in results if not ok]
-        self.assertEqual(failed, [], f"engine_selftest failures: {failed}")
+    def test_migrated_clis_refuse_selftest_flag(self) -> None:
+        import build_polaris_dossier_local_agent_mode_v1_7 as v17
+        import build_pwb_behavior_contract_repin_tree_framing as tf
+        import build_pwb_registry_loaded_profile_amendment as lp
+        import record_versioned_signoff as rvs
+
+        for label, entry in (
+            ("syzygy_gov.package", package.cli_main),
+            ("syzygy_gov.recorder", recorder.main),
+            ("record_versioned_signoff", rvs.main),
+            ("build_pwb_registry_loaded_profile_amendment", lp.main),
+            ("build_pwb_behavior_contract_repin_tree_framing", tf.main),
+            ("build_polaris_dossier_local_agent_mode_v1_7", v17.main),
+        ):
+            with self.subTest(cli=label):
+                err = io.StringIO()
+                with redirect_stderr(err), self.assertRaises(SystemExit) as ctx:
+                    entry(["--selftest"])
+                self.assertEqual(ctx.exception.code, 2, f"{label} --selftest exited {ctx.exception.code}")
 
     def test_golden_byte_identity_all_committed_shapes(self) -> None:
         import check_act_ledger
@@ -1167,13 +1177,13 @@ class ActRecorderTest(unittest.TestCase):
             # while copies == 2 — ONLY `copies != 1` catches it!
             with tempfile.TemporaryDirectory() as vs_dir:
                 vt = pathlib.Path(vs_dir)
-                recorder._init_temp_git(vt)
+                init_temp_git_repo(vt)
                 (vt / recorder.DECISIONS).mkdir(parents=True, exist_ok=True)
                 (vt / recorder.AGGREGATE_REL).write_text("# Record\n", encoding="utf-8")
                 (vt / "pkg/s").mkdir(parents=True, exist_ok=True)
                 (vt / "pkg/s/STUB-MANIFEST.txt").write_text("bytes\n", encoding="utf-8")
                 s_sha = digest.sha256_file(vt / "pkg/s/STUB-MANIFEST.txt")
-                c_sha = recorder._commit_all(vt, "init")
+                c_sha = git_commit_all(vt, "init")
                 r_rel = "docs/reviews/R-S-RAW.md"
                 (vt / r_rel).parent.mkdir(parents=True, exist_ok=True)
                 (vt / r_rel).write_text(

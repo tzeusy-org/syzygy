@@ -17,10 +17,6 @@
         {
           "name": "scripts_unittest_suite",
           "command": "python3 -m unittest discover -s scripts/tests"
-        },
-        {
-          "name": "test_syzygy_gov",
-          "command": "python3 -B -m unittest scripts/test_syzygy_gov.py"
         }
       ]
     },

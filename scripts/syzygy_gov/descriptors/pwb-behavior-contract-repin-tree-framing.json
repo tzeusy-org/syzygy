@@ -57,8 +57,7 @@
   },
   "hooks": {
     "verify": "build_pwb_behavior_contract_repin_tree_framing:verify_hook",
-    "summary": "build_pwb_behavior_contract_repin_tree_framing:summary_hook",
-    "selftest": "build_pwb_behavior_contract_repin_tree_framing:selftest"
+    "summary": "build_pwb_behavior_contract_repin_tree_framing:summary_hook"
   },
   "extra": {
     "pwb_spec": "openspec/changes/polaris-project-wide-butlers-model/specs/polaris-project-wide-butlers-model/spec.md",

@@ -5,7 +5,10 @@ driven by JSON descriptors under ``scripts/syzygy_gov/descriptors/*.json``.
 
 States: ``absent``, ``unapplied``, ``applied``, ``neither``.
 Operations: ``build``, ``verify``, ``apply``, ``regenerate_governing_patch``.
-CLI: ``python3 -m syzygy_gov.package <descriptor_or_id> --check|--write|--diff|--apply|--manifest-digest|--state|--selftest``
+CLI: ``python3 -m syzygy_gov.package <descriptor_or_id> --check|--write|--diff|--apply|--manifest-digest|--state``
+
+Fixtures live in ``scripts/tests/test_syzygy_gov_package.py`` and
+``scripts/tests/test_syzygy_gov.py``.
 """
 
 from __future__ import annotations
@@ -13,10 +16,8 @@ from __future__ import annotations
 import argparse
 import collections
 from collections.abc import Callable, Mapping, Sequence
-import contextlib
 import dataclasses
 import importlib
-import io
 import json
 import os
 import pathlib
@@ -1513,7 +1514,7 @@ def check_amendment(amendment: Amendment, patches: list[pathlib.Path] | None = N
     return findings, (None if built is None else built.proposed)
 
 
-# --- Order selftest fixtures & Amendment selftest/CLI ------------------------
+# --- Order fixture constants (kept for performed builders) & Amendment CLI ---
 
 ORDER_FIXTURE_BASE = b"h\nk\nm\nw\nk\nm\nw\nt\n"
 ORDER_FIXTURE_PATCHES = (("fixture-edit", "@@ -2,3 +2,3 @@\n k\n-m\n+n\n w\n"), ("fixture-insert", "@@ -2,3 +2,4 @@\n k\n m\n+Z\n w\n"))
@@ -1540,12 +1541,6 @@ ORDER_FIXTURE_SHIFT_FINDINGS = {
 }
 
 
-def _replace(data: bytes, old: str, new: str) -> bytes:
-    if old.encode("utf-8") not in data:
-        raise AssertionError(f"selftest fixture matched nothing: {old[:60]!r}")
-    return data.replace(old.encode("utf-8"), new.encode("utf-8"), 1)
-
-
 def _fixture_patches(temp: pathlib.Path, rel: pathlib.Path, hunks: Sequence[tuple[str, str]]) -> list[tuple[str, pathlib.Path]]:
     out = []
     for name, hunk in hunks:
@@ -1553,98 +1548,6 @@ def _fixture_patches(temp: pathlib.Path, rel: pathlib.Path, hunks: Sequence[tupl
         p.write_text(f"--- a/{rel}\n+++ b/{rel}\n{hunk}", encoding="utf-8")
         out.append((name, p))
     return out
-
-
-def order_selftest(temp: pathlib.Path) -> int:
-    rel = pathlib.Path("fixture.txt")
-    patches, triple, shift = _fixture_patches(temp, rel, ORDER_FIXTURE_PATCHES), _fixture_patches(temp, rel, ORDER_FIXTURE_TRIPLE), _fixture_patches(temp, rel, ORDER_FIXTURE_SHIFT)
-    failed = 0
-    for base, grp in ((ORDER_FIXTURE_BASE, patches), (ORDER_FIXTURE_TRIPLE_BASE, triple)):
-        for i, a in enumerate(grp):
-            for b in grp[i + 1:]:
-                if any("do not apply" in f or "no application order" in f for f in all_orders_findings(base, [a, b], rel)):
-                    failed += 1
-    for i, a in enumerate(shift):
-        for b in shift[i + 1:]:
-            if all_orders_findings(ORDER_FIXTURE_SHIFT_BASE, [a, b], rel):
-                failed += 1
-    for sz, exp in ORDER_FIXTURE_SHIFT_FINDINGS.items():
-        if all_orders_findings(ORDER_FIXTURE_SHIFT_BASE, shift[:sz], rel) != exp:
-            failed += 1
-    if all_orders_findings(ORDER_FIXTURE_TRIPLE_BASE, triple, rel) != ORDER_FIXTURE_TRIPLE_FINDINGS:
-        failed += 1
-    if "pending spec patches have no application order that applies" not in all_orders_findings(b"unrelated\n", patches[:1], rel):
-        failed += 1
-    if all_orders_findings(ORDER_FIXTURE_BASE, patches[:1], rel):
-        failed += 1
-    if all_orders_findings(ORDER_FIXTURE_BASE, patches, rel) != ["pending spec patches give 2 different results across the 2! application orders"]:
-        failed += 1
-    capped = all_orders_findings(ORDER_FIXTURE_BASE, patches, rel, cap=2)
-    if not (len(capped) == 1 and capped[0].startswith("composition search exceeded 2 states")):
-        failed += 1
-    return failed
-
-
-def selftest_amendment(amendment: Amendment) -> int:
-    rid = amendment.requirement
-    proposed, current = proposed_bytes(amendment), read_subjects()
-    if structure_findings(amendment, proposed, current):
-        print(f"SELFTEST FAILED: the package does not verify before mutation: {structure_findings(amendment, proposed, current)}")
-        return 1
-    spec = proposed[SPEC]
-    other = "PWB-REQ-003" if rid != "PWB-REQ-003" else "PWB-REQ-004"
-    common = (
-        ("other requirement drift", f"### Requirement: {other} — ", f"### Requirement: {other} —  ", f"{other} changed"),
-        ("preamble drift", "## Purpose\n", "## Purpose (amended)\n", "the specification text before the requirements changed"),
-        ("signed line edited", f"### Requirement: {rid} — ", f"### Requirement: {rid} – ", f"signed {rid} line edited or removed"),
-        ("warrant dropped", "\nwarrants:\n  primary: ", "\nwarrants:\n  primary: X", f"{rid} warrants changed"),
-        ("replaced line truncated", amendment.replaced[0].rstrip("."), amendment.replaced[0].rstrip(".")[:-6] + "zzzzzz", f"signed {rid} replaced line lost its signed text"),
-    )
-    failed = 0
-    for name, old, new, expected in common + amendment.mutants:
-        if name == "warrant dropped":
-            blk = dict(requirement_blocks(spec.decode("utf-8"))[1])[rid]
-            mutated = spec.replace(blk.encode("utf-8"), _replace(blk.encode("utf-8"), old, new), 1)
-        else:
-            mutated = _replace(spec, old, new)
-        if mutated == spec or not any(f.startswith(expected) for f in spec_findings(amendment, mutated, current[SPEC])) or not generated_findings({**proposed, SPEC: mutated}):
-            print(f"SELFTEST FAILED: mutant {name!r}")
-            failed += 1
-    if not generated_findings({**proposed, GOVERNING: _replace(proposed[GOVERNING], rid, "PWB-REQ-000")}):
-        failed += 1
-    with tempfile.TemporaryDirectory() as temp:
-        drifted = pathlib.Path(temp) / "spec.md.patch"
-        old_d, new_d = amendment.patch_drift
-        text = (ROOT / amendment.proposed_dir / "spec.md.patch").read_text(encoding="utf-8")
-        drifted.write_text(text.replace(old_d, new_d, 1), encoding="utf-8")
-        others = [p for p in patch_files(amendment) if p.name != "spec.md.patch"]
-        if not any("does not apply" in f for f in check_amendment(amendment, others + [drifted])[0]):
-            failed += 1
-        sentinel = "order sentinel: --check consulted the all-orders predicate"
-        global pending_order_findings
-        real = pending_order_findings
-        pending_order_findings = lambda *a, **kw: [sentinel]  # noqa: E731
-        try:
-            if check_amendment(amendment)[0] != [sentinel]:
-                failed += 1
-        finally:
-            pending_order_findings = real
-        if not composition_findings(amendment, mine=drifted):
-            failed += 1
-        failed += order_selftest(pathlib.Path(temp))
-        fake = pathlib.Path(temp) / "candidates"
-        (fake / "pwb-unlisted-sibling/proposed").mkdir(parents=True)
-        (fake / "pwb-unlisted-sibling/proposed/spec.md.patch").write_text(f"--- a/{SPEC.as_posix()}\n+++ b/{SPEC.as_posix()}\n", encoding="utf-8")
-        if sibling_findings(amendment, fake) != ["unclassified sibling package patches the PWB spec: pwb-unlisted-sibling"]:
-            failed += 1
-    if failed:
-        return 1
-    print(
-        f"selftest: {len(common) + len(amendment.mutants)} structure mutants, declaration tampering, patch drift, "
-        "drifted composition, divergent and failing application orders, a patch that applies nowhere, the order-search cap, "
-        "--check's use of the all-orders predicate and an unclassified sibling all fail closed on their own predicates"
-    )
-    return 0
 
 
 def write_amendment(amendment: Amendment) -> int:
@@ -1663,11 +1566,9 @@ def apply_amendment(amendment: Amendment, at_adoption: bool) -> int:
 
 def main_amendment(amendment: Amendment, argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
-    for flag in ("--check", "--selftest", "--diff", "--write", "--apply", "--at-adoption"):
+    for flag in ("--check", "--diff", "--write", "--apply", "--at-adoption"):
         parser.add_argument(flag, action="store_true")
     args = parser.parse_args(argv)
-    if args.selftest:
-        return selftest_amendment(amendment)
     if args.apply:
         return apply_amendment(amendment, args.at_adoption)
     if args.write:
@@ -1677,7 +1578,7 @@ def main_amendment(amendment: Amendment, argv: list[str]) -> int:
             print(p.read_text(encoding="utf-8"), end="")
         return 0
     if not args.check:
-        print("refusing: choose --check, --selftest, --diff or --write")
+        print("refusing: choose --check, --diff or --write")
         return 2
     findings, proposed = check_amendment(amendment)
     if findings:
@@ -1697,291 +1598,7 @@ def main_amendment(amendment: Amendment, argv: list[str]) -> int:
     return 0
 
 
-# --- Engine Rule-6 selftest & CLI --------------------------------------------
-
-
-def engine_selftest() -> int:
-    """Rule-6 selftest over PatchPackage states, operations, and failure predicates."""
-    cases: list[tuple[str, bool]] = []
-    with tempfile.TemporaryDirectory(prefix="patchpkg-selftest-") as tmp:
-        tree = pathlib.Path(tmp) / "repo"
-        (tree / "scripts").mkdir(parents=True)
-        (tree / "scripts/synth_deps.py").write_text(
-            "import hashlib\ndef generate(t):\n"
-            "    return (f'# Deps\\n> Source: `spec.md` sha256 `{hashlib.sha256(t.encode()).hexdigest()}` — ok\\n', [])\n",
-            encoding="utf-8",
-        )
-        spec_rel, gov_rel = pathlib.Path("subjects/spec.md"), pathlib.Path("subjects/GOVERNING-DEPENDENCIES.md")
-        cand_rel, prop_rel, man_rel = pathlib.Path("candidates/demo"), pathlib.Path("candidates/demo/proposed"), pathlib.Path("candidates/demo/DEMO-MANIFEST.txt")
-        spec_v1, spec_v2 = b"# Spec\n\nline one\nline two\n", b"# Spec\n\nline one\nline two amended\n"
-        gov_v1 = f"# Deps\n> Source: `spec.md` sha256 `{sha256(spec_v1)}` — ok\n".encode("utf-8")
-        gov_v2 = f"# Deps\n> Source: `spec.md` sha256 `{sha256(spec_v2)}` — ok\n".encode("utf-8")
-        (tree / spec_rel).parent.mkdir(parents=True)
-        (tree / spec_rel).write_bytes(spec_v1)
-        (tree / gov_rel).write_bytes(gov_v1)
-        pkg = PatchPackage(PackageDescriptor.from_dict({
-            "schema": DESCRIPTOR_SCHEMA, "id": "demo", "version": "1.0", "title": "DEMO MANIFEST", "label": "demo",
-            "candidate_dir": cand_rel.as_posix(), "proposed_dir": prop_rel.as_posix(),
-            "subjects": [
-                {"key": "spec", "path": spec_rel.as_posix(), "patch": "spec.md.patch"},
-                {"key": "governing", "path": gov_rel.as_posix(), "patch": "GOVERNING-DEPENDENCIES.md.patch", "derived": True},
-            ],
-            "manifest": {"path": man_rel.as_posix(), "format": "sha256_manifest", "header_lines": ["# DEMO MANIFEST"]},
-            "affected_identifiers": ["DEMO-REQ-001"], "phrase": "ADOPT DEMO: <sha256>",
-            "base_resolution": {"mode": "reverse_if_applied"},
-            "derived_governing": {"spec_path": spec_rel.as_posix(), "governing_path": gov_rel.as_posix(), "generator_module": "synth_deps"},
-            "apply_policy": {"require_at_adoption": True},
-        }), root=tree)
-
-        cases.append(("state absent before candidate dir exists", pkg.state() == STATE_ABSENT))
-        (tree / prop_rel).mkdir(parents=True)
-        (tree / prop_rel / "spec.md.patch").write_text(unified_patch(spec_rel, spec_v1, spec_v2), encoding="utf-8")
-        patch_text, regen = pkg.regenerate_governing_patch(write_files=True)
-        cases.append((
-            "regenerate_governing_patch writes exact governing bytes and manifest",
-            regen[gov_rel] == gov_v2
-            and (tree / prop_rel / "GOVERNING-DEPENDENCIES.md.patch").read_text(encoding="utf-8") == patch_text
-            and (tree / man_rel).is_file(),
-        ))
-        cases.append(("state unapplied after build", pkg.state() == STATE_UNAPPLIED))
-        cases.append(("clean package verifies", pkg.verify()[0] == []))
-
-        def mutant(label: str, path: pathlib.Path, fn: Callable[[], None], expect: str = "") -> None:
-            saved = path.read_bytes() if path.is_file() else None
-            try:
-                fn()
-                found, _ = pkg.verify()
-                ok = bool(found) and (not expect or any(expect in f for f in found))
-                cases.append((label, ok))
-            finally:
-                if saved is not None:
-                    path.write_bytes(saved)
-                elif path.is_file():
-                    path.unlink()
-
-        orig_patch = (tree / prop_rel / "spec.md.patch").read_text(encoding="utf-8")
-        orig_man = (tree / man_rel).read_text(encoding="utf-8")
-        bad_h = ("0" if orig_man.splitlines()[-1][0] != "0" else "1") + orig_man.splitlines()[-1][1:64]
-        gov_patch_file = tree / prop_rel / "GOVERNING-DEPENDENCIES.md.patch"
-        bad_gov = unified_patch(
-            gov_rel, gov_v1, gov_v2.replace("\u2014 ok".encode(), "\u2014 bad".encode())
-        )
-        bad_gov_src = unified_patch(
-            gov_rel, gov_v1, gov_v2.replace(sha256(spec_v2).encode(), b"0" * 64)
-        )
-        mutant(
-            "rule-6 corrupt patch fails verify",
-            tree / prop_rel / "spec.md.patch",
-            lambda: (tree / prop_rel / "spec.md.patch").write_text(
-                orig_patch.replace(" line one", " line ONE"), encoding="utf-8"
-            ),
-        )
-        mutant(
-            "rule-6 corrupt manifest digest fails verify",
-            tree / man_rel,
-            lambda: (tree / man_rel).write_text(
-                orig_man.replace(orig_man.splitlines()[-1][:64], bad_h, 1), encoding="utf-8"
-            ),
-            "manifest differs",
-        )
-        mutant(
-            "rule-6 corrupt manifest path fails verify",
-            tree / man_rel,
-            lambda: (tree / man_rel).write_text(
-                orig_man.replace(spec_rel.as_posix(), "subjects/other.md", 1), encoding="utf-8"
-            ),
-            "manifest row population or path differs",
-        )
-        mutant("rule-6 missing manifest fails verify", tree / man_rel, lambda: (tree / man_rel).unlink(), "manifest missing")
-        mutant(
-            "rule-6 governing patch wrong source digest fails verify",
-            gov_patch_file,
-            lambda: gov_patch_file.write_text(bad_gov_src, encoding="utf-8"),
-            "does not name the proposed spec digest",
-        )
-        mutant(
-            "rule-6 tampered derived governing patch fails verify",
-            gov_patch_file,
-            lambda: gov_patch_file.write_text(bad_gov, encoding="utf-8"),
-            "differs from regeneration",
-        )
-        mutant(
-            "rule-6 corrupt subject fails verify",
-            tree / spec_rel,
-            lambda: (tree / spec_rel).write_bytes(spec_v1.replace(b"line one", b"line drifted")),
-        )
-        mutant(
-            "rule-6 extra patch fails verify",
-            tree / prop_rel / "extra.patch",
-            lambda: (tree / prop_rel / "extra.patch").write_text("", encoding="utf-8"),
-            "population",
-        )
-        # Stray patch leaves state() and build() aligned (both use declared_patches) while verify() fails
-        stray_p = tree / prop_rel / "stray.patch"
-        stray_p.write_text("--- a/subjects/spec.md\n+++ b/subjects/spec.md\n", encoding="utf-8")
-        try:
-            st_stray = pkg.state()
-            b_stray = pkg.build()
-            v_stray, _ = pkg.verify()
-            cases.append((
-                "stray patch keeps state/build aligned while verify flags population",
-                st_stray == STATE_UNAPPLIED and b_stray.state == STATE_UNAPPLIED and any("population" in f for f in v_stray),
-            ))
-        finally:
-            stray_p.unlink()
-        mutant(
-            "rule-6 multi-target patch fails verify",
-            tree / prop_rel / "spec.md.patch",
-            lambda: (tree / prop_rel / "spec.md.patch").write_text(
-                orig_patch + "\n--- a/subjects/extra.md\n+++ b/subjects/extra.md\n@@ -1 +1 @@\n-a\n+b\n",
-                encoding="utf-8",
-            ),
-            "expected exactly one declared patched subject",
-        )
-        mutant(
-            "rule-6 undeclared patch target fails verify",
-            tree / prop_rel / "spec.md.patch",
-            lambda: (tree / prop_rel / "spec.md.patch").write_text(
-                orig_patch.replace("subjects/spec.md", "subjects/undeclared.md"),
-                encoding="utf-8",
-            ),
-            "not a declared patched subject",
-        )
-
-        # allow_subject_subset=False refuses partial keys without writing any subject
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_no_flag = pkg.apply(at_adoption=False)
-            rc_bad_key = pkg.apply(at_adoption=True, keys=["bad"])
-            rc_subset_refused = pkg.apply(at_adoption=True, keys=["spec"])
-        cases.append(("apply without --at-adoption refuses", rc_no_flag == 2))
-        cases.append(("apply with unknown subject key refuses", rc_bad_key == 2))
-        cases.append((
-            "apply partial subject subset refuses when allow_subject_subset=False",
-            rc_subset_refused == 2 and (tree / spec_rel).read_bytes() == spec_v1 and (tree / gov_rel).read_bytes() == gov_v1,
-        ))
-
-        # allow_subject_subset=True permits partial apply of one subject in a fresh copy
-        sub_tree = pathlib.Path(tmp) / "subset"
-        shutil.copytree(tree, sub_tree)
-        sub_desc = dataclasses.replace(pkg.descriptor, apply_policy=ApplyPolicy(True, None, allow_subject_subset=True))
-        sub_pkg = PatchPackage(sub_desc, root=sub_tree)
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_subset_ok = sub_pkg.apply(at_adoption=True, keys=["spec"])
-        cases.append((
-            "apply partial subject subset writes only selected subject when allow_subject_subset=True",
-            rc_subset_ok == 0 and (sub_tree / spec_rel).read_bytes() == spec_v2 and (sub_tree / gov_rel).read_bytes() == gov_v1,
-        ))
-
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_ok = pkg.apply(at_adoption=True)
-            rc_second = pkg.apply(at_adoption=True)
-        cases.append((
-            "apply transitions unapplied -> applied and verifies",
-            rc_ok == 0
-            and pkg.state() == STATE_APPLIED
-            and (tree / spec_rel).read_bytes() == spec_v2
-            and pkg.verify()[0] == [],
-        ))
-        cases.append(("second apply refuses in applied state", rc_second != 0))
-
-        # Undeclared sibling detection
-        sib_tree = pathlib.Path(tmp) / "sib"
-        (sib_tree / "candidates/demo/proposed").mkdir(parents=True)
-        (sib_tree / "candidates/declared/proposed").mkdir(parents=True)
-        (sib_tree / "candidates/undeclared/proposed").mkdir(parents=True)
-        for d in ("demo", "declared", "undeclared"):
-            (sib_tree / f"candidates/{d}/proposed/spec.md.patch").write_text("", encoding="utf-8")
-        sib_pkg = PatchPackage(PackageDescriptor.from_dict({
-            "schema": DESCRIPTOR_SCHEMA, "id": "sib", "candidate_dir": "candidates/demo",
-            "subjects": [{"key": "spec", "path": "subjects/spec.md", "patch": "spec.md.patch"}],
-            "manifest": {"format": "none"},
-            "base_resolution": {"mode": "direct", "candidates_dir": "candidates", "declared_siblings": ["candidates/declared"]},
-        }), root=sib_tree)
-        sib_f = sib_pkg.sibling_undeclared_findings()
-        (sib_tree / "candidates/undeclared/proposed/spec.md.patch").unlink()
-        cases.append((
-            "rule-6 undeclared sibling patch fails while declared sibling passes",
-            any("undeclared sibling" in f for f in sib_f) and sib_pkg.sibling_undeclared_findings() == [],
-        ))
-
-        # predecessor_records digest mismatch check
-        pred_tree = pathlib.Path(tmp) / "pred"
-        (pred_tree / "subjects").mkdir(parents=True)
-        (pred_tree / "decisions").mkdir(parents=True)
-        (pred_tree / "candidates/p/proposed").mkdir(parents=True)
-        pred_v1, pred_v2 = b'{"v": 1}\n', b'{"v": 2}\n'
-        (pred_tree / "subjects/doc.json").write_bytes(pred_v1)
-        (pred_tree / "decisions/PRED.md").write_text(f"Exact digest (SHA-256): `{sha256(pred_v1)}`\n", encoding="utf-8")
-        (pred_tree / "candidates/p/proposed/doc.json.patch").write_text(
-            unified_patch(pathlib.Path("subjects/doc.json"), pred_v1, pred_v2), encoding="utf-8"
-        )
-        pred_pkg = PatchPackage(PackageDescriptor.from_dict({
-            "schema": DESCRIPTOR_SCHEMA, "id": "pred", "candidate_dir": "candidates/p",
-            "subjects": [{
-                "key": "doc", "path": "subjects/doc.json", "patch": "doc.json.patch",
-                "predecessor_record": "decisions/PRED.md", "record": "decisions/NEW.md",
-            }],
-            "manifest": {"format": "none"},
-            "base_resolution": {"mode": "predecessor_records"},
-        }), root=pred_tree)
-        pred_ok = pred_pkg.verify()[0] == []
-        (pred_tree / "subjects/doc.json").write_bytes(b'{"v": 9}\n')
-        pred_bad = pred_pkg.verify()[0]
-        cases.append((
-            "rule-6 predecessor_records detects subject digest mismatch",
-            pred_ok and any("not the argument" in f for f in pred_bad),
-        ))
-
-        # Unpatched subject unexpectedly moved by a patch fails verify()
-        unp_tree = pathlib.Path(tmp) / "unpatched"
-        (unp_tree / "subjects").mkdir(parents=True)
-        (unp_tree / "candidates/u/proposed").mkdir(parents=True)
-        (unp_tree / "subjects/a.md").write_bytes(b"a1\n")
-        (unp_tree / "subjects/b.md").write_bytes(b"b1\n")
-        p_a = unp_tree / "candidates/u/proposed/a.md.patch"
-        p_b = unp_tree / "candidates/u/proposed/b.md.patch"
-        p_a.write_text(unified_patch(pathlib.Path("subjects/a.md"), b"a1\n", b"a2\n"), encoding="utf-8")
-        p_b.write_text(unified_patch(pathlib.Path("subjects/b.md"), b"b1\n", b"b2\n"), encoding="utf-8")
-        unp_pkg = PatchPackage(PackageDescriptor.from_dict({
-            "schema": DESCRIPTOR_SCHEMA, "id": "unp", "candidate_dir": "candidates/u",
-            "subjects": [
-                {"key": "a", "path": "subjects/a.md", "patch": "a.md.patch"},
-                {"key": "b", "path": "subjects/b.md"},
-            ],
-            "manifest": {"format": "none"},
-            "base_resolution": {"mode": "direct", "allow_noop": False, "exact_patch_population": False},
-        }), root=unp_tree)
-        unp_f, _ = unp_pkg.verify(patches=[p_a, p_b])
-        cases.append((
-            "rule-6 unpatched subject moved by patch fails verify",
-            any("subject change does not match its declaration" in f for f in unp_f),
-        ))
-
-        # Semantic-delta clause that fails to reproduce proposed bytes fails delta_clause_findings
-        del_tree = pathlib.Path(tmp) / "delta"
-        (del_tree / "d").mkdir(parents=True)
-        d_rel = pathlib.Path("d/SEMANTIC-DELTA.md")
-        s_rel = pathlib.Path("s/spec.md")
-        s_before = b"### Requirement: R1\nID: REQ-demo-001\n\n#### Scenario: S1\n- THEN old\n"
-        s_after = b"### Requirement: R1\nID: REQ-demo-001\n\n#### Scenario: S1\n- THEN new\n"
-        aff = compute_affected_ids(s_before, s_after)
-        (del_tree / d_rel).write_text(
-            f"# Delta\n\n```affected-ids\n{aff}```\n\n"
-            "### C1 \u2014 `spec.md` \u2014 edit\n\nCurrent:\n\n```text\n- THEN old\n```\n\nProposed:\n\n```text\n- THEN wrong\n```\n",
-            encoding="utf-8",
-        )
-        del_f = delta_clause_findings(del_tree, d_rel, s_rel, (s_rel,), {s_rel: s_before}, {s_rel: s_after})
-        cases.append((
-            "rule-6 non-reproducing delta clause fails delta_clause_findings",
-            any("do not reproduce the proposed" in f for f in del_f),
-        ))
-        sys.modules.pop("synth_deps", None)
-
-    failing = sum(0 if ok else 1 for _n, ok in cases)
-    for name, ok in cases:
-        print(f"{'PASS' if ok else 'FAIL'} {name}")
-    print(f"{len(cases)} fixtures, {failing} failing")
-    return 0 if failing == 0 else 1
+# --- Engine CLI --------------------------------------------------------------
 
 
 def cli_main(argv: Sequence[str] | None = None) -> int:
@@ -1990,7 +1607,7 @@ def cli_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list registered descriptors")
     parser.add_argument("--root", default=None, help="override repository root")
     mode = parser.add_mutually_exclusive_group()
-    for flag in ("--check", "--write", "--diff", "--manifest-digest", "--state", "--regenerate-governing-patch", "--apply", "--selftest"):
+    for flag in ("--check", "--write", "--diff", "--manifest-digest", "--state", "--regenerate-governing-patch", "--apply"):
         mode.add_argument(flag, action="store_true")
     parser.add_argument("--at-adoption", action="store_true")
     parser.add_argument("--subjects", nargs="*", default=None)
@@ -2000,14 +1617,10 @@ def cli_main(argv: Sequence[str] | None = None) -> int:
             desc = PackageDescriptor.from_json(path)
             print(f"{desc.id}  v{desc.version}  {path.relative_to(ROOT).as_posix()}")
         return 0
-    if args.selftest and args.descriptor is None:
-        return engine_selftest()
     if not args.descriptor:
-        parser.error("provide a descriptor ID/path, --list, or --selftest")
+        parser.error("provide a descriptor ID/path or --list")
     root = pathlib.Path(args.root).resolve() if args.root else ROOT
     pkg = PatchPackage.from_descriptor(args.descriptor, root=root)
-    if args.selftest:
-        return int(_load_hook(pkg.descriptor.hooks["selftest"], root)()) if "selftest" in pkg.descriptor.hooks else engine_selftest()
     if args.state:
         print(pkg.state(root))
         return 0
@@ -2030,7 +1643,7 @@ def cli_main(argv: Sequence[str] | None = None) -> int:
     if args.apply:
         return pkg.apply(root, at_adoption=args.at_adoption, keys=args.subjects)
     if not args.check:
-        print("refusing: choose --check, --write, --diff, --apply, --manifest-digest, --state or --selftest")
+        print("refusing: choose --check, --write, --diff, --apply, --manifest-digest or --state")
         return 2
     findings, built = pkg.verify(root)
     if findings:

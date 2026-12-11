@@ -63,8 +63,7 @@
   },
   "hooks": {
     "verify": "build_pwb_registry_loaded_profile_amendment:verify_hook",
-    "summary": "build_pwb_registry_loaded_profile_amendment:summary_hook",
-    "selftest": "build_pwb_registry_loaded_profile_amendment:selftest"
+    "summary": "build_pwb_registry_loaded_profile_amendment:summary_hook"
   },
   "extra": {
     "spec_path": "openspec/changes/polaris-project-wide-butlers-model/specs/polaris-project-wide-butlers-model/spec.md",

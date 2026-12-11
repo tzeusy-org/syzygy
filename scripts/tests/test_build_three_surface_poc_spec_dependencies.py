@@ -11,8 +11,7 @@ _TESTS_DIR = str(_Path(__file__).resolve().parent)
 if _TESTS_DIR not in _sys.path:
     _sys.path.insert(0, _TESTS_DIR)
 
-from support import ensure_scripts_on_path, safe_test_id
-from test_build_capability_1_spec_dependencies import GOOD as CAP1_GOOD
+from support import CAP1_SPEC_DEPS_GOOD as CAP1_GOOD, ensure_scripts_on_path, safe_test_id
 
 ensure_scripts_on_path()
 
