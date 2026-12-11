@@ -19,10 +19,12 @@ export const SYNTHETIC_STEM = 'PEXSYNTHETICnotasecret';
 export const PLANTED_ASSIGNMENT = `password = ${SYNTHETIC_STEM}0001`;
 /** Synthetic: a URL carrying a user and password, which the declared URL detectors match up to the `@`. */
 export const PLANTED_URL = `https://pexuser:${SYNTHETIC_STEM}0002@example.invalid/`;
+/** Synthetic: a PEM private-key header, which the whole-artifact key detectors match and withhold whole. */
+export const PLANTED_KEY_HEADER = `-----BEGIN PRIVATE KEY----- ${SYNTHETIC_STEM}0009`;
 
 /** The declared policy file of this checkout, found by the checker itself (not from the command) and read for its own digest. */
 export const CHECKER_POLICY_FILE = fileURLToPath(
-  new URL('../../../../.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json', import.meta.url),
+  new URL('../../../../.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json', import.meta.url),
 );
 export const policyFileBytes = (): Buffer => readFileSync(CHECKER_POLICY_FILE);
 

@@ -1,9 +1,26 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.12, adopted by agent adoption A-478**
+> **Version 0.2.13, adopted by agent adoption A-481**
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.12`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.12 changes one reader note and one
+> with the tag `polaris-explanation-v0.2.13`, open to the owner's veto. The
+> row names the bytes it adopted. 0.2.13 amends PEX-REQ-001, PEX-REQ-002,
+> PEX-REQ-020, Unknown U-8 and `CONTRACT-COVERAGE.md`'s RFC5-17 row, and
+> adds or retires no requirement or scenario: under the owner's 2026-12-11
+> Class-2 SEC-5 ruling (`OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`,
+> answering `syzygy-08i9`, option (c)) and the dedicated declared policy
+> `.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json`,
+> source files in `secretRedaction.redactedClasses` (`project-documentation`
+> and `code-content`) may be retained as `redacted-span` (RFC5-17) with
+> matched lines and policy-defined guard lines replaced 1-to-1 by a fixed
+> marker while failing closed to whole-file `excluded-artifact` on
+> `wholeArtifactDetectors`, `wholeArtifactLinePattern`,
+> `wholeArtifactFragments`, unplaceable matches or re-screen matches;
+> generated content stays withheld whole on every match; and citations into
+> `redacted-span` files fail `excluded-content` if overlapping any withheld
+> line or matching a detector on re-screen, while non-withheld citations
+> resolve and disclose the file's withheld line count on `evidence.html`
+> (syzygy-x0j4.44; `SEMANTIC-DELTA-0.2.13.md`). 0.2.12, adopted by A-478
+> with the tag `polaris-explanation-v0.2.12`, changes one reader note and one
 > open question, and adds or retires no requirement or scenario: the design
 > profile is version 6 (the widening question as a filter, never a branch
 > inventory) and the recipe is version 12 (adding narrow-citation guidance
@@ -324,33 +341,50 @@ only as PEX-REQ-003 provides. The run record SHALL hold the commit, the admitted
 path and content digest, and every excluded item by path, content digest,
 screening-policy identity and exclusion class. The class is one of the
 three that contract clause RFC5-17 closes: `excluded-artifact` and
-`unclassifiable-excluded` withhold an item whole; `redacted-span`, which
-keeps an item with spans replaced, is recorded for no item in this
-version, because the capability withholds whole every item it does not
-admit, generated content included (PEX-REQ-002). An excluded item's
-content SHALL appear nowhere in the run record, the site or anything
-sent. The site SHALL state the pinned commit and the count of the
-subject's excluded items in each of the three classes; generated content
-withheld under PEX-REQ-002 is shown where it stood, not in that count.
+`unclassifiable-excluded` withhold an item whole; `redacted-span` retains
+a source file admitted under the declared policy's `secretRedaction` rules
+(PEX-REQ-002) with matched lines and policy-defined guard lines replaced
+1-to-1 by a fixed redaction marker. For a `redacted-span` file, the run
+record's `excluded` list holds the path, the content digest of the
+complete unredacted blob (RFC5-17), the screening-policy identity, class
+`redacted-span`, the matching detector identifiers and the 1-based
+withheld line numbers (never any withheld-line text or withheld-line
+digest); the run record's `admitted` list holds the path, the content
+digest of the line-preserving redacted text (which is the only bytes read,
+placed in `source/` or cited), its content class and its withheld line
+count. Neither an excluded item's content nor any withheld line's text
+SHALL appear anywhere in the run record, the site or anything sent. The
+site SHALL state the pinned commit and the count of the subject's excluded
+items in each of the three classes (counting `redacted-span` files in
+`redacted-span` and listing them with their withheld line counts, never
+withheld content); generated content withheld under PEX-REQ-002 is shown
+where it stood, not in that count.
 
 - **Case**: a checker runs the capability on a fixture subject at a known
-  commit, with one file the screening policy excludes and a later commit
+  commit, with one file the screening policy excludes whole, one source
+  file the declared policy retains as `redacted-span`, and a later commit
   present in the clone.
 - **Observable**: the run record's commit, admitted list and exclusion
   list; the site's statement of the commit and the exclusion counts.
 - **Oracle**: compare the recorded commit with `git rev-parse` of the
-  requested revision; compare each admitted path's digest with an
-  independent digest of that blob at that commit; confirm the excluded
-  file is listed with its digest and one of the three classes, that its
-  bytes occur in no output file, and that the site's counts equal the
+  requested revision; compare each unredacted admitted path's digest with
+  an independent digest of that blob at that commit, and each
+  `redacted-span` admitted path's digest with an independent digest of its
+  line-preserving redacted bytes; confirm every excluded file is listed
+  with its complete raw blob digest and one of the three classes (and
+  matching detector ids and 1-based withheld line numbers for
+  `redacted-span`), that neither whole-excluded bytes nor withheld-line
+  bytes occur in any output file, and that the site's counts equal the
   list's. Bounded: every admitted and excluded entry of one fixture.
 - **Oracle independence**: expected values come from git and from the
   checker's own digests, never from the capability's output.
 - **Falsifier**: a recorded commit other than the requested one; content
   from the later commit in an admitted digest, an excerpt or a payload the
-  capability built; an admitted digest that differs; an excluded item
-  missing from the record, present by content, classed outside the three,
-  or absent from the site's counts.
+  capability built; an admitted digest that differs; a `redacted-span`
+  file admitted with raw bytes or missing its raw-body `excluded` entry,
+  detector ids or withheld line numbers; an excluded item missing from the
+  record, present by content or withheld-line content, classed outside the
+  three, or absent from the site's counts.
 
 #### Scenario: The pin and the admitted set are recorded
 
@@ -393,9 +427,25 @@ policy's identity, whether or not anything was excluded. The prohibition
 covers source the capability reads, text and figures the author session
 hands back, coach output, and publication metadata such as titles, labels,
 file names and link text. An image is made only from content that already
-passed. A match in generated content withholds the whole item it is in,
-a file's body or its name; no span is redacted and no digest of a
-matched part is made. Where a withheld body was a page, a notice in that
+passed. For source files whose content class is listed in the declared
+policy's `publicSourceScope.secretRedaction.redactedClasses` (under
+`OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`, `project-documentation`
+and `code-content`), the capability MAY retain the file as `redacted-span`
+(RFC5-17) by replacing every 1-based line touched by any detector match
+(overlapping matches included) plus `guardLines` lines before and after it
+with a fixed line-preserving marker; it SHALL fail closed to whole-file
+`excluded-artifact` on any match from `wholeArtifactDetectors`, any line
+matching `wholeArtifactLinePattern`, any substring in
+`wholeArtifactFragments`, any match that cannot be placed on lines, or any
+detector match or fault when re-screening the retained text (both with
+empty withheld lines and with the redaction marker). Denied paths,
+detector matches on file paths, NUL or non-UTF-8 bodies, unclassifiable
+files and classes outside `redactedClasses` remain withheld whole. A match
+in generated content (text and figures the author or repair session hands
+back, coach or escalation output, run-built files, and publication
+metadata such as titles, labels, file names and link text) ALWAYS
+withholds the whole item it is in, a file's body or its name; no span is
+redacted and no digest of a matched part is made. Where a withheld body was a page, a notice in that
 page's place says that screening withheld it; every other withheld item
 is listed in the site's contents, a withheld name by the marker that
 stands for it. The run record names each withheld item by its location,
@@ -987,27 +1037,42 @@ Unicode number or `_`; and a quotation with nothing quoted beside its
 elisions matches nothing. Each reference
 SHALL be recorded as resolving or failing, with the reason when it fails.
 A reference to an excluded or unadmitted path fails; for an excluded path
-the reason is `excluded-content`. The route shown to the reader gives the
+the reason is `excluded-content`. For a source file admitted via
+`redacted-span`, a range `#Lstart-Lend` that overlaps any withheld 1-based
+line fails with `excluded-content` and is never shown in part or used to
+verify a quotation; a range covering only non-withheld lines resolves
+against the admitted redacted text, is re-screened by every declared
+detector before rendering (failing with `excluded-content` on any match or
+screening fault), and discloses the file's withheld line count on
+`evidence.html`. The route shown to the reader gives the
 path, the pinned commit, the line range and the cited text from the
 site's own files.
 
 - **Case**: a checker publishes a fixture candidate with one good
   reference, one to a path absent at the pinned commit, one to an excluded
   file, one past the end of a file, one whose quotation differs by a word,
-  and one whose quotation differs only in line wrapping.
+  one whose quotation differs only in line wrapping, one to non-withheld
+  lines of a `redacted-span` file, and one overlapping a withheld line of
+  that `redacted-span` file.
 - **Observable**: each reference's recorded result and reason; the route
-  shown at each claim.
+  shown at each claim and on `evidence.html`.
 - **Oracle**: for each reference the checker computes resolution and
   quotation equality, by the rule above, from `git show` at the pinned
-  commit and the exclusion list; the recorded results equal the
-  checker's, six of six, and the excluded one carries the reason
-  `excluded-content`. The good reference's route shows the lines git
-  returns for that range. Bounded by every reference of one candidate.
+  commit and the exclusion list (including `redacted-span` withheld lines);
+  the recorded results equal the checker's, every whole-excluded reference
+  and every `redacted-span` reference overlapping a withheld line carries
+  the reason `excluded-content` with no cited text shown, and a resolving
+  citation into a `redacted-span` file shows the non-withheld lines and
+  discloses the file's withheld line count on `evidence.html`. Bounded by
+  every reference of one candidate.
 - **Oracle independence**: expected results come from git and the
   checker's comparison, not from the capability's resolver.
 - **Falsifier**: a recorded result that differs from the checker's; a
-  failing reference with no reason; a route showing text other than the
-  source's at that range.
+  failing reference with no reason; a `redacted-span` citation overlapping
+  a withheld line that resolves or verifies a quotation; a resolving
+  `redacted-span` citation that fails to re-screen or omits the withheld
+  line count disclosure; a route showing text other than the source's at
+  that range.
 
 #### Scenario: A reference to a path that is not admitted fails
 
@@ -1939,7 +2004,7 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | U-5 | Which coach is good enough, the real cost ratio, whether the loop improves reader outcomes, whether the recipe transfers, and how accessible a generated site is beyond PEX-REQ-013's route | The calibration set and the milestones in `tasks.md` |
 | U-6 | Whether an operator needs explanations kept under version control. This version keeps them out of every repository (NG-13) | An operator's recorded need, then a specification change |
 | U-7 | Whether a page paraphrases a file outside the admitted set. The author's view (PEX-REQ-003) holds the excluded files, so something derived from one can reach a page. Every page is screened as before (PEX-REQ-002), which withholds what the policy matches, a quotation from an excluded file included; no check here sees a paraphrase the policy does not match. A secret restated in a page in any form still breaks PEX-REQ-002 and SEC-5: this residual is stated, not accepted | A check that compares each page with the excluded items it may derive from without keeping them, then a specification change; accepting the residual instead is the owner's (SEC-5) |
-| U-8 | Which declared policy file the capability screens with, and which declared file is the policy that classifies content into the seven classes of PEX-REQ-003. The files now under `.syzygy/governance/` are named for the archived dossier | The implementation task that recovers a detector names both files, and weakens nothing (SEC-5) |
+| U-8 | Which declared policy file the capability screens with, and which declared file is the policy that classifies content into the seven classes of PEX-REQ-003. Settled at 0.2.0 by A-447 on `POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json`, and updated at 0.2.13 (A-481, under `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`) to the dedicated `.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json` so PWB's pre-D10 act-bound policy stays untouched | Settled by A-481; any future policy change follows VIS-4 and SEC-5 |
 | U-9 | Whether the run record was changed after the run. The record holds the digest of every published file and the command prints the record's own digest (PEX-REQ-052); that digest is only as durable as the place the operator keeps it, and nothing signs it | An operator's recorded need for more, then a specification change |
 
 ## Questions, and whose each is

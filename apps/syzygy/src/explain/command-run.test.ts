@@ -10,7 +10,7 @@ import {
   dependencies, listing, readJson, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
 
-const POLICY_FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json', import.meta.url));
+const POLICY_FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json', import.meta.url));
 const deps = dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted));
 
 describe('a run on the production dependencies', () => {

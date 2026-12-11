@@ -13,6 +13,8 @@ import {
   FIRST_COMMIT_FILES, PLANTED_MARKER, checkerGit, checkerGitBytes, dependencies, filesUnder, makeRepository, readJson, runExplain,
   scratchWithSubject, sha256Hex, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT, SYNTHETIC_STEM, declaredDependencies, policyFileBytes } from './sessions.testkit.js';
+import { WITHHELD_LINE_MARKER } from '@syzygy/polaris-explanation';
 
 const README_FIRST = '44d21243f32b4646d2f0548f1678808fd5dae2a3de788a562e52e09413b74050';
 const MAIN_FIRST = '42c32de975c6e7d1c87b52341e4666c1a2f730968b9f0897e4186a9e4a6c002b';
@@ -97,6 +99,45 @@ describe('PEX-REQ-001: an exclusion is recorded by digest and shown by count', (
     expect(record['excluded']).toEqual([
       { path: 'secrets/planted.env', sha256: PLANTED, policy: POLICY, class: 'unclassifiable-excluded' },
     ]);
+  });
+
+  it('records a redacted-span source file with raw digest, detectors and withheld lines in excluded, redacted digest in admitted, and counts it on source.html (0.2.13)', async () => {
+    const scratch = tempDir('pex-001-redacted-span-');
+    const subject = join(scratch, 'subject');
+    const guardBefore = 'GUARD_BEFORE_001_a7b2';
+    const guardAfter = 'GUARD_AFTER_001_c9d4';
+    const rawSettings = `line 1\n# ${guardBefore}\n${PLANTED_ASSIGNMENT}\n# ${guardAfter}\nline 5\n`;
+    const redactedSettings = `line 1\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\nline 5\n`;
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/settings.py': rawSettings });
+    const out = join(scratch, 'out');
+    const result = await runExplain(
+      ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch), '--budget', '1000', '--recipe', writeRecipe(scratch)],
+      declaredDependencies(),
+    );
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const policy = sha256Hex(policyFileBytes());
+    expect(record['admitted']).toEqual([
+      { path: 'README.md', sha256: sha256Hex('fixture subject\n'), class: 'project-documentation' },
+      { path: 'src/settings.py', sha256: sha256Hex(redactedSettings), class: 'code-content', redactedLines: 3 },
+    ]);
+    expect(record['excluded']).toEqual([
+      {
+        path: 'src/settings.py',
+        sha256: sha256Hex(rawSettings),
+        policy,
+        class: 'redacted-span',
+        detectors: ['credential-assignment'],
+        withheldLines: [2, 3, 4],
+      },
+    ]);
+    expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '0', 'unclassifiable-excluded': '0', 'redacted-span': '1' });
+    const sourceHtml = readFileSync(join(out, 'site', 'source.html'), 'utf8');
+    expect(sourceHtml).toContain('<section data-pex="redacted-span-files">');
+    expect(sourceHtml).toContain('<tr><td><code>src/settings.py</code></td><td>3</td><td><code>credential-assignment</code></td></tr>');
+    for (const needle of [SYNTHETIC_STEM, guardBefore, guardAfter]) {
+      expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes(needle)), needle).toEqual([]);
+    }
   });
 });
 

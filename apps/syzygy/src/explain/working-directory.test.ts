@@ -10,8 +10,8 @@ import { mkdirSync, readFileSync, renameSync, symlinkSync, truncateSync, writeFi
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
-import { workingDirectoryFindings, type ListedEntry, type RecipeFile, type WorkingDirectoryRecord } from '@syzygy/polaris-explanation';
-import { makeRepository, readJson, runExplain, writeDeclaration } from './fixtures.testkit.js';
+import { WITHHELD_LINE_MARKER, workingDirectoryFindings, type ListedEntry, type RecipeFile, type WorkingDirectoryRecord } from '@syzygy/polaris-explanation';
+import { makeRepository, readJson, runExplain, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, writeSessionRecipe } from './sessions.testkit.js';
 import { authorStep, type LaunchRequest, type SessionLauncher } from './session-runner.js';
 import type { PreparedRun } from './egress.js';
@@ -250,5 +250,37 @@ describe("the checker over a run's files: the record, and the recipe read from i
     const older = join(scratch, 'older-record.json');
     writeFileSync(older, JSON.stringify(record));
     expect(await checkWorkingDirectories(older)).toEqual(['author-1: the run record holds no listing of its working directory (a record written before syzygy-x0j4.14)']);
+  });
+
+  it('passes for a redacted-span file holding redacted bytes and flags a digest mismatch if raw unredacted bytes are substituted (0.2.13)', async () => {
+    const scratch = tempDir('pex-wd-redacted-');
+    const subject = join(scratch, 'subject');
+    const rawSettings = `ok = 1\n# guard before\n${PLANTED_ASSIGNMENT}\n# guard after\nend = 2\n`;
+    const redactedSettings = `ok = 1\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\nend = 2\n`;
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/settings.py': rawSettings });
+    const out = join(scratch, 'out');
+    const recipeDirectory = writeSessionRecipe(scratch);
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', recipeDirectory];
+    const run = await runExplain(args, declaredDependencies(authorStep(acting((directory) => writeAt(directory, 'out/index.html', '<p>handed back</p>\n')))));
+    expect(run.status).toBe(0);
+    const recordFile = join(out, 'run-record.json');
+    expect(await checkWorkingDirectories(recordFile)).toEqual([]);
+
+    // Swapping source/src/settings.py's handedOver digest to the raw unredacted blob digest fails the checker.
+    const tampered = readJson(recordFile);
+    const attempts = tampered['attempts'] as { workingDirectory: { handedOver: { path: string; sha256?: string }[]; atEnd: { path: string; sha256?: string }[] } }[];
+    const rawDigest = sha256Hex(rawSettings);
+    const redactedDigest = sha256Hex(redactedSettings);
+    for (const entry of attempts[0]!.workingDirectory.handedOver) {
+      if (entry.path === 'source/src/settings.py') entry.sha256 = rawDigest;
+    }
+    for (const entry of attempts[0]!.workingDirectory.atEnd) {
+      if (entry.path === 'source/src/settings.py') entry.sha256 = rawDigest;
+    }
+    const tamperedFile = join(scratch, 'tampered-redacted.json');
+    writeFileSync(tamperedFile, JSON.stringify(tampered));
+    expect(await checkWorkingDirectories(tamperedFile)).toEqual([
+      `author-1: the hand-over's source/src/settings.py differs from the admitted file (sha256 ${rawDigest}, admitted ${redactedDigest})`,
+    ]);
   });
 });

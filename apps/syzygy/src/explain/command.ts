@@ -35,6 +35,7 @@ import {
   recipeIdentity,
   renderManifest,
   renderSourcePage,
+  screenGenerated,
   serializeRunRecord,
   stopRunRecord,
   decideStop,
@@ -547,12 +548,19 @@ async function prepare(
   }
   const prepared = prepareSource(tree.files, policy.screen);
   await write({ ...current(), admitted: prepared.admitted, excluded: prepared.excluded });
-  const admittedBytes = new Map<string, Uint8Array>();
-  const admittedPaths = new Set(prepared.admitted.map((file) => file.path));
-  for (const file of tree.files) if (admittedPaths.has(file.path)) admittedBytes.set(file.path, file.bytes);
-  // The bytes the run admitted, read from git at the pin: references resolve against these, never against a working tree.
-  const source: AdmittedSource = { admitted: admittedBytes, excluded: new Set(prepared.excluded.map((file) => file.path)) };
-  return { ...recipeRead, admittedBytes, source, ...(policy.policy === undefined ? {} : { policy: policy.policy }) };
+  // The bytes the run admitted, read from git at the pin (line-preserving redacted text for `redacted-span` files, never raw
+  // withheld lines): working directories and evidence references read these, never a working tree or raw withheld bytes.
+  const admittedBytes = prepared.admittedBytes;
+  const withheldLines = new Map<string, ReadonlySet<number>>();
+  for (const [filePath, lines] of prepared.withheldLines) withheldLines.set(filePath, new Set(lines));
+  const declaredPolicy = policy.policy;
+  const source: AdmittedSource = {
+    admitted: admittedBytes,
+    excluded: new Set(prepared.excluded.filter((file) => file.class !== 'redacted-span').map((file) => file.path)),
+    ...(withheldLines.size === 0 ? {} : { withheldLines }),
+    ...(declaredPolicy === undefined ? {} : { screenText: (text: string) => screenGenerated(declaredPolicy, text).kind === 'clean' }),
+  };
+  return { ...recipeRead, admittedBytes, source, ...(declaredPolicy === undefined ? {} : { policy: declaredPolicy }) };
 }
 
 type Published = PublishedCandidate | { readonly unpublished: string };

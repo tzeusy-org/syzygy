@@ -1143,4 +1143,36 @@ describe('refusal notices and refused-page trust failures surface safe structura
     expect(clean.refused).toEqual([]);
     expect(clean.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([]);
   });
+
+  it('discloses the withheld line count on evidence.html for a redacted-span citation and fails a citation overlapping a withheld line', () => {
+    const marker = '[withheld: line redacted by screening policy]';
+    const body = `line 1\n${marker}\n${marker}\n${marker}\nline 5\n`;
+    const oneLine = `safe\n${marker}\n`;
+    const source = {
+      admitted: new Map([['src/a.py', encode(body)], ['src/one.py', encode(oneLine)]]),
+      excluded: new Set<string>(),
+      withheldLines: new Map<string, ReadonlySet<number>>([['src/a.py', new Set([2, 3, 4])], ['src/one.py', new Set([2])]]),
+    };
+    const authored: AuthoredFile[] = [{
+      path: 'index.html',
+      bytes: encode(page(
+        '<main><h1 data-pex-framing="">Guide</h1>'
+        + '<p data-pex-kind="implementation" data-pex-ref="src/a.py#L1">Line one.</p>'
+        + '<p data-pex-kind="implementation" data-pex-ref="src/one.py#L1">Single withheld.</p>'
+        + '<p data-pex-kind="implementation" data-pex-ref="src/a.py#L2-L3">Overlaps withheld.</p></main>',
+      )),
+    }];
+    const published = publish({ source, provider: 'provider-p', disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored });
+    expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
+    expect(published.evidenceReferences.map((ref) => [ref.reference, ref.result, ref.reason ?? null])).toEqual([
+      ['src/a.py#L1', 'resolves', null],
+      ['src/one.py#L1', 'resolves', null],
+      ['src/a.py#L2-L3', 'fails', 'excluded-content'],
+    ]);
+    const evidencePage = published.files['evidence.html']!;
+    expect(evidencePage).toContain('<p data-pex="redacted-lines">Note: this file has 3 lines withheld by secret screening (outside this cited range).</p>');
+    expect(evidencePage).toContain('<p data-pex="redacted-lines">Note: this file has 1 line withheld by secret screening (outside this cited range).</p>');
+    expect(evidencePage).toContain('excluded-content');
+    expect(evidencePage).not.toContain(marker);
+  });
 });

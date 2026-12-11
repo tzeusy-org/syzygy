@@ -1,6 +1,6 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.12**, adopted
+> **Travels with the specification it covers, version 0.2.13**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no row here.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -20,7 +20,11 @@
 > 0.2.11 (A-477) amended PEX-REQ-003 and one stop-table row to admit
 > safe in-tree tracked symbolic links in the author's view, and changed
 > no row here. 0.2.12 (A-478) changed the design profile's version (to 6)
-> and U-4, and changed no row here.
+> and U-4, and changed no row here. 0.2.13 (A-481, under
+> `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`) amended PEX-REQ-001,
+> PEX-REQ-002, PEX-REQ-020 and U-8 to allow span-level redaction
+> (`redacted-span`) for source files in `secretRedaction.redactedClasses`,
+> restoring RFC5-17's redacted-span row to `covered`.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
@@ -38,12 +42,13 @@
 > integrity and write-reach limb of RFC5-25, the derived-content limb of
 > RFC6-27). The six it upheld are the N/A rows below. The three are now
 > covered rows, four in all since one was split; as of 2026-12-08 no
-> review has read those four, nor the requirement limbs they cite. The
-> seventh N/A row, RFC5-17's redacted span, was a covered row until 0.2.7
-> (A-467) settled that the capability redacts no span; no review has
-> read it either. The eighth, RFC6-27's derived-content limb for an
-> author given the view, was split from a covered row at 0.2.10 (A-475),
-> and no review has read it.
+> review has read those four, nor the requirement limbs they cite. RFC5-17's
+> redacted span was N/A from 0.2.7 (A-467) until 0.2.13 (A-481, under
+> `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`) restored it to `covered`
+> for source files in `secretRedaction.redactedClasses`. The seventh
+> remaining N/A row, RFC6-27's derived-content limb for an author given
+> the view, was split from a covered row at 0.2.10 (A-475), and no review
+> has read it.
 
 ## The reading every N/A rests on
 
@@ -118,7 +123,7 @@ population and fails if a clause is missing, repeated or in two parts.
 
 `[Inferred]` One row per obligation limb of the clause that the
 capability touches, as the author read the accepted text: 52 rows over
-14 clauses, 44 covered and 8 N/A with a reason. No row is left
+14 clauses, 45 covered and 7 N/A with a reason. No row is left
 Unknown. A limb the capability does not touch has no row; no method
 shows the limb set is complete. The clause
 set of this part is exactly the `contracts` union in the generated
@@ -165,7 +170,7 @@ set of this part is exactly the `contracts` union in the generated
 | RFC5-17 | Exclusions render with counts | covered | PEX-REQ-001 |
 | RFC5-17 | The redaction classes are the closed three of this clause | covered | PEX-REQ-001 |
 | RFC5-17 | A claim that depended on a withheld artifact carries the excluded-content reason | covered | PEX-REQ-020 |
-| RFC5-17 | A redacted span keeps the artifact, with a marker in place and the redaction counted | N/A — this version redacts no span: every item it does not admit, generated content included, is withheld whole, the clause's stricter class (PEX-REQ-001, PEX-REQ-002 as 0.2.7 settles them) | — |
+| RFC5-17 | A redacted span keeps the artifact, with a marker in place and the redaction counted | covered | PEX-REQ-001, PEX-REQ-002, PEX-REQ-020 |
 | RFC5-19 | Observed-project code is untrusted whoever owns the project, and is not run | covered | PEX-REQ-005 |
 | RFC5-25 | An egress emits a record naming act, subject, instant and outcome | covered | PEX-REQ-003 |
 | RFC5-25 | The record names who the act was for | covered | PEX-REQ-003 |

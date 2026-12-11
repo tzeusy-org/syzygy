@@ -13,13 +13,40 @@ const admitAll: SourceScreen = { policyIdentity: 'unit-policy', decide: () => ({
 // sha256 of "a\n" and of "b\n".
 const A = '87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7';
 const B = '0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f';
+// sha256 of "ok\n[withheld: line redacted by screening policy]\n".
+const REDACTED = 'f1030e72d4c4165f82d1570cdc294b7ba9b76001b232d2e017073fe555f3837c';
+// sha256 of "ok\nsecret\n".
+const RAW_WITH_SECRET = '1644cd6ccd0f8b1062c786db3735f974baef9fa0fcc25c5722e84432feb7ca2a';
 
 describe('prepareSource', () => {
   it('admits what the policy admits and sorts both lists by path', () => {
-    expect(prepareSource([file('b.txt', 'b\n'), file('a.txt', 'a\n')], admitAll)).toEqual({
-      admitted: [{ path: 'a.txt', sha256: A }, { path: 'b.txt', sha256: B }],
-      excluded: [],
+    const prepared = prepareSource([file('b.txt', 'b\n'), file('a.txt', 'a\n')], admitAll);
+    expect(prepared.admitted).toEqual([{ path: 'a.txt', sha256: A }, { path: 'b.txt', sha256: B }]);
+    expect(prepared.excluded).toEqual([]);
+    expect(new TextDecoder().decode(prepared.admittedBytes.get('a.txt'))).toBe('a\n');
+    expect(new TextDecoder().decode(prepared.admittedBytes.get('b.txt'))).toBe('b\n');
+    expect([...prepared.withheldLines.entries()]).toEqual([]);
+  });
+
+  it('admits a redacted-span file with redacted bytes and records its raw digest, detectors and withheld lines in excluded', () => {
+    const redactedText = 'ok\n[withheld: line redacted by screening policy]\n';
+    const raw = file('src/a.py', 'ok\nsecret\n');
+    const prepared = prepareSource([raw], {
+      policyIdentity: 'unit-policy',
+      decide: () => ({
+        admit: true,
+        class: 'code-content',
+        redacted: { bytes: bytes(redactedText), detectors: ['credential-assignment'], withheldLines: [2] },
+      }),
     });
+    expect(prepared.admitted).toEqual([
+      { path: 'src/a.py', sha256: REDACTED, class: 'code-content', redactedLines: 1 },
+    ]);
+    expect(prepared.excluded).toEqual([
+      { path: 'src/a.py', sha256: RAW_WITH_SECRET, policy: 'unit-policy', class: 'redacted-span', detectors: ['credential-assignment'], withheldLines: [2] },
+    ]);
+    expect(new TextDecoder().decode(prepared.admittedBytes.get('src/a.py'))).toBe(redactedText);
+    expect(prepared.withheldLines.get('src/a.py')).toEqual([2]);
   });
 
   it.each<[string, SourceFile, SourceScreen['decide']]>([
@@ -29,18 +56,32 @@ describe('prepareSource', () => {
     ['a withholding decision with no class', file('a.txt', 'a\n'), () => ({ admit: false }) as never],
     ['a withholding decision naming redacted-span', file('a.txt', 'a\n'), () => ({ admit: false, class: 'redacted-span' }) as never],
     ['a withholding decision naming a class outside the three', file('a.txt', 'a\n'), () => ({ admit: false, class: 'withheld' }) as never],
+    ['a redacted-span decision with NUL bytes', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: bytes('a\u0000\n'), detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with invalid UTF-8 bytes', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: new Uint8Array([0xc3, 0x28]), detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with an ArrayBuffer instead of Uint8Array', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: new ArrayBuffer(2) as never, detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with an empty ArrayBuffer instead of Uint8Array', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: new ArrayBuffer(0) as never, detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with an empty Uint16Array instead of Uint8Array', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: new Uint16Array(0) as never, detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with a Uint16Array smuggling a mod-256 NUL byte', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: new Uint16Array([0x0100]) as never, detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision with a byte-like object smuggling a mod-256 NUL byte', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: { BYTES_PER_ELEMENT: 1, byteLength: 1, byteOffset: 0, length: 1, 0: 0x0100 } as never, detectors: ['d'], withheldLines: [1] } })],
+    ['a redacted-span decision whose redacted.bytes getter throws', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { get bytes(): Uint8Array { throw new Error('boom'); }, detectors: ['d'], withheldLines: [1] } })],
+    ['a decision whose redacted getter throws', file('a.txt', 'a\n'), () => ({ admit: true, get redacted() { throw new Error('boom'); } } as never)],
+    ['a redacted-span decision with no detectors', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: bytes('a\n'), detectors: [], withheldLines: [1] } })],
+    ['a redacted-span decision with no withheld lines', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: bytes('a\n'), detectors: ['d'], withheldLines: [] } })],
+    ['a redacted-span decision with non-ascending withheld lines', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: bytes('a\n'), detectors: ['d'], withheldLines: [2, 1] } })],
+    ['a redacted-span decision with a zero line number', file('a.txt', 'a\n'), () => ({ admit: true, redacted: { bytes: bytes('a\n'), detectors: ['d'], withheldLines: [0] } })],
     ['a path that is not UTF-8, whatever the policy says', file('a\\xff', 'a\n', { pathIsUtf8: false }), () => ({ admit: true })],
     ['a submodule, whose content is not in the clone', file('a.txt', 'a\n', { kind: 'submodule' }), () => ({ admit: true })],
   ])('withholds %s as unclassifiable-excluded', (_case, source, decide) => {
-    expect(prepareSource([source], { policyIdentity: 'unit-policy', decide })).toEqual({
-      admitted: [],
-      excluded: [{ path: source.path, sha256: A, policy: 'unit-policy', class: 'unclassifiable-excluded' }],
-    });
+    const prepared = prepareSource([source], { policyIdentity: 'unit-policy', decide });
+    expect(prepared.admitted).toEqual([]);
+    expect(prepared.excluded).toEqual([{ path: source.path, sha256: A, policy: 'unit-policy', class: 'unclassifiable-excluded' }]);
+    expect([...prepared.admittedBytes.entries()]).toEqual([]);
+    expect([...prepared.withheldLines.entries()]).toEqual([]);
   });
 
   it('counts each of the three classes, zero included, in the clause order', () => {
-    expect(exclusionCounts([{ class: 'unclassifiable-excluded' }, { class: 'excluded-artifact' }, { class: 'unclassifiable-excluded' }]))
-      .toEqual({ 'excluded-artifact': 1, 'unclassifiable-excluded': 2, 'redacted-span': 0 });
+    expect(exclusionCounts([{ class: 'unclassifiable-excluded' }, { class: 'excluded-artifact' }, { class: 'redacted-span' }, { class: 'unclassifiable-excluded' }]))
+      .toEqual({ 'excluded-artifact': 1, 'unclassifiable-excluded': 2, 'redacted-span': 1 });
     expect(Object.keys(exclusionCounts([]))).toEqual(['excluded-artifact', 'unclassifiable-excluded', 'redacted-span']);
   });
 });
