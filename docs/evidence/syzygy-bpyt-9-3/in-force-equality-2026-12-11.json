@@ -2,21 +2,21 @@
   "title": "syzygy-bpyt.9.3 AC #1 in-force set equality proof (pre-change PROJECT-STATUS.md vs generated PROJECT-STATUS.md)",
   "bead": "syzygy-bpyt.9.3",
   "base_commit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
-  "commit": "9296dfb76a3ac71cd5711ac4616b70ab2ed5e292",
+  "commit": "d7edf2141828745dad4bd1025a9e11b40436977b",
   "subject": [
     "PROJECT-STATUS.md",
     "scripts/build_project_status.py"
   ],
   "subjectSha256": {
     "origin/main:PROJECT-STATUS.md": "093d9a17a7047d6a8ac3469dadb73e8d590627ea3c82e603514afae78cc29c2e",
-    "PROJECT-STATUS.md": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
-    "scripts/build_project_status.py": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270"
+    "PROJECT-STATUS.md": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+    "scripts/build_project_status.py": "c239b93ff0ee4544b136c34906537da0f87f9497f951c9e52ce8de3633353e1d"
   },
   "metrics": {
     "pre_change_lines": 611,
     "pre_change_bytes": 88591,
-    "post_change_lines": 79,
-    "post_change_bytes": 16804,
+    "post_change_lines": 80,
+    "post_change_bytes": 17378,
     "pre_change_table_rows": 78,
     "pre_change_prose_acts": 3,
     "pre_change_total_items_accounted": 81,
@@ -47,10 +47,10 @@
     }
   },
   "generated_stamp": {
-    "as_of": "2026-12-07",
-    "acts_commit": "417bcd4cb",
-    "acts_commit_date": "2026-12-10",
+    "owner_acts_as_of": "2026-12-07",
+    "ledger_sha256": "aef9995ced7c",
     "inputs_sha256": "d01e52ff155b",
+    "git_blobs_sha256": "e9418f95232f",
     "total_rows": 33,
     "performed_act_rows": 15,
     "standing_rows": 18
@@ -159,7 +159,7 @@
       "generated_row_ids": [
         "general-trusted-bootstrap-authorization-act"
       ],
-      "reason": "General trusted-bootstrap authorization transaction (owns 4 paths incl. CAP1 CONTRACT-COVERAGE.md)"
+      "reason": "General trusted-bootstrap authorization transaction (owns 4 package paths under general-trusted-bootstrap-authorization/; CAP1 CONTRACT-COVERAGE.md is owned by capability-1-readability-successor-act)"
     },
     {
       "pre_line": 335,
