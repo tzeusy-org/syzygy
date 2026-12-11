@@ -1,0 +1,434 @@
+{
+  "recordKind": "syzygy-0kq-pre-edit-baseline-and-sweeps/2",
+  "issueId": "syzygy-0kq",
+  "measuredOnDate": "2026-12-11",
+  "subjectCommit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+  "trackedFileDenominator": 13323,
+  "secondMethodCheck": {
+    "populationMethod1": "git ls-tree -r -z d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "populationMethod2": "git ls-tree --name-only -r -z d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "populationEqual": true,
+    "sweepMethod1": "raw blob byte scan via git cat-file --batch over all 13323 blobs at d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "sweepMethod2": "git grep -a -F -l -z <token> d47ec469917845e339bc460a0d9f217c2d2d7d1b over all 13323 blobs",
+    "allFullPathBasenameAndDigest64SetsEqual": true
+  },
+  "preEditSubjects": {
+    "AGENTS.md": {
+      "subjectPath": "AGENTS.md",
+      "sha256": "0858b533d42dd2f4f27b0447aa8e61cc64ceedb16fdeb9876c81bdc2a313caea",
+      "bytes": 51279,
+      "lines": 774,
+      "words": 7438,
+      "authoredWords": 6669,
+      "toolManagedWords": 769,
+      "authoredLines": 681,
+      "toolManagedLines": 93,
+      "toolManagedBlockSha256": "e24055ca2aaff28ec84a7d393111d3dccd4d00d3a2e3c7f71af9f3de8fc3510c"
+    },
+    "CLAUDE.md": {
+      "subjectPath": "CLAUDE.md",
+      "sha256": "918b1c90559355ef78f33fdf3562f2b021ef8bdfd8a5c8415e5decd44934de55",
+      "bytes": 10,
+      "lines": 1,
+      "words": 1
+    },
+    ".syzygy/governance/decisions/PROCESS-LESSONS.md": {
+      "subjectPath": ".syzygy/governance/decisions/PROCESS-LESSONS.md",
+      "sha256": "bc4ad3f4b0c7a8a1d58b48d7a95e80c47de461373c373422b6d6607453ae11f5",
+      "bytes": 50967,
+      "lines": 811,
+      "words": 7888
+    },
+    "README.md": {
+      "subjectPath": "README.md",
+      "sha256": "bf5468dc941af4f14b614c216ece2b137b4206c704b37c5a6626051f11bd6cd6",
+      "bytes": 17430,
+      "lines": 301,
+      "words": 2149
+    },
+    ".syzygy/intent/OVERVIEW.md": {
+      "subjectPath": ".syzygy/intent/OVERVIEW.md",
+      "sha256": "485e19445bb45cb1c4ee0bed7e2823c72ca50a44a3f51a0f68e48f7d51cc9e50",
+      "bytes": 12230,
+      "lines": 264,
+      "words": 1739
+    },
+    "PROJECT-STATUS.md": {
+      "subjectPath": "PROJECT-STATUS.md",
+      "sha256": "093d9a17a7047d6a8ac3469dadb73e8d590627ea3c82e603514afae78cc29c2e",
+      "bytes": 88591,
+      "lines": 611,
+      "words": 10504
+    },
+    ".claude/skills/heart-and-soul/SKILL.md": {
+      "subjectPath": ".claude/skills/heart-and-soul/SKILL.md",
+      "sha256": "6066ce5f9cb5571c71774c2fe8f02c309af9ed96d400e639e96ee0bb77cbd048",
+      "bytes": 4135,
+      "lines": 51,
+      "words": 527
+    }
+  },
+  "skillTreesComparison": {
+    "claudeCount": 5,
+    "codexCount": 5,
+    "relativePathSetsEqual": true,
+    "allPairsByteIdentical": true,
+    "formerDifferingSkillRemovedByPolarisV1Archive": {
+      "adoptionRow": "A-442",
+      "archiveTag": "polaris-v1-final",
+      "removedManifest": "docs/archive/polaris-v1-removed-paths.txt",
+      "removedCodexDossierFiles": [
+        ".codex/skills/polaris-dossier/SKILL.md",
+        ".codex/skills/polaris-dossier/references/legacy-authoring.md",
+        ".codex/skills/polaris-dossier/references/legacy-start.md",
+        ".codex/skills/polaris-dossier/references/reader-standards.md",
+        ".codex/skills/polaris-dossier/references/session-roles.md"
+      ]
+    },
+    "pairs": [
+      {
+        "relativeSkillPath": "heart-and-soul/SKILL.md",
+        "claudePath": ".claude/skills/heart-and-soul/SKILL.md",
+        "codexPath": ".codex/skills/heart-and-soul/SKILL.md",
+        "sha256": "6066ce5f9cb5571c71774c2fe8f02c309af9ed96d400e639e96ee0bb77cbd048",
+        "bytes": 4135,
+        "byteIdentical": true
+      },
+      {
+        "relativeSkillPath": "th-engineering/SKILL.md",
+        "claudePath": ".claude/skills/th-engineering/SKILL.md",
+        "codexPath": ".codex/skills/th-engineering/SKILL.md",
+        "sha256": "ff57caa0e9ab3f355363d274485a94af87c694c6465fa123c33858fcbd13e92d",
+        "bytes": 6957,
+        "byteIdentical": true
+      },
+      {
+        "relativeSkillPath": "th-engineering/subskills/dependency-hygiene/SKILL.md",
+        "claudePath": ".claude/skills/th-engineering/subskills/dependency-hygiene/SKILL.md",
+        "codexPath": ".codex/skills/th-engineering/subskills/dependency-hygiene/SKILL.md",
+        "sha256": "660546b127f7dc291331cb8f624a4f891d1d877542a835f3bb62b6c2e1744ba6",
+        "bytes": 5393,
+        "byteIdentical": true
+      },
+      {
+        "relativeSkillPath": "th-engineering/subskills/engineering-bar/SKILL.md",
+        "claudePath": ".claude/skills/th-engineering/subskills/engineering-bar/SKILL.md",
+        "codexPath": ".codex/skills/th-engineering/subskills/engineering-bar/SKILL.md",
+        "sha256": "e64f1b2802ac31611823363181572cb7e6611cd1f981342d8fad063cf4c6e5a7",
+        "bytes": 6967,
+        "byteIdentical": true
+      },
+      {
+        "relativeSkillPath": "th-engineering/subskills/test-rigor/SKILL.md",
+        "claudePath": ".claude/skills/th-engineering/subskills/test-rigor/SKILL.md",
+        "codexPath": ".codex/skills/th-engineering/subskills/test-rigor/SKILL.md",
+        "sha256": "c485f7cdbcd4e08e36384840a53fc59b98514efa7f650f5fcaa4b7cbd7ecfc46",
+        "bytes": 6690,
+        "byteIdentical": true
+      }
+    ]
+  },
+  "destinationStanding": {
+    "governingRegime": "Doctrine amendment D10 (2026-11-18, VIS-4 and RFC3-16 as amended; decisions/GOVERNANCE-SIMPLIFICATION-D10-ACT.md): pre-D10 act digests are history, not edit locks.",
+    "processLessonsNonAuthoritative": true,
+    "priorPostD10ProcessLessonsCommit": "cd7b31ec0b48cc2799eca6ee9b7b41c809e20344",
+    "currentProcessLessonsSha256": "bc4ad3f4b0c7a8a1d58b48d7a95e80c47de461373c373422b6d6607453ae11f5",
+    "currentProcessLessonsDigestCiters": [],
+    "historicalPreD10ProcessLessonsSha256": "aaf323feaabf6038c6e8919cb2343a1aeba7ced23a2b6e95cf6905fcc2515ae9",
+    "historicalPreD10ProcessLessonsCiters": [
+      "docs/evidence/polaris-generator-approval-offer-2026-09-12.json"
+    ]
+  },
+  "sweepsAtBaseCommit": {
+    "populationDenominator": 13323,
+    "rawByteSweepDenominator": 13323,
+    "fullPathHits": {
+      ".codex/skills/heart-and-soul/SKILL.md": {
+        "count": 9,
+        "files": [
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin",
+          "scripts/check_governance.py"
+        ]
+      },
+      ".codex/skills/th-engineering/SKILL.md": {
+        "count": 10,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
+        ]
+      },
+      ".codex/skills/th-engineering/subskills/dependency-hygiene/SKILL.md": {
+        "count": 9,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
+        ]
+      },
+      ".codex/skills/th-engineering/subskills/engineering-bar/SKILL.md": {
+        "count": 10,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
+        ]
+      },
+      ".codex/skills/th-engineering/subskills/test-rigor/SKILL.md": {
+        "count": 9,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
+        ]
+      },
+      ".codex/skills": {
+        "count": 35,
+        "files": [
+          ".syzygy/governance/contracts/candidates/round-2026-08/FINAL-OWNER-ACCEPTANCE-RECORD.md",
+          ".syzygy/governance/contracts/candidates/round-2026-08/OWNER-ROUND-CHARTER.md",
+          ".syzygy/governance/contracts/candidates/round-2026-08/PUBLIC-CLONE-AUTHORITY-MATRIX.md",
+          ".syzygy/governance/contracts/candidates/round-2026-08d/OWNER-WORK-ORDER.md",
+          ".syzygy/governance/decisions/DECISION-HISTORY.md",
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          ".syzygy/governance/policies/craft-and-care/INSTALL-RECORD.md",
+          ".syzygy/governance/policies/craft-and-care/README.md",
+          "CONTRIBUTING.md",
+          "docs/archive/polaris-v1-removed-paths.txt",
+          "docs/design/dossier-pole-judgement-advice.md",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-dossier-clone-allowlist-mutants-2026-10-07.json",
+          "docs/evidence/polaris-dossier-clone-config-mutants-2026-10-07.json",
+          "docs/evidence/polaris-dossier-preflight-clone-mutants-2026-10-07.json",
+          "docs/evidence/polaris-dossier-s11-mutants-2026-10-07.json",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin",
+          "docs/evidence/syzygy-k54o-3-1/no-record-url-run-2026-11-28.json",
+          "docs/evidence/syzygy-pdja-17/reader-standards-mutants-2026-11-08.json",
+          "docs/reviews/R-PR408-V12-INSTALL-1-RAW.md",
+          "docs/reviews/R-PR408-V12-INSTALL-2-RAW.md",
+          "docs/reviews/R-PR605-WAIT-MODE-FOLLOWUPS-1-RAW.md",
+          "docs/reviews/syzygy-3efd-103/R103-REVIEW-RAW.md",
+          "docs/reviews/syzygy-jcgd-5/R-JCGD-5-SHAPE-1-CORRECTIONS.patch",
+          "docs/reviews/syzygy-jcgd-5/R-JCGD-5-SHAPE-1-RAW.md",
+          "docs/reviews/syzygy-x0j4/PEX-SPEC-R2-RAW.md",
+          "openspec/changes/archive/polaris-v1/dossier-rationale-scout/SEMANTIC-DELTA.md",
+          "scripts/check_governance.py"
+        ]
+      },
+      "AGENTS.md": {
+        "count": 808,
+        "files": "<808 files; exact set verified by git grep -a -F -l>"
+      },
+      "PROCESS-LESSONS.md": {
+        "count": 62,
+        "files": "<62 files; exact set verified by git grep -a -F -l>"
+      }
+    },
+    "basenameHitCounts": {
+      "AGENTS.md": 808,
+      "PROCESS-LESSONS.md": 62,
+      "SKILL.md": 142,
+      "skills": 328
+    },
+    "wrappedCitationSweep": {
+      "scope": "non-NUL tracked text blobs only (line-oriented Markdown fence/backtick join)",
+      "totalTrackedBlobs": 13323,
+      "textBlobsExamined": 13238,
+      "excludedNulBlobsCount": 85,
+      "nonFenceLinesExamined": 5120140,
+      "oddBacktickJoinsExamined": 7713,
+      "wrappedHitCount": 0,
+      "wrappedHits": []
+    },
+    "digestHits8Hex": {
+      "AGENTS.md": {
+        "prefix8": "0858b533",
+        "count": 0,
+        "files": []
+      },
+      "CLAUDE.md": {
+        "prefix8": "918b1c90",
+        "count": 0,
+        "files": []
+      },
+      ".syzygy/governance/decisions/PROCESS-LESSONS.md": {
+        "prefix8": "bc4ad3f4",
+        "count": 0,
+        "files": []
+      },
+      ".claude/skills/heart-and-soul/SKILL.md": {
+        "prefix8": "6066ce5f",
+        "count": 0,
+        "files": []
+      },
+      ".claude/skills/th-engineering/SKILL.md": {
+        "prefix8": "ff57caa0",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/dependency-hygiene/SKILL.md": {
+        "prefix8": "660546b1",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/engineering-bar/SKILL.md": {
+        "prefix8": "e64f1b28",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/test-rigor/SKILL.md": {
+        "prefix8": "c485f7cd",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      }
+    },
+    "digestHits64Hex": {
+      "AGENTS.md": {
+        "sha256": "0858b533d42dd2f4f27b0447aa8e61cc64ceedb16fdeb9876c81bdc2a313caea",
+        "count": 0,
+        "files": []
+      },
+      "CLAUDE.md": {
+        "sha256": "918b1c90559355ef78f33fdf3562f2b021ef8bdfd8a5c8415e5decd44934de55",
+        "count": 0,
+        "files": []
+      },
+      ".syzygy/governance/decisions/PROCESS-LESSONS.md": {
+        "sha256": "bc4ad3f4b0c7a8a1d58b48d7a95e80c47de461373c373422b6d6607453ae11f5",
+        "count": 0,
+        "files": []
+      },
+      ".claude/skills/heart-and-soul/SKILL.md": {
+        "sha256": "6066ce5f9cb5571c71774c2fe8f02c309af9ed96d400e639e96ee0bb77cbd048",
+        "count": 0,
+        "files": []
+      },
+      ".claude/skills/th-engineering/SKILL.md": {
+        "sha256": "ff57caa0e9ab3f355363d274485a94af87c694c6465fa123c33858fcbd13e92d",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/dependency-hygiene/SKILL.md": {
+        "sha256": "660546b127f7dc291331cb8f624a4f891d1d877542a835f3bb62b6c2e1744ba6",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/engineering-bar/SKILL.md": {
+        "sha256": "e64f1b2802ac31611823363181572cb7e6611cd1f981342d8fad063cf4c6e5a7",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      },
+      ".claude/skills/th-engineering/subskills/test-rigor/SKILL.md": {
+        "sha256": "c485f7cdbcd4e08e36384840a53fc59b98514efa7f650f5fcaa4b7cbd7ecfc46",
+        "count": 1,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml"
+        ]
+      }
+    },
+    "manifestLockLedgerFilesNamingTargets": {
+      "count": 39,
+      "files": [
+        ".syzygy/governance/contracts/candidates/doctrine-amendment-held-derived-computation-d7/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/doctrine-amendment-inferred-first-class-d8/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/doctrine-amendment-sec3-attended-agent-session-d9/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/non-governed-narrative-profile/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/polaris-edit-repair-deletion-scenario/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/provider-route-messages-api-entry/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/public-admission-registry-entries/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-class-granular-extraction-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-container-shape-profile-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-machine-view-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-opening-index-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-readability-successor/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-release-label-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-scoped-attributes-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-state1-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-tree-framing-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/pwb-truth-policy-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/round-2026-08c/FINAL-EXACT-MANIFEST-REVIEW.md",
+        ".syzygy/governance/contracts/candidates/round-2026-08c/reviews/RD-8-exact-manifest-RAW.md",
+        ".syzygy/governance/contracts/candidates/three-surface-poc-governing-intent-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/three-surface-poc-identity-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/contracts/candidates/three-surface-poc-vocabulary-epistemic-amendment/IMPACT-LEDGER.md",
+        ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+        "docs/evidence/syzygy-3efd-21/ledger-packs-thesis-mutation-2026-11-22-r2.json",
+        "docs/evidence/syzygy-3efd-21/ledger-packs-thesis-mutation-2026-11-22.json",
+        "docs/evidence/syzygy-bpyt-1-7/evidence-manifest.json",
+        "docs/evidence/test-clocks-review-2026-10-27/r1/results/main-moved-paths.txt",
+        "docs/evidence/test-clocks-review-2026-10-27/r2/results/main-moved-paths.txt",
+        "docs/evidence/test-clocks-review-2026-10-27/r3/results/build-record-on-merge.log",
+        "docs/evidence/test-clocks-review-2026-10-27/r3/results/main-moved-paths.txt",
+        "docs/evidence/test-clocks-review-2026-10-27/r4/results/main-moved-paths-f7ea8584.txt",
+        "docs/reviews/R-GP-IMPL-TEST-CLOCKS-1-RAW.md",
+        "docs/reviews/R-GP-IMPL-TEST-CLOCKS-2-RAW.md",
+        "docs/reviews/R-GP-IMPL-TEST-CLOCKS-3-RAW.md",
+        "docs/reviews/R-GP-IMPL-TEST-CLOCKS-4-RAW.md",
+        "docs/reviews/R-PR404-DOSSIER-BLOCKERS-1-RAW.md",
+        "scripts/build_act_ledger.py"
+      ]
+    },
+    "actLedgerMentions": {
+      ".codex/skills": false,
+      ".claude/skills": false,
+      "AGENTS.md": false,
+      "PROCESS-LESSONS.md": false
+    }
+  }
+}
