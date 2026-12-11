@@ -483,6 +483,10 @@ describe('the real launcher: one process per attempt, in the working directory, 
         options, namespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/base/2.1.341/CONFINEMENT-RECORD.json',
         view: { namespace: viewNamespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/view/2.1.341/CONFINEMENT-RECORD.json' },
       },
+      '2.1.345': {
+        options, namespace, proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/base/2.1.345/CONFINEMENT-RECORD.json',
+        view: { namespace: viewNamespace, proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/view/2.1.345/CONFINEMENT-RECORD.json' },
+      },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
     // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
@@ -490,7 +494,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
       { version, file: entry.proof, namespace: entry.namespace, view: false },
       ...(entry.view === undefined ? [] : [{ version, file: entry.view.proof, namespace: entry.view.namespace, view: true }]),
     ]);
-    expect(proofs.filter((proof) => proof.view)).toHaveLength(3);
+    expect(proofs.filter((proof) => proof.view)).toHaveLength(4);
     for (const { version, file, namespace: bound, view } of proofs) {
       const proof = JSON.parse(readFileSync(fileURLToPath(new URL(`../../../../${file}`, import.meta.url)), 'utf8')) as {
         tool: { version: string; binary: { path: string; sha256: string } }; optionsSha256: string; namespaceSha256: string; verdict: string;
@@ -504,6 +508,10 @@ describe('the real launcher: one process per attempt, in the working directory, 
       expect(proof.predicates.length > 0 && proof.predicates.every((row) => row.holds)).toBe(true);
       expect(proof.predicates).toHaveLength(view ? 25 : 21);
     }
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.345 (Claude Code)', false)).toBeUndefined();
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.345 (Claude Code)', true)).toBeUndefined();
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', false)).toContain('not a version its confinement was proven at');
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', true)).toContain('not a version its confinement was proven at');
   });
 
   it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {

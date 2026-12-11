@@ -1,0 +1,878 @@
+{
+  "epistemic": "Observed",
+  "bead": "syzygy-bpyt.3.1",
+  "finding": "GT-5",
+  "scope": "Descriptor-driven PatchPackage engine (scripts/syzygy_gov/package.py) extending scripts/pwb_requirement_amendment.py and migrating all 3 unperformed candidate builders currently in-tree.",
+  "baseCommit": "d92ac9ed6dbe129dedb8d794a64d340aec81c390",
+  "implementationCommit": "76002f9d0dbdb178cd9f1ea2a534ab3526d97b54",
+  "pythonRuntime": "3.14.4",
+  "subjects": {
+    "scripts/pwb_requirement_amendment.py": {
+      "sha256": "835e4b4e8f047060580d580f78bdb4eb0dd0dad283d151849c871bef80593a87",
+      "lines": 82
+    },
+    "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
+      "sha256": "6c4b0b5b94ceaa77d1817920c60c10a17a8ec759362becb4566995b0a132b41c",
+      "lines": 506
+    },
+    "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
+      "sha256": "e7f5c1bf5a192303885bc3e5962d3fce82cc2d6763c27965ed163dce3bf07a4d",
+      "lines": 466
+    },
+    "scripts/build_pwb_registry_loaded_profile_amendment.py": {
+      "sha256": "20a8787c0de0c2a4d015a44ae45c85fe8c6be30e6d127e9c2ee553d82c6a1b97",
+      "lines": 1768
+    },
+    "scripts/syzygy_gov/package.py": {
+      "sha256": "7b7c31b9ae6e20a43935ea5d7b382ee42ce130de3673323692bd43191dda70cf",
+      "lines": 2049
+    },
+    "scripts/syzygy_gov/descriptors/pwb-behavior-contract-repin-tree-framing.json": {
+      "sha256": "1f7417c832ab52db407b74593aae42a9a4017216b8664c9498ee62abe1e601bd",
+      "lines": 70
+    },
+    "scripts/syzygy_gov/descriptors/polaris-dossier-local-agent-mode-v1-7.json": {
+      "sha256": "b40aa6253e938f329007ce4246b4841fe791156bbf1264d06258102f9bf11699",
+      "lines": 111
+    },
+    "scripts/syzygy_gov/descriptors/pwb-registry-loaded-profile-amendment.json": {
+      "sha256": "24828329b03afa9204ab41acb2907d8c840cc76f9e132e8b08f5eb4c75ac60d2",
+      "lines": 176
+    },
+    "scripts/syzygy_gov/__init__.py": {
+      "sha256": "bac815c51a7a143b0f4f64c51d994caf781077ccbad655cdaee1b1d866abb80b",
+      "lines": 13
+    },
+    "scripts/test_syzygy_gov.py": {
+      "sha256": "f24281d40be4c490858994a70cccb4ce6085f68b694b3a4a48fa3bef3783df2c",
+      "lines": 555
+    },
+    "scripts/README.md": {
+      "sha256": "e20526d1c5274cb1613d49f4bf68ecd9bda860b841f0f80fd21d681f5caaddf0",
+      "lines": 209
+    }
+  },
+  "buildScriptCensusAtBase": {
+    "totalBuildScripts": 58,
+    "performedFrozenBuilders": 45,
+    "nonPatchGenerators": 10,
+    "unperformedCandidateBuildersMigrated": 3,
+    "migratedBuilders": [
+      "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+      "scripts/build_pwb_registry_loaded_profile_amendment.py"
+    ],
+    "extendedEngineBridge": "scripts/pwb_requirement_amendment.py",
+    "alreadyRetiredPriorToBase": [
+      "scripts/build_pwb_release_label_amendment.py",
+      "scripts/build_provider_route_messages_api_entry.py",
+      "scripts/build_polaris_edit_repair_deletion_scenario.py",
+      "scripts/build_public_admission_registry_entries.py",
+      "scripts/build_public_egress_v2.py"
+    ]
+  },
+  "liveToolingLines": {
+    "migratedFourPythonScriptsBefore": 4684,
+    "migratedFourPythonScriptsAfter": 2822,
+    "migratedFourPythonScriptsDelta": -1862,
+    "perMigratedScriptBefore": {
+      "scripts/pwb_requirement_amendment.py": {
+        "total": 825,
+        "nonSelftest": 679,
+        "selftest": 146
+      },
+      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
+        "total": 836,
+        "nonSelftest": 481,
+        "selftest": 355
+      },
+      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
+        "total": 701,
+        "nonSelftest": 522,
+        "selftest": 179
+      },
+      "scripts/build_pwb_registry_loaded_profile_amendment.py": {
+        "total": 2322,
+        "nonSelftest": 1807,
+        "selftest": 515
+      }
+    },
+    "perMigratedScriptAfter": {
+      "scripts/pwb_requirement_amendment.py": {
+        "total": 82,
+        "nonSelftest": 82,
+        "selftest": 0
+      },
+      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
+        "total": 506,
+        "nonSelftest": 277,
+        "selftest": 229
+      },
+      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
+        "total": 466,
+        "nonSelftest": 280,
+        "selftest": 186
+      },
+      "scripts/build_pwb_registry_loaded_profile_amendment.py": {
+        "total": 1768,
+        "nonSelftest": 1454,
+        "selftest": 314
+      }
+    },
+    "nonSelftestMigratedBefore": 3489,
+    "nonSelftestMigratedAfter": 2093,
+    "nonSelftestMigratedDelta": -1396,
+    "selftestMigratedBefore": 1195,
+    "selftestMigratedAfter": 729,
+    "enginePackagePyBreakdown": {
+      "total": 2049,
+      "nonSelftest": 1679,
+      "selftest": 370
+    },
+    "descriptorsJsonLines": 357,
+    "netMigratedPlusEnginePythonBefore": 4684,
+    "netMigratedPlusEnginePythonAfter": 4871,
+    "netMigratedPlusEnginePythonDelta": 187,
+    "allScriptsEstateBefore": {
+      "files": 142,
+      "lines": 126135
+    },
+    "allScriptsEstateAfter": {
+      "files": 146,
+      "lines": 126858
+    },
+    "allScriptsEstateDeltaLines": 723
+  },
+  "committedCandidateArtifactsUnchanged": [
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/PWB-EFFECT-REPIN-MANIFEST.txt",
+      "bytes": 744,
+      "sha256": "9214191663ea076b331acad63f6d2b1789ed1bbf5a8a17c5acf406213b36a227",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/proposed/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json.patch",
+      "bytes": 1415,
+      "sha256": "ccc48506f7482c78353e4183576e5632015f94d3f552a7e22b28955369ad07b6",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/proposed/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json.patch",
+      "bytes": 1137,
+      "sha256": "4c81a2ef0da54c8c48c4f266471bef6d8c2f5203a44b58b95d5da69c4df5c822",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-registry-loaded-profile-amendment/PWB-LOADED-PROFILE-AMENDMENT-MANIFEST.txt",
+      "bytes": 712,
+      "sha256": "d0301a2e98faaf0409e4a9cf586e5d225fbae7877328d2c1a2c17cdf190b172f",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-registry-loaded-profile-amendment/proposed/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json.patch",
+      "bytes": 18368,
+      "sha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7/PROPOSED-SUBJECTS.json",
+      "bytes": 1233,
+      "sha256": "ec47b5672a1229f15c121430ad584dfc5965dafefbd7b4f3fa2581e3d6d41c54",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7/proposed/spec.md.patch",
+      "bytes": 125349,
+      "sha256": "7ab588860a6690d2e78b64032f6b87554eb552bb3b24aa2ec8174774c173908f",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7/proposed/design.md.patch",
+      "bytes": 5014,
+      "sha256": "a247206d79a7a4f4c73dd67b0b02f0f357763c78b0c6f98279ab056c57ac0a5b",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7/proposed/proposal.md.patch",
+      "bytes": 1925,
+      "sha256": "ae5dcab4ade24395cfe1e06f8bcb617a1123b4c3f3591dc4abfe3bcdc67a882a",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-accessible-name-amendment/PWB-ACCESSIBLE-NAME-AMENDMENT-MANIFEST.txt",
+      "bytes": 1954,
+      "sha256": "f794d73536f55b916fa09bff8504cecf7b9b67d225c0cc0916211184cbb95490",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-accessible-name-amendment/proposed/GOVERNING-DEPENDENCIES.md.patch",
+      "bytes": 543,
+      "sha256": "b070502c2558574bfae3cafa4aa62e2f38b6c9b2affe0388370d755a3cdc821d",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-opening-index-amendment/PWB-OPENING-INDEX-AMENDMENT-MANIFEST.txt",
+      "bytes": 1952,
+      "sha256": "1afaa59d9e127c575c00770f8c6b2dffcaf099300dac23ec4c5e202b893178de",
+      "unchanged": true
+    },
+    {
+      "path": ".syzygy/governance/contracts/candidates/pwb-opening-index-amendment/proposed/GOVERNING-DEPENDENCIES.md.patch",
+      "bytes": 543,
+      "sha256": "4188dcc33f94b81a3627a4521f5c5574be88bb4c36a65ac2fd1c8c10d3b3178f",
+      "unchanged": true
+    }
+  ],
+  "goldenNonSelftestCliParity": {
+    "casesChecked": 17,
+    "allByteIdentical": true,
+    "note": "Covers all 17 non-selftest CLI invocations (--check, --diff, --manifest-digest, bare invocation, --apply without --at-adoption, --print-affected-ids, --write-subjects). Selftests are verified separately: repin-tree-framing (56/56 pass after updating stale V1-V5 literal to performed V1-V8), v1.7 (19/19 non-archived domain predicates pass), loaded-profile (268/268 full domain predicates incl. Node witness pass over replayed .18 base; 101/101 pure-Python predicates run in test_syzygy_gov).",
+    "cases": [
+      {
+        "case": "repin_tf_check",
+        "command": [
+          "python3",
+          "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+          "--check"
+        ],
+        "exit": 1,
+        "stdoutBytes": 613,
+        "stdoutSha256": "6d69c4def390a7120dca0857dbd9d33a93785aa2278b677f453ef040593f84a8",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "repin_tf_diff",
+        "command": [
+          "python3",
+          "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+          "--diff"
+        ],
+        "exit": 0,
+        "stdoutBytes": 2552,
+        "stdoutSha256": "b58bbb6d337672c4ef97b9a44044333428267d0de6c126c023f9a0ec4c738f4c",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "repin_tf_digest",
+        "command": [
+          "python3",
+          "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+          "--manifest-digest"
+        ],
+        "exit": 0,
+        "stdoutBytes": 65,
+        "stdoutSha256": "a4062fea74b048de100599fe30291e5b0ca66c1d7a85367381915f5e94784f77",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "repin_tf_bare",
+        "command": [
+          "python3",
+          "scripts/build_pwb_behavior_contract_repin_tree_framing.py"
+        ],
+        "exit": 2,
+        "stdoutBytes": 77,
+        "stdoutSha256": "d206db93c455fd3f00ca0a164e3e3fe161773a0f91f8523d99fc9fb9f1156639",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "repin_tf_apply_no_flag",
+        "command": [
+          "python3",
+          "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+          "--apply",
+          "registry"
+        ],
+        "exit": 2,
+        "stdoutBytes": 116,
+        "stdoutSha256": "3e8fc22965a020be9db0890c5441283bd0144404535ff6c84af50ee54ddad741",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "loaded_profile_check",
+        "command": [
+          "python3",
+          "scripts/build_pwb_registry_loaded_profile_amendment.py",
+          "--check"
+        ],
+        "exit": 1,
+        "stdoutBytes": 841,
+        "stdoutSha256": "94cb75453a54cebe6a032d693a165fbbe6a7a08b9581a34784b67df79fa8714b",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "loaded_profile_diff",
+        "command": [
+          "python3",
+          "scripts/build_pwb_registry_loaded_profile_amendment.py",
+          "--diff"
+        ],
+        "exit": 0,
+        "stdoutBytes": 18368,
+        "stdoutSha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "loaded_profile_bare",
+        "command": [
+          "python3",
+          "scripts/build_pwb_registry_loaded_profile_amendment.py"
+        ],
+        "exit": 2,
+        "stdoutBytes": 75,
+        "stdoutSha256": "3d1e91740411602eb2e53dc4c755818e4065dea04dfb000d41c9cbd2e19fdafd",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "loaded_profile_apply_no_flag",
+        "command": [
+          "python3",
+          "scripts/build_pwb_registry_loaded_profile_amendment.py",
+          "--apply"
+        ],
+        "exit": 2,
+        "stdoutBytes": 135,
+        "stdoutSha256": "6a0d174dbd156dfad60d705afdaa99e8f9cf77120f327676cb7451c803d97c7c",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "v17_check",
+        "command": [
+          "python3",
+          "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+          "--check"
+        ],
+        "exit": 1,
+        "stdoutBytes": 2836,
+        "stdoutSha256": "dab2f98041390176cc1d91949915e6fa37c725e640e5b9534037cf6599e56366",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "v17_print_affected_ids",
+        "command": [
+          "python3",
+          "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+          "--print-affected-ids"
+        ],
+        "exit": 2,
+        "stdoutBytes": 62,
+        "stdoutSha256": "5cc8228a1ca805cba81ad29ae2823bc1d460d3bc5266524817c48ca6991fb15b",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "accessible_name_check",
+        "command": [
+          "python3",
+          "scripts/build_pwb_accessible_name_amendment.py",
+          "--check"
+        ],
+        "exit": 1,
+        "stdoutBytes": 294,
+        "stdoutSha256": "143a49e7fe2cd728cc7a01a21e7acb8b75c291d20bfbe1b25ae27e3a41c8e2b8",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "accessible_name_diff",
+        "command": [
+          "python3",
+          "scripts/build_pwb_accessible_name_amendment.py",
+          "--diff"
+        ],
+        "exit": 0,
+        "stdoutBytes": 7688,
+        "stdoutSha256": "d2c28731f082db564390ffad66ccd088af090a72832206c5f2e4ee86e3cd6835",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "accessible_name_bare",
+        "command": [
+          "python3",
+          "scripts/build_pwb_accessible_name_amendment.py"
+        ],
+        "exit": 2,
+        "stdoutBytes": 56,
+        "stdoutSha256": "660e1c0ecee1447edd25fa07aef93fe266197d15501a79b74890c278d2a1cb3c",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "accessible_name_apply_no_flag",
+        "command": [
+          "python3",
+          "scripts/build_pwb_accessible_name_amendment.py",
+          "--apply"
+        ],
+        "exit": 2,
+        "stdoutBytes": 118,
+        "stdoutSha256": "033e0e79a23d1c611ace42eba765cc9ac11a268cbaeb41dfcf6a611897dff6ff",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "opening_index_check",
+        "command": [
+          "python3",
+          "scripts/build_pwb_opening_index_amendment.py",
+          "--check"
+        ],
+        "exit": 1,
+        "stdoutBytes": 292,
+        "stdoutSha256": "1d1f7870b7f67448bfdbf94f9fea1af0430c3917be29c73134b00b8089f0ba73",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      },
+      {
+        "case": "opening_index_diff",
+        "command": [
+          "python3",
+          "scripts/build_pwb_opening_index_amendment.py",
+          "--diff"
+        ],
+        "exit": 0,
+        "stdoutBytes": 11820,
+        "stdoutSha256": "b7704f773154a0916932e09273550b472c4aef4f130c0a44e574072ecaf9b657",
+        "stderrBytes": 0,
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteIdenticalToBase": true
+      }
+    ]
+  },
+  "goldenRegeneratedArtifactParity": {
+    "packagesChecked": 3,
+    "allByteIdentical": true,
+    "packages": [
+      {
+        "package": "pwb-behavior-contract-repin-tree-framing",
+        "artifact": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/PWB-EFFECT-REPIN-MANIFEST.txt",
+        "beforeSha256": "9214191663ea076b331acad63f6d2b1789ed1bbf5a8a17c5acf406213b36a227",
+        "afterSha256": "9214191663ea076b331acad63f6d2b1789ed1bbf5a8a17c5acf406213b36a227",
+        "committedSha256": "9214191663ea076b331acad63f6d2b1789ed1bbf5a8a17c5acf406213b36a227",
+        "byteIdentical": true
+      },
+      {
+        "package": "pwb-registry-loaded-profile-amendment",
+        "artifact": ".syzygy/governance/contracts/candidates/pwb-registry-loaded-profile-amendment/PWB-LOADED-PROFILE-AMENDMENT-MANIFEST.txt",
+        "beforeSha256": "d0301a2e98faaf0409e4a9cf586e5d225fbae7877328d2c1a2c17cdf190b172f",
+        "afterSha256": "d0301a2e98faaf0409e4a9cf586e5d225fbae7877328d2c1a2c17cdf190b172f",
+        "committedSha256": "d0301a2e98faaf0409e4a9cf586e5d225fbae7877328d2c1a2c17cdf190b172f",
+        "proposedSubjectSha256": "0bde31ebe515831005dddbdeeb774e8f2b4c89f8c760749497544eb378f33510",
+        "byteIdentical": true
+      },
+      {
+        "package": "polaris-dossier-local-agent-mode-v1-7",
+        "artifact": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7/PROPOSED-SUBJECTS.json",
+        "beforeSha256": "ec47b5672a1229f15c121430ad584dfc5965dafefbd7b4f3fa2581e3d6d41c54",
+        "afterSha256": "ec47b5672a1229f15c121430ad584dfc5965dafefbd7b4f3fa2581e3d6d41c54",
+        "committedSha256": "ec47b5672a1229f15c121430ad584dfc5965dafefbd7b4f3fa2581e3d6d41c54",
+        "affectedIdsBeforeSha256": "aea405926b545d7a56cf8f86f08679bd47680747c291a48a866b97e8bec34ef3",
+        "affectedIdsAfterSha256": "aea405926b545d7a56cf8f86f08679bd47680747c291a48a866b97e8bec34ef3",
+        "proposedSubjectSha256s": {
+          "spec": "7df4fdfda007f465a2d42a20720490c391a3d3cc0b3d6b7500dcb771b4d09228",
+          "design": "fb762116d0f93660720921528a48472701fa73bfffe37f4fb961ae62a0a31100",
+          "proposal": "e06e748f3533bbf73fbf7ba65c166fa90f6ff234d5844442455e28a22e73ae25"
+        },
+        "byteIdentical": true
+      }
+    ]
+  },
+  "preAdoptionBridgeParity": {
+    "historicalCommitsChecked": {
+      "accessible-name": {
+        "commit": "e5cf8124ef70",
+        "check_rc": 1,
+        "check_stdout": "ACCESSIBLE-NAME CANDIDATE FINDINGS:\n  sibling pwb-opening-index-amendment is listed performed but its record is missing: PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md\n",
+        "write_rc": 0,
+        "write_stdout": "wrote the derived GOVERNING-DEPENDENCIES patch and .syzygy/governance/contracts/candidates/pwb-accessible-name-amendment/PWB-ACCESSIBLE-NAME-AMENDMENT-MANIFEST.txt\n",
+        "manifest_sha256": "f794d73536f55b916fa09bff8504cecf7b9b67d225c0cc0916211184cbb95490",
+        "manifest_unchanged": true,
+        "gov_patch_sha256": "b070502c2558574bfae3cafa4aa62e2f38b6c9b2affe0388370d755a3cdc821d",
+        "gov_patch_unchanged": true,
+        "selftest_rc": null,
+        "selftest_stdout": null
+      },
+      "opening-index": {
+        "commit": "cf0a719d2126",
+        "check_rc": 0,
+        "check_stdout": "opening-index candidate matches 11 proposed subjects (2 patched); 17 requirements, 63 scenarios; structure, regeneration, contract coverage, sibling classification and pending-sibling composition (pairwise, and one result in every order) verify\n",
+        "write_rc": 0,
+        "write_stdout": "wrote the derived GOVERNING-DEPENDENCIES patch and .syzygy/governance/contracts/candidates/pwb-opening-index-amendment/PWB-OPENING-INDEX-AMENDMENT-MANIFEST.txt\n",
+        "manifest_sha256": "1afaa59d9e127c575c00770f8c6b2dffcaf099300dac23ec4c5e202b893178de",
+        "manifest_unchanged": true,
+        "gov_patch_sha256": "4188dcc33f94b81a3627a4521f5c5574be88bb4c36a65ac2fd1c8c10d3b3178f",
+        "gov_patch_unchanged": true,
+        "selftest_rc": 0,
+        "selftest_stdout": "position selftest: 4 fixtures fail closed with named findings\nselftest: 50 structure mutants, declaration tampering, patch drift, drifted composition, divergent and failing application orders, a patch that applies nowhere, the order-search cap, --check's use of the all-orders predicate and an unclassified sibling all fail closed on their own predicates\n"
+      }
+    },
+    "verifiedByteIdentical": true
+  },
+  "rule6DataCorruptionMutants": {
+    "total": 9,
+    "killed": 9,
+    "mutants": [
+      {
+        "id": "corrupt-patch",
+        "target": "candidates/demo/proposed/subject.md.patch",
+        "old": "-line two\n+line two updated\n",
+        "new": "-line two CORRUPTED\n+line two updated\n",
+        "findings": [
+          "package 'rule6-demo' patches apply neither forward nor in reverse"
+        ],
+        "killed": true
+      },
+      {
+        "id": "multi-target-patch",
+        "target": "candidates/demo/proposed/subject.md.patch",
+        "old": "<single target>",
+        "new": "\n--- a/docs/extra.md\n+++ b/docs/extra.md\n@@ -1 +1 @@\n-x\n+y\n",
+        "findings": [
+          "subject.md.patch targets ['docs/subject.md', 'docs/extra.md'], expected exactly one declared patched subject",
+          "package 'rule6-demo' patches apply neither forward nor in reverse"
+        ],
+        "killed": true
+      },
+      {
+        "id": "corrupt-manifest-digest",
+        "target": "candidates/demo/MANIFEST.txt",
+        "old": "e72b3d9acb80c95f4e4b4102435a35c78222e33513152d4223ddcdd68aa0eb4e",
+        "new": "0000000000000000000000000000000000000000000000000000000000000000",
+        "findings": [
+          "manifest differs from exact regeneration over the proposed bytes"
+        ],
+        "killed": true
+      },
+      {
+        "id": "corrupt-manifest-path",
+        "target": "candidates/demo/MANIFEST.txt",
+        "old": "  docs/subject.md",
+        "new": "  docs/other.md",
+        "findings": [
+          "manifest row population or path differs",
+          "manifest differs from exact regeneration over the proposed bytes"
+        ],
+        "killed": true
+      },
+      {
+        "id": "corrupt-subject",
+        "target": "docs/subject.md",
+        "old": "line two\n",
+        "new": "line two TAMPERED\n",
+        "findings": [
+          "package 'rule6-demo' patches apply neither forward nor in reverse"
+        ],
+        "killed": true
+      },
+      {
+        "id": "extra-proposed-patch",
+        "target": "candidates/demo/proposed/extra.patch",
+        "old": "<absent>",
+        "new": "<duplicate patch file>",
+        "findings": [
+          "proposed/*.patch population is ['extra.patch', 'subject.md.patch', 'subject2.md.patch'], expected ['subject.md.patch', 'subject2.md.patch']"
+        ],
+        "killed": true
+      },
+      {
+        "id": "noop-patch",
+        "target": "candidates/demo/proposed/subject.md.patch",
+        "old": "-line two\n+line two updated\n",
+        "new": "-line two\n+line two\n",
+        "findings": [
+          "the proposed patch changes nothing: docs/subject.md"
+        ],
+        "killed": true
+      },
+      {
+        "id": "apply-without-at-adoption-refused",
+        "target": "PatchPackage.apply(at_adoption=False)",
+        "old": "at_adoption=True",
+        "new": "at_adoption=False",
+        "exit": 2,
+        "subjectUnchanged": true,
+        "killed": true
+      },
+      {
+        "id": "apply-partial-subset-refused",
+        "target": "PatchPackage.apply(at_adoption=True, keys=['doc'])",
+        "old": "keys=['doc','doc2']",
+        "new": "keys=['doc'] with allow_subject_subset=False",
+        "exit": 2,
+        "subjectUnchanged": true,
+        "killed": true
+      }
+    ]
+  },
+  "rule6SourcePredicateMutants": {
+    "subject": "scripts/syzygy_gov/package.py",
+    "subjectSha256": "7b7c31b9ae6e20a43935ea5d7b382ee42ce130de3673323692bd43191dda70cf",
+    "ranAtCommit": "76002f9d0dbdb178cd9f1ea2a534ab3526d97b54",
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest scripts/test_syzygy_gov.py",
+    "pycachePurgedBeforeEveryMutant": true,
+    "total": 19,
+    "killed": 19,
+    "mutants": [
+      {
+        "id": "descriptor-schema-check",
+        "old": "        if not isinstance(data, Mapping) or data.get(\"schema\") != DESCRIPTOR_SCHEMA:",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_descriptor_validation_and_registry (scripts.test_syzygy_gov.PatchPackageTest.test_descriptor_validation_and_registry)"
+        ]
+      },
+      {
+        "id": "safe-rel-path-traversal",
+        "old": "    if rel.is_absolute() or \"..\" in rel.parts:",
+        "new": "    if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_descriptor_validation_and_registry (scripts.test_syzygy_gov.PatchPackageTest.test_descriptor_validation_and_registry)"
+        ]
+      },
+      {
+        "id": "duplicate-subject-key",
+        "old": "        if len({s.key for s in subjects}) != len(subjects):",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_descriptor_validation_and_registry (scripts.test_syzygy_gov.PatchPackageTest.test_descriptor_validation_and_registry)"
+        ]
+      },
+      {
+        "id": "state-absent-check",
+        "old": "        if not (r / self.descriptor.candidate_dir).is_dir():\n            return STATE_ABSENT",
+        "new": "        if False:\n            return STATE_ABSENT",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL absent package verifies cleanly without v1.7 record"
+        ]
+      },
+      {
+        "id": "patch-population-exact-check",
+        "old": "            if names != expected:\n                findings.append(f\"proposed/*.patch population is {names}, expected {expected}\")",
+        "new": "            if False:\n                findings.append(f\"proposed/*.patch population is {names}, expected {expected}\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 extra patch fails verify",
+          "FAIL stray patch keeps state/build aligned while verify flags population"
+        ]
+      },
+      {
+        "id": "patch-multi-target-check",
+        "old": "                if len(targets) != 1:\n                    findings.append(f\"{patch.name} targets {targets}, expected exactly one declared patched subject\")",
+        "new": "                if False:\n                    findings.append(f\"{patch.name} targets {targets}, expected exactly one declared patched subject\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "ERROR: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+        ]
+      },
+      {
+        "id": "patch-undeclared-target-check",
+        "old": "                elif check_declared_targets and pathlib.Path(targets[0]) not in declared:",
+        "new": "                elif False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 undeclared patch target fails verify"
+        ]
+      },
+      {
+        "id": "sibling-undeclared-check",
+        "old": "                    if rel not in allowed:\n                        findings.append(f\"undeclared sibling patches the same subject: {rel}; ask which act goes first (an owner question) and rebase before either act\")",
+        "new": "                    if False:\n                        findings.append(f\"undeclared sibling patches the same subject: {rel}; ask which act goes first (an owner question) and rebase before either act\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 undeclared sibling patch fails while declared sibling passes"
+        ]
+      },
+      {
+        "id": "predecessor-digest-check",
+        "old": "        if sha256(body) != want:\n            where = \"the tree with the patch reversed\" if is_perf else \"the subject\"",
+        "new": "        if False:\n            where = \"the tree with the patch reversed\" if is_perf else \"the subject\"",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 predecessor_records detects subject digest mismatch"
+        ]
+      },
+      {
+        "id": "unpatched-subject-moved-check",
+        "old": "                elif s.path not in patched and moved:",
+        "new": "                elif False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 unpatched subject moved by patch fails verify"
+        ]
+      },
+      {
+        "id": "delta-clause-reproduction-check",
+        "old": "        if work[rel].encode(\"utf-8\") != after[rel]:",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 non-reproducing delta clause fails delta_clause_findings",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL mutated delta: Proposed block differs from patch"
+        ]
+      },
+      {
+        "id": "manifest-row-population-check",
+        "old": "            if [path for _sha, path in parse_manifest_rows(manifest_text)] != exp_paths:",
+        "new": "            if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 corrupt manifest path fails verify"
+        ]
+      },
+      {
+        "id": "manifest-exact-match-check",
+        "old": "        if manifest_text != expected:",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 corrupt manifest digest fails verify",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL mutated PROPOSED-SUBJECTS.json fails as stale"
+        ]
+      },
+      {
+        "id": "governing-source-digest-check",
+        "old": "        if m.group(1) != sha256(proposed[dg.spec_path]):",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 governing patch wrong source digest fails verify"
+        ]
+      },
+      {
+        "id": "governing-exact-regeneration-check",
+        "old": "        if text != generated:\n            return [\"proposed GOVERNING-DEPENDENCIES differs from regeneration\"]",
+        "new": "        if False:\n            return [\"proposed GOVERNING-DEPENDENCIES differs from regeneration\"]",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 tampered derived governing patch fails verify"
+        ]
+      },
+      {
+        "id": "noop-patch-refusal-check",
+        "old": "                if s.path in patched and not moved:",
+        "new": "                if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+        ]
+      },
+      {
+        "id": "apply-at-adoption-gate",
+        "old": "        if policy.require_at_adoption and not at_adoption:",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL apply without --at-adoption refuses",
+          "FAIL apply partial subject subset refuses when allow_subject_subset=False",
+          "FAIL apply partial subject subset writes only selected subject when allow_subject_subset=True",
+          "FAIL apply transitions unapplied -> applied and verifies"
+        ]
+      },
+      {
+        "id": "apply-subject-subset-gate",
+        "old": "            if not policy.allow_subject_subset and selected != declared_keys:",
+        "new": "            if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL apply partial subject subset refuses when allow_subject_subset=False",
+          "FAIL apply partial subject subset writes only selected subject when allow_subject_subset=True",
+          "FAIL apply transitions unapplied -> applied and verifies"
+        ]
+      },
+      {
+        "id": "all-orders-divergence-check",
+        "old": "    if len(results) > 1:\n        findings.append(f\"pending spec patches give {len(results)} different results across the {len(paths)}! application orders\")",
+        "new": "    if False:\n        findings.append(f\"pending spec patches give {len(results)} different results across the {len(paths)}! application orders\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_pwb_requirement_amendment_bridge_compatibility (scripts.test_syzygy_gov.PatchPackageTest.test_pwb_requirement_amendment_bridge_compatibility)"
+        ]
+      }
+    ]
+  }
+}

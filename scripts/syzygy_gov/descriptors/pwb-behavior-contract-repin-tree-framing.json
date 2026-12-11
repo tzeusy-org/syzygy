@@ -1,0 +1,70 @@
+{
+  "schema": "syzygy-patch-package/1",
+  "id": "pwb-behavior-contract-repin-tree-framing",
+  "version": "1.0",
+  "title": "PWB BEHAVIOUR-CONTRACT RE-PIN (TREE FRAMING) EFFECT AMENDMENT MANIFEST",
+  "label": "PWB behaviour-contract re-pin (tree framing)",
+  "candidate_dir": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing",
+  "proposed_dir": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/proposed",
+  "subjects": [
+    {
+      "key": "registry",
+      "path": ".syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json",
+      "patch": "POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json.patch",
+      "act_type": "adopt-registry-entry",
+      "predecessor_record": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md",
+      "record": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-TREE-FRAMING-REPIN-ACT.md",
+      "locate": "entry"
+    },
+    {
+      "key": "policy",
+      "path": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+      "patch": "POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json.patch",
+      "act_type": "approve-policy",
+      "predecessor_record": ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-BEHAVIOR-CONTRACT-REPIN-ACT.md",
+      "record": ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-TREE-FRAMING-REPIN-ACT.md",
+      "locate": "top"
+    }
+  ],
+  "manifest": {
+    "path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin-tree-framing/PWB-EFFECT-REPIN-MANIFEST.txt",
+    "format": "sha256_manifest",
+    "header_lines": [
+      "# PWB BEHAVIOUR-CONTRACT RE-PIN (TREE FRAMING) EFFECT AMENDMENT MANIFEST",
+      "# Candidate; this file and its rows bind nothing by themselves.",
+      "# 2 artifacts; rows sorted by codepoint path; each row hashes the PROPOSED",
+      "# bytes (the act-in-force bytes with proposed/<name>.patch applied) and is",
+      "# the argument of one superseding act over that subject.",
+      "# Each row requires its own separate owner act; neither row binds the other."
+    ],
+    "sort_by_path": true,
+    "require_present": true
+  },
+  "affected_identifiers": [
+    "polaris-project-wide-butlers-model",
+    "pwb-tree-framing-amendment-v1.0"
+  ],
+  "phrase": "ADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY: <sha256> | APPROVE POLARIS BUTLERS SECRET-CLASSIFICATION POLICY: <sha256>",
+  "base_resolution": {
+    "mode": "predecessor_records",
+    "exact_patch_population": true,
+    "allow_noop": false
+  },
+  "apply_policy": {
+    "require_at_adoption": true,
+    "allow_subject_subset": true,
+    "refusal_message": "refusing: --apply writes over an artifact a performed act still binds; it is the adoption step. Pass --at-adoption."
+  },
+  "hooks": {
+    "verify": "build_pwb_behavior_contract_repin_tree_framing:verify_hook",
+    "summary": "build_pwb_behavior_contract_repin_tree_framing:summary_hook",
+    "selftest": "build_pwb_behavior_contract_repin_tree_framing:selftest"
+  },
+  "extra": {
+    "pwb_spec": "openspec/changes/polaris-project-wide-butlers-model/specs/polaris-project-wide-butlers-model/spec.md",
+    "signing_manifest": ".syzygy/governance/contracts/candidates/pwb-tree-framing-amendment/PWB-TREE-FRAMING-AMENDMENT-MANIFEST.txt",
+    "signing_record": ".syzygy/governance/decisions/PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md",
+    "signing_tag": "pwb-tree-framing-amendment-v1.0",
+    "signed_by": "version-tagged sign-off pwb-tree-framing-amendment-v1.0, recorded at .syzygy/governance/decisions/PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md"
+  }
+}
