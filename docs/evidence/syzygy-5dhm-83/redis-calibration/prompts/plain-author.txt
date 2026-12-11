@@ -1,1 +1,0 @@
-You are given one directory holding one repository at one commit: `/home/orca/.tmp/w-syzygy-5dhm.83/tree`. Read only files under it, and nothing else on this machine. Explain this repository to an engineer who is new to it. Write the most useful synthesis you can, as plain Markdown, to `/home/orca/.tmp/w-syzygy-5dhm.83/arms/plain.md`. You have at most 60 minutes.

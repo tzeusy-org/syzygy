@@ -27,7 +27,7 @@ here is never permission to do the work it describes.
 | `PWB-IMPLEMENTATION-PLAN.md` | The Polaris project-wide Butlers-model build plan | Same, for the PWB pipeline |
 | `THREE-SURFACE-POC.md` | How to run the bounded POC | Anyone: "how do I start this thing and see it?" |
 | `reviews/` | Active launch-gate / rewrite reviews (`trajectory-launch-gate/`, `syzygy-x0j4/`); pre-compaction historical reviews and `review-campaigns/` archived at tag `compact-archive/2026-12-governance` | A reviewer or repairer: "what did an independent reader find on an active gate?" |
-| `evidence/` | Machine-produced run records (mutation sweeps, browser and fresh-checkout runs), as JSON | Anyone checking a claim: "what did that run actually output?" |
+| `evidence/` *(archived)* | Historical pre-compaction run dumps archived at tag `evidence-archive/2026-12` (`COMPACT-03`); routine local run dumps now write to git-ignored `.syzygy/local/evidence/` | Anyone checking a historical run: `git show evidence-archive/2026-12:docs/evidence/...` |
 | `plans/` | Dated design notes for a single bead, written before the work | An implementer picking up that bead: "what shape was already decided, and by whom?" |
 | `superpowers/plans/`, `superpowers/specs/` | Spent plans and designs from an external-harness convention, kept as evidence | Someone auditing a past change: "what was the plan the work was actually done against?" |
 

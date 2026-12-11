@@ -68,6 +68,14 @@ gate artifact; a worker's own report is never one.
   merge gate satisfied by an agent's assertion is manufactured green.
   [Observed — SDR-9; trust-and-evidence.md: an LLM assertion is Inferred,
   never Observed.]
+- **Storage boundary for repository development runs (amended 2026-12-11,
+  `COMPACT-03`, superseding `GP-Q1`):** routine local run dumps (mutation
+  sweeps, browser runs, timing dumps) live in git-ignored
+  `.syzygy/local/evidence/` and are not committed to `main`. Shared durable
+  VIS-2 gate evidence is archived via annotated git tags (such as
+  `evidence-archive/2026-12`) or GitHub releases — never relying on expiring
+  90-day CI artifacts. Product execution records under `.syzygy/work/**` remain
+  separately governed by `CC-PROV-2` and `SDR-10`.
 - *Violation:* a coordinator marks a work item verified because the worker
   reported `quality-gate tests=pass`, with the underlying run output
   discarded — nothing resolvable remains behind the green mark.

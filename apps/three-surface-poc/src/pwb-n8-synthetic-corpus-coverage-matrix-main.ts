@@ -124,7 +124,7 @@ function main(): void {
     corpora: rows.map(recordCorpus),
   };
 
-  const outPath = join(REPO_ROOT, 'docs', 'evidence', `pwb-n8-synthetic-corpus-coverage-matrix-${date}.json`);
+  const outPath = join(REPO_ROOT, '.syzygy', 'local', 'evidence', `pwb-n8-synthetic-corpus-coverage-matrix-${date}.json`);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
 

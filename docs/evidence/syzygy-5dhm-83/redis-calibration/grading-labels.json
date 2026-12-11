@@ -1,8 +1,0 @@
-{
-  "coinRule": "first hex digit of sha256(answers-polaris.json) mod 2: 0 makes polaris A",
-  "coin": 0,
-  "labels": {
-    "A": "polaris",
-    "B": "plain"
-  }
-}

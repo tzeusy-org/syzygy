@@ -78,7 +78,6 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `build_boundary_register.py` | kept | 767 | Imported by check_governance.py (CG-28) | scripts/check_governance.py |
 | `build_capability_1_spec_dependencies.py` | kept | 244 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_directive_register.py` | kept | 347 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_evidence_index.py` | kept | 436 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_explanation_spec_dependencies.py` | kept | 87 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_contract_coverage.py` | kept | 607 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | scripts/battery.json |
@@ -141,7 +140,6 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `tests/test_adoption_collisions.py` | kept | 264 | Unittest suite for `scripts/check_adoption_collisions.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, CONTRIBUTING.md, scripts/check_adoption_collisions.py |
 | `tests/test_build_capability_1_spec_dependencies.py` | kept | 117 | Unittest fixtures for `scripts/build_capability_1_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_capability_1_spec_dependencies.py |
 | `tests/test_build_directive_register.py` | kept | 201 | Unittest fixtures for `scripts/build_directive_register.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_directive_register.py |
-| `tests/test_build_evidence_index.py` | kept | 235 | Unittest fixtures for `scripts/build_evidence_index.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_evidence_index.py |
 | `tests/test_build_polaris_explanation_spec_dependencies.py` | kept | 79 | Unittest fixtures for `scripts/build_polaris_explanation_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_explanation_spec_dependencies.py |
 | `tests/test_build_polaris_project_wide_spec_dependencies.py` | kept | 59 | Unittest fixtures for `scripts/build_polaris_project_wide_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_project_wide_spec_dependencies.py |
 | `tests/test_build_project_status.py` | kept | 413 | Unittest fixtures for `scripts/build_project_status.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_project_status.py |

@@ -55,8 +55,10 @@ Definition of Done, all four conditions below hold.
      rather than being edited in-change [Observed — FD-020 E1-b/E10,
      founder decision log].
 2. **Evidence retained.** Verification evidence is a **retained, resolvable
-   artifact**, not an assertion in a message or transcript (CC-TEST-3;
-   SDR-9).
+   artifact**, not an assertion in a message or transcript (CC-TEST-2;
+   SDR-9). Routine local run dumps go to git-ignored `.syzygy/local/evidence/`
+   rather than being committed to git; shared durable gate artifacts travel via
+   annotated git archive tags or GitHub releases (amended 2026-12-11, `COMPACT-03`).
 3. **New Unknowns rendered.** Any new Unknown the change introduces into a
    surface is rendered as Unknown, never defaulted to a confident state
    (VIS-2, SDR-6).

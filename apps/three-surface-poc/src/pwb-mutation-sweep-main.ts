@@ -231,7 +231,7 @@ function main(): number {
       groups: groupReports,
       summary: { groups: groupReports.length, planned, killed: planned - survived, survived, restoreFailures },
     };
-    const evidenceDir = join(REPO_ROOT, 'docs', 'evidence');
+    const evidenceDir = join(REPO_ROOT, '.syzygy', 'local', 'evidence');
     mkdirSync(evidenceDir, { recursive: true });
     const suffix = [onlyGroup, only].filter((s): s is string => s !== undefined).map((s) => s.replace(/[^a-z0-9-]/gi, '_')).join('-');
     const evidencePath = join(evidenceDir, `pwb-p4-2-mutation-sweep-${date}${suffix === '' ? '' : `-${suffix}`}.json`);

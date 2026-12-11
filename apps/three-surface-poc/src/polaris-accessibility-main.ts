@@ -31,7 +31,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const date = argument('--date') ?? new Date().toISOString().slice(0, 10);
-  const output = argument('--out') ?? join('docs', 'evidence', `pwb-p4-4-accessibility-browser-run-${date}.json`);
+  const output = argument('--out') ?? join('.syzygy', 'local', 'evidence', `pwb-p4-4-accessibility-browser-run-${date}.json`);
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const browser = await launchBrowser(executable);
   const pages = mkdtempSync(join(tmpdir(), 'syzygy-poc-a11y-'));
@@ -70,7 +70,7 @@ async function main(): Promise<number> {
       violations,
     },
   };
-  mkdirSync(join('docs', 'evidence'), { recursive: true });
+  mkdirSync(join('.syzygy', 'local', 'evidence'), { recursive: true });
   writeFileSync(output, `${JSON.stringify(evidence, null, 2)}\n`);
   process.stdout.write(`wrote ${output}: ${violations} violations across ${reports.length} variants\n`);
   return violations === 0 ? 0 : 1;

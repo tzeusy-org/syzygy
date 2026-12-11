@@ -58,11 +58,11 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 |---|---|---|
 | `CC-BAR-1` | Canonical bar adopted; precedence fixed | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:12 |
 | `CC-BAR-2` | Syzygy definition of done | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:45 |
-| `CC-BAR-3` | Comprehensible truth is a merge constraint | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:74 |
-| `CC-BAR-4` | No green without current evidence is a release constraint | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:97 |
-| `CC-BAR-5` | Risk floors no implementing agent may downgrade | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:119 |
-| `CC-BAR-6` | Evidence and review scale with declared risk, floors excepted | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:162 |
-| `CC-BAR-7` | Changes stay reviewable | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:185 |
+| `CC-BAR-3` | Comprehensible truth is a merge constraint | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:76 |
+| `CC-BAR-4` | No green without current evidence is a release constraint | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:99 |
+| `CC-BAR-5` | Risk floors no implementing agent may downgrade | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:121 |
+| `CC-BAR-6` | Evidence and review scale with declared risk, floors excepted | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:164 |
+| `CC-BAR-7` | Changes stay reviewable | `.syzygy/governance/policies/craft-and-care/engineering-bar.md`:187 |
 | `CC-DEP-1` | Liberal experimentation, disciplined promotion | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:16 |
 | `CC-DEP-2` | Stable identities anchor everything | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:68 |
 | `CC-DEP-3` | .syzygy/ is schema-versioned; migrations are identity-preserving | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:91 |
@@ -101,11 +101,11 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `CC-SEC-6` | Provenance retains hashes, never secret-bearing bodies | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:159 |
 | `CC-TEST-1` | Every defect fix ships a reproducing test; exceptions are rare and recorded | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:15 |
 | `CC-TEST-2` | Gate claims require retained, resolvable gate artifacts | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:31 |
-| `CC-TEST-3` | Determinism is verified, not assumed | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:75 |
-| `CC-TEST-4` | Deterministic or quarantined; a flaky gate poisons evidence | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:97 |
-| `CC-TEST-5` | Verification scope is declared; tests-as-spec is an explicit designation | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:136 |
-| `CC-TEST-6` | Unknown and absence paths are first-class test targets | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:156 |
-| `CC-TEST-7` | Re-check record: canonical bars 9 and 10 admitted without conflict | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:175 |
+| `CC-TEST-3` | Determinism is verified, not assumed | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:83 |
+| `CC-TEST-4` | Deterministic or quarantined; a flaky gate poisons evidence | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:105 |
+| `CC-TEST-5` | Verification scope is declared; tests-as-spec is an explicit designation | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:144 |
+| `CC-TEST-6` | Unknown and absence paths are first-class test targets | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:164 |
+| `CC-TEST-7` | Re-check record: canonical bars 9 and 10 admitted without conflict | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:183 |
 | `CC-VIZ-1` | Every encoding declares source, units, legend, Unknown behavior, and freshness | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:69 |
 | `CC-VIZ-2` | No decorative element may silently misstate project truth | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:89 |
 | `CC-VIZ-3` | Unknowns are visible, aggregated honestly, never disappeared | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:104 |

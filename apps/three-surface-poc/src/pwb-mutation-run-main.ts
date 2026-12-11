@@ -185,7 +185,7 @@ function main(): number {
         restoreFailures,
       },
     };
-    const evidenceDir = join(REPO_ROOT, 'docs', 'evidence');
+    const evidenceDir = join(REPO_ROOT, '.syzygy', 'local', 'evidence');
     mkdirSync(evidenceDir, { recursive: true });
     const evidencePath = join(evidenceDir, `pwb-mutation-run-${date}${only === undefined ? '' : `-${only.replace(/[^a-z0-9-]/gi, '_')}`}.json`);
     writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`);

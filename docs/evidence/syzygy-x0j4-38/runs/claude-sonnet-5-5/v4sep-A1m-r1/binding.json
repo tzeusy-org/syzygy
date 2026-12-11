@@ -1,8 +1,0 @@
-{
- "format": "syzygy-x0j4.38/tool-binding/1",
- "arm": "v4sep",
- "commit": "10843e098fe41e9503c0929488c340dfcb3ea5ba",
- "clean": true,
- "distFiles": 595,
- "distSha256": "7916ac42a65dcfe97e64e79c84a055b324fd742d059a309a873290974338fde6"
-}
