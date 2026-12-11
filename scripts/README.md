@@ -82,6 +82,10 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `build_polaris_project_wide_contract_coverage.py` | kept | 607 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_project_status.py` | kept | 908 | PROJECT-STATUS.md current-state act table and stamp generator/verifier (DE-3, syzygy-bpyt.9.3) | PROJECT-STATUS.md, scripts/battery.json |
+| `build_public_source_screening_scope.py` | kept | 614 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/build_public_source_screening_scope_v2.py |
+| `build_public_source_screening_scope_v2.py` | kept | 951 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/build_public_source_screening_scope_v4.py, scripts/build_public_source_screening_scope_v3.py |
+| `build_public_source_screening_scope_v3.py` | kept | 516 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/build_public_source_screening_scope_v4.py, scripts/record_public_source_screening_scope_v3_act.py |
+| `build_public_source_screening_scope_v4.py` | kept | 765 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v4_act.py |
 | `build_three_surface_poc_spec_dependencies.py` | kept | 97 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_adoption_collisions.py` | kept | 245 | Tested by tests/test_adoption_collisions.py | scripts/tests/test_adoption_collisions.py |
 | `check_governance.py` | kept | 212 | Thin CLI entry point and facade over `scripts/governance_checks/` (GT-7, syzygy-bpyt.3.3) | scripts/battery.json |
@@ -112,7 +116,10 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `poc_browser_lifetime.py` | kept | 182 | Active battery / workflow / runtime / test script | apps/three-surface-poc/src/cdp-browser.ts + cdp-browser.browser.test.ts |
 | `polaris_reading_plan.py` | kept | 95 | Active lean Polaris skill routing helper; tested by tests/test_polaris_reading_plan.py | scripts/tests/test_polaris_reading_plan.py |
 | `read_ts_exported_string_array.mjs` | kept | 53 | Helper spawned by CG-1b-kept build_public_source_screening_scope.py | scripts/build_public_source_screening_scope.py |
-| `record_public_source_screening_scope_v4_act.py` | kept | 950 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
+| `record_public_source_screening_scope_v2_act.py` | kept | 940 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v3_act.py |
+| `record_public_source_screening_scope_v3_act.py` | kept | 806 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v4_act.py |
+| `record_public_source_screening_scope_v4_act.py` | kept | 950 | Preserved recorder tested by `packages/three-surface-poc-core/src/owner-act-record.test.ts` | packages/three-surface-poc-core/src/owner-act-record.test.ts |
+| `record_versioned_signoff.py` | kept | 995 | Compatibility entry point delegating to `syzygy_gov/recorder.py`; transitive import of `record_public_source_screening_scope_v4_act.py` | scripts/record_public_source_screening_scope_v4_act.py, scripts/syzygy_gov/recorder.py |
 | `render_launch_administration.py` | kept | 996 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `run_battery.py` | kept | 233 | Single canonical governance battery runner (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, package.json |
 | `run_ci_tier.mjs` | kept | 47 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
