@@ -38,7 +38,7 @@ Repository-wide governance checks (`scripts/check_governance.py`, GT-7 / `syzygy
 - `governance_checks/currency.py` — CG-27
 - `governance_checks/meta.py` — CG-24 (registry-backed selftest coverage), CG-25 (registry-backed check owners)
 
-The unified stdlib `unittest` suite for live governance tooling (GT-8 / `syzygy-bpyt.3.4`, converged across M1b in `syzygy-bpyt.3.7`) lives under `scripts/tests/`, with shared temp-tree and temp-Git-repo helpers in `scripts/tests/support.py` and one test module per migrated tool, including `scripts/tests/test_syzygy_gov.py`. Frozen scripts (`validate_launch_administration.py`, `render_launch_administration.py`, `build_pwb_registry_machine_ceiling_amendment.py`), `.syzygy/**` candidate scripts, and OpenSpec-documented `build_polaris_project_wide_contract_coverage.py` keep their embedded `--selftest` flags untouched.
+The unified stdlib `unittest` suite for live governance tooling (GT-8 / `syzygy-bpyt.3.4`, converged across M1b in `syzygy-bpyt.3.7` and `syzygy-bpyt.3.8`) lives under `scripts/tests/`, with shared temp-tree and temp-Git-repo helpers in `scripts/tests/support.py` and one test module per migrated tool, including `scripts/tests/test_syzygy_gov.py` (whose `StdlibBoundaryTest` guards `scripts/syzygy_gov/*.py`, `scripts/governance_checks/*.py`, `scripts/check_governance.py`, and `scripts/tests/*.py` for Python 3.10 stdlib-only imports and pre-PEP-701 f-strings). Frozen scripts (`validate_launch_administration.py`, `render_launch_administration.py`, `build_pwb_registry_machine_ceiling_amendment.py`), `.syzygy/**` candidate scripts, and OpenSpec-documented `build_polaris_project_wide_contract_coverage.py` keep their embedded `--selftest` flags untouched.
 
 The single canonical governance battery is declared in `scripts/battery.json`
 and run by `python3 scripts/run_battery.py` (with `scripts/run_status_battery.py`
@@ -65,7 +65,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **186 files** (131,544 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **186 files** (131,688 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -264,7 +264,7 @@ Current kept inventory: **186 files** (131,544 lines), plus **7 removed** (4,054
 | `tests/test_record_versioned_signoff.py` | kept | 1527 | Unittest fixtures for `scripts/record_versioned_signoff.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/record_versioned_signoff.py |
 | `tests/test_run_battery.py` | kept | 166 | Unittest fixtures for `scripts/run_battery.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/run_battery.py |
 | `tests/test_spent_round_routing_behavior.py` | kept | 180 | Unittest suite for `scripts/spent_round_routing.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/spent_round_routing.py, scripts/test_spent_round_routing.py |
-| `tests/test_syzygy_gov.py` | kept | 1253 | Shared library, engine, and Python 3.10 stdlib boundary unittest suite (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/README.md |
+| `tests/test_syzygy_gov.py` | kept | 1397 | Shared library, engine, and widened Python 3.10 stdlib/PEP-701 boundary unittest suite (GT-8, syzygy-bpyt.3.7, syzygy-bpyt.3.8) | scripts/battery.json, scripts/README.md |
 | `tests/test_syzygy_gov_package.py` | kept | 430 | Unittest fixtures for `scripts/syzygy_gov/package.py` engine and order invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/package.py |
 | `tests/test_syzygy_gov_recorder.py` | kept | 376 | Unittest fixtures for `scripts/syzygy_gov/recorder.py` engine invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/recorder.py |
 | `timeout_census.mjs` | kept | 489 | Active Vitest timeout-census maintenance tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
