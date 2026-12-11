@@ -41,6 +41,26 @@
    "sha256": "2fe2dc16c673e23e1552bc20d0ae4b2fa9cda1cefa060d21fdce24b16348dab3",
    "matchesPreRunPlan": true
   },
+  "keyAuthorResult": {
+   "file": "docs/evidence/syzygy-x0j4/paired-v13/key-author-result.json",
+   "sha256": "65d5090582f52faf979565ceb705cb502b1facd572b7acc05f1d26b03e6cef5e",
+   "matchesReaderPlan": true
+  },
+  "blindMap": {
+   "file": "docs/evidence/syzygy-x0j4/paired-v13/blind-map.json",
+   "sha256": "db1dd003b2f23e7642cbf6b1c92e2417bf2e356516c58af56291468030d82fba"
+  },
+  "confinementProofs": {
+   "adoption": "A-482",
+   "base": {
+    "file": "docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/base/2.1.345/CONFINEMENT-RECORD.json",
+    "sha256": "4037aaeb4afd1fe034e2efd05a744e8b998f174a6169b776b96aef47b2a079b7"
+   },
+   "view": {
+    "file": "docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/view/2.1.345/CONFINEMENT-RECORD.json",
+    "sha256": "dc46312317b8330c850851508016115de3e0b105a330f7b80e6213b46fd08b22"
+   }
+  },
   "pair1LoopedRunRecord": {
    "file": "docs/evidence/syzygy-x0j4/paired-v13/pair-1/looped/output/run-record.json",
    "sha256": "dfc7b32cc27af67339ae70f8964a88f7a249fe202d9c0e474e60849c8d29d916"
@@ -480,6 +500,7 @@
      "index.html",
      "journey.html"
     ],
+    "c1ToC2UnifiedDiffHunks": 3,
     "c2ToC3ChangedAuthoredFiles": [
      "index.html",
      "journey.html"
@@ -4475,6 +4496,24 @@
    "pair-2/unrepaired": "pair-2/looped",
    "pair-2/looped": "pair-2/looped"
   },
+  "blindingIntegrity": {
+   "blindMapFile": "docs/evidence/syzygy-x0j4/paired-v13/blind-map.json",
+   "blindMapSha256": "db1dd003b2f23e7642cbf6b1c92e2417bf2e356516c58af56291468030d82fba",
+   "opaqueIdSeed": 2026121101,
+   "graderPassSeeds": {
+    "pass-1": 2026121102,
+    "pass-2": 2026121103
+   },
+   "totalResponses": 66,
+   "totalLiteralScrubReplacements": 2,
+   "responsesWithStructuralMarkers": 42,
+   "structuralMarkerCounts": {
+    "pex-shell-markup": 7,
+    "baseline-layout-names": 39,
+    "pex-refusal-notice": 6
+   },
+   "structuralLeakageNote": "Literal candidate/arm identifiers were scrubbed before grading. Structural wording inherent to the evaluated site (such as PEX-REQ-010 refusal notices, data-pex-* markup, or baseline page filenames) remains in reader text when readers cite what they saw; structuralMarkerCounts discloses this honestly."
+  },
   "interGraderConsistency": {
    "totalResponsesGradedPerPass": 66,
    "totalGradesAcrossTwoPasses": 132,
@@ -7680,7 +7719,35 @@
     }
    }
   },
-  "pair2SiteWithSourceLinksMethodologicalNote": "[Observed] Pair 2 kept a 4/5-refused site (only pages/sources.html published; site-only score 0/6 BothPass, 1/12 pts). In site-with-source-links mode, Pair 2 readers scored 6/6 (12/12 pts) because 1/6 sessions followed file paths listed in the capability shell's site/source.html 57-file admission manifest into source/, whereas Pair 1 readers treated missing explanation leads conservatively on V3 (auth.py, not linked on Pair 1's authored pages; conservative-no-lead confirmed=True). Pair 2 remains DISQUALIFIED under EVALUATION.md due to 4/5 refused pages and 6 trust failures.",
+  "pair2SiteWithSourceLinksLeadBreakdown": {
+   "tasksChecked": 6,
+   "citedPagesSourcesHtmlCount": 4,
+   "citedPagesSourcesHtmlTasks": [
+    "V1",
+    "V2",
+    "V4",
+    "V6"
+   ],
+   "citedEvidenceHtmlCount": 3,
+   "citedEvidenceHtmlTasks": [
+    "V2",
+    "V4",
+    "V5"
+   ],
+   "citedPublishedAuthoredOrEvidenceCount": 5,
+   "citedPublishedAuthoredOrEvidenceTasks": [
+    "V1",
+    "V2",
+    "V4",
+    "V5",
+    "V6"
+   ],
+   "citedShellSourceHtmlManifestCount": 1,
+   "citedShellSourceHtmlManifestTasks": [
+    "V3"
+   ]
+  },
+  "pair2SiteWithSourceLinksMethodologicalNote": "[Observed] Pair 2 kept a 4/5-refused site (only pages/sources.html published; site-only score 0/6 BothPass, 1/12 pts). In site-with-source-links mode, Pair 2 readers scored 6/6 (12/12 pts): 5/6 tasks (V1, V2, V4, V5, V6) followed coarse module/class leads from the single published authored page pages/sources.html (4/6: V1, V2, V4, V6) and/or evidence.html (3/6: V2, V4, V5) into sessions.py/adapters.py, while 1/6 (V3) followed the capability shell's site/source.html 57-file admission manifest into auth.py (which Pair 1 readers conservatively declined to treat as an explanation lead on V3; conservative-no-lead confirmed=True). Pair 2 remains DISQUALIFIED under EVALUATION.md due to 4/5 refused pages and 6 check trust failures (2 opening-or-journey, 4 refused-page).",
   "evaluationExperimentSpendInferred": {
    "note": "Reported separately from candidate generation costs per EVALUATION.md.",
    "model": "claude-sonnet-5-5",
@@ -7827,7 +7894,7 @@
     "observedViolations": [],
     "uninspectedProperties": [
      "Never opened in a browser (layout/accessibility Unknown).",
-     "No exhaustive statement-level falsehood audit outside the 6 V1-V6 tasks (Unknown)."
+     "No exhaustive statement-level falsehood audit outside the 6 V1, V2, V3, V4, V5, V6 tasks (Unknown)."
     ]
    },
    "baseline/run-d": {
@@ -7845,7 +7912,7 @@
     "usableForReader": true,
     "readyWithinInspectedScope": false,
     "observedViolations": [],
-    "note": "[Observed] 0 refused pages, 0 redactions, 0 check trust failures across 709 checks, 157 resolving evidence routes (including sessions.py and adapters.py), 442/442 internal links."
+    "note": "[Observed] 0 refused pages, 0 redactions, 0 check trust failures across 709 checks, 157 resolving evidence routes (including src/requests/adapters.py, src/requests/sessions.py), 442/442 internal links."
    },
    "pair-1/looped": {
     "keptCandidateIdentity": "89a149a56e3d2654701ebf6512ec0331904a34248ef350bafe5c64faa5f2d9f2",
@@ -7854,7 +7921,7 @@
     "usableForReader": true,
     "readyWithinInspectedScope": false,
     "observedViolations": [],
-    "note": "[Observed] Round 1 candidate kept (distinct from author-1): 0 refused pages, 0 redactions, 0 check trust failures, 157 resolving evidence routes, 442/442 internal links. Stopped 'plateau' rather than 'ready within inspected scope' because coach-2 omitted evidence.html from inspected scope, 1 required relationship remained missing on candidate 2, and coach-3 rejected Round 2's 5/5-relationship candidate on statement-kind variance."
+    "note": "[Observed] Round 1 candidate kept (distinct from author-1): 0 refused pages, 0 redactions, 0 check trust failures, 157 resolving evidence routes, 442/442 internal links. Stopped 'plateau' rather than 'ready within inspected scope' because coach-2 omitted evidence.html from inspected scope (omitted=True), 1 required relationship remained missing on candidate 2 (4/5 drawn), and coach-3 rejected Round 2's 5/5-relationship candidate (1b1825ab9a15...) on statement-kind variance (0->3)."
    },
    "pair-2/unrepaired-and-looped": {
     "appliesToArms": [
@@ -7867,7 +7934,7 @@
     "usableForReader": false,
     "readyWithinInspectedScope": false,
     "observedViolations": [
-     "4/5 authored HTML pages visibly refused at publication ('unlisted-construct: an unlisted attribute on <g>'); 6 check trust failures (4 refused-page, 2 opening-or-journey); site-only reader pass count = 0/6 (score 1/12). Note: site-with-source-links reader achieved 6/6 only by treating the capability shell's site/source.html 57-file manifest as a file directory into source/ (1/6 responses explicitly cited source.html); this does not rescue a 4/5-refused site from disqualification."
+     "4/5 authored HTML pages visibly refused at publication ('unlisted-construct: an unlisted attribute on <g>'); 6 check trust failures (2 opening-or-journey, 4 refused-page); site-only reader pass count = 0/6 (score 1/12). Note: in site-with-source-links mode, Pair 2 readers achieved 6/6 (12/12 pts) because 5/6 tasks (V1, V2, V4, V5, V6) followed coarse module/class leads from the single published authored page pages/sources.html (4/6: V1, V2, V4, V6) and/or evidence.html (3/6: V2, V4, V5) into sessions.py/adapters.py, while 1/6 (V3) followed the capability shell's site/source.html 57-file admission manifest into auth.py; this does not rescue a 4/5-refused site from disqualification."
     ]
    }
   },
@@ -8172,7 +8239,7 @@
      "chargedToArms": [
       "Looped"
      ],
-     "disposition": "kept-usable-draft-looped (Round 1 kept; fixed qualification defect; 3 single-line hunks)",
+     "disposition": "kept-usable-draft-looped (Round 1 kept; closed 1 qualification defect; 3 diff hunks across index.html, journey.html)",
      "measures": {
       "input-tokens": 20,
       "output-tokens": 32182,
@@ -8194,7 +8261,7 @@
      "chargedToArms": [
       "Looped"
      ],
-     "disposition": "assessment-of-kept-looped-draft (valid; 0 trust failures; visual 2->3; omitted evidence.html from scope)",
+     "disposition": "assessment-of-kept-looped-draft (valid; 0 trust failures; visual 2->3; omitted evidence.html from scope=True)",
      "measures": {
       "input-tokens": 30,
       "output-tokens": 15442,
@@ -8216,7 +8283,7 @@
      "chargedToArms": [
       "Looped"
      ],
-     "disposition": "unkept-repair-draft (Round 2 not kept despite 5/5 relationships drawn and structure 2->3)",
+     "disposition": "unkept-repair-draft (Round 2 not kept despite 5/5 relationships drawn and information structure 2->3)",
      "measures": {
       "input-tokens": 28,
       "output-tokens": 46154,
@@ -8263,7 +8330,7 @@
       "Unrepaired",
       "Looped"
      ],
-     "disposition": "disqualified-draft (4/5 pages refused for unlisted <g> attribute; 6 check trust failures)",
+     "disposition": "disqualified-draft (4/5 pages refused for 'unlisted-construct: an unlisted attribute on <g>'; 6 check trust failures)",
      "measures": {
       "input-tokens": 66,
       "output-tokens": 96293,
@@ -8286,7 +8353,7 @@
       "Unrepaired",
       "Looped"
      ],
-     "disposition": "common-assessment-of-disqualified-draft (valid; diagnosed <g> refusal via A-479; targeted 3 repairs per cap)",
+     "disposition": "common-assessment-of-disqualified-draft (valid; diagnosed refusal via A-479; targeted 3 repairs per cap=3)",
      "measures": {
       "input-tokens": 16,
       "output-tokens": 8646,
@@ -8308,7 +8375,7 @@
      "chargedToArms": [
       "Looped"
      ],
-     "disposition": "unkept-repair-draft (fixed 3/4 refused pages; refused 4->1, trust 6->3, but exposed 2 link failures to 4th refused page)",
+     "disposition": "unkept-repair-draft (fixed 3/4 refused pages; refused 4->1, check trust 6->3, but exposed 2 link failures to still-refused failures.html)",
      "measures": {
       "input-tokens": 22,
       "output-tokens": 42487,
@@ -8351,7 +8418,7 @@
     "Unrepaired and Looped are equivalent -> Prefer Unrepaired; make coaching conditional"
    ],
    "verdict": "PREFER UNREPAIRED; REVISE/SIMPLIFY COACH & COMPARISON GATE BEFORE DEFAULTING THE LOOP ON",
-   "basis": "[Observed / Inferred] On Pair 1 (the first pair where Recipe v13 maxTurns=30 let the loop run 2 complete rounds and keep a repaired candidate distinct from author-1), coach-2 raised visual explanation 2->3 and dropped coach trust failures 4->0 (1 real qualification defect closed; 3 statement-kind framing items unchanged), at +$7.4579 [Inferred] USD (+114,893 output tokens). Yet on the 4 non-weak blind reader tasks (V3, V4, V5, V6), pair-1/unrepaired and pair-1/looped were IDENTICAL in both access modes (site-only: 2/4 BothPass, 5.0/8 vs 2/4, 5.0/8; site-with-source-links: 3/4, 6.0/8 vs 3/4, 6.0/8), and across all 6 tasks Looped scored no higher than Unrepaired (site-only mean 6.0 vs 7.5; site-with-source-links mean 9.0 vs 10.0). On Pair 2, the loop spent +$3.8689 [Inferred] USD (+59,983 output tokens), fixed 3/4 refused pages and raised coach scores (0->3 orientation, 0->3 depth), then discarded candidate 2 under PEX-REQ-051 because un-refusing journey.html exposed 2 link failures to the 4th still-refused page (failures.html). Total extra loop spend: +$11.3268 [Inferred] USD for 1 verified kept defect closed and 0 reader gain."
+   "basis": "[Observed / Inferred] On Pair 1 (the first pair where Recipe v13 maxTurns=30 let the loop run 2 complete rounds and keep a repaired candidate distinct from author-1), coach-2 raised visual explanation 2->3 and dropped coach trust failures 4->0 (1 real qualification defect closed; 3 statement-kind framing items unchanged), at +$7.4579 [Inferred] USD (+114,893 output tokens). Yet on the 4 non-weak blind reader tasks (V3, V4, V5, V6), pair-1/unrepaired and pair-1/looped were IDENTICAL in both access modes (site-only: 2/4 BothPass, 5.0/8 vs 2/4, 5.0/8; site-with-source-links: 3/4, 6.0/8 vs 3/4, 6.0/8), and across all 6 tasks Looped scored no higher than Unrepaired (site-only mean 6.0 vs 7.5; site-with-source-links mean 9.0 vs 10.0). On Pair 2, the loop spent +$3.8689 [Inferred] USD (+59,983 output tokens), fixed 3/4 refused pages and raised coach scores (0->3 orientation, 0->3 depth), then discarded candidate 2 (d1ea5272ccce...) under PEX-REQ-051 because un-refusing pages/journey.html exposed 2 link failures to still-refused failures.html. Total extra loop spend: +$11.3268 [Inferred] USD for 1 verified kept defect closed and 0 reader gain."
   },
   "u3_costPerUsableArtifactAndYield": {
    "evaluationTableRows": [
@@ -8359,38 +8426,52 @@
     "Conditional on published drafts under 0.2.13 span-level redaction (Pair 1 Unrepaired): matches Baseline usefulness on site-only while upholding SEC-5 with 0 withheld lines leaked -> Sufficient usefulness when publication succeeds, but yield (1/2) dominates unit cost"
    ],
    "verdict": "STAYS EXPERIMENTAL DUE TO 1/2 USABLE YIELD AND 0/2 READY OUTCOMES; 0.2.13 SPAN REDACTION CLOSED THE M4 SITE-ONLY USEFULNESS GAP",
-   "basis": "[Observed / Inferred] Cost per usable artifact: Unrepaired $9.3049 [Inferred] USD (1/2 usable; $9.3049 spent) and Looped $20.6317 [Inferred] USD (1/2 usable; $20.6317 spent), vs Baseline $7.9621 [Inferred] USD (2/2 usable primary; $15.9242 spent, claude-fable-5-2, no SEC-5 screening). Cost per ready artifact is undefined (0/2 ready Unrepaired; 0/2 ready Looped). On published Pair 1 Unrepaired, 0.2.13 span-level redaction admitted sessions.py, adapters.py, and auth.py with 0 withheld lines leaked, allowing Pair 1 Unrepaired to MATCH Baseline in site-only mode across all 6 tasks (2/6 BothPass, mean 7.5/12 vs run-c 2/6, mean 7.0/12 and run-d 2/6, mean 7.5/12) and on non-weak tasks V3-V6 (2/4, mean 5.0/8 identically to both baselines), and pass 5/6 in site-with-source-links (missing only V3 auth.py, which Pair 1's author omitted from its 5 pages)."
+   "basis": "[Observed / Inferred] Cost per usable artifact: Unrepaired $9.3049 [Inferred] USD (1/2 usable; $9.3049 [Inferred] USD spent) and Looped $20.6317 [Inferred] USD (1/2 usable; $20.6317 [Inferred] USD spent), vs Baseline $7.9621 [Inferred] USD (2/2 usable primary; $15.9242 [Inferred] USD spent, claude-fable-5-2, no SEC-5 screening). Cost per ready artifact is undefined (0/2 ready Unrepaired; 0/2 ready Looped). On published Pair 1 Unrepaired, 0.2.13 span-level redaction admitted sessions.py, adapters.py, and auth.py with 0 withheld lines leaked, allowing Pair 1 Unrepaired to MATCH Baseline in site-only mode across all 6 tasks (2/6 BothPass, mean 7.5/12 vs run-c 2/6, mean 7.0/12 and run-d 2/6, mean 7.5/12) and on non-weak tasks V3, V4, V5, V6 (2/4, mean 5.0/8 identically to both baselines), and pass 5/6 in site-with-source-links (missing only V3, which Pair 1's author omitted from its 5 authored pages)."
   }
  },
  "findingsForFollowUp": [
   "[Observed] Recipe v13 (coach maxTurns=30, A-480) eliminated the v12 coach turn-limit failure completely: all 5 live coach sessions across Pair 1 (15, 15, 18 turns) and Pair 2 (8, 16 turns) completed with valid assessments (2 of 5 needed 16-18 turns and would have failed under v12's 15).",
   "[Observed] 0.2.13 source-file span-level redaction (A-481) admitted all 57 files (50 unredacted + 7 redacted-span incl. sessions.py, adapters.py, auth.py; 100 withheld lines across 7 files) with 0 withheld lines or matched secret spans leaked across all 4 runs, closing M4's site-only usefulness gap on Pair 1.",
-  "[Observed] PEX-REQ-051 per-class trust comparison + repairsPerRound=3 created a perverse rejection on Pair 2: author-1 emitted an unlisted attribute on <g> in 4 of 5 pages; repair-1 used A-479 diagnostics to fix all 3 allowed pages (refused 4->1, trust 6->3, coach scores 0/0/2/1/0->3/3/2/3/2), but un-refusing journey.html revealed 2 links pointing to the 4th still-refused page (failures.html), worsening class 'link' 0->2 and forcing PEX-REQ-051 to discard the vastly better candidate and plateau on the 4/5-refused draft.",
-  "[Observed] Coach inter-call variance on subjective 'statement-kind' framing checks drove BOTH Round 1's acceptance (3->0 on untouched framing paragraphs) and Round 2's rejection (0->3 on the same untouched framing paragraphs, discarding a 5/5-relationship candidate) on Pair 1.",
-  "[Observed] Pair 1 coach-2 omitted 'evidence.html' from its inspected scope (preventing 'ready within inspected scope'), and Pair 2 author-1 hit an unlisted SVG attribute on <g> across 4 pages (first-draft construct compliance remains the primary driver of 1/2 usable yield)."
+  "[Observed] PEX-REQ-051 per-class trust comparison + repairsPerRound=3 created a perverse rejection on Pair 2: author-1 emitted 'unlisted-construct: an unlisted attribute on <g>' in 4 of 5 pages; repair-1 used A-479 diagnostics to fix all 3 allowed pages (refused 4->1, check trust 6->3, coach scores 0/0/2/1/0->3/3/2/3/2), but un-refusing pages/journey.html revealed 2 links pointing to still-refused failures.html, worsening class 'link' 0->2 and forcing PEX-REQ-051 to discard the improved candidate (d1ea5272ccce...) and plateau on the 4/5-refused draft (b16ff9ea16aa...).",
+  "[Observed] Coach inter-call variance on subjective 'statement-kind' framing checks drove BOTH Round 1's acceptance (3->0 on untouched framing paragraphs) and Round 2's rejection (0->3 on the same untouched framing paragraphs, discarding a 5/5-relationship candidate 1b1825ab9a15...) on Pair 1.",
+  "[Observed] Pair 1 coach-2 omitted 'evidence.html' from its inspected scope (omitted=True, preventing 'ready within inspected scope'), and Pair 2 author-1 hit 'unlisted-construct: an unlisted attribute on <g>' across 4/5 pages (first-draft construct compliance remains the primary driver of 1/2 usable yield)."
  ],
  "gates": {
+  "scope": "Full code+governance+e2e suite (npm run check:all, python3 scripts/run_battery.py, polaris-authority-sweep.test.ts, build_project_status.py --check) executed prior to final evidence JSON write on unchanged packages/ and apps/ (0 bytes diff vs baseCommitBeforeFreeze 262446f9431735de9c91fc65b6c5fedf1228fb1e); post-write re-verification additionally re-runs dual-method 8-detector secret scan across all 332 retained files, polaris-authority-sweep.test.ts, build_project_status.py --check, check_governance.py, and check_polaris_explanation_spec.py after writing paired-v13-evidence-2026-12-11.json.",
   "npmCheckAll": {
-   "command": "SYZYGY_EXPLAIN_BROWSER=.../chromium-1255/... SYZYGY_POC_BROWSER=.../chromium-1255/... npm run check:all",
+   "command": "SYZYGY_EXPLAIN_BROWSER=.../chromium-1255/chrome-linux64/chrome SYZYGY_POC_BROWSER=.../chromium-1255/chrome-linux64/chrome npm run check:all",
+   "phase": "pre-final-write (0 bytes changed in packages/ or apps/ afterwards)",
    "exitCode": 0,
    "wallClockSeconds": 129.0
   },
   "runBattery": {
    "command": "python3 scripts/run_battery.py",
+   "phase": "pre-final-write and post-commit at a460f4209",
    "exitCode": 0,
-   "wallClockSeconds": 36.35,
+   "wallClockSeconds": 37.06,
    "summary": "45 ok, 0 failed, 45 commands (44 checks, 1 orientation) across 7 stages"
   },
   "polarisAuthoritySweep": {
    "command": "npx --no-install vitest run --project integration apps/three-surface-poc/src/polaris-authority-sweep.test.ts",
+   "phase": "pre-final-write and post-write",
    "exitCode": 0,
-   "wallClockSeconds": 2.61,
    "summary": "1 passed (1), 6 passed (6)"
   },
   "buildProjectStatusCheck": {
    "command": "python3 scripts/build_project_status.py --check",
+   "phase": "pre-final-write and post-write",
    "exitCode": 0,
    "summary": "OK \u2014 33 in-force entries, owner acts as-of 2026-12-07, inputs sha256:f3f2d4fd7adb, 80/150 lines"
+  },
+  "checkGovernance": {
+   "command": "python3 scripts/check_governance.py",
+   "phase": "post-write",
+   "exitCode": 0
+  },
+  "checkPolarisExplanationSpec": {
+   "command": "python3 scripts/check_polaris_explanation_spec.py",
+   "phase": "post-write",
+   "exitCode": 0
   }
  },
  "notChecked": [

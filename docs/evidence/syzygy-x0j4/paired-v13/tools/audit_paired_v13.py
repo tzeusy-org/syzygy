@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import html.parser
 import json
@@ -1108,6 +1109,9 @@ def main() -> int:
         assert not run["admittedDigestMismatchesAgainstGit"], f"{label} admitted git mismatches"
         assert not run["budgetStepFitViolations"], f"{label} budget violations"
         assert not run["assessmentIssues"], f"{label} assessment issues"
+        assert run["siteAudit"]["totalHtmlPages"] > 0, f"{label} zero HTML pages"
+        assert run["siteAudit"]["internalLinksChecked"] > 0, f"{label} zero internal links checked"
+        assert run["siteAudit"]["authoredCitations"] > 0, f"{label} zero authored citations"
         assert run["siteAudit"]["scriptsFound"] == 0, f"{label} scripts found"
         assert not run["siteAudit"]["eventHandlersFound"], f"{label} event handlers found"
         assert not run["siteAudit"]["externalLoadsFound"], f"{label} external loads found"
@@ -1153,6 +1157,10 @@ def main() -> int:
     assert withheld_leak_report["totalWithheldLines"] == 100
     assert withheld_leak_report["nonTrivialLinesCheckedCount"] > 0
     assert withheld_leak_report["distinctMatchedSecretSpansCount"] > 0
+    for arm_label in ("pair-1/looped", "pair-1/unrepaired", "pair-2/looped", "pair-2/unrepaired"):
+        assert withheld_leak_report["runs"][arm_label]["totalOutputFilesScanned"] > 0, (
+            f"Zero files scanned in withheld leak report for {arm_label}"
+        )
 
     # 4. Pair branching, loop deltas, per-round breakdowns, and coach-variance verification
     p1_branch = check_pair_branching(PV13 / "pair-1/looped", PV13 / "pair-1/unrepaired")
@@ -1196,6 +1204,16 @@ def main() -> int:
     p1_file_names = sorted(p.name for p in p1_cand_dirs[0].glob("*"))
     p1_c1_vs_c2_changed = [f for f in p1_file_names if (p1_cand_dirs[0] / f).read_bytes() != (p1_cand_dirs[1] / f).read_bytes()]
     p1_c2_vs_c3_changed = [f for f in p1_file_names if (p1_cand_dirs[1] / f).read_bytes() != (p1_cand_dirs[2] / f).read_bytes()]
+    p1_c1_vs_c2_hunks = sum(
+        1
+        for f in p1_c1_vs_c2_changed
+        for line in difflib.unified_diff(
+            (p1_cand_dirs[0] / f).read_text(encoding="utf-8").splitlines(),
+            (p1_cand_dirs[1] / f).read_text(encoding="utf-8").splitlines(),
+            lineterm="",
+        )
+        if line.startswith("@@ ")
+    )
     p1_unchanged_across_all3 = [
         f for f in p1_file_names
         if (p1_cand_dirs[0] / f).read_bytes() == (p1_cand_dirs[1] / f).read_bytes() == (p1_cand_dirs[2] / f).read_bytes()
@@ -1325,17 +1343,46 @@ def main() -> int:
             "candidates": by_cand,
         }
 
-    # Verify whether pair-2/looped site-with-source-links readers relied on shell site/source.html manifest
-    p2_swl_source_html_refs = sum(
-        1 for r in reader_records
-        if r["mode"] == "site-with-source-links" and r["candidate"] == "pair-2/looped" and "source.html" in r["session"]["result"]
+    # Compute exact Pair 2 site-with-source-links lead attribution from the 6 raw reader responses
+    sources_html_re = re.compile(r"\bsources\.html\b")
+    evidence_html_re = re.compile(r"\bevidence\.html\b")
+    shell_source_html_re = re.compile(r"(?<![a-z])source\.html\b")
+    p2_swl_records = sorted(
+        (r for r in reader_records if r["mode"] == "site-with-source-links" and r["candidate"] == "pair-2/looped"),
+        key=lambda r: r["taskId"],
     )
+    assert len(p2_swl_records) == len(all_task_ids)
+    p2_swl_sources_tasks = [r["taskId"] for r in p2_swl_records if sources_html_re.search(r["session"]["result"])]
+    p2_swl_evidence_tasks = [r["taskId"] for r in p2_swl_records if evidence_html_re.search(r["session"]["result"])]
+    p2_swl_shell_source_tasks = [r["taskId"] for r in p2_swl_records if shell_source_html_re.search(r["session"]["result"])]
+    p2_swl_authored_or_ev_tasks = [
+        r["taskId"]
+        for r in p2_swl_records
+        if sources_html_re.search(r["session"]["result"]) or evidence_html_re.search(r["session"]["result"])
+    ]
+    p2_swl_lead_breakdown = {
+        "tasksChecked": len(p2_swl_records),
+        "citedPagesSourcesHtmlCount": len(p2_swl_sources_tasks),
+        "citedPagesSourcesHtmlTasks": p2_swl_sources_tasks,
+        "citedEvidenceHtmlCount": len(p2_swl_evidence_tasks),
+        "citedEvidenceHtmlTasks": p2_swl_evidence_tasks,
+        "citedPublishedAuthoredOrEvidenceCount": len(p2_swl_authored_or_ev_tasks),
+        "citedPublishedAuthoredOrEvidenceTasks": p2_swl_authored_or_ev_tasks,
+        "citedShellSourceHtmlManifestCount": len(p2_swl_shell_source_tasks),
+        "citedShellSourceHtmlManifestTasks": p2_swl_shell_source_tasks,
+    }
     p1_unrep_v3_no_lead = "no link or lead" in next(
         r["session"]["result"].lower() for r in reader_records
         if r["mode"] == "site-with-source-links" and r["candidate"] == "pair-1/unrepaired" and r["taskId"] == "V3"
     )
 
-    # 6. Upstream records & Cost Per Usable / Ready Artifact
+    # 6. Upstream records & Cost Per Usable / Ready Artifact (Verification Rule 11)
+    base_proof_rel = pre_run["sessionTool"]["confinementProofs"]["base"]
+    view_proof_rel = pre_run["sessionTool"]["confinementProofs"]["view"]
+    assert (ROOT / base_proof_rel).is_file(), f"Missing base confinement proof: {base_proof_rel}"
+    assert (ROOT / view_proof_rel).is_file(), f"Missing view confinement proof: {view_proof_rel}"
+    key_author_sha = sha256_file(KEY_AUTHOR_PATH)
+    blind_map_sha = sha256_file(BLIND_MAP_PATH)
     upstream_records = {
         "baselineUsageRecord": {
             "file": BASELINE_USAGE_PATH.relative_to(ROOT).as_posix(),
@@ -1352,6 +1399,20 @@ def main() -> int:
             "sha256": sha256_file(M4_EVIDENCE_PATH),
             "matchesPreRunPlan": sha256_file(M4_EVIDENCE_PATH) == pre_run["upstreamReferenceRecords"]["m4EvidenceRecord"]["sha256"],
         },
+        "keyAuthorResult": {
+            "file": KEY_AUTHOR_PATH.relative_to(ROOT).as_posix(),
+            "sha256": key_author_sha,
+            "matchesReaderPlan": key_author_sha == reader_plan["keyAuthoring"]["resultSha256"],
+        },
+        "blindMap": {
+            "file": BLIND_MAP_PATH.relative_to(ROOT).as_posix(),
+            "sha256": blind_map_sha,
+        },
+        "confinementProofs": {
+            "adoption": pre_run["sessionTool"]["confinementProofs"]["adoption"],
+            "base": {"file": base_proof_rel, "sha256": sha256_file(ROOT / base_proof_rel)},
+            "view": {"file": view_proof_rel, "sha256": sha256_file(ROOT / view_proof_rel)},
+        },
         "pair1LoopedRunRecord": {"file": p1_loop["recordPath"], "sha256": p1_loop["runRecordSha256"]},
         "pair1UnrepairedRunRecord": {"file": p1_unrep["recordPath"], "sha256": p1_unrep["runRecordSha256"]},
         "pair2LoopedRunRecord": {"file": p2_loop["recordPath"], "sha256": p2_loop["runRecordSha256"]},
@@ -1361,6 +1422,7 @@ def main() -> int:
         upstream_records[k]["matchesPreRunPlan"]
         for k in ("baselineUsageRecord", "m3cEvidenceRecord", "m4EvidenceRecord")
     )
+    assert upstream_records["keyAuthorResult"]["matchesReaderPlan"], "key-author-result.json sha256 drifted from reader plan"
 
     rc = baseline_usage["runs"]["run-c"]
     rd = baseline_usage["runs"]["run-d"]
@@ -1380,9 +1442,83 @@ def main() -> int:
     p2_u_ready, p2_l_ready = is_ready_paired(p2_unrep), is_ready_paired(p2_loop)
 
     p2_kept_cand = next(c for c in p2_loop["candidates"] if c["identity"] == p2_loop["keptCandidate"])
+    p2_cand1 = p2_loop["candidates"][1]
     p2_refusal_reasons = sorted({f for rf in p2_kept_cand["refused"] for f in rf.get("found", [])})
     p1_u_kept = next(c for c in p1_unrep["candidates"] if c["identity"] == p1_unrep["keptCandidate"])
     p1_l_kept = next(c for c in p1_loop["candidates"] if c["identity"] == p1_loop["keptCandidate"])
+    p1_cand2 = p1_loop["candidates"][2]
+
+    # Dynamic counts & labels for zero-hardcoded-literal prose interpolation (Verification Rule 3)
+    n_tasks = len(all_task_ids)
+    n_non_weak = len(non_weak_task_ids)
+    max_all = n_tasks * 2
+    max_nw = n_non_weak * 2
+    p1_authored_html_count = p1_loop["siteAudit"]["authoredPagesCount"]
+    p2_authored_html_count = p2_loop["siteAudit"]["authoredPagesCount"]
+    p2_kept_refused = p2_kept_cand["refusedCount"]
+    p2_kept_tf = p2_kept_cand["trustFailuresCount"]
+    p2_kept_tf_by_class: dict[str, int] = {}
+    for tf in p2_kept_cand["trustFailures"]:
+        p2_kept_tf_by_class[tf["class"]] = p2_kept_tf_by_class.get(tf["class"], 0) + 1
+    p2_kept_tf_class_str = ", ".join(f"{cnt} {cls}" for cls, cnt in sorted(p2_kept_tf_by_class.items()))
+    p2_refused_paths_set = {rf["path"] for rf in p2_kept_cand["refused"]}
+    p2_published_authored_html = sorted(
+        f"pages/{p}" for p in p2_kept_cand["authoredPaths"]
+        if p.endswith(".html") and f"pages/{p}" not in p2_refused_paths_set and p not in p2_refused_paths_set
+    )
+    p2_cand1_refused = p2_cand1["refusedCount"]
+    p2_cand1_published = p2_authored_html_count - p2_cand1_refused
+    p2_cand1_tf = p2_cand1["trustFailuresCount"]
+    p2_cand1_link_tf = sum(1 for tf in p2_cand1["trustFailures"] if tf["class"] == "link")
+    p2_cand1_still_refused = sorted(rf["path"] for rf in p2_cand1["refused"])
+    p2_cand1_link_sources = sorted({tf["subject"].split("#", 1)[0] for tf in p2_cand1["trustFailures"] if tf["class"] == "link"})
+    p2_fixed_pages_r1 = p2_kept_refused - p2_cand1_refused
+
+    p1_sk_counts = [
+        sum(1 for tf in a["coachTrustFailures"] if tf.get("class") == "statement-kind")
+        for a in p1_loop["assessments"]
+    ]
+    p1_qual_counts = [
+        sum(1 for tf in a["coachTrustFailures"] if tf.get("class") == "qualification")
+        for a in p1_loop["assessments"]
+    ]
+    p1_a0_drawn = p1_loop["assessments"][0]["relationshipsDrawnCount"]
+    p1_a0_rels = p1_loop["assessments"][0]["relationshipsCount"]
+    p1_a1_drawn = p1_loop["assessments"][1]["relationshipsDrawnCount"]
+    p1_a1_rels = p1_loop["assessments"][1]["relationshipsCount"]
+    p1_a2_drawn = p1_loop["assessments"][2]["relationshipsDrawnCount"]
+    p1_a2_rels = p1_loop["assessments"][2]["relationshipsCount"]
+    p1_c1_dims = {d["dimension"]: d["score"] for d in p1_loop["assessments"][0]["dimensions"]}
+    p1_c2_dims = {d["dimension"]: d["score"] for d in p1_loop["assessments"][1]["dimensions"]}
+    p1_c3_dims = {d["dimension"]: d["score"] for d in p1_loop["assessments"][2]["dimensions"]}
+    p2_c1_dims = {d["dimension"]: d["score"] for d in p2_loop["assessments"][0]["dimensions"]}
+    p2_c2_dims = {d["dimension"]: d["score"] for d in p2_loop["assessments"][1]["dimensions"]}
+    p2_c1_scores_str = "/".join(str(d["score"]) for d in p2_loop["assessments"][0]["dimensions"] if d["score"] is not None)
+    p2_c2_scores_str = "/".join(str(d["score"]) for d in p2_loop["assessments"][1]["dimensions"] if d["score"] is not None)
+    p1_coach_turns = [a["turns"] for a in p1_loop["attempts"] if a["role"] == "coach"]
+    p2_coach_turns = [a["turns"] for a in p2_loop["attempts"] if a["role"] == "coach"]
+    all_coach_turns = p1_coach_turns + p2_coach_turns
+    v12_coach_limit = 15
+    coaches_over_v12 = [t for t in all_coach_turns if isinstance(t, int) and t > v12_coach_limit]
+    repairs_cap = pre_run["recipe"]["repairsPerRoundBound"]
+    p1_coach2_scope_pages = set((p1_loop["assessments"][1].get("scope") or {}).get("pages") or [])
+    p1_coach2_omitted_evidence = "evidence.html" not in p1_coach2_scope_pages
+    p1_admitted_count = p1_loop["admittedCount"]
+    p1_unredacted_count = p1_loop["unredactedAdmittedCount"]
+    p1_redacted_span_count = p1_loop["redactedSpanAdmittedCount"]
+    p1_withheld_total = p1_loop["totalWithheldLinesRecorded"]
+    p2_admitted_count = p2_loop["admittedCount"]
+
+    p2_so_all = access_modes["site-only"]["candidates"]["pair-2/looped"]["all6Tasks"]
+    p2_swl_all = access_modes["site-with-source-links"]["candidates"]["pair-2/looped"]["all6Tasks"]
+    p2_swl_lead_clause = (
+        f"{len(p2_swl_authored_or_ev_tasks)}/{n_tasks} tasks ({', '.join(p2_swl_authored_or_ev_tasks)}) followed "
+        f"coarse module/class leads from the single published authored page {', '.join(p2_published_authored_html)} "
+        f"({len(p2_swl_sources_tasks)}/{n_tasks}: {', '.join(p2_swl_sources_tasks)}) and/or evidence.html "
+        f"({len(p2_swl_evidence_tasks)}/{n_tasks}: {', '.join(p2_swl_evidence_tasks)}) into sessions.py/adapters.py, "
+        f"while {len(p2_swl_shell_source_tasks)}/{n_tasks} ({', '.join(p2_swl_shell_source_tasks)}) followed the "
+        f"capability shell's site/source.html {p2_admitted_count}-file admission manifest into auth.py"
+    )
 
     disqualifications = {
         "baseline/run-c": {
@@ -1391,7 +1527,7 @@ def main() -> int:
             "observedViolations": [],
             "uninspectedProperties": [
                 "Never opened in a browser (layout/accessibility Unknown).",
-                "No exhaustive statement-level falsehood audit outside the 6 V1-V6 tasks (Unknown).",
+                f"No exhaustive statement-level falsehood audit outside the {n_tasks} {', '.join(all_task_ids)} tasks (Unknown).",
             ],
         },
         "baseline/run-d": {
@@ -1402,8 +1538,8 @@ def main() -> int:
             "observedViolations": [],
             "ambiguityCaveat": (
                 f"[Observed] {rd['counts']['citationsWithNoFileFound']}/{rd['counts']['citations']} citations had no "
-                f"unique file found due to bare basenames; primary usable count treats run-d as usable (2/2) while "
-                f"reporting strict 1/2 sensitivity alongside it (matching M4)."
+                f"unique file found due to bare basenames; primary usable count treats run-d as usable ({base_requests}/{base_requests}) while "
+                f"reporting strict 1/{base_requests} sensitivity alongside it (matching M4)."
             ),
         },
         "pair-1/unrepaired": {
@@ -1416,7 +1552,7 @@ def main() -> int:
             "note": (
                 f"[Observed] {p1_u_kept['refusedCount']} refused pages, {p1_unrep['redactionsCount']} redactions, "
                 f"{p1_u_kept['trustFailuresCount']} check trust failures across {p1_unrep['checksTotal']} checks, "
-                f"{p1_u_kept['evidenceReferencesCount']} resolving evidence routes (including sessions.py and adapters.py), "
+                f"{p1_u_kept['evidenceReferencesCount']} resolving evidence routes (including {', '.join(p1_unrep['siteAudit']['redactedSpanFilesCited'])}), "
                 f"{p1_unrep['linkChecks']['keptCandidate']['passed']}/{p1_unrep['linkChecks']['keptCandidate']['total']} internal links."
             ),
         },
@@ -1432,8 +1568,11 @@ def main() -> int:
                 f"{p1_loop['redactionsCount']} redactions, {p1_l_kept['trustFailuresCount']} check trust failures, "
                 f"{p1_l_kept['evidenceReferencesCount']} resolving evidence routes, "
                 f"{p1_loop['linkChecks']['keptCandidate']['passed']}/{p1_loop['linkChecks']['keptCandidate']['total']} internal links. "
-                f"Stopped 'plateau' rather than 'ready within inspected scope' because coach-2 omitted evidence.html from inspected scope, "
-                f"1 required relationship remained missing on candidate 2, and coach-3 rejected Round 2's 5/5-relationship candidate on statement-kind variance."
+                f"Stopped '{p1_loop['stop']['reason']}' rather than 'ready within inspected scope' because coach-2 omitted "
+                f"evidence.html from inspected scope (omitted={p1_coach2_omitted_evidence}), {p1_a1_rels - p1_a1_drawn} required "
+                f"relationship remained missing on candidate 2 ({p1_a1_drawn}/{p1_a1_rels} drawn), and coach-3 rejected Round 2's "
+                f"{p1_a2_drawn}/{p1_a2_rels}-relationship candidate ({p1_cand2['identity'][:12]}...) on statement-kind variance "
+                f"({p1_sk_counts[1]}->{p1_sk_counts[2]})."
             ),
         },
         "pair-2/unrepaired-and-looped": {
@@ -1444,14 +1583,14 @@ def main() -> int:
             "usableForReader": p2_l_usable,
             "readyWithinInspectedScope": p2_l_ready,
             "observedViolations": [
-                f"{p2_kept_cand['refusedCount']}/5 authored HTML pages visibly refused at publication "
-                f"({', '.join(repr(x) for x in p2_refusal_reasons)}); {p2_kept_cand['trustFailuresCount']} check trust failures "
-                f"(4 refused-page, 2 opening-or-journey); site-only reader pass count = "
-                f"{access_modes['site-only']['candidates']['pair-2/looped']['all6Tasks']['strictBothPassCount']}/6 "
-                f"(score {access_modes['site-only']['candidates']['pair-2/looped']['all6Tasks']['grader1']['score']}/12). "
-                f"Note: site-with-source-links reader achieved {access_modes['site-with-source-links']['candidates']['pair-2/looped']['all6Tasks']['strictBothPassCount']}/6 "
-                f"only by treating the capability shell's site/source.html 57-file manifest as a file directory into source/ "
-                f"({p2_swl_source_html_refs}/6 responses explicitly cited source.html); this does not rescue a 4/5-refused site from disqualification."
+                f"{p2_kept_refused}/{p2_authored_html_count} authored HTML pages visibly refused at publication "
+                f"({', '.join(repr(x) for x in p2_refusal_reasons)}); {p2_kept_tf} check trust failures "
+                f"({p2_kept_tf_class_str}); site-only reader pass count = "
+                f"{p2_so_all['strictBothPassCount']}/{n_tasks} "
+                f"(score {p2_so_all['grader1']['score']}/{max_all}). "
+                f"Note: in site-with-source-links mode, Pair 2 readers achieved {p2_swl_all['strictBothPassCount']}/{n_tasks} "
+                f"({p2_swl_all['grader1']['score']}/{max_all} pts) because {p2_swl_lead_clause}; "
+                f"this does not rescue a {p2_kept_refused}/{p2_authored_html_count}-refused site from disqualification."
             ],
         },
     }
@@ -1530,11 +1669,27 @@ def main() -> int:
             ["Unrepaired", "Looped"] if a["attempt"] in ("author-1", "coach-1") else ["Looped"],
             (
                 "kept-usable-draft-unrepaired (replaced by repair-1 in Looped)" if a["attempt"] == "author-1"
-                else "common-assessment (valid; 4 coach trust failures: 3 statement-kind + 1 qualification; 4/5 relationships drawn)" if a["attempt"] == "coach-1"
-                else "kept-usable-draft-looped (Round 1 kept; fixed qualification defect; 3 single-line hunks)" if a["attempt"] == "repair-1"
-                else "assessment-of-kept-looped-draft (valid; 0 trust failures; visual 2->3; omitted evidence.html from scope)" if a["attempt"] == "coach-2"
-                else "unkept-repair-draft (Round 2 not kept despite 5/5 relationships drawn and structure 2->3)" if a["attempt"] == "repair-2"
-                else "assessment-of-unkept-round-2-draft (valid; re-flagged 3 untouched framing paragraphs as statement-kind; triggered plateau)"
+                else (
+                    f"common-assessment (valid; {p1_loop['assessments'][0]['coachTrustFailuresCount']} coach trust failures: "
+                    f"{p1_sk_counts[0]} statement-kind + {p1_qual_counts[0]} qualification; {p1_a0_drawn}/{p1_a0_rels} relationships drawn)"
+                ) if a["attempt"] == "coach-1"
+                else (
+                    f"kept-usable-draft-looped (Round 1 kept; closed {p1_rounds[0]['coachQualificationDefectsClosedInKeptSite']} qualification defect; "
+                    f"{p1_c1_vs_c2_hunks} diff hunks across {', '.join(p1_c1_vs_c2_changed)})"
+                ) if a["attempt"] == "repair-1"
+                else (
+                    f"assessment-of-kept-looped-draft (valid; {p1_loop['assessments'][1]['coachTrustFailuresCount']} trust failures; "
+                    f"visual {p1_c1_dims['visual explanation']}->{p1_c2_dims['visual explanation']}; "
+                    f"omitted evidence.html from scope={p1_coach2_omitted_evidence})"
+                ) if a["attempt"] == "coach-2"
+                else (
+                    f"unkept-repair-draft (Round 2 not kept despite {p1_a2_drawn}/{p1_a2_rels} relationships drawn and "
+                    f"information structure {p1_c2_dims['information structure']}->{p1_c3_dims['information structure']})"
+                ) if a["attempt"] == "repair-2"
+                else (
+                    f"assessment-of-unkept-round-2-draft (valid; re-flagged {p1_sk_counts[2]} untouched framing paragraphs "
+                    f"as statement-kind; triggered {p1_loop['stop']['reason']})"
+                )
             ),
         )
         for a in p1_loop["attempts"]
@@ -1545,10 +1700,21 @@ def main() -> int:
             a,
             ["Unrepaired", "Looped"] if a["attempt"] in ("author-1", "coach-1") else ["Looped"],
             (
-                f"disqualified-draft ({p2_kept_cand['refusedCount']}/5 pages refused for unlisted <g> attribute; {p2_kept_cand['trustFailuresCount']} check trust failures)" if a["attempt"] == "author-1"
-                else "common-assessment-of-disqualified-draft (valid; diagnosed <g> refusal via A-479; targeted 3 repairs per cap)" if a["attempt"] == "coach-1"
-                else "unkept-repair-draft (fixed 3/4 refused pages; refused 4->1, trust 6->3, but exposed 2 link failures to 4th refused page)" if a["attempt"] == "repair-1"
-                else "assessment-of-unkept-round-1-draft (valid; scores 0/0/2/1/0->3/3/2/3/2; PEX-REQ-051 rejected on link 0->2; plateau)"
+                f"disqualified-draft ({p2_kept_refused}/{p2_authored_html_count} pages refused for {', '.join(repr(x) for x in p2_refusal_reasons)}; {p2_kept_tf} check trust failures)"
+                if a["attempt"] == "author-1"
+                else (
+                    f"common-assessment-of-disqualified-draft (valid; diagnosed refusal via A-479; targeted "
+                    f"{p2_loop['assessments'][0]['repairsCount']} repairs per cap={repairs_cap})"
+                ) if a["attempt"] == "coach-1"
+                else (
+                    f"unkept-repair-draft (fixed {p2_fixed_pages_r1}/{p2_kept_refused} refused pages; refused "
+                    f"{p2_kept_refused}->{p2_cand1_refused}, check trust {p2_kept_tf}->{p2_cand1_tf}, but exposed "
+                    f"{p2_cand1_link_tf} link failures to still-refused {', '.join(p2_cand1_still_refused)})"
+                ) if a["attempt"] == "repair-1"
+                else (
+                    f"assessment-of-unkept-round-1-draft (valid; scores {p2_c1_scores_str}->{p2_c2_scores_str}; "
+                    f"PEX-REQ-051 rejected on link 0->{p2_cand1_link_tf}; {p2_loop['stop']['reason']})"
+                )
             ),
         )
         for a in p2_loop["attempts"]
@@ -1557,6 +1723,8 @@ def main() -> int:
     # Experiment spend (reported separately from generation arm costs per EVALUATION.md)
     key_spend = sum_claude_sessions([key_author["session"]])
     reader_spend_all = sum_claude_sessions([r["session"] for r in reader_records])
+    assert key_spend["nonSuccessCount"] == 0, f"Key-author non-success count: {key_spend['nonSuccessCount']}"
+    assert reader_spend_all["nonSuccessCount"] == 0, f"Reader non-success count: {reader_spend_all['nonSuccessCount']}"
     reader_spend_by_mode = {
         m: sum_claude_sessions([r["session"] for r in reader_records if r["mode"] == m])
         for m in ("no-artifact", "site-only", "site-with-source-links")
@@ -1564,6 +1732,7 @@ def main() -> int:
     grader_spend_p1 = sum_claude_sessions([g["session"] for g in grader_records[1]])
     grader_spend_p2 = sum_claude_sessions([g["session"] for g in grader_records[2]])
     grader_spend_all = sum_claude_sessions([g["session"] for p in (1, 2) for g in grader_records[p]])
+    assert grader_spend_all["nonSuccessCount"] == 0, f"Grader non-success count: {grader_spend_all['nonSuccessCount']}"
     all_eval_sessions = (
         [key_author["session"]]
         + [r["session"] for r in reader_records]
@@ -1596,11 +1765,7 @@ def main() -> int:
     scen_count = len(re.findall(r"^#### Scenario:", spec_text, re.M))
 
     gates = json.loads(args.gate_summary.read_text(encoding="utf-8")) if args.gate_summary and args.gate_summary.is_file() else None
-
-    p1_c1_dims = {d["dimension"]: d["score"] for d in p1_loop["assessments"][0]["dimensions"]}
-    p1_c2_dims = {d["dimension"]: d["score"] for d in p1_loop["assessments"][1]["dimensions"]}
-    p2_c1_dims = {d["dimension"]: d["score"] for d in p2_loop["assessments"][0]["dimensions"]}
-    p2_c2_dims = {d["dimension"]: d["score"] for d in p2_loop["assessments"][1]["dimensions"]}
+    p1_u_missing_swl_tasks = [tid for tid in all_task_ids if not swl_p1u["all6Tasks"]["perTask"][tid]["strictBothPass"]]
 
     record: dict[str, Any] = {
         "title": "polaris-explanation post-v13 + 0.2.13 paired-draft round on psf/requests@76dfda3d with blind fresh-reader check (syzygy-x0j4.45)",
@@ -1672,19 +1837,17 @@ def main() -> int:
                 "rounds": p1_rounds,
                 "coachVarianceCheck": {
                     "c1ToC2ChangedAuthoredFiles": p1_c1_vs_c2_changed,
+                    "c1ToC2UnifiedDiffHunks": p1_c1_vs_c2_hunks,
                     "c2ToC3ChangedAuthoredFiles": p1_c2_vs_c3_changed,
                     "byteIdenticalAcrossAll3Candidates": p1_unchanged_across_all3,
                     "flaggedFramingPhrasesPresentInAll3Candidates": p1_framing_present_all3,
-                    "statementKindCountByCoach": [
-                        sum(1 for tf in a["coachTrustFailures"] if tf.get("class") == "statement-kind")
-                        for a in p1_loop["assessments"]
-                    ],
+                    "statementKindCountByCoach": p1_sk_counts,
                     "note": (
-                        f"[Observed] Files {', '.join(p1_unchanged_across_all3)} were byte-identical across all 3 Pair 1 "
-                        f"candidates and all 3 framing paragraphs flagged by coach-1 and coach-3 remained verbatim present in "
-                        f"all 3 candidates ({p1_framing_present_all3}). Coach-1 flagged 3 statement-kind failures, coach-2 "
-                        f"flagged 0 on the identical framing paragraphs, and coach-3 re-flagged the same 3 — directly causing "
-                        f"PEX-REQ-051 to reject Round 2's 5/5-relationship candidate ({p1_loop['candidates'][2]['identity'][:12]}...)."
+                        f"[Observed] Files {', '.join(p1_unchanged_across_all3)} were byte-identical across all {len(p1_cand_ids)} Pair 1 "
+                        f"candidates and all {len(p1_framing_phrases)} framing paragraphs flagged by coach-1 and coach-3 remained verbatim present in "
+                        f"all {len(p1_cand_ids)} candidates ({p1_framing_present_all3}). Coach-1 flagged {p1_sk_counts[0]} statement-kind failures, coach-2 "
+                        f"flagged {p1_sk_counts[1]} on the identical framing paragraphs, and coach-3 re-flagged the same {p1_sk_counts[2]} — directly causing "
+                        f"PEX-REQ-051 to reject Round 2's {p1_a2_drawn}/{p1_a2_rels}-relationship candidate ({p1_cand2['identity'][:12]}...)."
                     ),
                 },
                 "loopedRun": p1_loop,
@@ -1730,6 +1893,17 @@ def main() -> int:
             "maxTurns": reader_plan["sessionConfig"]["maxTurnsByRole"]["site-only"],
             "distinctEvaluatedCandidates": distinct_cands,
             "armToEvaluatedCandidateMap": alias_map,
+            "blindingIntegrity": {
+                "blindMapFile": BLIND_MAP_PATH.relative_to(ROOT).as_posix(),
+                "blindMapSha256": blind_map_sha,
+                "opaqueIdSeed": blind_map["opaqueIdSeed"],
+                "graderPassSeeds": blind_map["graderPassSeeds"],
+                "totalResponses": blind_map["totalResponses"],
+                "totalLiteralScrubReplacements": blind_map["totalLiteralScrubReplacements"],
+                "responsesWithStructuralMarkers": blind_map["responsesWithStructuralMarkers"],
+                "structuralMarkerCounts": blind_map["structuralMarkerCounts"],
+                "structuralLeakageNote": blind_map["structuralLeakageNote"],
+            },
             "interGraderConsistency": inter_grader,
             "priorKnowledgeControl": {
                 "noArtifactResults": no_artifact_summary,
@@ -1738,15 +1912,16 @@ def main() -> int:
                 "nonWeakTaskIds": non_weak_task_ids,
             },
             "accessModes": access_modes,
+            "pair2SiteWithSourceLinksLeadBreakdown": p2_swl_lead_breakdown,
             "pair2SiteWithSourceLinksMethodologicalNote": (
-                f"[Observed] Pair 2 kept a 4/5-refused site (only pages/sources.html published; site-only score "
-                f"{so_p2l['all6Tasks']['strictBothPassCount']}/6 BothPass, {so_p2l['all6Tasks']['grader1']['score']}/12 pts). "
-                f"In site-with-source-links mode, Pair 2 readers scored {swl_p2l['all6Tasks']['strictBothPassCount']}/6 "
-                f"({swl_p2l['all6Tasks']['grader1']['score']}/12 pts) because {p2_swl_source_html_refs}/6 sessions followed "
-                f"file paths listed in the capability shell's site/source.html 57-file admission manifest into source/, "
-                f"whereas Pair 1 readers treated missing explanation leads conservatively on V3 (auth.py, not linked on "
-                f"Pair 1's authored pages; conservative-no-lead confirmed={p1_unrep_v3_no_lead}). Pair 2 remains DISQUALIFIED "
-                f"under EVALUATION.md due to 4/5 refused pages and 6 trust failures."
+                f"[Observed] Pair 2 kept a {p2_kept_refused}/{p2_authored_html_count}-refused site (only "
+                f"{', '.join(p2_published_authored_html)} published; site-only score {p2_so_all['strictBothPassCount']}/{n_tasks} "
+                f"BothPass, {p2_so_all['grader1']['score']}/{max_all} pts). In site-with-source-links mode, Pair 2 readers "
+                f"scored {p2_swl_all['strictBothPassCount']}/{n_tasks} ({p2_swl_all['grader1']['score']}/{max_all} pts): "
+                f"{p2_swl_lead_clause} (which Pair 1 readers conservatively declined to treat as an explanation lead on V3; "
+                f"conservative-no-lead confirmed={p1_unrep_v3_no_lead}). Pair 2 remains DISQUALIFIED under EVALUATION.md due "
+                f"to {p2_kept_refused}/{p2_authored_html_count} refused pages and {p2_kept_tf} check trust failures "
+                f"({p2_kept_tf_class_str})."
             ),
             "evaluationExperimentSpendInferred": {
                 "note": "Reported separately from candidate generation costs per EVALUATION.md.",
@@ -1890,86 +2065,98 @@ def main() -> int:
                 ],
                 "verdict": "PREFER UNREPAIRED; REVISE/SIMPLIFY COACH & COMPARISON GATE BEFORE DEFAULTING THE LOOP ON",
                 "basis": (
-                    f"[Observed / Inferred] On Pair 1 (the first pair where Recipe v13 maxTurns=30 let the loop run 2 complete "
+                    f"[Observed / Inferred] On Pair 1 (the first pair where Recipe v{pre_run['recipe']['version']} "
+                    f"maxTurns={pre_run['recipe']['coachMaxTurns']} let the loop run {p1_loop['roundsCount']} complete "
                     f"rounds and keep a repaired candidate distinct from author-1), coach-2 raised visual explanation "
                     f"{p1_c1_dims['visual explanation']}->{p1_c2_dims['visual explanation']} and dropped coach trust failures "
                     f"{p1_loop['assessments'][0]['coachTrustFailuresCount']}->{p1_loop['assessments'][1]['coachTrustFailuresCount']} "
-                    f"(1 real qualification defect closed; 3 statement-kind framing items unchanged), at +${p1_cost['loopExtraOverUnrepaired']['extraCostUsdInferred']:.4f} "
+                    f"({p1_rounds[0]['coachQualificationDefectsClosedInKeptSite']} real qualification defect closed; "
+                    f"{p1_sk_counts[0]} statement-kind framing items unchanged), at +${p1_cost['loopExtraOverUnrepaired']['extraCostUsdInferred']:.4f} "
                     f"[Inferred] USD (+{p1_cost['loopExtraOverUnrepaired']['measures']['output-tokens']:,} output tokens). "
-                    f"Yet on the {len(non_weak_task_ids)} non-weak blind reader tasks ({', '.join(non_weak_task_ids)}), "
+                    f"Yet on the {n_non_weak} non-weak blind reader tasks ({', '.join(non_weak_task_ids)}), "
                     f"pair-1/unrepaired and pair-1/looped were IDENTICAL in both access modes "
-                    f"(site-only: {so_p1u['nonWeakTasksOnly']['strictBothPassCount']}/{len(non_weak_task_ids)} BothPass, "
-                    f"{so_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{so_p1u['nonWeakTasksOnly']['maxScore']} vs "
-                    f"{so_p1l['nonWeakTasksOnly']['strictBothPassCount']}/{len(non_weak_task_ids)}, "
-                    f"{so_p1l['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{so_p1l['nonWeakTasksOnly']['maxScore']}; "
-                    f"site-with-source-links: {swl_p1u['nonWeakTasksOnly']['strictBothPassCount']}/{len(non_weak_task_ids)}, "
-                    f"{swl_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{swl_p1u['nonWeakTasksOnly']['maxScore']} vs "
-                    f"{swl_p1l['nonWeakTasksOnly']['strictBothPassCount']}/{len(non_weak_task_ids)}, "
-                    f"{swl_p1l['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{swl_p1l['nonWeakTasksOnly']['maxScore']}), "
-                    f"and across all 6 tasks Looped scored no higher than Unrepaired (site-only mean "
+                    f"(site-only: {so_p1u['nonWeakTasksOnly']['strictBothPassCount']}/{n_non_weak} BothPass, "
+                    f"{so_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{max_nw} vs "
+                    f"{so_p1l['nonWeakTasksOnly']['strictBothPassCount']}/{n_non_weak}, "
+                    f"{so_p1l['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{max_nw}; "
+                    f"site-with-source-links: {swl_p1u['nonWeakTasksOnly']['strictBothPassCount']}/{n_non_weak}, "
+                    f"{swl_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{max_nw} vs "
+                    f"{swl_p1l['nonWeakTasksOnly']['strictBothPassCount']}/{n_non_weak}, "
+                    f"{swl_p1l['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{max_nw}), "
+                    f"and across all {n_tasks} tasks Looped scored no higher than Unrepaired (site-only mean "
                     f"{so_p1l['all6Tasks']['meanScoreAcrossPasses']} vs {so_p1u['all6Tasks']['meanScoreAcrossPasses']}; "
                     f"site-with-source-links mean {swl_p1l['all6Tasks']['meanScoreAcrossPasses']} vs "
                     f"{swl_p1u['all6Tasks']['meanScoreAcrossPasses']}). On Pair 2, the loop spent +${p2_cost['loopExtraOverUnrepaired']['extraCostUsdInferred']:.4f} "
                     f"[Inferred] USD (+{p2_cost['loopExtraOverUnrepaired']['measures']['output-tokens']:,} output tokens), "
-                    f"fixed 3/4 refused pages and raised coach scores ({p2_c1_dims['orientation']}->{p2_c2_dims['orientation']} orientation, "
+                    f"fixed {p2_fixed_pages_r1}/{p2_kept_refused} refused pages and raised coach scores "
+                    f"({p2_c1_dims['orientation']}->{p2_c2_dims['orientation']} orientation, "
                     f"{p2_c1_dims['explanation and useful depth']}->{p2_c2_dims['explanation and useful depth']} depth), then "
-                    f"discarded candidate 2 under PEX-REQ-051 because un-refusing journey.html exposed 2 link failures to the "
-                    f"4th still-refused page (failures.html). Total extra loop spend: +${extra_cost:.4f} [Inferred] USD for "
+                    f"discarded candidate 2 ({p2_cand1['identity'][:12]}...) under PEX-REQ-051 because un-refusing "
+                    f"{', '.join(p2_cand1_link_sources)} exposed {p2_cand1_link_tf} link failures to still-refused "
+                    f"{', '.join(p2_cand1_still_refused)}. Total extra loop spend: +${extra_cost:.4f} [Inferred] USD for "
                     f"{total_verified_closed} verified kept defect closed and 0 reader gain."
                 ),
             },
             "u3_costPerUsableArtifactAndYield": {
                 "evaluationTableRows": [
-                    "The procedure repeatedly cannot finish in scope within its budget -> It stays experimental (0/2 ready outcomes; 1/2 usable)",
-                    "Conditional on published drafts under 0.2.13 span-level redaction (Pair 1 Unrepaired): matches Baseline usefulness on site-only while upholding SEC-5 with 0 withheld lines leaked -> Sufficient usefulness when publication succeeds, but yield (1/2) dominates unit cost",
+                    f"The procedure repeatedly cannot finish in scope within its budget -> It stays experimental ({loop_ready}/{pv13_requests} ready outcomes; {loop_usable}/{pv13_requests} usable)",
+                    f"Conditional on published drafts under 0.2.13 span-level redaction (Pair 1 Unrepaired): matches Baseline usefulness on site-only while upholding SEC-5 with 0 withheld lines leaked -> Sufficient usefulness when publication succeeds, but yield ({unrep_usable}/{pv13_requests}) dominates unit cost",
                 ],
-                "verdict": "STAYS EXPERIMENTAL DUE TO 1/2 USABLE YIELD AND 0/2 READY OUTCOMES; 0.2.13 SPAN REDACTION CLOSED THE M4 SITE-ONLY USEFULNESS GAP",
+                "verdict": f"STAYS EXPERIMENTAL DUE TO {unrep_usable}/{pv13_requests} USABLE YIELD AND {loop_ready}/{pv13_requests} READY OUTCOMES; 0.2.13 SPAN REDACTION CLOSED THE M4 SITE-ONLY USEFULNESS GAP",
                 "basis": (
                     f"[Observed / Inferred] Cost per usable artifact: Unrepaired ${unrep_cost_per_usable:.4f} [Inferred] USD "
-                    f"({unrep_usable}/{pv13_requests} usable; ${unrep_cost:.4f} spent) and Looped ${loop_cost_per_usable:.4f} "
-                    f"[Inferred] USD ({loop_usable}/{pv13_requests} usable; ${loop_cost:.4f} spent), vs Baseline "
+                    f"({unrep_usable}/{pv13_requests} usable; ${unrep_cost:.4f} [Inferred] USD spent) and Looped ${loop_cost_per_usable:.4f} "
+                    f"[Inferred] USD ({loop_usable}/{pv13_requests} usable; ${loop_cost:.4f} [Inferred] USD spent), vs Baseline "
                     f"${base_cost_per_usable:.4f} [Inferred] USD ({base_requests}/{base_requests} usable primary; "
-                    f"${base_cost:.4f} spent, claude-fable-5-2, no SEC-5 screening). Cost per ready artifact is undefined "
+                    f"${base_cost:.4f} [Inferred] USD spent, claude-fable-5-2, no SEC-5 screening). Cost per ready artifact is undefined "
                     f"({unrep_ready}/{pv13_requests} ready Unrepaired; {loop_ready}/{pv13_requests} ready Looped). "
                     f"On published Pair 1 Unrepaired, 0.2.13 span-level redaction admitted sessions.py, adapters.py, and auth.py "
-                    f"with 0 withheld lines leaked, allowing Pair 1 Unrepaired to MATCH Baseline in site-only mode across all 6 "
-                    f"tasks ({so_p1u['all6Tasks']['strictBothPassCount']}/6 BothPass, mean {so_p1u['all6Tasks']['meanScoreAcrossPasses']}/12 "
-                    f"vs run-c {so_rc['all6Tasks']['strictBothPassCount']}/6, mean {so_rc['all6Tasks']['meanScoreAcrossPasses']}/12 "
-                    f"and run-d {so_rd['all6Tasks']['strictBothPassCount']}/6, mean {so_rd['all6Tasks']['meanScoreAcrossPasses']}/12) "
-                    f"and on non-weak tasks V3-V6 ({so_p1u['nonWeakTasksOnly']['strictBothPassCount']}/4, mean "
-                    f"{so_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/8 identically to both baselines), and pass "
-                    f"{swl_p1u['all6Tasks']['strictBothPassCount']}/6 in site-with-source-links (missing only V3 auth.py, "
-                    f"which Pair 1's author omitted from its 5 pages)."
+                    f"with 0 withheld lines leaked, allowing Pair 1 Unrepaired to MATCH Baseline in site-only mode across all {n_tasks} "
+                    f"tasks ({so_p1u['all6Tasks']['strictBothPassCount']}/{n_tasks} BothPass, mean {so_p1u['all6Tasks']['meanScoreAcrossPasses']}/{max_all} "
+                    f"vs run-c {so_rc['all6Tasks']['strictBothPassCount']}/{n_tasks}, mean {so_rc['all6Tasks']['meanScoreAcrossPasses']}/{max_all} "
+                    f"and run-d {so_rd['all6Tasks']['strictBothPassCount']}/{n_tasks}, mean {so_rd['all6Tasks']['meanScoreAcrossPasses']}/{max_all}) "
+                    f"and on non-weak tasks {', '.join(non_weak_task_ids)} ({so_p1u['nonWeakTasksOnly']['strictBothPassCount']}/{n_non_weak}, mean "
+                    f"{so_p1u['nonWeakTasksOnly']['meanScoreAcrossPasses']}/{max_nw} identically to both baselines), and pass "
+                    f"{swl_p1u['all6Tasks']['strictBothPassCount']}/{n_tasks} in site-with-source-links (missing only "
+                    f"{', '.join(p1_u_missing_swl_tasks)}, which Pair 1's author omitted from its {p1_authored_html_count} authored pages)."
                 ),
             },
         },
         "findingsForFollowUp": [
             (
-                f"[Observed] Recipe v13 (coach maxTurns={pre_run['recipe']['coachMaxTurns']}, A-480) eliminated the v12 "
-                f"coach turn-limit failure completely: all 5 live coach sessions across Pair 1 (15, 15, 18 turns) and "
-                f"Pair 2 (8, 16 turns) completed with valid assessments (2 of 5 needed 16-18 turns and would have failed under v12's 15)."
+                f"[Observed] Recipe v{pre_run['recipe']['version']} (coach maxTurns={pre_run['recipe']['coachMaxTurns']}, A-480) eliminated the v12 "
+                f"coach turn-limit failure completely: all {len(all_coach_turns)} live coach sessions across Pair 1 "
+                f"({', '.join(str(t) for t in p1_coach_turns)} turns) and Pair 2 ({', '.join(str(t) for t in p2_coach_turns)} turns) "
+                f"completed with valid assessments ({len(coaches_over_v12)} of {len(all_coach_turns)} needed "
+                f"{min(coaches_over_v12)}-{max(coaches_over_v12)} turns and would have failed under v12's {v12_coach_limit})."
             ),
             (
-                f"[Observed] 0.2.13 source-file span-level redaction (A-481) admitted all 57 files (50 unredacted + 7 "
-                f"redacted-span incl. sessions.py, adapters.py, auth.py; 100 withheld lines across 7 files) with 0 withheld "
+                f"[Observed] 0.2.13 source-file span-level redaction (A-481) admitted all {p1_admitted_count} files "
+                f"({p1_unredacted_count} unredacted + {p1_redacted_span_count} redacted-span incl. sessions.py, adapters.py, "
+                f"auth.py; {p1_withheld_total} withheld lines across {p1_redacted_span_count} files) with 0 withheld "
                 f"lines or matched secret spans leaked across all 4 runs, closing M4's site-only usefulness gap on Pair 1."
             ),
             (
-                f"[Observed] PEX-REQ-051 per-class trust comparison + repairsPerRound=3 created a perverse rejection on Pair 2: "
-                f"author-1 emitted an unlisted attribute on <g> in 4 of 5 pages; repair-1 used A-479 diagnostics to fix all 3 "
-                f"allowed pages (refused 4->1, trust 6->3, coach scores 0/0/2/1/0->3/3/2/3/2), but un-refusing journey.html "
-                f"revealed 2 links pointing to the 4th still-refused page (failures.html), worsening class 'link' 0->2 and forcing "
-                f"PEX-REQ-051 to discard the vastly better candidate and plateau on the 4/5-refused draft."
+                f"[Observed] PEX-REQ-051 per-class trust comparison + repairsPerRound={repairs_cap} created a perverse rejection on Pair 2: "
+                f"author-1 emitted {', '.join(repr(x) for x in p2_refusal_reasons)} in {p2_kept_refused} of {p2_authored_html_count} pages; "
+                f"repair-1 used A-479 diagnostics to fix all {p2_fixed_pages_r1} allowed pages (refused {p2_kept_refused}->{p2_cand1_refused}, "
+                f"check trust {p2_kept_tf}->{p2_cand1_tf}, coach scores {p2_c1_scores_str}->{p2_c2_scores_str}), but un-refusing "
+                f"{', '.join(p2_cand1_link_sources)} revealed {p2_cand1_link_tf} links pointing to still-refused "
+                f"{', '.join(p2_cand1_still_refused)}, worsening class 'link' 0->{p2_cand1_link_tf} and forcing PEX-REQ-051 "
+                f"to discard the improved candidate ({p2_cand1['identity'][:12]}...) and {p2_loop['stop']['reason']} on the "
+                f"{p2_kept_refused}/{p2_authored_html_count}-refused draft ({p2_loop['keptCandidate'][:12]}...)."
             ),
             (
                 f"[Observed] Coach inter-call variance on subjective 'statement-kind' framing checks drove BOTH Round 1's "
-                f"acceptance (3->0 on untouched framing paragraphs) and Round 2's rejection (0->3 on the same untouched "
-                f"framing paragraphs, discarding a 5/5-relationship candidate) on Pair 1."
+                f"acceptance ({p1_sk_counts[0]}->{p1_sk_counts[1]} on untouched framing paragraphs) and Round 2's rejection "
+                f"({p1_sk_counts[1]}->{p1_sk_counts[2]} on the same untouched framing paragraphs, discarding a "
+                f"{p1_a2_drawn}/{p1_a2_rels}-relationship candidate {p1_cand2['identity'][:12]}...) on Pair 1."
             ),
             (
-                "[Observed] Pair 1 coach-2 omitted 'evidence.html' from its inspected scope (preventing 'ready within inspected "
-                "scope'), and Pair 2 author-1 hit an unlisted SVG attribute on <g> across 4 pages (first-draft construct compliance "
-                "remains the primary driver of 1/2 usable yield)."
+                f"[Observed] Pair 1 coach-2 omitted 'evidence.html' from its inspected scope (omitted={p1_coach2_omitted_evidence}, "
+                f"preventing 'ready within inspected scope'), and Pair 2 author-1 hit {', '.join(repr(x) for x in p2_refusal_reasons)} "
+                f"across {p2_kept_refused}/{p2_authored_html_count} pages (first-draft construct compliance remains the primary "
+                f"driver of {unrep_usable}/{pv13_requests} usable yield)."
             ),
         ],
         "gates": gates,
@@ -1978,11 +2165,20 @@ def main() -> int:
             "write()/writev() syscalls were not traced by strace (only socket, connect, sendto, sendmsg, close, execve); 0 undeclared inet connect() calls and 0 undeclared explicit inet sends were observed on both live runs.",
             "Interactive headless-browser keyboard traversal over the retained paired-v13 sites was not run separately (static keyboard checks passed on all published pages and Chromium-1255 rendered offline captures on all live rounds).",
             "Baseline runs C & D used claude-fable-5-2 while paired-v13 used claude-opus-5-5; raw USD comparisons reflect both architecture and model-pricing differences, and every USD figure is [Inferred] tool-reported total_cost_usd.",
-            "Pair 2's candidate 2 (d1ea5272ccce..., 4/5 pages published, rejected by PEX-REQ-051) was not separately evaluated by blind readers because the capability discarded it and published candidate 1 (b16ff9ea16aa...).",
+            (
+                f"Pair 2's candidate 2 ({p2_cand1['identity'][:12]}..., {p2_cand1_published}/{p2_authored_html_count} pages published, "
+                f"rejected by PEX-REQ-051) was not separately evaluated by blind readers because the capability discarded it and "
+                f"published candidate 1 ({p2_loop['keptCandidate'][:12]}...)."
+            ),
         ],
     }
 
-    OUT_PATH.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    # Verify zero unlabelled prose $<digit> currency tokens anywhere in serialized record (Verification Rule 3 / EVALUATION.md)
+    raw_json_pre = json.dumps(record, indent=1) + "\n"
+    unlabelled_usd = re.findall(r"\$\d+(?:,\d{3})*(?:\.\d+)?(?![\d.,])(?!\s+\[Inferred\])", raw_json_pre)
+    assert not unlabelled_usd, f"Found unlabelled USD currency tokens in evidence JSON: {unlabelled_usd}"
+
+    OUT_PATH.write_text(raw_json_pre, encoding="utf-8")
 
     # Dual-method 8-detector secret scan over EVERY file under docs/evidence/syzygy-x0j4/paired-v13/
     secret_scan = run_dual_secret_scan()
