@@ -36,13 +36,16 @@ Repository-wide governance checks (`scripts/check_governance.py`, GT-7 / `syzygy
 - `governance_checks/currency.py` — CG-27
 - `governance_checks/meta.py` — CG-24 (registry-backed selftest coverage), CG-25 (registry-backed check owners)
 
+The unified stdlib `unittest` suite for live governance tooling (GT-8 / `syzygy-bpyt.3.4`) lives under `scripts/tests/`, with shared temp-tree and temp-Git-repo helpers in `scripts/tests/support.py` and one test module per migrated tool. Frozen scripts (`validate_launch_administration.py`, `render_launch_administration.py`, `build_pwb_registry_machine_ceiling_amendment.py`), `.syzygy/**` candidate scripts, and OpenSpec-documented `build_polaris_project_wide_contract_coverage.py` keep their embedded `--selftest` flags untouched.
+
 The single canonical governance battery is declared in `scripts/battery.json`
 and run by `python3 scripts/run_battery.py` (with `scripts/run_status_battery.py`
-kept as a thin compatibility shim). Run the battery or library tests from the
+kept as a thin compatibility shim). Run the battery or unittest suites from the
 repository root with:
 
 ```sh
 python3 scripts/run_battery.py
+python3 -m unittest discover -s scripts/tests
 python3 -B -m unittest scripts/test_syzygy_gov.py
 PYTHONPATH=scripts python3 -m syzygy_gov.package --list
 PYTHONPATH=scripts python3 -m syzygy_gov.package <descriptor> --check
@@ -59,7 +62,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **176 files** (127,829 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -77,16 +80,16 @@ Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054
 
 | File under `scripts/` | Disposition | Lines | Reason | Citers |
 |---|---|---:|---|---|
-| `README.md` | kept | 238 | Active index | scripts/README.md (this file) |
-| `battery.json` | kept | 229 | Single canonical governance battery definition (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, scripts/run_battery.py |
+| `README.md` | kept | 258 | Active index | scripts/README.md (this file) |
+| `battery.json` | kept | 181 | Single canonical governance battery definition (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, scripts/run_battery.py |
 | `boundary-register-inputs.json` | kept | 449 | Data input for build_boundary_register.py (CG-28) | scripts/build_boundary_register.py |
 | `build_act_ledger.py` | kept | 749 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_boundary_register.py` | kept | 773 | Imported by check_governance.py (CG-28) | scripts/check_governance.py |
+| `build_boundary_register.py` | kept | 767 | Imported by check_governance.py (CG-28) | scripts/check_governance.py |
 | `build_cap1_trusted_bootstrap_consent_adoption.py` | kept | 606 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
-| `build_capability_1_spec_dependencies.py` | kept | 347 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_capability_1_spec_dependencies.py` | kept | 244 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_contract_readability_restyle.py` | kept | 842 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
-| `build_directive_register.py` | kept | 451 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_evidence_index.py` | kept | 588 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_directive_register.py` | kept | 347 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_evidence_index.py` | kept | 436 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_dossier_launch_consent.py` | kept | 401 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+1 more) |
 | `build_polaris_dossier_launch_consent_v1_1.py` | kept | 538 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
 | `build_polaris_dossier_launch_consent_v1_2.py` | kept | 525 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, OWNER-SIGNOFF.md (+1 more) |
@@ -98,10 +101,10 @@ Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054
 | `build_polaris_dossier_local_agent_mode_v1_5.py` | kept | 440 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | OWNER-DECISION-PACKET.md |
 | `build_polaris_dossier_local_agent_mode_v1_6.py` | kept | 483 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | OWNER-SIGNOFF.md |
 | `build_polaris_dossier_local_agent_mode_v1_7.py` | kept | 466 | Thin PatchPackage entry point + v1.6 chain hook (GT-5, syzygy-bpyt.3.1); cited in CG-1b docs | OWNER-SIGNOFF.md |
-| `build_polaris_explanation_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_polaris_explanation_spec_dependencies.py` | kept | 87 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_contract_coverage.py` | kept | 607 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_polaris_project_wide_spec_dependencies.py` | kept | 155 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_project_status.py` | kept | 1308 | PROJECT-STATUS.md current-state act table and stamp generator/verifier (DE-3, syzygy-bpyt.9.3) | PROJECT-STATUS.md, scripts/battery.json |
+| `build_polaris_project_wide_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_project_status.py` | kept | 908 | PROJECT-STATUS.md current-state act table and stamp generator/verifier (DE-3, syzygy-bpyt.9.3) | PROJECT-STATUS.md, scripts/battery.json |
 | `build_public_git_source_acquisition_local_agent.py` | kept | 430 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, IMPACT-LEDGER.md (+2 more) |
 | `build_public_git_source_acquisition_local_agent_v1_1.py` | kept | 719 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md |
 | `build_public_source_screening_scope.py` | kept | 614 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
@@ -136,21 +139,21 @@ Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054
 | `build_three_surface_poc_block_provenance_amendment.py` | kept | 261 | Cited by path in 3 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, IMPACT-LEDGER.md (+1 more) |
 | `build_three_surface_poc_governedby_reference_amendment.py` | kept | 861 | Imported by CG-1b-kept record_versioned_signoff.py & prepare_three_surface_poc_governedby_reference_recording.py | scripts/record_versioned_signoff.py |
 | `build_three_surface_poc_readability_successor.py` | kept | 849 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
-| `build_three_surface_poc_spec_dependencies.py` | kept | 144 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_three_surface_poc_spec_dependencies.py` | kept | 97 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_three_surface_poc_vocabulary_epistemic_amendment.py` | kept | 1129 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
-| `check_act_ledger.py` | kept | 747 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_act_ledger.py` | kept | 463 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_adoption_collisions.py` | kept | 245 | Tested by test_adoption_collisions.py | scripts/test_adoption_collisions.py |
-| `check_docs_review_campaign_partition.py` | kept | 865 | Active battery check (GT-4 decision: included in scripts/battery.json) | scripts/battery.json |
+| `check_docs_review_campaign_partition.py` | kept | 550 | Active battery check (GT-4 decision: included in scripts/battery.json) | scripts/battery.json |
 | `check_evidence_currency.py` | kept | 896 | Kept standalone (GT-4 decision: excluded from battery as informational audit report) | docs/plans/2026-10-21-greenfield-parity-audit.md |
-| `check_governance.py` | kept | 234 | Thin CLI entry point and facade over `scripts/governance_checks/` (GT-7, syzygy-bpyt.3.3) | scripts/battery.json |
-| `check_merge_conflict_markers.py` | kept | 201 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_governance.py` | kept | 212 | Thin CLI entry point and facade over `scripts/governance_checks/` (GT-7, syzygy-bpyt.3.3) | scripts/battery.json |
+| `check_merge_conflict_markers.py` | kept | 117 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_node_segment_rules.mjs` | kept | 115 | Active battery / workflow / runtime / test script | workflow |
 | `check_npm_probe_evidence.py` | kept | 236 | Active evidence replay checker (syzygy-bpyt.69, 2026-11-24) | docs/evidence/syzygy-bpyt-69/ |
 | `check_p115_compatibility_examples.py` | kept | 672 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | SEMANTIC-DELTA.md |
 | `check_pending_owner_register_split.py` | kept | 2190 | Pending-decision register split transformer, conservation verifier, premise-ledger emitter, and selftest (DE-4, syzygy-bpyt.9.4) | docs/evidence/syzygy-bpyt-9-4/ |
-| `check_polaris_explanation_spec.py` | kept | 316 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `check_polaris_response_ceiling_reading.py` | kept | 594 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `check_quotations.py` | kept | 570 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_polaris_explanation_spec.py` | kept | 266 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_polaris_response_ceiling_reading.py` | kept | 406 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_quotations.py` | kept | 426 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_read_census.mjs` | kept | 91 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + apps/three-surface-poc/src/ci-selection.test.ts |
 | `check_spec_reconciliation.py` | kept | 29500 | Cited by path in 213 non-frozen doc(s) checked by CG-1b | REDIS-LOCAL-AGENT-SITTING-BRIEF.md, IMPACT-LEDGER.md (+211 more) |
 | `check_surface_freeze.py` | kept | 81 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | AGENT-ADOPTIONS.md, OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-06.md |
@@ -203,14 +206,14 @@ Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054
 | `record_spec_policy_readability_restyle.py` | kept | 643 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
 | `record_versioned_signoff.py` | kept | 3742 | Cited by path in 86 non-frozen doc(s) checked by CG-1b | POLARIS-DOSSIER-LOCAL-AGENT-MODE-V1-1-REVIEW-NOTES.md, REDIS-LOCAL-AGENT-SITTING-BRIEF.md (+84 more) |
 | `redis_screening_v6_measure.py` | kept | 171 | Cited by path in 5 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+3 more) |
-| `render_launch_administration.py` | kept | 998 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `render_launch_administration.py` | kept | 996 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `rerun_rule6_mutants_selected_tests.py` | kept | 100 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, consent-gate-recognition-models-2026-10-21.md |
 | `rule6_mutation_runner.py` | kept | 87 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, consent-act-families-round-1-dispositions-2026-10-22.md (+4 more) |
 | `rule6_projects.py` | kept | 93 | Imported by CG-1b-kept rule6_mutation_runner.py | scripts/rule6_mutation_runner.py |
 | `rule6_timeout_rerun.py` | kept | 59 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md, decisions-sweep-memo-2026-10-22.md |
-| `run_battery.py` | kept | 360 | Single canonical governance battery runner (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, package.json |
+| `run_battery.py` | kept | 233 | Single canonical governance battery runner (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, package.json |
 | `run_ci_tier.mjs` | kept | 47 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
-| `run_status_battery.py` | kept | 34 | Compatibility shim delegating to scripts/run_battery.py (GT-4) | scripts/README.md, scripts/run_battery.py |
+| `run_status_battery.py` | kept | 33 | Compatibility shim delegating to scripts/run_battery.py (GT-4) | scripts/README.md, scripts/run_battery.py |
 | `select_ci_tests.mjs` | kept | 129 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
 | `size_vitest_test_timeouts.py` | kept | 128 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | package-reader-timeouts-round-4-dispositions-2026-10-25.md |
 | `spent_round_routing.py` | kept | 83 | Tested by test_spent_round_routing.py | scripts/test_spent_round_routing.py |
@@ -234,5 +237,22 @@ Current kept inventory: **159 files** (126,830 lines), plus **7 removed** (4,054
 | `test_polaris_reading_plan.py` | kept | 64 | Python unit test suite | scripts/polaris_reading_plan.py |
 | `test_spent_round_routing.py` | kept | 169 | Python unit test suite | scripts/spent_round_routing.py |
 | `test_syzygy_gov.py` | kept | 555 | Shared library unit test suite (included in scripts/battery.json) | scripts/battery.json, scripts/README.md |
+| `tests/__init__.py` | kept | 8 | Stdlib unittest suite package for live governance tooling (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/README.md |
+| `tests/support.py` | kept | 183 | Shared temp-tree, temp-Git-repo, and mutation helpers for `scripts/tests/` (GT-8, syzygy-bpyt.3.4) | scripts/tests/*.py |
+| `tests/test_build_capability_1_spec_dependencies.py` | kept | 149 | Unittest fixtures for `scripts/build_capability_1_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_capability_1_spec_dependencies.py |
+| `tests/test_build_directive_register.py` | kept | 201 | Unittest fixtures for `scripts/build_directive_register.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_directive_register.py |
+| `tests/test_build_evidence_index.py` | kept | 235 | Unittest fixtures for `scripts/build_evidence_index.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_evidence_index.py |
+| `tests/test_build_polaris_explanation_spec_dependencies.py` | kept | 79 | Unittest fixtures for `scripts/build_polaris_explanation_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_explanation_spec_dependencies.py |
+| `tests/test_build_polaris_project_wide_spec_dependencies.py` | kept | 59 | Unittest fixtures for `scripts/build_polaris_project_wide_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_project_wide_spec_dependencies.py |
+| `tests/test_build_project_status.py` | kept | 413 | Unittest fixtures for `scripts/build_project_status.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_project_status.py |
+| `tests/test_build_three_surface_poc_spec_dependencies.py` | kept | 84 | Unittest fixtures for `scripts/build_three_surface_poc_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_three_surface_poc_spec_dependencies.py |
+| `tests/test_check_act_ledger.py` | kept | 344 | Unittest fixtures for `scripts/check_act_ledger.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_act_ledger.py |
+| `tests/test_check_docs_review_campaign_partition.py` | kept | 344 | Unittest fixtures for `scripts/check_docs_review_campaign_partition.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_docs_review_campaign_partition.py |
+| `tests/test_check_governance.py` | kept | 58 | Unittest runner for all `@check`-registered fixtures in `scripts/governance_checks/` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_governance.py |
+| `tests/test_check_merge_conflict_markers.py` | kept | 133 | Unittest fixtures for `scripts/check_merge_conflict_markers.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_merge_conflict_markers.py |
+| `tests/test_check_polaris_explanation_spec.py` | kept | 127 | Unittest fixtures for `scripts/check_polaris_explanation_spec.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_polaris_explanation_spec.py |
+| `tests/test_check_polaris_response_ceiling_reading.py` | kept | 406 | Unittest fixtures for `scripts/check_polaris_response_ceiling_reading.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_polaris_response_ceiling_reading.py |
+| `tests/test_check_quotations.py` | kept | 137 | Unittest fixtures for `scripts/check_quotations.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_quotations.py |
+| `tests/test_run_battery.py` | kept | 166 | Unittest fixtures for `scripts/run_battery.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/run_battery.py |
 | `timeout_census.mjs` | kept | 489 | Active Vitest timeout-census maintenance tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
-| `validate_launch_administration.py` | kept | 3048 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `validate_launch_administration.py` | kept | 3046 | Active battery / workflow / runtime / test script | scripts/battery.json |

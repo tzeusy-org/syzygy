@@ -14,7 +14,8 @@ Usage:
     python3 scripts/run_battery.py --list          # list all stages & commands
     python3 scripts/run_battery.py --stage <name>  # run one stage only
     python3 scripts/run_battery.py -j 4            # parallel workers per stage (default 4)
-    python3 scripts/run_battery.py --selftest      # run schema, failure & tmpdir fixtures
+
+Fixtures live in ``scripts/tests/test_run_battery.py``.
 
 Each command executes with its own fresh ``TMPDIR``/``TMP``/``TEMP`` directory
 (``syzygy-3efd.98``). A command that leaves an entry behind (other than Node's
@@ -27,7 +28,6 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 from dataclasses import dataclass
-import json
 import os
 import pathlib
 import shutil
@@ -47,7 +47,6 @@ from syzygy_gov.battery import (  # noqa: E402
     BatteryStage,
     load_battery as _load_battery,
 )
-from syzygy_gov.selftest import ExpectRunner, refused  # noqa: E402
 
 DEFAULT_MANIFEST = ROOT / "scripts/battery.json"
 
@@ -196,139 +195,13 @@ def run_battery(
     return (0 if not failures else 1), all_results
 
 
-def selftest() -> int:
-    """Exercise manifest schema validation, stage output, Rule-6 failure, and TMPDIR isolation."""
-    runner = ExpectRunner()
-
-    # 1. Real repository manifest loads cleanly.
-    real_stages = load_battery(DEFAULT_MANIFEST)
-    real_cmds = [c for s in real_stages for c in s.commands]
-    runner.expect(
-        "committed scripts/battery.json loads cleanly",
-        len(real_stages) >= 3 and len(real_cmds) >= 30,
-        f"{len(real_cmds)} commands across {len(real_stages)} stages",
-    )
-
-    with tempfile.TemporaryDirectory(prefix="run-battery-selftest-") as td:
-        tmp = pathlib.Path(td)
-
-        # 2. Schema validation rejects bad manifests.
-        bad_cases = [
-            ("wrong schema", {"schema": "wrong/0", "stages": [{"name": "s", "commands": [{"name": "a", "command": "true"}]}]}),
-            ("empty stages", {"schema": SCHEMA_VERSION, "stages": []}),
-            ("empty commands", {"schema": SCHEMA_VERSION, "stages": [{"name": "s", "commands": []}]}),
-            (
-                "duplicate command name",
-                {
-                    "schema": SCHEMA_VERSION,
-                    "stages": [{"name": "s", "commands": [{"name": "dup", "command": "true"}, {"name": "dup", "command": "true"}]}],
-                },
-            ),
-            ("blank command", {"schema": SCHEMA_VERSION, "stages": [{"name": "s", "commands": [{"name": "a", "command": "   "}]}]}),
-        ]
-        for label, payload in bad_cases:
-            p = tmp / f"{label.replace(' ', '_')}.json"
-            p.write_text(json.dumps(payload), encoding="utf-8")
-            err = refused(lambda path=p: load_battery(path), ValueError)
-            runner.expect(f"schema rejects {label}", err is not None, err)
-
-        # 3. Clean synthetic multi-stage manifest passes and emits ::group::, stage, name, exit, duration.
-        ok_manifest = tmp / "ok.json"
-        ok_manifest.write_text(
-            json.dumps({
-                "schema": SCHEMA_VERSION,
-                "stages": [
-                    {"name": "stage-one", "commands": [{"name": "cmd-pass", "command": "python3 -c \"print('examined 3, 0 findings')\""}]},
-                    {"name": "stage-two", "commands": [{"name": "cmd-orient", "command": "echo 'tag-1'", "kind": "orientation"}]},
-                ],
-            }),
-            encoding="utf-8",
-        )
-        import io
-        buf = io.StringIO()
-        rc, results = run_battery(load_battery(ok_manifest), cwd=tmp, jobs=2, stream=buf)
-        text = buf.getvalue()
-        runner.expect(
-            "clean synthetic battery passes with ::group::, stage, exit, duration, denominator",
-            rc == 0
-            and "::group::stage-one" in text
-            and "::endgroup::" in text
-            and "[stage-one] cmd-pass (exit=0," in text
-            and "examined 3, 0 findings" in text
-            and "battery: 2 ok, 0 failed, 2 commands (1 checks, 1 orientation) across 2 stages" in text
-            and len(results) == 2,
-            f"rc={rc}, len={len(results)}",
-        )
-
-        # 4. Rule-6 mutant: breaking one command fails the entire battery run.
-        fail_manifest = tmp / "fail.json"
-        fail_manifest.write_text(
-            json.dumps({
-                "schema": SCHEMA_VERSION,
-                "stages": [
-                    {
-                        "name": "stage-one",
-                        "commands": [
-                            {"name": "cmd-pass", "command": "python3 -c \"print('ok')\""},
-                            {"name": "cmd-broken", "command": "echo 'broken check'; exit 3"},
-                        ],
-                    },
-                ],
-            }),
-            encoding="utf-8",
-        )
-        fbuf = io.StringIO()
-        frc, _fres = run_battery(load_battery(fail_manifest), cwd=tmp, jobs=2, stream=fbuf)
-        ftext = fbuf.getvalue()
-        runner.expect(
-            "Rule-6 broken command fails run with non-zero exit and prints failing output",
-            frc == 1
-            and "FAIL [stage-one] cmd-broken (exit=3," in ftext
-            and "broken check" in ftext
-            and "battery: 1 ok, 1 failed, 2 commands" in ftext,
-            f"rc={frc}",
-        )
-
-        # 5. Per-command TMPDIR leak guard preserved (syzygy-3efd.98).
-        clean_tmp = run_one(BatteryCommand("t", "clean-tmp", 'test "$TMPDIR" = "$TMP" && test "$TMPDIR" = "$TEMP"'), cwd=tmp)
-        runner.expect("isolated TMPDIR/TMP/TEMP passes cleanly", clean_tmp.returncode == 0, f"exit={clean_tmp.returncode}")
-
-        leak_res = run_one(BatteryCommand("t", "leak-tmp", 'mktemp -d >/dev/null'), cwd=tmp)
-        runner.expect(
-            "temp entry left behind fails with exit 70",
-            leak_res.returncode == LEFT_BEHIND and "left 1 temp entry behind" in leak_res.output,
-            f"exit={leak_res.returncode}",
-        )
-
-        cache_res = run_one(BatteryCommand("t", "node-cache", 'mkdir "$TMPDIR/node-compile-cache"'), cwd=tmp)
-        runner.expect("node-compile-cache entry is allowed", cache_res.returncode == 0, f"exit={cache_res.returncode}")
-
-        stale_res = run_one(
-            BatteryCommand("t", "stale-exempt", "true"),
-            cwd=tmp,
-            exempt={"true": "fixture"},
-        )
-        runner.expect(
-            "stale temp-leak exemption fails with exit 71",
-            stale_res.returncode == STALE_EXEMPTION and "remove its exemption" in stale_res.output,
-            f"exit={stale_res.returncode}",
-        )
-
-    print(f"selftest: {runner.total - runner.failed}/{runner.total} passed")
-    return 0 if runner.failed == 0 else 1
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--manifest", type=pathlib.Path, default=DEFAULT_MANIFEST, help="Path to battery.json")
     parser.add_argument("--list", action="store_true", help="Print stages and commands without running them")
     parser.add_argument("--stage", action="append", default=[], help="Run only the named stage (repeatable)")
     parser.add_argument("-j", "--jobs", type=int, default=4, help="Parallel commands within each stage (default 4)")
-    parser.add_argument("--selftest", action="store_true", help="Run runner & manifest fixtures")
     args = parser.parse_args(argv)
-
-    if args.selftest:
-        return selftest()
 
     try:
         stages = load_battery(args.manifest)

@@ -25,7 +25,7 @@ Three guards keep it honest, and each fails generation rather than degrading:
   * A definition site must be a heading or a leading bold run. A line like
     ``RFC1-1's zero-roots rule (cited, not restated) surfaces …`` starts with
     the identifier and is *not* a definition; the strict rule rejects it, and
-    `--selftest` holds that exact line as a fixture.
+    `scripts/tests/test_build_directive_register.py` holds that exact line as a fixture.
   * `NAME_MAX` caps the marked-up title. A title long enough to be a body is a
     sign the markup convention has drifted; generation stops and names the file
     and line rather than truncating in silence.
@@ -35,7 +35,8 @@ Three guards keep it honest, and each fails generation rather than degrading:
 Usage:
   python3 scripts/build_directive_register.py            # (re)write the register
   python3 scripts/build_directive_register.py --check    # drift check, no write
-  python3 scripts/build_directive_register.py --selftest # mutation fixtures
+
+Fixtures live in ``scripts/tests/test_build_directive_register.py``.
 """
 
 from __future__ import annotations
@@ -323,8 +324,10 @@ def render():
 
 
 def main(argv):
-    if "--selftest" in argv:
-        return run_selftest()
+    unknown = [arg for arg in argv if arg != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
+        return 2
     body = render()
     if "--check" in argv:
         if not os.path.exists(OUT):
@@ -338,113 +341,6 @@ def main(argv):
     io.open(OUT, "w", encoding="utf-8").write(body)
     print(f"wrote {os.path.relpath(OUT, REPO)} ({len(body.splitlines())} lines)")
     return 0
-
-
-def run_selftest():
-    """Mutate the input and confirm the check fails (verification rule 6)."""
-    failures = []
-    checks = 0
-
-    def expect(name, cond):
-        nonlocal checks
-        checks += 1
-        print(("ok   " if cond else "FAIL ") + name)
-        if not cond:
-            failures.append(name)
-
-    # --- the definition predicate, one fixture per way it can be wrong -------
-    expect("a heading defines",
-           definition("CC-BAR-1", "## CC-BAR-1 — Canonical bar adopted")
-           == "Canonical bar adopted")
-    expect("a bold run with an inline title defines",
-           definition("VIS-1", "**VIS-1 — Comprehensible truth first.** The full")
-           == "Comprehensible truth first")
-    expect("a wrapped bold run defines",
-           definition("VIS-5", "**VIS-5 — Syzygy never writes code; direct writes "
-                               "are confined to two namespaces.** Syzygy's")
-           == "Syzygy never writes code; direct writes are confined to two namespaces")
-    expect("a period inside the bold run separates identifier from title",
-           definition("RFC10-18", "**RFC10-18. Completion is reported by the "
-                                  "executor and established by the evaluator.** An")
-           == "Completion is reported by the executor and established by the evaluator")
-    expect("a bare bold identifier is still not given the next sentence as a title",
-           definition("RFC2-26", "**RFC2-26.** This contract schedules nothing") == "")
-    expect("a second bold run is the title",
-           definition("RFC3-2", "**RFC3-2.** **Every manifest field names one "
-                                "write authority**, from")
-           == "Every manifest field names one write authority")
-    expect("a parenthetical origin is the title",
-           definition("SDR-37", "- **SDR-37** (P-40): the granularity rule")
-           == "(P-40)")
-    expect("an origin tag keeps its flag and drops the owner's rationale",
-           definition("SDR-13", "- **SDR-13** (R-3 \u2691 \u2014 neither pure governance "
-                                "nor pure presentation): Polaris narrative is")
-           == "(R-3 \u2691)")
-    expect("a marked site with no title yields empty, not None",
-           definition("RFC2-26", "**RFC2-26.** This contract schedules nothing") == "")
-
-    # The incident this predicate exists for: a possessive citation at line start.
-    expect("a leading possessive citation is NOT a definition",
-           definition("RFC1-1", "RFC1-1's zero-roots rule (cited, not restated) "
-                                "surfaces that case at the") is None)
-    expect("a mid-sentence citation is NOT a definition",
-           definition("CC-REV-3", "documentation cites CC-REV-3 and moves on") is None)
-    expect("a banner quote is NOT a definition",
-           definition("CC-IMPACT-1", "> Identifiers `CC-IMPACT-1…7`; amended in "
-                                     "place, never renumbered.") is None)
-    expect("a table row is NOT a definition",
-           definition("RFC3-15", "| `governance-homes.md` | **RFC3-15** | the five "
-                                 "categories |") is None)
-
-    # --- the guards ---------------------------------------------------------
-    long_title = "x" * (NAME_MAX + 1)
-    expect("NAME_MAX would reject an over-long title",
-           len(definition("VIS-1", f"**VIS-1 — {long_title}.**")) > NAME_MAX)
-    fam = Family("TMP", "Temp", r"\bVIS-\d+\b", [], "none")
-    d, c = collect(fam)
-    expect("a family with no files renders empty, never stale",
-           len(d) == 0 and len(c) == 0)
-
-    rfc_family = next(family for family in families() if family.key == "RFC-accepted")
-    expect("RFC identifiers keep a lettered subclause and match a plain identifier",
-           rfc_family.pattern.findall("RFC3-16(d), RFC3-16, RFC5-6.")
-           == ["RFC3-16(d)", "RFC3-16", "RFC5-6"])
-
-    # --- the corpus facts the register exists to make findable ---------------
-    body = render()
-    expected_rfc_definitions = {
-        "RFC3-16(a)": "RFC3-16(a). The owner-act provenance predicate.",
-        "RFC3-16(b)": "RFC3-16(b). What an adoption record binds",
-        "RFC3-16(c)": "RFC3-16(c). Owner-adopted bootstrap act versus Syzygy-verified act.",
-        "RFC4-13(a)": "RFC4-13(a) — The external-confirmation capture artifact.",
-    }
-    for family in (item for item in families() if item.key.startswith("RFC-")):
-        definitions, _ = collect(family)
-        for ident, opening in expected_rfc_definitions.items():
-            file, line, _ = definitions[ident]
-            with io.open(os.path.join(REPO, file), encoding="utf-8") as source:
-                definition_line = source.read().splitlines()[line - 1]
-            expect(f"{family.key} routes {ident} to its definition",
-                   definition_line.startswith("**" + opening))
-    expect("every doctrine rule VIS-1..7 is located",
-           all(re.search(r"\| `VIS-%d` \| .+ \| `\.syzygy/governance/doctrine/"
-                         r"vision\.md`:\d+ \|" % i, body) for i in range(1, 8)))
-    expect("every SEC-1..5 is located",
-           all(f"| `SEC-{i}` |" in body for i in range(1, 6)))
-    expect("CC-SPEC-1..11 are registered from policy-candidates/",
-           all(f"| `CC-SPEC-{i}` |" in body for i in range(1, 12))
-           and "SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md" in body)
-    expect("CC-IMPACT-1..7 are registered from policy-candidates/",
-           all(f"| `CC-IMPACT-{i}` |" in body for i in range(1, 8))
-           and "SHAPE-TO-SPEC-IMPACT-POLICY-CANDIDATE.md" in body)
-    expect("SDR-1..37 are located",
-           all(f"| `SDR-{i}` |" in body for i in range(1, 38)))
-    expect("no clause body reached the page (no line over 400 chars)",
-           max(len(l) for l in body.splitlines()) < 400)
-
-    print(f"\n{checks} checks, {len(failures)} failing"
-          " — a check that cannot fail is not a check")
-    return 1 if failures else 0
 
 
 if __name__ == "__main__":

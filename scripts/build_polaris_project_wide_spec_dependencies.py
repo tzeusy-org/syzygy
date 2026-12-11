@@ -93,43 +93,11 @@ def generate(spec_text):
     return render(requirements, digest), []
 
 
-def selftest():
-    good = """\
-### Requirement: PWB-REQ-001 — Alpha
-
-body
-
-```yaml
-warrants:
-  primary: VIS-1
-  doctrine: [VIS-1]
-  contracts: []
-  policies: []
-  decisions: []
-  topology: []
-  parent_requirements: [three-surface-poc-experience/POC-REQ-030]
-```
-"""
-    output, errors = generate(good)
-    if errors or output is None:
-        print(f"SELFTEST FAILED: qualified parent rejected: {errors}")
-        return 1
-    mutated = good.replace("POC-REQ-030", "POC-REQ-999")
-    _output, errors = generate(mutated)
-    if not errors or "does not resolve" not in " | ".join(errors):
-        print(f"SELFTEST FAILED: missing qualified parent passed: {errors}")
-        return 1
-    output2, errors2 = generate(good)
-    if errors2 or output != output2:
-        print("SELFTEST FAILED: generation is not deterministic")
-        return 1
-    print("selftest: qualified-parent success/failure and determinism hold")
-    return 0
-
-
 def main(argv):
-    if "--selftest" in argv:
-        return selftest()
+    unknown = [arg for arg in argv if arg != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
+        return 2
     check = "--check" in argv
     spec_text = base.read(SPEC)
     output, errors = generate(spec_text)
