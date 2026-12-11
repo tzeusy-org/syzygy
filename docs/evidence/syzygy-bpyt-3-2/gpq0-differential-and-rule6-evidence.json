@@ -2,17 +2,17 @@
   "schema": "syzygy-bpyt-3-2-gpq0-evidence/1",
   "issue_id": "syzygy-bpyt.3.2",
   "finding": "GT-6",
-  "base_commit": "1ef8ae3c94042e832a0711507ce052ca5d4ea68b",
-  "bound_commit": "ed475281ed825a0eddae24a9d22492b52047fe1e",
+  "base_commit": "7170718ab50eb032379a053d1ddac9f6e5cfbd96",
+  "bound_commit": "fb821818d9883f5165b3c7673213e374707e1d88",
   "subject_digests": {
-    "scripts/syzygy_gov/recorder.py": "25c237025eabb1af82c906d54207c0572705f18c0098eeb88a3cf24ca8f02deb",
+    "scripts/syzygy_gov/recorder.py": "af27d1b9014443bedaa942076fe17602bf509c1e7f3db965979c56b8e9585fc7",
     "scripts/syzygy_gov/act_descriptors/versioned-signoffs.json": "3a4b71ff22c70ceec0d4dc581c03e7c83d1621cbdecfc52c2bba5a7664ee0413",
     "scripts/syzygy_gov/act_descriptors/phrase-acts.json": "842195f6859c9e6ba96324efe9c1369d2fc8b257fc523da46f30eb0e28803d8e",
     "scripts/record_versioned_signoff.py": "938ec3ac916768ecc0acb0b5905d7d96641a8e5a70fa05228afd732ecb91b3cd",
     "scripts/syzygy_gov/__init__.py": "a1acd1e99358482c62cf4b3c90834da56d06aca547c63b10f82e88cfde9557b0",
-    "scripts/test_syzygy_gov.py": "8e83b8de77e5a14f81dd1cf2543c97d82924d40a6301080b405d81d4df485c09",
-    "AGENTS.md": "df84ef61c24b41a4ea1e8ce76828aa2ecc30b4a56ab08ba2426a3bb16ba168c8",
-    "scripts/README.md": "e5dacece9df4c7918d30e79769030e58b5827f8865dd8942b37407ca342a6e7c"
+    "scripts/test_syzygy_gov.py": "1ae9d6c93366fe22d5e15e0b1e9e0e2c571172497dcc65b0251f1f971f35d7b2",
+    "AGENTS.md": "8b7013993b9fef0359e916ba301686705bd9d31ff60421aaa95e76ba48f4e6f9",
+    "scripts/README.md": "b1cca4bd8d9e2e940ae40eaff7e0630498e77e776a6f59480d9e6fbef070d803"
   },
   "cc_rev_1_classification": {
     "pre_d13_gp_q0_note": "GP-Q0 (2026-10-21) listed bead 3.2 as touching authority-boundary act-recording tooling (then Class 1) and required the three elevated checks recorded below.",
@@ -21,6 +21,11 @@
     ]
   },
   "polaris_dossier_archive_note": "[Observed] packages/polaris-dossier/ (cited in the 2026-10-21 bead acceptance criterion for gate-acts/package-reader tests) was archived by owner direction on 2026-12-07 under tag polaris-v1-final (AGENT-ADOPTIONS.md A-442) and no longer exists in-tree. Full active TypeScript verification (npm run typecheck && npm test) ran instead.",
+  "python_310_compatibility_verified": [
+    "CPython 3.10.22: test_syzygy_gov.py (23/23 ok) + scripts/tests/ (494/494 ok)",
+    "CPython 3.12.15: test_syzygy_gov.py (23/23 ok)",
+    "CPython 3.14.4: test_syzygy_gov.py (23/23 ok) + scripts/tests/ (494/494 ok)"
+  ],
   "record_script_census": {
     "total_record_scripts": 13,
     "frozen_untouched": 12,
@@ -31,7 +36,7 @@
         "path": "scripts/record_contract_readability_restyle.py",
         "lines": 520,
         "sha256": "9bd99c7e5f4210e08ddfe2578d13ed196f960020f712c34399325b2fc7677085",
-        "digest_citers": 0,
+        "digest_citers": 1,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -39,7 +44,7 @@
         "path": "scripts/record_governance_simplification_d10.py",
         "lines": 644,
         "sha256": "05335e83d0b3b203e28f8af1f850defc9e31dcb02822196214418ccf944bee24",
-        "digest_citers": 0,
+        "digest_citers": 1,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -47,7 +52,7 @@
         "path": "scripts/record_public_source_screening_scope_act.py",
         "lines": 687,
         "sha256": "66eba8b01c8a2414c651cefd0177be8975451e8291c766cb0745f92c26d418fc",
-        "digest_citers": 6,
+        "digest_citers": 7,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -55,7 +60,7 @@
         "path": "scripts/record_public_source_screening_scope_v2_act.py",
         "lines": 940,
         "sha256": "76aa2465d0a4f667407164d58e857623d66c629051ced21c0789d3626e0ad695",
-        "digest_citers": 6,
+        "digest_citers": 7,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -63,7 +68,7 @@
         "path": "scripts/record_public_source_screening_scope_v3_act.py",
         "lines": 806,
         "sha256": "2f8e0a53b3ba1a7278f50420252131c2546acbd8dd9b00930f3896f955af2a0b",
-        "digest_citers": 6,
+        "digest_citers": 7,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -71,7 +76,7 @@
         "path": "scripts/record_public_source_screening_scope_v4_act.py",
         "lines": 950,
         "sha256": "c7d6412599ae93b618306773c2b25d5f62e01a76bfafeeb25d08fb92df62f4e3",
-        "digest_citers": 7,
+        "digest_citers": 8,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -79,7 +84,7 @@
         "path": "scripts/record_pwb_behavior_amendment_acts.py",
         "lines": 1927,
         "sha256": "5e205631696a8d6a6aa8b129ce7e7e91dd2834ac35c6a827d1318abd5530c0c9",
-        "digest_citers": 9,
+        "digest_citers": 10,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -87,7 +92,7 @@
         "path": "scripts/record_pwb_behavior_contract_repin_acts.py",
         "lines": 737,
         "sha256": "4cb380885acbfcf8f7eeb6e8724bc1e6ffa525d374d7b6c366989aeae3cbec3a",
-        "digest_citers": 6,
+        "digest_citers": 7,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -95,7 +100,7 @@
         "path": "scripts/record_pwb_registry_currency_amendment.py",
         "lines": 572,
         "sha256": "6a3cde127a89e152c3a55a501b2dc5262ce1ee55ce3c510c1fbece36df8d33bc",
-        "digest_citers": 6,
+        "digest_citers": 7,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -103,7 +108,7 @@
         "path": "scripts/record_pwb_registry_machine_ceiling_act.py",
         "lines": 693,
         "sha256": "79f6af07c2dcd113eaa718e7051b1d9d41fee2d583efdbb9ab797643dd44bc0e",
-        "digest_citers": 8,
+        "digest_citers": 9,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -111,7 +116,7 @@
         "path": "scripts/record_rfc5_project_documentation_act.py",
         "lines": 639,
         "sha256": "f61e1b893962867c225eb49fc7c5a2c67104f885410c882f083ac1f1cc3d2fc2",
-        "digest_citers": 0,
+        "digest_citers": 1,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -119,7 +124,7 @@
         "path": "scripts/record_spec_policy_readability_restyle.py",
         "lines": 643,
         "sha256": "171c06917a4fcd57d17229741ef9a47ba3e7e06096d3ddb4f8c7a93d9cb9e02d",
-        "digest_citers": 0,
+        "digest_citers": 1,
         "disposition": "frozen-untouched",
         "reason": "Performed pre-D10 act recorder covered by act_ledger.json (M1a G2) and/or Guardrail-8 digest citers; left byte-identical."
       },
@@ -127,7 +132,7 @@
         "path": "scripts/record_versioned_signoff.py",
         "lines": 2110,
         "sha256": "938ec3ac916768ecc0acb0b5905d7d96641a8e5a70fa05228afd732ecb91b3cd",
-        "digest_citers": 0,
+        "digest_citers": 2,
         "disposition": "migrated-facade",
         "reason": "Sole live unperformed/generic recorder; refactored onto syzygy_gov/recorder.py + versioned-signoffs.json while preserving 160/160 public symbols and P115 atomic adapter."
       }
@@ -135,8 +140,8 @@
   },
   "battery_owner_question_sweep": {
     "battery_file": "scripts/battery.json",
-    "battery_sha256": "9453fa847d7f777727fdcbd931d9e4078b97bb7632ae3bdf1871308bfebf5709",
-    "total_commands": 45,
+    "battery_sha256": "eee71d9948c663bce7f08b9cde7a4f63528234d9a3529634ef0ef26f9ebfd4ad",
+    "total_commands": 33,
     "method1_json_command_hits": 0,
     "method2_regex_line_hits": 0,
     "owner_question_literals_in_battery": 0
@@ -145,19 +150,25 @@
     "decision_records_total": 76,
     "versioned_signoff_records_verified": 27,
     "versioned_signoff_cli_exact_matches": 27,
-    "phrase_act_template_shapes_verified": 7,
-    "phrase_act_files_audited": 41,
-    "non_phrase_act_files_classified": 8,
-    "non_phrase_act_files": [
-      ".syzygy/governance/decisions/BOUNDED-MISSION-DOCTRINE-INTERPRETATION-ACT.md",
-      ".syzygy/governance/decisions/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md",
-      ".syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md",
-      ".syzygy/governance/decisions/POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md",
-      ".syzygy/governance/decisions/POLARIS-UNDERSTANDING-SPECIFICATION-ADOPTION-ACT.md",
-      ".syzygy/governance/decisions/PWB-IMPLEMENTATION-AUTHORIZATION-ACT.md",
-      ".syzygy/governance/decisions/PWB-IMPLEMENTATION-AUTHORIZATION-CONTINUATION-ACT.md",
-      ".syzygy/governance/decisions/THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md"
-    ],
+    "phrase_act_fenced_shapes_rerendered_byte_identically": 7,
+    "phrase_act_fenced_files_structurally_audited": 41,
+    "phrase_act_fenced_remaining_structurally_audited_only": 34,
+    "act_ledger_schema_and_id_parity_verified": 34,
+    "non_fenced_act_files_total": 8,
+    "non_fenced_breakdown": {
+      "unfenced_recorder_generated_acts": [
+        ".syzygy/governance/decisions/POLARIS-UNDERSTANDING-SPECIFICATION-ADOPTION-ACT.md"
+      ],
+      "early_verbatim_plain_or_spec_signoff_acts": [
+        ".syzygy/governance/decisions/BOUNDED-MISSION-DOCTRINE-INTERPRETATION-ACT.md",
+        ".syzygy/governance/decisions/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md",
+        ".syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md",
+        ".syzygy/governance/decisions/POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md",
+        ".syzygy/governance/decisions/PWB-IMPLEMENTATION-AUTHORIZATION-ACT.md",
+        ".syzygy/governance/decisions/PWB-IMPLEMENTATION-AUTHORIZATION-CONTINUATION-ACT.md",
+        ".syzygy/governance/decisions/THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md"
+      ]
+    },
     "rvs_public_symbols_before": 160,
     "rvs_public_symbols_preserved": 160,
     "rvs_lines_before": 3742,
@@ -168,216 +179,270 @@
         "package": "cap1-trusted-bootstrap-consent",
         "version": "1.0",
         "sha256": "75c51ca257f62308e29839ce7f3abaee36e726f600d60572760442836a92d7ac",
+        "ledger_id": "cap1-trusted-bootstrap-consent-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.0.md",
         "package": "polaris-dossier-launch-consent",
         "version": "1.0",
         "sha256": "1ef63f3484d7470b15450dd5763c4c96cb5a7675289e32293dddee9104dde03e",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.1.md",
         "package": "polaris-dossier-launch-consent",
         "version": "1.1",
         "sha256": "d4cf5226dc511b961a8074b12bfd80635ca02144da273c87e2f17283a3937235",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-1",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.2.md",
         "package": "polaris-dossier-launch-consent",
         "version": "1.2",
         "sha256": "32fc7ba669dc0ae4a2c0c459537ff0b03fd0f7c8b8cb9371d8b10953f1962e94",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-2",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.0.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.0",
         "sha256": "b64225c5c490c754f74ab94fa2c94ed28137a7ad9903fc501925c99dc37f3739",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.1.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.1",
         "sha256": "3d70b3402925239712053b8f9b8ded186e61ac169bba059e16801de5593072d9",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-1",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.2.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.2",
         "sha256": "c96d444db1e04ed3ca8e594c3242e571609f93c606ca9b9d4a30e749a28f569c",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-2",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.3.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.3",
         "sha256": "12b9cfeb6bec3ddc17dc07edd66e5f8411dd04838609dcb5621570bc4f2e03ef",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-3",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.4.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.4",
         "sha256": "190794a9739a77d0ee1cb99fa3b97d705022fd42be3268712823666279c3d977",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-4",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.5.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.5",
         "sha256": "aa8a4e7cfa696c1987be9e0167d289bc8056c5d720f34d4e4bb3cb2ab4e2fee3",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-5",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.6.md",
         "package": "polaris-dossier-local-agent-mode",
         "version": "1.6",
         "sha256": "d9f3df63f8bb2d285892f085ee22fdbd81a19e50c4f136e0fa9a743578e1f1ea",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-6",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.0.md",
         "package": "public-git-source-acquisition-local-agent",
         "version": "1.0",
         "sha256": "f211248d1175087e9e4961caee2c52de249196a412f8f6f0dcd3de54c130ac45",
+        "ledger_id": "public-git-source-acquisition-local-agent-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.1.md",
         "package": "public-git-source-acquisition-local-agent",
         "version": "1.1",
         "sha256": "aeaeffcd82a8933ed8e74b752f7529e2df6c1613c5c02a7a21388d9bd8c26e50",
+        "ledger_id": "public-git-source-acquisition-local-agent-signoff-v1-1",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-ACCESSIBLE-NAME-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-accessible-name-amendment",
         "version": "1.0",
         "sha256": "1b8fbcb7286eba3a0a9688324509364086f0f19fe2bc2a07437a73d7e9046c44",
+        "ledger_id": "pwb-accessible-name-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-ANCHOR-RESOLUTION-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-anchor-resolution-amendment",
         "version": "1.0",
         "sha256": "bd2d3057dd4c7bda3eaef632ad7eb605460027282bf48ff37d9f09daba32675c",
+        "ledger_id": "pwb-anchor-resolution-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-CLASS-GRANULAR-EXTRACTION-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-class-granular-extraction-amendment",
         "version": "1.0",
         "sha256": "5b8b46e1aa2c49f61121df7a23b69d9767c0859907fbe104af75c366de430179",
+        "ledger_id": "pwb-class-granular-extraction-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-CONTAINER-SHAPE-PROFILE-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-container-shape-profile-amendment",
         "version": "1.0",
         "sha256": "bfd04a56ba40994d52c8657de4bde2abd0f54fc7bf404d01cb0847ca0485b17c",
+        "ledger_id": "pwb-container-shape-profile-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-DISMISSAL-EXPIRY-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-dismissal-expiry-amendment",
         "version": "1.0",
         "sha256": "9eb0af284de2a9b5c393411ea02e35ca141a2124e47d9c56152b967b135e4f39",
+        "ledger_id": "pwb-dismissal-expiry-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-ITEM-DEPTH-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-item-depth-amendment",
         "version": "1.0",
         "sha256": "be3461754be6518b230a447670f4c4e4b5d0c94d4f4bf2f7935eda7803f86c93",
+        "ledger_id": "pwb-item-depth-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-MISSING-CURRENCY-DISCLOSURE-SCENARIO-SIGNOFF-v1.0.md",
         "package": "pwb-missing-currency-disclosure-scenario",
         "version": "1.0",
         "sha256": "dea116a0ba7ea400d7c866e747ac602672b4462447994c8a62e54e58191252c1",
+        "ledger_id": "pwb-missing-currency-disclosure-scenario-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-opening-index-amendment",
         "version": "1.0",
         "sha256": "95135921282d03d8e64fa5601e3ef0738b74ddcfcb64b9df132f4920f2e9a565",
+        "ledger_id": "pwb-opening-index-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-READABILITY-SUCCESSOR-SIGNOFF-v1.0.md",
         "package": "pwb-readability-successor",
         "version": "1.0",
         "sha256": "b2f22bb1b38d0d5e08a0a16dfc200404c0cf4abe6c2179638a7ef056abba30cd",
+        "ledger_id": "pwb-readability-successor-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "pwb-tree-framing-amendment",
         "version": "1.0",
         "sha256": "eee534a6bfd21d2d4449405ca38ec9e01ddabd1d458730a651137e3824e703f4",
+        "ledger_id": "pwb-tree-framing-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "three-surface-poc-block-provenance-amendment",
         "version": "1.0",
         "sha256": "2be48d9fd513791c4b1f724716e8bb4941ac1fe96a77ec6ef664bf3fbfb2e36b",
+        "ledger_id": "three-surface-poc-block-provenance-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "three-surface-poc-governedby-reference-amendment",
         "version": "1.0",
         "sha256": "0d9a965ff13ee2e3300e543a26df38e8b841d84ffc72776ddfeb03b20bfa7eb7",
+        "ledger_id": "three-surface-poc-governedby-reference-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "THREE-SURFACE-POC-GOVERNING-INTENT-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "three-surface-poc-governing-intent-amendment",
         "version": "1.0",
         "sha256": "c0ca4f6db87a2cf91779fb2f64f080dbaf21f4f257c884b16fd1fbc3a6ce657b",
+        "ledger_id": "three-surface-poc-governing-intent-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       },
       {
         "file": "THREE-SURFACE-POC-VOCABULARY-EPISTEMIC-AMENDMENT-SIGNOFF-v1.0.md",
         "package": "three-surface-poc-vocabulary-epistemic-amendment",
         "version": "1.0",
         "sha256": "0fa1400ed98ca3c29d6dbb0196dbd702dcc7607bfbef3630bfcfd13e7914df92",
+        "ledger_id": "three-surface-poc-vocabulary-epistemic-amendment-signoff-v1-0",
         "cli_rc": 0,
-        "cli_stdout_identical": true
+        "cli_stdout_identical": true,
+        "act_ledger_parity": true
       }
     ],
     "phrase_act_shapes": [
@@ -388,8 +453,9 @@
         "aggregate_kind": "marker_mirror",
         "record_sha256": "965ef1c6f676545699caf6c64d3a538d78bf49387679878d3f86bda4e7553ddb",
         "aggregate_sha256": "09bba7e7c604f722b7db19559ce7e795b1856481992b71cb903ff54add5a039b",
-        "ledger_row_id": "contract-readability-restyle",
-        "byte_identical": true
+        "ledger_row_id": "contract-readability-restyle-adoption-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "general-trusted-bootstrap-authorization",
@@ -398,8 +464,9 @@
         "aggregate_kind": "heading_template",
         "record_sha256": "3534db031087eb1de0f5eaae8fcfbc50e8f546e44b8440e0a5e4936e394ede8c",
         "aggregate_sha256": "369a3beef9fa68d92b4282e27203efa5863e6d89caf85df2699f497afadec2ea",
-        "ledger_row_id": "general-trusted-bootstrap-authorization",
-        "byte_identical": true
+        "ledger_row_id": "general-trusted-bootstrap-authorization-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "governance-simplification-d10",
@@ -408,8 +475,9 @@
         "aggregate_kind": "marker_mirror",
         "record_sha256": "b25288d55ddc2b3949e09c80397796a41c0ed74c020e4b2d0c6b54b336fb830c",
         "aggregate_sha256": "a326f9a8de521f66031d41a0f6c3fc4b35fe5d0110e4c690d0179d6476040cf5",
-        "ledger_row_id": "governance-simplification-d10",
-        "byte_identical": true
+        "ledger_row_id": "governance-simplification-d10-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "public-source-screening-scope-v4",
@@ -418,8 +486,9 @@
         "aggregate_kind": "marker_template",
         "record_sha256": "bd7e386c733f2c25f3cf611db277af14cdf28a7dbb576c1c5145233ac9e9ebd3",
         "aggregate_sha256": "bdad5a9c84e1b8418792e15270b04987b2078031f0dbe84e2c0c1021ddaa410b",
-        "ledger_row_id": "public-source-screening-scope-v4",
-        "byte_identical": true
+        "ledger_row_id": "pwb-secret-classification-policy-public-source-scope-v4-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "pwb-exact-source-render-mode-amendment",
@@ -428,8 +497,9 @@
         "aggregate_kind": "heading_template",
         "record_sha256": "fc7f1585a2ff05e0f09a68faa5bf1b176c94e69186fb512238d6cc9288f2327e",
         "aggregate_sha256": "15b92d42fa23d95a7bcf1e2b1d14c10739583eeab5f62bd51ee883031f898d66",
-        "ledger_row_id": "pwb-exact-source-render-mode-amendment",
-        "byte_identical": true
+        "ledger_row_id": "pwb-exact-source-render-mode-amendment-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "pwb-observer-registry-behavior-contract-repin",
@@ -438,8 +508,9 @@
         "aggregate_kind": "heading_template",
         "record_sha256": "f8ffc7a7c1b2d9266fce1bed40538d12e1f0561a1f8b334615070503a7d8f3ce",
         "aggregate_sha256": "13963bc0831ae59da8b2ce3e7ffd159485dbc68b4d59657249ada14a8b33f60e",
-        "ledger_row_id": "pwb-observer-registry-behavior-contract-repin",
-        "byte_identical": true
+        "ledger_row_id": "pwb-observer-registry-behavior-contract-repin-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       },
       {
         "key": "pwb-observer-registry-machine-ceiling",
@@ -448,14 +519,15 @@
         "aggregate_kind": "heading_template",
         "record_sha256": "04662cdfa2c06b6aa3c1dedaa158c37def936fa66afbe283606ae8576c6d6905",
         "aggregate_sha256": "5b6acc6ac0a00c00a3d84a4f042414297745584998f535c2b4666514579d8954",
-        "ledger_row_id": "pwb-observer-registry-machine-ceiling",
-        "byte_identical": true
+        "ledger_row_id": "pwb-observer-registry-machine-ceiling-act",
+        "byte_identical": true,
+        "act_ledger_parity": true
       }
     ]
   },
   "gpq0_old_vs_new_differential": {
-    "old_source": "1ef8ae3c94042e832a0711507ce052ca5d4ea68b:scripts/record_versioned_signoff.py",
-    "new_source": "ed475281ed825a0eddae24a9d22492b52047fe1e:scripts/syzygy_gov/recorder.py",
+    "old_source": "7170718ab50eb032379a053d1ddac9f6e5cfbd96:scripts/record_versioned_signoff.py",
+    "new_source": "fb821818d9883f5165b3c7673213e374707e1d88:scripts/syzygy_gov/recorder.py",
     "versioned_signoff_cases": 18,
     "versioned_signoff_agreements": 18,
     "phrase_act_cases": 10,
@@ -728,15 +800,15 @@
   "gpq0_rule6_predicate_mutants": {
     "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest scripts/test_syzygy_gov.py",
     "pycache_purged_before_every_mutant": true,
-    "total_mutants": 35,
-    "killed": 35,
+    "total_mutants": 47,
+    "killed": 47,
     "survivors": 0,
     "mutants": [
       {
         "id": "M01_verdict_allowed",
         "function": "_verdict_allowed",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 239,
+        "line": 240,
         "old": "    if verdict not in VERDICTS:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -750,7 +822,7 @@
         "id": "M02_two_pkg_unlabelled",
         "function": "parse_two_package_head",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 251,
+        "line": 252,
         "old": "    if any(MANIFEST_LINE_RE.fullmatch(line) or VERDICT_LINE_RE.fullmatch(line) for line in head):",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -765,7 +837,7 @@
         "id": "M03_two_pkg_missing_label",
         "function": "parse_two_package_head",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 278,
+        "line": 279,
         "old": "    if label is None:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -780,7 +852,7 @@
         "id": "M04_two_pkg_unknown_label",
         "function": "parse_two_package_head",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 283,
+        "line": 284,
         "old": "    if label not in manifests:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -793,7 +865,7 @@
         "id": "M05_head_both_digests",
         "function": "parse_head_form",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 302,
+        "line": 303,
         "old": "    if manifests and packages:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -807,7 +879,7 @@
         "id": "M06_head_four_lines",
         "function": "parse_head_form",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 295,
+        "line": 296,
         "old": "    head = lines[:4]",
         "new": "    head = lines[:10]",
         "returncode": 1,
@@ -818,10 +890,24 @@
         ]
       },
       {
-        "id": "M07_phrase_review_head_4lines",
+        "id": "M07_phrase_review_head_form",
         "function": "parse_phrase_review_head",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 336,
+        "line": 334,
+        "old": "        if form != \"manifest\":",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M08_phrase_review_head_4lines",
+        "function": "parse_phrase_review_head",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 337,
         "old": "    head = [line for line in review.splitlines() if line.strip()][:4]",
         "new": "    head = [line for line in review.splitlines() if line.strip()][:10]",
         "returncode": 1,
@@ -832,10 +918,10 @@
         ]
       },
       {
-        "id": "M08_qualifier_prefix",
+        "id": "M09_qualifier_prefix",
         "function": "qualifier_allowed",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 350,
+        "line": 351,
         "old": "    if qualifier[0] not in \",:\":",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -846,10 +932,10 @@
         ]
       },
       {
-        "id": "M09_qualifier_allowlist",
+        "id": "M10_qualifier_allowlist",
         "function": "qualifier_allowed",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 353,
+        "line": 354,
         "old": "    return all(c in QUALIFIER_CLAUSES for c in clauses)",
         "new": "    return True",
         "returncode": 1,
@@ -860,10 +946,10 @@
         ]
       },
       {
-        "id": "M10_unconsumed_marks",
+        "id": "M11_unconsumed_marks",
         "function": "review_findings",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 412,
+        "line": 413,
         "old": "    if unread:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -874,10 +960,10 @@
         ]
       },
       {
-        "id": "M11_recap_leak",
+        "id": "M12_recap_leak",
         "function": "split_recap",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 386,
+        "line": 387,
         "old": "    if marks:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -888,12 +974,12 @@
         ]
       },
       {
-        "id": "M12_confirm_contradiction",
+        "id": "M13_confirm_contradiction",
         "function": "validate_review",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 478,
-        "old": "        if bad:\n            raise ValueError(\n                f\"CONFIRM review carries non-note findings {bad}; \"",
-        "new": "        if False:\n            raise ValueError(\n                f\"CONFIRM review carries non-note findings {bad}; \"",
+        "line": 479,
+        "old": "        if bad:\n            raise ValueError(\n                f\"CONFIRM review carries non-note findings {bad}; \"\n                \"the verdict contradicts its own findings\"\n            )\n    return commit, verdict",
+        "new": "        if False:\n            raise ValueError(\n                f\"CONFIRM review carries non-note findings {bad}; \"\n                \"the verdict contradicts its own findings\"\n            )\n    return commit, verdict",
         "returncode": 1,
         "killed": true,
         "failure_summary": [
@@ -902,10 +988,10 @@
         ]
       },
       {
-        "id": "M13_names_token_fences",
+        "id": "M14_names_token_fences",
         "function": "names_token",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 489,
+        "line": 490,
         "old": "    return bool(token.search(strip_fenced_code(review)))",
         "new": "    return bool(name in review)",
         "returncode": 1,
@@ -916,25 +1002,25 @@
         ]
       },
       {
-        "id": "M14_vs_catalog_schema",
+        "id": "M15_vs_catalog_schema",
         "function": "load_versioned_signoffs",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 643,
+        "line": 660,
         "old": "    if not isinstance(raw, dict) or raw.get(\"schema\") != CATALOG_SCHEMA:\n        raise ValueError(f\"invalid catalog schema in {catalog_path}\")\n    if raw.get(\"kind\") != \"versioned_signoff\":",
         "new": "    if False:\n        raise ValueError(f\"invalid catalog schema in {catalog_path}\")\n    if raw.get(\"kind\") != \"versioned_signoff\":",
         "returncode": 1,
         "killed": true,
         "failure_summary": [
           "FAIL: test_descriptor_catalogs_validate_strictly (scripts.test_syzygy_gov.ActRecorderTest.test_descriptor_catalogs_validate_strictly)",
-          "ValueError: expected kind 'versioned_signoff' in /tmp/tmpnwkahvwg/bad_schema.json",
-          "AssertionError: \"invalid catalog schema\" does not match \"expected kind 'versioned_signoff' in /tmp/tmpnwkahvwg/bad_schema.json\""
+          "ValueError: expected kind 'versioned_signoff' in /tmp/tmpjdjkyp7m/bad_schema.json",
+          "AssertionError: \"invalid catalog schema\" does not match \"expected kind 'versioned_signoff' in /tmp/tmpjdjkyp7m/bad_schema.json\""
         ]
       },
       {
-        "id": "M15_vs_unknown_keys",
+        "id": "M16_vs_unknown_keys",
         "function": "load_versioned_signoffs",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 655,
+        "line": 672,
         "old": "        unknown = set(entry) - _VERSIONED_ENTRY_KEYS\n        if unknown:",
         "new": "        unknown = set(entry) - _VERSIONED_ENTRY_KEYS\n        if False:",
         "returncode": 1,
@@ -945,10 +1031,10 @@
         ]
       },
       {
-        "id": "M16_vs_validate_quote_digest",
+        "id": "M17_vs_validate_quote_digest",
         "function": "validate_inputs",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 738,
+        "line": 755,
         "old": "    if HEX64_RE.search(quote):",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -959,10 +1045,10 @@
         ]
       },
       {
-        "id": "M17_vs_validate_scope_a_ext",
+        "id": "M18_vs_validate_scope_a_ext",
         "function": "validate_inputs",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 743,
+        "line": 760,
         "old": "    if pkg is not None and pkg.installed is not None and SCOPE_A_EXTENSION not in quote:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -973,10 +1059,24 @@
         ]
       },
       {
-        "id": "M18_vs_check_record_regen",
+        "id": "M19_vs_check_partial_copies",
         "function": "check_versioned_signoff",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1306,
+        "line": 1308,
+        "old": "        if not rec.exists() or copies != 1:",
+        "new": "        if not rec.exists():",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: 0 != 1"
+        ]
+      },
+      {
+        "id": "M20_vs_check_record_regen",
+        "function": "check_versioned_signoff",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1350,
         "old": "        if text != render_record(",
         "new": "        if False and text != render_record(",
         "returncode": 1,
@@ -987,10 +1087,10 @@
         ]
       },
       {
-        "id": "M19_vs_check_aggregate_regen",
+        "id": "M21_vs_check_aggregate_regen",
         "function": "check_versioned_signoff",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1314,
+        "line": 1358,
         "old": "        if aggregate_text(root).count(block) != 1:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1001,10 +1101,10 @@
         ]
       },
       {
-        "id": "M20_vs_check_latest_applied",
+        "id": "M22_vs_check_latest_applied",
         "function": "check_versioned_signoff",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1316,
+        "line": 1360,
         "old": "        if latest and not pkg.applied(root) and not _d10_applied_superseded(root, pkg):",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1015,10 +1115,10 @@
         ]
       },
       {
-        "id": "M21_pa_catalog_unknown_keys",
+        "id": "M23_pa_catalog_unknown_keys",
         "function": "load_phrase_acts",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1419,
+        "line": 1463,
         "old": "        unknown = set(entry) - _PHRASE_ENTRY_KEYS\n        if unknown:",
         "new": "        unknown = set(entry) - _PHRASE_ENTRY_KEYS\n        if False:",
         "returncode": 1,
@@ -1029,10 +1129,52 @@
         ]
       },
       {
-        "id": "M22_pa_phrase_prefix",
+        "id": "M24_pa_agg_kind_allowlist",
+        "function": "load_phrase_acts",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1499,
+        "old": "        if agg_kind not in (\"marker_mirror\", \"marker_template\", \"heading_template\"):",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_descriptor_catalogs_validate_strictly (scripts.test_syzygy_gov.ActRecorderTest.test_descriptor_catalogs_validate_strictly)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M25_pa_review_bind_target",
+        "function": "load_phrase_acts",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1525,
+        "old": "            if bind_target != \"manifest_file\":",
+        "new": "            if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_descriptor_catalogs_validate_strictly (scripts.test_syzygy_gov.ActRecorderTest.test_descriptor_catalogs_validate_strictly)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M26_pa_manifest_row_dup",
+        "function": "resolve_phrase_expected_digest",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1617,
+        "old": "    if len(matches) != 1:",
+        "new": "    if len(matches) == 0:",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M27_pa_phrase_prefix",
         "function": "parse_phrase_string",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1574,
+        "line": 1631,
         "old": "    if prefix != expected_prefix:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -1045,10 +1187,10 @@
         ]
       },
       {
-        "id": "M23_pa_phrase_hex64",
+        "id": "M28_pa_phrase_hex64",
         "function": "parse_phrase_string",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1578,
+        "line": 1635,
         "old": "    if not HEX64_EXACT_RE.fullmatch(digest):",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -1059,10 +1201,10 @@
         ]
       },
       {
-        "id": "M24_pa_record_prefix",
+        "id": "M29_pa_record_prefix",
         "function": "parse_phrase_act_record",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1589,
+        "line": 1646,
         "old": "    if prefix != desc.phrase_prefix:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -1073,10 +1215,24 @@
         ]
       },
       {
-        "id": "M25_pa_exact_digest_hdr",
+        "id": "M30_pa_exact_digest_count",
         "function": "parse_phrase_act_record",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1599,
+        "line": 1652,
+        "old": "        if len(exact_matches) != 1:",
+        "new": "        if len(exact_matches) == 0:",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M31_pa_exact_digest_hdr",
+        "function": "parse_phrase_act_record",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1656,
         "old": "        if exact_matches[0] != digest:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1087,10 +1243,10 @@
         ]
       },
       {
-        "id": "M26_pa_instant_matches_date",
+        "id": "M32_pa_instant_matches_date",
         "function": "parse_phrase_act_record",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1618,
+        "line": 1675,
         "old": "        if date_val is not None and not instant_val.startswith(date_val + \"T\"):",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1101,10 +1257,10 @@
         ]
       },
       {
-        "id": "M27_pa_review_head_digest",
+        "id": "M33_pa_review_head_digest",
         "function": "validate_phrase_review",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1643,
+        "line": 1700,
         "old": "    if head_digest != manifest_sha:",
         "new": "    if False:  # mutant",
         "returncode": 1,
@@ -1115,12 +1271,27 @@
         ]
       },
       {
-        "id": "M28_pa_prose_disp_cite",
+        "id": "M34_pa_review_cwe_zero",
         "function": "validate_phrase_review",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1660,
-        "old": "            if disp_text.count(f\"`{desc.review.path}`\") != 1:",
-        "new": "            if False:  # mutant",
+        "line": 1708,
+        "old": "            if not findings:\n                raise ValueError(\n                    \"CONFIRM WITH EXCEPTIONS carries no countable finding; \"",
+        "new": "            if False:\n                raise ValueError(\n                    \"CONFIRM WITH EXCEPTIONS carries no countable finding; \"",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "ValueError: disposition note numbers [1] do not match review findings []",
+          "AssertionError: \"no countable finding\" does not match \"disposition note numbers [1] do not match review findings []\""
+        ]
+      },
+      {
+        "id": "M35_pa_review_cwe_non_note",
+        "function": "validate_phrase_review",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1713,
+        "old": "            bad = {n: s for n, s in findings.items() if s != \"note\"}\n            if bad:\n                raise ValueError(\n                    f\"review carries non-note findings {bad}; \"",
+        "new": "            bad = {n: s for n, s in findings.items() if s != \"note\"}\n            if False:\n                raise ValueError(\n                    f\"review carries non-note findings {bad}; \"",
         "returncode": 1,
         "killed": true,
         "failure_summary": [
@@ -1129,12 +1300,12 @@
         ]
       },
       {
-        "id": "M29_pa_prose_disp_nums",
+        "id": "M36_pa_review_confirm_non_note",
         "function": "validate_phrase_review",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1663,
-        "old": "            if numbered != set(findings):",
-        "new": "            if False:  # mutant",
+        "line": 1747,
+        "old": "            bad = {n: s for n, s in findings.items() if s != \"note\"}\n            if bad:\n                raise ValueError(\n                    f\"CONFIRM review carries non-note findings {bad}; \"",
+        "new": "            bad = {n: s for n, s in findings.items() if s != \"note\"}\n            if False:\n                raise ValueError(\n                    f\"CONFIRM review carries non-note findings {bad}; \"",
         "returncode": 1,
         "killed": true,
         "failure_summary": [
@@ -1143,10 +1314,38 @@
         ]
       },
       {
-        "id": "M30_pa_check_partial",
+        "id": "M37_pa_prose_disp_cite",
+        "function": "validate_phrase_review",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1730,
+        "old": "                if disp_text.count(f\"`{desc.review.path}`\") != 1:",
+        "new": "                if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M38_pa_prose_disp_nums",
+        "function": "validate_phrase_review",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1737,
+        "old": "                if numbered != set(findings):",
+        "new": "                if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: ValueError not raised"
+        ]
+      },
+      {
+        "id": "M39_pa_check_partial",
         "function": "check_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1846,
+        "line": 1940,
         "old": "        if copies:\n            print(\n                f\"FAILED: partial record:",
         "new": "        if False:\n            print(\n                f\"FAILED: partial record:",
         "returncode": 1,
@@ -1157,10 +1356,10 @@
         ]
       },
       {
-        "id": "M31_pa_check_agg_copies",
+        "id": "M40_pa_check_agg_copies",
         "function": "check_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1858,
+        "line": 1952,
         "old": "        if copies != 1:\n            raise ValueError(\n                f\"aggregate block for {desc.key!r} appears",
         "new": "        if False:\n            raise ValueError(\n                f\"aggregate block for {desc.key!r} appears",
         "returncode": 1,
@@ -1171,10 +1370,10 @@
         ]
       },
       {
-        "id": "M32_pa_check_manifest_digest",
+        "id": "M41_pa_check_manifest_digest",
         "function": "check_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1864,
+        "line": 1958,
         "old": "        if slots.digest != expected_digest:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1185,10 +1384,10 @@
         ]
       },
       {
-        "id": "M33_pa_check_record_regen",
+        "id": "M42_pa_check_record_regen",
         "function": "check_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1873,
+        "line": 1967,
         "old": "        if text != rendered:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1199,10 +1398,10 @@
         ]
       },
       {
-        "id": "M34_pa_check_agg_regen",
+        "id": "M43_pa_check_agg_regen",
         "function": "check_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1880,
+        "line": 1974,
         "old": "        if agg.count(block) != 1:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1213,10 +1412,24 @@
         ]
       },
       {
-        "id": "M35_pa_record_manifest_digest",
+        "id": "M44_pa_record_instant_date",
         "function": "record_phrase_act",
         "file": "scripts/syzygy_gov/recorder.py",
-        "line": 1924,
+        "line": 2007,
+        "old": "            if date and not instant.startswith(date + \"T\"):",
+        "new": "            if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: 0 != 1"
+        ]
+      },
+      {
+        "id": "M45_pa_record_manifest_digest",
+        "function": "record_phrase_act",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 2018,
         "old": "        if digest != expected_digest:",
         "new": "        if False:  # mutant",
         "returncode": 1,
@@ -1225,8 +1438,36 @@
           "FAIL: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
           "AssertionError: Lists differ: ['phrase_act refuses wrong digest', 'phras[87 chars]ord'] != []"
         ]
+      },
+      {
+        "id": "M46_audit_exact_hdr",
+        "function": "audit_all_phrase_act_records",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 2069,
+        "old": "        if exact_hdrs and exact_hdrs[0] != digest:",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: False is not true : [\".syzygy/governance/decisions/BAD-HDR-ACT.md: phrase line 'ADOPT BAD: c0276dc4cafd45af46b023e5dbceb0dc8e4139af70d0ec1c652467beb9ab6e19' absent from .syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md\"]"
+        ]
+      },
+      {
+        "id": "M47_audit_phrase_in_agg",
+        "function": "audit_all_phrase_act_records",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 2073,
+        "old": "        if phrase_line not in agg:",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_every_review_and_record_predicate_fails_closed (scripts.test_syzygy_gov.ActRecorderTest.test_every_review_and_record_predicate_fails_closed)",
+          "AssertionError: False is not true : ['.syzygy/governance/decisions/BAD-HDR-ACT.md: Exact digest header eeeeeeeeeeee != phrase digest c0276dc4cafd']"
+        ]
       }
     ]
   },
-  "gpq0_non_blocking_owner_notice_for_syzygy_bpyt_10": "Non-blocking owner notice (GP-Q0, syzygy-bpyt.3.2 / GT-6, for cycle report syzygy-bpyt.10): Governance act recording has been generalized onto one Python 3.10+ stdlib-only descriptor-driven engine (scripts/syzygy_gov/recorder.py + scripts/syzygy_gov/act_descriptors/{versioned-signoffs,phrase-acts}.json), refactoring the sole live recorder (scripts/record_versioned_signoff.py, 3,742 -> 2,110 LOC, preserving 160/160 public symbols and its P115 atomic adapter) while leaving all 12 performed/frozen scripts/record_*.py scripts and all 76 committed decision records under .syzygy/governance/decisions/ byte-identical. No owner-question literals appear in scripts/battery.json (0/45 commands, verified by two independent sweeps); --check reads every variable slot from the committed record itself, and the review head-binding rule (first 4 non-blank lines single-package, 6 two-package, never Reviewed commit) is preserved unchanged. GP-Q0 elevated checks passed: 18/18 old-vs-new versioned-signoff differential cases (including 5 altered-prose mutations) + 10/10 phrase-act differential cases agreed 100%, and 35/35 fresh-bytecode Rule-6 predicate mutants on scripts/syzygy_gov/recorder.py were killed (0 survivors). No owner action is required; to revert, run `git revert <merge-commit-sha>`."
+  "gpq0_non_blocking_owner_notice_for_syzygy_bpyt_10": "Non-blocking owner notice (GP-Q0, syzygy-bpyt.3.2 / GT-6, for cycle report syzygy-bpyt.10): Governance act recording has been generalized onto one Python 3.10+ stdlib-only descriptor-driven engine (scripts/syzygy_gov/recorder.py + scripts/syzygy_gov/act_descriptors/{versioned-signoffs,phrase-acts}.json), refactoring the sole live recorder (scripts/record_versioned_signoff.py, 3,742 -> 2,110 LOC, preserving 160/160 public symbols and its P115 atomic adapter) while leaving all 12 performed/frozen scripts/record_*.py scripts and all 76 committed decision records under .syzygy/governance/decisions/ byte-identical. Rendered ledger rows match scripts/syzygy_gov/act_ledger.json schema and IDs (34/34 verified). No owner-question literals appear in scripts/battery.json (0/33 commands, verified by two independent sweeps); --check reads every variable slot from the committed record itself, and the review head-binding rule (first 4 non-blank lines single-package, 6 two-package, never Reviewed commit) is preserved unchanged. GP-Q0 elevated checks passed: 18/18 old-vs-new versioned-signoff differential cases (including 5 altered-prose mutations) + 10/10 phrase-act differential cases agreed 100%, and 47/47 fresh-bytecode Rule-6 predicate mutants on scripts/syzygy_gov/recorder.py were killed (0 survivors); verified on CPython 3.10.22, 3.12.15, and 3.14.4. No owner action is required; to revert, run `git revert <merge-commit-sha>`."
 }
