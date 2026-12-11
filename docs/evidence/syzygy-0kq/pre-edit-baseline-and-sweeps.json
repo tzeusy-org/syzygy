@@ -1,14 +1,16 @@
 {
-  "recordKind": "syzygy-0kq-pre-edit-baseline-and-sweeps/1",
+  "recordKind": "syzygy-0kq-pre-edit-baseline-and-sweeps/2",
   "issueId": "syzygy-0kq",
   "measuredOnDate": "2026-12-11",
   "subjectCommit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
   "trackedFileDenominator": 13323,
   "secondMethodCheck": {
-    "method1": "git ls-files -z",
-    "method2": "git ls-tree -r -z d47ec469917845e339bc460a0d9f217c2d2d7d1b",
-    "countsEqual": true,
-    "setsEqual": true
+    "populationMethod1": "git ls-tree -r -z d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "populationMethod2": "git ls-tree --name-only -r -z d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "populationEqual": true,
+    "sweepMethod1": "raw blob byte scan via git cat-file --batch over all 13323 blobs at d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+    "sweepMethod2": "git grep -a -F -l -z <token> d47ec469917845e339bc460a0d9f217c2d2d7d1b over all 13323 blobs",
+    "allFullPathBasenameAndDigest64SetsEqual": true
   },
   "preEditSubjects": {
     "AGENTS.md": {
@@ -139,9 +141,10 @@
   },
   "sweepsAtBaseCommit": {
     "populationDenominator": 13323,
+    "rawByteSweepDenominator": 13323,
     "fullPathHits": {
       ".codex/skills/heart-and-soul/SKILL.md": {
-        "count": 8,
+        "count": 9,
         "files": [
           "docs/evidence/launch-gate-v2.5/canonical-battery.log",
           "docs/evidence/launch-gate-v2.5/post-install-battery.log",
@@ -150,11 +153,12 @@
           "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
           "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
           "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin",
           "scripts/check_governance.py"
         ]
       },
       ".codex/skills/th-engineering/SKILL.md": {
-        "count": 9,
+        "count": 10,
         "files": [
           ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
           "docs/evidence/launch-gate-v2.5/canonical-battery.log",
@@ -164,23 +168,11 @@
           "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
           "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
           "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
-          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json"
+          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
         ]
       },
       ".codex/skills/th-engineering/subskills/dependency-hygiene/SKILL.md": {
-        "count": 8,
-        "files": [
-          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
-          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
-          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
-          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
-          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
-          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
-          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
-          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json"
-        ]
-      },
-      ".codex/skills/th-engineering/subskills/engineering-bar/SKILL.md": {
         "count": 9,
         "files": [
           ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
@@ -191,11 +183,11 @@
           "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
           "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
           "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
-          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json"
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
         ]
       },
-      ".codex/skills/th-engineering/subskills/test-rigor/SKILL.md": {
-        "count": 8,
+      ".codex/skills/th-engineering/subskills/engineering-bar/SKILL.md": {
+        "count": 10,
         "files": [
           ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
           "docs/evidence/launch-gate-v2.5/canonical-battery.log",
@@ -204,11 +196,27 @@
           "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
           "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
           "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
-          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json"
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
+        ]
+      },
+      ".codex/skills/th-engineering/subskills/test-rigor/SKILL.md": {
+        "count": 9,
+        "files": [
+          ".syzygy/governance/policies/GOVERNANCE-SUBSTRATE-LOCK.yaml",
+          "docs/evidence/launch-gate-v2.5/canonical-battery.log",
+          "docs/evidence/launch-gate-v2.5/post-install-battery.log",
+          "docs/evidence/polaris-generator-adoption-clone-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-approval-tool-validation-2026-09-12.json",
+          "docs/evidence/polaris-generator-concrete-offer-validation-2026-09-12.json",
+          "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
+          "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin"
         ]
       },
       ".codex/skills": {
-        "count": 34,
+        "count": 35,
         "files": [
           ".syzygy/governance/contracts/candidates/round-2026-08/FINAL-OWNER-ACCEPTANCE-RECORD.md",
           ".syzygy/governance/contracts/candidates/round-2026-08/OWNER-ROUND-CHARTER.md",
@@ -233,6 +241,7 @@
           "docs/evidence/polaris-pipeline-synthetic-verification-2026-09-13.json",
           "docs/evidence/polaris-understanding-adoption-clone-validation-2026-09-13.json",
           "docs/evidence/source-resolution-review-2026-10-28/r1/doc-sweep-head.json",
+          "docs/evidence/spread-loops-review-2026-10-28/r1/md-list.bin",
           "docs/evidence/syzygy-k54o-3-1/no-record-url-run-2026-11-28.json",
           "docs/evidence/syzygy-pdja-17/reader-standards-mutants-2026-11-08.json",
           "docs/reviews/R-PR408-V12-INSTALL-1-RAW.md",
@@ -247,21 +256,25 @@
         ]
       },
       "AGENTS.md": {
-        "count": 807,
-        "files": "<807 files; enumerated on demand>"
+        "count": 808,
+        "files": "<808 files; exact set verified by git grep -a -F -l>"
       },
       "PROCESS-LESSONS.md": {
-        "count": 61,
-        "files": "<61 files; enumerated on demand>"
+        "count": 62,
+        "files": "<62 files; exact set verified by git grep -a -F -l>"
       }
     },
     "basenameHitCounts": {
-      "AGENTS.md": 807,
-      "PROCESS-LESSONS.md": 61,
-      "SKILL.md": 141,
-      "skills": 326
+      "AGENTS.md": 808,
+      "PROCESS-LESSONS.md": 62,
+      "SKILL.md": 142,
+      "skills": 328
     },
     "wrappedCitationSweep": {
+      "scope": "non-NUL tracked text blobs only (line-oriented Markdown fence/backtick join)",
+      "totalTrackedBlobs": 13323,
+      "textBlobsExamined": 13238,
+      "excludedNulBlobsCount": 85,
       "nonFenceLinesExamined": 5120140,
       "oddBacktickJoinsExamined": 7713,
       "wrappedHitCount": 0,

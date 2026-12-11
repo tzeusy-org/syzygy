@@ -8,7 +8,7 @@ Syzygy is a specification-driven control plane: humans define intent, evidence s
 
 Under doctrine amendment D10 (2026-11-18, `VIS-4`), decisions split in two:
 - **Four owner classes (owner alone decides):** (1) doctrine (`governance/doctrine/`); (2) secrets — weakening secret detection or `SEC-5` fail-closed, or running observed code unsandboxed (`SEC-3`); (3) writes/pushes to unowned repos or editing `decisions/OWNED-REPOSITORIES.md` (`SEC-4`); (4) exposure beyond the tailnet (`SEC-1`), release, deployment, or multi-user use. When unsure, treat as owner-class and ask.
-- **Agents decide everything else** (specs/versions, contracts, craft/spec bars, screening within `SEC-5`, review practice, implementation start, behavior-changing fixes, unattended work within `VIS-4` bounds, repo reads — reading needs no record) via one append-only row in `decisions/AGENT-ADOPTIONS.md` (commit, what, why, revert command; spec versions also get a tag). The PR or summary linking that row reports it; owner veto is a revert plus a new row. Pre-D10 acts stay history; later changes are adoptions; `PROJECT-STATUS.md` lists retired gates still running in code.
+- **Agents decide everything else** (specs/versions, contracts, craft/spec bars, screening within `SEC-5`, review practice, implementation start, behavior-changing fixes, unattended work within `VIS-4` bounds, repo reads — reading needs no record) via one append-only row in `decisions/AGENT-ADOPTIONS.md` (commit, what, why, revert command; spec versions also get a tag). The PR or summary linking that row reports it; owner veto is a revert plus a new row. Pre-D10 rulings stay in force (digests are history, not locks); later changes are adoptions; `PROJECT-STATUS.md` lists retired gates still running in code.
 
 ## Where authority lives
 
@@ -44,7 +44,7 @@ Historical trees (`_bootstrap/`, `contracts/candidates/history/`, `round-*`) are
 
 ## Hard prohibitions
 
-- No implementation code in `openspec/**` or `.syzygy/**` (disclosed GP-Q0 remainder: `contracts/candidates/scripts/`).
+- No implementation code in `openspec/**` or `.syzygy/**` (disclosed GP-Q0 remainder: `contracts/candidates/scripts/` and `round-2026-08j/`).
 - Never decide an owner class (Orientation) without the owner.
 - No deferred waves (`C1`/`C2`/`D1`/`D2`) or Mission Control without a new adoption (D10 F-10; `D3` withdrawn).
 - The daemon never executes observed code or tests; separate operator commands do, sandboxed.
@@ -54,7 +54,7 @@ Historical trees (`_bootstrap/`, `contracts/candidates/history/`, `round-*`) are
 
 ## Epistemic and change discipline
 
-Label substantive claims `[Observed]`, `[Inferred]`, or `[Unknown]`; no evidence yields Unknown — never green, never zero (`VIS-2`). LLM assertions are Inferred. Preserve owner trade-offs. Normative edits travel as semantic deltas (`policy-candidates/NORMATIVE-CHANGE-WORKFLOW.md`); "editorial" is reviewable. Reviews run in fresh context (artifact, governing refs, acceptance criteria only); store raw output verbatim (`CC-REV-6`) and copy verdict words exactly. Per `decisions/POLARIS-GATE-SITTING-2026-09-26-DECISION.md` §1, a confirmation round clears exact reviewed bytes when no revise-severity finding is raised (`CONFIRM` or notes-only `CONFIRM WITH EXCEPTIONS`), notes are dispositioned beside those bytes, and editing cleared bytes retires clearance; under D10 (`CC-REV-4`/`6`, `VIS-3`), reviews are one non-gating round and never chase a bare `CONFIRM`.
+Label substantive claims `[Observed]`, `[Inferred]`, or `[Unknown]`; no evidence yields Unknown — never green, never zero (`VIS-2`). LLM assertions are Inferred. Preserve owner trade-offs. Normative edits travel as semantic deltas (`policy-candidates/NORMATIVE-CHANGE-WORKFLOW.md`); "editorial" is reviewable. Reviews run in fresh context (artifact, governing refs, acceptance criteria only); store raw output verbatim (`CC-REV-6`) and copy verdict words exactly. Per `decisions/POLARIS-GATE-SITTING-2026-09-26-DECISION.md` §1, a confirmation round clears exact reviewed bytes when no revise-severity finding is raised (`CONFIRM` or notes-only `CONFIRM WITH EXCEPTIONS`), notes are dispositioned beside those bytes, and editing cleared bytes retires clearance; under D10/D13 (`CC-REV-4`/`6`, `VIS-3`), reviews are one non-gating round and never chase a bare `CONFIRM`.
 
 ## Verification rules
 

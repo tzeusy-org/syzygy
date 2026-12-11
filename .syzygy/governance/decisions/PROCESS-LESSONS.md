@@ -809,6 +809,7 @@ verification rules and points here for the incidents.*
   sweep of the in-force CC-SPEC/CC-IMPACT policy text finds zero mentions of
   it." Semantic specification content versus mutable lifecycle tracker is a
   decision to make, measure and record — never one to assume from a filename.
+
 ## Lessons migrated from AGENTS.md (2026-12-11, syzygy-0kq)
 
 *Moved here 2026-12-11 from `AGENTS.md` lines 191–680 (pre-edit HEAD `d47ec469917845e339bc460a0d9f217c2d2d7d1b`, `AGENTS.md` SHA-256 `0858b533d42dd2f4f27b0447aa8e61cc64ceedb16fdeb9876c81bdc2a313caea`) under bead `syzygy-0kq` so `AGENTS.md` returns to its 900–1,200 authored-word and `< 200`-line operating-procedure band while preserving every incident-backed obligation, qualification, date, named residual, and owner trade-off. Earlier compaction provenance carried in `AGENTS.md`: last compacted 2026-09-05 (C5 seams, recorder notes, docs-estate lessons same day; second–fifth docs-pass lessons 2026-09-06; ceiling, locator, extractor, regex lessons 2026-09-07; CG-22 phrase, digest-bound review, run-form sweep, raw-head digest lessons 2026-09-23). Capability 1 status, the FROZEN-files history, and the tailscale `--set-path` finding remain in `bd memories`. Per-item migration ledger: `docs/evidence/syzygy-0kq/migration-ledger.md`.*
