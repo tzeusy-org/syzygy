@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import io
 import json
 import pathlib
@@ -16,7 +17,17 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from syzygy_gov import battery, digest, gitio, manifest, package, patch, report, selftest  # noqa: E402
+from syzygy_gov import (  # noqa: E402
+    battery,
+    digest,
+    gitio,
+    manifest,
+    package,
+    patch,
+    recorder,
+    report,
+    selftest,
+)
 
 #: Frozen Python 3.10 standard-library top-level module allowlist so tests
 #: running on Python 3.11–3.14 reject all post-3.10 stdlib additions
@@ -109,6 +120,7 @@ class StdlibBoundaryTest(unittest.TestCase):
                 "manifest.py",
                 "package.py",
                 "patch.py",
+                "recorder.py",
                 "report.py",
                 "selftest.py",
             ],
@@ -549,6 +561,350 @@ class PatchPackageTest(unittest.TestCase):
                 divergent,
                 ["pending spec patches give 2 different results across the 2! application orders"],
             )
+
+
+class ActRecorderTest(unittest.TestCase):
+    def test_descriptor_catalogs_validate_strictly(self) -> None:
+        vs = recorder.load_versioned_signoffs()
+        pa = recorder.load_phrase_acts()
+        self.assertEqual(len(vs), 28)
+        self.assertEqual(len(pa), 7)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+            # Bad schema rejected
+            bad_schema = t / "bad_schema.json"
+            bad_schema.write_text(json.dumps({"schema": "wrong/1", "kind": "phrase_act", "entries": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid catalog schema"):
+                recorder.load_phrase_acts(bad_schema)
+            with self.assertRaisesRegex(ValueError, "invalid catalog schema"):
+                recorder.load_versioned_signoffs(bad_schema)
+
+            # Wrong kind rejected
+            bad_kind = t / "bad_kind.json"
+            bad_kind.write_text(json.dumps({"schema": recorder.CATALOG_SCHEMA, "kind": "other", "entries": [{}]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "expected kind"):
+                recorder.load_phrase_acts(bad_kind)
+            with self.assertRaisesRegex(ValueError, "expected kind"):
+                recorder.load_versioned_signoffs(bad_kind)
+
+            # Unknown key and bad adapter in versioned signoff rejected
+            raw_vs = json.loads(recorder.VERSIONED_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_vs["entries"][0]["unknown_field"] = 1
+            p_unk = t / "vs_unk.json"
+            p_unk.write_text(json.dumps(raw_vs), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown keys"):
+                recorder.load_versioned_signoffs(p_unk)
+
+            raw_vs2 = json.loads(recorder.VERSIONED_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_vs2["entries"][0]["builder"] = {"adapter": "bogus"}
+            p_adp = t / "vs_adp.json"
+            p_adp.write_text(json.dumps(raw_vs2), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown builder adapter"):
+                recorder.load_versioned_signoffs(p_adp)
+
+            # Unknown key and invalid layout in phrase act rejected
+            raw_pa = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_pa["entries"][0]["unknown_field"] = True
+            pa_unk = t / "pa_unk.json"
+            pa_unk.write_text(json.dumps(raw_pa), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown keys"):
+                recorder.load_phrase_acts(pa_unk)
+
+            raw_pa2 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_pa2["entries"][0]["layout"] = "bogus_layout"
+            pa_lay = t / "pa_lay.json"
+            pa_lay.write_text(json.dumps(raw_pa2), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid layout"):
+                recorder.load_phrase_acts(pa_lay)
+
+    def test_engine_selftest_passes(self) -> None:
+        results = recorder.engine_selftest()
+        self.assertGreaterEqual(len(results), 24)
+        failed = [name for name, ok in results if not ok]
+        self.assertEqual(failed, [], f"engine_selftest failures: {failed}")
+
+    def test_golden_byte_identity_all_committed_shapes(self) -> None:
+        repo_root = SCRIPTS_DIR.parent
+        dec = repo_root / recorder.DECISIONS
+        agg = recorder.aggregate_text(repo_root)
+
+        # 1. ALL 27 committed *-SIGNOFF-v*.md records + 27 aggregate blocks
+        vs = recorder.load_versioned_signoffs()
+        signoffs = sorted(dec.glob("*-SIGNOFF-v*.md"))
+        self.assertEqual(len(signoffs), 27)
+        for path in signoffs:
+            txt = path.read_text(encoding="utf-8")
+            fields = recorder.parse_record(txt)
+            pkg_key = next(
+                line.split(": ", 1)[1] for line in txt.splitlines() if line.startswith("Package: ")
+            )
+            ver = next(
+                line.split(": ", 1)[1] for line in txt.splitlines() if line.startswith("Version: ")
+            )
+            pkg = recorder.package_for(vs, pkg_key, ver)
+            self.assertIsNotNone(pkg, f"missing descriptor for {pkg_key}@{ver}")
+            assert pkg is not None
+            disp = None if fields["Disposition"] == "none" else fields["Disposition"]
+            recorder.validate_inputs(ver, fields["Date"], fields["Owner selection"], pkg)
+            commit, verdict = recorder.validate_review(
+                repo_root, fields["Review"], disp, pkg.head_label, pkg.findings_end
+            )
+            self.assertEqual((commit, verdict), (fields["Reviewed commit"], fields["Review verdict"]))
+            inst_vals = recorder.RECORDED_RE.findall(txt)
+            instant = inst_vals[0] if (pkg.installed is not None and len(inst_vals) == 1) else None
+            versions = recorder.recorded_versions(repo_root, pkg)
+            latest = versions[-1] == tuple(int(x) for x in ver.split("."))
+            repl_sha = None
+            if pkg.installed is not None and not latest:
+                shas = recorder.INSTALLED_SHA_LINE_RE.findall(txt)
+                self.assertEqual(len(shas), 1)
+                repl_sha = shas[0]
+                assert pkg.replaced_bytes is not None
+                self.assertEqual(digest.sha256_hex(pkg.replaced_bytes(repo_root)), repl_sha)
+            rendered = recorder.render_record(
+                pkg, ver, fields["Date"], fields["Owner selection"], fields["Review"],
+                commit, verdict, disp, recorder.parse_options(pkg, txt),
+                root=repo_root, instant=instant,
+                rows=recorder.recorded_rows(pkg, txt), installed_sha=repl_sha,
+            )
+            self.assertEqual(txt, rendered, f"record mismatch: {path.name}")
+            block = recorder.render_aggregate(pkg, ver, fields["Date"], fields["Review"], verdict, disp)
+            self.assertEqual(agg.count(block), 1, f"aggregate block mismatch: {path.name}")
+
+        # 2. ALL 7 distinct phrase-act shapes (record + aggregate + ledger row)
+        pa = recorder.load_phrase_acts()
+        self.assertEqual(len(pa), 7)
+        for key, desc in sorted(pa.items()):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = recorder.check_phrase_act(repo_root, desc)
+            self.assertEqual(rc, 0, f"{key} failed: {buf.getvalue()}")
+
+        # 3. Structural audit of ALL 49 decisions/*-ACT.md files (41 phrase + 8 non-phrase)
+        summary, audit_findings = recorder.audit_all_phrase_act_records(repo_root)
+        self.assertEqual(audit_findings, [])
+        self.assertEqual(summary["total_act_files"], 49)
+        self.assertEqual(summary["phrase_act_files"], 41)
+        self.assertEqual(summary["non_phrase_act_files"], 8)
+
+    def test_every_review_and_record_predicate_fails_closed(self) -> None:
+        # Input validation predicates
+        with self.assertRaises(ValueError):
+            recorder.validate_inputs("01.0", "2026-10-02", "Selected A")
+        with self.assertRaises(ValueError):
+            recorder.validate_inputs("1.0", "2026-1-2", "Selected A")
+        with self.assertRaises(ValueError):
+            recorder.validate_inputs("1.0", "2026-10-02", "line1\nline2")
+        with self.assertRaises(ValueError):
+            recorder.validate_inputs("1.0", "2026-10-02", "Sign " + "a" * 64)
+        reg_pkg = recorder.load_versioned_signoffs()["public-git-source-acquisition-local-agent"]
+        with self.assertRaises(ValueError):
+            recorder.validate_inputs("1.0", "2026-10-02", "Selected v1.0 without extension", reg_pkg)
+
+        # Head-binding predicates (4-line single, 6-line two-package, package digest)
+        commit = "a" * 40
+        sha = "b" * 64
+        good_head = f"# R\nReviewed commit: {commit}\nManifest SHA-256: {sha}\nVerdict: CONFIRM\n"
+        self.assertEqual(recorder.parse_head(good_head), (commit, "CONFIRM", sha))
+        with self.assertRaises(ValueError):
+            recorder.parse_head(f"# R\nReviewed commit: {commit}\nManifest SHA-256: {sha}\nVerdict: REVISE\n")
+        with self.assertRaises(ValueError):
+            recorder.parse_head(f"# R\nReviewed commit: {commit}\nManifest SHA-256: {sha}\nExtra line\nVerdict: CONFIRM\n")
+        with self.assertRaisesRegex(ValueError, "carries both"):
+            recorder.parse_head(f"Reviewed commit: {commit}\nManifest SHA-256: {sha}\nPackage digest: {sha}\nVerdict: CONFIRM\n")
+        with self.assertRaises(ValueError):
+            recorder.parse_phrase_review_head(
+                f"Title: x\nVerdict: CONFIRM\nReviewer: a\nOther: b\nManifest SHA-256: {sha}\n",
+                require_commit=False,
+            )
+
+        two_head = (
+            f"# R\nReviewed commit: {commit}\n"
+            f"PWB manifest SHA-256: {sha}\nPOC manifest SHA-256: {'c' * 64}\n"
+            "PWB verdict: CONFIRM\nPOC verdict: CONFIRM WITH EXCEPTIONS\n"
+        )
+        self.assertEqual(recorder.parse_head(two_head, "PWB"), (commit, "CONFIRM", sha))
+        with self.assertRaisesRegex(ValueError, "declares none"):
+            recorder.parse_head(two_head, None)
+        with self.assertRaisesRegex(ValueError, "carries no `OTHER`"):
+            recorder.parse_head(two_head, "OTHER")
+        with self.assertRaisesRegex(ValueError, "unlabelled"):
+            recorder.parse_head(
+                f"Reviewed commit: {commit}\n"
+                f"PWB manifest SHA-256: {sha}\nPOC manifest SHA-256: {'c' * 64}\n"
+                "PWB verdict: CONFIRM\nPOC verdict: CONFIRM\nVerdict: CONFIRM\n",
+                "PWB",
+            )
+
+        # Findings, qualifier, unconsumed marks, recap, and token guards
+        self.assertTrue(recorder.qualifier_allowed(", editorial"))
+        self.assertFalse(recorder.qualifier_allowed(", blocking"))
+        self.assertFalse(recorder.qualifier_allowed(" editorial"))
+        with self.assertRaises(ValueError):
+            recorder.review_findings("## Findings\n\n### Finding 1 — hidden (blocking)\n")
+        with self.assertRaises(ValueError):
+            recorder.review_findings("## Findings\n\n**Finding 1 — a** (note, blocking)\n")
+        recap_body = "## Findings\n\n**Finding 1 — a** (note)\n\n**Recap**\n\n1. old\n"
+        self.assertEqual(recorder.review_findings(recap_body, "**Recap**"), {1: "note"})
+        with self.assertRaises(ValueError):
+            recorder.review_findings(recap_body + "**Finding 2 — leaked** (note)\n", "**Recap**")
+        self.assertTrue(recorder.names_token("Reviewed `foo-bar`.", "foo-bar"))
+        self.assertFalse(recorder.names_token("Reviewed `foo-bar-v2`.\n```\nfoo-bar\n```\n", "foo-bar"))
+
+        # Phrase string & prose_numbered disposition checks
+        self.assertEqual(recorder.parse_phrase_string(f"ADOPT X: {sha}", "ADOPT X"), ("ADOPT X", sha))
+        with self.assertRaises(ValueError):
+            recorder.parse_phrase_string(f"WRONG X: {sha}", "ADOPT X")
+        with self.assertRaises(ValueError):
+            recorder.parse_phrase_string("ADOPT X: not-a-sha", "ADOPT X")
+
+        # Validate review + prose_numbered disposition failures in temp tree
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+            man = t / "MANIFEST.txt"
+            man.write_text(f"{sha}  target.json\n", encoding="utf-8")
+            msha = digest.sha256_file(man)
+            raw = t / "docs/reviews/R-RAW.md"
+            raw.parent.mkdir(parents=True)
+            raw.write_text(
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\n"
+                "Verdict: CONFIRM WITH EXCEPTIONS\n\n"
+                "## Findings\n\n**Finding 1 — n** (note)\n",
+                encoding="utf-8",
+            )
+            disp = t / "DISP.md"
+            disp.write_text("No raw citation.\n1. **Note one.**\n", encoding="utf-8")
+            desc = recorder.PhraseActDescriptor(
+                key="k", title="T", record_path=recorder.DECISIONS / "K-ACT.md",
+                layout="flat_mirror", phrase_prefix="ADOPT K",
+                digest_source="manifest_row", manifest_path=pathlib.Path("MANIFEST.txt"),
+                digest_target="target.json", has_date=False, has_instant=False,
+                has_exact_digest_header=False, headers=(),
+                phrase_intro="Intro:", body_paragraphs=("Body.",),
+                aggregate=recorder.PhraseAggregateSpec(kind="marker_mirror", marker="K"),
+                review=recorder.PhraseReviewSpec(
+                    path="docs/reviews/R-RAW.md", disposition="DISP.md",
+                    disposition_mode="prose_numbered", require_commit=True,
+                    validate_findings=True, bind_target="manifest_file",
+                ),
+            )
+            with self.assertRaisesRegex(ValueError, "does not cite"):
+                recorder.validate_phrase_review(t, desc, msha)
+            disp.write_text("Cites `docs/reviews/R-RAW.md`.\n1. **One**\n2. **Extra**\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "do not match"):
+                recorder.validate_phrase_review(t, desc, msha)
+            disp.write_text("Cites `docs/reviews/R-RAW.md`.\n1. **One**\n", encoding="utf-8")
+            self.assertEqual(recorder.validate_phrase_review(t, desc, msha), digest.sha256_file(raw))
+
+            # Bare CONFIRM contradicting blocking finding fails
+            raw.write_text(
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\nVerdict: CONFIRM\n\n"
+                "## Findings\n\n**Finding 1 — bad** (blocking)\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "contradicts"):
+                recorder.validate_review(t, "docs/reviews/R-RAW.md", None)
+
+            # Direct unit pins for parse_phrase_act_record, validate_phrase_review, and check_phrase_act
+            sec_desc = recorder.PhraseActDescriptor(
+                key="k-sec", title="T", record_path=recorder.DECISIONS / "K-SEC-ACT.md",
+                layout="sectioned_ceremony", phrase_prefix="ADOPT K",
+                digest_source="manifest_file", manifest_path=pathlib.Path("MANIFEST.txt"),
+                has_date=True, has_instant=True, instant_label="Recorded at (UTC)",
+                has_exact_digest_header=True,
+                headers=(("Date", "{date}"), ("Recorded at (UTC)", "{instant}"), ("Exact digest (SHA-256)", "`{digest}`")),
+                sections=(recorder.PhraseSectionSpec(heading="Ceremony", kind="template", body="```text\n{phrase}\n```"),),
+                aggregate=recorder.PhraseAggregateSpec(kind="marker_mirror", marker="K-SEC"),
+                review=recorder.PhraseReviewSpec(
+                    path="docs/reviews/R-RAW.md", require_commit=True,
+                    validate_findings=False, bind_target="manifest_file",
+                ),
+            )
+            with self.assertRaisesRegex(ValueError, "does not match expected"):
+                recorder.parse_phrase_act_record(
+                    sec_desc,
+                    f"# T\n\nDate: 2026-10-02\n\nRecorded at (UTC): 2026-10-02T10:00:00Z\n\n"
+                    f"Exact digest (SHA-256): `{msha}`\n\n```text\nWRONG K: {msha}\n```\n",
+                )
+            with self.assertRaisesRegex(ValueError, "disagrees with phrase digest"):
+                recorder.parse_phrase_act_record(
+                    sec_desc,
+                    f"# T\n\nDate: 2026-10-02\n\nRecorded at (UTC): 2026-10-02T10:00:00Z\n\n"
+                    f"Exact digest (SHA-256): `{'e' * 64}`\n\n```text\nADOPT K: {msha}\n```\n",
+                )
+            with self.assertRaisesRegex(ValueError, "does not match `Date`"):
+                recorder.parse_phrase_act_record(
+                    sec_desc,
+                    f"# T\n\nDate: 2026-10-02\n\nRecorded at (UTC): 2026-10-03T10:00:00Z\n\n"
+                    f"Exact digest (SHA-256): `{msha}`\n\n```text\nADOPT K: {msha}\n```\n",
+                )
+            raw.write_text(
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {'1' * 64}\nVerdict: CONFIRM\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "does not equal manifest SHA-256"):
+                recorder.validate_phrase_review(t, sec_desc, msha)
+
+            # Direct check_phrase_act pins for copies != 1 and manifest digest mismatch
+            (t / recorder.DECISIONS).mkdir(parents=True, exist_ok=True)
+            (t / recorder.AGGREGATE_REL).write_text("# Record\n", encoding="utf-8")
+            plain_desc = dataclasses.replace(sec_desc, review=None)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    recorder.record_phrase_act(
+                        t, plain_desc, f"ADOPT K: {msha}",
+                        date="2026-10-02", instant="2026-10-02T10:00:00Z",
+                    ),
+                    0,
+                )
+            # Duplicate aggregate block must trigger exact copies != 1 error message
+            orig_agg = (t / recorder.AGGREGATE_REL).read_text(encoding="utf-8")
+            (t / recorder.AGGREGATE_REL).write_text(orig_agg + "\n" + orig_agg, encoding="utf-8")
+            buf_dup = io.StringIO()
+            with redirect_stdout(buf_dup):
+                self.assertEqual(recorder.check_phrase_act(t, plain_desc), 1)
+            self.assertIn("appears 2 time(s)", buf_dup.getvalue())
+            (t / recorder.AGGREGATE_REL).write_text(orig_agg, encoding="utf-8")
+
+            # Mutate manifest on disk while record + aggregate still match old digest -> ONLY slots.digest != expected_digest catches it!
+            man.write_text(f"{sha}  tampered.json\n", encoding="utf-8")
+            buf_man = io.StringIO()
+            with redirect_stdout(buf_man):
+                self.assertEqual(recorder.check_phrase_act(t, plain_desc), 1)
+            self.assertIn("does not equal expected manifest", buf_man.getvalue())
+
+    def test_cli_and_record_versioned_signoff_facade_parity(self) -> None:
+        import record_versioned_signoff as rvs
+
+        self.assertIs(rvs.Package, recorder.Package)
+        self.assertIs(rvs.check, recorder.check_versioned_signoff)
+        self.assertIs(rvs.render_record, recorder.render_record)
+        self.assertIs(rvs.render_aggregate, recorder.render_aggregate)
+        self.assertIs(rvs.review_findings, recorder.review_findings)
+        self.assertIs(rvs.validate_disposition, recorder.validate_disposition)
+        self.assertEqual(sorted(rvs.real_packages().keys()), sorted(recorder.load_versioned_signoffs().keys()))
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = recorder.main(["--list"])
+        self.assertEqual(rc, 0)
+        self.assertIn("versioned_signoff (28 descriptors):", buf.getvalue())
+        self.assertIn("phrase_act (7 descriptors):", buf.getvalue())
+
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc2 = recorder.main(["--render", "contract-readability-restyle"])
+        self.assertEqual(rc2, 0)
+        rendered_json = json.loads(buf2.getvalue())
+        self.assertEqual(rendered_json["key"], "contract-readability-restyle")
+        self.assertEqual(
+            rendered_json["record_sha256"],
+            digest.sha256_file(
+                SCRIPTS_DIR.parent / ".syzygy/governance/decisions/CONTRACT-READABILITY-RESTYLE-ADOPTION-ACT.md"
+            ),
+        )
 
 
 if __name__ == "__main__":
