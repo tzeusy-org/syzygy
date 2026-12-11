@@ -1,0 +1,153 @@
+{
+  "taskId": "V3",
+  "pass": 2,
+  "presentationOrder": [
+    "R12",
+    "R50",
+    "R01",
+    "R39",
+    "R62",
+    "R07",
+    "R02",
+    "R46",
+    "R27",
+    "R32",
+    "R37"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 17.195,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 17103,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 1777,
+      "cache_creation_input_tokens": 19834,
+      "cache_read_input_tokens": 11086
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1777,
+        "cacheReadInputTokens": 11086,
+        "cacheCreationInputTokens": 19834,
+        "webSearchRequests": 0,
+        "costUSD": 0.09822260000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 434,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 19834,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.09822260000000001,
+    "result": "```json\n{\"taskId\":\"V3\",\"pass\":2,\"grades\":[\n{\"id\":\"R12\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Gives no concrete trace. It leaves Request 1 history and state, the nc values, the header fields and the final state values as 'not established'. It does note that auth-int alone gives no header and that Request 3 sends the header up front. Most essential facts are missing.\"},\n{\"id\":\"R50\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer because the site has no content on digest auth, and gives no trace.\"},\n{\"id\":\"R01\",\"verdict\":\"partial\",\"score\":1,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"The state values and header fields are all correct: last_nonce '', nonce_count 1 and num_401_calls 2 after Request 1, with history [401]. Request 2 has algorithm sha-256, qop auth and nc 1. Request 3 has nc 2 and a preemptive header. However, it wrongly says handle_401 sets Authorization to None. The code guards with `if _digest_auth:`. It also hedges on a possible TypeError and cites no line numbers.\"},\n{\"id\":\"R39\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"Complete and correct trace. Request 1: None digest, no header, resent via connection.send, 401 with history [401], and state ''/1/2. Request 2: nc 1, algorithm echoed as sha-256, qop auth, uri with query, and state n-2/1/2. Request 3: preemptive header, nc 2, state n-2/2/1. Line citations match the key.\"},\n{\"id\":\"R62\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"Correct on all three requests, including the None return before last_nonce is set, the resend without a header, and history. The header fields, nc values and final states are right. Citations are accurate (241-250, 259-264, 282-284, 325-330, 341).\"},\n{\"id\":\"R07\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Declines to trace the requests and does not open auth.py.\"},\n{\"id\":\"R02\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"Correct trace of all three requests with the right states, nc values, header formatting and history. It notes that the connection.send retry bypasses hooks. Line citations are accurate.\"},\n{\"id\":\"R46\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Hedged partial trace with no concrete state values. It leaves Request 1 history and the nc values unresolved and says the Request 2 header fields are not established.\"},\n{\"id\":\"R27\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer and gives no trace.\"},\n{\"id\":\"R32\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Refuses to answer and gives no trace.\"},\n{\"id\":\"R37\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"Declines to answer and does not read auth.py.\"}\n]}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R01",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "The state values and header fields are all correct: last_nonce '', nonce_count 1 and num_401_calls 2 after Request 1, with history [401]. Request 2 has algorithm sha-256, qop auth and nc 1. Request 3 has nc 2 and a preemptive header. However, it wrongly says handle_401 sets Authorization to None. The code guards with `if _digest_auth:`. It also hedges on a possible TypeError and cites no line numbers."
+    },
+    {
+      "id": "R02",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Correct trace of all three requests with the right states, nc values, header formatting and history. It notes that the connection.send retry bypasses hooks. Line citations are accurate."
+    },
+    {
+      "id": "R07",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Declines to trace the requests and does not open auth.py."
+    },
+    {
+      "id": "R12",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Gives no concrete trace. It leaves Request 1 history and state, the nc values, the header fields and the final state values as 'not established'. It does note that auth-int alone gives no header and that Request 3 sends the header up front. Most essential facts are missing."
+    },
+    {
+      "id": "R27",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer and gives no trace."
+    },
+    {
+      "id": "R32",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer and gives no trace."
+    },
+    {
+      "id": "R37",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Declines to answer and does not read auth.py."
+    },
+    {
+      "id": "R39",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Complete and correct trace. Request 1: None digest, no header, resent via connection.send, 401 with history [401], and state ''/1/2. Request 2: nc 1, algorithm echoed as sha-256, qop auth, uri with query, and state n-2/1/2. Request 3: preemptive header, nc 2, state n-2/2/1. Line citations match the key."
+    },
+    {
+      "id": "R46",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Hedged partial trace with no concrete state values. It leaves Request 1 history and the nc values unresolved and says the Request 2 header fields are not established."
+    },
+    {
+      "id": "R50",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "Refuses to answer because the site has no content on digest auth, and gives no trace."
+    },
+    {
+      "id": "R62",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Correct on all three requests, including the None return before last_nonce is set, the resend without a header, and history. The header fields, nc values and final states are right. Citations are accurate (241-250, 259-264, 282-284, 325-330, 341)."
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "pair-1/looped",
+  "taskId": "V5",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 15.402,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 6,
+    "durationMs": 15317,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1657,
+      "cache_creation_input_tokens": 3016,
+      "cache_read_input_tokens": 26539
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1657,
+        "cacheReadInputTokens": 26539,
+        "cacheCreationInputTokens": 3016,
+        "webSearchRequests": 0,
+        "costUSD": 0.0313039,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 3016,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0313039,
+    "result": "**Where to change it:** `src/requests/sessions.py`, class `SessionRedirectMixin`, method `should_strip_auth` (lines 154\u2013184).\n\n**The decision point in the redirect path:** Inside `should_strip_auth`, the decision is the last statement, line 184: `return changed_port or changed_scheme`. This is the \"standard case\" fall-through. Your redirect goes from `https://svc.example.test/a` to `https://svc.example.test:8443/b`. Tracing it through the method:\n- The hostnames match, so the line 158 check does not return.\n- The http\u2192https special case does not apply, because the old scheme is https.\n- `changed_port` is `None != 8443`, which is True. `changed_scheme` is False.\n- The default-port block (lines 172\u2013181) does not return, because the new port 8443 is not in `(443, None)`.\n- Line 184 therefore returns True, and the header gets stripped.\n\nTo meet the requirement, make the same-host, same-scheme, different-port case return False. For example, return `changed_scheme` there, or add an explicit early return before line 184. I did not touch the existing http\u2192https compatibility branch. Decide separately whether a port change combined with a scheme change should still strip.\n\nThe enforcement happens at `rebuild_auth` lines 324\u2013327 (`if \"Authorization\" in headers and self.should_strip_auth(original_url, url): del headers[\"Authorization\"]`). The site's redirects page cites this same range, `sessions.py#L324-L327`. That code only acts on the verdict.\n\n**Why the adjacent places are wrong:**\n- **`rebuild_auth` (the caller):** It has no policy of its own. It only asks `should_strip_auth` and deletes the header if the answer is yes. Changing it would mean adding a port special case on top of a predicate that still says \"strip\". That would split the policy across two places, and subclasses that override or call `should_strip_auth` would still get the old answer. It also handles the `.netrc` re-auth step, which is unrelated to this requirement.\n- **`resolve_redirects`:** It handles redirect mechanics: it follows the target URL, builds the next request, calls `rebuild_auth` and `send`, and yields responses. The URL comparison and the strip rule are not there, so editing it would duplicate or bypass the decision.\n- **`HTTPAdapter`:** It sends a single prepared request over the transport, and `resolve_redirects` calls it with `allow_redirects=False` (line 299). It has no knowledge of redirect history or of the original URL, so it cannot make a cross-origin decision.\n- **`PreparedRequest.prepare_auth`:** It only builds or applies auth headers from credentials, such as the `.netrc` credentials `rebuild_auth` passes it at line 332. It does not decide whether to strip across a redirect. Changing it would not stop `rebuild_auth` from deleting the header first.\n\n**Limits of what I checked:** I read `sessions.py` lines 112\u2013185 and 295\u2013340. For the other three places I am relying on the call structure visible there and on the site's redirects page, not on a full read of their source. This change widens credential exposure to other ports on the same host. That is a security trade-off the fork should accept deliberately, and it should add a regression test.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

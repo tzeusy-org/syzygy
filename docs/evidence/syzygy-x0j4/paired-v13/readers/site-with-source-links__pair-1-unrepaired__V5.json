@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "pair-1/unrepaired",
+  "taskId": "V5",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 13.231,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 3,
+    "durationMs": 13140,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 1424,
+      "cache_creation_input_tokens": 4396,
+      "cache_read_input_tokens": 18184
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1424,
+        "cacheReadInputTokens": 18184,
+        "cacheCreationInputTokens": 4396,
+        "webSearchRequests": 0,
+        "costUSD": 0.0336544,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4396,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0336544,
+    "result": "**Where to change it:** `src/requests/sessions.py`, class `SessionRedirectMixin`, method `should_strip_auth(self, old_url, new_url)`, lines 154\u2013184. `Session` inherits from this mixin. I read `site/pages/redirects.html`, which cites `sessions.py` lines 324\u2013327, and then followed that citation into the source.\n\n**Where the decision is made:** The decision happens at `sessions.py:324`, inside `rebuild_auth`. That line is `if \"Authorization\" in headers and self.should_strip_auth(original_url, url):`. If the call returns `True`, line 327 runs `del headers[\"Authorization\"]`. `should_strip_auth` takes the old URL, which is `response.request.url`, and the new URL, which is `prepared_request.url`. Your case reaches the last line of the method, `return changed_port or changed_scheme` (line 184):\n- The hostnames are equal, so the check at lines 158\u2013159 does not return.\n- The http\u2192https special case at lines 164\u2013170 does not apply, because the scheme is https on both sides.\n- The default-port case at lines 175\u2013181 does not apply. The old port is `None`, which counts as default, but the new port is 8443, which does not.\n- `changed_port` is `None != 8443`, which is true, so the method returns `True` and the header is deleted.\n\n**The change:** In `should_strip_auth`, ignore a port change when the scheme and hostname are unchanged. For example, return `changed_scheme` instead of `changed_port or changed_scheme` at line 184. Check that the early-return branches still do what you want. The http\u2192https special case, for instance, would be unaffected. Update the method's docstring as well, since it currently describes port changes as a reason to strip.\n\n**Why the adjacent places are wrong:**\n- **`rebuild_auth` (the caller of the method):** It only applies the answer: delete the header if `True`, then optionally re-apply `.netrc` credentials. It has no origin-comparison logic. Overriding the result there would duplicate the policy and leave `should_strip_auth` giving a different answer. `should_strip_auth` is also the hook the codebase provides for this policy, since it is a separate method so subclasses can override it.\n- **`resolve_redirects`:** It handles the redirect loop. It follows `Location`, fixes up the URL, rebuilds the method, drops the body and cookies, and then calls `rebuild_proxies` and `rebuild_auth` (lines 272\u2013273). It makes no decision about whether to keep credentials. Putting a port exception there would couple the loop to one header and still leave `should_strip_auth` unchanged.\n- **`HTTPAdapter`:** It sends a single prepared request and has no view of the redirect chain or of the previous URL. The `Authorization` header has already been kept or removed by the time the adapter sees the request. I did not open the adapter source, because `site/` points to no adapter code that bears on this decision. That conclusion comes from the call path in `sessions.py`.\n- **`PreparedRequest.prepare_auth`:** It only attaches credentials. `rebuild_auth` calls it at line 332, and only for `.netrc` credentials. It does not remove headers, and it is not called on the path that deletes `Authorization`. Changing it would not stop the deletion at line 327. It also never sees the old URL, so it cannot tell that a redirect happened.\n\n**Caveat:** This change is a deliberate security-policy relaxation. A different port on the same host can be a different service, so the header could be sent to it. Add tests for it.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

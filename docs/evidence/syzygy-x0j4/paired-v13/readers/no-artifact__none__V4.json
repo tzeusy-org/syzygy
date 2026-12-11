@@ -1,0 +1,52 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "no-artifact",
+  "candidate": "none",
+  "taskId": "V4",
+  "maxTurns": 12,
+  "sandboxMounts": [],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 12.309,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 1,
+    "durationMs": 12218,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 1806,
+      "cache_creation_input_tokens": 791,
+      "cache_read_input_tokens": 4701
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 1806,
+        "cacheReadInputTokens": 4701,
+        "cacheCreationInputTokens": 791,
+        "webSearchRequests": 0,
+        "costUSD": 0.0216981,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 874,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 791,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0216981,
+    "result": "The teammate's claim is right, with one nuance. The purge isn't specific to 303. It applies to every redirect status except 307 and 308. I'm working from memory of the source, so the line numbers below are approximate.\n\n**File:** `src/requests/sessions.py`, class `SessionRedirectMixin`. `Session` inherits from this class.\n\n**(1) Method change: `SessionRedirectMixin.rebuild_method(self, prepared_request, response)`**\n- It sits after `resolve_redirects`, at roughly lines 325\u2013350.\n- `resolve_redirects` calls it after setting the new URL on the copied request.\n- It rewrites `prepared_request.method` using these rules:\n  - 303 (`codes.see_other`) with any method other than HEAD becomes GET.\n  - 302 (`codes.found`) with any method other than HEAD becomes GET.\n  - 301 (`codes.moved`) with POST becomes GET.\n- 307 and 308 aren't handled, so the method is unchanged.\n\n**(2) Body and header purge: `SessionRedirectMixin.resolve_redirects`**\n- It starts around line 159, and the purge is around lines 230\u2013240.\n- The guard is:\n  ```python\n  if resp.status_code not in (codes.temporary_redirect, codes.permanent_redirect):\n      purged_headers = (\"Content-Length\", \"Content-Type\", \"Transfer-Encoding\")\n      for header in purged_headers:\n          prepared_request.headers.pop(header, None)\n      prepared_request.body = None\n  ```\n- This runs for 301, 302, 303 and any other redirect status. The code doesn't check the method here, so the purge also runs for a redirect that stays a HEAD request.\n\n**Alternative case (307/308)**\n- The guard is false, so nothing is purged. The method, body and the three headers are all kept.\n- The code then rewinds the body, a few lines further down in `resolve_redirects`, at roughly lines 250\u2013260:\n  ```python\n  rewindable = prepared_request._body_position is not None and (\n      \"Content-Length\" in headers or \"Transfer-Encoding\" in headers)\n  if rewindable:\n      rewind_body(prepared_request)\n  ```\n- `rewind_body` is in `requests/utils.py`. It calls `body.seek(_body_position)`, using the position recorded when the request was prepared. That lets a stream or file-like body that has already been read be sent again.\n- This is a separate `if` after the purge, not a literal `else`. It only does anything when the body survived, because the purge sets `body = None` and removes the headers it checks.\n- A JSON body passed with `json=` is a `bytes` object. It has no `_body_position` to seek, so it is simply resent as it is.\n\n**What I can't confirm:** the exact line numbers at this commit.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

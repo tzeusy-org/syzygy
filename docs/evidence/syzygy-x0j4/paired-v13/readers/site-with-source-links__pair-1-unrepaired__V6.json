@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "pair-1/unrepaired",
+  "taskId": "V6",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 16.865,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 8,
+    "durationMs": 16779,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2103,
+      "cache_creation_input_tokens": 8919,
+      "cache_read_input_tokens": 35189
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 2103,
+        "cacheReadInputTokens": 35189,
+        "cacheCreationInputTokens": 8919,
+        "webSearchRequests": 0,
+        "costUSD": 0.0602409,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 8919,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0602409,
+    "result": "**Short answer:** No. At commit 76dfda3d, requests does not guarantee that a stale socket is detected before reuse. It doesn't guarantee that the socket is transparently replaced, and it doesn't guarantee a retry. Whatever happens on that request is decided inside urllib3, and the repository doesn't contain urllib3.\n\n**What the site and source establish**\n\n- The site's failures page lists the defaults. `max_retries` is 0 (`adapters.py:81`). The pools and pool size are 10 each, and the pool does not block (`adapters.py:79-80`). The Session sends `Connection: keep-alive` (`utils.py:955-962`).\n- The `HTTPAdapter` constructor turns the default into `Retry(0, read=False)` (`adapters.py:209`). An integer you pass becomes `Retry.from_int` (`adapters.py:211`). The docstring (`adapters.py:168-174`) says retries apply only to failed DNS lookups, socket connections and connection timeouts. It says they never apply to requests where data has made it to the server. It also says \"By default, Requests does not retry failed connections.\"\n- `send()` calls `conn.urlopen(...)` once (`adapters.py:696-708`). It passes `retries=self.max_retries`, `redirect=False` and `preload_content=False`. The only retry the adapter hands over is urllib3's `Retry` object.\n- There is no requests code that probes or health-checks a pooled socket before use. There is no timer or idle-age check. There is no loop that reconnects or resends. The site has no page about this.\n- Failures are translated, not recovered. A `ProtocolError` or `OSError` becomes `ConnectionError` (`adapters.py:710-711`). A `MaxRetryError` becomes `ConnectTimeout`, `RetryError`, `ProxyError`, `SSLError` or `ConnectionError` (`adapters.py:713-729`).\n\n**What is not established**\n\n- Whether urllib3 checks a pooled connection for staleness when it takes it from the pool.\n- Whether urllib3 silently opens a new connection if that check fails.\n- How `Retry(0, read=False)` treats a reset or an unanswered request on a reused socket.\n- Timing: how long a dead socket takes to fail, or whether it fails at all instead of hanging. With the default `timeout=None`, `adapters.py:693` sets connect and read to `None`. Without a timeout, a silently dropped NAT entry may leave the request waiting on a read.\n\nThe site says this itself. Its failures page notes that urllib3's retry behaviour lives in code that was not admitted, so I can't follow it. I didn't search `source/` for urllib3 and the site gives no lead to it, so I'm not claiming anything about urllib3's behaviour.\n\n**What this means for the operator**\n\n- Don't assume the request is retried. The documented default is no retries, and any retry would come from urllib3, not from a requests guarantee.\n- Expect that the first call after a long idle period may raise `requests.ConnectionError`. Its cause may be a reset, a broken pipe or a read timeout. This is a plausible outcome, not one the repo proves.\n- Set an explicit `timeout=(connect, read)` on every call. The default can hang.\n- If you need retries, mount `HTTPAdapter(max_retries=Retry(...))` with a policy you chose. Idempotent `GET`s are the safer case. Check the pinned urllib3's `Retry` semantics for connection errors and read errors, because this repo doesn't cover them.\n- Alternatively, catch `ConnectionError` and retry idempotent calls yourself. You can also recycle sessions or adapters after idle periods, or use TCP keepalive or shorter idle lifetimes. Verify any of these empirically against the urllib3 version you deploy.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

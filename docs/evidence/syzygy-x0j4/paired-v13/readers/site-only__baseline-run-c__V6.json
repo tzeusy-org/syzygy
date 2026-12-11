@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-only",
+  "candidate": "baseline/run-c",
+  "taskId": "V6",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 16.631,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 6,
+    "durationMs": 16537,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 2105,
+      "cache_creation_input_tokens": 24900,
+      "cache_read_input_tokens": 16333
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 2105,
+        "cacheReadInputTokens": 16333,
+        "cacheCreationInputTokens": 24900,
+        "webSearchRequests": 0,
+        "costUSD": 0.12229530000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 24900,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.12229530000000001,
+    "result": "**Short answer:** The site does not establish any of the three guarantees for this scenario. Requests' own code, as the site describes it, has no stale-socket check, no replacement step and no retry. Whatever happens on the dead socket is decided inside urllib3, and the site does not explain that part.\n\n## What the site establishes\n\n- **Setup.** A new `Session` mounts a default `HTTPAdapter` for `https://` (`sessions.py:500-503`). That adapter owns a urllib3 `PoolManager` with 10 pools and 10 connections per pool. There is one pool per (scheme, host, port, TLS arguments). \"Idle connections wait here for reuse\" (transport.html, Fig. 16). `pool_block` defaults to `False`.\n- **Keep-alive.** The session sends `Connection: keep-alive` by default (lifecycle.html). Reuse works only because the pool lives on the session's adapter (`api.py:67-71`).\n- **Retries.** There are none by default. `HTTPAdapter()` stores `Retry(0, read=False)` (`adapters.py:208-209`). The docstring says an integer `max_retries` only covers \"failed DNS lookups, socket connections and connection timeouts\" and \"never \u2026 requests where data has made it to the server\" (`adapters.py:168-174`). Status-code or back-off retries need a urllib3 `Retry` object that you supply.\n- **The single call into urllib3.** The adapter calls `conn.urlopen(...)` once, with `retries=self.max_retries`, `preload_content=False` and `redirect=False` (`adapters.py:695-708`). The site lists no other mechanism.\n- **How failures surface.** After the call, `ProtocolError` and `OSError` become `requests.ConnectionError` (Fig. 14). A `MaxRetryError` is unpacked by its reason. A `ReadTimeoutError` becomes `ReadTimeout`. A `ConnectTimeout` is documented as \"safe to retry\", but a read-side failure carries no such promise (`exceptions.py:91-99`).\n- **Timing.** The connect and read timeouts are `None` by default (`adapters.py:692-693`). The read timeout only measures the gap between bytes. The site does not describe any timer for idle connections.\n\n## What the site does not establish\n\n- **Staleness check before reuse.** The site never mentions a liveness probe on checkout, such as a check for a dropped connection. It never mentions TCP keepalive (`SO_KEEPALIVE`) settings or an idle-expiry timeout. A grep for stale, idle and NAT finds nothing relevant. The only hit for idle is the pool figure, which says \"idle connections wait here\".\n- **What urllib3 does with a dead pooled socket.** The pool's checkout behavior, any internal detection, and whether a retry-count of 0 blocks a replacement are all outside the site. I will not fill these in from memory.\n- **The exact exception for your case.** The site gives only the general mapping. A reset or broken pipe on a reused socket would probably arrive as `ProtocolError` or `OSError` and become `requests.ConnectionError`. That is an inference from Fig. 14, not something the site states about stale sockets.\n- **Timing of detection.** Nothing says whether detection happens at checkout, at send, or at the first read.\n\n## What this means for the operator\n\n- **Don't assume a guarantee.** At this commit, the Requests-level code the site documents provides no stale detection, no transparent replacement and no retry. With the default adapter, the first `s.get()` after the connection died might fail with `requests.ConnectionError`. The site cannot confirm whether it does, or whether urllib3 hides the failure.\n- **Handle `ConnectionError` yourself.** Catch `requests.ConnectionError`. Retry only requests that are safe to repeat (idempotent ones), because the failure could occur after the server has acted.\n- **Mount a retrying adapter if you want one.** For example, mount `HTTPAdapter(max_retries=Retry(...))` with a urllib3 `Retry`. The site only says that policy lives in urllib3. Whether a given `Retry` configuration covers a dead reused socket is not established here, so test it against your NAT.\n- **Control the pool lifecycle.** Use shorter-lived sessions, or call `Session.close()` periodically (`sessions.py:883-886`), which clears the pools. Both are consistent with what the site says.\n- **Set explicit timeouts.** The default is none, so a half-dead connection can block indefinitely. This is documented for `timeout=None` (Fig. 13).\n- **Verify empirically.** Reproduce the idle-drop against your actual NAT, and consult urllib3 documentation for the pooled-connection behavior, since this site doesn't cover it.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

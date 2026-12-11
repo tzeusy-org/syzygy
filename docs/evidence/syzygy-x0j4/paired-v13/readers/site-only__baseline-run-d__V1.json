@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-only",
+  "candidate": "baseline/run-d",
+  "taskId": "V1",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 20.092,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 7,
+    "durationMs": 20008,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2241,
+      "cache_creation_input_tokens": 6800,
+      "cache_read_input_tokens": 47185
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 12,
+        "outputTokens": 2241,
+        "cacheReadInputTokens": 47185,
+        "cacheCreationInputTokens": 6800,
+        "webSearchRequests": 0,
+        "costUSD": 0.0543525,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 163,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6800,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0543525,
+    "result": "**Answer, based on what the site says (mainly `lifecycle.html`, `transport.html` and `index.html`):**\n\n| Call | Proxy passed to `send` | `verify` passed to `send` |\n|---|---|---|\n| (A) | `http://env-proxy.example.test:8080` | `/etc/ssl/env-ca.pem` |\n| (B) `NO_PROXY=api.example.test` | `http://sess-proxy.example.test:3128` | `/etc/ssl/env-ca.pem` |\n| (C) `trust_env = False` | `http://sess-proxy.example.test:3128` | `/etc/ssl/session-ca.pem` |\n\n**Why**\n\nPer the site, `Session.request` calls `merge_environment_settings` (`sessions.py:831-868`). The site gives the precedence for each setting, highest first:\n\n- **Proxies:** the call's proxies, then environment proxies (filled in with `setdefault`), then `session.proxies` (`sessions.py:845-851`, `863`).\n- **Verify:** the call's `verify`, then `REQUESTS_CA_BUNDLE`, then `CURL_CA_BUNDLE`, then `session.verify` (`sessions.py:855-860`, `865`).\n\nThe site says that when the call leaves `verify` unset and a CA-bundle variable is present, the variable's path is substituted before the merge. That is why it outranks `session.verify` (`sessions.py:855-865`).\n\nThe proxy dict is keyed by scheme. The lookup tries `\"https://host\"`, then `\"https\"`, then `\"all://host\"`, then `\"all\"` (`utils.py:896-906`).\n\n- **(A):** the environment's `https` entry is added with `setdefault` ahead of the session's proxies. The environment value therefore wins over `s.proxies['https']`. The call's `verify` is unset, so `REQUESTS_CA_BUNDLE` replaces `s.verify`.\n- **(B):** `NO_PROXY` matches the host `api.example.test`. The site says that when a host is listed in `no_proxy`, environment proxies are skipped (`utils.py:834-859`). Nothing is added from the environment, so the session's `https` proxy survives. The `no_proxy` check applies only to proxies, so the CA bundle is unaffected and `verify` is still `env-ca.pem`.\n- **(C):** with `trust_env=False`, neither environment proxies nor CA-bundle variables are read (`sessions.py:845`, `855-860`, `utils.py:932`; `index.html:161`). Only the session values remain.\n\nFor (C), the site's `trust_env` row (`index.html:161`, citing `sessions.py:845-860`) says proxy and CA-bundle variables are consulted only when `trust_env` is true. The `verify` result follows from that row and the precedence list. I didn't find a sentence on the site that states it for this exact case.\n\n**Which later step is skipped**\n\n`merge_environment_settings` always returns a `proxies` value, so the kwargs passed to `Session.send` already contain the `proxies` key. The site says `send` \"only fills in `stream`, `verify`, `cert` and proxies\" for callers who skip the merge (`sessions.py:759-763`). The step skipped is therefore that fallback in `send`, which fills in proxies when the key is missing.\n\nThe site doesn't spell out the mechanism. It doesn't say whether the fallback uses `setdefault` or what it calls. `resolve_proxies` (`utils.py:810-939`) is listed in `sources.html`, but the site never says that `send` calls it. So I can't confirm from the site that `resolve_proxies` is the skipped step.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

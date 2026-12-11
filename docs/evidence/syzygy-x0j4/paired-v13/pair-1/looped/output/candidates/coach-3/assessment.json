@@ -1,0 +1,119 @@
+{
+  "format": "polaris-explanation/assessment/1",
+  "scope": {
+    "pages": [
+      "index.html",
+      "pages/index.html",
+      "pages/journey.html",
+      "pages/failures.html",
+      "pages/redirects.html",
+      "pages/sources.html"
+    ],
+    "captures": [
+      "pages/failures.html#pex-figure-1",
+      "pages/index.html#pex-figure-1",
+      "pages/journey.html#pex-figure-1"
+    ]
+  },
+  "dimensions": {
+    "orientation": {
+      "score": 3,
+      "why": "I read the first screen in reading order, since no capture of the opening was handed over (capture 2 is scrolled to the layers figure). The opening's first non-framing block (pages/index.html, .lede) quotes the package's own purpose: 'Requests is an HTTP library, written in Python, for human beings.' It cites __init__.py line 10. 'Who calls it' names the audience (application code through get/post/..., and Session holders), and 'What it depends on' plus the layers figure name the main parts. The next step into the journey is weak. In the first screen it is only one item of the generic header nav. The explicit 'Where to go next' list sits at the bottom of the page, after the README session, six dependency items (including the chardet/charset_normalizer elif detail), an Unknown, the setup.py note and the whole figure. That leans to 3 rather than 4."
+    },
+    "explanation and useful depth": {
+      "score": 3,
+      "why": "pages/journey.html runs from an input (README line 13's requests.get with auth) through 15 numbered steps to an outcome. Each step says what happens and names its file and lines, and several also say why (auth is prepared last but one so an auth handler sees a full request; redirect=False leaves redirects to the session). After the outcome come branches and limits (redirects, HEAD, stream=True, no timeout, an unmounted scheme), and the exits figure draws where a call ends in an exception. I tried reader tasks 1, 2, 3 (HEAD returns the first response even when it is a redirect), 4 (step 'prepare_request' to evidence.html#pex-ref-110, which shows sessions.py 535-554, and back to journey.html#pex-cite-6) and 5 (opening Unknown: which dependency versions an install pins). All could be answered from the pages. It falls short of 4 for these reasons. Terms are used before they are introduced: trust_env and .netrc in step 5, and PoolManager and LocationValueError, are only explained on the failures page or not at all. The outcome's 'the connection is free again' goes past its cited lines (sessions.py 826-829). And what each step hands to the next is implicit in several steps (3, 13)."
+    },
+    "information structure": {
+      "score": 3,
+      "why": "I applied the cap filter to each opening and journey statement against its cited lines, and none claims more than its lines support. Step 'HTTPAdapter.send gets a pooled connection' (adapters.py 661-668) carries its LocationValueError/InvalidURL exit in its own data-pex-condition. Step 'The timeout is turned into urllib3's form' (adapters.py 681-693) carries the ValueError branch in its own block. Step 'merge_environment_settings' (sessions.py 844-868) holds its trust_env guard in-block. The opening's check_compatibility item (__init__.py 72-90) carries its elif condition in-block. Statements such as 'Because allow_redirects is true, resolve_redirects runs' (sessions.py 801-815) stay scoped to their branch. Headings read as an outline on every inspected page. Tables hold tabular facts (exception translation, defaults, redirect rebuild), and qualifications sit with their statements. Two things keep it from 4. The opening puts version-check minutiae and the setup.py guard above the overview figure and the next step, so density there is cramped against importance. And on pages/failures.html the heading 'Errors raised before sending' holds 'Too many redirects raises TooManyRedirects', which is raised after sends. I judged density from the text, its blocks and three figure captures."
+    },
+    "navigation and evidence access": {
+      "score": 3,
+      "why": "No cap. The opening page links on to the journey both in its header nav and in 'Where to go next'. The journey is one page whose input, steps and outcome follow in order, and the page then points on to redirects.html and failures.html. Every page shows where it sits: the header nav carries aria-current, and every page has the shell's 'Contents' link. Prose references sit at the end of their own blocks. I followed journey.html#pex-cite-6 to evidence.html#pex-ref-110: it shows the path, the pinned commit 76dfda3 and the cited lines, and its 'cited by' link returns to #pex-cite-6. I also followed pages/index.html#pex-cite-1 to evidence.html#pex-ref-61 and back. The link checks recorded all passed. It falls short of 4 because figure references are far from what they support: each figure's 8 to 15 '[evidence: …]' links sit in one cluster below its gap statement. A reader cannot tell which link supports which arrow without matching line numbers by hand."
+    },
+    "visual explanation": {
+      "score": 3,
+      "why": "I scored this from captures 1, 2 and 3 (desktop), read with each figure's SVG markup and text equivalent. Every required relationship carried forward is drawn, the failure exits included (pages/journey.html#pex-figure-2, read from markup only). In the captures, labels render at 12-14px in rgb(27,27,27) on white. The layers figure (capture 2) labels every edge with its call (get(), session.request(), adapter.send(), conn.urlopen()). The exception tree (capture 1) draws ConnectTimeout's two parents as described, and its edges match exceptions.py lines 66-118. Each text equivalent states order, conditions and outcomes. It falls short of 4 for two reasons. First, in the journey path figure (capture 3) the arrows mean different things: 'calls' (requests.get to api.request), 'then' (prepare_request to merge_environment_settings, both called by Session.request), and 'returns to' (build_response to the Session.send hooks box). Its resolve_redirects side box has an arrow out but none back, although the text equivalent says the last redirected response replaces the one in the column. Second, a dashed border means 'outside the admitted source' for urllib3 in the layers figure but 'conditional side branch' for resolve_redirects in the journey figure."
+    },
+    "accessible use": {
+      "score": null,
+      "reason": "unobserved",
+      "why": "No narrow-viewport capture and no capture of the opening was handed over, so I could not judge reflow or the first screen at a narrow width. What I did observe: the keyboard checks recorded as passed only cover whether each route stop is a contents link. shell.css gives a:focus-visible a 3px outline. Headings run h1 then h2 in order on each page, with header/nav/main/footer landmarks. Each SVG has role=img with an aria-label and a text equivalent. In the three desktop captures, text rgb(27,27,27), links rgb(11,79,156) and gap text rgb(85,83,76) on white backgrounds all read clearly. That is not enough for the narrow-width half of the anchor."
+    }
+  },
+  "relationships": [
+    {
+      "relationship": "one requests.get call passes in order through api.request, Session.request, prepare_request, merge_environment_settings, Session.send, HTTPAdapter.send and build_response, and comes back as a Response",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#pex-figure-1"
+    },
+    {
+      "relationship": "the layers a call descends through, from caller code to requests.api, Session, HTTPAdapter and urllib3",
+      "disposition": "drawn",
+      "figure": "pages/index.html#pex-figure-1"
+    },
+    {
+      "relationship": "the redirect loop: is_redirect check, max_redirects limit ending in TooManyRedirects, rebuild and resend, back to the check",
+      "disposition": "drawn",
+      "figure": "pages/redirects.html#pex-figure-1"
+    },
+    {
+      "relationship": "the exception class hierarchy under RequestException, including ConnectTimeout's two parents",
+      "disposition": "drawn",
+      "figure": "pages/failures.html#pex-figure-1"
+    },
+    {
+      "relationship": "where on the journey a call leaves with an exception instead of a Response (InvalidSchema at adapter lookup, InvalidURL, ConnectionError, ConnectTimeout, ReadTimeout and SSLError at HTTPAdapter.send)",
+      "disposition": "drawn",
+      "figure": "pages/journey.html#pex-figure-2"
+    }
+  ],
+  "trustFailures": [
+    {
+      "class": "statement-kind",
+      "subject": "pages/index.html#opening",
+      "detail": "The paragraph under the h2 'What a caller writes' is marked data-pex-framing. It says 'The README opens with this session at a Python prompt.', which is a statement about the subject's README, made with no reference. It is also not what README.md holds: the README opens with its title, badges and the line 9 summary before the session at lines 11-24."
+    },
+    {
+      "class": "statement-kind",
+      "subject": "pages/redirects.html",
+      "detail": "The paragraph directly under the h1 'Redirects' is marked data-pex-framing. It says 'urllib3 is told not to follow redirects, so the session follows them itself.' That is a statement about the implementation (adapters.py line 701, sessions.py 801-805) in a block that carries no kind and no reference."
+    },
+    {
+      "class": "statement-kind",
+      "subject": "pages/failures.html",
+      "detail": "The paragraph under the h2 'How urllib3 errors become requests exceptions' is marked data-pex-framing. It says 'HTTPAdapter.send catches urllib3's exceptions around the urlopen call and raises its own.' That is a statement about the implementation (adapters.py 695-746) in a block that carries no kind and no reference."
+    }
+  ],
+  "repairs": [
+    {
+      "task": "1. What is the project for?",
+      "where": "pages/index.html#opening",
+      "criterion": "Orientation, anchor 4: the first screen offers one obvious next step into the journey; Information structure, anchor 4: each page opens with its point and density fits importance.",
+      "evidence": "In reading order, the opening runs h1, the purpose quote, the Python 3.10 quote, the README session, 'Who calls it' (3 items), 'What it depends on' (6 items including the check_compatibility elif detail and the RequestsDependencyWarning note), an Unknown and the setup.py guard. Then comes the layers figure. Only then does 'Where to go next' link 'One call, start to finish'.",
+      "consequence": "A newcomer who has read the purpose has to scroll through dependency version-check detail and a whole figure before the page points them at the journey. The main parts (the layers) also arrive after setup detail, so the reader re-reads to place them.",
+      "change": "Right after the purpose and audience, the opening shows a single link into the journey ('follow one call') and the main parts (the layers). The dependency version checks and the setup.py guard sit lower, under their own heading.",
+      "check": "In pages/index.html, a link to journey.html appears inside the element marked data-pex-opening, within the first few blocks after the declares block. The check_compatibility and setup.py items come after it in document order."
+    },
+    {
+      "task": "4. Where does one statement on the site come from? (Follow its evidence reference to the file and lines.)",
+      "where": "pages/index.html#opening",
+      "criterion": "Conventions, Kinds of statement: a framing block states nothing about the subject; a statement about the subject is marked with its kind and carries a reference.",
+      "evidence": "<p data-pex-framing=\"\">The README opens with this session at a Python prompt. It is the call the journey page follows.</p>. The same pattern appears on pages/redirects.html ('urllib3 is told not to follow redirects, so the session follows them itself.') and pages/failures.html ('HTTPAdapter.send catches urllib3's exceptions around the urlopen call and raises its own.').",
+      "consequence": "A reader cannot follow these statements to any file and lines, and the shell shows them with no kind label, as if they were page furniture. The opening's sentence also misdescribes where the session sits in the README.",
+      "change": "Each of these sentences is either a statement of its kind with an evidence reference to the lines it rests on (README.md 11-24; adapters.py 701; adapters.py 695-746), or reworded so that it only points to what follows on the page.",
+      "check": "No element marked data-pex-framing on pages/index.html, pages/redirects.html or pages/failures.html states what the README, urllib3 or HTTPAdapter.send does. The three sentences, if kept, carry data-pex-kind and a resolving data-pex-ref."
+    },
+    {
+      "task": "3. What changes on one named branch of that journey?",
+      "where": "pages/journey.html#pex-figure-1",
+      "criterion": "Visual explanation, anchor 4: every edge and label means one thing everywhere, and the text equivalent tells the same story as the drawing.",
+      "evidence": "The resolve_redirects box (dashed purple, 'if allow_redirects') has an arrow out from 'hooks, cookies, redirects' but no arrow back. The text equivalent says 'the last redirected response replaces the one in the column'. Column arrows mix 'calls', 'then' and 'returns to'. The dashed border means a conditional branch here but 'outside the admitted source' for urllib3 in pages/index.html#pex-figure-1.",
+      "consequence": "A reader looking at the drawing cannot see that the redirect branch returns its last response to the main path. They also cannot tell whether an arrow means 'calls' or 'then', so they misread prepare_request as calling merge_environment_settings.",
+      "change": "The redirect side branch shows its result returning to the column with a referenced edge. Arrows in the column mean one thing, with sequence and return drawn distinctly or labelled. A dashed border means the same thing in every figure on the site.",
+      "check": "pages/journey.html#pex-figure-1 holds a data-pex-edge with a data-pex-ref from the resolve_redirects box back to the column, and its text equivalent names it. Neither the drawing nor its equivalent presents prepare_request as calling merge_environment_settings. Dashed strokes are used for a single meaning across the site's figures."
+    }
+  ],
+  "question": null
+}

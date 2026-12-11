@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: failures, timeouts and defaults</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+<nav data-pex-framing="">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="journey.html">One call, start to finish</a></li>
+<li><a href="redirects.html">Redirects</a></li>
+<li><a href="failures.html" aria-current="page" class="here">Failures, timeouts and defaults</a></li>
+<li><a href="sources.html">Sources</a></li>
+</ul>
+</nav>
+</header>
+<main>
+
+<h1 data-pex-framing="">Failures, timeouts and defaults</h1>
+
+<p data-pex-framing="">Where the journey can end in an exception instead of a Response, which exception you get, and every default that shapes the call, with where it is set.</p>
+
+<h2 data-pex-framing="">Timeouts</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L567">The default <code>timeout</code> is <code>None</code>.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L681-L689">A tuple is read as <code>(connect, read)</code>. A tuple that does not unpack into two values raises <code>ValueError</code>, telling the caller to pass a <code>(connect, read)</code> tuple or a single float.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L690-L691">A urllib3 <code>Timeout</code> object is passed through as it is.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L692-L693">Any other value, a single number or <code>None</code>, is used as both the connect and the read limit.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L713-L717">A connect timeout that urllib3 reports through <code>MaxRetryError</code> becomes <code>ConnectTimeout</code>, unless the cause is also a <code>NewConnectionError</code>, which then falls through to <code>ConnectionError</code>.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L741-L742">A read timeout while waiting for the response headers becomes <code>ReadTimeout</code>.</li>
+<li id="stream-timeout" data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L944-L945">A read timeout while the body is being read, in <code>iter_content</code>, becomes <code>ConnectionError</code>, not <code>ReadTimeout</code>. So <code>except Timeout</code> does not catch a timeout during body download.</li>
+</ul>
+
+<h2 data-pex-framing="">How urllib3 errors become requests exceptions</h2>
+
+<p data-pex-framing="">HTTPAdapter.send catches urllib3's exceptions around the urlopen call and raises its own. The table follows the order of its except clauses.</p>
+
+<table>
+<caption data-pex-framing="">Exception translation in HTTPAdapter.send</caption>
+<thead>
+<tr data-pex-framing=""><th scope="col">urllib3 raises</th><th scope="col">The caller gets</th><th scope="col">Where</th></tr>
+</thead>
+<tbody>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L665-L666"><td><code>LocationValueError</code> while getting a connection</td><td><code>InvalidURL</code></td><td>adapters.py 665–666</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L710-L711"><td><code>ProtocolError</code> or <code>OSError</code></td><td><code>ConnectionError</code></td><td>adapters.py 710–711</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L719-L720"><td><code>MaxRetryError</code> caused by <code>ResponseError</code></td><td><code>RetryError</code></td><td>adapters.py 719–720</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L722-L723"><td><code>MaxRetryError</code> caused by a proxy error</td><td><code>ProxyError</code></td><td>adapters.py 722–723</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L725-L727"><td><code>MaxRetryError</code> caused by an SSL error</td><td><code>SSLError</code></td><td>adapters.py 725–727</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L729"><td>Any other <code>MaxRetryError</code></td><td><code>ConnectionError</code></td><td>adapters.py 729</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L731-L732"><td><code>ClosedPoolError</code></td><td><code>ConnectionError</code></td><td>adapters.py 731–732</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L734-L735"><td>A proxy error raised directly</td><td><code>ProxyError</code></td><td>adapters.py 734–735</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L743-L746"><td><code>InvalidHeader</code>; any other urllib3 <code>HTTPError</code></td><td><code>InvalidHeader</code>; the urllib3 exception itself, re-raised unchanged</td><td>adapters.py 743–746</td></tr>
+</tbody>
+</table>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L321-L335">Before anything is sent, an <code>https</code> URL with verification on whose CA bundle path does not exist raises a plain <code>OSError</code> from <code>cert_verify</code>. This happens outside the translation above.</p>
+
+<h2 data-pex-framing="">Errors raised before sending</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L515-L519">A URL with no scheme raises <code>MissingSchema</code>, suggesting the <code>https://</code> form.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L521-L522">A URL with no host raises <code>InvalidURL</code>.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L528-L534">A host that fails IDNA encoding, or an ASCII host starting with <code>*</code> or <code>.</code>, raises <code>InvalidURL</code>.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L876-L881">A URL that no mounted adapter prefix matches raises <code>InvalidSchema</code>.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L216-L219">Too many redirects raises <code>TooManyRedirects</code>; see <a href="redirects.html">Redirects</a>.</li>
+</ul>
+
+<h2 data-pex-framing="">An error status is not an exception</h2>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L1160-L1171">A 4xx or 5xx response comes back as an ordinary <code>Response</code>. Only a call to <code>raise_for_status()</code> raises <code>HTTPError</code>, for statuses 400 to 599.</p>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L870-L874"><code>Response.ok</code> calls <code>raise_for_status()</code> and returns <code>False</code> if it raised, <code>True</code> otherwise.</p>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L837-L845">A response's truth value is <code>ok</code>, so <code>if r:</code> is false for a 404 or a 500.</p>
+
+<h2 data-pex-framing="">Retries</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L208-L209"><span data-pex-condition="">When <code>max_retries</code> is left at <code>DEFAULT_RETRIES</code>,</span> the adapter uses <code>Retry(0, read=False)</code>: no retries.</li>
+<li data-pex-kind="declares" data-pex-ref="src/requests/adapters.py#L168-L171">The adapter's docstring says: <q data-pex-ref="src/requests/adapters.py#L168-L171" data-pex-quote="">:param max_retries: The maximum number of retries each connection should attempt. Note, this applies only to failed DNS lookups, socket connections and connection timeouts, never to requests where data has made it to the server. By default, Requests does not retry failed</q> connections.</li>
+<li data-pex-kind="declares" data-pex-ref="src/requests/exceptions.py#L91-L95">The project says a <code>ConnectTimeout</code> is safe to retry: <q data-pex-ref="src/requests/exceptions.py#L94" data-pex-quote="">Requests that produced this error are safe to retry.</q></li>
+</ul>
+
+<h2 data-pex-framing="">The exception family</h2>
+
+<figure id="exceptions" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20-L118">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="Class tree of the main requests exceptions">
+<g font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect x="260" y="10" width="200" height="34" rx="4" fill="#eef2f8" stroke="#1f4e8c"/>
+<text x="360" y="32" text-anchor="middle">RequestException</text>
+<rect x="10" y="100" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="75" y="122" text-anchor="middle">HTTPError</text>
+<rect x="150" y="100" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="215" y="122" text-anchor="middle">ConnectionError</text>
+<rect x="290" y="100" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="355" y="122" text-anchor="middle">Timeout</text>
+<rect x="430" y="100" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="495" y="122" text-anchor="middle">TooManyRedirects</text>
+<rect x="570" y="100" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="635" y="122" text-anchor="middle">InvalidURL</text>
+<rect x="10" y="190" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="75" y="212" text-anchor="middle">ProxyError</text>
+<rect x="150" y="190" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="215" y="212" text-anchor="middle">SSLError</text>
+<rect x="290" y="190" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="355" y="212" text-anchor="middle">ConnectTimeout</text>
+<rect x="430" y="190" width="130" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="495" y="212" text-anchor="middle">ReadTimeout</text>
+</g>
+<g data-pex-ref="src/requests/exceptions.py#L66"><line data-pex-edge="" x1="360" y1="44" x2="75" y2="100" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L70"><line data-pex-edge="" x1="360" y1="44" x2="215" y2="100" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L82"><line data-pex-edge="" x1="360" y1="44" x2="355" y2="100" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L106"><line data-pex-edge="" x1="360" y1="44" x2="495" y2="100" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L118"><line data-pex-edge="" x1="360" y1="44" x2="635" y2="100" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L74"><line data-pex-edge="" x1="215" y1="134" x2="75" y2="190" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L78"><line data-pex-edge="" x1="215" y1="134" x2="215" y2="190" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L91"><line data-pex-edge="" x1="215" y1="134" x2="355" y2="190" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L91"><line data-pex-edge="" x1="355" y1="134" x2="355" y2="190" stroke="#1d1d1b" stroke-width="1.25"/></g>
+<g data-pex-ref="src/requests/exceptions.py#L98"><line data-pex-edge="" x1="355" y1="134" x2="495" y2="190" stroke="#1d1d1b" stroke-width="1.25"/></g>
+</svg>
+<figcaption>The main exception classes; each line joins a class (below) to the class it inherits from (above).</figcaption>
+<div class="equivalent" data-pex-text-equivalent="">
+<ul>
+<li>RequestException is the root. Directly under it are HTTPError, ConnectionError, Timeout, TooManyRedirects and InvalidURL.</li>
+<li>Under ConnectionError are ProxyError, SSLError and ConnectTimeout.</li>
+<li>Under Timeout are ConnectTimeout and ReadTimeout. ConnectTimeout has both parents, so catching either ConnectionError or Timeout catches it.</li>
+<li>So catching RequestException catches every class shown, and catching Timeout does not catch a plain ConnectionError.</li>
+</ul>
+</div>
+<p class="gap" data-pex-gap="exceptions">The figure leaves out the other subclasses defined in exceptions.py (among them MissingSchema, InvalidSchema, InvalidHeader, InvalidProxyURL, ChunkedEncodingError, ContentDecodingError, RetryError and JSONDecodeError) to keep the tree readable.</p>
+</figure>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/exceptions.py#L20-L35"><code>RequestException</code> subclasses <code>IOError</code> and carries the <code>request</code> and, when there is one, the <code>response</code> that led to it.</p>
+
+<h2 data-pex-framing="">Defaults and where they are set</h2>
+
+<table>
+<caption data-pex-framing="">Defaults that shape one call</caption>
+<thead>
+<tr data-pex-framing=""><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where it is set</th></tr>
+</thead>
+<tbody>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L567"><td><code>timeout</code></td><td><code>None</code>: no time limit</td><td>sessions.py 567</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L568"><td><code>allow_redirects</code></td><td><code>True</code></td><td>sessions.py 568</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L113"><td><code>allow_redirects</code> for <code>requests.head</code></td><td><code>False</code></td><td>api.py 113</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103"><td>Redirect limit</td><td>30</td><td>models.py 103</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L466"><td><code>stream</code></td><td><code>False</code>: body read before return</td><td>sessions.py 466</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L478"><td><code>verify</code></td><td><code>True</code>: TLS certificates are checked</td><td>sessions.py 478</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L82"><td>CA bundle when <code>verify</code> is <code>True</code></td><td>certifi's bundle</td><td>utils.py 82</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L855-L860"><td>CA bundle from the environment</td><td><code>REQUESTS_CA_BUNDLE</code>, then <code>CURL_CA_BUNDLE</code>, when <code>trust_env</code> is true and <code>verify</code> is <code>True</code> or unset</td><td>sessions.py 855–860</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L492"><td><code>trust_env</code></td><td><code>True</code>: environment proxies, CA bundle and <code>.netrc</code> are used</td><td>sessions.py 492</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L81"><td><code>max_retries</code></td><td>0</td><td>adapters.py 81</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L79-L80"><td>Connection pools and pool size; blocking</td><td>10 and 10; does not block</td><td>adapters.py 79–80</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L955-L962"><td>Session headers</td><td><code>User-Agent: python-requests/</code> plus the version, <code>Accept-Encoding</code>, <code>Accept: */*</code>, <code>Connection: keep-alive</code></td><td>utils.py 955–962</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L500-L503"><td>Mounted adapters</td><td>One <code>HTTPAdapter</code> each for <code>https://</code> and <code>http://</code></td><td>sessions.py 500–503</td></tr>
+</tbody>
+</table>
+
+<p class="not-known" data-pex-kind="unknown"><strong>Not known from the admitted files:</strong> what urllib3 does with a <code>None</code> timeout, or how it retries under a <code>Retry</code> policy.
+<span data-pex-reason="">those behaviours live in urllib3's own code, which is not among the files admitted for this run; this site relies on the quickstart guide's statement that no timeout means no time limit.</span></p>
+
+</main>
+<footer>
+<p data-pex-framing="">An explanatory site about the Requests library, written from its source files at one commit.</p>
+</footer>
+</body>
+</html>

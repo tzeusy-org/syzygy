@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: overview</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>a20c3c0b25be3dd24f2aeb45cf83502665dc4b71bc68f4cff14f1434bedc3628</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<header>
+<nav data-pex-framing="">
+<ul>
+<li><a href="index.html" aria-current="page" class="here">Overview</a></li>
+<li><a href="journey.html">One call, start to finish</a></li>
+<li><a href="redirects.html">Redirects</a></li>
+<li><a href="failures.html">Failures, timeouts and defaults</a></li>
+<li><a href="sources.html">Sources</a></li>
+</ul>
+</nav>
+</header>
+<main>
+
+<section id="opening" data-pex-opening=""><span data-pex-shell="anchor" id="pex-opening-1"></span>
+<h1 data-pex-framing="">Requests: what it is for, who calls it, what it stands on</h1>
+
+<p class="lede" data-pex-kind="declares" data-pex-ref="src/requests/__init__.py#L10"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-1"></span>The package describes itself, in the docstring of its top-level module, as:
+<q data-pex-ref="src/requests/__init__.py#L10" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-2"></span>Requests is an HTTP library, written in Python, for human beings.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-62">[evidence: src/requests/__init__.py, line 10]</a></span></q><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-61">[evidence: src/requests/__init__.py, line 10]</a></span></p>
+
+<p data-pex-kind="declares" data-pex-ref="README.md#L38"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-3"></span>Its README states the supported interpreter range:
+<q data-pex-ref="README.md#L38" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-4"></span>Requests officially supports Python 3.10+.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-64">[evidence: README.md, line 38]</a></span></q><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-63">[evidence: README.md, line 38]</a></span></p>
+
+<h2 data-pex-framing="">What a caller writes</h2>
+
+<p data-pex-framing="">The README opens with this session at a Python prompt. It is the call the journey page follows.</p>
+
+<pre data-pex-kind="declares" data-pex-ref="README.md#L12-L23" data-pex-quote=""><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-5"></span>&gt;&gt;&gt; import requests
+&gt;&gt;&gt; r = requests.get('https://httpbin.org/basic-auth/user/pass', auth=('user', 'pass'))
+&gt;&gt;&gt; r.status_code
+200
+&gt;&gt;&gt; r.headers['content-type']
+'application/json; charset=utf8'
+&gt;&gt;&gt; r.encoding
+'utf-8'
+&gt;&gt;&gt; r.text
+'{"authenticated": true, ...'
+&gt;&gt;&gt; r.json()
+{'authenticated': True, ...}<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-65">[evidence: README.md, lines 12 to 23]</a></span></pre>
+
+<h2 data-pex-framing="">Who calls it</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L171"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-6"></span>Application code calls the module-level functions <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code>, <code>head</code>, <code>options</code> and <code>request</code>, which the package root re-exports from <code>requests.api</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-66">[evidence: src/requests/__init__.py, line 171]</a></span></li>
+<li data-pex-kind="declares" data-pex-ref="src/requests/sessions.py#L396-L398"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-7"></span>Code that sends many requests can hold a <code>Session</code>, which the project says <q data-pex-ref="src/requests/sessions.py#L398" data-pex-quote=""><span data-pex-shell="anchor" id="pex-cite-8"></span>Provides cookie persistence, connection-pooling, and configuration.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-68">[evidence: src/requests/sessions.py, line 398]</a></span></q><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-67">[evidence: src/requests/sessions.py, lines 396 to 398]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L70-L71"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-9"></span>Every module-level call is itself a <code>Session</code> caller: it opens a new session, sends one request through it, and closes it.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-69">[evidence: src/requests/api.py, lines 70 to 71]</a></span></li>
+</ul>
+
+<h2 data-pex-framing="">What it depends on</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L262-L267"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-10"></span><strong>urllib3</strong> does the connection work: the built-in adapter hands every request to a urllib3 <code>PoolManager</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-70">[evidence: src/requests/adapters.py, lines 262 to 267]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/utils.py#L82"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-11"></span><strong>certifi</strong> supplies the default CA bundle path used for TLS verification (<code>certs.where()</code>).<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-71">[evidence: src/requests/utils.py, line 82]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L474-L481"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-12"></span><strong>idna</strong> encodes non-ASCII host names while a URL is prepared.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-72">[evidence: src/requests/models.py, lines 474 to 481]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/compat.py#L36-L45"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-13"></span><strong>chardet</strong> or <strong>charset_normalizer</strong>, whichever imports first in that order, guesses a body's text encoding when the headers name none.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-73">[evidence: src/requests/compat.py, lines 36 to 45]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L72-L90"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-14"></span>The package checks the versions it found against ranges written into <code>check_compatibility</code>: urllib3 1.21.1 or later; chardet from 3.0.2 up to but not including 8; charset_normalizer from 2 up to but not including 4.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-74">[evidence: src/requests/__init__.py, lines 72 to 90]</a></span></li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/__init__.py#L112-L124"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-15"></span>That check runs at import time, and a version outside its range only produces a <code>RequestsDependencyWarning</code>; the import still succeeds.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-75">[evidence: src/requests/__init__.py, lines 112 to 124]</a></span></li>
+</ul>
+
+<p class="not-known" data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span><strong>Not known from the admitted files:</strong> which versions of these packages an install pins.
+<span data-pex-reason="">setup.py calls <code>setup()</code> with no arguments, and the packaging metadata that would list the requirements is not among the files admitted for this run.</span></p>
+
+<p data-pex-kind="implementation" data-pex-ref="setup.py#L3-L9"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-16"></span><code>setup.py</code> refuses interpreters older than 3.10 and then calls <code>setup()</code> with no arguments.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-76">[evidence: setup.py, lines 3 to 9]</a></span></p>
+</section>
+
+<section>
+<h2 data-pex-framing="">The layers a call passes through</h2>
+
+<figure id="layers" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L778-L784"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-figure-1"></span>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 380" role="img" aria-label="Layers from your code down to urllib3">
+<g font-family="Helvetica, Arial, sans-serif" font-size="14">
+<rect x="20" y="10" width="200" height="40" rx="4" fill="#eef2f8" stroke="#1f4e8c"/>
+<text x="120" y="35" text-anchor="middle">Your code</text>
+<rect x="20" y="90" width="200" height="40" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="120" y="115" text-anchor="middle">requests.api</text>
+<rect x="20" y="170" width="200" height="40" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="120" y="195" text-anchor="middle">Session</text>
+<rect x="20" y="250" width="200" height="40" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="120" y="275" text-anchor="middle">HTTPAdapter</text>
+<rect x="20" y="330" width="200" height="40" rx="4" fill="#f1efe8" stroke="#55534c" stroke-dasharray="4 3"/>
+<text x="120" y="355" text-anchor="middle">urllib3</text>
+</g>
+<g font-family="Menlo, Consolas, monospace" font-size="12" fill="#1d1d1b">
+<text x="135" y="75">get()</text>
+<text x="135" y="155">session.request()</text>
+<text x="135" y="235">adapter.send()</text>
+<text x="135" y="315">conn.urlopen()</text>
+</g>
+<g data-pex-ref="README.md#L12-L13">
+<line data-pex-edge="" x1="120" y1="50" x2="120" y2="82" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="120,90 115,82 125,82" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/api.py#L70-L71">
+<line data-pex-edge="" x1="120" y1="130" x2="120" y2="162" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="120,170 115,162 125,162" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L778-L784">
+<line data-pex-edge="" x1="120" y1="210" x2="120" y2="242" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="120,250 115,242 125,242" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/adapters.py#L696-L708">
+<line data-pex-edge="" x1="120" y1="290" x2="120" y2="322" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="120,330 115,322 125,322" fill="#1d1d1b"/>
+</g>
+</svg>
+<figcaption>Each layer calls the one below it, from your code down to urllib3.</figcaption>
+<div class="equivalent" data-pex-text-equivalent=""><span data-pex-shell="anchor" id="pex-text-1"></span>
+<p>Read from top to bottom, one call goes through five layers, in this order:</p>
+<ol>
+<li>Your code calls get() on the requests package.</li>
+<li>requests.api opens a Session and calls session.request().</li>
+<li>The Session picks the adapter mounted for the URL's prefix and calls adapter.send().</li>
+<li>The HTTPAdapter takes a pooled connection and calls conn.urlopen().</li>
+<li>urllib3 sends the request and returns its own response object, which the layers above wrap and pass back up.</li>
+</ol>
+<p>Only one condition sits on these edges: if no adapter is mounted for the URL's prefix, the Session raises InvalidSchema and the third edge is never taken. Otherwise every call made through the module-level functions takes all four edges.</p>
+</div>
+<p class="gap" data-pex-gap="layers">The figure leaves out what urllib3 does on the network and the return path upward: urllib3's own code is not among the admitted files, and the return path is drawn on the journey page.</p>
+<p data-pex-shell="evidence-routes"><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-56">[evidence: src/requests/sessions.py, lines 778 to 784]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-57">[evidence: README.md, lines 12 to 13]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-58">[evidence: src/requests/api.py, lines 70 to 71]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-59">[evidence: src/requests/sessions.py, lines 778 to 784]</a></span><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-60">[evidence: src/requests/adapters.py, lines 696 to 708]</a></span></p></figure>
+</section>
+
+<section>
+<h2 data-pex-framing="">Where to go next</h2>
+<ul data-pex-framing="">
+<li><a href="journey.html">One call, start to finish</a>: the README's <code>requests.get</code> followed through every step to the Response it returns.</li>
+<li><a href="redirects.html">Redirects</a>: what the session does when the server answers with a Location.</li>
+<li><a href="failures.html">Failures, timeouts and defaults</a>: which exception you get when, and where each default is set.</li>
+<li><a href="sources.html">Sources</a>: every file this site cites.</li>
+</ul>
+</section>
+
+</main>
+<footer>
+<p data-pex-framing="">An explanatory site about the Requests library, written from its source files at one commit.</p>
+</footer>
+</body>
+</html>

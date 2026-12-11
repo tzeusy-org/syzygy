@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "pair-1/looped",
+  "taskId": "V4",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 13.633,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 13548,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 1747,
+      "cache_creation_input_tokens": 7119,
+      "cache_read_input_tokens": 20244
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1747,
+        "cacheReadInputTokens": 20244,
+        "cacheCreationInputTokens": 7119,
+        "webSearchRequests": 0,
+        "costUSD": 0.04798240000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 85,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 7119,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.04798240000000001,
+    "result": "The teammate's claim is correct, with one caveat. The purge is keyed on \"not 307/308\", not on \"is 303\", so it also fires for 301 and 302. The site's redirects page (`site/pages/redirects.html`, evidence entries for `sessions.py`) cites these locations, and I checked them in the source.\n\n**Class and file:** Both decisions are in `src/requests/sessions.py`, in the class `SessionRedirectMixin`. `Session` inherits from it (`class Session(SessionRedirectMixin)`, line 395).\n\n**1. Method change: `SessionRedirectMixin.rebuild_method`, lines 370\u2013392**\n- Lines 379\u2013380: if `response.status_code == codes.see_other` (303) and the method is not `HEAD`, the method becomes `\"GET\"`.\n- Lines 384\u2013385: a 302 on any method except `HEAD` also becomes `GET`.\n- Lines 389\u2013390: a 301 becomes `GET` only for `POST`.\n- Line 392 assigns `prepared_request.method = method`.\n- Nothing here handles 307 or 308, so they keep the original method (POST stays POST).\n- `resolve_redirects` calls it at line 247.\n\n**2. Body and header purge: `SessionRedirectMixin.resolve_redirects`, lines 186\u2013307**\nThe purge is at lines 249\u2013258.\n- **Guard (lines 250\u2013253):**\n  ```python\n  if resp.status_code not in (codes.temporary_redirect, codes.permanent_redirect):\n  ```\n- **Purge (lines 255\u2013258):** `Content-Length`, `Content-Type` and `Transfer-Encoding` are each popped from `prepared_request.headers` (`pop(header, None)`). Then `prepared_request.body = None`.\n- The code comments cite issues 1084 and 3490.\n- For a 303, the status is not 307/308, so the guard is true and the body and all three headers are dropped. This happens alongside the method change to GET.\n\n**Else case, 307/308:** There is no explicit `else` branch. The `if` is simply skipped, so the body and the three headers stay on the copied request (`req.copy()`, line 205). The method also stays unchanged, per `rebuild_method`.\n\n**Extra step so a consumed body can be resent (lines 275\u2013284):**\n```python\nrewindable = prepared_request._body_position is not None and (\n    \"Content-Length\" in headers or \"Transfer-Encoding\" in headers\n)\nif rewindable:\n    rewind_body(prepared_request)\n```\n- `_body_position` records where a file-like body started.\n- A comment at lines 275\u2013277 says that if `tell()` failed, `_body_position` is set to a sentinel `object()`. That makes `rewindable` true, so `rewind_body` raises `UnrewindableBodyError` rather than hanging the connection.\n- After a purge (e.g. 303), the length and transfer-encoding headers are gone, so `rewindable` is false and no rewind happens.\n- For a JSON body, which is bytes or str, `_body_position` is normally `None`, so the rewind is effectively a no-op. The rewind matters for stream or file bodies.\n\n**Not verified:** I did not open `rewind_body`'s implementation, which lives outside the files I followed. I also did not check where `_body_position` is set. Both statements above come from the call site and its comments.\n\n**Caveat for callers:** The purge also applies to 301 and 302 responses. A 301 changes the method only for POST. A 302 changes it for any method except HEAD. The body is dropped on any 3xx that is not 307 or 308, even where `rebuild_method` leaves the method unchanged. An example is a PUT that gets a 301.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

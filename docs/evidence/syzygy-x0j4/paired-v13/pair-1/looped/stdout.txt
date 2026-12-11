@@ -1,0 +1,4 @@
+syzygy explain: stopped: plateau
+the loop ended: round 2's candidate was not kept: the later candidate 1b1825ab9a15ee7e7d308cf48992d5b2ebef1ee8f81534036ac15dc50b624ab9 has more trust failures of class statement-kind; candidate 89a149a56e3d2654701ebf6512ec0331904a34248ef350bafe5c64faa5f2d9f2 is not ready: the inspected scope leaves out a page of the primary reading route (evidence.html); a required relationship is not drawn (where on the journey a call leaves with an exception instead of a Response (InvalidSchema at adapter lookup, InvalidURL, ConnectionError, ConnectTimeout, ReadTimeout and SSLError at HTTPAdapter.send))
+run record: /tmp/pv13-p1/out/run-record.json
+dfc7b32cc27af67339ae70f8964a88f7a249fe202d9c0e474e60849c8d29d916
