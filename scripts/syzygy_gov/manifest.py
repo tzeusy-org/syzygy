@@ -500,8 +500,40 @@ def _d10_performed(root: pathlib.Path) -> bool:
     )
 
 
+def _check_d10_adopted_direct(root: pathlib.Path) -> bool:
+    """Verify adopted D10 directly from decisions/ and doctrine/vision.md once candidates/ is archived."""
+    if not _d10_performed(root):
+        return False
+    if not _d10_safe(root, D10_ACT).exists():
+        raise ValueError("a record carries the act but the dedicated record is absent")
+    actual = _d10_read(root, D10_ACT).decode("utf-8")
+    m_bind = re.findall(rf"^{re.escape(D10_LABEL)}: ([0-9a-f]{{64}})$", actual, re.M)
+    if len(m_bind) != 1:
+        raise ValueError(f"{D10_ACT}: expected exactly one binding line")
+    sha = m_bind[0]
+    aggregate = _d10_read(root, D10_AGGREGATE).decode("utf-8")
+    for text, where in ((actual, D10_ACT), (aggregate, D10_AGGREGATE)):
+        if [line for line in text.splitlines() if D10_LABEL in line] != [f"{D10_LABEL}: {sha}"]:
+            raise ValueError(f"{where}: expected exactly one binding line")
+    if (
+        any(aggregate.count(f"<!-- {D10_MARKER}:{s} -->") != 1 for s in ("BEGIN", "END"))
+        or aggregate.count(_d10_block(actual)) != 1
+    ):
+        raise ValueError(f"{D10_AGGREGATE}: act section missing, changed or duplicated")
+    log = _d10_read(root, D10_LOG).decode("utf-8")
+    rows = [line for line in log.splitlines() if line.startswith("| D10 |")]
+    if len(rows) != 1:
+        raise ValueError(f"{D10_LOG}: expected exactly one D10 row")
+    vision = _d10_read(root, ".syzygy/governance/doctrine/vision.md").decode("utf-8")
+    if "Four owner classes" not in vision:
+        raise ValueError("vision.md does not carry adopted D10 VIS-4 four owner classes")
+    return True
+
+
 def check_d10_recorded(root: pathlib.Path) -> bool:
-    """Verify the D10 act record, aggregate section, log row, and manifest."""
+    """Verify the D10 act record, aggregate section, log row, and manifest (or adopted vision.md)."""
+    if not _d10_safe(root, D10_MANIFEST).exists():
+        return _check_d10_adopted_direct(root)
     if not _d10_performed(root):
         _d10_verify(root, with_base=True)
         return False

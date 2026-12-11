@@ -95,7 +95,7 @@ QUOTES: tuple[tuple[str, str, str], ...] = (
     ("PWB-REQ-006 scenario title", SPEC, "Resource breach is bounded and explicit"),
     ("PWB-REQ-006 scenario AND", SPEC, "human and machine responses stay within their own declared encoded-byte ceilings"),
     ("PWB-REQ-006 oracle", SPEC, "exact final encoded-byte counts"),
-    (".18 briefing sentence", BRIEFING_PATCH, "the final encoded HTTP body for each authenticated derived read-only machine view response"),
+    (".18 briefing sentence", REGISTRY, "the final encoded HTTP body for each authenticated derived read-only machine view response"),
     ("VIS-2 heading", VISION, "No evidence means Unknown, not success"),
     ("per-source UTF-8 sentence", REGISTRY, "the exact UTF-8 blob before classification or parsing"),
     ("PWB-REQ-006 primary warrant", SPEC, "primary: SEC-3"),

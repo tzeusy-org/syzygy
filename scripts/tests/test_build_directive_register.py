@@ -141,15 +141,15 @@ class BuildDirectiveRegisterTest(unittest.TestCase):
         for i in range(1, 6):
             self.assertIn(f"| `SEC-{i}` |", self.rendered_body)
 
-    def test_27_cc_spec_1_to_11_registered_from_policy_candidates(self) -> None:
+    def test_27_cc_spec_1_to_11_registered_from_craft_policies(self) -> None:
         for i in range(1, 12):
             self.assertIn(f"| `CC-SPEC-{i}` |", self.rendered_body)
-        self.assertIn("SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md", self.rendered_body)
+        self.assertIn("SPECIFICATION-ACCEPTANCE-POLICY.md", self.rendered_body)
 
-    def test_28_cc_impact_1_to_7_registered_from_policy_candidates(self) -> None:
+    def test_28_cc_impact_1_to_7_registered_from_craft_policies(self) -> None:
         for i in range(1, 8):
             self.assertIn(f"| `CC-IMPACT-{i}` |", self.rendered_body)
-        self.assertIn("SHAPE-TO-SPEC-IMPACT-POLICY-CANDIDATE.md", self.rendered_body)
+        self.assertIn("SHAPE-TO-SPEC-IMPACT-POLICY.md", self.rendered_body)
 
     def test_29_sdr_1_to_37_located(self) -> None:
         for i in range(1, 38):
@@ -191,7 +191,7 @@ def _bind_rfc_route_case(index: int, family_key: str, ident: str, opening: str) 
 
 
 _rfc_idx = 17
-for _fam in (item for item in mod.families() if item.key.startswith("RFC-")):
+for _fam in (item for item in mod.families() if item.key == "RFC-accepted"):
     for _ident, _opening in EXPECTED_RFC_DEFINITIONS:
         _bind_rfc_route_case(_rfc_idx, _fam.key, _ident, _opening)
         _rfc_idx += 1

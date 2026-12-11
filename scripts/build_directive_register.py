@@ -58,10 +58,8 @@ LOOKAHEAD = 3  # a definition's markup may wrap onto this many following lines
 DOCTRINE = ".syzygy/governance/doctrine"
 CRAFT = ".syzygy/governance/policies/craft-and-care"
 DECISIONS = ".syzygy/governance/decisions"
-CANDIDATES = ".syzygy/governance/contracts/candidates"
-POLICY_CAND = CANDIDATES + "/policy-candidates"
 RFCS_ACCEPTED = ".syzygy/governance/contracts/rfcs"
-RFCS_CANDIDATE = CANDIDATES + "/rfcs"
+RFCS_DEFERRED = ".syzygy/governance/contracts/deferred"
 
 LEAD = re.compile(r"^(?:#{1,6}\s+|\s{0,3}(?:[-*]\s+|\d+\.\s+)?)")
 
@@ -178,11 +176,18 @@ def rel(pattern):
 
 def families():
     doctrine = rel(DOCTRINE + "/*.md")
-    craft = [p for p in rel(CRAFT + "/*.md") if os.path.basename(p) != "README.md"]
-    spec_pol = POLICY_CAND + "/SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md"
-    impact_pol = POLICY_CAND + "/SHAPE-TO-SPEC-IMPACT-POLICY-CANDIDATE.md"
+    spec_pol = CRAFT + "/SPECIFICATION-ACCEPTANCE-POLICY.md"
+    impact_pol = CRAFT + "/SHAPE-TO-SPEC-IMPACT-POLICY.md"
+    craft = [
+        p for p in rel(CRAFT + "/*.md")
+        if os.path.basename(p) not in (
+            "README.md",
+            "SPECIFICATION-ACCEPTANCE-POLICY.md",
+            "SHAPE-TO-SPEC-IMPACT-POLICY.md",
+        )
+    ]
     rfc_acc = rel(RFCS_ACCEPTED + "/*.md") + rel(RFCS_ACCEPTED + "/*/*.md")
-    rfc_cand = rel(RFCS_CANDIDATE + "/*.md") + rel(RFCS_CANDIDATE + "/*/*.md")
+    rfc_def = rel(RFCS_DEFERRED + "/*.md") + rel(RFCS_DEFERRED + "/*/*.md")
     rfc_pat = r"\bRFC\d+-\d+(?:\([a-z]\))?(?!\w|\([a-z]\))"
     return [
         Family("VIS", "Vision doctrine", r"\bVIS-\d+\b", doctrine,
@@ -193,20 +198,12 @@ def families():
                craft, "Owner-approved craft"),
         Family("CC-SPEC", "Specification-acceptance standard", r"\bCC-SPEC-\d+\b",
                [spec_pol],
-               "**In force.** Confirmed by craft act 6 on 2026-08-17 and amended "
-               "at CC-SPEC-8 on 2026-09-01, whose act superseded the earlier digest",
-               "Defined at a path named `policy-candidates/`, in a file named "
-               "`…-CANDIDATE.md`, under a head banner that still says it binds "
-               "nothing. All three are wrong and **none may be corrected**: the act "
-               "bound these exact bytes. Read the act record, never the package "
-               "banner (`AGENTS.md`, Governance prose and docs)."),
+               "**In force.** Confirmed by craft act 6 on 2026-08-17, amended "
+               "under D10, and relocated to `policies/craft-and-care/` under COMPACT-02"),
         Family("CC-IMPACT", "Shape-to-spec impact rule", r"\bCC-IMPACT-\d+\b",
-               [impact_pol], "**In force** by craft act 7, 2026-08-17",
-               "Same home and the same three-way mislabelling as `CC-SPEC`. "
-               "CC-IMPACT-7 additionally names `SHAPE-TO-SPEC-PROPAGATION-FIXTURE-2.md` "
-               "by path and digest; fixture 3 was added on 2026-08-30 because fixture 2 "
-               "left `topology[]` unexercised, and neither the clause nor the fixture "
-               "may be edited to say so."),
+               [impact_pol],
+               "**In force.** Confirmed by craft act 7 on 2026-08-17, amended "
+               "under D10, and relocated to `policies/craft-and-care/` under COMPACT-02"),
         Family("SDR", "Recorded owner decisions", r"\bSDR-\d+\b",
                [DECISIONS + "/SURFACE-DECISION-RECORD.md"],
                "**Recorded** — binding, not digest-bound",
@@ -217,12 +214,10 @@ def families():
                "entry to see which way."),
         Family("RFC-accepted", "Design contract clauses", rfc_pat, rfc_acc,
                "**Accepted** — Waves A and B, 2026-08-17"),
-        Family("RFC-candidate", "Design contract clauses (candidate)", rfc_pat,
-               rfc_cand,
-               "Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the "
-               "candidate copies of the accepted modules",
-               "A clause number appearing in both this family and the accepted one "
-               "is the same clause in two homes. The accepted copy governs."),
+        Family("RFC-deferred", "Design contract clauses (deferred candidates)", rfc_pat,
+               rfc_def,
+               "Candidate — **binds nothing.** Deferred RFC-0010 and RFC-0011 "
+               "under `.syzygy/governance/contracts/deferred/`"),
     ]
 
 
@@ -281,8 +276,11 @@ def render():
         if cited:
             A("")
             A(f"**Cited here, defined elsewhere or nowhere ({len(cited)}).** These appear")
-            A("in this family's own files but at no definition site in them: "
-              + ", ".join(f"`{c}`" for c in cited) + ".")
+            A("in this family's own files but at no definition site in them:")
+            for chunk_start in range(0, len(cited), 12):
+                chunk = cited[chunk_start:chunk_start + 12]
+                sep = "." if chunk_start + 12 >= len(cited) else ","
+                A(", ".join(f"`{c}`" for c in chunk) + sep)
         A("")
 
     if undefined:
@@ -313,7 +311,7 @@ def render():
     A("It does not say what any clause requires — that is the clause's job, and")
     A("keeping the body out of this page is the whole reason it is safe to generate.")
     A("It does not say which identifiers a task must load;")
-    A("`.syzygy/governance/contracts/candidates/TASK-ROUTER.md` routes by task. It")
+    A("`AGENTS.md` routes by task. It")
     A("does not define the identifier forms; `PROCESS-GLOSSARY.md` does. It does not")
     A("say what is in force beyond naming each family's home and status;")
     A("`PROJECT-STATUS.md` and the act record own that. And it resolves no")

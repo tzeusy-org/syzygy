@@ -95,13 +95,17 @@ def _sibling_patch(root: Path) -> None:
 
 def _composed_patches(root: Path) -> None:
     base = root / mod.CANDIDATES
-    real = sorted(
-        f"{mod.CANDIDATES}/{pkg}/proposed/{n}"
-        for pkg in os.listdir(base)
-        if (base / pkg / "proposed").is_dir()
-        for n in os.listdir(base / pkg / "proposed")
-        if n.endswith(".patch")
-        and f"+++ b/{mod.SPEC}\n" in (mod.read(str(root), f"{mod.CANDIDATES}/{pkg}/proposed/{n}") or "")
+    real = (
+        sorted(
+            f"{mod.CANDIDATES}/{pkg}/proposed/{n}"
+            for pkg in os.listdir(base)
+            if (base / pkg / "proposed").is_dir()
+            for n in os.listdir(base / pkg / "proposed")
+            if n.endswith(".patch")
+            and f"+++ b/{mod.SPEC}\n" in (mod.read(str(root), f"{mod.CANDIDATES}/{pkg}/proposed/{n}") or "")
+        )
+        if base.is_dir()
+        else []
     )
     composed, _ = mod._apply_sequence(str(root), real, mod.SPEC)
     lines = (composed or "").splitlines(keepends=True)

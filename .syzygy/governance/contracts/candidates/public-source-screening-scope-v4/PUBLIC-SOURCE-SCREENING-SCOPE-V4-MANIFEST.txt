@@ -1,8 +1,0 @@
-# PUBLIC-SOURCE SCREENING SCOPE VERSION 4 MANIFEST
-# Candidate; this file and its rows bind nothing by themselves.
-# 2 rows, one per variant (span, span-guides). Each row hashes the PROPOSED bytes
-# (the version-3 policy, variant all, with that variant's
-# proposed/<name>.<variant>.patch applied). The owner picks at most one row;
-# that row is the argument of one superseding approve-policy act.
-319e404ee413220550d65644f6c93db096ed1cda431760baec70a1e190adb0bd  .syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json  [variant: span]
-1f2836fa8379ff83a0651338448c39b66b318d36976525277425ece6ca3a83bb  .syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json  [variant: span-guides]

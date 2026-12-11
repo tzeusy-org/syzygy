@@ -26,8 +26,7 @@ here is never permission to do the work it describes.
 | `CAPABILITY-1-IMPLEMENTATION-PLAN.md` | The Capability 1 build plan | An implementer: "what is the next lawful implementation step, and under which act?" |
 | `PWB-IMPLEMENTATION-PLAN.md` | The Polaris project-wide Butlers-model build plan | Same, for the PWB pipeline |
 | `THREE-SURFACE-POC.md` | How to run the bounded POC | Anyone: "how do I start this thing and see it?" |
-| `reviews/` | The review corpus — raw reviewer output and its dispositions | A reviewer or repairer: "what did an independent reader find, and what happened to each finding?" |
-| `review-campaigns/` | One file per review campaign: its patterns over `reviews/` and its last verdict of record | The same reader: "which campaign does this raw belong to, and where did it end?" |
+| `reviews/` | Active launch-gate / rewrite reviews (`trajectory-launch-gate/`, `syzygy-x0j4/`); pre-compaction historical reviews and `review-campaigns/` archived at tag `compact-archive/2026-12-governance` | A reviewer or repairer: "what did an independent reader find on an active gate?" |
 | `evidence/` | Machine-produced run records (mutation sweeps, browser and fresh-checkout runs), as JSON | Anyone checking a claim: "what did that run actually output?" |
 | `plans/` | Dated design notes for a single bead, written before the work | An implementer picking up that bead: "what shape was already decided, and by whom?" |
 | `superpowers/plans/`, `superpowers/specs/` | Spent plans and designs from an external-harness convention, kept as evidence | Someone auditing a past change: "what was the plan the work was actually done against?" |
@@ -49,23 +48,11 @@ campaign files route each campaign to its last verdict of record.
 - Correcting a RAW file is never the repair. The repair is a new disposition
   that cites it.
 
-Each campaign is one file under [`review-campaigns/`](review-campaigns/):
-its display name, the anchored basename patterns that claim its raws, what
-was under review, and its last verdict of record with the line it cites. The
-files store **no derived figure** — no file count, no recorded-date range, no
-total — because each figure went stale the moment a review landed, and two
-branches that each retained a raw conflicted on the same lines.
-
-- Print the table, every figure derived at HEAD:
-  `python3 scripts/check_docs_review_campaign_partition.py --table`.
-- Check the partition: `python3 scripts/check_docs_review_campaign_partition.py --check`.
-  It fails on a tracked file under `reviews/` that no campaign's patterns
-  claim (`unmatched`), on a file two campaigns claim (`overlap`), on a
-  campaign that claims nothing, and on a verdict citation that does not
-  resolve to a verdict line.
-- A new raw in an existing campaign needs no other edit, unless it moves that
-  campaign's verdict of record; then edit that campaign's file. A raw that
-  starts a campaign adds one new campaign file, in the same commit as the raw.
+Historical pre-compaction reviews and `review-campaigns/` are archived at tag
+`compact-archive/2026-12-governance` (`COMPACT-02`); future review raw outputs
+live on GitHub PR reviews or concise notes under amended `CC-REV-6`, while
+active launch-gate review directories (`reviews/trajectory-launch-gate/`,
+`reviews/syzygy-x0j4/`) remain in tree until their gates close.
 
 **Three things the campaign files cannot show.**
 

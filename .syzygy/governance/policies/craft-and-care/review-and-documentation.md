@@ -165,7 +165,7 @@ Every review finding stays on record: raw output is kept, and every
 revise-severity finding is either fixed or explicitly overruled with
 recorded rationale by the accountable authority.
 
-- **Raw reviewer output** is stored unchanged before synthesis.
+- **Raw reviewer output** is kept unchanged before synthesis on GitHub PR reviews or concise review notes rather than a committed `docs/reviews/` campaign partition (amended 2026-12-11 under `COMPACT-02`; active launch-gate review directories under `docs/reviews/` remain intact until their gates close).
 - **Every revise-severity finding** is either fixed or explicitly overruled
   with recorded rationale by the accountable authority: the agent adopting
   the change, and the owner only for a change in an owner class (VIS-4 as

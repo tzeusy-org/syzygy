@@ -1,6 +1,0 @@
-# PWB POLICY-AND-REGISTRY EFFECT AMENDMENT MANIFEST
-# Candidate; this file and its rows bind nothing by themselves.
-# 2 artifacts; rows sorted by codepoint path.
-# Each row requires its own separate owner act; neither row binds the other.
-0765f4d534afad9003463790113fd433d250550091df783c1ff372d227643e4f  .syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json
-d148f0360841cfc30cdc9ecedbffe722e31044e4bb048cd33f83cc193ee88e75  .syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json
