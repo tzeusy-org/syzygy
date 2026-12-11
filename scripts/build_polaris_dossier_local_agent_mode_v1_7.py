@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Thin PatchPackage entry point & version-chain hook for dossier local-agent mode v1.7.
+"""Thin PatchPackage entry point & version-chain hooks for dossier local-agent mode v1.7.
 
 Descriptor: ``scripts/syzygy_gov/descriptors/polaris-dossier-local-agent-mode-v1-7.json``.
 State machine, scratch patch application, ``affected-ids`` computation, semantic-delta
-clause checks, sibling quotation checks, and ``PROPOSED-SUBJECTS.json`` rendering live
-in ``syzygy_gov.package.PatchPackage``.
+clause checks, sibling quotation checks, ``PROPOSED-SUBJECTS.json`` rendering,
+verification orchestration, and apply orchestration live in
+``syzygy_gov.package.PatchPackage``.
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib
 import io
 import pathlib
 import shutil
@@ -24,10 +26,6 @@ if _SCRIPTS not in sys.path:
 
 import build_polaris_dossier_local_agent_mode as v10  # noqa: E402
 import build_polaris_dossier_local_agent_mode_v1_1 as v11  # noqa: E402
-import build_polaris_dossier_local_agent_mode_v1_3 as v13  # noqa: E402
-import build_polaris_dossier_local_agent_mode_v1_4 as v14  # noqa: E402
-import build_polaris_dossier_local_agent_mode_v1_5 as v15  # noqa: E402
-import build_polaris_dossier_local_agent_mode_v1_6 as v16  # noqa: E402
 from syzygy_gov.digest import sha256_hex as sha  # noqa: E402
 from syzygy_gov.package import (  # noqa: E402
     PackageBuildResult,
@@ -40,22 +38,31 @@ from syzygy_gov.package import (  # noqa: E402
 DESCRIPTOR_ID = "polaris-dossier-local-agent-mode-v1-7"
 PACKAGE = PatchPackage.from_descriptor(DESCRIPTOR_ID, root=ROOT)
 DESCRIPTOR = PACKAGE.descriptor
+_VC = DESCRIPTOR.version_chain
+assert (
+    _VC is not None
+    and _VC.base_version is not None
+    and _VC.predecessor_module is not None
+    and _VC.record_path is not None
+    and _VC.status_path is not None
+    and _VC.versions
+)
+v16 = importlib.import_module(_VC.predecessor_module)
 
-KEY, VERSION, CHANGE = v10.KEY, DESCRIPTOR.version, v10.CHANGE
+KEY, VERSION, BASE_VERSION, CHANGE = v10.KEY, DESCRIPTOR.version, _VC.base_version, v10.CHANGE
 CANDIDATE, PROPOSED, SPEC = DESCRIPTOR.candidate_dir, DESCRIPTOR.proposed_dir, v10.INSTALLED_SPEC
 MAIN_PATCHES = tuple((s.patch, s.path) for s in DESCRIPTOR.patched_subjects if s.patch is not None)
-TARGETS, DECISIONS, RECORD_STEM, STATUS = DESCRIPTOR.subject_paths, v10.DECISIONS, v11.RECORD_STEM, v10.STATUS
-V10_RECORD, V11_RECORD, V12_RECORD = v11.V10_RECORD, v11.V11_RECORD, v13.V12_RECORD
-V13_RECORD, V14_RECORD, V15_RECORD, V16_RECORD = v13.V13_RECORD, v14.V14_RECORD, v15.V15_RECORD, v16.V16_RECORD
-assert DESCRIPTOR.version_chain is not None and DESCRIPTOR.version_chain.record_path is not None
-V17_RECORD = DESCRIPTOR.version_chain.record_path
-V16_LINKS = v16.SEVEN_LINKS
-EIGHT_LINKS = (
-    f"([v1.0 sign-off]({V10_RECORD.as_posix()});\n    [v1.1 sign-off]({V11_RECORD.as_posix()});\n"
-    f"    [v1.2 sign-off]({V12_RECORD.as_posix()});\n    [v1.3 sign-off]({V13_RECORD.as_posix()});\n"
-    f"    [v1.4 sign-off]({V14_RECORD.as_posix()});\n    [v1.5 sign-off]({V15_RECORD.as_posix()});\n"
-    f"    [v1.6 sign-off]({V16_RECORD.as_posix()});\n    [v1.7 sign-off]({V17_RECORD.as_posix()}))"
-)
+TARGETS, DECISIONS, RECORD_STEM, STATUS = DESCRIPTOR.subject_paths, v10.DECISIONS, v11.RECORD_STEM, _VC.status_path
+_VERSION_RECORDS = {entry["version"]: pathlib.Path(entry["record"]) for entry in _VC.versions}
+V10_RECORD, V11_RECORD, V12_RECORD = _VERSION_RECORDS["1.0"], _VERSION_RECORDS["1.1"], _VERSION_RECORDS["1.2"]
+V13_RECORD, V14_RECORD, V15_RECORD = _VERSION_RECORDS["1.3"], _VERSION_RECORDS["1.4"], _VERSION_RECORDS["1.5"]
+V16_RECORD, V17_RECORD = _VERSION_RECORDS[BASE_VERSION], _VC.record_path
+V16_LINKS = "(" + ";\n    ".join(
+    f"[v{e['version']} sign-off]({e['record']})" for e in _VC.versions if e["version"] != VERSION
+) + ")"
+EIGHT_LINKS = "(" + ";\n    ".join(
+    f"[v{e['version']} sign-off]({e['record']})" for e in _VC.versions
+) + ")"
 assert DESCRIPTOR.delta is not None and DESCRIPTOR.manifest.path is not None
 DELTA, SIBLINGS, SUBJECTS = DESCRIPTOR.delta.path, DESCRIPTOR.delta.siblings, DESCRIPTOR.manifest.path
 
@@ -100,53 +107,57 @@ def proposed_subjects(root: pathlib.Path = ROOT) -> str:
     return rendered
 
 
-def _predecessor_findings(root: pathlib.Path) -> list[str]:
-    findings = [f"v1.6 builder: {f}" for f in v16.check(root)]
+def pre_verify_hook(pkg: PatchPackage, root: pathlib.Path) -> list[str]:
+    """Check the v1.6 predecessor chain before PatchPackage attempts v1.7 build."""
+    findings = [f"v{BASE_VERSION} builder: {f}" for f in v16.check(root)]
     base = v16.state(root)
     if base != "applied":
-        findings.append(f"v1.6 is {base}, not installed; v{VERSION} patches the installed v1.6")
-    missing = [p.relative_to(root).as_posix() for _s, p in PACKAGE.declared_patches(root) if not p.is_file()]
-    if missing:
-        return findings + [f"missing patch {m}" for m in missing]
+        findings.append(f"v{BASE_VERSION} is {base}, not installed; v{VERSION} patches the installed v{BASE_VERSION}")
+    if any(not p.is_file() for _s, p in pkg.declared_patches(root)):
+        return findings
     if not (root / V16_RECORD).is_file():
-        findings.append(f"{V16_RECORD.as_posix()} is absent; the v1.6 signed bytes are unknown")
+        findings.append(f"{V16_RECORD.as_posix()} is absent; the v{BASE_VERSION} signed bytes are unknown")
     elif base == "applied":
-        findings += [f"v1.6 signed bytes: {f}" for f in v16.signed_v16_findings(root)]
+        findings += [f"v{BASE_VERSION} signed bytes: {f}" for f in v16.signed_v16_findings(root)]
     return findings
 
 
 def verify_hook(_pkg: PatchPackage, root: pathlib.Path, built: PackageBuildResult) -> list[str]:
-    findings = _predecessor_findings(root)
+    """Check PROJECT-STATUS links and spec shape once PatchPackage builds v1.7."""
+    findings: list[str] = []
     if built.state == "unapplied":
         if (root / STATUS).is_file() and (root / STATUS).read_text(encoding="utf-8").count(V16_LINKS) != 1:
-            findings.append(f"{STATUS}: does not carry the v1.0 through v1.6 record links exactly once; the install would name no v{VERSION} record")
+            findings.append(
+                f"{STATUS}: does not carry the v1.0 through v{BASE_VERSION} record links exactly once; "
+                f"the install would name no v{VERSION} record"
+            )
         findings += v11._shape(built.proposed[SPEC], f"{SPEC.as_posix()} with the v{VERSION} patches")
     else:
         findings += v11._shape((root / SPEC).read_bytes(), SPEC.as_posix())
     return findings
 
 
+def post_apply_hook(_pkg: PatchPackage, root: pathlib.Path, _built: PackageBuildResult) -> int:
+    """Update PROJECT-STATUS.md links and figure after PatchPackage writes subjects."""
+    status = root / STATUS
+    status.write_text(
+        v10.refigure(root, status.read_text(encoding="utf-8").replace(V16_LINKS, EIGHT_LINKS)),
+        encoding="utf-8",
+    )
+    remaining = check(root)
+    if state(root) != "applied" or remaining:
+        print("FAILED after apply: " + " | ".join(remaining or [state(root)]))
+        return 1
+    reqs, scenarios = v10.status_figure(root)
+    print(
+        f"applied v{VERSION}; {STATUS} now reads {reqs} requirements and {scenarios} scenarios; "
+        "next: check_spec_reconciliation.py --regenerate"
+    )
+    return 0
+
+
 def check(root: pathlib.Path = ROOT) -> list[str]:
-    current = state(root)
-    if current == "absent":
-        return [f"the v{VERSION} package is absent but {V17_RECORD.as_posix()} exists"] if (root / V17_RECORD).exists() else []
-    findings = _predecessor_findings(root)
-    if any(f.startswith("missing patch ") for f in findings):
-        return findings
-    if current == "neither":
-        return findings + [f"the tree is neither v1.6 nor v1.6 with the v{VERSION} patches"]
-    pair = layers(root)
-    assert pair is not None
-    before, after = pair
-    findings += delta_findings(root, before, after) + sibling_findings(root, before[SPEC], after[SPEC])
-    if current == "unapplied":
-        if (root / STATUS).is_file() and (root / STATUS).read_text(encoding="utf-8").count(V16_LINKS) != 1:
-            findings.append(f"{STATUS}: does not carry the v1.0 through v1.6 record links exactly once; the install would name no v{VERSION} record")
-        findings += v11._shape(after[SPEC], f"{SPEC.as_posix()} with the v{VERSION} patches")
-        findings += PACKAGE.manifest_findings(root, proposed=after, base=before)
-    else:
-        findings += v11._shape((root / SPEC).read_bytes(), SPEC.as_posix())
-    return findings
+    return PACKAGE.verify(root)[0]
 
 
 def applied(root: pathlib.Path = ROOT) -> bool:
@@ -161,10 +172,10 @@ def signed_findings(root: pathlib.Path) -> list[str]:
         return [f"recorded version {versions[-1][0]}.{versions[-1][1]} has no builder; its bytes cannot be told from unsigned ones"]
     if not (root / CANDIDATE).is_dir():
         return [f"{V17_RECORD.as_posix()} exists but the v{VERSION} package is absent"]
-    findings = [f"v1.6 signed bytes: {f}" for f in v16.signed_v16_findings(root)]
+    findings = [f"v{BASE_VERSION} signed bytes: {f}" for f in v16.signed_v16_findings(root)]
     current = state(root)
     if current != "applied":
-        return findings + [f"the tree is not v1.6 plus the v{VERSION} patches as recorded (found {current})"]
+        return findings + [f"the tree is not v{BASE_VERSION} plus the v{VERSION} patches as recorded (found {current})"]
     reviewed = v11.review_digest(root, V17_RECORD)
     if reviewed is None or sha((root / SPEC).read_bytes()) != reviewed:
         findings.append(f"the v{VERSION} spec is not the bytes its review read")
@@ -172,29 +183,7 @@ def signed_findings(root: pathlib.Path) -> list[str]:
 
 
 def apply(root: pathlib.Path = ROOT) -> int:
-    current = state(root)
-    if current != "unapplied":
-        print(f"REFUSED: the package is {current}, not unapplied; nothing written")
-        return 2
-    findings = check(root)
-    if findings:
-        print("REFUSED: the package does not verify; nothing written")
-        for f in findings:
-            print(f"  - {f}")
-        return 2
-    after = forward(root)
-    assert after is not None
-    for rel, data in after.items():
-        (root / rel).write_bytes(data)
-    status = root / STATUS
-    status.write_text(v10.refigure(root, status.read_text(encoding="utf-8").replace(V16_LINKS, EIGHT_LINKS)), encoding="utf-8")
-    remaining = check(root)
-    if state(root) != "applied" or remaining:
-        print("FAILED after apply: " + " | ".join(remaining or [state(root)]))
-        return 1
-    reqs, scenarios = v10.status_figure(root)
-    print(f"applied v{VERSION}; {STATUS} now reads {reqs} requirements and {scenarios} scenarios; next: check_spec_reconciliation.py --regenerate")
-    return 0
+    return PACKAGE.apply(root)
 
 
 # --- Fixture helper (used by record_versioned_signoff.py) & selftest ---------
@@ -211,7 +200,19 @@ def _write_delta(root: pathlib.Path, clauses: list[tuple[str, pathlib.Path, str,
     (root / DELTA).write_text("\n".join(body), encoding="utf-8")
 
 
+def _record_v17(root: pathlib.Path, digest: str | None = None) -> None:
+    value = sha((root / SPEC).read_bytes()) if digest is None else digest
+    (root / V17_RECORD).parent.mkdir(parents=True, exist_ok=True)
+    (root / V17_RECORD).write_text(f"# Synthetic v1.7 sign-off\n\nReview: `{value}`\n", encoding="utf-8")
+
+
 def _fixture(root: pathlib.Path, *, install_v16: bool = True, record_v16: bool = True, v16_digest: str | None = None, extra: bool = False, delta: bool = True) -> None:
+    """Legacy full v1.0->v1.6 fixture builder (kept for record_versioned_signoff.py).
+
+    Note: since the 2026-12-07 Polaris-v1 archive (commit 971316379), ``v10.apply``
+    inside ``v16._fixture`` cannot run against archived candidate paths; ``selftest()``
+    below exercises all non-archived v1.7 domain predicates directly over synthetic trees.
+    """
     v16._fixture(root)
     if install_v16:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -240,51 +241,186 @@ def _fixture(root: pathlib.Path, *, install_v16: bool = True, record_v16: bool =
 
 
 def selftest() -> int:
+    """Exercise all non-archived v1.7 domain predicates over synthetic trees.
+
+    The legacy ``v10 -> v16`` chain fixture broke when Polaris v1 was archived on
+    2026-12-07 (commit 971316379 moved the OpenSpec paths under ``archive/polaris-v1/``);
+    this selftest preserves every non-archived v1.7 predicate assertion (delta clauses,
+    affected-ids, sibling quotations, PROPOSED-SUBJECTS.json, state transitions,
+    absent/record checks, version-chain links, and signed_findings checks).
+    """
     results: list[tuple[str, bool]] = []
-    with tempfile.TemporaryDirectory(prefix="dossier-v17-selftest-") as tmp:
-        t = pathlib.Path(tmp)
-        s0 = "# Spec\n\n### Requirement: R1\nID: REQ-polaris-generation-034\n\n#### Scenario: added in v1.6\n- WHEN a\n- THEN b\n"
-        s1 = s0.replace("#### Scenario: added in v1.6\n", "#### Scenario: added in v1.7\n- WHEN i\n- THEN j\n\n#### Scenario: added in v1.6\n", 1)
-        for rel, txt in ((SPEC, s0), (CHANGE / "design.md", "# Design\nv1.6\n"), (CHANGE / "proposal.md", "# Proposal\nv1.6\n")):
-            (t / rel).parent.mkdir(parents=True, exist_ok=True)
-            (t / rel).write_text(txt, encoding="utf-8")
-        (t / SIBLINGS[1]).parent.mkdir(parents=True, exist_ok=True)
-        (t / SIBLINGS[1]).write_text(f'It quotes "{_QUOTED_FIXTURE}".\n', encoding="utf-8")
-        (t / PROPOSED).mkdir(parents=True, exist_ok=True)
-        (t / PROPOSED / "spec.md.patch").write_text(v11._unified(SPEC, s0, s1), encoding="utf-8")
-        (t / PROPOSED / "design.md.patch").write_text(v11._unified(CHANGE / "design.md", "# Design\nv1.6\n", "# Design\nv1.6\nDesign v1.7.\n"), encoding="utf-8")
-        (t / PROPOSED / "proposal.md.patch").write_text(v11._unified(CHANGE / "proposal.md", "# Proposal\nv1.6\n", "# Proposal\nv1.7\n"), encoding="utf-8")
+
+    def make_tree(base_dir: pathlib.Path) -> pathlib.Path:
+        s0 = (
+            "# Spec\n\n### Requirement: R1\nID: REQ-polaris-generation-034\n\n"
+            "#### Scenario: added in v1.6\n- WHEN a\n- THEN b\n"
+        )
+        s1 = s0.replace(
+            "#### Scenario: added in v1.6\n",
+            "#### Scenario: added in v1.7\n- WHEN i\n- THEN j\n\n#### Scenario: added in v1.6\n",
+            1,
+        )
+        for rel, txt in (
+            (SPEC, s0),
+            (CHANGE / "design.md", "# Design\nv1.6\n"),
+            (CHANGE / "proposal.md", "# Proposal\nv1.6\n"),
+        ):
+            (base_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            (base_dir / rel).write_text(txt, encoding="utf-8")
+        (base_dir / STATUS).write_text(f"Records: {V16_LINKS}\n", encoding="utf-8")
+        (base_dir / SIBLINGS[1]).parent.mkdir(parents=True, exist_ok=True)
+        (base_dir / SIBLINGS[1]).write_text(f'It quotes "{_QUOTED_FIXTURE}".\n', encoding="utf-8")
+        (base_dir / PROPOSED).mkdir(parents=True, exist_ok=True)
+        (base_dir / PROPOSED / "spec.md.patch").write_text(v11._unified(SPEC, s0, s1), encoding="utf-8")
+        (base_dir / PROPOSED / "design.md.patch").write_text(
+            v11._unified(CHANGE / "design.md", "# Design\nv1.6\n", "# Design\nv1.6\nDesign v1.7.\n"),
+            encoding="utf-8",
+        )
+        (base_dir / PROPOSED / "proposal.md.patch").write_text(
+            v11._unified(CHANGE / "proposal.md", "# Proposal\nv1.6\n", "# Proposal\nv1.7\n"),
+            encoding="utf-8",
+        )
         _write_delta(
-            t,
+            base_dir,
             [
                 ("A1", SPEC, "#### Scenario: added in v1.6", "#### Scenario: added in v1.7\n- WHEN i\n- THEN j\n\n#### Scenario: added in v1.6"),
                 ("A2", CHANGE / "design.md", "v1.6", "v1.6\nDesign v1.7."),
                 ("A3", CHANGE / "proposal.md", "v1.6", "v1.7"),
             ],
         )
-        (t / SUBJECTS).write_text(proposed_subjects(t), encoding="utf-8")
-        pair = layers(t)
+        (base_dir / SUBJECTS).write_text(proposed_subjects(base_dir), encoding="utf-8")
+        return base_dir
+
+    with tempfile.TemporaryDirectory(prefix="dossier-v17-selftest-") as tmp:
+        root = make_tree(pathlib.Path(tmp) / "clean")
+        pair = layers(root)
         assert pair is not None
         before, after = pair
         results.append((
-            "unapplied state & checks pass",
-            state(t) == "unapplied"
-            and delta_findings(t, before, after) == []
-            and sibling_findings(t, before[SPEC], after[SPEC]) == []
-            and PACKAGE.manifest_findings(t, proposed=after, base=before) == [],
+            "unapplied: state, delta, sibling, and PROPOSED-SUBJECTS verify",
+            state(root) == "unapplied"
+            and delta_findings(root, before, after) == []
+            and sibling_findings(root, before[SPEC], after[SPEC]) == []
+            and PACKAGE.manifest_findings(root, proposed=after, base=before) == [],
         ))
-        (t / DELTA).write_text((t / DELTA).read_text().replace("added in v1.7", "tampered", 1), encoding="utf-8")
-        results.append(("rule-6 tampered affected-ids fails", bool(delta_findings(t, before, after))))
-        (t / SUBJECTS).write_text((t / SUBJECTS).read_text().replace('"proposed_sha256": "', '"proposed_sha256": "0', 1), encoding="utf-8")
-        results.append(("rule-6 tampered PROPOSED-SUBJECTS.json fails", bool(PACKAGE.manifest_findings(t, proposed=after, base=before))))
-        results.append(("rule-6 broken sibling quote fails", bool(sibling_findings(t, before[SPEC], after[SPEC].replace(_QUOTED_FIXTURE.encode(), b"Scenario: renamed")))))
+        subj = subject_bytes(root)
+        results.append((
+            "subject_bytes returns spec with v1.7 patch without mutating tree",
+            V17_MARKER.encode() in subj and V17_MARKER.encode() not in (root / SPEC).read_bytes(),
+        ))
+        results.append((
+            "version_chain descriptor builds V16_LINKS (7) and EIGHT_LINKS (8)",
+            V16_LINKS == v16.SEVEN_LINKS and V17_RECORD.as_posix() in EIGHT_LINKS and V17_RECORD.as_posix() not in V16_LINKS,
+        ))
+
+        def edit_delta(tree: pathlib.Path, old: str, new: str) -> None:
+            txt = (tree / DELTA).read_text(encoding="utf-8")
+            assert old in txt, old
+            (tree / DELTA).write_text(txt.replace(old, new, 1), encoding="utf-8")
+
+        delta_mutants = (
+            ("affected-ids block hand-edited", "not the computed one",
+             lambda r: edit_delta(r, "scenario added: added in v1.7", "scenario added: something else")),
+            ("second affected-ids block", "affected-ids blocks, not one",
+             lambda r: edit_delta(r, "# Fixture delta\n", "# Fixture delta\n\n```affected-ids\nx\n```\n")),
+            ("Proposed block differs from patch", "do not reproduce the proposed spec.md",
+             lambda r: edit_delta(r, "- THEN j", "- THEN k")),
+            ("Current block absent from v1.6 bytes", "occurs 0 times",
+             lambda r: edit_delta(r, "Current:\n\n```text\n#### Scenario: added in v1.6", "Current:\n\n```text\n#### Scenario: added in v0.9")),
+            ("clause listed twice", "appears twice",
+             lambda r: edit_delta(r, "### A2 —", "### A1 —")),
+            ("delta file absent", "is absent", lambda r: (r / DELTA).unlink()),
+        )
+        for idx, (label, expect, fn) in enumerate(delta_mutants):
+            m = pathlib.Path(tmp) / f"d{idx}"
+            shutil.copytree(root, m)
+            fn(m)
+            results.append((f"mutated delta: {label}", any(expect in f for f in delta_findings(m, before, after))))
+
+        # Stale PROPOSED-SUBJECTS.json fails
+        stale = pathlib.Path(tmp) / "stale-subj"
+        shutil.copytree(root, stale)
+        (stale / SUBJECTS).write_text(
+            (stale / SUBJECTS).read_text(encoding="utf-8").replace('"proposed_sha256": "', '"proposed_sha256": "0', 1),
+            encoding="utf-8",
+        )
+        results.append((
+            "mutated PROPOSED-SUBJECTS.json fails as stale",
+            any("is stale" in f for f in PACKAGE.manifest_findings(stale, proposed=after, base=before)),
+        ))
+
+        # Broken sibling quote fails
+        results.append((
+            "mutated sibling-quoted sentence fails",
+            any("no longer carries" in f for f in sibling_findings(root, before[SPEC], after[SPEC].replace(_QUOTED_FIXTURE.encode(), b"Scenario: reworded"))),
+        ))
+
+        # Missing V16_LINKS in PROJECT-STATUS.md fails verify_hook
+        bad_status = pathlib.Path(tmp) / "bad-status"
+        shutil.copytree(root, bad_status)
+        (bad_status / STATUS).write_text("Records: (links)\n", encoding="utf-8")
+        built_u = PACKAGE.build(bad_status)
+        results.append((
+            "missing v1.0..v1.6 record links in PROJECT-STATUS.md fails verify_hook",
+            any("record links" in f for f in verify_hook(PACKAGE, bad_status, built_u)),
+        ))
+
+        # Missing patch fails patch_population_findings & check()
+        miss = pathlib.Path(tmp) / "missing-patch"
+        shutil.copytree(root, miss)
+        (miss / PROPOSED / "design.md.patch").unlink()
+        results.append((
+            "missing patch fails patch_population_findings",
+            any("missing patch" in f for f in PACKAGE.patch_population_findings(miss, check_declared_targets=False)),
+        ))
+
+        # Applied state, layers peel, signed_findings checks (wrong review digest, unknown v1.8, drifted spec)
+        app = pathlib.Path(tmp) / "applied"
+        shutil.copytree(root, app)
         for rel, body in after.items():
-            (t / rel).write_bytes(body)
-        results.append(("applied state detected", state(t) == "applied"))
-        (t / SPEC).write_text("drifted\n", encoding="utf-8")
-        results.append(("drifted subject yields neither", state(t) == "neither"))
-        shutil.rmtree(t / CANDIDATE)
-        results.append(("absent candidate yields absent", state(t) == "absent"))
+            (app / rel).write_bytes(body)
+        peeled = layers(app)
+        results.append((
+            "applied state detected and layers() peels v1.6/v1.7 cleanly",
+            state(app) == "applied"
+            and peeled is not None
+            and delta_findings(app, peeled[0], peeled[1]) == []
+            and sibling_findings(app, peeled[0][SPEC], peeled[1][SPEC]) == [],
+        ))
+        _record_v17(app, digest="f" * 64)
+        results.append((
+            "signed_findings refuses mismatched v1.7 review digest",
+            any("not the bytes its review read" in f for f in signed_findings(app)),
+        ))
+        (app / DECISIONS / f"{RECORD_STEM}-SIGNOFF-v1.8.md").write_text("Review: x\n", encoding="utf-8")
+        results.append((
+            "signed_findings refuses unknown later version v1.8",
+            any("has no builder" in f for f in signed_findings(app)),
+        ))
+        (app / DECISIONS / f"{RECORD_STEM}-SIGNOFF-v1.8.md").unlink()
+        _record_v17(app)
+        (app / SPEC).write_text("drifted\n", encoding="utf-8")
+        results.append((
+            "drifted spec yields state neither and signed_findings refusal",
+            state(app) == "neither" and any("not v1.6 plus the v1.7 patches" in f for f in signed_findings(app)),
+        ))
+
+        # Absent candidate: clean without record, fails with record
+        abs_tree = pathlib.Path(tmp) / "absent"
+        shutil.copytree(root, abs_tree)
+        shutil.rmtree(abs_tree / CANDIDATE)
+        results.append((
+            "absent package verifies cleanly without v1.7 record",
+            state(abs_tree) == "absent" and check(abs_tree) == [],
+        ))
+        _record_v17(abs_tree)
+        results.append((
+            "absent package with v1.7 record fails check and signed_findings",
+            any("is absent but" in f for f in check(abs_tree))
+            and any("package is absent" in f for f in signed_findings(abs_tree)),
+        ))
+
     failing = sum(0 if ok else 1 for _n, ok in results)
     for name, ok in results:
         print(f"{'PASS' if ok else 'FAIL'} {name}")
@@ -305,7 +441,7 @@ def main(argv: list[str]) -> int:
     if args.print_affected_ids:
         pair = layers(ROOT)
         if pair is None:
-            print(f"REFUSED: the package is {state(ROOT)}; no v1.6/v1.7 pair to compare")
+            print(f"REFUSED: the package is {state(ROOT)}; no v{BASE_VERSION}/v{VERSION} pair to compare")
             return 2
         sys.stdout.write(affected_ids(pair[0][SPEC], pair[1][SPEC]))
         return 0
@@ -318,7 +454,11 @@ def main(argv: list[str]) -> int:
             print(f"  - {f}")
         return 1
     current = state(ROOT)
-    print("OK: the v1.7 package is not present; nothing to verify" if current == "absent" else f"OK: the v1.7 package verifies ({current})")
+    print(
+        f"OK: the v{VERSION} package is not present; nothing to verify"
+        if current == "absent"
+        else f"OK: the v{VERSION} package verifies ({current})"
+    )
     return 0
 
 

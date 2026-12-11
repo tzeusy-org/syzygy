@@ -34,6 +34,7 @@ from syzygy_gov.patch import (
     apply_patches as _apply_patches,
     patch_files as _patch_files,
     patch_target,
+    patch_targets,
     unified_patch,
 )
 
@@ -442,18 +443,28 @@ class VersionChainSpec:
     predecessor_module: str | None = None
     record_path: pathlib.Path | None = None
     status_path: pathlib.Path | None = None
-    versions: tuple[dict[str, Any], ...] = ()
+    versions: tuple[dict[str, str], ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> VersionChainSpec | None:
         if not data:
             return None
+        parsed_versions: list[dict[str, str]] = []
+        for entry in data.get("versions", ()):
+            if not isinstance(entry, Mapping):
+                raise ValueError("version_chain.versions entries must be objects")
+            ver = str(entry.get("version", "")).strip()
+            st = str(entry.get("status", "")).strip()
+            rec = _safe_rel(entry.get("record"), field="version_chain.versions[].record")
+            if not ver or not st:
+                raise ValueError("version_chain.versions entries require non-empty version and status")
+            parsed_versions.append({"version": ver, "status": st, "record": rec.as_posix()})
         return cls(
             base_version=data.get("base_version"),
             predecessor_module=data.get("predecessor_module"),
             record_path=_opt_rel(data.get("record_path"), field="version_chain.record_path"),
             status_path=_opt_rel(data.get("status_path"), field="version_chain.status_path"),
-            versions=tuple(dict(v) for v in data.get("versions", ())),
+            versions=tuple(parsed_versions),
         )
 
 
@@ -574,12 +585,31 @@ def list_descriptors(directory: pathlib.Path = DESCRIPTORS_DIR) -> list[pathlib.
 # --- PatchPackage engine -----------------------------------------------------
 
 
+def prior_chain_apply_refusal(state_detail: str, prior_label: str = ".18") -> str | None:
+    """Exact prior-chain --apply gate (only PRIOR_APPLICABLE_STATES may write)."""
+    if state_detail == PRIOR_STATE_ADOPTED:
+        return "refusing to apply: the subject already carries this package's bytes"
+    if state_detail not in PRIOR_APPLICABLE_STATES:
+        return (
+            f"refusing to apply: the {prior_label} act has not been applied; this diff is "
+            f"drafted on {prior_label}'s bytes or a performed successor's"
+        )
+    return None
+
+
 class PatchPackage:
     """Descriptor-driven engine for governed candidate patch packages."""
 
-    def __init__(self, descriptor: PackageDescriptor, root: pathlib.Path = ROOT) -> None:
+    def __init__(
+        self,
+        descriptor: PackageDescriptor,
+        root: pathlib.Path = ROOT,
+        *,
+        verify_fn: Callable[[PatchPackage, pathlib.Path, PackageBuildResult], list[str]] | None = None,
+    ) -> None:
         self.descriptor = descriptor
         self.root = pathlib.Path(root)
+        self._verify_fn = verify_fn
 
     @classmethod
     def from_descriptor(cls, spec: str | pathlib.Path, root: pathlib.Path = ROOT) -> PatchPackage:
@@ -587,10 +617,13 @@ class PatchPackage:
 
     @classmethod
     def from_amendment(cls, amendment: Amendment, root: pathlib.Path = ROOT) -> PatchPackage:
-        return cls(amendment.to_descriptor(), root=root)
+        return amendment.to_package(root=root)
 
     def _root(self, root: pathlib.Path | None) -> pathlib.Path:
         return self.root if root is None else pathlib.Path(root)
+
+    def _patch_list(self, r: pathlib.Path, patches: Sequence[pathlib.Path] | None) -> list[pathlib.Path]:
+        return [p for _s, p in self.declared_patches(r)] if patches is None else list(patches)
 
     def subject_patch_path(self, subject: PackageSubject, root: pathlib.Path | None = None) -> pathlib.Path:
         if subject.patch is None:
@@ -710,7 +743,7 @@ class PatchPackage:
                 raise ValueError(f"missing amendment subject: {subj.path.as_posix()}")
             body = (r / subj.path).read_bytes()
         mine = self.own_manifest_row(r) if own_digest is False else own_digest
-        plist = self.actual_patch_files(r) if patches is None else list(patches)
+        plist = self._patch_list(r, patches)
         if mine is not None and sha256(body) == mine:
             cur = body
             for p in reversed(plist):
@@ -796,8 +829,8 @@ class PatchPackage:
             base_body, detail = self.resolve_prior_chain_base(
                 r, override=None if base_overrides is None else base_overrides.get(subj.path), patches=patches
             )
-            plist = self.actual_patch_files(r) if patches is None else list(patches)
-            if not plist:
+            plist = self._patch_list(r, patches)
+            if not plist or any(not p.is_file() for p in plist):
                 raise ValueError(f"no proposed patch under {self.descriptor.proposed_dir.as_posix()}")
             prop_body = base_body
             for p in plist:
@@ -821,7 +854,7 @@ class PatchPackage:
             return base_map, prop_map, st, st
 
         current = dict(base_overrides) if base_overrides is not None else self.read_subjects(r)
-        plist = self.actual_patch_files(r) if patches is None else list(patches)
+        plist = self._patch_list(r, patches)
         if mode == "direct":
             proposed = _apply_patches(current, plist, subjects=self.descriptor.subject_paths)
             return current, proposed, STATE_UNAPPLIED, STATE_UNAPPLIED
@@ -831,6 +864,11 @@ class PatchPackage:
         before = self.backward(r, patches=plist, base_map=current)
         if before is not None:
             return before, current, STATE_APPLIED, STATE_APPLIED
+        vc = self.descriptor.version_chain
+        if vc is not None and vc.base_version:
+            raise ValueError(
+                f"the tree is neither v{vc.base_version} nor v{vc.base_version} with the v{self.descriptor.version} patches"
+            )
         raise ValueError(f"package {self.descriptor.id!r} patches apply neither forward nor in reverse")
 
     def render_manifest(
@@ -868,7 +906,13 @@ class PatchPackage:
 
     # --- Verification, governing patch regeneration, write, apply ------------
 
-    def patch_population_findings(self, root: pathlib.Path | None = None, *, patches: Sequence[pathlib.Path] | None = None) -> list[str]:
+    def patch_population_findings(
+        self,
+        root: pathlib.Path | None = None,
+        *,
+        patches: Sequence[pathlib.Path] | None = None,
+        check_declared_targets: bool = True,
+    ) -> list[str]:
         r = self._root(root)
         pdir = r / self.descriptor.proposed_dir
         actual = self.actual_patch_files(r) if patches is None else list(patches)
@@ -883,11 +927,11 @@ class PatchPackage:
         declared = {s.path for s in self.descriptor.patched_subjects}
         for patch in actual:
             if patch.is_file():
-                try:
-                    if patch_target(patch) not in declared:
-                        findings.append(f"{patch.name} targets {patch_target(patch).as_posix()}, not a declared patched subject")
-                except ValueError as err:
-                    findings.append(str(err))
+                targets = patch_targets(patch)
+                if len(targets) != 1:
+                    findings.append(f"{patch.name} targets {targets}, expected exactly one declared patched subject")
+                elif check_declared_targets and pathlib.Path(targets[0]) not in declared:
+                    findings.append(f"{patch.name} targets {targets[0]}, not a declared patched subject")
         return findings
 
     def sibling_undeclared_findings(self, root: pathlib.Path | None = None) -> list[str]:
@@ -957,7 +1001,29 @@ class PatchPackage:
             res = subprocess.run([sys.executable, str(mirror / dg.coverage_script), *args], cwd=mirror, capture_output=True, text=True)
             return res, (mirror / dg.contract_coverage_path).read_bytes()
 
-    def governing_findings(self, proposed: Mapping[pathlib.Path, bytes], *, root: pathlib.Path | None = None) -> list[str]:
+    def coverage_findings(self, proposed: Mapping[pathlib.Path, bytes], *, root: pathlib.Path | None = None) -> list[str]:
+        dg = self.descriptor.derived_governing
+        if dg is None or dg.coverage_script is None or dg.contract_coverage_path is None:
+            return []
+        r = self._root(root)
+        res, _ = self._run_coverage_mirror(proposed, r, "--check")
+        if res.returncode != 0:
+            out = (res.stdout + res.stderr).strip().splitlines() or ["no output"]
+            return ["contract-coverage --check fails over the proposed bytes: " + out[-1]]
+        res2, cov = self._run_coverage_mirror(proposed, r)
+        if res2.returncode != 0:
+            return ["contract-coverage generator fails over the proposed bytes"]
+        if cov != proposed[dg.contract_coverage_path]:
+            return ["CONTRACT-COVERAGE.md would change over the proposed bytes"]
+        return []
+
+    def governing_findings(
+        self,
+        proposed: Mapping[pathlib.Path, bytes],
+        *,
+        root: pathlib.Path | None = None,
+        check_coverage: bool = True,
+    ) -> list[str]:
         dg = self.descriptor.derived_governing
         if dg is None:
             return []
@@ -973,16 +1039,8 @@ class PatchPackage:
             return ["proposed specification warrants do not validate: " + " | ".join(errors)]
         if text != generated:
             return ["proposed GOVERNING-DEPENDENCIES differs from regeneration"]
-        if dg.coverage_script is not None and dg.contract_coverage_path is not None:
-            res, _ = self._run_coverage_mirror(proposed, r, "--check")
-            if res.returncode != 0:
-                out = (res.stdout + res.stderr).strip().splitlines() or ["no output"]
-                return ["contract-coverage --check fails over the proposed bytes: " + out[-1]]
-            res2, cov = self._run_coverage_mirror(proposed, r)
-            if res2.returncode != 0:
-                return ["contract-coverage generator fails over the proposed bytes"]
-            if cov != proposed[dg.contract_coverage_path]:
-                return ["CONTRACT-COVERAGE.md would change over the proposed bytes"]
+        if check_coverage:
+            return self.coverage_findings(proposed, root=r)
         return []
 
     def regenerate_governing_patch(self, root: pathlib.Path | None = None, *, write_files: bool = True) -> tuple[str, dict[pathlib.Path, bytes]]:
@@ -1022,12 +1080,25 @@ class PatchPackage:
             if vc is not None and vc.record_path is not None and (r / vc.record_path).exists():
                 return [f"the v{self.descriptor.version} package is absent but {vc.record_path.as_posix()} exists"], None
             return [], None
-        findings = self.patch_population_findings(r, patches=patches) + self.sibling_undeclared_findings(r)
+        findings: list[str] = []
+        if run_hook and "pre_verify" in self.descriptor.hooks:
+            findings.extend(_load_hook(self.descriptor.hooks["pre_verify"], r)(self, r))
+        exact_pop = self.descriptor.base_resolution.exact_patch_population
+        pop_findings = self.patch_population_findings(r, patches=patches, check_declared_targets=exact_pop)
+        findings.extend(pop_findings)
+        if not exact_pop and any(f.startswith("missing patch ") for f in pop_findings):
+            return findings, None
+        findings.extend(self.sibling_undeclared_findings(r))
         try:
             built = self.build(r, patches=patches)
         except ValueError as error:
             extra = str(error).splitlines() if self.descriptor.base_resolution.mode == "predecessor_records" else [str(error)]
             return findings + extra, None
+        if not exact_pop:
+            findings.extend(
+                f for f in self.patch_population_findings(r, patches=patches, check_declared_targets=True)
+                if f not in pop_findings
+            )
         patched = {s.path for s in self.descriptor.patched_subjects}
         if not self.descriptor.base_resolution.allow_noop:
             for s in self.descriptor.subjects:
@@ -1044,6 +1115,8 @@ class PatchPackage:
                 findings.extend(sibling_quotation_findings(r, d.siblings, built.base[d.spec_path], built.proposed[d.spec_path], self.descriptor.version))
         if run_hook and "verify" in self.descriptor.hooks:
             findings.extend(_load_hook(self.descriptor.hooks["verify"], r)(self, r, built))
+        if self._verify_fn is not None:
+            findings.extend(self._verify_fn(self, r, built))
         if self.descriptor.manifest.format != "proposed_subjects_json" or built.state == STATE_UNAPPLIED:
             findings.extend(self.manifest_findings(r, proposed=built.proposed, base=built.base))
         return findings, built
@@ -1089,29 +1162,53 @@ class PatchPackage:
                 print(f"refusing to apply: unknown subject key(s): {', '.join(unknown)}")
                 return 2
             selected = set(keys)
+            if not policy.allow_subject_subset and selected != declared_keys:
+                print(
+                    "refusing to apply: package does not allow partial subject subset "
+                    f"(got {sorted(selected)}, expected {sorted(declared_keys)})"
+                )
+                return 2
         else:
             selected = declared_keys
-        st = self.state(r)
-        if st != STATE_UNAPPLIED:
-            print(f"refusing to apply: the package is {st}, not unapplied; nothing written")
-            return 2 if not policy.require_at_adoption else 1
-        findings, built = self.verify(r)
-        if findings or built is None:
-            print("refusing to apply: the package does not verify")
-            for f in findings:
-                print(f"  {f}")
-            return 1
-        if self.descriptor.base_resolution.mode == "prior_chain" and built.state_detail not in PRIOR_APPLICABLE_STATES:
-            print(f"refusing to apply: base state {built.state_detail!r} is not applicable")
-            return 1
+        mode = self.descriptor.base_resolution.mode
+        if mode == "prior_chain":
+            findings, built = self.verify(r)
+            if findings or built is None:
+                print("refusing to apply: the package does not verify")
+                for f in findings:
+                    print(f"  {f}")
+                return 1
+            refusal = prior_chain_apply_refusal(built.state_detail, self.descriptor.base_resolution.prior_label)
+            if refusal is not None:
+                print(refusal)
+                return 1
+        else:
+            st = self.state(r)
+            if st != STATE_UNAPPLIED:
+                if not policy.require_at_adoption:
+                    print(f"REFUSED: the package is {st}, not unapplied; nothing written")
+                    return 2
+                print(f"refusing to apply: the package is {st}, not unapplied; nothing written")
+                return 1
+            findings, built = self.verify(r)
+            if findings or built is None:
+                if not policy.require_at_adoption:
+                    print("REFUSED: the package does not verify; nothing written")
+                    for f in findings:
+                        print(f"  - {f}")
+                    return 2
+                print("refusing to apply: the package does not verify")
+                for f in findings:
+                    print(f"  {f}")
+                return 1
+        has_post = "post_apply" in self.descriptor.hooks
         for s in self.descriptor.patched_subjects:
-            if s.key in selected and not (self.descriptor.base_resolution.mode == "predecessor_records" and self.subject_performed(r, s)):
+            if s.key in selected and not (mode == "predecessor_records" and self.subject_performed(r, s)):
                 (r / s.path).write_bytes(built.proposed[s.path])
-                print(f"applied {s.path.as_posix()}")
-        if "post_apply" in self.descriptor.hooks:
-            rc = _load_hook(self.descriptor.hooks["post_apply"], r)(self, r, built)
-            if rc:
-                return int(rc)
+                if not has_post:
+                    print(f"applied {s.path.as_posix()}")
+        if has_post:
+            return int(_load_hook(self.descriptor.hooks["post_apply"], r)(self, r, built))
         return 0
 
     def diff(self, root: pathlib.Path | None = None) -> str:
@@ -1184,7 +1281,14 @@ class Amendment:
         )
 
     def to_package(self, root: pathlib.Path = ROOT) -> PatchPackage:
-        return PatchPackage(self.to_descriptor(), root=root)
+        def _amendment_verify(_pkg: PatchPackage, _r: pathlib.Path, built: PackageBuildResult) -> list[str]:
+            return (
+                spec_findings(self, built.proposed[SPEC], built.base[SPEC])
+                + sibling_findings(self)
+                + composition_findings(self)
+                + pending_order_findings(self)
+            )
+        return PatchPackage(self.to_descriptor(), root=root, verify_fn=_amendment_verify)
 
 
 _PWB_GOV_PKG = PatchPackage(PackageDescriptor(
@@ -1288,17 +1392,7 @@ def spec_findings(amendment: Amendment, proposed: bytes, current: bytes) -> list
 
 
 def generated_findings(proposed: dict[pathlib.Path, bytes]) -> list[str]:
-    # Check GOVERNING-DEPENDENCIES.md without running the coverage mirror.
-    text = proposed[GOVERNING].decode("utf-8")
-    m = SOURCE_RE.search(text)
-    if m is None:
-        return ["proposed GOVERNING-DEPENDENCIES has no source digest"]
-    if m.group(1) != sha256(proposed[SPEC]):
-        return ["proposed GOVERNING-DEPENDENCIES does not name the proposed spec digest"]
-    generated, errors = _PWB_GOV_PKG._run_governing_generator(proposed[SPEC], ROOT)
-    if errors or generated is None:
-        return ["proposed specification warrants do not validate: " + " | ".join(errors)]
-    return [] if text == generated else ["proposed GOVERNING-DEPENDENCIES differs from regeneration"]
+    return _PWB_GOV_PKG.governing_findings(proposed, root=ROOT, check_coverage=False)
 
 
 def structure_findings(amendment: Amendment, proposed: dict[pathlib.Path, bytes], current: dict[pathlib.Path, bytes]) -> list[str]:
@@ -1310,14 +1404,7 @@ def run_coverage(proposed: dict[pathlib.Path, bytes], *args: str) -> tuple[subpr
 
 
 def coverage_findings(proposed: dict[pathlib.Path, bytes]) -> list[str]:
-    res, _ = run_coverage(proposed, "--check")
-    if res.returncode != 0:
-        out = (res.stdout + res.stderr).strip().splitlines() or ["no output"]
-        return ["contract-coverage --check fails over the proposed bytes: " + out[-1]]
-    res2, gen = run_coverage(proposed)
-    if res2.returncode != 0:
-        return ["contract-coverage generator fails over the proposed bytes"]
-    return [] if gen == proposed[CONTRACT_COVERAGE] else ["CONTRACT-COVERAGE.md would change over the proposed bytes"]
+    return _PWB_GOV_PKG.coverage_findings(proposed, root=ROOT)
 
 
 def sibling_findings(amendment: Amendment, candidates: pathlib.Path | None = None) -> list[str]:
@@ -1422,31 +1509,8 @@ def render_manifest(amendment: Amendment, proposed: dict[pathlib.Path, bytes]) -
 
 
 def check_amendment(amendment: Amendment, patches: list[pathlib.Path] | None = None) -> tuple[list[str], dict[pathlib.Path, bytes] | None]:
-    findings: list[str] = []
-    patches = patch_files(amendment) if patches is None else patches
-    try:
-        targets = [patch_target(p) for p in patches]
-    except ValueError as err:
-        return [str(err)], None
-    if set(targets) != PATCHED or len(targets) != len(PATCHED):
-        findings.append("patch targets differ from the closed two-subject population")
-    try:
-        proposed = proposed_bytes(amendment, patches=patches)
-    except ValueError as err:
-        return findings + [str(err)], None
-    current = read_subjects()
-    findings.extend(f"subject change does not match its declaration: {rel.as_posix()}" for rel in BEHAVIOR_SUBJECTS if (proposed[rel] != current[rel]) != (rel in PATCHED))
-    findings.extend(structure_findings(amendment, proposed, current))
-    findings.extend(coverage_findings(proposed))
-    findings.extend(sibling_findings(amendment))
-    findings.extend(composition_findings(amendment))
-    findings.extend(pending_order_findings(amendment))
-    manifest = ROOT / amendment.manifest_path
-    if not manifest.is_file():
-        findings.append(f"missing manifest: {amendment.manifest_path}")
-    elif manifest.read_text(encoding="utf-8") != render_manifest(amendment, proposed):
-        findings.append("manifest differs from deterministic proposed-byte regeneration")
-    return findings, proposed
+    findings, built = amendment.to_package(ROOT).verify(ROOT, patches=patches)
+    return findings, (None if built is None else built.proposed)
 
 
 # --- Order selftest fixtures & Amendment selftest/CLI ------------------------
@@ -1594,19 +1658,7 @@ def write_amendment(amendment: Amendment) -> int:
 
 
 def apply_amendment(amendment: Amendment, at_adoption: bool) -> int:
-    if not at_adoption:
-        print("refusing: --apply is an adoption-time operation; pass --at-adoption only through the version-tagged sign-off recorder")
-        return 2
-    findings, proposed = check_amendment(amendment)
-    if findings or proposed is None:
-        print("refusing to apply: package does not verify")
-        for f in findings:
-            print(f"  {f}")
-        return 1
-    for rel in sorted(PATCHED, key=lambda p: p.as_posix()):
-        (ROOT / rel).write_bytes(proposed[rel])
-        print(f"applied {rel.as_posix()}")
-    return 0
+    return amendment.to_package(ROOT).apply(ROOT, at_adoption=at_adoption)
 
 
 def main_amendment(amendment: Amendment, argv: list[str]) -> int:
@@ -1764,14 +1816,65 @@ def engine_selftest() -> int:
             lambda: (tree / prop_rel / "extra.patch").write_text("", encoding="utf-8"),
             "population",
         )
+        # Stray patch leaves state() and build() aligned (both use declared_patches) while verify() fails
+        stray_p = tree / prop_rel / "stray.patch"
+        stray_p.write_text("--- a/subjects/spec.md\n+++ b/subjects/spec.md\n", encoding="utf-8")
+        try:
+            st_stray = pkg.state()
+            b_stray = pkg.build()
+            v_stray, _ = pkg.verify()
+            cases.append((
+                "stray patch keeps state/build aligned while verify flags population",
+                st_stray == STATE_UNAPPLIED and b_stray.state == STATE_UNAPPLIED and any("population" in f for f in v_stray),
+            ))
+        finally:
+            stray_p.unlink()
+        mutant(
+            "rule-6 multi-target patch fails verify",
+            tree / prop_rel / "spec.md.patch",
+            lambda: (tree / prop_rel / "spec.md.patch").write_text(
+                orig_patch + "\n--- a/subjects/extra.md\n+++ b/subjects/extra.md\n@@ -1 +1 @@\n-a\n+b\n",
+                encoding="utf-8",
+            ),
+            "expected exactly one declared patched subject",
+        )
+        mutant(
+            "rule-6 undeclared patch target fails verify",
+            tree / prop_rel / "spec.md.patch",
+            lambda: (tree / prop_rel / "spec.md.patch").write_text(
+                orig_patch.replace("subjects/spec.md", "subjects/undeclared.md"),
+                encoding="utf-8",
+            ),
+            "not a declared patched subject",
+        )
 
+        # allow_subject_subset=False refuses partial keys without writing any subject
         with contextlib.redirect_stdout(io.StringIO()):
             rc_no_flag = pkg.apply(at_adoption=False)
             rc_bad_key = pkg.apply(at_adoption=True, keys=["bad"])
-            rc_ok = pkg.apply(at_adoption=True)
-            rc_second = pkg.apply(at_adoption=True)
+            rc_subset_refused = pkg.apply(at_adoption=True, keys=["spec"])
         cases.append(("apply without --at-adoption refuses", rc_no_flag == 2))
         cases.append(("apply with unknown subject key refuses", rc_bad_key == 2))
+        cases.append((
+            "apply partial subject subset refuses when allow_subject_subset=False",
+            rc_subset_refused == 2 and (tree / spec_rel).read_bytes() == spec_v1 and (tree / gov_rel).read_bytes() == gov_v1,
+        ))
+
+        # allow_subject_subset=True permits partial apply of one subject in a fresh copy
+        sub_tree = pathlib.Path(tmp) / "subset"
+        shutil.copytree(tree, sub_tree)
+        sub_desc = dataclasses.replace(pkg.descriptor, apply_policy=ApplyPolicy(True, None, allow_subject_subset=True))
+        sub_pkg = PatchPackage(sub_desc, root=sub_tree)
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc_subset_ok = sub_pkg.apply(at_adoption=True, keys=["spec"])
+        cases.append((
+            "apply partial subject subset writes only selected subject when allow_subject_subset=True",
+            rc_subset_ok == 0 and (sub_tree / spec_rel).read_bytes() == spec_v2 and (sub_tree / gov_rel).read_bytes() == gov_v1,
+        ))
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc_ok = pkg.apply(at_adoption=True)
+            rc_second = pkg.apply(at_adoption=True)
         cases.append((
             "apply transitions unapplied -> applied and verifies",
             rc_ok == 0
@@ -1780,6 +1883,98 @@ def engine_selftest() -> int:
             and pkg.verify()[0] == [],
         ))
         cases.append(("second apply refuses in applied state", rc_second != 0))
+
+        # Undeclared sibling detection
+        sib_tree = pathlib.Path(tmp) / "sib"
+        (sib_tree / "candidates/demo/proposed").mkdir(parents=True)
+        (sib_tree / "candidates/declared/proposed").mkdir(parents=True)
+        (sib_tree / "candidates/undeclared/proposed").mkdir(parents=True)
+        for d in ("demo", "declared", "undeclared"):
+            (sib_tree / f"candidates/{d}/proposed/spec.md.patch").write_text("", encoding="utf-8")
+        sib_pkg = PatchPackage(PackageDescriptor.from_dict({
+            "schema": DESCRIPTOR_SCHEMA, "id": "sib", "candidate_dir": "candidates/demo",
+            "subjects": [{"key": "spec", "path": "subjects/spec.md", "patch": "spec.md.patch"}],
+            "manifest": {"format": "none"},
+            "base_resolution": {"mode": "direct", "candidates_dir": "candidates", "declared_siblings": ["candidates/declared"]},
+        }), root=sib_tree)
+        sib_f = sib_pkg.sibling_undeclared_findings()
+        (sib_tree / "candidates/undeclared/proposed/spec.md.patch").unlink()
+        cases.append((
+            "rule-6 undeclared sibling patch fails while declared sibling passes",
+            any("undeclared sibling" in f for f in sib_f) and sib_pkg.sibling_undeclared_findings() == [],
+        ))
+
+        # predecessor_records digest mismatch check
+        pred_tree = pathlib.Path(tmp) / "pred"
+        (pred_tree / "subjects").mkdir(parents=True)
+        (pred_tree / "decisions").mkdir(parents=True)
+        (pred_tree / "candidates/p/proposed").mkdir(parents=True)
+        pred_v1, pred_v2 = b'{"v": 1}\n', b'{"v": 2}\n'
+        (pred_tree / "subjects/doc.json").write_bytes(pred_v1)
+        (pred_tree / "decisions/PRED.md").write_text(f"Exact digest (SHA-256): `{sha256(pred_v1)}`\n", encoding="utf-8")
+        (pred_tree / "candidates/p/proposed/doc.json.patch").write_text(
+            unified_patch(pathlib.Path("subjects/doc.json"), pred_v1, pred_v2), encoding="utf-8"
+        )
+        pred_pkg = PatchPackage(PackageDescriptor.from_dict({
+            "schema": DESCRIPTOR_SCHEMA, "id": "pred", "candidate_dir": "candidates/p",
+            "subjects": [{
+                "key": "doc", "path": "subjects/doc.json", "patch": "doc.json.patch",
+                "predecessor_record": "decisions/PRED.md", "record": "decisions/NEW.md",
+            }],
+            "manifest": {"format": "none"},
+            "base_resolution": {"mode": "predecessor_records"},
+        }), root=pred_tree)
+        pred_ok = pred_pkg.verify()[0] == []
+        (pred_tree / "subjects/doc.json").write_bytes(b'{"v": 9}\n')
+        pred_bad = pred_pkg.verify()[0]
+        cases.append((
+            "rule-6 predecessor_records detects subject digest mismatch",
+            pred_ok and any("not the argument" in f for f in pred_bad),
+        ))
+
+        # Unpatched subject unexpectedly moved by a patch fails verify()
+        unp_tree = pathlib.Path(tmp) / "unpatched"
+        (unp_tree / "subjects").mkdir(parents=True)
+        (unp_tree / "candidates/u/proposed").mkdir(parents=True)
+        (unp_tree / "subjects/a.md").write_bytes(b"a1\n")
+        (unp_tree / "subjects/b.md").write_bytes(b"b1\n")
+        p_a = unp_tree / "candidates/u/proposed/a.md.patch"
+        p_b = unp_tree / "candidates/u/proposed/b.md.patch"
+        p_a.write_text(unified_patch(pathlib.Path("subjects/a.md"), b"a1\n", b"a2\n"), encoding="utf-8")
+        p_b.write_text(unified_patch(pathlib.Path("subjects/b.md"), b"b1\n", b"b2\n"), encoding="utf-8")
+        unp_pkg = PatchPackage(PackageDescriptor.from_dict({
+            "schema": DESCRIPTOR_SCHEMA, "id": "unp", "candidate_dir": "candidates/u",
+            "subjects": [
+                {"key": "a", "path": "subjects/a.md", "patch": "a.md.patch"},
+                {"key": "b", "path": "subjects/b.md"},
+            ],
+            "manifest": {"format": "none"},
+            "base_resolution": {"mode": "direct", "allow_noop": False, "exact_patch_population": False},
+        }), root=unp_tree)
+        unp_f, _ = unp_pkg.verify(patches=[p_a, p_b])
+        cases.append((
+            "rule-6 unpatched subject moved by patch fails verify",
+            any("subject change does not match its declaration" in f for f in unp_f),
+        ))
+
+        # Semantic-delta clause that fails to reproduce proposed bytes fails delta_clause_findings
+        del_tree = pathlib.Path(tmp) / "delta"
+        (del_tree / "d").mkdir(parents=True)
+        d_rel = pathlib.Path("d/SEMANTIC-DELTA.md")
+        s_rel = pathlib.Path("s/spec.md")
+        s_before = b"### Requirement: R1\nID: REQ-demo-001\n\n#### Scenario: S1\n- THEN old\n"
+        s_after = b"### Requirement: R1\nID: REQ-demo-001\n\n#### Scenario: S1\n- THEN new\n"
+        aff = compute_affected_ids(s_before, s_after)
+        (del_tree / d_rel).write_text(
+            f"# Delta\n\n```affected-ids\n{aff}```\n\n"
+            "### C1 \u2014 `spec.md` \u2014 edit\n\nCurrent:\n\n```text\n- THEN old\n```\n\nProposed:\n\n```text\n- THEN wrong\n```\n",
+            encoding="utf-8",
+        )
+        del_f = delta_clause_findings(del_tree, d_rel, s_rel, (s_rel,), {s_rel: s_before}, {s_rel: s_after})
+        cases.append((
+            "rule-6 non-reproducing delta clause fails delta_clause_findings",
+            any("do not reproduce the proposed" in f for f in del_f),
+        ))
         sys.modules.pop("synth_deps", None)
 
     failing = sum(0 if ok else 1 for _n, ok in cases)

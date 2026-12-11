@@ -415,6 +415,7 @@ class PatchPackageTest(unittest.TestCase):
             {**base_valid, "candidate_dir": "/abs/path"},
             {**base_valid, "subjects": [{"key": "dup", "path": "a.md"}, {"key": "dup", "path": "b.md"}]},
             {**base_valid, "manifest": {"format": "sha256_manifest"}},
+            {**base_valid, "version_chain": {"versions": [{"version": "1.0", "status": "performed", "record": "../bad.md"}]}},
         ):
             with self.assertRaises(ValueError):
                 package.PackageDescriptor.from_dict(bad)
@@ -461,6 +462,7 @@ class PatchPackageTest(unittest.TestCase):
 
     def test_migrated_descriptors_golden_byte_identity(self) -> None:
         repo_root = SCRIPTS_DIR.parent
+        import build_polaris_dossier_local_agent_mode_v1_7 as v17
         import build_pwb_behavior_contract_repin_tree_framing as tf
         import build_pwb_registry_loaded_profile_amendment as lp
 
@@ -477,9 +479,19 @@ class PatchPackageTest(unittest.TestCase):
             lp_built = lp.PACKAGE.build(repo_root, base_overrides={lp.SUBJECT: reg_base})
             lp_committed = (repo_root / lp.OUT).read_text(encoding="utf-8")
             self.assertEqual(lp_built.manifest_text, lp_committed)
-            self.assertEqual(lp.unchanged_findings(lp_built.proposed[lp.SUBJECT], reg_base), [])
-            self.assertEqual(lp.byte_findings(lp_built.proposed[lp.SUBJECT], reg_base), [])
-            self.assertEqual(lp.structure_findings(lp_built.proposed[lp.SUBJECT]), [])
+            spec_text = (repo_root / lp.SPEC).read_text(encoding="utf-8")
+            lp_count, lp_failures = lp.run_domain_selftest(
+                reg_base, lp_built.proposed[lp.SUBJECT], spec_text, include_behaviour=False
+            )
+            self.assertGreaterEqual(lp_count, 100)
+            self.assertEqual(lp_failures, [])
+
+        # Unified v1.7 check path through PatchPackage & non-archived domain selftest
+        self.assertEqual(v17.check(repo_root), v17.PACKAGE.verify(repo_root)[0])
+        v17_buf = io.StringIO()
+        with redirect_stdout(v17_buf):
+            self.assertEqual(v17.selftest(), 0, v17_buf.getvalue())
+        self.assertIn("0 failing", v17_buf.getvalue())
 
         # 3. polaris-dossier-local-agent-mode-v1-7 over drafted base commit 243467c5f
         cand = repo_root / ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7"
