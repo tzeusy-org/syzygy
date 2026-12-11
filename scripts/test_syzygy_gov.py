@@ -753,6 +753,8 @@ class ActRecorderTest(unittest.TestCase):
         self.assertEqual(failed, [], f"engine_selftest failures: {failed}")
 
     def test_golden_byte_identity_all_committed_shapes(self) -> None:
+        import check_act_ledger
+
         repo_root = SCRIPTS_DIR.parent
         dec = repo_root / recorder.DECISIONS
         agg = recorder.aggregate_text(repo_root)
@@ -762,6 +764,7 @@ class ActRecorderTest(unittest.TestCase):
         ledger_by_record = {
             e["record"]["path"]: e for e in ledger_data["entries"] if e.get("record")
         }
+        rendered_by_id: dict[str, dict[str, object]] = {}
         vs = recorder.load_versioned_signoffs()
         signoffs = sorted(dec.glob("*-SIGNOFF-v*.md"))
         self.assertEqual(len(signoffs), 27)
@@ -809,9 +812,20 @@ class ActRecorderTest(unittest.TestCase):
             lref = ledger_by_record[path.relative_to(repo_root).as_posix()]
             self.assertEqual(set(lrow.keys()), set(lref.keys()))
             self.assertEqual(lrow["id"], lref["id"])
+            self.assertEqual(lrow["order"], lref["order"])
             self.assertEqual(lrow["record"], lref["record"])
             self.assertEqual(lrow["aggregate_block"], lref["aggregate_block"])
+            self.assertEqual(lrow["manifest"], lref["manifest"], f"manifest mismatch: {path.name}")
             self.assertEqual(lrow["review_raws"], lref["review_raws"])
+            self.assertEqual(lrow["subjects"], lref["subjects"], f"subjects mismatch: {path.name}")
+            self.assertEqual(lrow["superseded_by"], lref["superseded_by"], f"superseded_by mismatch: {path.name}")
+            for subj in lrow["subjects"]:
+                self.assertIn(
+                    subj.get("disposition"),
+                    check_act_ledger.VALID_DISPOSITIONS,
+                    f"invalid subject disposition in {path.name}: {subj}",
+                )
+            rendered_by_id[lrow["id"]] = lrow
 
         # 2. ALL 7 distinct phrase-act shapes (record + aggregate + ledger row parity vs act_ledger.json)
         pa = recorder.load_phrase_acts()
@@ -834,9 +848,34 @@ class ActRecorderTest(unittest.TestCase):
             lref = ledger_by_record[desc.record_path.as_posix()]
             self.assertEqual(set(lrow.keys()), set(lref.keys()))
             self.assertEqual(lrow["id"], lref["id"])
+            self.assertEqual(lrow["order"], lref["order"])
             self.assertEqual(lrow["record"], lref["record"])
             self.assertEqual(lrow["aggregate_block"], lref["aggregate_block"])
+            self.assertEqual(lrow["manifest"], lref["manifest"], f"manifest mismatch: {key}")
             self.assertEqual(lrow["review_raws"], lref["review_raws"])
+            self.assertEqual(lrow["subjects"], lref["subjects"], f"subjects mismatch: {key}")
+            self.assertEqual(lrow["superseded_by"], lref["superseded_by"], f"superseded_by mismatch: {key}")
+            for subj in lrow["subjects"]:
+                self.assertIn(
+                    subj.get("disposition"),
+                    check_act_ledger.VALID_DISPOSITIONS,
+                    f"invalid subject disposition in {key}: {subj}",
+                )
+            rendered_by_id[lrow["id"]] = lrow
+
+        # 2b. Full check_act_ledger structural + cryptographic verification with all 34 rendered rows substituted
+        self.assertEqual(len(rendered_by_id), 34)
+        substituted_ledger = dict(ledger_data)
+        substituted_ledger["entries"] = [
+            rendered_by_id.get(e["id"], e) for e in ledger_data["entries"]
+        ]
+        with tempfile.TemporaryDirectory() as ltmp:
+            tmp_ledger = pathlib.Path(ltmp) / "act_ledger.json"
+            tmp_ledger.write_text(json.dumps(substituted_ledger, indent=2) + "\n", encoding="utf-8")
+            ledger_findings = check_act_ledger.verify_ledger(
+                repo_root, ledger_rel=str(tmp_ledger)
+            )
+        self.assertEqual(ledger_findings, [], f"check_act_ledger findings: {ledger_findings}")
 
         # 3. Structural audit of ALL 49 decisions/*-ACT.md files (41 phrase + 8 non-phrase)
         summary, audit_findings = recorder.audit_all_phrase_act_records(repo_root)

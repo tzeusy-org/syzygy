@@ -381,6 +381,7 @@
       "phrase_prefix": "ADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY",
       "digest_source": "manifest_row",
       "manifest_path": ".syzygy/governance/contracts/candidates/pwb-registry-machine-ceiling-amendment/PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-MANIFEST.txt",
+      "ledger_manifest": false,
       "digest_target": ".syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json",
       "has_date": true,
       "has_instant": true,

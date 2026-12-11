@@ -66,7 +66,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **179 files** (130,641 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -87,7 +87,7 @@ Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054
 | `README.md` | kept | 265 | Active index | scripts/README.md (this file) |
 | `battery.json` | kept | 181 | Single canonical governance battery definition (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, scripts/run_battery.py |
 | `boundary-register-inputs.json` | kept | 449 | Data input for build_boundary_register.py (CG-28) | scripts/build_boundary_register.py |
-| `build_act_ledger.py` | kept | 749 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `build_act_ledger.py` | kept | 679 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_boundary_register.py` | kept | 767 | Imported by check_governance.py (CG-28) | scripts/check_governance.py |
 | `build_cap1_trusted_bootstrap_consent_adoption.py` | kept | 606 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
 | `build_capability_1_spec_dependencies.py` | kept | 244 | Active battery / workflow / runtime / test script | scripts/battery.json |
@@ -145,7 +145,7 @@ Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054
 | `build_three_surface_poc_readability_successor.py` | kept | 849 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | 2026-10-21-greenfield-parity-audit.md |
 | `build_three_surface_poc_spec_dependencies.py` | kept | 97 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_three_surface_poc_vocabulary_epistemic_amendment.py` | kept | 1129 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, 2026-10-21-greenfield-parity-audit.md |
-| `check_act_ledger.py` | kept | 463 | Active battery / workflow / runtime / test script | scripts/battery.json |
+| `check_act_ledger.py` | kept | 460 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_adoption_collisions.py` | kept | 245 | Tested by test_adoption_collisions.py | scripts/test_adoption_collisions.py |
 | `check_docs_review_campaign_partition.py` | kept | 550 | Active battery check (GT-4 decision: included in scripts/battery.json) | scripts/battery.json |
 | `check_evidence_currency.py` | kept | 896 | Kept standalone (GT-4 decision: excluded from battery as informational audit report) | docs/plans/2026-10-21-greenfield-parity-audit.md |
@@ -224,7 +224,7 @@ Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054
 | `surface-merge-freeze.json` | kept | 6 | Cited by path in 6 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, IMPACT-LEDGER.md (+4 more) |
 | `sweep_consent_act_record_readers.py` | kept | 116 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | consent-gate-recognition-models-2026-10-21.md |
 | `syzygy_gov/__init__.py` | kept | 23 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
-| `syzygy_gov/act_descriptors/phrase-acts.json` | kept | 529 | Act descriptor catalog covering all 7 phrase/digest-act record shapes (GT-6, syzygy-bpyt.3.2) | scripts/syzygy_gov/recorder.py, scripts/test_syzygy_gov.py |
+| `syzygy_gov/act_descriptors/phrase-acts.json` | kept | 530 | Act descriptor catalog covering all 7 phrase/digest-act record shapes (GT-6, syzygy-bpyt.3.2) | scripts/syzygy_gov/recorder.py, scripts/test_syzygy_gov.py |
 | `syzygy_gov/act_descriptors/versioned-signoffs.json` | kept | 453 | Act descriptor catalog for all 28 version-tagged sign-off packages (GT-6, syzygy-bpyt.3.2) | scripts/syzygy_gov/recorder.py, scripts/record_versioned_signoff.py |
 | `syzygy_gov/act_ledger.json` | kept | 4429 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/battery.py` | kept | 131 | Shared stdlib-only battery manifest loader/validator (syzygy-bpyt.2.6) | scripts/run_battery.py, scripts/check_governance.py, scripts/test_syzygy_gov.py |
@@ -233,17 +233,17 @@ Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054
 | `syzygy_gov/descriptors/pwb-registry-loaded-profile-amendment.json` | kept | 176 | PatchPackage descriptor for unperformed PWB loaded-profile amendment (GT-5, syzygy-bpyt.3.1) | scripts/build_pwb_registry_loaded_profile_amendment.py, scripts/test_syzygy_gov.py |
 | `syzygy_gov/digest.py` | kept | 32 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/gitio.py` | kept | 168 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
-| `syzygy_gov/manifest.py` | kept | 615 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
+| `syzygy_gov/manifest.py` | kept | 734 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/package.py` | kept | 2049 | Descriptor-driven PatchPackage engine extending pwb_requirement_amendment (GT-5, syzygy-bpyt.3.1) | scripts/README.md, scripts/test_syzygy_gov.py, unperformed candidate builders |
 | `syzygy_gov/patch.py` | kept | 169 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
-| `syzygy_gov/recorder.py` | kept | 2600 | Unified descriptor-driven act recorder for versioned sign-offs and phrase/digest acts (GT-6, syzygy-bpyt.3.2) | scripts/README.md, scripts/record_versioned_signoff.py, scripts/test_syzygy_gov.py |
+| `syzygy_gov/recorder.py` | kept | 2710 | Unified descriptor-driven act recorder for versioned sign-offs and phrase/digest acts (GT-6, syzygy-bpyt.3.2) | scripts/README.md, scripts/record_versioned_signoff.py, scripts/test_syzygy_gov.py |
 | `syzygy_gov/report.py` | kept | 240 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/selftest.py` | kept | 75 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `test-inventory.mjs` | kept | 236 | Active optional static test-inventory tool adopted in A-204 (2026-11-24) | AGENT-ADOPTIONS.md (A-204) |
 | `test_adoption_collisions.py` | kept | 256 | Python unit test suite | scripts/check_adoption_collisions.py |
 | `test_polaris_reading_plan.py` | kept | 64 | Python unit test suite | scripts/polaris_reading_plan.py |
 | `test_spent_round_routing.py` | kept | 169 | Python unit test suite | scripts/spent_round_routing.py |
-| `test_syzygy_gov.py` | kept | 1204 | Shared library unit test suite (included in scripts/battery.json) | scripts/battery.json, scripts/README.md |
+| `test_syzygy_gov.py` | kept | 1243 | Shared library unit test suite (included in scripts/battery.json) | scripts/battery.json, scripts/README.md |
 | `tests/__init__.py` | kept | 8 | Stdlib unittest suite package for live governance tooling (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/README.md |
 | `tests/support.py` | kept | 183 | Shared temp-tree, temp-Git-repo, and mutation helpers for `scripts/tests/` (GT-8, syzygy-bpyt.3.4) | scripts/tests/*.py |
 | `tests/test_build_capability_1_spec_dependencies.py` | kept | 149 | Unittest fixtures for `scripts/build_capability_1_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_capability_1_spec_dependencies.py |
