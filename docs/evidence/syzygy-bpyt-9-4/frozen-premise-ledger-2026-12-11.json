@@ -1,0 +1,945 @@
+{
+  "schema": "syzygy-frozen-premise-ledger/1",
+  "bead": "syzygy-bpyt.9.4",
+  "sourceCommit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+  "authority": {
+    "direction": ".syzygy/governance/decisions/OWNER-DIRECTION-GREENFIELD-PARITY-ANSWERS-2026-10-21.md",
+    "clause": "GP-Q0 Part 3, bead 9.4 (already authorized; not re-asked)"
+  },
+  "trackedDenominator": {
+    "gitLsTreeRegularFiles": 13323,
+    "gitLsTreeNonRegularEntries": 0,
+    "gitLsTreeNameOnlyTotal": 13323,
+    "confirmed": true
+  },
+  "predicates": {
+    "exactPath": "literal UTF-8 substring match of repo-relative path across all tracked regular files",
+    "basename": "literal UTF-8 substring match of file basename across all tracked regular files",
+    "currentDigest": "case-insensitive 64-hex token match of current SHA-256, confirmed independently via git grep -i -F",
+    "historicalDigest": "case-insensitive 64-hex token match across all git-log --follow historical SHA-256 digests, confirmed independently via git grep -i -F",
+    "preservationLanguage": "\\b(?:frozen|preserve|preserved|immutable|retires this review|SHA256SUMS|digest-bound|append-only|manifest)\\b",
+    "actRecordsAndLedger": [
+      ".syzygy/governance/contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md",
+      ".syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md",
+      "scripts/syzygy_gov/act_ledger.json"
+    ]
+  },
+  "subjects": {
+    ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": {
+      "path": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+      "bytes": 88560,
+      "lines": 1302,
+      "sha256": "023d057af3c516c6b336456ea2db1112d7beffb4a47cffc9e69a0b4192020cdb",
+      "sha256ConfirmedBy": [
+        "python:hashlib.sha256",
+        "sha256sum",
+        "openssl dgst -sha256"
+      ],
+      "gitBlobOid": "7f7bb8ccfac967dc0baed6a85f15f3c462e74169",
+      "historyCommits": 252,
+      "distinctHistoricalDigests": 250
+    },
+    ".syzygy/governance/decisions/DECISION-HISTORY.md": {
+      "path": ".syzygy/governance/decisions/DECISION-HISTORY.md",
+      "bytes": 105713,
+      "lines": 569,
+      "sha256": "5506b454bb79a77cb2f76141f756520e44b7e00c6217958b68ab79ef04cfb898",
+      "sha256ConfirmedBy": [
+        "python:hashlib.sha256",
+        "sha256sum",
+        "openssl dgst -sha256"
+      ],
+      "gitBlobOid": "1d5118fab7157183ebafcb81b3c413caaf9c32d9",
+      "historyCommits": 25,
+      "distinctHistoricalDigests": 25
+    },
+    ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": {
+      "path": ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py",
+      "bytes": 38839,
+      "lines": 922,
+      "sha256": "945175819199a5acd5ee95c007ee205182cc4d9f5303a1a0e2c8e7d2ec376d07",
+      "sha256ConfirmedBy": [
+        "python:hashlib.sha256",
+        "sha256sum",
+        "openssl dgst -sha256"
+      ],
+      "gitBlobOid": "db9a7bb30862f76bd6c1c8379565f92c1c366ce5",
+      "historyCommits": 9,
+      "distinctHistoricalDigests": 9
+    }
+  },
+  "sweepResults": {
+    "pathHitsCount": {
+      ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 143,
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 35
+    },
+    "basenameHitsCount": {
+      ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 322,
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 92
+    },
+    "preservationLanguageBasenameCitersCount": {
+      ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 274,
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 67
+    },
+    "actRecordAndLedgerHits": [],
+    "currentDigestHits": [],
+    "independentGitGrepCurrentDigestCounts": {
+      ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 0,
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 0,
+      ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": 0
+    },
+    "historicalDigestHitsCount": 98,
+    "historicalDigestHitsIndependentSetMatch": true,
+    "historicalDigestHits": [
+      {
+        "file": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/IMPACT-SWEEP.json",
+        "line": 213,
+        "target": ".syzygy/governance/decisions/DECISION-HISTORY.md",
+        "sha256": "c68af626365baeff17efa3e880808d46c23eb7c8b97b6961e4ea66c19352c91d",
+        "latestCommitForDigest": "9d04b3e0c12cecd94f00c40e2a0c00e95d4aaebd",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SHA256SUMS",
+        "line": 8,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "33b4fa61676b70a3550993fadda88b7fbbc579b0d139aa6d6ac5d76cef7c6704",
+        "latestCommitForDigest": "1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SUBJECT.json",
+        "line": 78,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "26fb16fdd2c8bdc4fe54b030b44f9b5364fadaa9dcf444391bb851e3101def6c",
+        "latestCommitForDigest": "b1c2b93981698408e6031de6c5c315ef27e3c870",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SUBJECT.json",
+        "line": 79,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "33b4fa61676b70a3550993fadda88b7fbbc579b0d139aa6d6ac5d76cef7c6704",
+        "latestCommitForDigest": "1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-4/DEPENDENCY-SWEEP.json",
+        "line": 105,
+        "target": ".syzygy/governance/decisions/DECISION-HISTORY.md",
+        "sha256": "c68af626365baeff17efa3e880808d46c23eb7c8b97b6961e4ea66c19352c91d",
+        "latestCommitForDigest": "9d04b3e0c12cecd94f00c40e2a0c00e95d4aaebd",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-4/DEPENDENCY-SWEEP.json",
+        "line": 252,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "33b4fa61676b70a3550993fadda88b7fbbc579b0d139aa6d6ac5d76cef7c6704",
+        "latestCommitForDigest": "1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M10-MACHINE-CONTRACT-FUNNEL.md",
+        "line": 1692,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8b34705e86969438f107bd4d400b4ac38355107076148172d7bf62325f6573ba",
+        "latestCommitForDigest": "2b5622009348b231fe66f60cf7886e18818a8860",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M11-OPERABILITY-FUNNEL.md",
+        "line": 1735,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "2a31628fd886132538716355275f5ff0fb3df538c011374a70a4cc624d3eb230",
+        "latestCommitForDigest": "9cfb31ba9ea5dc49e720f73d43653677a46d0b96",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M12-RETAINED-EVALUATIONS-FUNNEL.md",
+        "line": 2026,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8dc39326a8d39f7e5cb8f0167126163a4ddeca18b2839ee74ae6e8ba36e90c34",
+        "latestCommitForDigest": "4d61b73cdd8d750fb9bea72b3de5282874181d30",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M13-NAVIGATION-SCALE-FUNNEL.md",
+        "line": 1590,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3ca492e0dbc790d40859ca8932dc7535ab56c51ca6161f13ec48eca1d147a8fa",
+        "latestCommitForDigest": "893cbda8ad8726139c5bd7e8dae727ca48fbdda4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M14-PROVENANCE-DEPTH-FUNNEL.md",
+        "line": 376,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "ba741cc157371f9e966e1e7b93c5278b19ff7c8ad55cb746558285c5ef20598b",
+        "latestCommitForDigest": "7d764fc3b68dd5bc128e25f0e309b036906ed87f",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M15-PIPELINE-TRUTHFULNESS-FUNNEL.md",
+        "line": 375,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "ea6248edaa38cc652f2c02e4d97d705407da6484994d3fb0ac71c5117bc4bdad",
+        "latestCommitForDigest": "bdc2fda5665965840984af9bc3f152142ffccb47",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M3-HONEST-ENCODING-FUNNEL.md",
+        "line": 1686,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "1754fe069c7635a0ae35b3b958a24e33e54f98c29b5ed4283d135a34daa0ef31",
+        "latestCommitForDigest": "76e897f46c50c90f368e629d8de55488d96b7c73",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M3-HONEST-ENCODING-FUNNEL.md",
+        "line": 1752,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "be27c3bb880f6d8c08ed3015f0c708ef8419e481447edea30be2f42a3953d852",
+        "latestCommitForDigest": "9cb4d65a830588c2caf078510e7f495ce20e88b4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M3-HONEST-ENCODING-FUNNEL.md",
+        "line": 1818,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "44ac06919896b79028a60ce9839dc6bccdf67358a6f76c56e2875096717e7493",
+        "latestCommitForDigest": "cfcb745e9043eb10bc03b95a2044bb24a82d554b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 1786,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7ff5bc37abe5f152bb9d02d6b891bcb24e8db47b141804485ada6e8106b87e97",
+        "latestCommitForDigest": "6218726df459971e29af680f04f8f0cdf3e01e93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 1846,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "38ee2b8e01a2fd483caad90e0a07867a779edf7db1cef5deb7e09065a1eb8f9c",
+        "latestCommitForDigest": "f911a45c751e87d442d38baa81120b6f71301656",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 1906,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "a2f7d338a8728e859fb8e11728b885bbbf77d47a3414c24a7c76c217805d5916",
+        "latestCommitForDigest": "181797a4390e6b3f9afbd618efb5009db6bf1d89",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 1984,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "751d3edbed9573c5f5d43bb1d2a38ad4aa8bf53ed01c8d9139003cecf41f45f3",
+        "latestCommitForDigest": "e134a12646cc1fda1ba5cdbb6c5cb37d2eed3a5a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 2060,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "5a3131af1a79d4e8cc7fc3791056a11c2ac9b64ac8453f3fd8ea3b51466cc11a",
+        "latestCommitForDigest": "1dd56391c13c965eeba79a7b233e533e57588a2b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M4-OWNER-LOOP-FUNNEL.md",
+        "line": 2147,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c272f73b6f4ebfcfe21b799ab5f904d02bba94a9580f824e762a59ffd68942af",
+        "latestCommitForDigest": "4b431fbf8994c4cb66d0eeeb94c724757408ed52",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M5-AGENT-BRIEFING-FUNNEL.md",
+        "line": 1492,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c4552371e4305b6d754788d1375d30ab2e09a7b5672ffe90582405afcb157619",
+        "latestCommitForDigest": "bf3999d1debfdb93e4830957b7bdb2d8f25dcd24",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M5-AGENT-BRIEFING-FUNNEL.md",
+        "line": 1549,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "101f2b19fc696e97fc4b0174c3fb1a849fbba43751b76f99f2b5baebd0d15a4b",
+        "latestCommitForDigest": "09b5395a5c01033f2c229aa7e0498d0b662e4081",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M5-AGENT-BRIEFING-FUNNEL.md",
+        "line": 1604,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "af01ea97ab2b6f6d63f1f4b4ca65728b1885f0b7d1ac9b598386328a419cfa6e",
+        "latestCommitForDigest": "d41a9d2453c77d4d7b772968946324cc2d77605d",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M6-GENERATOR-HONESTY-FUNNEL.md",
+        "line": 1369,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "52ba85289540edefa5f83d8b74be35fd6bc11f34f13b0e5ab7fae2a1a876b826",
+        "latestCommitForDigest": "e318cbd5b3cd0eaa118feaa0d27f549cf96d4f9a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M7-GENERATION-LOOP-FUNNEL.md",
+        "line": 1634,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "4ba0e3624d8c68bb5b7200dd6166a48ebeddc743b9b98bdb672b8115ceced5eb",
+        "latestCommitForDigest": "18036080b6941b7e2592e08076635d7a8405700e",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M8-PORTABILITY-FUNNEL.md",
+        "line": 1767,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7964d61c00a27af84fad2002cde98ec3598f01b38e5f6f970d63a4f5e9b3f282",
+        "latestCommitForDigest": "4b2e8cbba4ec97fb434f17d88f7f8677982e849a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/design/POLARIS-M9-ONE-IDENTITY-FUNNEL.md",
+        "line": 1575,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3845d85c3ceec6f9f2a0c7877e06498169e256d93c897e02dc5cad9f67309333",
+        "latestCommitForDigest": "3e764d8840c98f1251a88e01c295f8ffc014df93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/p115-implementation-authorization-2026-10-28/MANIFEST.json",
+        "line": 640,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "76fc0b0eba3a6d87391a0c7b6d65e3306574a22f12b8647506aa5a298ef4b0d4",
+        "latestCommitForDigest": "f489d0d950832b86c93ce33a60e10b1386a70e2f",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/p115-implementation-authorization-2026-10-28/MANIFEST.json",
+        "line": 641,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "76fc0b0eba3a6d87391a0c7b6d65e3306574a22f12b8647506aa5a298ef4b0d4",
+        "latestCommitForDigest": "f489d0d950832b86c93ce33a60e10b1386a70e2f",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/p115-implementation-authorization-2026-10-28/SOURCE-BINDINGS.json",
+        "line": 60,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "76fc0b0eba3a6d87391a0c7b6d65e3306574a22f12b8647506aa5a298ef4b0d4",
+        "latestCommitForDigest": "f489d0d950832b86c93ce33a60e10b1386a70e2f",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-generator-approval-offer-2026-09-12.json",
+        "line": 1878,
+        "target": ".syzygy/governance/decisions/DECISION-HISTORY.md",
+        "sha256": "905cec7b4b383d82f2e27711bdcefffb80de770dc95df3f0d0dddc4c2938c7c4",
+        "latestCommitForDigest": "31571f6bfed0fae6aecae333e085f010c7f90d7b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-generator-approval-offer-2026-09-12.json",
+        "line": 1950,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "b94d1b0a510c33bfe5de21067f93b4e2e43bd1fc16d2828f7e4f29fa1ae47477",
+        "latestCommitForDigest": "31571f6bfed0fae6aecae333e085f010c7f90d7b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m10-machine-contract-funnel-2026-09-15.json",
+        "line": 873,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8b34705e86969438f107bd4d400b4ac38355107076148172d7bf62325f6573ba",
+        "latestCommitForDigest": "2b5622009348b231fe66f60cf7886e18818a8860",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m11-operability-funnel-2026-09-15.json",
+        "line": 1111,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "2a31628fd886132538716355275f5ff0fb3df538c011374a70a4cc624d3eb230",
+        "latestCommitForDigest": "9cfb31ba9ea5dc49e720f73d43653677a46d0b96",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m12-retained-evaluations-funnel-2026-09-15.json",
+        "line": 995,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8dc39326a8d39f7e5cb8f0167126163a4ddeca18b2839ee74ae6e8ba36e90c34",
+        "latestCommitForDigest": "4d61b73cdd8d750fb9bea72b3de5282874181d30",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m13-navigation-scale-funnel-2026-09-15.json",
+        "line": 1203,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3ca492e0dbc790d40859ca8932dc7535ab56c51ca6161f13ec48eca1d147a8fa",
+        "latestCommitForDigest": "893cbda8ad8726139c5bd7e8dae727ca48fbdda4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m14-provenance-depth-funnel-2026-09-17.json",
+        "line": 221,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "ba741cc157371f9e966e1e7b93c5278b19ff7c8ad55cb746558285c5ef20598b",
+        "latestCommitForDigest": "7d764fc3b68dd5bc128e25f0e309b036906ed87f",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m15-pipeline-truthfulness-funnel-2026-09-17.json",
+        "line": 134,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "ea6248edaa38cc652f2c02e4d97d705407da6484994d3fb0ac71c5117bc4bdad",
+        "latestCommitForDigest": "bdc2fda5665965840984af9bc3f152142ffccb47",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m3-honest-encoding-funnel-2026-09-14.json",
+        "line": 708,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "cac255f552e198d318146c402d67e7118cdb1c5a2188cabdfd85dcff987d37e7",
+        "latestCommitForDigest": "573abb0b359c63114c50932a6335a67190f07284",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m3-honest-encoding-funnel-2026-09-14.json",
+        "line": 827,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "4165ebc80d1c69b8bab30bb6d579b7dce7fab09ced1f108568098e99310b6991",
+        "latestCommitForDigest": "f35a25fb927f7ae926d9e039649786670a5d1423",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m3-honest-encoding-funnel-2026-09-14.json",
+        "line": 875,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "1754fe069c7635a0ae35b3b958a24e33e54f98c29b5ed4283d135a34daa0ef31",
+        "latestCommitForDigest": "76e897f46c50c90f368e629d8de55488d96b7c73",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m3-honest-encoding-funnel-2026-09-14.json",
+        "line": 929,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "be27c3bb880f6d8c08ed3015f0c708ef8419e481447edea30be2f42a3953d852",
+        "latestCommitForDigest": "9cb4d65a830588c2caf078510e7f495ce20e88b4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m3-honest-encoding-funnel-2026-09-14.json",
+        "line": 969,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "44ac06919896b79028a60ce9839dc6bccdf67358a6f76c56e2875096717e7493",
+        "latestCommitForDigest": "cfcb745e9043eb10bc03b95a2044bb24a82d554b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 767,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7ff5bc37abe5f152bb9d02d6b891bcb24e8db47b141804485ada6e8106b87e97",
+        "latestCommitForDigest": "6218726df459971e29af680f04f8f0cdf3e01e93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 834,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "38ee2b8e01a2fd483caad90e0a07867a779edf7db1cef5deb7e09065a1eb8f9c",
+        "latestCommitForDigest": "f911a45c751e87d442d38baa81120b6f71301656",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 870,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "a2f7d338a8728e859fb8e11728b885bbbf77d47a3414c24a7c76c217805d5916",
+        "latestCommitForDigest": "181797a4390e6b3f9afbd618efb5009db6bf1d89",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 923,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "751d3edbed9573c5f5d43bb1d2a38ad4aa8bf53ed01c8d9139003cecf41f45f3",
+        "latestCommitForDigest": "e134a12646cc1fda1ba5cdbb6c5cb37d2eed3a5a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 1100,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "5a3131af1a79d4e8cc7fc3791056a11c2ac9b64ac8453f3fd8ea3b51466cc11a",
+        "latestCommitForDigest": "1dd56391c13c965eeba79a7b233e533e57588a2b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m4-owner-loop-funnel-2026-09-14.json",
+        "line": 1207,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c272f73b6f4ebfcfe21b799ab5f904d02bba94a9580f824e762a59ffd68942af",
+        "latestCommitForDigest": "4b431fbf8994c4cb66d0eeeb94c724757408ed52",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m5-agent-briefing-funnel-2026-09-14.json",
+        "line": 487,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c4552371e4305b6d754788d1375d30ab2e09a7b5672ffe90582405afcb157619",
+        "latestCommitForDigest": "bf3999d1debfdb93e4830957b7bdb2d8f25dcd24",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m5-agent-briefing-funnel-2026-09-14.json",
+        "line": 574,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "101f2b19fc696e97fc4b0174c3fb1a849fbba43751b76f99f2b5baebd0d15a4b",
+        "latestCommitForDigest": "09b5395a5c01033f2c229aa7e0498d0b662e4081",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m5-agent-briefing-funnel-2026-09-14.json",
+        "line": 602,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "af01ea97ab2b6f6d63f1f4b4ca65728b1885f0b7d1ac9b598386328a419cfa6e",
+        "latestCommitForDigest": "d41a9d2453c77d4d7b772968946324cc2d77605d",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m6-generator-honesty-funnel-2026-09-15.json",
+        "line": 1033,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "52ba85289540edefa5f83d8b74be35fd6bc11f34f13b0e5ab7fae2a1a876b826",
+        "latestCommitForDigest": "e318cbd5b3cd0eaa118feaa0d27f549cf96d4f9a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m7-generation-loop-funnel-2026-09-15.json",
+        "line": 954,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "4ba0e3624d8c68bb5b7200dd6166a48ebeddc743b9b98bdb672b8115ceced5eb",
+        "latestCommitForDigest": "18036080b6941b7e2592e08076635d7a8405700e",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m8-portability-funnel-2026-09-15.json",
+        "line": 1252,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7964d61c00a27af84fad2002cde98ec3598f01b38e5f6f970d63a4f5e9b3f282",
+        "latestCommitForDigest": "4b2e8cbba4ec97fb434f17d88f7f8677982e849a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-m9-one-identity-funnel-2026-09-15.json",
+        "line": 803,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3845d85c3ceec6f9f2a0c7877e06498169e256d93c897e02dc5cad9f67309333",
+        "latestCommitForDigest": "3e764d8840c98f1251a88e01c295f8ffc014df93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/syzygy-bpyt-55/p112-mark-sweep.json",
+        "line": 4,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8cdedc89bf52eeb9180c9a2aba007a63da36a9a4681a14e1233eb2632f8ca70a",
+        "latestCommitForDigest": "da98a35e575735805cbabe86f7b1711c8e0933fb",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/syzygy-bpyt-55/p112-mark-sweep.json",
+        "line": 5,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "39863f2bb5f8b969eaced582bb3912898d94355a3669b2e41087577cbacbbdf6",
+        "latestCommitForDigest": "71ede618a75206ebbf7097f2375e2332e185b391",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 18,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7c9162d940e47aa3c1e915965696fdb5c5471c2c36ab0ea4f8b69ed37c8d4047",
+        "latestCommitForDigest": "171e036b969776cb044c00553ad68b6325ccabbf",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 35,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7c9162d940e47aa3c1e915965696fdb5c5471c2c36ab0ea4f8b69ed37c8d4047",
+        "latestCommitForDigest": "171e036b969776cb044c00553ad68b6325ccabbf",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 49,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "337e721c234fda106029a42877cb62f6a0808ad820659cb68eec3d78536716da",
+        "latestCommitForDigest": "da08266afda81c1493ab61cc2c870cde3b61f336",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 91,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7c9162d940e47aa3c1e915965696fdb5c5471c2c36ab0ea4f8b69ed37c8d4047",
+        "latestCommitForDigest": "171e036b969776cb044c00553ad68b6325ccabbf",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 105,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7c9162d940e47aa3c1e915965696fdb5c5471c2c36ab0ea4f8b69ed37c8d4047",
+        "latestCommitForDigest": "171e036b969776cb044c00553ad68b6325ccabbf",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-CITATION-CORRECTION-PROBES-171E-1-RAW.md",
+        "line": 122,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7c9162d940e47aa3c1e915965696fdb5c5471c2c36ab0ea4f8b69ed37c8d4047",
+        "latestCommitForDigest": "171e036b969776cb044c00553ad68b6325ccabbf",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-DOC-POLICY-SWEEP-PROBES-DA08266A-1-RAW.md",
+        "line": 18,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "337e721c234fda106029a42877cb62f6a0808ad820659cb68eec3d78536716da",
+        "latestCommitForDigest": "da08266afda81c1493ab61cc2c870cde3b61f336",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-DOC-POLICY-SWEEP-PROBES-DA08266A-1-RAW.md",
+        "line": 32,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "337e721c234fda106029a42877cb62f6a0808ad820659cb68eec3d78536716da",
+        "latestCommitForDigest": "da08266afda81c1493ab61cc2c870cde3b61f336",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-P110-DOC-POLICY-SWEEP-PROBES-DA08266A-1-RAW.md",
+        "line": 122,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "337e721c234fda106029a42877cb62f6a0808ad820659cb68eec3d78536716da",
+        "latestCommitForDigest": "da08266afda81c1493ab61cc2c870cde3b61f336",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M10-MACHINE-CONTRACT-FUNNEL-2-RAW.md",
+        "line": 31,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8b34705e86969438f107bd4d400b4ac38355107076148172d7bf62325f6573ba",
+        "latestCommitForDigest": "2b5622009348b231fe66f60cf7886e18818a8860",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M11-OPERABILITY-FUNNEL-2-RAW.md",
+        "line": 17,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "2a31628fd886132538716355275f5ff0fb3df538c011374a70a4cc624d3eb230",
+        "latestCommitForDigest": "9cfb31ba9ea5dc49e720f73d43653677a46d0b96",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M12-RETAINED-EVALUATIONS-FUNNEL-2-RAW.md",
+        "line": 19,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "8dc39326a8d39f7e5cb8f0167126163a4ddeca18b2839ee74ae6e8ba36e90c34",
+        "latestCommitForDigest": "4d61b73cdd8d750fb9bea72b3de5282874181d30",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M13-NAVIGATION-SCALE-FUNNEL-2-RAW.md",
+        "line": 20,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3ca492e0dbc790d40859ca8932dc7535ab56c51ca6161f13ec48eca1d147a8fa",
+        "latestCommitForDigest": "893cbda8ad8726139c5bd7e8dae727ca48fbdda4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M2-EVIDENCE-CURRENCY-FUNNEL-2-RAW.md",
+        "line": 17,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c7a2ffc512efc5f6f7fe7f8b6a4d1f598ec499b38415f287cdd802d15832fff1",
+        "latestCommitForDigest": "ec30494425d2fa1d10c01b05af3bd704768be2cb",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M2-EVIDENCE-CURRENCY-FUNNEL-3-RAW.md",
+        "line": 23,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "2d73a5d7cd9c2c22512ae1cf960a23811e31a5736176749f1b67e6b5f496f859",
+        "latestCommitForDigest": "e0ecdc88a918f30fc2099ba67600f12c65b83003",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M2-EVIDENCE-CURRENCY-FUNNEL-4-RAW.md",
+        "line": 24,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c82b839433cbd8423a9c4c8caa46fa472daeaa80d8b2f262e3f0e675500f83b1",
+        "latestCommitForDigest": "68123fcfa6641694217728af8dd3abad408f654b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M2-EVIDENCE-CURRENCY-FUNNEL-5-RAW.md",
+        "line": 18,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "653e2a933b25a3999d32d3497e585b2da7702d5b65a74b04fe9aa82bdaa298af",
+        "latestCommitForDigest": "1befd6f7c5b64e7f4ea59ff0d017dc7e0dcb976b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M2-EVIDENCE-CURRENCY-FUNNEL-6-RAW.md",
+        "line": 20,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "63d54c6e10d753a0b0c07c79b1c7a406f4221d304c29b4177d59681f1320d145",
+        "latestCommitForDigest": "da1497b92a8d4cb7da83ce426404f137c2667189",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-2-RAW.md",
+        "line": 29,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "cac255f552e198d318146c402d67e7118cdb1c5a2188cabdfd85dcff987d37e7",
+        "latestCommitForDigest": "573abb0b359c63114c50932a6335a67190f07284",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-3-RAW.md",
+        "line": 33,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "19c567a0a6d2c3c7b39e32e5aaad8eaa98ca75c092585c4f9d5eeb98d30d268a",
+        "latestCommitForDigest": "b34fca7ec5388b0b363a69f8567221896efc3244",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-4-RAW.md",
+        "line": 33,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "4165ebc80d1c69b8bab30bb6d579b7dce7fab09ced1f108568098e99310b6991",
+        "latestCommitForDigest": "f35a25fb927f7ae926d9e039649786670a5d1423",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-5-RAW.md",
+        "line": 33,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "1754fe069c7635a0ae35b3b958a24e33e54f98c29b5ed4283d135a34daa0ef31",
+        "latestCommitForDigest": "76e897f46c50c90f368e629d8de55488d96b7c73",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-6-RAW.md",
+        "line": 35,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "be27c3bb880f6d8c08ed3015f0c708ef8419e481447edea30be2f42a3953d852",
+        "latestCommitForDigest": "9cb4d65a830588c2caf078510e7f495ce20e88b4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-7-RAW.md",
+        "line": 21,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "44ac06919896b79028a60ce9839dc6bccdf67358a6f76c56e2875096717e7493",
+        "latestCommitForDigest": "cfcb745e9043eb10bc03b95a2044bb24a82d554b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M3-HONEST-ENCODING-FUNNEL-7-RAW.md",
+        "line": 43,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "be27c3bb880f6d8c08ed3015f0c708ef8419e481447edea30be2f42a3953d852",
+        "latestCommitForDigest": "9cb4d65a830588c2caf078510e7f495ce20e88b4",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-2-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7ff5bc37abe5f152bb9d02d6b891bcb24e8db47b141804485ada6e8106b87e97",
+        "latestCommitForDigest": "6218726df459971e29af680f04f8f0cdf3e01e93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-3-RAW.md",
+        "line": 23,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "38ee2b8e01a2fd483caad90e0a07867a779edf7db1cef5deb7e09065a1eb8f9c",
+        "latestCommitForDigest": "f911a45c751e87d442d38baa81120b6f71301656",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-4-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "a2f7d338a8728e859fb8e11728b885bbbf77d47a3414c24a7c76c217805d5916",
+        "latestCommitForDigest": "181797a4390e6b3f9afbd618efb5009db6bf1d89",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-5-RAW.md",
+        "line": 19,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "751d3edbed9573c5f5d43bb1d2a38ad4aa8bf53ed01c8d9139003cecf41f45f3",
+        "latestCommitForDigest": "e134a12646cc1fda1ba5cdbb6c5cb37d2eed3a5a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-6-RAW.md",
+        "line": 19,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "5a3131af1a79d4e8cc7fc3791056a11c2ac9b64ac8453f3fd8ea3b51466cc11a",
+        "latestCommitForDigest": "1dd56391c13c965eeba79a7b233e533e57588a2b",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M4-OWNER-LOOP-FUNNEL-7-RAW.md",
+        "line": 19,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c272f73b6f4ebfcfe21b799ab5f904d02bba94a9580f824e762a59ffd68942af",
+        "latestCommitForDigest": "4b431fbf8994c4cb66d0eeeb94c724757408ed52",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M5-AGENT-BRIEFING-FUNNEL-2-RAW.md",
+        "line": 21,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c4552371e4305b6d754788d1375d30ab2e09a7b5672ffe90582405afcb157619",
+        "latestCommitForDigest": "bf3999d1debfdb93e4830957b7bdb2d8f25dcd24",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M5-AGENT-BRIEFING-FUNNEL-3-RAW.md",
+        "line": 23,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "101f2b19fc696e97fc4b0174c3fb1a849fbba43751b76f99f2b5baebd0d15a4b",
+        "latestCommitForDigest": "09b5395a5c01033f2c229aa7e0498d0b662e4081",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M5-AGENT-BRIEFING-FUNNEL-3-RAW.md",
+        "line": 33,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "c4552371e4305b6d754788d1375d30ab2e09a7b5672ffe90582405afcb157619",
+        "latestCommitForDigest": "bf3999d1debfdb93e4830957b7bdb2d8f25dcd24",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M5-AGENT-BRIEFING-FUNNEL-4-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "af01ea97ab2b6f6d63f1f4b4ca65728b1885f0b7d1ac9b598386328a419cfa6e",
+        "latestCommitForDigest": "d41a9d2453c77d4d7b772968946324cc2d77605d",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M6-GENERATOR-HONESTY-FUNNEL-2-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "52ba85289540edefa5f83d8b74be35fd6bc11f34f13b0e5ab7fae2a1a876b826",
+        "latestCommitForDigest": "e318cbd5b3cd0eaa118feaa0d27f549cf96d4f9a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M7-GENERATION-LOOP-FUNNEL-2-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "4ba0e3624d8c68bb5b7200dd6166a48ebeddc743b9b98bdb672b8115ceced5eb",
+        "latestCommitForDigest": "18036080b6941b7e2592e08076635d7a8405700e",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M8-PORTABILITY-FUNNEL-2-RAW.md",
+        "line": 21,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "7964d61c00a27af84fad2002cde98ec3598f01b38e5f6f970d63a4f5e9b3f282",
+        "latestCommitForDigest": "4b2e8cbba4ec97fb434f17d88f7f8677982e849a",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/reviews/R-POLARIS-M9-ONE-IDENTITY-FUNNEL-2-RAW.md",
+        "line": 22,
+        "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "sha256": "3845d85c3ceec6f9f2a0c7877e06498169e256d93c897e02dc5cad9f67309333",
+        "latestCommitForDigest": "3e764d8840c98f1251a88e01c295f8ffc014df93",
+        "isCurrentAtSourceCommit": false
+      }
+    ]
+  },
+  "ccSec3Disposition": {
+    "candidateDir": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment",
+    "manifestPath": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SHA256SUMS",
+    "manifestSha256": "9de56d259c85ee2153f517e87f7ce9c19855ce57e1c1770efe9bc7441f250e85",
+    "rawReviewPath": "docs/reviews/R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md",
+    "rawReviewSha256": "5f1095f1c21db0e432fbffa54a597550ac833f105ebce07545508375d3d90577",
+    "campaignPath": "docs/review-campaigns/cc-sec-3-attended-session.md",
+    "campaignSha256": "20616d853552902981849bbe47b1f6c22432c142b1706ac181f01ecc4ac9ec2f",
+    "historicalReviewCommit": "1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+    "manifestRows": [
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/IMPACT-LEDGER.md",
+        "manifestSha256": "77c67e2c06756285d2e9cebe4c79eb89e25b25a64a7bd37f5262705a6457d8d3",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/IMPACT-SWEEP.json",
+        "manifestSha256": "866b064362e9eb70942bebcb864ce90cb4bc561527565d85d2e8d2208337e7ba",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/OWNER-DECISION-PACKET.md",
+        "manifestSha256": "6da517ef080cab5de032bfc0a413454538d33ebacb82efd613d903fd72c25aec",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/REVIEW-BRIEF.md",
+        "manifestSha256": "fbc14a9426feb0a86c2371aaedf383bf41e2a3271f6105718d5fd682343beb73",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SEMANTIC-DELTA.md",
+        "manifestSha256": "4ed0d0b83556e53fbfd96c0589948b1c4fe9e64a9c1eda40233a80331dc0a0a9",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/SUBJECT.json",
+        "manifestSha256": "b1e187041daaa658a2e399f23c1d0b57c4b0d92d50a2902ab6c872e8fcd7257d",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/proposed/security-and-secrets.md.patch",
+        "manifestSha256": "a524bc206699018c02d464c189e32cd1d6caa36bd59b20217462ffa4ccd21c9a",
+        "matchesCurrentHead": true
+      },
+      {
+        "path": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
+        "manifestSha256": "33b4fa61676b70a3550993fadda88b7fbbc579b0d139aa6d6ac5d76cef7c6704",
+        "matchesCurrentHead": false,
+        "matchesHistoricalReviewCommitBlob": true
+      }
+    ],
+    "disposition": "Historical candidate review only; no current-head subject conflict at d47ec4699. Live PENDING-OWNER-DECISIONS.md already moved 12 commits past 1c9acf2e5, P-117 was folded into CC-SEC-3 by agent adoption A-12 (0457ccad7, 2026-11-21) and triaged out of the register into DECISION-HISTORY.md:63 by A-13 (ec1604963, 2026-11-21). All 8 CC-SEC-3 candidate files, R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md, docs/review-campaigns/cc-sec-3-attended-session.md, and the historical git blob at 1c9acf2e5 remain preserved byte-for-byte unchanged. Any future current-head CC-SEC-3 offering requires a freshly frozen and reviewed successor."
+  },
+  "currentRegisterStateAtSourceCommit": {
+    "openRowCount": 0,
+    "rowIds": [],
+    "movedQuoteSpansCount": 43,
+    "datedQuoteStartsCount": 59,
+    "legacyP104AndDossierNote": "At this commit, PENDING-OWNER-DECISIONS.md has 0 P-rows: P-53, P-104, P-105..P-107, and P-117 already left the register under D10 F-10 (ec1604963, 2026-11-21) and are recorded in DECISION-HISTORY.md:63,65-69. install_redis_local_agent_sitting.py and packages/polaris-dossier/src/gate-acts.test.ts are absent from the working tree (decoupled in ec1604963; Polaris v1 archived 2026-12-07 at tag polaris-v1-final, A-442). No synthetic P-104 row is invented in the live file; compatibility-row conservation is nevertheless enforced and fixture-verified in --selftest."
+  },
+  "bindingConclusion": {
+    "boundByPerformedOrPreparedOwnerAct": false,
+    "safeToProceedUnderGpQ0Part3": true
+  }
+}
