@@ -66,7 +66,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **179 files** (130,000 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **179 files** (130,445 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -236,14 +236,14 @@ Current kept inventory: **179 files** (130,000 lines), plus **7 removed** (4,054
 | `syzygy_gov/manifest.py` | kept | 615 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/package.py` | kept | 2049 | Descriptor-driven PatchPackage engine extending pwb_requirement_amendment (GT-5, syzygy-bpyt.3.1) | scripts/README.md, scripts/test_syzygy_gov.py, unperformed candidate builders |
 | `syzygy_gov/patch.py` | kept | 169 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
-| `syzygy_gov/recorder.py` | kept | 2505 | Unified descriptor-driven act recorder for versioned sign-offs and phrase/digest acts (GT-6, syzygy-bpyt.3.2) | scripts/README.md, scripts/record_versioned_signoff.py, scripts/test_syzygy_gov.py |
+| `syzygy_gov/recorder.py` | kept | 2600 | Unified descriptor-driven act recorder for versioned sign-offs and phrase/digest acts (GT-6, syzygy-bpyt.3.2) | scripts/README.md, scripts/record_versioned_signoff.py, scripts/test_syzygy_gov.py |
 | `syzygy_gov/report.py` | kept | 240 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `syzygy_gov/selftest.py` | kept | 75 | Shared stdlib-only governance library / derived act ledger (GT-1 / GT-2) | scripts/README.md, live scripts |
 | `test-inventory.mjs` | kept | 236 | Active optional static test-inventory tool adopted in A-204 (2026-11-24) | AGENT-ADOPTIONS.md (A-204) |
 | `test_adoption_collisions.py` | kept | 256 | Python unit test suite | scripts/check_adoption_collisions.py |
 | `test_polaris_reading_plan.py` | kept | 64 | Python unit test suite | scripts/polaris_reading_plan.py |
 | `test_spent_round_routing.py` | kept | 169 | Python unit test suite | scripts/spent_round_routing.py |
-| `test_syzygy_gov.py` | kept | 911 | Shared library unit test suite (included in scripts/battery.json) | scripts/battery.json, scripts/README.md |
+| `test_syzygy_gov.py` | kept | 1204 | Shared library unit test suite (included in scripts/battery.json) | scripts/battery.json, scripts/README.md |
 | `tests/__init__.py` | kept | 8 | Stdlib unittest suite package for live governance tooling (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/README.md |
 | `tests/support.py` | kept | 183 | Shared temp-tree, temp-Git-repo, and mutation helpers for `scripts/tests/` (GT-8, syzygy-bpyt.3.4) | scripts/tests/*.py |
 | `tests/test_build_capability_1_spec_dependencies.py` | kept | 149 | Unittest fixtures for `scripts/build_capability_1_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_capability_1_spec_dependencies.py |

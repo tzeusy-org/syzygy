@@ -45,6 +45,7 @@ from syzygy_gov.manifest import (
     FINDING_BOLD_RE,
     RAW_FINDING_FORMS,
     ROW_RE,
+    VERSIONED_LATER,
     finding_number_set,
     parse_manifest_rows,
     raw_findings_section,
@@ -526,6 +527,17 @@ class Package:
     replaced_bytes: Callable[[pathlib.Path], bytes] | None = None
 
 
+def _require_nonempty_str(obj: dict[str, Any], key: str, ctx: str) -> str:
+    if key not in obj or not isinstance(obj[key], str) or not obj[key]:
+        raise ValueError(f"{ctx}: missing or invalid non-empty string key {key!r}")
+    return obj[key]
+
+
+def _ledger_slug(value: str) -> str:
+    """Slug rule matching scripts/build_act_ledger.py for act_ledger.json IDs."""
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
 def _build_hooks(
     entry_key: str,
     spec: dict[str, Any],
@@ -535,14 +547,14 @@ def _build_hooks(
     if not isinstance(spec, dict) or "adapter" not in spec:
         raise ValueError(f"{entry_key}: builder must be an object with 'adapter'")
     adapter = spec["adapter"]
-    if adapter not in _BUILDER_ADAPTER_KEYS:
+    if not isinstance(adapter, str) or adapter not in _BUILDER_ADAPTER_KEYS:
         raise ValueError(f"{entry_key}: unknown builder adapter {adapter!r}")
     extra = set(spec) - _BUILDER_ADAPTER_KEYS[adapter]
     if extra:
         raise ValueError(f"{entry_key}: unknown builder keys {sorted(extra)} for {adapter!r}")
 
     if adapter == "legacy_manifest":
-        mod_name = str(spec["module"])
+        mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
         return {
             "check": lambda root, m=mod_name: _module(m).check(),
             "apply": lambda root, m=mod_name: _module(m).apply(True),
@@ -550,8 +562,8 @@ def _build_hooks(
         }
 
     if adapter == "tuple_manifest":
-        mod_name = str(spec["module"])
-        manifest_attr = str(spec["manifest_attr"])
+        mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
+        manifest_attr = _require_nonempty_str(spec, "manifest_attr", f"{entry_key}.builder")
         return {
             "check": lambda root, m=mod_name: _module(m).check()[0],
             "apply": lambda root, m=mod_name: _module(m).apply(True),
@@ -561,8 +573,10 @@ def _build_hooks(
         }
 
     if adapter == "package_obj":
-        mod_name = str(spec["module"])
+        mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
         engine_attr = spec.get("engine_attr")
+        if engine_attr is not None and (not isinstance(engine_attr, str) or not engine_attr):
+            raise ValueError(f"{entry_key}.builder: engine_attr must be a non-empty string")
 
         def _eng(m=mod_name, e=engine_attr):
             mod = _module(m)
@@ -575,7 +589,7 @@ def _build_hooks(
         }
 
     if adapter == "amendment_obj":
-        mod_name = str(spec["module"])
+        mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
         return {
             "check": lambda root, m=mod_name: _module(m).engine.check(_module(m).AMENDMENT)[0],
             "apply": lambda root, m=mod_name: _module(m).engine.apply(_module(m).AMENDMENT, True),
@@ -585,30 +599,33 @@ def _build_hooks(
         }
 
     if adapter == "root_builder":
-        mod_name = str(spec["module"])
+        mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
         hooks: dict[str, Any] = {
             "check": lambda root, m=mod_name: _module(m).check(root),
             "apply": lambda root, m=mod_name: _module(m).apply(root),
             "applied": lambda root, m=mod_name: _module(m).applied(root),
         }
+        for flag in ("has_subject_bytes", "has_options_apply"):
+            if flag in spec and not isinstance(spec[flag], bool):
+                raise ValueError(f"{entry_key}.builder: {flag} must be a boolean")
         if spec.get("has_subject_bytes"):
             hooks["subject_bytes"] = lambda root, m=mod_name: _module(m).subject_bytes(root)
         if spec.get("has_options_apply"):
             hooks["apply_with"] = lambda root, opts, m=mod_name: _module(m).apply(root, opts)
             hooks["applied_options"] = lambda root, m=mod_name: _module(m).state(root)[1]
-        if spec.get("replaced_base_module"):
-            repl_mod = str(spec["replaced_base_module"])
+        if "replaced_base_module" in spec and spec["replaced_base_module"] is not None:
+            repl_mod = _require_nonempty_str(spec, "replaced_base_module", f"{entry_key}.builder")
             hooks["replaced_bytes"] = (
                 lambda root, m=repl_mod: (root / _module(m).BASE).read_bytes()
             )
         return hooks
 
     if adapter == "bare_patch_package":
-        dep_mod = str(spec["dep_module"])
-        proposed = pathlib.Path(spec["proposed_dir"])
-        rec_path = pathlib.Path(spec["record_path"])
-        spec_path = pathlib.Path(spec["spec_path"])
-        gov_path = pathlib.Path(spec["governing_path"])
+        dep_mod = _require_nonempty_str(spec, "dep_module", f"{entry_key}.builder")
+        proposed = pathlib.Path(_require_nonempty_str(spec, "proposed_dir", f"{entry_key}.builder"))
+        rec_path = pathlib.Path(_require_nonempty_str(spec, "record_path", f"{entry_key}.builder"))
+        spec_path = pathlib.Path(_require_nonempty_str(spec, "spec_path", f"{entry_key}.builder"))
+        gov_path = pathlib.Path(_require_nonempty_str(spec, "governing_path", f"{entry_key}.builder"))
         subjects = applied_subjects or POC_SUBJECTS
 
         def _findings(root, p=proposed, s=subjects, sp=spec_path, gp=gov_path, dm=dep_mod):
@@ -621,7 +638,7 @@ def _build_hooks(
         }
 
     # p115_reference
-    mod_name = str(spec["module"])
+    mod_name = _require_nonempty_str(spec, "module", f"{entry_key}.builder")
 
     def _default_p115_apply(root: pathlib.Path) -> int:
         return _module("record_versioned_signoff").p115_package_apply(root)
@@ -1094,26 +1111,51 @@ def render_versioned_ledger_row(
     record_text: str,
     aggregate_block: str,
     review_rel: str,
+    *,
+    order: int = 0,
 ) -> dict[str, Any]:
-    """Render a derived act-ledger entry matching ``act_ledger.json``'s shape."""
+    """Render a derived act-ledger entry matching ``act_ledger.json``'s schema."""
     start, end = block_markers(pkg, version)
-    rec_path = record_rel(pkg, version).as_posix()
+    rec = record_rel(pkg, version)
+    rec_path = rec.as_posix()
     raw_file = root / review_rel
     review_raws = (
         [{"path": review_rel, "sha256": sha256_file(raw_file)}]
         if raw_file.is_file()
         else []
     )
-    manifest_info = None
-    if pkg.subject is not None and (root / pkg.subject).is_file():
-        manifest_info = {
-            "path": pkg.subject.as_posix(),
-            "sha256": sha256_file(root / pkg.subject),
-        }
+    manifest_path: pathlib.Path | None = None
+    if pkg.key in VERSIONED_LATER:
+        cand_man = VERSIONED_LATER[pkg.key][1]
+        if cand_man.as_posix() != rec_path and (root / cand_man).is_file():
+            manifest_path = cand_man
+    if manifest_path is None and pkg.subject is not None:
+        sname = pkg.subject.name
+        if ("MANIFEST" in sname or sname.endswith("-subject.json")) and (
+            "SITTING-MANIFEST" not in sname
+        ) and (root / pkg.subject).is_file():
+            manifest_path = pkg.subject
+    manifest_info = (
+        {"path": manifest_path.as_posix(), "sha256": sha256_file(root / manifest_path)}
+        if manifest_path is not None
+        else None
+    )
+    subjects: list[dict[str, str]] = []
+    if manifest_path is not None and manifest_path.suffix == ".txt":
+        for sha, path_str in parse_manifest_rows(
+            (root / manifest_path).read_text(encoding="utf-8")
+        ):
+            subjects.append({"path": path_str, "sha256": sha})
+    elif pkg.installed is not None:
+        shas = INSTALLED_SHA_LINE_RE.findall(record_text)
+        if shas:
+            subjects.append({"path": pkg.installed.as_posix(), "sha256": shas[0]})
+    elif pkg.applied_subjects:
+        for sha, path_str in ROW_RE.findall(record_text):
+            subjects.append({"path": path_str, "sha256": sha})
     return {
-        "id": f"versioned-signoff-{pkg.key}-v{version.replace('.', '-')}",
-        "kind": "versioned_signoff",
-        "tag": tag_for(pkg, version),
+        "id": _ledger_slug(rec.stem),
+        "order": order,
         "record": {"path": rec_path, "sha256": sha256_text(record_text)},
         "aggregate_block": {
             "kind": "marker",
@@ -1123,6 +1165,8 @@ def render_versioned_ledger_row(
         },
         "manifest": manifest_info,
         "review_raws": review_raws,
+        "subjects": subjects,
+        "superseded_by": [],
     }
 
 
@@ -1473,18 +1517,25 @@ def load_phrase_acts(
             rev_unknown = set(rev_raw) - _PHRASE_REVIEW_KEYS
             if rev_unknown:
                 raise ValueError(f"{key}: unknown review keys {sorted(rev_unknown)}")
+            rev_path_s = _require_nonempty_str(rev_raw, "path", f"{key}.review")
+            for bkey in ("require_commit", "validate_findings"):
+                if bkey not in rev_raw or not isinstance(rev_raw[bkey], bool):
+                    raise ValueError(f"{key}.review: missing or non-boolean key {bkey!r}")
             bind_target = str(rev_raw.get("bind_target", ""))
             if bind_target != "manifest_file":
                 raise ValueError(f"{key}: invalid review bind_target {bind_target!r}")
             disp_mode = str(rev_raw.get("disposition_mode", "standard"))
             if disp_mode not in ("standard", "prose_numbered"):
                 raise ValueError(f"{key}: invalid disposition_mode {disp_mode!r}")
+            disp_val = rev_raw.get("disposition")
+            if disp_val is not None and (not isinstance(disp_val, str) or not disp_val):
+                raise ValueError(f"{key}.review: disposition must be a non-empty string")
             review_spec = PhraseReviewSpec(
-                path=str(rev_raw["path"]),
-                require_commit=bool(rev_raw["require_commit"]),
-                validate_findings=bool(rev_raw["validate_findings"]),
+                path=rev_path_s,
+                require_commit=rev_raw["require_commit"],
+                validate_findings=rev_raw["validate_findings"],
                 bind_target=bind_target,
-                disposition=str(rev_raw["disposition"]) if rev_raw.get("disposition") else None,
+                disposition=disp_val,
                 disposition_mode=disp_mode,
             )
 
@@ -1494,22 +1545,28 @@ def load_phrase_acts(
             if not isinstance(raw_secs, list) or not raw_secs:
                 raise ValueError(f"{key}: sectioned_ceremony requires non-empty sections")
             for sec in raw_secs:
+                if not isinstance(sec, dict):
+                    raise ValueError(f"{key}: each section must be a JSON object")
                 sec_unknown = set(sec) - _PHRASE_SECTION_KEYS
                 if sec_unknown:
                     raise ValueError(f"{key}: unknown section keys {sorted(sec_unknown)}")
+                sec_heading = _require_nonempty_str(sec, "heading", f"{key}.sections")
                 sec_kind = str(sec.get("kind", ""))
                 if sec_kind not in ("template", "manifest_rows_table"):
                     raise ValueError(f"{key}: invalid section kind {sec_kind!r}")
                 sections.append(PhraseSectionSpec(
-                    heading=str(sec["heading"]),
+                    heading=sec_heading,
                     kind=sec_kind,
                     body=str(sec.get("body", "")),
                     intro=str(sec.get("intro", "")),
                     outro=str(sec.get("outro", "")),
                 ))
         else:
-            if not entry.get("phrase_intro") or not entry.get("body_paragraphs"):
-                raise ValueError(f"{key}: flat_mirror requires phrase_intro and body_paragraphs")
+            if not isinstance(entry.get("phrase_intro"), str) or not entry.get("phrase_intro"):
+                raise ValueError(f"{key}: flat_mirror requires non-empty string phrase_intro")
+            bp = entry.get("body_paragraphs")
+            if not isinstance(bp, list) or not bp or not all(isinstance(p, str) for p in bp):
+                raise ValueError(f"{key}: flat_mirror requires non-empty list body_paragraphs")
 
         acts[key] = PhraseActDescriptor(
             key=key,
@@ -1637,7 +1694,7 @@ def validate_phrase_review(
     if not rev_path.is_file():
         raise ValueError(f"missing review raw: {desc.review.path}")
     raw_text = rev_path.read_text(encoding="utf-8")
-    _commit, _verdict, head_digest = parse_phrase_review_head(
+    _commit, verdict, head_digest = parse_phrase_review_head(
         raw_text, require_commit=desc.review.require_commit
     )
     if head_digest != manifest_sha:
@@ -1646,27 +1703,53 @@ def validate_phrase_review(
             f"{manifest_sha[:12]}"
         )
     if desc.review.validate_findings:
-        if desc.review.disposition_mode == "prose_numbered":
-            findings = review_findings(raw_text)
+        findings = review_findings(raw_text)
+        if verdict == "CONFIRM WITH EXCEPTIONS":
+            if not findings:
+                raise ValueError(
+                    "CONFIRM WITH EXCEPTIONS carries no countable finding; "
+                    "a notes-only verdict with no note is a parse failure"
+                )
             bad = {n: s for n, s in findings.items() if s != "note"}
             if bad:
-                raise ValueError(f"review carries non-note findings {bad}")
-            if not desc.review.disposition:
-                raise ValueError("prose_numbered disposition requires a disposition path")
-            disp_file = root / desc.review.disposition
-            if not disp_file.is_file():
-                raise ValueError(f"missing disposition record: {desc.review.disposition}")
-            disp_text = disp_file.read_text(encoding="utf-8")
-            if disp_text.count(f"`{desc.review.path}`") != 1:
-                raise ValueError("disposition record does not cite the reviewed raw once")
-            numbered = {int(n) for n in re.findall(r"^(\d+)\. \*\*", disp_text, re.MULTILINE)}
-            if numbered != set(findings):
                 raise ValueError(
-                    f"disposition note numbers {sorted(numbered)} do not match "
-                    f"review findings {sorted(findings)}"
+                    f"review carries non-note findings {bad}; "
+                    "only a notes-only round clears the bytes"
+                )
+            if desc.review.disposition_mode == "prose_numbered":
+                if not desc.review.disposition:
+                    raise ValueError(
+                        "prose_numbered disposition requires a disposition path"
+                    )
+                disp_file = root / desc.review.disposition
+                if not disp_file.is_file():
+                    raise ValueError(
+                        f"missing disposition record: {desc.review.disposition}"
+                    )
+                disp_text = disp_file.read_text(encoding="utf-8")
+                if disp_text.count(f"`{desc.review.path}`") != 1:
+                    raise ValueError(
+                        "disposition record does not cite the reviewed raw once"
+                    )
+                numbered = {
+                    int(n) for n in re.findall(r"^(\d+)\. \*\*", disp_text, re.MULTILINE)
+                }
+                if numbered != set(findings):
+                    raise ValueError(
+                        f"disposition note numbers {sorted(numbered)} do not match "
+                        f"review findings {sorted(findings)}"
+                    )
+            else:
+                validate_disposition(
+                    root, desc.review.path, desc.review.disposition, findings
                 )
         else:
-            validate_review(root, desc.review.path, desc.review.disposition)
+            bad = {n: s for n, s in findings.items() if s != "note"}
+            if bad:
+                raise ValueError(
+                    f"CONFIRM review carries non-note findings {bad}; "
+                    "the verdict contradicts its own findings"
+                )
     return sha256_file(rev_path)
 
 
@@ -1766,8 +1849,10 @@ def render_phrase_ledger_row(
     record_text: str,
     aggregate_block: str,
     manifest_sha: str,
+    *,
+    order: int = 0,
 ) -> dict[str, Any]:
-    """Render a derived act-ledger entry matching ``act_ledger.json``'s shape."""
+    """Render a derived act-ledger entry matching ``act_ledger.json``'s schema."""
     agg = desc.aggregate
     vals = _phrase_slot_dict(slots, manifest_sha, None)
     if agg.kind in ("marker_mirror", "marker_template"):
@@ -1790,10 +1875,17 @@ def render_phrase_ledger_row(
             "path": desc.review.path,
             "sha256": sha256_file(root / desc.review.path),
         })
+    subjects: list[dict[str, str]] = []
+    if desc.digest_source == "manifest_row" and desc.digest_target:
+        subjects.append({"path": desc.digest_target, "sha256": slots.digest})
+    elif (root / desc.manifest_path).is_file():
+        for sha, path_str in parse_manifest_rows(
+            (root / desc.manifest_path).read_text(encoding="utf-8")
+        ):
+            subjects.append({"path": path_str, "sha256": sha})
     return {
-        "id": desc.key,
-        "kind": "phrase_act",
-        "tag": desc.tag,
+        "id": _ledger_slug(desc.record_path.stem),
+        "order": order,
         "record": {
             "path": desc.record_path.as_posix(),
             "sha256": sha256_text(record_text),
@@ -1804,6 +1896,8 @@ def render_phrase_ledger_row(
             "sha256": manifest_sha,
         },
         "review_raws": review_raws,
+        "subjects": subjects,
+        "superseded_by": [],
     }
 
 
@@ -2024,8 +2118,9 @@ def engine_selftest() -> list[tuple[str, bool]]:
         # 1a. manifest_file + flat_mirror + review
         manifest_rel = pathlib.Path("pkg/test-flat/MANIFEST.txt")
         (tmp / manifest_rel).parent.mkdir(parents=True, exist_ok=True)
+        hello_sha = sha256_text("hello\n")
         (tmp / manifest_rel).write_text(
-            f"# TEST MANIFEST\n{sha256_text('hello\n')}  docs/a.md\n", encoding="utf-8"
+            f"# TEST MANIFEST\n{hello_sha}  docs/a.md\n", encoding="utf-8"
         )
         man_sha = sha256_file(tmp / manifest_rel)
         rev_rel = "docs/reviews/R-TEST-FLAT-RAW.md"
@@ -2265,8 +2360,8 @@ def engine_selftest() -> list[tuple[str, bool]]:
         (tmp / DECISIONS).mkdir(parents=True, exist_ok=True)
         (tmp / AGGREGATE_REL).write_text("# Acceptance act record\n", encoding="utf-8")
         (tmp / "pkg/stub").mkdir(parents=True, exist_ok=True)
-        (tmp / "pkg/stub/subject.txt").write_text("reviewed bytes\n", encoding="utf-8")
-        subj_sha = sha256_file(tmp / "pkg/stub/subject.txt")
+        (tmp / "pkg/stub/STUB-MANIFEST.txt").write_text("reviewed bytes\n", encoding="utf-8")
+        subj_sha = sha256_file(tmp / "pkg/stub/STUB-MANIFEST.txt")
         commit = _commit_all(tmp, "initial stub package")
 
         rev_rel = "docs/reviews/R-STUB-RAW.md"
@@ -2288,7 +2383,7 @@ def engine_selftest() -> list[tuple[str, bool]]:
             check=lambda root: [],
             apply=lambda root: ((root / "applied.txt").write_text("ok\n", encoding="utf-8"), 0)[1],
             applied=lambda root: (root / "applied.txt").is_file(),
-            subject=pathlib.Path("pkg/stub/subject.txt"),
+            subject=pathlib.Path("pkg/stub/STUB-MANIFEST.txt"),
         )
         with contextlib.redirect_stdout(io.StringIO()):
             rc = record_versioned_signoff(

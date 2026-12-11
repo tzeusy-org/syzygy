@@ -8,6 +8,7 @@ import dataclasses
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -102,6 +103,64 @@ def _non_310_imports(source: str, filename: str, allowed: frozenset[str]) -> lis
     return bad
 
 
+def _pre312_fstring_violations(source: str, filename: str) -> list[str]:
+    """Return PEP-701 f-string constructs invalid on Python 3.10/3.11.
+
+    On Python 3.10/3.11, ``ast.parse`` itself rejects PEP-701 f-strings with
+    ``SyntaxError``. On Python 3.12+, where PEP-701 is enabled natively, walk
+    every ``ast.JoinedStr`` / ``ast.FormattedValue`` using exact UTF-8 byte
+    offsets and reject backslashes, raw newlines, or the enclosing f-string's
+    own quote delimiter inside expression spans.
+    """
+    violations: list[str] = []
+    try:
+        tree = ast.parse(source, filename=filename)
+    except SyntaxError as exc:
+        return [f"{filename}:{exc.lineno}: SyntaxError: {exc.msg}"]
+    if sys.version_info < (3, 12):
+        return violations
+    line_bytes = source.encode("utf-8").splitlines(keepends=True)
+
+    def _slice(node: ast.AST) -> str:
+        if not (hasattr(node, "lineno") and hasattr(node, "end_lineno")):
+            return ""
+        start_ln, start_col = node.lineno - 1, node.col_offset
+        end_ln, end_col = node.end_lineno - 1, node.end_col_offset
+        if start_ln == end_ln:
+            return line_bytes[start_ln][start_col:end_col].decode("utf-8", errors="replace")
+        parts = [line_bytes[start_ln][start_col:]]
+        for ln in range(start_ln + 1, end_ln):
+            parts.append(line_bytes[ln])
+        parts.append(line_bytes[end_ln][:end_col])
+        return b"".join(parts).decode("utf-8", errors="replace")
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.JoinedStr):
+            continue
+        outer = _slice(node)
+        quote = ""
+        m = re.match(r"^[rRuUbBfF]{1,2}('''|\"\"\"|'|\")", outer)
+        if m:
+            quote = m.group(1)
+        for val in node.values:
+            if not isinstance(val, ast.FormattedValue):
+                continue
+            expr_src = _slice(val.value)
+            if "\\" in expr_src:
+                violations.append(
+                    f"{filename}:{val.lineno}: backslash in f-string expression: {expr_src!r}"
+                )
+            if "\n" in expr_src or "\r" in expr_src:
+                violations.append(
+                    f"{filename}:{val.lineno}: newline in f-string expression: {expr_src!r}"
+                )
+            if quote and len(quote) == 1 and quote in expr_src:
+                violations.append(
+                    f"{filename}:{val.lineno}: matching quote {quote!r} in f-string expression: {expr_src!r}"
+                )
+    return violations
+
+
 class StdlibBoundaryTest(unittest.TestCase):
     def _allowed(self) -> frozenset[str]:
         return (PY310_STDLIB_ALLOWLIST & set(sys.stdlib_module_names)) | {"syzygy_gov"}
@@ -126,12 +185,25 @@ class StdlibBoundaryTest(unittest.TestCase):
             ],
         )
         for py_file in py_files:
-            bad = _non_310_imports(
-                py_file.read_text(encoding="utf-8"), str(py_file), allowed
-            )
+            src = py_file.read_text(encoding="utf-8")
+            bad = _non_310_imports(src, str(py_file), allowed)
             self.assertEqual(
                 bad, [], f"{py_file.name} imports non-3.10-stdlib modules: {bad}"
             )
+            fstr_bad = _pre312_fstring_violations(src, str(py_file))
+            self.assertEqual(
+                fstr_bad, [], f"{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}"
+            )
+
+    def test_rejects_pep701_fstrings(self) -> None:
+        # Must catch backslashes and matching quotes inside f-string expressions
+        # on both Python 3.10/3.11 (SyntaxError) and Python 3.12+ (AST check).
+        bad_backslash = 'x = f"a {fn(\'hi\\\\n\')}"\n'
+        bad_quote = 'x = f"a {fn("hi")}"\n'
+        good_fstr = 's = "hi\\n"\nx = f"a {fn(s)}"\n'
+        self.assertTrue(_pre312_fstring_violations(bad_backslash, "<mutant-bs>"))
+        self.assertTrue(_pre312_fstring_violations(bad_quote, "<mutant-q>"))
+        self.assertEqual(_pre312_fstring_violations(good_fstr, "<good>"), [])
 
     def test_rejects_post_310_stdlib_and_third_party_modules(self) -> None:
         allowed = self._allowed()
@@ -603,7 +675,20 @@ class ActRecorderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unknown builder adapter"):
                 recorder.load_versioned_signoffs(p_adp)
 
-            # Unknown key and invalid layout in phrase act rejected
+            # Missing nested builder keys raise ValueError (not KeyError)
+            for idx_mod, mut_builder in (
+                (0, {"adapter": "legacy_manifest"}),
+                (3, {"adapter": "tuple_manifest", "module": "m"}),
+                (11, {"adapter": "bare_patch_package", "dep_module": "m"}),
+            ):
+                raw_m = json.loads(recorder.VERSIONED_CATALOG_PATH.read_text(encoding="utf-8"))
+                raw_m["entries"][idx_mod]["builder"] = mut_builder
+                pm = t / f"vs_missing_{idx_mod}.json"
+                pm.write_text(json.dumps(raw_m), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "missing or invalid"):
+                    recorder.load_versioned_signoffs(pm)
+
+            # Unknown key, invalid layout, invalid aggregate.kind, invalid bind_target, missing nested review/section keys
             raw_pa = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
             raw_pa["entries"][0]["unknown_field"] = True
             pa_unk = t / "pa_unk.json"
@@ -618,6 +703,49 @@ class ActRecorderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid layout"):
                 recorder.load_phrase_acts(pa_lay)
 
+            raw_pa3 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_pa3["entries"][0]["aggregate"]["kind"] = "bogus_agg"
+            pa_agg = t / "pa_agg.json"
+            pa_agg.write_text(json.dumps(raw_pa3), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid aggregate kind"):
+                recorder.load_phrase_acts(pa_agg)
+
+            raw_pa4 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            raw_pa4["entries"][0]["review"]["bind_target"] = "wrong_target"
+            pa_bt = t / "pa_bt.json"
+            pa_bt.write_text(json.dumps(raw_pa4), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid review bind_target"):
+                recorder.load_phrase_acts(pa_bt)
+
+            raw_pa5 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            del raw_pa5["entries"][0]["review"]["path"]
+            pa_rpath = t / "pa_rpath.json"
+            pa_rpath.write_text(json.dumps(raw_pa5), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or invalid"):
+                recorder.load_phrase_acts(pa_rpath)
+
+            raw_pa6 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            del raw_pa6["entries"][0]["review"]["require_commit"]
+            pa_rrc = t / "pa_rrc.json"
+            pa_rrc.write_text(json.dumps(raw_pa6), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or non-boolean"):
+                recorder.load_phrase_acts(pa_rrc)
+
+            raw_pa7 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            # entry[2] is sectioned_ceremony
+            raw_pa7["entries"][2]["sections"][0] = "not-a-dict"
+            pa_sec = t / "pa_sec.json"
+            pa_sec.write_text(json.dumps(raw_pa7), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "each section must be a JSON object"):
+                recorder.load_phrase_acts(pa_sec)
+
+            raw_pa8 = json.loads(recorder.PHRASE_CATALOG_PATH.read_text(encoding="utf-8"))
+            del raw_pa8["entries"][2]["sections"][0]["heading"]
+            pa_sh = t / "pa_sh.json"
+            pa_sh.write_text(json.dumps(raw_pa8), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or invalid"):
+                recorder.load_phrase_acts(pa_sh)
+
     def test_engine_selftest_passes(self) -> None:
         results = recorder.engine_selftest()
         self.assertGreaterEqual(len(results), 24)
@@ -629,7 +757,11 @@ class ActRecorderTest(unittest.TestCase):
         dec = repo_root / recorder.DECISIONS
         agg = recorder.aggregate_text(repo_root)
 
-        # 1. ALL 27 committed *-SIGNOFF-v*.md records + 27 aggregate blocks
+        # 1. ALL 27 committed *-SIGNOFF-v*.md records + 27 aggregate blocks + act_ledger.json parity
+        ledger_data = json.loads((SCRIPTS_DIR / "syzygy_gov/act_ledger.json").read_text(encoding="utf-8"))
+        ledger_by_record = {
+            e["record"]["path"]: e for e in ledger_data["entries"] if e.get("record")
+        }
         vs = recorder.load_versioned_signoffs()
         signoffs = sorted(dec.glob("*-SIGNOFF-v*.md"))
         self.assertEqual(len(signoffs), 27)
@@ -671,8 +803,17 @@ class ActRecorderTest(unittest.TestCase):
             self.assertEqual(txt, rendered, f"record mismatch: {path.name}")
             block = recorder.render_aggregate(pkg, ver, fields["Date"], fields["Review"], verdict, disp)
             self.assertEqual(agg.count(block), 1, f"aggregate block mismatch: {path.name}")
+            lrow = recorder.render_versioned_ledger_row(
+                repo_root, pkg, ver, rendered, block, fields["Review"]
+            )
+            lref = ledger_by_record[path.relative_to(repo_root).as_posix()]
+            self.assertEqual(set(lrow.keys()), set(lref.keys()))
+            self.assertEqual(lrow["id"], lref["id"])
+            self.assertEqual(lrow["record"], lref["record"])
+            self.assertEqual(lrow["aggregate_block"], lref["aggregate_block"])
+            self.assertEqual(lrow["review_raws"], lref["review_raws"])
 
-        # 2. ALL 7 distinct phrase-act shapes (record + aggregate + ledger row)
+        # 2. ALL 7 distinct phrase-act shapes (record + aggregate + ledger row parity vs act_ledger.json)
         pa = recorder.load_phrase_acts()
         self.assertEqual(len(pa), 7)
         for key, desc in sorted(pa.items()):
@@ -680,6 +821,22 @@ class ActRecorderTest(unittest.TestCase):
             with redirect_stdout(buf):
                 rc = recorder.check_phrase_act(repo_root, desc)
             self.assertEqual(rc, 0, f"{key} failed: {buf.getvalue()}")
+            rec_txt = (repo_root / desc.record_path).read_text(encoding="utf-8")
+            slots = recorder.parse_phrase_act_record(desc, rec_txt)
+            _exp, man_sha = recorder.resolve_phrase_expected_digest(repo_root, desc)
+            rev_sha = recorder.validate_phrase_review(repo_root, desc, man_sha)
+            agg_blk = recorder.render_phrase_aggregate(
+                desc, slots, record_text=rec_txt, manifest_sha=man_sha, review_sha=rev_sha
+            )
+            lrow = recorder.render_phrase_ledger_row(
+                repo_root, desc, slots, rec_txt, agg_blk, man_sha
+            )
+            lref = ledger_by_record[desc.record_path.as_posix()]
+            self.assertEqual(set(lrow.keys()), set(lref.keys()))
+            self.assertEqual(lrow["id"], lref["id"])
+            self.assertEqual(lrow["record"], lref["record"])
+            self.assertEqual(lrow["aggregate_block"], lref["aggregate_block"])
+            self.assertEqual(lrow["review_raws"], lref["review_raws"])
 
         # 3. Structural audit of ALL 49 decisions/*-ACT.md files (41 phrase + 8 non-phrase)
         summary, audit_findings = recorder.audit_all_phrase_act_records(repo_root)
@@ -717,6 +874,11 @@ class ActRecorderTest(unittest.TestCase):
             recorder.parse_phrase_review_head(
                 f"Title: x\nVerdict: CONFIRM\nReviewer: a\nOther: b\nManifest SHA-256: {sha}\n",
                 require_commit=False,
+            )
+        with self.assertRaisesRegex(ValueError, "must carry `Manifest SHA-256:`"):
+            recorder.parse_phrase_review_head(
+                f"# R\nReviewed commit: {commit}\nPackage digest: {sha}\nVerdict: CONFIRM\n",
+                require_commit=True,
             )
 
         two_head = (
@@ -797,6 +959,65 @@ class ActRecorderTest(unittest.TestCase):
             disp.write_text("Cites `docs/reviews/R-RAW.md`.\n1. **One**\n", encoding="utf-8")
             self.assertEqual(recorder.validate_phrase_review(t, desc, msha), digest.sha256_file(raw))
 
+            # Finding 2: prose_numbered must fail closed on zero findings AND on blocking findings
+            raw_zero = (
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\n"
+                "Verdict: CONFIRM WITH EXCEPTIONS\n\n## Findings\n\nNo findings.\n"
+            )
+            raw.write_text(raw_zero, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no countable finding"):
+                recorder.validate_phrase_review(t, desc, msha)
+
+            raw_blk = (
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\n"
+                "Verdict: CONFIRM WITH EXCEPTIONS\n\n## Findings\n\n**Finding 1 — bad** (blocking)\n"
+            )
+            raw.write_text(raw_blk, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non-note findings"):
+                recorder.validate_phrase_review(t, desc, msha)
+
+            raw_confirm_blk = (
+                f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\n"
+                "Verdict: CONFIRM\n\n## Findings\n\n**Finding 1 — bad** (blocking)\n"
+            )
+            raw.write_text(raw_confirm_blk, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "contradicts"):
+                recorder.validate_phrase_review(t, desc, msha)
+
+            # Finding 2: standard mode with require_commit=False + validate_findings=True works without Reviewed commit
+            std_nocommit_desc = dataclasses.replace(
+                desc,
+                review=recorder.PhraseReviewSpec(
+                    path="docs/reviews/R-RAW.md", disposition="STD-DISP.md",
+                    disposition_mode="standard", require_commit=False,
+                    validate_findings=True, bind_target="manifest_file",
+                ),
+            )
+            (t / "STD-DISP.md").write_text(
+                "Reviewed record: docs/reviews/R-RAW.md\n\n### 1 — note\n\nRetained.\n",
+                encoding="utf-8",
+            )
+            raw.write_text(
+                f"Title: Review\nManifest SHA-256: {msha}\nVerdict: CONFIRM WITH EXCEPTIONS\nReviewer: a\n\n"
+                "## Findings\n\n**Finding 1 — n** (note)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(recorder.validate_phrase_review(t, std_nocommit_desc, msha), digest.sha256_file(raw))
+            raw.write_text(
+                f"Title: Review\nManifest SHA-256: {msha}\nVerdict: CONFIRM WITH EXCEPTIONS\nReviewer: a\n\n"
+                "## Findings\n\nNo findings.\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "no countable finding"):
+                recorder.validate_phrase_review(t, std_nocommit_desc, msha)
+
+            # Finding 3: duplicate manifest rows refused by resolve_phrase_expected_digest
+            dup_man = t / "DUP-MANIFEST.txt"
+            dup_man.write_text(f"{sha}  target.json\n{sha}  target.json\n", encoding="utf-8")
+            dup_desc = dataclasses.replace(desc, manifest_path=pathlib.Path("DUP-MANIFEST.txt"))
+            with self.assertRaisesRegex(ValueError, "holds 2 rows"):
+                recorder.resolve_phrase_expected_digest(t, dup_desc)
+
             # Bare CONFIRM contradicting blocking finding fails
             raw.write_text(
                 f"# R\nReviewed commit: {commit}\nManifest SHA-256: {msha}\nVerdict: CONFIRM\n\n"
@@ -827,6 +1048,13 @@ class ActRecorderTest(unittest.TestCase):
                     f"# T\n\nDate: 2026-10-02\n\nRecorded at (UTC): 2026-10-02T10:00:00Z\n\n"
                     f"Exact digest (SHA-256): `{msha}`\n\n```text\nWRONG K: {msha}\n```\n",
                 )
+            with self.assertRaisesRegex(ValueError, "carries 2"):
+                recorder.parse_phrase_act_record(
+                    sec_desc,
+                    f"# T\n\nDate: 2026-10-02\n\nRecorded at (UTC): 2026-10-02T10:00:00Z\n\n"
+                    f"Exact digest (SHA-256): `{msha}`\nExact digest (SHA-256): `{msha}`\n\n"
+                    f"```text\nADOPT K: {msha}\n```\n",
+                )
             with self.assertRaisesRegex(ValueError, "disagrees with phrase digest"):
                 recorder.parse_phrase_act_record(
                     sec_desc,
@@ -846,10 +1074,21 @@ class ActRecorderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not equal manifest SHA-256"):
                 recorder.validate_phrase_review(t, sec_desc, msha)
 
-            # Direct check_phrase_act pins for copies != 1 and manifest digest mismatch
+            # Direct check_phrase_act & record_phrase_act pins
             (t / recorder.DECISIONS).mkdir(parents=True, exist_ok=True)
             (t / recorder.AGGREGATE_REL).write_text("# Record\n", encoding="utf-8")
             plain_desc = dataclasses.replace(sec_desc, review=None)
+            buf_dt = io.StringIO()
+            with redirect_stdout(buf_dt):
+                self.assertEqual(
+                    recorder.record_phrase_act(
+                        t, plain_desc, f"ADOPT K: {msha}",
+                        date="2026-10-02", instant="2026-10-03T10:00:00Z",
+                    ),
+                    1,
+                )
+            self.assertIn("must fall on --date", buf_dt.getvalue())
+
             buf = io.StringIO()
             with redirect_stdout(buf):
                 self.assertEqual(
@@ -874,6 +1113,60 @@ class ActRecorderTest(unittest.TestCase):
             with redirect_stdout(buf_man):
                 self.assertEqual(recorder.check_phrase_act(t, plain_desc), 1)
             self.assertIn("does not equal expected manifest", buf_man.getvalue())
+
+            # Negative fixtures for audit_all_phrase_act_records
+            (t / recorder.DECISIONS / "BAD-HDR-ACT.md").write_text(
+                f"# Bad hdr\n\nExact digest (SHA-256): `{'e' * 64}`\n\n```text\nADOPT BAD: {msha}\n```\n",
+                encoding="utf-8",
+            )
+            _sum_bad, audit_errs = recorder.audit_all_phrase_act_records(t)
+            self.assertTrue(any("!= phrase digest" in e for e in audit_errs), audit_errs)
+            self.assertTrue(any("absent from" in e for e in audit_errs), audit_errs)
+
+            # Versioned sign-off check_versioned_signoff copies != 1 pin:
+            # add a second marker block with a *differing* body so agg.count(exact_block) == 1
+            # while copies == 2 — ONLY `copies != 1` catches it!
+            with tempfile.TemporaryDirectory() as vs_dir:
+                vt = pathlib.Path(vs_dir)
+                recorder._init_temp_git(vt)
+                (vt / recorder.DECISIONS).mkdir(parents=True, exist_ok=True)
+                (vt / recorder.AGGREGATE_REL).write_text("# Record\n", encoding="utf-8")
+                (vt / "pkg/s").mkdir(parents=True, exist_ok=True)
+                (vt / "pkg/s/STUB-MANIFEST.txt").write_text("bytes\n", encoding="utf-8")
+                s_sha = digest.sha256_file(vt / "pkg/s/STUB-MANIFEST.txt")
+                c_sha = recorder._commit_all(vt, "init")
+                r_rel = "docs/reviews/R-S-RAW.md"
+                (vt / r_rel).parent.mkdir(parents=True, exist_ok=True)
+                (vt / r_rel).write_text(
+                    f"# Review — s-pkg\nReviewed commit: {c_sha}\nManifest SHA-256: {s_sha}\n"
+                    "Verdict: CONFIRM\n\n## Findings\n\nNo findings.\n",
+                    encoding="utf-8",
+                )
+                spkg = recorder.Package(
+                    key="s-pkg", title="S pkg", kind="behavior amendment",
+                    candidate=pathlib.Path("pkg/s"), record_stem="S-PKG",
+                    check=lambda r: [],
+                    apply=lambda r: ((r / "applied.txt").write_text("ok\n", encoding="utf-8"), 0)[1],
+                    applied=lambda r: (r / "applied.txt").is_file(),
+                    subject=pathlib.Path("pkg/s/STUB-MANIFEST.txt"),
+                )
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(
+                        recorder.record_versioned_signoff(
+                            vt, spkg, "1.0", "2026-10-02", 'Selected "v1.0"', r_rel, None
+                        ),
+                        0,
+                    )
+                start_m, end_m = recorder.block_markers(spkg, "1.0")
+                cur_agg = (vt / recorder.AGGREGATE_REL).read_text(encoding="utf-8")
+                (vt / recorder.AGGREGATE_REL).write_text(
+                    cur_agg + f"\n{start_m}\n## Altered duplicate\n{end_m}\n",
+                    encoding="utf-8",
+                )
+                buf_vdup = io.StringIO()
+                with redirect_stdout(buf_vdup):
+                    self.assertEqual(recorder.check_versioned_signoff(vt, spkg, "1.0"), 1)
+                self.assertIn("aggregate copies=2", buf_vdup.getvalue())
 
     def test_cli_and_record_versioned_signoff_facade_parity(self) -> None:
         import record_versioned_signoff as rvs
