@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: sources</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="../shell.css" data-pex-shell="style"></head>
+<body><nav data-pex-shell="disclosure" data-pex-disclosure="An author session of this run read the raw clone unscreened. A secret in the clone may have reached each provider it names: anthropic."><a href="../disclosure.html">About this run: providers and disclosure</a></nav><p data-pex-shell="navigation"><a href="../index.html">Contents of this explanation</a></p><p data-pex-shell="authorship">This account was composed by a model session: recipe <code>a20c3c0b25be3dd24f2aeb45cf83502665dc4b71bc68f4cff14f1434bedc3628</code>, provider <code>anthropic</code>. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One call, step by step</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures, timeouts and defaults</a></li>
+    <li><a href="sources.html" aria-current="page" class="current">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">Sources</h1>
+<p data-pex-framing="">Every file this site cites, with what it holds. Paths are relative to the project's root at the commit this site describes.</p>
+
+<section id="library">
+  <h2 data-pex-framing="">The library, <code>src/requests/</code></h2>
+  <dl>
+    <dt data-pex-framing=""><code>src/requests/__init__.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/__init__.py#L6-L35"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-1"></span>The package docstring with its one-line description and usage examples; <span data-pex-ref="src/requests/__init__.py#L60-L124"><span data-pex-shell="anchor" id="pex-cite-2"></span>the import-time version checks of urllib3 and chardet or charset_normalizer<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-2">[evidence: src/requests/__init__.py, lines 60 to 124]</a></span></span>; <span data-pex-ref="src/requests/__init__.py#L171-L186"><span data-pex-shell="anchor" id="pex-cite-3"></span>the re-exports that make <code>requests.get</code> and the rest reachable<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-3">[evidence: src/requests/__init__.py, lines 171 to 186]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-1">[evidence: src/requests/__init__.py, lines 6 to 35]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/api.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/api.py#L5"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-4"></span>The module functions callers use: <code>request</code>, which opens a Session per call, and <code>get</code>, <code>options</code>, <code>head</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code> on top of it (<span data-pex-ref="src/requests/api.py#L24-L180"><span data-pex-shell="anchor" id="pex-cite-5"></span>lines 24 to 180<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-5">[evidence: src/requests/api.py, lines 24 to 180]</a></span></span>).<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-4">[evidence: src/requests/api.py, line 5]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/sessions.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/sessions.py#L5-L6"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-6"></span>The <code>Session</code> object that keeps settings across requests: setting merges, preparation, <code>send</code>, adapter lookup, and the redirect loop in <span data-pex-ref="src/requests/sessions.py#L127-L134"><span data-pex-shell="anchor" id="pex-cite-7"></span><code>SessionRedirectMixin</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-7">[evidence: src/requests/sessions.py, lines 127 to 134]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-6">[evidence: src/requests/sessions.py, lines 5 to 6]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/models.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/models.py#L5"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-8"></span>The primary objects: <code>Request</code>, <span data-pex-ref="src/requests/models.py#L378-L451"><span data-pex-shell="anchor" id="pex-cite-9"></span><code>PreparedRequest</code> and its preparation steps<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-9">[evidence: src/requests/models.py, lines 378 to 451]</a></span></span>, and <span data-pex-ref="src/requests/models.py#L732"><span data-pex-shell="anchor" id="pex-cite-10"></span>the <code>Response</code> class<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-10">[evidence: src/requests/models.py, line 732]</a></span></span> with <code>content</code>, <code>text</code>, <code>json</code> and <code>raise_for_status</code>; <span data-pex-ref="src/requests/models.py#L95-L105"><span data-pex-shell="anchor" id="pex-cite-11"></span>the redirect statuses and the redirect limit<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-11">[evidence: src/requests/models.py, lines 95 to 105]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-8">[evidence: src/requests/models.py, line 5]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/adapters.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/adapters.py#L5-L6"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-12"></span>The transport adapters: <span data-pex-ref="src/requests/adapters.py#L158-L164"><span data-pex-shell="anchor" id="pex-cite-13"></span><code>HTTPAdapter</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-13">[evidence: src/requests/adapters.py, lines 158 to 164]</a></span></span>, which picks a urllib3 connection, sets certificate checking, resolves the timeout, calls urllib3, translates its errors and builds the Response; <span data-pex-ref="src/requests/adapters.py#L79-L82"><span data-pex-shell="anchor" id="pex-cite-14"></span>the pool and retry defaults<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-14">[evidence: src/requests/adapters.py, lines 79 to 82]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-12">[evidence: src/requests/adapters.py, lines 5 to 6]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/utils.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/utils.py#L5-L6"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-15"></span>Helper functions; cited here for <span data-pex-ref="src/requests/utils.py#L942-L962"><span data-pex-shell="anchor" id="pex-cite-16"></span>the default headers<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-16">[evidence: src/requests/utils.py, lines 942 to 962]</a></span></span>, <span data-pex-ref="src/requests/utils.py#L569-L591"><span data-pex-shell="anchor" id="pex-cite-17"></span>the encoding read from Content-Type<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-17">[evidence: src/requests/utils.py, lines 569 to 591]</a></span></span> and <span data-pex-ref="src/requests/utils.py#L81-L82"><span data-pex-shell="anchor" id="pex-cite-18"></span>the default CA bundle path<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-18">[evidence: src/requests/utils.py, lines 81 to 82]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-15">[evidence: src/requests/utils.py, lines 5 to 6]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/certs.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/certs.py#L7-L8"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-19"></span>Where the default CA bundle comes from: certifi, and only certifi.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-19">[evidence: src/requests/certs.py, lines 7 to 8]</a></span></dd>
+
+    <dt data-pex-framing=""><code>src/requests/exceptions.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/exceptions.py#L5"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-20"></span>The set of Requests' exceptions, rooted at <span data-pex-ref="src/requests/exceptions.py#L20"><span data-pex-shell="anchor" id="pex-cite-21"></span><code>RequestException</code><span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-21">[evidence: src/requests/exceptions.py, line 20]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-20">[evidence: src/requests/exceptions.py, line 5]</a></span></dd>
+  </dl>
+</section>
+
+<section id="other">
+  <h2 data-pex-framing="">Documents, packaging and tests</h2>
+  <dl>
+    <dt data-pex-framing=""><code>README.md</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="README.md#L9"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-22"></span>The project's front page: <span data-pex-ref="README.md#L9"><span data-pex-shell="anchor" id="pex-cite-23"></span>its one-line description<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-23">[evidence: README.md, line 9]</a></span></span>, a usage example, <span data-pex-ref="README.md#L26"><span data-pex-shell="anchor" id="pex-cite-24"></span>what it saves the caller from writing<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-24">[evidence: README.md, line 26]</a></span></span> and <span data-pex-ref="README.md#L38"><span data-pex-shell="anchor" id="pex-cite-25"></span>the supported Python versions<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-25">[evidence: README.md, line 38]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-22">[evidence: README.md, line 9]</a></span></dd>
+
+    <dt data-pex-framing=""><code>setup.py</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="setup.py#L3-L9"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-26"></span>A short install script that stops on Python older than 3.10 and otherwise calls <code>setup()</code> with no arguments.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-26">[evidence: setup.py, lines 3 to 9]</a></span></dd>
+
+    <dt data-pex-framing=""><code>docs/user/quickstart.rst</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L8-L9"><span data-pex-shell="kind">[what the subject declares] </span><span data-pex-shell="anchor" id="pex-cite-27"></span>The quickstart guide; cited here for <span data-pex-ref="docs/user/quickstart.rst#L480-L526"><span data-pex-shell="anchor" id="pex-cite-28"></span>redirection and history<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-28">[evidence: docs/user/quickstart.rst, lines 480 to 526]</a></span></span>, <span data-pex-ref="docs/user/quickstart.rst#L529-L549"><span data-pex-shell="anchor" id="pex-cite-29"></span>timeouts<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-29">[evidence: docs/user/quickstart.rst, lines 529 to 549]</a></span></span> and <span data-pex-ref="docs/user/quickstart.rst#L552-L569"><span data-pex-shell="anchor" id="pex-cite-30"></span>errors and exceptions<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-30">[evidence: docs/user/quickstart.rst, lines 552 to 569]</a></span></span>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-27">[evidence: docs/user/quickstart.rst, lines 8 to 9]</a></span></dd>
+
+    <dt data-pex-framing=""><code>tests/test_requests.py</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="tests/test_requests.py#L251-L260"><span data-pex-shell="kind">[what the implementation holds] </span><span data-pex-shell="anchor" id="pex-cite-31"></span>The main test module; cited here for the test that a chain of redirects stops at 30 with <code>TooManyRedirects</code>.<span data-pex-shell="evidence-route"> <a href="../evidence.html#pex-ref-31">[evidence: tests/test_requests.py, lines 251 to 260]</a></span></dd>
+  </dl>
+</section>
+
+<section id="not-admitted">
+  <h2 data-pex-framing="">What these sources do not settle</h2>
+  <p class="notknown" data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>The exact version ranges of the dependencies as the package declares them for installation are not known from this site's sources: <span data-pex-reason="">the packaging metadata that lists them is not among the files admitted for this run, and <code>setup.py</code> passes no arguments to <code>setup()</code>.</span></p>
+  <p class="notknown" data-pex-kind="unknown"><span data-pex-shell="kind">[Unknown] </span>How urllib3 opens sockets, pools connections and enforces timeouts and retries is not known from this site's sources: <span data-pex-reason="">urllib3 is a separate project and none of its files were admitted for this run.</span></p>
+</section>
+</main>
+<footer data-pex-framing="">
+  <p>An explanatory site, written from the project's files at one commit.</p>
+</footer>
+</body>
+</html>

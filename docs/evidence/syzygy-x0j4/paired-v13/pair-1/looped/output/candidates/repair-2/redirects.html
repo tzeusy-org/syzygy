@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests, explained: redirects</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+<nav data-pex-framing="">
+<ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="journey.html">One call, start to finish</a></li>
+<li><a href="redirects.html" aria-current="page" class="here">Redirects</a></li>
+<li><a href="failures.html">Failures, timeouts and defaults</a></li>
+<li><a href="sources.html">Sources</a></li>
+</ul>
+</nav>
+</header>
+<main>
+
+<h1 data-pex-framing="">Redirects</h1>
+
+<p data-pex-framing="">urllib3 is told not to follow redirects, so the session follows them itself. This page covers when a response counts as a redirect, what the session changes before it sends the next request, and where the loop stops.</p>
+
+<h2 data-pex-framing="">When a response counts as a redirect</h2>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L701">The adapter passes <code>redirect=False</code> to urllib3, so every 3xx reaches the session unfollowed.</p>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L881">A response is a redirect only if it has a <code>Location</code> header and its status is in <code>REDIRECT_STATI</code>.</p>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L95-L101"><code>REDIRECT_STATI</code> holds 301, 302, 303, 307 and 308. A 300 or 304 is never followed.</p>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L142-L151">The Location value is re-encoded from latin-1 to UTF-8 before use, because the underlying HTTP module decodes headers as latin-1.</p>
+
+<h2 data-pex-framing="">The loop</h2>
+
+<figure id="redirect-loop" data-pex-figure="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L200-L307">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 370" role="img" aria-label="The redirect loop in resolve_redirects">
+<g font-family="Helvetica, Arial, sans-serif" font-size="13">
+<rect x="220" y="10" width="200" height="34" rx="4" fill="#eef2f8" stroke="#1f4e8c"/>
+<text x="320" y="32" text-anchor="middle">Response arrives</text>
+<rect x="220" y="80" width="200" height="34" rx="17" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="320" y="102" text-anchor="middle">is_redirect?</text>
+<rect x="490" y="80" width="140" height="34" rx="4" fill="#eef6ef" stroke="#2f6b3a"/>
+<text x="560" y="102" text-anchor="middle">final Response</text>
+<rect x="180" y="160" width="280" height="34" rx="17" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="320" y="182" text-anchor="middle">len(history) &gt;= max_redirects?</text>
+<rect x="490" y="160" width="140" height="34" rx="4" fill="#fbecec" stroke="#9e2a2a"/>
+<text x="560" y="182" text-anchor="middle">TooManyRedirects</text>
+<rect x="180" y="240" width="280" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="320" y="262" text-anchor="middle">rebuild URL, method, headers, auth</text>
+<rect x="180" y="320" width="280" height="34" rx="4" fill="#ffffff" stroke="#1d1d1b"/>
+<text x="320" y="342" text-anchor="middle">send(allow_redirects=False)</text>
+</g>
+<g font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1b">
+<text x="452" y="90" text-anchor="middle">no</text>
+<text x="330" y="140">yes</text>
+<text x="475" y="170" text-anchor="middle">yes</text>
+<text x="330" y="220">no</text>
+<text x="106" y="215">next target</text>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L202">
+<line data-pex-edge="" x1="320" y1="44" x2="320" y2="72" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="320,80 315,72 325,72" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L204">
+<line data-pex-edge="" x1="420" y1="97" x2="482" y2="97" stroke="#2f6b3a" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="490,97 482,92 482,102" fill="#2f6b3a"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L204-L209">
+<line data-pex-edge="" x1="320" y1="114" x2="320" y2="152" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="320,160 315,152 325,152" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L216-L219">
+<line data-pex-edge="" x1="460" y1="177" x2="482" y2="177" stroke="#9e2a2a" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="490,177 482,172 482,182" fill="#9e2a2a"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L222-L273">
+<line data-pex-edge="" x1="320" y1="194" x2="320" y2="232" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="320,240 315,232 325,232" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L287-L301">
+<line data-pex-edge="" x1="320" y1="274" x2="320" y2="312" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="320,320 315,312 325,312" fill="#1d1d1b"/>
+</g>
+<g data-pex-ref="src/requests/sessions.py#L305-L307">
+<path data-pex-edge="" d="M 180 337 L 100 337 L 100 97 L 212 97" fill="none" stroke="#1d1d1b" stroke-width="1.5"/>
+<polygon data-pex-edge="" points="220,97 212,92 212,102" fill="#1d1d1b"/>
+</g>
+</svg>
+<figcaption>resolve_redirects loops until a response is not a redirect or the limit is reached.</figcaption>
+<div class="equivalent" data-pex-text-equivalent="">
+<ol>
+<li>Response arrives from the first send, and the session asks is_redirect?</li>
+<li>If no (no Location header, or a status outside 301, 302, 303, 307, 308), the loop ends and that response is the final Response.</li>
+<li>If yes, the response is added to the history and the session asks len(history) &gt;= max_redirects?</li>
+<li>If yes, the session raises TooManyRedirects, carrying that response.</li>
+<li>If no, the session closes the old response and does rebuild URL, method, headers, auth for a copy of the request.</li>
+<li>It then calls send(allow_redirects=False) with the rebuilt request.</li>
+<li>Following the next target arrow, the new response goes back to is_redirect? and the loop repeats.</li>
+</ol>
+</div>
+<p class="gap" data-pex-gap="redirect-loop">The figure leaves out the yield_requests mode, in which the loop hands back the rebuilt request instead of sending it. Session.send uses that mode only to fill Response.next when redirects are not followed.</p>
+</figure>
+
+<h2 data-pex-framing="">What is rebuilt for the next request</h2>
+
+<table>
+<caption data-pex-framing="">Changes made to the copied request on each hop</caption>
+<thead>
+<tr data-pex-framing=""><th scope="col">Condition</th><th scope="col">What happens</th><th scope="col">Where</th></tr>
+</thead>
+<tbody>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L225-L227"><td>Location starts with <code>//</code></td><td>The previous response's scheme is put in front.</td><td>sessions.py 225–227</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L229-L235"><td>Location has no fragment, an earlier URL had one</td><td>The earlier fragment is carried over.</td><td>sessions.py 229–235</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L240-L243"><td>Location has no host (relative)</td><td>It is joined to the previous response's URL; either way the URL is re-quoted.</td><td>sessions.py 240–243</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L379-L380"><td>Status 303, method not HEAD</td><td>Method becomes GET.</td><td>sessions.py 379–380</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L384-L385"><td>Status 302, method not HEAD</td><td>Method becomes GET, as browsers do.</td><td>sessions.py 384–385</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L389-L390"><td>Status 301, method POST</td><td>Method becomes GET.</td><td>sessions.py 389–390</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L250-L258"><td>Status is neither 307 nor 308</td><td>Content-Length, Content-Type and Transfer-Encoding are dropped and the body is set to None.</td><td>sessions.py 250–258</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L260-L269"><td>Every hop</td><td>The Cookie header is removed and rebuilt from the request's cookies, those the redirect response set, and the session's jar.</td><td>sessions.py 260–269</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L324-L327"><td>An Authorization header is present and should_strip_auth says so</td><td>The Authorization header is deleted.</td><td>sessions.py 324–327</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L329-L332"><td><code>trust_env</code> is true and <code>.netrc</code> has an entry for the new host</td><td>That entry's credentials are applied.</td><td>sessions.py 329–332</td></tr>
+<tr data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L278-L284"><td>The body has a recorded start position and a Content-Length or Transfer-Encoding header remains</td><td>The body is rewound before resending.</td><td>sessions.py 278–284</td></tr>
+</tbody>
+</table>
+
+<h2 data-pex-framing="">When credentials are stripped</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L158-L159">A redirect to a different host name always strips the Authorization header.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L164-L170">On the same host, an upgrade from <code>http</code> on port 80 (or no port) to <code>https</code> on port 443 (or no port) keeps it, for backward compatibility.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L173-L181">On the same host and scheme, moving between the scheme's default port and no explicit port keeps it.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L183-L184">Otherwise it is stripped if the port or the scheme changed.</li>
+</ul>
+
+<p data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L350-L356">Proxy settings are worked out again for the new URL, and any <code>Proxy-Authorization</code> header is removed.</p>
+
+<p class="not-known" data-pex-kind="unknown"><strong>Not known from the admitted files:</strong> whether and how proxy credentials are put back after that removal.
+<span data-pex-reason="">The lines of rebuild_proxies that follow the removal are withheld from the copy of sessions.py admitted for this run.</span></p>
+
+<h2 data-pex-framing="">Limits and switches</h2>
+
+<ul>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L103">The default redirect limit, <code>DEFAULT_REDIRECT_LIMIT</code>, is 30.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L488">Each Session copies that limit into <code>max_redirects</code>, which a caller can change per session.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L211-L214">Each redirect response's body is read, or drained raw if decoding fails, so its connection can be released before the next hop.</li>
+<li data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L817-L824">With <code>allow_redirects=False</code>, the session still works out the next request and stores it, so <code>Response.next</code> returns it without sending it.</li>
+<li data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L483-L484">The quickstart guide puts the default as <q data-pex-ref="docs/user/quickstart.rst#L483-L484" data-pex-quote="">By default Requests will perform location redirection for all verbs except HEAD.</q></li>
+</ul>
+
+</main>
+<footer>
+<p data-pex-framing="">An explanatory site about the Requests library, written from its source files at one commit.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: one call, step by step</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html" aria-current="page" class="current">One call, step by step</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures, timeouts and defaults</a></li>
+    <li><a href="sources.html">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">One call, from the caller's line to the returned Response</h1>
+<p data-pex-framing="">This page follows one call to the module function <code>requests.get</code> through every function it passes, in order. The figure after the steps shows the same order; redirects and failures each have their own page.</p>
+
+<section id="journey" data-pex-journey="">
+  <h2 data-pex-framing="">The journey</h2>
+  <p id="input" data-pex-kind="implementation" data-pex-input="" data-pex-ref="src/requests/api.py#L74-L76">The input: a caller's line such as <code>r = requests.get("https://example.org/search", params={"q": "x"}, timeout=5)</code>. <code>get</code> takes a URL, optional <code>params</code>, and any other keyword argument that <code>request</code> takes. <a href="#step-1">Next: step 1</a></p>
+
+  <ol class="steps" data-pex-framing="">
+    <li id="step-1" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L87">
+      <span class="stepname">1 api.get.</span> <code>get</code> forwards everything to <code>request("get", url, params=params, **kwargs)</code>; it sets no default of its own.
+      <a class="next" href="#step-2">Next: step 2</a></li>
+
+    <li id="step-2" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/api.py#L67-L71">
+      <span class="stepname">2 api.request.</span> <code>request</code> opens a new <code>sessions.Session()</code> in a <code>with</code> statement and returns <code>session.request(method=method, url=url, **kwargs)</code> from inside it, so the session is closed when the call returns. The comment gives the reason: not leaving sockets open.
+      <a class="next" href="#step-3">Next: step 3</a></li>
+
+    <li id="step-3" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L500-L503">
+      <span class="stepname">3 Session().</span> The new session mounts one <code>HTTPAdapter</code> for the prefix <code>https://</code> and one for <code>http://</code>. It also sets its defaults:
+      headers from <code>default_headers()</code> (<span data-pex-ref="src/requests/utils.py#L955-L962">a <code>python-requests</code> User-Agent, <code>Accept: */*</code>, <code>Connection: keep-alive</code> and an Accept-Encoding</span>),
+      <span data-pex-ref="src/requests/sessions.py#L466">stream off</span>,
+      <span data-pex-ref="src/requests/sessions.py#L478">verify on</span>,
+      <span data-pex-ref="src/requests/sessions.py#L488">a redirect limit of <code>DEFAULT_REDIRECT_LIMIT</code></span> (<span data-pex-ref="src/requests/models.py#L103">30</span>)
+      and <span data-pex-ref="src/requests/sessions.py#L492">trust_env on</span>.
+      <a class="next" href="#step-4">Next: step 4</a></li>
+
+    <li id="step-4" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L619-L634">
+      <span class="stepname">4 Session.request.</span> If the URL is bytes, it is decoded as UTF-8. A <code>Request</code> is built with the method upper-cased (<code>GET</code>), <code>data</code> replaced by <code>{}</code> when it is empty or None, and <code>params</code> replaced by <code>{}</code> when it is empty or None.
+      <a class="next" href="#step-5">Next: step 5</a></li>
+
+    <li id="step-5" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L524-L555">
+      <span class="stepname">5 prepare_request.</span> The request's cookies (turned into a cookie jar first if they are not one) are merged over the session's cookies.
+      If trust_env is on and neither the request nor the session carries auth, credentials are looked up in <code>.netrc</code> for this URL.
+      A <code>PreparedRequest</code> is then prepared with the request's headers, params and auth merged over the session's; in that merge
+      <span data-pex-ref="src/requests/sessions.py#L84-L105">a value given on the request wins, a dict key the request sets to None removes the session's key, and a non-dict request value replaces the session's whole</span>.
+      <a class="next" href="#step-6">Next: step 6</a></li>
+
+    <li id="step-6" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/models.py#L440-L451">
+      <span class="stepname">6 PreparedRequest.prepare.</span> Preparation runs in a fixed order: method, URL, headers, cookies, body, auth, then hooks. Auth comes after the body so that an auth scheme sees a fully prepared request.
+      In the URL part:
+      <span data-pex-ref="src/requests/models.py#L505-L507">a URL that holds a colon but does not start with <code>http</code> is stored as given and not checked further</span>;
+      <span data-pex-ref="src/requests/models.py#L515-L519">a URL with no scheme raises <code>MissingSchema</code></span>;
+      <span data-pex-ref="src/requests/models.py#L521-L522">one with no host raises <code>InvalidURL</code></span>;
+      <span data-pex-ref="src/requests/models.py#L545-L546">an empty path becomes <code>/</code></span>;
+      <span data-pex-ref="src/requests/models.py#L551-L563">encoded params are appended to any existing query with <code>&amp;</code>, and the URL is re-quoted</span>.
+      <a class="next" href="#step-7">Next: step 7</a></li>
+
+    <li id="step-7" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L639-L651">
+      <span class="stepname">7 merge_environment_settings.</span> Proxies, stream, verify and cert are merged with the environment and the session, and the result goes to <code>self.send</code> with <code>timeout</code> and <code>allow_redirects</code> (default <code>True</code>, <span data-pex-ref="src/requests/sessions.py#L568">set in the signature</span>).
+      <span data-pex-ref="src/requests/sessions.py#L845-L860">Only when trust_env is on: proxies from the environment fill keys the caller did not set, and when verify is <code>True</code> or None the environment variables <code>REQUESTS_CA_BUNDLE</code>, then <code>CURL_CA_BUNDLE</code>, replace it if set.</span>
+      <a class="next" href="#step-8">Next: step 8</a></li>
+
+    <li id="step-8" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L759-L784">
+      <span class="stepname">8 Session.send.</span> stream, verify and cert default to the session's values, and proxies are resolved when none were passed.
+      If it is handed a plain <code>Request</code> instead of a <code>PreparedRequest</code>, it raises <code>ValueError</code>.
+      It takes <code>allow_redirects</code> out of the arguments (default <code>True</code>), picks the adapter, starts a clock and calls <code>adapter.send</code>.
+      <span data-pex-ref="src/requests/sessions.py#L876-L881">The adapter is the first mounted one whose prefix the URL starts with, compared without case; if none matches, <code>InvalidSchema</code> is raised.</span>
+      <span data-pex-ref="src/requests/sessions.py#L893-L897">Mounting keeps longer prefixes ahead of shorter ones, so the most specific prefix wins.</span>
+      <a class="next" href="#step-9">Next: step 9</a></li>
+
+    <li id="step-9" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L661-L669">
+      <span class="stepname">9 HTTPAdapter.send.</span> The adapter gets a pooled urllib3 connection for the request's TLS settings (a <code>LocationValueError</code> becomes <code>InvalidURL</code>), sets certificate checking on it, and works out the URL to put on the request line.
+      <span data-pex-ref="src/requests/adapters.py#L321-L346">For an https URL with verify on, certificates are required and checked against the caller's CA path or, when verify is just <code>True</code>, the certifi bundle; a CA path that does not exist raises <code>OSError</code>. Otherwise certificate checking is off.</span>
+      <span data-pex-ref="src/requests/adapters.py#L592-L597">The request line carries only the path, unless the request goes through a proxy, is not https, and the proxy is not SOCKS: then it carries the full URL.</span>
+      <a class="next" href="#step-10">Next: step 10</a></li>
+
+    <li id="step-10" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L681-L693">
+      <span class="stepname">10 resolve timeout.</span> A <code>(connect, read)</code> tuple becomes a urllib3 <code>Timeout</code> with those two values; a tuple of any other length raises <code>ValueError</code> with a message asking for a pair or a single float. A urllib3 <code>Timeout</code> is used as given. Any other value, None included, is used for both connect and read: <code>timeout=5</code> means 5 seconds for each.
+      <a class="next" href="#step-11">Next: step 11</a></li>
+
+    <li id="step-11" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L679-L708">
+      <span class="stepname">11 conn.urlopen.</span> The request goes to urllib3 with redirects off (<code>redirect=False</code>; Requests follows them itself), the body not preloaded and not decoded, the adapter's retry policy and the resolved timeout. The body is sent chunked when there is a body and no <code>Content-Length</code> header.
+      When urllib3 raises instead, <span data-pex-ref="src/requests/adapters.py#L710-L746">the adapter translates the error into a Requests exception</span>: see <a href="failures.html#mapping">the failure table</a>.
+      <a class="next" href="#step-12">Next: step 12</a></li>
+
+    <li id="step-12" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/adapters.py#L375-L401">
+      <span class="stepname">12 build_response.</span> A <code>Response</code> is filled from urllib3's response: the status code (None if urllib3's response has none), headers as a case-insensitive dict, an encoding taken from the headers, the raw urllib3 response, the URL, any cookies it sets, the request, and the adapter as its connection.
+      <span data-pex-ref="src/requests/utils.py#L576-L591">The encoding is the Content-Type's charset if it has one; otherwise ISO-8859-1 for a <code>text</code> type, UTF-8 for <code>application/json</code>, and None with no Content-Type.</span>
+      <a class="next" href="#step-13">Next: step 13</a></li>
+
+    <li id="step-13" data-pex-step="" data-pex-kind="implementation" data-pex-ref="src/requests/sessions.py#L787-L827">
+      <span class="stepname">13 hooks, cookies, redirects.</span> Back in <code>Session.send</code>: the elapsed time is stored on the response, the <code>response</code> hooks run (a hook that returns a value replaces the response), and the response's cookies go into the session's jar.
+      With <code>allow_redirects</code> on, <a href="redirects.html#loop">the redirect loop</a> follows any redirect and the final response carries the earlier ones as <code>history</code>; with it off, the next redirect request is only stored on the response.
+      Unless <code>stream</code> is on, the whole body is read now.
+      <a class="next" href="#outcome">Next: the outcome</a></li>
+  </ol>
+
+  <p id="outcome" class="outcome" data-pex-kind="implementation" data-pex-outcome="" data-pex-ref="src/requests/sessions.py#L829">The outcome: <code>Session.send</code> returns the <code>Response</code>, <span data-pex-ref="src/requests/sessions.py#L651-L653"><code>Session.request</code> returns it unchanged</span>, and <span data-pex-ref="src/requests/api.py#L70-L71"><code>api.request</code> returns it out of the <code>with</code> block</span>, which <span data-pex-ref="src/requests/sessions.py#L508-L509">closes the session</span>, and <span data-pex-ref="src/requests/sessions.py#L883-L886">closing a session closes every adapter</span>. The caller's <code>r</code> holds the status code, headers and, with stream off, the body already read.</p>
+</section>
+
+<section id="after">
+  <h2 data-pex-framing="">Where the journey changes or stops</h2>
+  <p id="branch-redirects-off" class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/sessions.py#L802-L824"><strong data-pex-condition="">When <code>allow_redirects</code> is false</strong>, no redirect is followed: the 3xx response itself is returned with empty <code>history</code>, and the request a redirect would make is stored on it for <code>Response.next</code>. <span data-pex-ref="src/requests/api.py#L113"><code>requests.head</code> sets this to false unless the caller passes it.</span></p>
+  <p id="branch-stream" class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/sessions.py#L826-L827"><strong data-pex-condition="">When <code>stream</code> is true</strong>, <code>Session.send</code> skips its read of <code>r.content</code> and returns the response with the body not yet read.</p>
+  <p id="branch-no-adapter" class="branch" data-pex-kind="implementation" data-pex-branch="" data-pex-ref="src/requests/sessions.py#L876-L881"><strong data-pex-condition="">When the URL starts with no mounted prefix</strong> (for example <code>ftp://</code> on a default session), step 8 raises <code>InvalidSchema</code> and nothing is sent.</p>
+  <p id="limit-redirects" class="branch" data-pex-kind="implementation" data-pex-limit="" data-pex-ref="src/requests/sessions.py#L216-L219"><strong data-pex-condition="">When the redirect history reaches <code>max_redirects</code></strong> (<span data-pex-ref="src/requests/models.py#L103">30</span> <span data-pex-ref="src/requests/sessions.py#L488">unless the session's value is changed</span>), the loop raises <code>TooManyRedirects</code>, which carries the last response.</p>
+  <p id="limit-timeout" class="branch" data-pex-kind="implementation" data-pex-limit="" data-pex-ref="src/requests/adapters.py#L693"><strong data-pex-condition="">When the caller passes no timeout</strong>, None is handed to urllib3 for both connect and read.</p>
+  <p id="timeout-docs" data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L545-L549">The quickstart says what that means: the timeout is not a limit on the whole download but on time with no bytes received, and with no timeout given explicitly, requests do not time out.</p>
+  <p id="session-reuse" data-pex-kind="inference" data-pex-ref="src/requests/api.py#L70-L71">Because each module-level call opens and closes its own Session (step 2), separate <code>requests.get</code> calls cannot share pooled connections or cookies; code that wants reuse creates one <code>Session</code> and calls its methods. <span data-pex-ref="src/requests/adapters.py#L555-L563">Closing an adapter clears its pool manager.</span></p>
+  <p data-pex-framing="">More on these: <a href="redirects.html">Redirects</a> and <a href="failures.html">Failures, timeouts and defaults</a>.</p>
+</section>
+
+<section id="order">
+  <h2 data-pex-framing="">The order, as a figure</h2>
+  <figure id="journey-figure" data-pex-figure="" data-pex-kind="implementation">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 600" role="img" aria-label="The thirteen steps of one requests.get call, top to bottom, ending in a Response">
+      <g font-family="system-ui, sans-serif" font-size="13">
+        <rect x="120" y="10" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="29" text-anchor="middle" data-pex-ref="src/requests/api.py#L87">1 api.get</text>
+        <rect x="120" y="52" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="71" text-anchor="middle" data-pex-ref="src/requests/api.py#L70-L71">2 api.request</text>
+        <rect x="120" y="94" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="113" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L500-L503">3 Session()</text>
+        <rect x="120" y="136" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="155" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L619-L634">4 Session.request</text>
+        <rect x="120" y="178" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="197" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L524-L555">5 prepare_request</text>
+        <rect x="120" y="220" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="239" text-anchor="middle" data-pex-ref="src/requests/models.py#L440-L451">6 PreparedRequest.prepare</text>
+        <rect x="120" y="262" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="281" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L639-L651">7 merge_environment_settings</text>
+        <rect x="120" y="304" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="323" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L759-L784">8 Session.send</text>
+        <rect x="120" y="346" width="280" height="28" rx="4" fill="#eef4fa" stroke="#1d1d1f"/>
+        <text x="260" y="365" text-anchor="middle" data-pex-ref="src/requests/adapters.py#L661-L669">9 HTTPAdapter.send</text>
+        <rect x="120" y="388" width="280" height="28" rx="4" fill="#eef4fa" stroke="#1d1d1f"/>
+        <text x="260" y="407" text-anchor="middle" data-pex-ref="src/requests/adapters.py#L681-L693">10 resolve timeout</text>
+        <rect x="120" y="430" width="280" height="28" rx="4" fill="#eef4fa" stroke="#1d1d1f"/>
+        <text x="260" y="449" text-anchor="middle" data-pex-ref="src/requests/adapters.py#L695-L708">11 conn.urlopen</text>
+        <rect x="120" y="472" width="280" height="28" rx="4" fill="#eef4fa" stroke="#1d1d1f"/>
+        <text x="260" y="491" text-anchor="middle" data-pex-ref="src/requests/adapters.py#L375-L401">12 build_response</text>
+        <rect x="120" y="514" width="280" height="28" rx="4" fill="#ffffff" stroke="#1d1d1f"/>
+        <text x="260" y="533" text-anchor="middle" data-pex-ref="src/requests/sessions.py#L787-L827">13 hooks, cookies, redirects</text>
+        <rect x="120" y="556" width="280" height="28" rx="14" fill="#e9f4ec" stroke="#2b6e3f" stroke-width="2"/>
+        <text x="260" y="575" text-anchor="middle" font-weight="700" data-pex-ref="src/requests/sessions.py#L829">Response</text>
+      </g>
+      <g stroke="#1d1d1f" fill="#1d1d1f">
+        <g data-pex-ref="src/requests/api.py#L87"><line data-pex-edge="" x1="260" y1="38" x2="260" y2="46"/><polygon data-pex-edge="" points="260,52 256,46 264,46"/></g>
+        <g data-pex-ref="src/requests/api.py#L70"><line data-pex-edge="" x1="260" y1="80" x2="260" y2="88"/><polygon data-pex-edge="" points="260,94 256,88 264,88"/></g>
+        <g data-pex-ref="src/requests/api.py#L71"><line data-pex-edge="" x1="260" y1="122" x2="260" y2="130"/><polygon data-pex-edge="" points="260,136 256,130 264,130"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L635"><line data-pex-edge="" x1="260" y1="164" x2="260" y2="172"/><polygon data-pex-edge="" points="260,178 256,172 264,172"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L540-L554"><line data-pex-edge="" x1="260" y1="206" x2="260" y2="214"/><polygon data-pex-edge="" points="260,220 256,214 264,214"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L635-L643"><line data-pex-edge="" x1="260" y1="248" x2="260" y2="256"/><polygon data-pex-edge="" points="260,262 256,256 264,256"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L651"><line data-pex-edge="" x1="260" y1="290" x2="260" y2="298"/><polygon data-pex-edge="" points="260,304 256,298 264,298"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L784"><line data-pex-edge="" x1="260" y1="332" x2="260" y2="340"/><polygon data-pex-edge="" points="260,346 256,340 264,340"/></g>
+        <g data-pex-ref="src/requests/adapters.py#L681-L693"><line data-pex-edge="" x1="260" y1="374" x2="260" y2="382"/><polygon data-pex-edge="" points="260,388 256,382 264,382"/></g>
+        <g data-pex-ref="src/requests/adapters.py#L696-L706"><line data-pex-edge="" x1="260" y1="416" x2="260" y2="424"/><polygon data-pex-edge="" points="260,430 256,424 264,424"/></g>
+        <g data-pex-ref="src/requests/adapters.py#L748"><line data-pex-edge="" x1="260" y1="458" x2="260" y2="466"/><polygon data-pex-edge="" points="260,472 256,466 264,466"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L784-L791"><line data-pex-edge="" x1="260" y1="500" x2="260" y2="508"/><polygon data-pex-edge="" points="260,514 256,508 264,508"/></g>
+        <g data-pex-ref="src/requests/sessions.py#L829"><line data-pex-edge="" x1="260" y1="542" x2="260" y2="550"/><polygon data-pex-edge="" points="260,556 256,550 264,550"/></g>
+      </g>
+      <g font-family="system-ui, sans-serif" font-size="11" fill="#3a3a3e">
+        <text x="410" y="29">package API</text>
+        <text x="410" y="155">Session</text>
+        <text x="410" y="365">transport adapter</text>
+      </g>
+    </svg>
+    <figcaption>The thirteen steps of one requests.get call, in the order they run, ending in a Response.</figcaption>
+    <div class="equiv" data-pex-text-equivalent="">
+      <p>Read top to bottom; each arrow means "then calls" or "then returns to". The side notes package API, Session and transport adapter mark where each group of steps lives (shaded boxes are the transport adapter).</p>
+      <ol>
+        <li>1 api.get forwards the call, then</li>
+        <li>2 api.request opens a session and calls into it, after</li>
+        <li>3 Session() has mounted its adapters and set its defaults;</li>
+        <li>4 Session.request builds a Request;</li>
+        <li>5 prepare_request merges session settings and builds a PreparedRequest;</li>
+        <li>6 PreparedRequest.prepare prepares method, URL, headers, cookies, body, auth and hooks in that order; it raises MissingSchema or InvalidURL for a URL with no scheme or no host;</li>
+        <li>7 merge_environment_settings merges proxies, stream, verify and cert (environment only when trust_env is on) and calls send;</li>
+        <li>8 Session.send picks the adapter by URL prefix (InvalidSchema if none matches) and calls it;</li>
+        <li>9 HTTPAdapter.send gets a connection and sets certificate checking;</li>
+        <li>10 resolve timeout turns the timeout into connect and read values (ValueError for a tuple that is not a pair);</li>
+        <li>11 conn.urlopen sends through urllib3 (urllib3 errors become Requests exceptions);</li>
+        <li>12 build_response wraps urllib3's response;</li>
+        <li>13 hooks, cookies, redirects run back in Session.send (redirects only when allow_redirects is on; body read only when stream is off);</li>
+        <li>the outcome is a Response returned to the caller.</li>
+      </ol>
+    </div>
+    <p class="gap" data-pex-gap="journey-figure">The figure leaves out the redirect loop inside step 13 and the exception exits; the <a href="redirects.html#redirect-figure">redirect figure</a> and the <a href="failures.html#mapping">failure table</a> show them.</p>
+  </figure>
+</section>
+</main>
+<footer data-pex-framing="">
+  <p>An explanatory site, written from the project's files at one commit.</p>
+</footer>
+</body>
+</html>

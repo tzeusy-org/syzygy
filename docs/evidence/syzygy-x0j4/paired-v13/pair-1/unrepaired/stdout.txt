@@ -1,0 +1,4 @@
+syzygy explain: stopped: plateau
+the loop ended: no repair attempt could start: 3 repairs of the kept candidate 51e7cb99c7a72495bcbbb965bf838c0beb54ef655d09cc96640cf60ed97afcfa recorded and handed to no author; candidate 51e7cb99c7a72495bcbbb965bf838c0beb54ef655d09cc96640cf60ed97afcfa is not ready: the inspected scope leaves out a page of the primary reading route (evidence.html); a required relationship is not drawn (where on the journey a call leaves with an exception instead of a Response (InvalidSchema at adapter lookup, InvalidURL, ConnectionError, ConnectTimeout, ReadTimeout and SSLError at HTTPAdapter.send)); trust failures are known: 0 found by the capability's checks and 4 reported by the coach
+run record: /tmp/pv13-p1-unrep/out/run-record.json
+b20be2197ed54b5915fe678334a262036802156eb0d5faaceca13bfbb4f06950

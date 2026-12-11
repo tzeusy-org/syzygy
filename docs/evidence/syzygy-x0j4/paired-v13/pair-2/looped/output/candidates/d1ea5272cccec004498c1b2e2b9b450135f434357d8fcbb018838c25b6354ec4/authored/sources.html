@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requests: sources</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<nav data-pex-framing="">
+  <ul>
+    <li><a href="index.html">Overview</a></li>
+    <li><a href="journey.html">One call, step by step</a></li>
+    <li><a href="redirects.html">Redirects</a></li>
+    <li><a href="failures.html">Failures, timeouts and defaults</a></li>
+    <li><a href="sources.html" aria-current="page" class="current">Sources</a></li>
+  </ul>
+</nav>
+<main>
+<h1 data-pex-framing="">Sources</h1>
+<p data-pex-framing="">Every file this site cites, with what it holds. Paths are relative to the project's root at the commit this site describes.</p>
+
+<section id="library">
+  <h2 data-pex-framing="">The library, <code>src/requests/</code></h2>
+  <dl>
+    <dt data-pex-framing=""><code>src/requests/__init__.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/__init__.py#L6-L35">The package docstring with its one-line description and usage examples; <span data-pex-ref="src/requests/__init__.py#L60-L124">the import-time version checks of urllib3 and chardet or charset_normalizer</span>; <span data-pex-ref="src/requests/__init__.py#L171-L186">the re-exports that make <code>requests.get</code> and the rest reachable</span>.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/api.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/api.py#L5">The module functions callers use: <code>request</code>, which opens a Session per call, and <code>get</code>, <code>options</code>, <code>head</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code> on top of it (<span data-pex-ref="src/requests/api.py#L24-L180">lines 24 to 180</span>).</dd>
+
+    <dt data-pex-framing=""><code>src/requests/sessions.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/sessions.py#L5-L6">The <code>Session</code> object that keeps settings across requests: setting merges, preparation, <code>send</code>, adapter lookup, and the redirect loop in <span data-pex-ref="src/requests/sessions.py#L127-L134"><code>SessionRedirectMixin</code></span>.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/models.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/models.py#L5">The primary objects: <code>Request</code>, <span data-pex-ref="src/requests/models.py#L378-L451"><code>PreparedRequest</code> and its preparation steps</span>, and <span data-pex-ref="src/requests/models.py#L732">the <code>Response</code> class</span> with <code>content</code>, <code>text</code>, <code>json</code> and <code>raise_for_status</code>; <span data-pex-ref="src/requests/models.py#L95-L105">the redirect statuses and the redirect limit</span>.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/adapters.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/adapters.py#L5-L6">The transport adapters: <span data-pex-ref="src/requests/adapters.py#L158-L164"><code>HTTPAdapter</code></span>, which picks a urllib3 connection, sets certificate checking, resolves the timeout, calls urllib3, translates its errors and builds the Response; <span data-pex-ref="src/requests/adapters.py#L79-L82">the pool and retry defaults</span>.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/utils.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/utils.py#L5-L6">Helper functions; cited here for <span data-pex-ref="src/requests/utils.py#L942-L962">the default headers</span>, <span data-pex-ref="src/requests/utils.py#L569-L591">the encoding read from Content-Type</span> and <span data-pex-ref="src/requests/utils.py#L81-L82">the default CA bundle path</span>.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/certs.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/certs.py#L7-L8">Where the default CA bundle comes from: certifi, and only certifi.</dd>
+
+    <dt data-pex-framing=""><code>src/requests/exceptions.py</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="src/requests/exceptions.py#L5">The set of Requests' exceptions, rooted at <span data-pex-ref="src/requests/exceptions.py#L20"><code>RequestException</code></span>.</dd>
+  </dl>
+</section>
+
+<section id="other">
+  <h2 data-pex-framing="">Documents, packaging and tests</h2>
+  <dl>
+    <dt data-pex-framing=""><code>README.md</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="README.md#L9">The project's front page: <span data-pex-ref="README.md#L9">its one-line description</span>, a usage example, <span data-pex-ref="README.md#L26">what it saves the caller from writing</span> and <span data-pex-ref="README.md#L38">the supported Python versions</span>.</dd>
+
+    <dt data-pex-framing=""><code>setup.py</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="setup.py#L3-L9">A short install script that stops on Python older than 3.10 and otherwise calls <code>setup()</code> with no arguments.</dd>
+
+    <dt data-pex-framing=""><code>docs/user/quickstart.rst</code></dt>
+    <dd data-pex-kind="declares" data-pex-ref="docs/user/quickstart.rst#L8-L9">The quickstart guide; cited here for <span data-pex-ref="docs/user/quickstart.rst#L480-L526">redirection and history</span>, <span data-pex-ref="docs/user/quickstart.rst#L529-L549">timeouts</span> and <span data-pex-ref="docs/user/quickstart.rst#L552-L569">errors and exceptions</span>.</dd>
+
+    <dt data-pex-framing=""><code>tests/test_requests.py</code></dt>
+    <dd data-pex-kind="implementation" data-pex-ref="tests/test_requests.py#L251-L260">The main test module; cited here for the test that a chain of redirects stops at 30 with <code>TooManyRedirects</code>.</dd>
+  </dl>
+</section>
+
+<section id="not-admitted">
+  <h2 data-pex-framing="">What these sources do not settle</h2>
+  <p class="notknown" data-pex-kind="unknown">The exact version ranges of the dependencies as the package declares them for installation are not known from this site's sources: <span data-pex-reason="">the packaging metadata that lists them is not among the files admitted for this run, and <code>setup.py</code> passes no arguments to <code>setup()</code>.</span></p>
+  <p class="notknown" data-pex-kind="unknown">How urllib3 opens sockets, pools connections and enforces timeouts and retries is not known from this site's sources: <span data-pex-reason="">urllib3 is a separate project and none of its files were admitted for this run.</span></p>
+</section>
+</main>
+<footer data-pex-framing="">
+  <p>An explanatory site, written from the project's files at one commit.</p>
+</footer>
+</body>
+</html>

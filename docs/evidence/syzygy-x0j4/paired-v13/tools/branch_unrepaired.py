@@ -166,7 +166,7 @@ def main() -> int:
     print(json.dumps({
         "exitCode": proc.returncode,
         "wallClockSeconds": elapsed,
-        "dest": args.dest.relative_to(ROOT).as_posix(),
+        "dest": args.dest.resolve().relative_to(ROOT).as_posix(),
         "stdoutLastLine": proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "",
         "stderr": proc.stderr.strip(),
     }, indent=2))

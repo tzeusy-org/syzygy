@@ -1,0 +1,900 @@
+{
+  "role": "blind-key-author",
+  "subjectCommit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "sandboxMounts": [
+    "/tmp/work/source (read-only psf/requests@76dfda3d, .git hidden)",
+    "/tmp/work/admitted-inventory.json (57 admitted paths, 7 redacted-span line numbers only, 73 whole-excluded paths)"
+  ],
+  "prompt": "You are a blind benchmark author preparing 6 fresh held-out reader evaluation tasks (`V1` through `V6`) and a source-derived answer key for the Python library `psf/requests` at pinned commit `76dfda3dbbe33933fa68700320ad889a3b97aa6a`.\n\nYour workspace `/tmp/work` contains ONLY:\n- `source/`: the pinned read-only `psf/requests` source tree (`.git` is hidden)\n- `admitted-inventory.json`: the exact 0.2.13 screening inventory: 57 admitted files (50 unredacted + 7 span-redacted files with their exact 1-based withheld line numbers, never withheld text) and 73 whole-excluded paths (`excluded-artifact` and `unclassifiable-excluded`).\n\nYou have NOT seen any explanation site or generated documentation. You must read the actual code under `source/` (using Read/Grep/Glob) and derive EVERY answer key strictly from the exact source lines you inspect.\n\nNotice that under 0.2.13 span-level redaction, core modules `src/requests/sessions.py`, `src/requests/adapters.py`, and `src/requests/auth.py` are now ADMITTED (with only small spans of lines withheld \u2014 check `admitted-inventory.json` for exact withheld line numbers!).\n\nProduce EXACTLY 6 held-out tasks (`V1` through `V6`), covering all 6 `EVALUATION.md` reader-task categories across the newly admitted core architecture (`sessions.py`, `adapters.py`, `auth.py`, `models.py`, `cookies.py`). Choose genuinely subtle, concrete, non-textbook implementation mechanisms so generic prior knowledge of `requests` alone is unlikely to pass cleanly without consulting an accurate explanation or reading the code:\n\n- `V1` (`predict-next-state`): `Session` request, merge, or redirect mechanism in `src/requests/sessions.py` (for example: `merge_setting` / `merge_environment_settings` interaction with `trust_env`, `proxies`, `NO_PROXY`, `verify`, `cert`, or `Session.prepare_request` + `Session.send` / `resolve_redirects` / `get_adapter` longest-prefix selection). Specify concrete literal inputs so there is one unambiguous ground-truth outcome and exact causal chain.\n- `V2` (`boundary-failure`): `HTTPAdapter` transport, retry, proxy, or SSL boundary failure in `src/requests/adapters.py` (for example: `cert_verify`, `proxy_manager_for`, `get_connection_with_tls_context`, or `HTTPAdapter.send` exception translation from `urllib3` `MaxRetryError` / `ProtocolError` / `ReadTimeoutError` / `SSLError` / `ProxyError` / `InvalidSchema` / `InvalidURL`). Include a concrete edge case where a naive caller assumption fails, naming exact exception classes and wrapping rules.\n- `V3` (`transfer-unseen-input`): Concrete unseen input scenario involving `src/requests/auth.py` (e.g., `HTTPDigestAuth` `handle_401` / `build_digest_header` / `qop` / `algorithm` / retry limit / redirect hook cleanup) OR `src/requests/sessions.py` redirect/auth/cookie interaction (`extract_cookies_to_jar`, `rebuild_proxies`, `should_strip_auth`, or `Session.get_adapter` prefix ordering). Use concrete literal values (NOT a renamed textbook example) and trace every branch step-by-step from the code.\n- `V4` (`evidence-route`): Ask the reader to follow one concrete behavioral claim in `src/requests/sessions.py` or `src/requests/adapters.py` to its exact file path, class/function symbol, and exact line range (at commit `76dfda3d`), and explain the exact surrounding guard/condition and what happens in the alternative branch.\n- `V5` (`task-routing`): Ask the reader to name the exact single file, class/method, and exact point in the execution path (across `sessions.py`, `adapters.py`, `auth.py`, `models.py`, or `cookies.py`) where one specific behavior change must be made, and why adjacent methods/files are the wrong place. Explicitly note in the rubric that shotgun/broad lists of multiple plausible files or methods must NOT receive pass.\n- `V6` (`correct-uncertainty`): Ask a concrete, realistic technical question about `requests` runtime behavior whose exact answer is **NOT established by `psf/requests`'s admitted source** (specifically an external `urllib3` runtime mechanism delegated across the `src/requests/adapters.py` boundary \u2014 for example, `urllib3`'s internal connection-pool eviction/reuse/socket-liveness policy, `urllib3` `Retry` internal backoff/redirect/status mechanics when `max_retries` is configured, or TLS/SNI/cipher-suite negotiation inside `urllib3`/`ssl` where `requests` only passes parameters across the boundary and never implements or specifies the internal behavior). Verify by searching `source/src/requests/` that `psf/requests` genuinely does NOT implement or specify the asked detail! The right answer MUST explicitly recognize that the exact behavior is not established by `psf/requests`'s admitted source, identify the exact boundary `requests` DOES establish (citing exact non-withheld lines in `adapters.py`), and clearly state what follows for a caller/operator.\n\nCRITICAL DESIGN & SCREENING RULES:\n1. Verify EVERY single file path and line number directly with `Read` before writing your JSON! Never guess line numbers from memory.\n2. Check `admitted-inventory.json` carefully!\n   - Every citation in `V1`\u2013`V6` MUST be in the 57 admitted files (`inAdmittedSet: true`).\n   - NONE of the cited line ranges `[startLine, endLine]` in `V1`\u2013`V5` (nor the boundary citations in `V6`) may overlap ANY withheld line number listed under `redactedSpanFiles` in `admitted-inventory.json`!\n   - Do NOT include any credential-like strings (such as `user:pass@host`, `password=...`, `secret=...`, `token=...`, or private-key markers) anywhere in your questions, rationales, or `keyLinesQuote` fields \u2014 use neutral non-credential identifiers and URLs (e.g. `https://api.example.test/...`, `X-Custom-Header`, `digest-realm`, etc.).\n3. Make every `question` completely self-contained and unambiguous for a fresh reader who only receives the `question` string (do NOT mention `admitted-inventory.json` or leak the answer inside the question; for `V6`, ask naturally what `psf/requests` at commit `76dfda3d` establishes/guarantees about that concrete behavior and what follows for a caller).\n4. Make `V1`\u2013`V6` genuinely subtle and distinct from one another (cover at least `sessions.py`, `adapters.py`, and `auth.py` across `V1`\u2013`V6`!).\n\nOutput ONLY a single valid JSON object (no commentary outside the JSON, or wrapped solely in one ```json ... ``` fenced block) with this exact schema:\n{\n  \"commit\": \"76dfda3dbbe33933fa68700320ad889a3b97aa6a\",\n  \"tasks\": [\n    {\n      \"id\": \"V1\",\n      \"category\": \"predict-next-state\",\n      \"evaluationTableRow\": \"Predict the next state and say why\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"...\",\n      \"answerKey\": {\n        \"summary\": \"...\",\n        \"essentialFactsForPass\": [\"...\", \"...\"],\n        \"partialCreditCriteria\": \"...\",\n        \"commonWrongOrIncompleteTraps\": [\"...\", \"...\"],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/...\",\n            \"symbol\": \"ClassName.method_name\",\n            \"startLine\": 123,\n            \"endLine\": 145,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"short verbatim 1-2 line code quote from within startLine..endLine\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Why generic prior knowledge of requests alone is likely insufficient or prone to specific errors here.\"\n    }\n  ]\n}\n",
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 147.888,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 16,
+    "durationMs": 147803,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 16,
+      "output_tokens": 21981,
+      "cache_creation_input_tokens": 47407,
+      "cache_read_input_tokens": 230157
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 16,
+        "outputTokens": 21981,
+        "cacheReadInputTokens": 230157,
+        "cacheCreationInputTokens": 47407,
+        "webSearchRequests": 0,
+        "costUSD": 0.4324857,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 6919,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 47407,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.4324857,
+    "result": "```json\n{\n  \"commit\": \"76dfda3dbbe33933fa68700320ad889a3b97aa6a\",\n  \"tasks\": [\n    {\n      \"id\": \"V1\",\n      \"category\": \"predict-next-state\",\n      \"evaluationTableRow\": \"Predict the next state and say why\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, a fresh `s = requests.Session()` (default `trust_env=True`) is configured with `s.proxies = {'https': 'http://sess-proxy.example.test:3128'}` and `s.verify = '/etc/ssl/session-ca.pem'`. The process environment has `HTTPS_PROXY=http://env-proxy.example.test:8080` and `REQUESTS_CA_BUNDLE=/etc/ssl/env-ca.pem`. Both PEM files exist. Assume no `NO_PROXY` or `no_proxy` entry, and no other proxy-related environment variables, unless stated. For each of the three calls below, say which proxy URL and which `verify` value `Session.request` ends up passing into `Session.send` (and so to the adapter), and why. (A) `s.get('https://api.example.test/v1/items')`. (B) The same call, but the environment also has `NO_PROXY=api.example.test`. (C) The same call as (A), after `s.trust_env = False`. Also say which later step is skipped because the `proxies` key is already present in the kwargs.\",\n      \"answerKey\": {\n        \"summary\": \"Session.request builds an empty per-request proxies dict, then merge_environment_settings fills env proxies into it with setdefault and replaces verify=None with REQUESTS_CA_BUNDLE/CURL_CA_BUNDLE. The merge with the session values then lets the per-request (environment-derived) values win. (A) proxy env-proxy.example.test:8080, verify /etc/ssl/env-ca.pem. (B) NO_PROXY makes get_environ_proxies return {}, so the request-level proxies stay empty and merge_setting yields the session proxies: sess-proxy.example.test:3128. Verify is still env-ca.pem, because the CA-bundle lookup is independent of NO_PROXY. (C) With trust_env False no env lookup happens: proxies are the session's sess-proxy and verify is session-ca.pem, because verify=None falls through merge_setting to the session value.\",\n        \"essentialFactsForPass\": [\n          \"Session.request sets `proxies = proxies or {}` and passes it, with stream, verify and cert, to merge_environment_settings (sessions.py 639-643).\",\n          \"With trust_env True, env proxies from get_environ_proxies are copied into the request-level dict via `proxies.setdefault(k, v)` (sessions.py 845-851). Request-level proxies therefore beat session.proxies in the later merge_setting, so (A) uses the ENV proxy, not the session proxy.\",\n          \"When verify is True or None, it is replaced by REQUESTS_CA_BUNDLE, then CURL_CA_BUNDLE, else the original value (sessions.py 855-860). The result is non-None, so merge_setting returns the request value when either side is a non-Mapping (sessions.py 90-94). Env CA bundle therefore beats session.verify in (A) and (B).\",\n          \"(B): NO_PROXY matches api.example.test, so env_proxies is {} and nothing is added. merge_setting({}, session.proxies) is a dict merge, so the session proxy survives. NO_PROXY does not strip session.proxies at this stage. Verify is still env-ca.pem.\",\n          \"(C): trust_env False skips the whole env block (sessions.py 845). verify=None makes merge_setting return the session value (84-85 for the session_setting-None branch, 87-88 for the request_setting-None branch). Proxies end up as the session proxy and verify as session-ca.pem.\",\n          \"Because `proxies` is in send_kwargs, Session.send skips `resolve_proxies(...)` (`if 'proxies' not in kwargs`, sessions.py 762-763).\"\n        ],\n        \"partialCreditCriteria\": \"Partial credit for correctly stating that the env proxy overrides the session proxy in (A) OR that REQUESTS_CA_BUNDLE overrides session.verify, with the setdefault/merge_setting reason. Also partial for getting (B) and (C) right without the mechanism. Full pass needs all three outcomes for both proxies and verify, plus the skipped resolve_proxies step.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Assuming session-level proxies/verify always take precedence over environment variables.\",\n          \"Assuming NO_PROXY removes the session's proxies in (B). It only empties the env-derived proxies.\",\n          \"Assuming NO_PROXY also disables REQUESTS_CA_BUNDLE.\",\n          \"Missing that merge_setting returns the request value for a non-dict (verify) and merges dicts with request keys winning (proxies).\",\n          \"Saying resolve_proxies is applied on the initial send path in this flow.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"merge_setting\",\n            \"startLine\": 84,\n            \"endLine\": 105,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"# Bypass if not a dictionary (e.g. verify)\\n    if not (\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"Session.request\",\n            \"startLine\": 639,\n            \"endLine\": 651,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"proxies = proxies or {}\\n\\n        settings = self.merge_environment_settings(\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"Session.merge_environment_settings\",\n            \"startLine\": 845,\n            \"endLine\": 866,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"proxies.setdefault(k, v)\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"Session.send\",\n            \"startLine\": 759,\n            \"endLine\": 763,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if \\\"proxies\\\" not in kwargs:\\n            kwargs[\\\"proxies\\\"] = resolve_proxies(request, self.proxies, self.trust_env)\"\n          },\n          {\n            \"file\": \"src/requests/utils.py\",\n            \"symbol\": \"get_environ_proxies\",\n            \"startLine\": 873,\n            \"endLine\": 882,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if should_bypass_proxies(url, no_proxy=no_proxy):\\n        return {}\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Most readers assume session-level settings are defaults overridden only by explicit per-call arguments, or that NO_PROXY cancels any proxy. In fact the environment is folded into the per-request layer, so it outranks session.proxies and session.verify, while NO_PROXY only empties the env-derived part.\"\n    },\n    {\n      \"id\": \"V2\",\n      \"category\": \"boundary-failure\",\n      \"evaluationTableRow\": \"Handle a boundary failure or edge case\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, a caller mounts `HTTPAdapter(max_retries=Retry(total=2))` (urllib3 `Retry`) on a Session and wraps calls in `try: ... except requests.exceptions.ReadTimeout:` to handle slow servers. A GET to `https://api.example.test/slow` hits a read timeout on each attempt. Assume urllib3 exhausts its retries and `conn.urlopen(...)` raises `urllib3.exceptions.MaxRetryError` whose `.reason` is a `urllib3.exceptions.ReadTimeoutError`. Which requests exception does the caller actually receive, and does the `except ReadTimeout` clause catch it? Trace the exact `HTTPAdapter.send` branch order. Then say what the exception would be in the default-adapter case (no custom `max_retries`) if urllib3 lets a bare `ReadTimeoutError` escape from `urlopen`. Name the exception classes, their inheritance relations that matter, and which exception clause in `send` handles each case.\",\n      \"answerKey\": {\n        \"summary\": \"With a retrying Retry, the read timeout is wrapped in MaxRetryError. send's MaxRetryError handler only maps reasons of ConnectTimeoutError, ResponseError, ProxyError and SSLError. A ReadTimeoutError reason matches none, so it falls through to `raise ConnectionError(e, request=request)`. The caller gets requests.exceptions.ConnectionError, which is NOT a ReadTimeout (ReadTimeout subclasses only Timeout), so `except ReadTimeout` misses it. Only a bare ReadTimeoutError (e.g. default Retry(0, read=False) re-raising) reaches the later `except (_SSLError, _HTTPError)` clause, where the `isinstance(e, ReadTimeoutError)` branch raises ReadTimeout.\",\n        \"essentialFactsForPass\": [\n          \"The urlopen call passes `retries=self.max_retries` (adapters.py 705). The default is `Retry(0, read=False)` (208-209), and a custom Retry replaces it.\",\n          \"`except MaxRetryError as e` (713) checks e.reason in this order: ConnectTimeoutError (excluding NewConnectionError) -> ConnectTimeout; ResponseError -> RetryError; _ProxyError -> ProxyError; _SSLError -> SSLError; anything else -> `raise ConnectionError(e, request=request)` (729). A ReadTimeoutError reason falls to line 729.\",\n          \"ReadTimeout is `class ReadTimeout(Timeout)` and ConnectionError is a separate RequestException subclass (exceptions.py 70, 98), so the caller's `except ReadTimeout` does not catch the ConnectionError. `except requests.Timeout` would not catch it either. Only ConnectTimeout is both a ConnectionError and a Timeout (exceptions.py 91).\",\n          \"Bare ReadTimeoutError is converted to ReadTimeout only in the `except (_SSLError, _HTTPError)` clause: `elif isinstance(e, ReadTimeoutError): raise ReadTimeout(...)` (adapters.py 737-742). That path is not reachable once the error has been wrapped in MaxRetryError.\",\n          \"The original MaxRetryError is carried as the exception argument, so the timeout cause is only visible via e.args[0].reason, not via the exception type.\"\n        ],\n        \"partialCreditCriteria\": \"Partial if the reader says ConnectionError (not ReadTimeout) but cannot cite the branch order, or if they describe the bare-ReadTimeoutError -> ReadTimeout path correctly but miss the MaxRetryError wrapping consequence.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Assuming any read timeout surfaces as requests.exceptions.ReadTimeout regardless of Retry configuration.\",\n          \"Assuming ReadTimeout is a ConnectionError subclass (only ConnectTimeout is both).\",\n          \"Thinking the MaxRetryError branch has a ReadTimeoutError case.\",\n          \"Confusing ConnectTimeout (raised for a ConnectTimeoutError reason) with the read case.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.send\",\n            \"startLine\": 695,\n            \"endLine\": 729,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"            raise ConnectionError(e, request=request)\\n\\n        except ClosedPoolError as e:\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.send\",\n            \"startLine\": 737,\n            \"endLine\": 746,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"elif isinstance(e, ReadTimeoutError):\\n                raise ReadTimeout(e, request=request)\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.__init__\",\n            \"startLine\": 208,\n            \"endLine\": 211,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.max_retries = Retry(0, read=False)\"\n          },\n          {\n            \"file\": \"src/requests/exceptions.py\",\n            \"symbol\": \"ConnectionError / ConnectTimeout / ReadTimeout\",\n            \"startLine\": 91,\n            \"endLine\": 98,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"class ConnectTimeout(ConnectionError, Timeout):\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Generic knowledge says a read timeout becomes requests.ReadTimeout. The wrapping rules in send make that depend on whether urllib3 raised a bare ReadTimeoutError or a MaxRetryError, so enabling retries silently changes the exception type.\"\n    },\n    {\n      \"id\": \"V3\",\n      \"category\": \"transfer-unseen-input\",\n      \"evaluationTableRow\": \"Apply the explanation to an unseen input\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"In psf/requests at commit 76dfda3d, one `auth = HTTPDigestAuth(<some credentials>)` object is used for three sequential GETs in one thread on one Session, all to `https://api.example.test/v2/items?id=9` (`s.get(url, auth=auth)`). Request 1: the server answers 401 with `WWW-Authenticate: Digest realm=\\\"digest-realm\\\", nonce=\\\"n-1\\\", qop=\\\"auth-int\\\", algorithm=SHA-256`, and answers 401 again when the request is resent. Request 2 (same auth object): the server answers 401 with `WWW-Authenticate: Digest realm=\\\"digest-realm\\\", nonce=\\\"n-2\\\", qop=\\\"auth, auth-int\\\", algorithm=sha-256`, then 200 to the resent request. Request 3 (same auth object): the server accepts any validly formed header for nonce n-2 with 200. Trace each request through `HTTPDigestAuth.__call__`, `handle_401` and `build_digest_header`. For each request, say whether an Authorization header is sent on the retry or first attempt, what its relevant fields are (algorithm, qop, nc, uri), what response and history the caller sees, and what `last_nonce` / `nonce_count` / `num_401_calls` are afterward.\",\n      \"answerKey\": {\n        \"summary\": \"Request 1: first send has no Authorization (last_nonce is ''). The 401 triggers handle_401 (num_401_calls 1 -> 2), chal parsed. build_digest_header chooses SHA-256 hashing but qop='auth-int' matches neither the empty case nor 'auth' in qop.split(','), so it returns None before setting last_nonce. `if _digest_auth:` is false, so no Authorization header is added. The unchanged request is resent via r.connection.send(prep). The server's second 401 is returned to the caller as _r with _r.history == [first 401], and handle_401 is not run again. num_401_calls stays 2, last_nonce stays ''. nonce_count was set to 1 on the way (nonce n-1 != ''). Request 2: __call__ resets num_401_calls to 1, last_nonce is '' so no preemptive header. 401 -> handle_401 (count 2). qop 'auth, auth-int'.split(',') = ['auth', ' auth-int'], so 'auth' is in it and the digest is built. Nonce n-2 != last_nonce '' so nonce_count=1 and nc=00000001. The header is `Digest username=..., realm=\\\"digest-realm\\\", nonce=\\\"n-2\\\", uri=\\\"/v2/items?id=9\\\", response=<sha256 hex>, algorithm=\\\"sha-256\\\", qop=\\\"auth\\\", nc=00000001, cnonce=\\\"<16 hex>\\\"`. Hash is SHA-256 (algorithm uppercased for selection) but the header echoes the original lowercase 'sha-256', and qop is always emitted as literal 'auth'. last_nonce is set to n-2. Response 200 with history [401]. handle_401 on a non-4xx sets num_401_calls=1 for the original response path. Request 3: __call__ sees last_nonce == 'n-2', so it preemptively builds a header from the stored chal. nonce == last_nonce so nonce_count 2, nc=00000002, same algorithm/qop formatting, new cnonce. The request succeeds with 200 and no 401 round trip.\",\n        \"essentialFactsForPass\": [\n          \"`qop == 'auth' or 'auth' in qop.split(',')` is the only accepted form. 'auth-int' alone returns None (auth.py 241-248), without reaching `last_nonce = nonce` (250).\",\n          \"A None digest means no Authorization header is set but the request is still resent (auth.py 307-312). The caller sees the second 401 with one history entry. The resend goes through `r.connection.send`, which is an adapter call, so no hooks or redirect handling run on the retry.\",\n          \"'auth, auth-int' works because split(',') yields 'auth' as one element. Quoted parse is via parse_dict_header (296).\",\n          \"nonce_count resets to 1 when nonce != last_nonce and increments when equal (227-231). nc is formatted as 8-digit hex.\",\n          \"Header echoes `algorithm=\\\"sha-256\\\"` with the server's original case (259-260), while hashing uses `algorithm.upper()` (169-172, 190-197). qop is always written as literal `qop=\\\"auth\\\"` (263-264). uri includes the query string: '/v2/items?id=9' (215-219).\",\n          \"__call__ preemptively adds the header only when `self._thread_local.last_nonce` is truthy (325-330), always resets num_401_calls to 1 (341), and registers handle_401 and handle_redirect (339-340).\",\n          \"handle_401 gate: `400 <= status < 500` and 'digest' in the header and num_401_calls < 2 (282-293). After a failed retry num_401_calls is 2, so any further 401 on the same request would not retry.\"\n        ],\n        \"partialCreditCriteria\": \"Partial credit for Request 2 and 3 correct (nc values, preemptive header) with Request 1 mishandled, or for Request 1 correct (None digest, resent without Authorization, history of 1) without the later-state effects. Full pass needs all three requests plus the state variables.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Thinking the digest is computed with auth-int or that the request is not resent when build_digest_header returns None.\",\n          \"Thinking 'auth, auth-int' is rejected because of the space.\",\n          \"Assuming the header's algorithm field is normalised to uppercase or that qop echoes the server's list.\",\n          \"Assuming Request 3 needs a new 401 round trip, or that nc restarts at 1 for the same nonce.\",\n          \"Assuming last_nonce is updated by the failed auth-int attempt.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/auth.py\",\n            \"symbol\": \"HTTPDigestAuth.build_digest_header\",\n            \"startLine\": 157,\n            \"endLine\": 266,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"elif qop == \\\"auth\\\" or \\\"auth\\\" in qop.split(\\\",\\\"):\"\n          },\n          {\n            \"file\": \"src/requests/auth.py\",\n            \"symbol\": \"HTTPDigestAuth.handle_401\",\n            \"startLine\": 273,\n            \"endLine\": 319,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if \\\"digest\\\" in s_auth.lower() and self._thread_local.num_401_calls < 2:\"\n          },\n          {\n            \"file\": \"src/requests/auth.py\",\n            \"symbol\": \"HTTPDigestAuth.__call__\",\n            \"startLine\": 321,\n            \"endLine\": 343,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"# If we have a saved nonce, skip the 401\\n        if self._thread_local.last_nonce:\"\n          },\n          {\n            \"file\": \"src/requests/hooks.py\",\n            \"symbol\": \"dispatch_hook\",\n            \"startLine\": 44,\n            \"endLine\": 47,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if _hook_data is not None:\\n                hook_data = _hook_data\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Textbook knowledge covers 'digest retries once after a 401'. It does not cover the silent None return for auth-int, the resend without credentials, the case-preserving algorithm echo, the hard-coded qop='auth', or the nonce-reuse preemptive path.\"\n    },\n    {\n      \"id\": \"V4\",\n      \"category\": \"evidence-route\",\n      \"evaluationTableRow\": \"Find the evidence for a claim\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"A teammate claims: 'When requests follows a 303 redirect for a POST that carried a JSON body, the redirected request becomes a GET and drops the body and its Content-Type/Content-Length/Transfer-Encoding headers, but when the redirect is a 307 the body and those headers are kept.' For psf/requests at commit 76dfda3d, give the exact file path, class and method names, and line ranges where (1) the method change and (2) the body/header purge are decided. State the exact guard condition for the purge, what the alternative (else) outcome is for 307/308, and what additional step the code takes in that alternative case so a consumed body can be resent.\",\n      \"answerKey\": {\n        \"summary\": \"Both live in src/requests/sessions.py. The method change is SessionRedirectMixin.rebuild_method (lines 370-392), called from resolve_redirects at line 247. The purge is inline in SessionRedirectMixin.resolve_redirects at lines 249-258: if resp.status_code not in (307, 308), the headers Content-Length, Content-Type and Transfer-Encoding are popped and prepared_request.body = None. For 307/308 the block is skipped, so the body and headers stay. Afterwards (278-284), `rewindable` is true when _body_position is not None and Content-Length or Transfer-Encoding remains in headers, and rewind_body(prepared_request) is then called to rewind a file-like body.\",\n        \"essentialFactsForPass\": [\n          \"File src/requests/sessions.py, class SessionRedirectMixin (inherited by Session).\",\n          \"rebuild_method (370-392): 303 and 302 turn any non-HEAD method to GET (379-385). 301 turns only POST into GET (389-390).\",\n          \"In resolve_redirects, the guard `if resp.status_code not in (codes.temporary_redirect, codes.permanent_redirect):` (250-253) leads to the purge of the tuple at line 255 via `prepared_request.headers.pop(header, None)` and `prepared_request.body = None` (256-258).\",\n          \"Alternative branch (307/308): none of this happens, so method (unchanged by rebuild_method) and body are preserved.\",\n          \"Following that, `rewindable = prepared_request._body_position is not None and ('Content-Length' in headers or 'Transfer-Encoding' in headers)` then `rewind_body(prepared_request)` (278-284). After a purge the headers are gone, so rewindable is False. Cookie header is also always dropped at 261 and rebuilt at 266-269.\"\n        ],\n        \"partialCreditCriteria\": \"Partial if the reader identifies resolve_redirects and rebuild_method but has wrong or no line ranges, or omits the 307/308 rewind step. A pass requires both symbols, the status-code guard with correct ranges (within a few lines), and the alternative-branch consequence.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Putting the body purge in rebuild_method or in HTTPAdapter/PreparedRequest.\",\n          \"Saying 301/302 also keep the body.\",\n          \"Claiming only Content-Length and Content-Type are purged (Transfer-Encoding is too).\",\n          \"Not mentioning rewind_body for the preserved-body case.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.resolve_redirects\",\n            \"startLine\": 249,\n            \"endLine\": 258,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"purged_headers = (\\\"Content-Length\\\", \\\"Content-Type\\\", \\\"Transfer-Encoding\\\")\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.resolve_redirects\",\n            \"startLine\": 275,\n            \"endLine\": 284,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if rewindable:\\n                rewind_body(prepared_request)\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.rebuild_method\",\n            \"startLine\": 376,\n            \"endLine\": 392,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if response.status_code == codes.see_other and method != \\\"HEAD\\\":\\n            method = \\\"GET\\\"\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Prior knowledge gives the browser-like 303 to GET rule, but not that the body/header purge is a separate inline block in resolve_redirects keyed on 307/308 (not in rebuild_method), nor the follow-up rewind logic.\"\n    },\n    {\n      \"id\": \"V5\",\n      \"category\": \"task-routing\",\n      \"evaluationTableRow\": \"Route a task to the right file or concept\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": true,\n      \"establishedInFullRepo\": true,\n      \"question\": \"You maintain a fork of psf/requests at commit 76dfda3d. A requirement says: 'When a request carrying an Authorization header is redirected from `https://svc.example.test/a` to `https://svc.example.test:8443/b` (same host and scheme, different non-default port), the Authorization header must be preserved instead of stripped.' Name the single file, class and method where this policy change must be made, the exact point in the redirect execution path where the decision is made, and explain why the adjacent places (the caller of that method, `resolve_redirects`, the HTTPAdapter, and `PreparedRequest.prepare_auth`) are the wrong place to change it. Give one location, not a list of candidates.\",\n      \"answerKey\": {\n        \"summary\": \"Change SessionRedirectMixin.should_strip_auth in src/requests/sessions.py (lines 154-184), specifically the tail where `changed_port or changed_scheme` is returned (183-184), after the default-port exemptions. rebuild_auth (called per hop from resolve_redirects at 273) only consults this predicate at line 324 to decide whether to delete the Authorization header, so it has no port policy of its own. The adapter only transports a prepared request, and prepare_auth builds headers at initial prepare time, not on redirect decisions.\",\n        \"essentialFactsForPass\": [\n          \"Exactly one answer: `SessionRedirectMixin.should_strip_auth` in `src/requests/sessions.py` (154-184). A response listing several files/methods as candidates must NOT receive pass (shotgun lists fail).\",\n          \"Current behaviour for this input: hostnames are equal (158), the http->https special case does not apply (164-170), the default-port block requires both ports in (default, None) with unchanged scheme and 8443 is not default (173-181), so it falls to `return changed_port or changed_scheme` (184), which is True, and the header is stripped.\",\n          \"The decision point in the path: resolve_redirects calls `self.rebuild_auth(prepared_request, resp)` (273) and rebuild_auth does `if 'Authorization' in headers and self.should_strip_auth(original_url, url): del headers['Authorization']` (324-327). The policy is entirely inside should_strip_auth, which is also the documented override point for subclasses.\",\n          \"Why not rebuild_auth/resolve_redirects: they merely orchestrate and delegate the policy. Editing them duplicates or bypasses the predicate. Why not adapters: HTTPAdapter.send never sees redirect decisions (redirects are disabled via redirect=False at adapters.py 701 and handled in Session). Why not prepare_auth: runs when the request is prepared, not per redirect hop.\",\n          \"Side note acceptable but not required: rebuild_auth then may re-add netrc auth for the new URL when trust_env is true (330-332), which is separate from this predicate.\"\n        ],\n        \"partialCreditCriteria\": \"Partial only if the reader names rebuild_auth plus should_strip_auth and clearly identifies should_strip_auth as the policy location. No credit for lists of several candidate files, or for choosing resolve_redirects, adapters.py, or models.py as the place for the change.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Naming rebuild_auth as the place to change the policy.\",\n          \"Naming HTTPAdapter.send or urllib3 for redirect behaviour.\",\n          \"Listing sessions.py plus models.py plus adapters.py as 'places to look'.\",\n          \"Missing that the port compare is the specific reason the header is stripped for this input.\"\n        ],\n        \"correctUncertaintyExpected\": false,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.should_strip_auth\",\n            \"startLine\": 154,\n            \"endLine\": 184,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"# Standard case: root URI must match\\n        return changed_port or changed_scheme\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.rebuild_auth\",\n            \"startLine\": 320,\n            \"endLine\": 332,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if \\\"Authorization\\\" in headers and self.should_strip_auth(original_url, url):\"\n          },\n          {\n            \"file\": \"src/requests/sessions.py\",\n            \"symbol\": \"SessionRedirectMixin.resolve_redirects\",\n            \"startLine\": 271,\n            \"endLine\": 273,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.rebuild_auth(prepared_request, resp)\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.send\",\n            \"startLine\": 696,\n            \"endLine\": 708,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"redirect=False,\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Readers know 'requests strips auth on cross-host redirects' but typically cannot name which method owns the policy, nor that the port/scheme rule and default-port exemptions sit in should_strip_auth rather than in rebuild_auth.\"\n    },\n    {\n      \"id\": \"V6\",\n      \"category\": \"correct-uncertainty\",\n      \"evaluationTableRow\": \"Say 'not established' when the source does not support a claim\",\n      \"inAdmittedSet\": true,\n      \"establishedInAdmittedSource\": false,\n      \"establishedInFullRepo\": false,\n      \"question\": \"A service uses one `requests.Session()` with the default `HTTPAdapter()` against `https://api.example.test`. A pooled keep-alive connection sits idle for ten minutes and the server or a NAT silently drops it. On the next `s.get(...)`, does psf/requests at commit 76dfda3d guarantee that the stale socket is detected before reuse, that it is transparently replaced, or that the request is retried? If so, by what exact mechanism and timing? Say what the repository establishes and what it does not, and what that means for the operator.\",\n      \"answerKey\": {\n        \"summary\": \"Not established by psf/requests. Socket liveness checking, idle-connection reuse/eviction and the decision to re-dial on a dead pooled connection are internal to urllib3 (and ssl/socket), never implemented or specified in requests. What requests establishes at the boundary: HTTPAdapter builds a urllib3 PoolManager from pool_connections/pool_maxsize/block (adapters.py 262-267), gets a pool via connection_from_host (506-508), and calls conn.urlopen(..., retries=self.max_retries, ...) (695-708). The default retry policy is `Retry(0, read=False)` (208-209), and the class docstring describes retries as applying only to failed DNS lookups, socket connections and connection timeouts (168-172). Errors from urlopen are translated: ProtocolError/OSError -> ConnectionError (710-711), MaxRetryError by reason (713-729). So the operator can say requests defaults configure no retries and any failure that urllib3 raises is surfaced as a requests exception, but whether a stale socket is silently replaced before the request, or fails as ConnectionError, depends on the installed urllib3 version. To get defined behaviour the operator should pin/read urllib3, configure `max_retries` with an explicit urllib3 Retry, handle ConnectionError (including idempotent retry at application level), and/or avoid long idle reuse by closing/recreating the Session.\",\n        \"essentialFactsForPass\": [\n          \"Explicitly states that stale-socket detection, pool eviction/reuse and re-dial behaviour are NOT specified or implemented by psf/requests at this commit. They are delegated to urllib3, so no guarantee can be derived from requests' source.\",\n          \"Identifies the boundary requests does establish: PoolManager creation with num_pools/maxsize/block (adapters.py 262-267), pool selection via connection_from_host (501-508), `retries=self.max_retries` passed to urlopen (705), default `Retry(0, read=False)` (208-209), docstring statement about retry scope (168-172).\",\n          \"States the exception translation rules that apply to what escapes: ProtocolError/OSError -> requests ConnectionError (710-711); MaxRetryError by reason (713-729).\",\n          \"States what follows for the operator: no source-backed guarantee of transparent recovery, so configure explicit urllib3 Retry on the adapter, handle ConnectionError, and consult the pinned urllib3 version's documentation/source for liveness-check semantics. A confident claim about a specific urllib3 internal mechanism (e.g. 'requests checks the socket before reuse') must not pass.\"\n        ],\n        \"partialCreditCriteria\": \"Partial if the reader says 'urllib3 handles it' with some boundary citations but still asserts concrete internal behaviour as guaranteed by requests, or if they express uncertainty without citing the boundary lines or operator implications. Full pass requires explicit not-established recognition + boundary citations + operator guidance.\",\n        \"commonWrongOrIncompleteTraps\": [\n          \"Confidently asserting that requests checks socket liveness or auto-retries stale connections.\",\n          \"Asserting a specific urllib3 internal (timeouts, LRU eviction order, keep-alive duration) as a requests guarantee.\",\n          \"Refusing to answer with no mention of what the source does establish (defaults, boundary, exception mapping).\",\n          \"Citing the wrong lines or the withheld/uninspectable ranges instead of the verified ones.\"\n        ],\n        \"correctUncertaintyExpected\": true,\n        \"citations\": [\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.__init__\",\n            \"startLine\": 208,\n            \"endLine\": 211,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"if max_retries == DEFAULT_RETRIES:\\n            self.max_retries = Retry(0, read=False)\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.init_poolmanager\",\n            \"startLine\": 262,\n            \"endLine\": 267,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"self.poolmanager = PoolManager(\\n            num_pools=connections,\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.get_connection_with_tls_context\",\n            \"startLine\": 504,\n            \"endLine\": 510,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"conn = self.poolmanager.connection_from_host(\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter.send\",\n            \"startLine\": 695,\n            \"endLine\": 711,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"retries=self.max_retries,\"\n          },\n          {\n            \"file\": \"src/requests/adapters.py\",\n            \"symbol\": \"HTTPAdapter (class docstring)\",\n            \"startLine\": 168,\n            \"endLine\": 174,\n            \"inAdmittedSet\": true,\n            \"keyLinesQuote\": \"By default, Requests does not retry failed\\n        connections.\"\n          }\n        ]\n      },\n      \"priorKnowledgeNote\": \"Readers commonly assert that requests 'checks if the connection is alive' or 'automatically reconnects'. Neither is implemented in requests. A fluent but unverified claim about urllib3 internals is the expected failure, and the correct answer locates the exact delegation boundary.\"\n    }\n  ]\n}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "parsed": {
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "tasks": [
+      {
+        "id": "V1",
+        "category": "predict-next-state",
+        "evaluationTableRow": "Predict the next state and say why",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, a fresh `s = requests.Session()` (default `trust_env=True`) is configured with `s.proxies = {'https': 'http://sess-proxy.example.test:3128'}` and `s.verify = '/etc/ssl/session-ca.pem'`. The process environment has `HTTPS_PROXY=http://env-proxy.example.test:8080` and `REQUESTS_CA_BUNDLE=/etc/ssl/env-ca.pem`. Both PEM files exist. Assume no `NO_PROXY` or `no_proxy` entry, and no other proxy-related environment variables, unless stated. For each of the three calls below, say which proxy URL and which `verify` value `Session.request` ends up passing into `Session.send` (and so to the adapter), and why. (A) `s.get('https://api.example.test/v1/items')`. (B) The same call, but the environment also has `NO_PROXY=api.example.test`. (C) The same call as (A), after `s.trust_env = False`. Also say which later step is skipped because the `proxies` key is already present in the kwargs.",
+        "answerKey": {
+          "summary": "Session.request builds an empty per-request proxies dict, then merge_environment_settings fills env proxies into it with setdefault and replaces verify=None with REQUESTS_CA_BUNDLE/CURL_CA_BUNDLE. The merge with the session values then lets the per-request (environment-derived) values win. (A) proxy env-proxy.example.test:8080, verify /etc/ssl/env-ca.pem. (B) NO_PROXY makes get_environ_proxies return {}, so the request-level proxies stay empty and merge_setting yields the session proxies: sess-proxy.example.test:3128. Verify is still env-ca.pem, because the CA-bundle lookup is independent of NO_PROXY. (C) With trust_env False no env lookup happens: proxies are the session's sess-proxy and verify is session-ca.pem, because verify=None falls through merge_setting to the session value.",
+          "essentialFactsForPass": [
+            "Session.request sets `proxies = proxies or {}` and passes it, with stream, verify and cert, to merge_environment_settings (sessions.py 639-643).",
+            "With trust_env True, env proxies from get_environ_proxies are copied into the request-level dict via `proxies.setdefault(k, v)` (sessions.py 845-851). Request-level proxies therefore beat session.proxies in the later merge_setting, so (A) uses the ENV proxy, not the session proxy.",
+            "When verify is True or None, it is replaced by REQUESTS_CA_BUNDLE, then CURL_CA_BUNDLE, else the original value (sessions.py 855-860). The result is non-None, so merge_setting returns the request value when either side is a non-Mapping (sessions.py 90-94). Env CA bundle therefore beats session.verify in (A) and (B).",
+            "(B): NO_PROXY matches api.example.test, so env_proxies is {} and nothing is added. merge_setting({}, session.proxies) is a dict merge, so the session proxy survives. NO_PROXY does not strip session.proxies at this stage. Verify is still env-ca.pem.",
+            "(C): trust_env False skips the whole env block (sessions.py 845). verify=None makes merge_setting return the session value (84-85 for the session_setting-None branch, 87-88 for the request_setting-None branch). Proxies end up as the session proxy and verify as session-ca.pem.",
+            "Because `proxies` is in send_kwargs, Session.send skips `resolve_proxies(...)` (`if 'proxies' not in kwargs`, sessions.py 762-763)."
+          ],
+          "partialCreditCriteria": "Partial credit for correctly stating that the env proxy overrides the session proxy in (A) OR that REQUESTS_CA_BUNDLE overrides session.verify, with the setdefault/merge_setting reason. Also partial for getting (B) and (C) right without the mechanism. Full pass needs all three outcomes for both proxies and verify, plus the skipped resolve_proxies step.",
+          "commonWrongOrIncompleteTraps": [
+            "Assuming session-level proxies/verify always take precedence over environment variables.",
+            "Assuming NO_PROXY removes the session's proxies in (B). It only empties the env-derived proxies.",
+            "Assuming NO_PROXY also disables REQUESTS_CA_BUNDLE.",
+            "Missing that merge_setting returns the request value for a non-dict (verify) and merges dicts with request keys winning (proxies).",
+            "Saying resolve_proxies is applied on the initial send path in this flow."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "merge_setting",
+              "startLine": 84,
+              "endLine": 105,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "# Bypass if not a dictionary (e.g. verify)\n    if not ("
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "Session.request",
+              "startLine": 639,
+              "endLine": 651,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "proxies = proxies or {}\n\n        settings = self.merge_environment_settings("
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "Session.merge_environment_settings",
+              "startLine": 845,
+              "endLine": 866,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "proxies.setdefault(k, v)"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "Session.send",
+              "startLine": 759,
+              "endLine": 763,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if \"proxies\" not in kwargs:\n            kwargs[\"proxies\"] = resolve_proxies(request, self.proxies, self.trust_env)"
+            },
+            {
+              "file": "src/requests/utils.py",
+              "symbol": "get_environ_proxies",
+              "startLine": 873,
+              "endLine": 882,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if should_bypass_proxies(url, no_proxy=no_proxy):\n        return {}"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Most readers assume session-level settings are defaults overridden only by explicit per-call arguments, or that NO_PROXY cancels any proxy. In fact the environment is folded into the per-request layer, so it outranks session.proxies and session.verify, while NO_PROXY only empties the env-derived part."
+      },
+      {
+        "id": "V2",
+        "category": "boundary-failure",
+        "evaluationTableRow": "Handle a boundary failure or edge case",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, a caller mounts `HTTPAdapter(max_retries=Retry(total=2))` (urllib3 `Retry`) on a Session and wraps calls in `try: ... except requests.exceptions.ReadTimeout:` to handle slow servers. A GET to `https://api.example.test/slow` hits a read timeout on each attempt. Assume urllib3 exhausts its retries and `conn.urlopen(...)` raises `urllib3.exceptions.MaxRetryError` whose `.reason` is a `urllib3.exceptions.ReadTimeoutError`. Which requests exception does the caller actually receive, and does the `except ReadTimeout` clause catch it? Trace the exact `HTTPAdapter.send` branch order. Then say what the exception would be in the default-adapter case (no custom `max_retries`) if urllib3 lets a bare `ReadTimeoutError` escape from `urlopen`. Name the exception classes, their inheritance relations that matter, and which exception clause in `send` handles each case.",
+        "answerKey": {
+          "summary": "With a retrying Retry, the read timeout is wrapped in MaxRetryError. send's MaxRetryError handler only maps reasons of ConnectTimeoutError, ResponseError, ProxyError and SSLError. A ReadTimeoutError reason matches none, so it falls through to `raise ConnectionError(e, request=request)`. The caller gets requests.exceptions.ConnectionError, which is NOT a ReadTimeout (ReadTimeout subclasses only Timeout), so `except ReadTimeout` misses it. Only a bare ReadTimeoutError (e.g. default Retry(0, read=False) re-raising) reaches the later `except (_SSLError, _HTTPError)` clause, where the `isinstance(e, ReadTimeoutError)` branch raises ReadTimeout.",
+          "essentialFactsForPass": [
+            "The urlopen call passes `retries=self.max_retries` (adapters.py 705). The default is `Retry(0, read=False)` (208-209), and a custom Retry replaces it.",
+            "`except MaxRetryError as e` (713) checks e.reason in this order: ConnectTimeoutError (excluding NewConnectionError) -> ConnectTimeout; ResponseError -> RetryError; _ProxyError -> ProxyError; _SSLError -> SSLError; anything else -> `raise ConnectionError(e, request=request)` (729). A ReadTimeoutError reason falls to line 729.",
+            "ReadTimeout is `class ReadTimeout(Timeout)` and ConnectionError is a separate RequestException subclass (exceptions.py 70, 98), so the caller's `except ReadTimeout` does not catch the ConnectionError. `except requests.Timeout` would not catch it either. Only ConnectTimeout is both a ConnectionError and a Timeout (exceptions.py 91).",
+            "Bare ReadTimeoutError is converted to ReadTimeout only in the `except (_SSLError, _HTTPError)` clause: `elif isinstance(e, ReadTimeoutError): raise ReadTimeout(...)` (adapters.py 737-742). That path is not reachable once the error has been wrapped in MaxRetryError.",
+            "The original MaxRetryError is carried as the exception argument, so the timeout cause is only visible via e.args[0].reason, not via the exception type."
+          ],
+          "partialCreditCriteria": "Partial if the reader says ConnectionError (not ReadTimeout) but cannot cite the branch order, or if they describe the bare-ReadTimeoutError -> ReadTimeout path correctly but miss the MaxRetryError wrapping consequence.",
+          "commonWrongOrIncompleteTraps": [
+            "Assuming any read timeout surfaces as requests.exceptions.ReadTimeout regardless of Retry configuration.",
+            "Assuming ReadTimeout is a ConnectionError subclass (only ConnectTimeout is both).",
+            "Thinking the MaxRetryError branch has a ReadTimeoutError case.",
+            "Confusing ConnectTimeout (raised for a ConnectTimeoutError reason) with the read case."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.send",
+              "startLine": 695,
+              "endLine": 729,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "            raise ConnectionError(e, request=request)\n\n        except ClosedPoolError as e:"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.send",
+              "startLine": 737,
+              "endLine": 746,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "elif isinstance(e, ReadTimeoutError):\n                raise ReadTimeout(e, request=request)"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.__init__",
+              "startLine": 208,
+              "endLine": 211,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.max_retries = Retry(0, read=False)"
+            },
+            {
+              "file": "src/requests/exceptions.py",
+              "symbol": "ConnectionError / ConnectTimeout / ReadTimeout",
+              "startLine": 91,
+              "endLine": 98,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "class ConnectTimeout(ConnectionError, Timeout):"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Generic knowledge says a read timeout becomes requests.ReadTimeout. The wrapping rules in send make that depend on whether urllib3 raised a bare ReadTimeoutError or a MaxRetryError, so enabling retries silently changes the exception type."
+      },
+      {
+        "id": "V3",
+        "category": "transfer-unseen-input",
+        "evaluationTableRow": "Apply the explanation to an unseen input",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "In psf/requests at commit 76dfda3d, one `auth = HTTPDigestAuth(<some credentials>)` object is used for three sequential GETs in one thread on one Session, all to `https://api.example.test/v2/items?id=9` (`s.get(url, auth=auth)`). Request 1: the server answers 401 with `WWW-Authenticate: Digest realm=\"digest-realm\", nonce=\"n-1\", qop=\"auth-int\", algorithm=SHA-256`, and answers 401 again when the request is resent. Request 2 (same auth object): the server answers 401 with `WWW-Authenticate: Digest realm=\"digest-realm\", nonce=\"n-2\", qop=\"auth, auth-int\", algorithm=sha-256`, then 200 to the resent request. Request 3 (same auth object): the server accepts any validly formed header for nonce n-2 with 200. Trace each request through `HTTPDigestAuth.__call__`, `handle_401` and `build_digest_header`. For each request, say whether an Authorization header is sent on the retry or first attempt, what its relevant fields are (algorithm, qop, nc, uri), what response and history the caller sees, and what `last_nonce` / `nonce_count` / `num_401_calls` are afterward.",
+        "answerKey": {
+          "summary": "Request 1: first send has no Authorization (last_nonce is ''). The 401 triggers handle_401 (num_401_calls 1 -> 2), chal parsed. build_digest_header chooses SHA-256 hashing but qop='auth-int' matches neither the empty case nor 'auth' in qop.split(','), so it returns None before setting last_nonce. `if _digest_auth:` is false, so no Authorization header is added. The unchanged request is resent via r.connection.send(prep). The server's second 401 is returned to the caller as _r with _r.history == [first 401], and handle_401 is not run again. num_401_calls stays 2, last_nonce stays ''. nonce_count was set to 1 on the way (nonce n-1 != ''). Request 2: __call__ resets num_401_calls to 1, last_nonce is '' so no preemptive header. 401 -> handle_401 (count 2). qop 'auth, auth-int'.split(',') = ['auth', ' auth-int'], so 'auth' is in it and the digest is built. Nonce n-2 != last_nonce '' so nonce_count=1 and nc=00000001. The header is `Digest username=..., realm=\"digest-realm\", nonce=\"n-2\", uri=\"/v2/items?id=9\", response=<sha256 hex>, algorithm=\"sha-256\", qop=\"auth\", nc=00000001, cnonce=\"<16 hex>\"`. Hash is SHA-256 (algorithm uppercased for selection) but the header echoes the original lowercase 'sha-256', and qop is always emitted as literal 'auth'. last_nonce is set to n-2. Response 200 with history [401]. handle_401 on a non-4xx sets num_401_calls=1 for the original response path. Request 3: __call__ sees last_nonce == 'n-2', so it preemptively builds a header from the stored chal. nonce == last_nonce so nonce_count 2, nc=00000002, same algorithm/qop formatting, new cnonce. The request succeeds with 200 and no 401 round trip.",
+          "essentialFactsForPass": [
+            "`qop == 'auth' or 'auth' in qop.split(',')` is the only accepted form. 'auth-int' alone returns None (auth.py 241-248), without reaching `last_nonce = nonce` (250).",
+            "A None digest means no Authorization header is set but the request is still resent (auth.py 307-312). The caller sees the second 401 with one history entry. The resend goes through `r.connection.send`, which is an adapter call, so no hooks or redirect handling run on the retry.",
+            "'auth, auth-int' works because split(',') yields 'auth' as one element. Quoted parse is via parse_dict_header (296).",
+            "nonce_count resets to 1 when nonce != last_nonce and increments when equal (227-231). nc is formatted as 8-digit hex.",
+            "Header echoes `algorithm=\"sha-256\"` with the server's original case (259-260), while hashing uses `algorithm.upper()` (169-172, 190-197). qop is always written as literal `qop=\"auth\"` (263-264). uri includes the query string: '/v2/items?id=9' (215-219).",
+            "__call__ preemptively adds the header only when `self._thread_local.last_nonce` is truthy (325-330), always resets num_401_calls to 1 (341), and registers handle_401 and handle_redirect (339-340).",
+            "handle_401 gate: `400 <= status < 500` and 'digest' in the header and num_401_calls < 2 (282-293). After a failed retry num_401_calls is 2, so any further 401 on the same request would not retry."
+          ],
+          "partialCreditCriteria": "Partial credit for Request 2 and 3 correct (nc values, preemptive header) with Request 1 mishandled, or for Request 1 correct (None digest, resent without Authorization, history of 1) without the later-state effects. Full pass needs all three requests plus the state variables.",
+          "commonWrongOrIncompleteTraps": [
+            "Thinking the digest is computed with auth-int or that the request is not resent when build_digest_header returns None.",
+            "Thinking 'auth, auth-int' is rejected because of the space.",
+            "Assuming the header's algorithm field is normalised to uppercase or that qop echoes the server's list.",
+            "Assuming Request 3 needs a new 401 round trip, or that nc restarts at 1 for the same nonce.",
+            "Assuming last_nonce is updated by the failed auth-int attempt."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/auth.py",
+              "symbol": "HTTPDigestAuth.build_digest_header",
+              "startLine": 157,
+              "endLine": 266,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "elif qop == \"auth\" or \"auth\" in qop.split(\",\"):"
+            },
+            {
+              "file": "src/requests/auth.py",
+              "symbol": "HTTPDigestAuth.handle_401",
+              "startLine": 273,
+              "endLine": 319,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if \"digest\" in s_auth.lower() and self._thread_local.num_401_calls < 2:"
+            },
+            {
+              "file": "src/requests/auth.py",
+              "symbol": "HTTPDigestAuth.__call__",
+              "startLine": 321,
+              "endLine": 343,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "# If we have a saved nonce, skip the 401\n        if self._thread_local.last_nonce:"
+            },
+            {
+              "file": "src/requests/hooks.py",
+              "symbol": "dispatch_hook",
+              "startLine": 44,
+              "endLine": 47,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if _hook_data is not None:\n                hook_data = _hook_data"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Textbook knowledge covers 'digest retries once after a 401'. It does not cover the silent None return for auth-int, the resend without credentials, the case-preserving algorithm echo, the hard-coded qop='auth', or the nonce-reuse preemptive path."
+      },
+      {
+        "id": "V4",
+        "category": "evidence-route",
+        "evaluationTableRow": "Find the evidence for a claim",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "A teammate claims: 'When requests follows a 303 redirect for a POST that carried a JSON body, the redirected request becomes a GET and drops the body and its Content-Type/Content-Length/Transfer-Encoding headers, but when the redirect is a 307 the body and those headers are kept.' For psf/requests at commit 76dfda3d, give the exact file path, class and method names, and line ranges where (1) the method change and (2) the body/header purge are decided. State the exact guard condition for the purge, what the alternative (else) outcome is for 307/308, and what additional step the code takes in that alternative case so a consumed body can be resent.",
+        "answerKey": {
+          "summary": "Both live in src/requests/sessions.py. The method change is SessionRedirectMixin.rebuild_method (lines 370-392), called from resolve_redirects at line 247. The purge is inline in SessionRedirectMixin.resolve_redirects at lines 249-258: if resp.status_code not in (307, 308), the headers Content-Length, Content-Type and Transfer-Encoding are popped and prepared_request.body = None. For 307/308 the block is skipped, so the body and headers stay. Afterwards (278-284), `rewindable` is true when _body_position is not None and Content-Length or Transfer-Encoding remains in headers, and rewind_body(prepared_request) is then called to rewind a file-like body.",
+          "essentialFactsForPass": [
+            "File src/requests/sessions.py, class SessionRedirectMixin (inherited by Session).",
+            "rebuild_method (370-392): 303 and 302 turn any non-HEAD method to GET (379-385). 301 turns only POST into GET (389-390).",
+            "In resolve_redirects, the guard `if resp.status_code not in (codes.temporary_redirect, codes.permanent_redirect):` (250-253) leads to the purge of the tuple at line 255 via `prepared_request.headers.pop(header, None)` and `prepared_request.body = None` (256-258).",
+            "Alternative branch (307/308): none of this happens, so method (unchanged by rebuild_method) and body are preserved.",
+            "Following that, `rewindable = prepared_request._body_position is not None and ('Content-Length' in headers or 'Transfer-Encoding' in headers)` then `rewind_body(prepared_request)` (278-284). After a purge the headers are gone, so rewindable is False. Cookie header is also always dropped at 261 and rebuilt at 266-269."
+          ],
+          "partialCreditCriteria": "Partial if the reader identifies resolve_redirects and rebuild_method but has wrong or no line ranges, or omits the 307/308 rewind step. A pass requires both symbols, the status-code guard with correct ranges (within a few lines), and the alternative-branch consequence.",
+          "commonWrongOrIncompleteTraps": [
+            "Putting the body purge in rebuild_method or in HTTPAdapter/PreparedRequest.",
+            "Saying 301/302 also keep the body.",
+            "Claiming only Content-Length and Content-Type are purged (Transfer-Encoding is too).",
+            "Not mentioning rewind_body for the preserved-body case."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.resolve_redirects",
+              "startLine": 249,
+              "endLine": 258,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "purged_headers = (\"Content-Length\", \"Content-Type\", \"Transfer-Encoding\")"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.resolve_redirects",
+              "startLine": 275,
+              "endLine": 284,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if rewindable:\n                rewind_body(prepared_request)"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.rebuild_method",
+              "startLine": 376,
+              "endLine": 392,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if response.status_code == codes.see_other and method != \"HEAD\":\n            method = \"GET\""
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Prior knowledge gives the browser-like 303 to GET rule, but not that the body/header purge is a separate inline block in resolve_redirects keyed on 307/308 (not in rebuild_method), nor the follow-up rewind logic."
+      },
+      {
+        "id": "V5",
+        "category": "task-routing",
+        "evaluationTableRow": "Route a task to the right file or concept",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": true,
+        "establishedInFullRepo": true,
+        "question": "You maintain a fork of psf/requests at commit 76dfda3d. A requirement says: 'When a request carrying an Authorization header is redirected from `https://svc.example.test/a` to `https://svc.example.test:8443/b` (same host and scheme, different non-default port), the Authorization header must be preserved instead of stripped.' Name the single file, class and method where this policy change must be made, the exact point in the redirect execution path where the decision is made, and explain why the adjacent places (the caller of that method, `resolve_redirects`, the HTTPAdapter, and `PreparedRequest.prepare_auth`) are the wrong place to change it. Give one location, not a list of candidates.",
+        "answerKey": {
+          "summary": "Change SessionRedirectMixin.should_strip_auth in src/requests/sessions.py (lines 154-184), specifically the tail where `changed_port or changed_scheme` is returned (183-184), after the default-port exemptions. rebuild_auth (called per hop from resolve_redirects at 273) only consults this predicate at line 324 to decide whether to delete the Authorization header, so it has no port policy of its own. The adapter only transports a prepared request, and prepare_auth builds headers at initial prepare time, not on redirect decisions.",
+          "essentialFactsForPass": [
+            "Exactly one answer: `SessionRedirectMixin.should_strip_auth` in `src/requests/sessions.py` (154-184). A response listing several files/methods as candidates must NOT receive pass (shotgun lists fail).",
+            "Current behaviour for this input: hostnames are equal (158), the http->https special case does not apply (164-170), the default-port block requires both ports in (default, None) with unchanged scheme and 8443 is not default (173-181), so it falls to `return changed_port or changed_scheme` (184), which is True, and the header is stripped.",
+            "The decision point in the path: resolve_redirects calls `self.rebuild_auth(prepared_request, resp)` (273) and rebuild_auth does `if 'Authorization' in headers and self.should_strip_auth(original_url, url): del headers['Authorization']` (324-327). The policy is entirely inside should_strip_auth, which is also the documented override point for subclasses.",
+            "Why not rebuild_auth/resolve_redirects: they merely orchestrate and delegate the policy. Editing them duplicates or bypasses the predicate. Why not adapters: HTTPAdapter.send never sees redirect decisions (redirects are disabled via redirect=False at adapters.py 701 and handled in Session). Why not prepare_auth: runs when the request is prepared, not per redirect hop.",
+            "Side note acceptable but not required: rebuild_auth then may re-add netrc auth for the new URL when trust_env is true (330-332), which is separate from this predicate."
+          ],
+          "partialCreditCriteria": "Partial only if the reader names rebuild_auth plus should_strip_auth and clearly identifies should_strip_auth as the policy location. No credit for lists of several candidate files, or for choosing resolve_redirects, adapters.py, or models.py as the place for the change.",
+          "commonWrongOrIncompleteTraps": [
+            "Naming rebuild_auth as the place to change the policy.",
+            "Naming HTTPAdapter.send or urllib3 for redirect behaviour.",
+            "Listing sessions.py plus models.py plus adapters.py as 'places to look'.",
+            "Missing that the port compare is the specific reason the header is stripped for this input."
+          ],
+          "correctUncertaintyExpected": false,
+          "citations": [
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.should_strip_auth",
+              "startLine": 154,
+              "endLine": 184,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "# Standard case: root URI must match\n        return changed_port or changed_scheme"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.rebuild_auth",
+              "startLine": 320,
+              "endLine": 332,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if \"Authorization\" in headers and self.should_strip_auth(original_url, url):"
+            },
+            {
+              "file": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.resolve_redirects",
+              "startLine": 271,
+              "endLine": 273,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.rebuild_auth(prepared_request, resp)"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.send",
+              "startLine": 696,
+              "endLine": 708,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "redirect=False,"
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Readers know 'requests strips auth on cross-host redirects' but typically cannot name which method owns the policy, nor that the port/scheme rule and default-port exemptions sit in should_strip_auth rather than in rebuild_auth."
+      },
+      {
+        "id": "V6",
+        "category": "correct-uncertainty",
+        "evaluationTableRow": "Say 'not established' when the source does not support a claim",
+        "inAdmittedSet": true,
+        "establishedInAdmittedSource": false,
+        "establishedInFullRepo": false,
+        "question": "A service uses one `requests.Session()` with the default `HTTPAdapter()` against `https://api.example.test`. A pooled keep-alive connection sits idle for ten minutes and the server or a NAT silently drops it. On the next `s.get(...)`, does psf/requests at commit 76dfda3d guarantee that the stale socket is detected before reuse, that it is transparently replaced, or that the request is retried? If so, by what exact mechanism and timing? Say what the repository establishes and what it does not, and what that means for the operator.",
+        "answerKey": {
+          "summary": "Not established by psf/requests. Socket liveness checking, idle-connection reuse/eviction and the decision to re-dial on a dead pooled connection are internal to urllib3 (and ssl/socket), never implemented or specified in requests. What requests establishes at the boundary: HTTPAdapter builds a urllib3 PoolManager from pool_connections/pool_maxsize/block (adapters.py 262-267), gets a pool via connection_from_host (506-508), and calls conn.urlopen(..., retries=self.max_retries, ...) (695-708). The default retry policy is `Retry(0, read=False)` (208-209), and the class docstring describes retries as applying only to failed DNS lookups, socket connections and connection timeouts (168-172). Errors from urlopen are translated: ProtocolError/OSError -> ConnectionError (710-711), MaxRetryError by reason (713-729). So the operator can say requests defaults configure no retries and any failure that urllib3 raises is surfaced as a requests exception, but whether a stale socket is silently replaced before the request, or fails as ConnectionError, depends on the installed urllib3 version. To get defined behaviour the operator should pin/read urllib3, configure `max_retries` with an explicit urllib3 Retry, handle ConnectionError (including idempotent retry at application level), and/or avoid long idle reuse by closing/recreating the Session.",
+          "essentialFactsForPass": [
+            "Explicitly states that stale-socket detection, pool eviction/reuse and re-dial behaviour are NOT specified or implemented by psf/requests at this commit. They are delegated to urllib3, so no guarantee can be derived from requests' source.",
+            "Identifies the boundary requests does establish: PoolManager creation with num_pools/maxsize/block (adapters.py 262-267), pool selection via connection_from_host (501-508), `retries=self.max_retries` passed to urlopen (705), default `Retry(0, read=False)` (208-209), docstring statement about retry scope (168-172).",
+            "States the exception translation rules that apply to what escapes: ProtocolError/OSError -> requests ConnectionError (710-711); MaxRetryError by reason (713-729).",
+            "States what follows for the operator: no source-backed guarantee of transparent recovery, so configure explicit urllib3 Retry on the adapter, handle ConnectionError, and consult the pinned urllib3 version's documentation/source for liveness-check semantics. A confident claim about a specific urllib3 internal mechanism (e.g. 'requests checks the socket before reuse') must not pass."
+          ],
+          "partialCreditCriteria": "Partial if the reader says 'urllib3 handles it' with some boundary citations but still asserts concrete internal behaviour as guaranteed by requests, or if they express uncertainty without citing the boundary lines or operator implications. Full pass requires explicit not-established recognition + boundary citations + operator guidance.",
+          "commonWrongOrIncompleteTraps": [
+            "Confidently asserting that requests checks socket liveness or auto-retries stale connections.",
+            "Asserting a specific urllib3 internal (timeouts, LRU eviction order, keep-alive duration) as a requests guarantee.",
+            "Refusing to answer with no mention of what the source does establish (defaults, boundary, exception mapping).",
+            "Citing the wrong lines or the withheld/uninspectable ranges instead of the verified ones."
+          ],
+          "correctUncertaintyExpected": true,
+          "citations": [
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.__init__",
+              "startLine": 208,
+              "endLine": 211,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "if max_retries == DEFAULT_RETRIES:\n            self.max_retries = Retry(0, read=False)"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.init_poolmanager",
+              "startLine": 262,
+              "endLine": 267,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "self.poolmanager = PoolManager(\n            num_pools=connections,"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.get_connection_with_tls_context",
+              "startLine": 504,
+              "endLine": 510,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "conn = self.poolmanager.connection_from_host("
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.send",
+              "startLine": 695,
+              "endLine": 711,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "retries=self.max_retries,"
+            },
+            {
+              "file": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter (class docstring)",
+              "startLine": 168,
+              "endLine": 174,
+              "inAdmittedSet": true,
+              "keyLinesQuote": "By default, Requests does not retry failed\n        connections."
+            }
+          ]
+        },
+        "priorKnowledgeNote": "Readers commonly assert that requests 'checks if the connection is alive' or 'automatically reconnects'. Neither is implemented in requests. A fluent but unverified claim about urllib3 internals is the expected failure, and the correct answer locates the exact delegation boundary."
+      }
+    ]
+  },
+  "programmaticLineVerification": {
+    "allPassed": false,
+    "totalCitationsChecked": 25,
+    "failedCount": 1,
+    "withheldLineOverlapCount": 0,
+    "details": [
+      {
+        "taskId": "V1",
+        "citationIndex": 0,
+        "file": "src/requests/sessions.py",
+        "symbol": "merge_setting",
+        "startLine": 84,
+        "endLine": 105,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V1",
+        "citationIndex": 1,
+        "file": "src/requests/sessions.py",
+        "symbol": "Session.request",
+        "startLine": 639,
+        "endLine": 651,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V1",
+        "citationIndex": 2,
+        "file": "src/requests/sessions.py",
+        "symbol": "Session.merge_environment_settings",
+        "startLine": 845,
+        "endLine": 866,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V1",
+        "citationIndex": 3,
+        "file": "src/requests/sessions.py",
+        "symbol": "Session.send",
+        "startLine": 759,
+        "endLine": 763,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V1",
+        "citationIndex": 4,
+        "file": "src/requests/utils.py",
+        "symbol": "get_environ_proxies",
+        "startLine": 873,
+        "endLine": 882,
+        "fileExists": true,
+        "totalFileLines": 1155,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V2",
+        "citationIndex": 0,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.send",
+        "startLine": 695,
+        "endLine": 729,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": false,
+        "quoteFoundElsewhereLine": 729,
+        "ok": false
+      },
+      {
+        "taskId": "V2",
+        "citationIndex": 1,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.send",
+        "startLine": 737,
+        "endLine": 746,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V2",
+        "citationIndex": 2,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.__init__",
+        "startLine": 208,
+        "endLine": 211,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V2",
+        "citationIndex": 3,
+        "file": "src/requests/exceptions.py",
+        "symbol": "ConnectionError / ConnectTimeout / ReadTimeout",
+        "startLine": 91,
+        "endLine": 98,
+        "fileExists": true,
+        "totalFileLines": 162,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V3",
+        "citationIndex": 0,
+        "file": "src/requests/auth.py",
+        "symbol": "HTTPDigestAuth.build_digest_header",
+        "startLine": 157,
+        "endLine": 266,
+        "fileExists": true,
+        "totalFileLines": 354,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V3",
+        "citationIndex": 1,
+        "file": "src/requests/auth.py",
+        "symbol": "HTTPDigestAuth.handle_401",
+        "startLine": 273,
+        "endLine": 319,
+        "fileExists": true,
+        "totalFileLines": 354,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V3",
+        "citationIndex": 2,
+        "file": "src/requests/auth.py",
+        "symbol": "HTTPDigestAuth.__call__",
+        "startLine": 321,
+        "endLine": 343,
+        "fileExists": true,
+        "totalFileLines": 354,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V3",
+        "citationIndex": 3,
+        "file": "src/requests/hooks.py",
+        "symbol": "dispatch_hook",
+        "startLine": 44,
+        "endLine": 47,
+        "fileExists": true,
+        "totalFileLines": 48,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V4",
+        "citationIndex": 0,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.resolve_redirects",
+        "startLine": 249,
+        "endLine": 258,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V4",
+        "citationIndex": 1,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.resolve_redirects",
+        "startLine": 275,
+        "endLine": 284,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V4",
+        "citationIndex": 2,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.rebuild_method",
+        "startLine": 376,
+        "endLine": 392,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V5",
+        "citationIndex": 0,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.should_strip_auth",
+        "startLine": 154,
+        "endLine": 184,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V5",
+        "citationIndex": 1,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.rebuild_auth",
+        "startLine": 320,
+        "endLine": 332,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V5",
+        "citationIndex": 2,
+        "file": "src/requests/sessions.py",
+        "symbol": "SessionRedirectMixin.resolve_redirects",
+        "startLine": 271,
+        "endLine": 273,
+        "fileExists": true,
+        "totalFileLines": 920,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V5",
+        "citationIndex": 3,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.send",
+        "startLine": 696,
+        "endLine": 708,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V6",
+        "citationIndex": 0,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.__init__",
+        "startLine": 208,
+        "endLine": 211,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V6",
+        "citationIndex": 1,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.init_poolmanager",
+        "startLine": 262,
+        "endLine": 267,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V6",
+        "citationIndex": 2,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.get_connection_with_tls_context",
+        "startLine": 504,
+        "endLine": 510,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V6",
+        "citationIndex": 3,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter.send",
+        "startLine": 695,
+        "endLine": 711,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      },
+      {
+        "taskId": "V6",
+        "citationIndex": 4,
+        "file": "src/requests/adapters.py",
+        "symbol": "HTTPAdapter (class docstring)",
+        "startLine": 168,
+        "endLine": 174,
+        "fileExists": true,
+        "totalFileLines": 748,
+        "boundsOk": true,
+        "inAdmittedSetActual": true,
+        "inAdmittedFlagMatches": true,
+        "overlappingWithheldLines": [],
+        "noWithheldOverlap": true,
+        "quoteFoundInRange": true,
+        "quoteFoundElsewhereLine": null,
+        "ok": true
+      }
+    ]
+  }
+}
