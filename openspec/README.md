@@ -16,29 +16,19 @@
 > reservation is discharged and this banner is not edited further to say so
 > again.
 
-## The changes in force, and what state each is in
+## Promoted specifications (`specs/`) and active changes (`changes/`)
 
-Each row names the act or record that adopted the change and the latest act
-or sign-off that binds its current bytes. Every live change sits directly
-under `changes/`, and none of the directory names says which is which, so
-this table does — one row per directory, each act named, never quoted.
+*(Updated 2026-12-11 under `COMPACT-04`, superseding pre-D10 ruling `P-55` arm (b).)* The three shipped capability specifications live canonically under `specs/` (with `cap1-trusted-bootstrap-consent` folded into Capability 1); their original >30d change directories sit under `changes/archive/2026-12-11-*`. Active proposals stay under `changes/`.
 
-*(Marked 2026-12-07: until this date the section was titled "The five
-changes, and what state each is in" and also listed the first-generation
-Polaris generation and dossier changes. Those rows left this table when the
-changes were archived by owner direction; see "Archived: Polaris v1"
-below.)*
-
-
-| Directory | What it specifies | State | First act · latest binding outcome |
+| Path | What it specifies | State | First act · latest binding outcome |
 |---|---|---|---|
-| [`project-registration-and-honest-shape-visibility`](changes/project-registration-and-honest-shape-visibility) | Capability 1 — project registration and honest shape visibility | **Adopted 2026-08-20, and implemented.** Amend only through CC-REV-2. *(Marked 2026-10-15: CAP1-REQ-011 and CAP1-REQ-046 are fully replaced by the adopted overlay `cap1-trusted-bootstrap-consent` v1.0, row below; their amended text is not yet implemented.)* | [`CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md) · [`CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md) (2026-09-29) |
-| [`three-surface-poc-experience`](changes/three-surface-poc-experience) | The bounded, non-release Three-Surface POC (Polaris, Trajectory, Orrery) | **Signed off 2026-08-30.** A bounded experiment, never a release | [`THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md) · [`THREE-SURFACE-POC-READABILITY-SUCCESSOR-ACT.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-READABILITY-SUCCESSOR-ACT.md) (2026-09-29) · [`THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-14) · [`THREE-SURFACE-POC-GOVERNING-INTENT-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-GOVERNING-INTENT-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-14) · [`THREE-SURFACE-POC-VOCABULARY-EPISTEMIC-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-VOCABULARY-EPISTEMIC-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-15) · [`THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-27) |
-| [`polaris-project-wide-butlers-model`](changes/polaris-project-wide-butlers-model) | The project-wide Butlers slice of Polaris — one consented content class, behind the authority gate | **Signed off 2026-08-31, amended since by a chain of acts and version-tagged sign-offs.** Every byte is bound at an exact digest | [`POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md`](../.syzygy/governance/decisions/POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md) · [`PWB-READABILITY-SUCCESSOR-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-READABILITY-SUCCESSOR-SIGNOFF-v1.0.md) (2026-10-02) · [`PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-03) · [`PWB-ANCHOR-RESOLUTION-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-ANCHOR-RESOLUTION-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-14) · [`PWB-CLASS-GRANULAR-EXTRACTION-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-CLASS-GRANULAR-EXTRACTION-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-14) · [`PWB-ACCESSIBLE-NAME-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-ACCESSIBLE-NAME-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-15) · [`PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md) (2026-10-15) |
-| [`cap1-trusted-bootstrap-consent`](changes/cap1-trusted-bootstrap-consent) | A Capability 1 amendment that fully replaces CAP1-REQ-011 and CAP1-REQ-046. An explicit owner state-(1) act may admit repository-observation consent without an audit service, every invalid act state fails closed, and both channels disclose the provenance (register row P-109) | **Adopted v1.0 2026-10-15** by version tag (`cap1-trusted-bootstrap-consent-v1.0`), as an overlay: the bound Capability 1 bytes are unedited and its `ADOPTION.md` states the effective composition and the superseded coverage surfaces. Bounded implementation authorized the same day | [`CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md) (2026-10-15) · [`OWNER-DIRECTION-CAP1-CONSENT-IMPLEMENTATION-2026-10-15.md`](../.syzygy/governance/decisions/OWNER-DIRECTION-CAP1-CONSENT-IMPLEMENTATION-2026-10-15.md) |
-| [`cap1-consent-refusal-disclosure`](changes/cap1-consent-refusal-disclosure) | Draft P-109 v1.1 disclosure of the refused consent record and its independently evidenced safe artifact identity in both answers | **Candidate.** Adoption and implementation pending | [Draft semantic delta](changes/cap1-consent-refusal-disclosure/SEMANTIC-DELTA.md) |
-| [`cap1-root-adjudication`](changes/cap1-root-adjudication) | CAP1-REQ-006 adjudication route for multiple governance roots | **Conditional activation.** Version 1.0 binds only when `cap1-root-adjudication-v1.0` annotates the exact source of a protected adoption row. Served conformance remains Unknown. | [Semantic delta](changes/cap1-root-adjudication/SEMANTIC-DELTA.md) · [Agent adoptions](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md) |
-| [`poc-marker-population-evidence`](changes/poc-marker-population-evidence) | Proposed evidence rule for the rendering-marker checks of POC-REQ-055 and POC-REQ-060 | **Candidate.** Adoption pending | [Draft semantic delta](changes/poc-marker-population-evidence/SEMANTIC-DELTA.md) |
+| [`specs/project-registration-and-honest-shape-visibility`](specs/project-registration-and-honest-shape-visibility/spec.md) | Capability 1 — project registration and honest shape visibility (with `cap1-trusted-bootstrap-consent` P-109 v1.0 folded into CAP1-REQ-011 and CAP1-REQ-046) | **Adopted and implemented** (promoted to `specs/` under `COMPACT-04`; archived change at [`changes/archive/2026-12-11-project-registration-and-honest-shape-visibility`](changes/archive/2026-12-11-project-registration-and-honest-shape-visibility)) | [`CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md) · [`CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md) · [`CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md) |
+| [`specs/three-surface-poc-experience`](specs/three-surface-poc-experience/spec.md) | The bounded, non-release Three-Surface POC (Polaris, Trajectory, Orrery) | **Signed off 2026-08-30** (promoted to `specs/` under `COMPACT-04`; archived change at [`changes/archive/2026-12-11-three-surface-poc-experience`](changes/archive/2026-12-11-three-surface-poc-experience)) | [`THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-SPEC-SIGNOFF-ACT.md) · [`THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md) |
+| [`specs/polaris-project-wide-butlers-model`](specs/polaris-project-wide-butlers-model/spec.md) | The project-wide Butlers slice of Polaris — one consented content class, behind the authority gate | **Signed off 2026-08-31** (promoted to `specs/` under `COMPACT-04`; archived change at [`changes/archive/2026-12-11-polaris-project-wide-butlers-model`](changes/archive/2026-12-11-polaris-project-wide-butlers-model)) | [`POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md`](../.syzygy/governance/decisions/POLARIS-PROJECT-WIDE-SPEC-SIGNOFF-ACT.md) · [`PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md`](../.syzygy/governance/decisions/PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md) |
+| [`changes/polaris-explanation-rewrite`](changes/polaris-explanation-rewrite) | Clean-sheet Polaris explanation rewrite (`polaris-explanation` 0.2.13) | **Active** (implemented; human comprehension Unknown) | [`OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`](../.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md) · [`AGENT-ADOPTIONS.md`](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md) |
+| [`changes/cap1-consent-refusal-disclosure`](changes/cap1-consent-refusal-disclosure) | Draft P-109 v1.1 disclosure of the refused consent record and its independently evidenced safe artifact identity in both answers | **Candidate.** Adoption and implementation pending | [Draft semantic delta](changes/cap1-consent-refusal-disclosure/SEMANTIC-DELTA.md) |
+| [`changes/cap1-root-adjudication`](changes/cap1-root-adjudication) | CAP1-REQ-006 adjudication route for multiple governance roots | **Conditional activation.** Version 1.0 binds only when `cap1-root-adjudication-v1.0` annotates the exact source of a protected adoption row. Served conformance remains Unknown. | [Semantic delta](changes/cap1-root-adjudication/SEMANTIC-DELTA.md) · [Agent adoptions](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md) |
+| [`changes/poc-marker-population-evidence`](changes/poc-marker-population-evidence) | Proposed evidence rule for the rendering-marker checks of POC-REQ-055 and POC-REQ-060 | **Candidate.** Adoption pending | [Draft semantic delta](changes/poc-marker-population-evidence/SEMANTIC-DELTA.md) |
 
 The PWB chain between its first and latest outcome, and every other bound
 digest, is listed in
@@ -72,22 +62,17 @@ archive.
 
 ## `specs/` and `changes/archive/`
 
-`specs/` and `changes/archive/` are the OpenSpec convention's homes for
-settled material. `specs/` is unused, on the owner's P-55 ruling of
-2026-09-07, arm (b): a live change stays where it was authored, and "what
-is specified today" is answered by
-[`PROJECT-STATUS.md`](../PROJECT-STATUS.md) and the governed plane.
-`changes/archive/` holds one thing, the Polaris v1 archive above, moved
-there by owner direction on 2026-12-07. *(Marked 2026-12-07: this section
-was titled "The two empty directories" and said both were empty and that
-archiving an adopted change "is an act — not a tidying step"; the owner's
-direction is that act.)*
+`specs/` holds the three promoted capability specifications and their active
+companion files (superseding pre-D10 ruling `P-55` arm (b) on 2026-12-11 under
+`COMPACT-04`, adoption row `A-485`). `changes/archive/` holds the archived
+Polaris v1 estate (`polaris-v1/`) and the four archived >30d change
+directories (`2026-12-11-*`).
 
 ## Adding a change
 
 The bar and the ceremony are elsewhere, and this page does not summarize
 them: see
-[`HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`](../.syzygy/governance/contracts/candidates/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md).
+[`HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`](../docs/launch-gate/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md).
 One coherent category per change, overlapping no other change. Only the
 owner's sign-off binds it (VIS-4); until then it binds nothing, whatever
 its head says.

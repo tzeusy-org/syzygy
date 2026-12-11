@@ -1,2 +1,0 @@
-commands=110 nonzero=0
-exit=0

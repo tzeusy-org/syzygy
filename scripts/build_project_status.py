@@ -58,13 +58,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 from syzygy_gov.digest import git_blob_oid, sha256_file, sha256_text  # noqa: E402
-from syzygy_gov.manifest import (  # noqa: E402
-    D10_MANIFEST,
-    D10_PROPOSED,
-    adoption_table_rows,
-    d10_targets,
-    parse_d10_manifest,
-)
+from syzygy_gov.manifest import adoption_table_rows  # noqa: E402
 
 STATUS_REL = "PROJECT-STATUS.md"
 MAX_LINES = 149  # Strictly under 150 lines (syzygy-bpyt.9.3 AC #2).
@@ -75,9 +69,6 @@ STAMP_END = "<!-- GENERATED:STATUS-STAMP:END -->"
 TABLE_BEGIN = "<!-- GENERATED:ACTS-IN-FORCE:BEGIN -->"
 TABLE_END = "<!-- GENERATED:ACTS-IN-FORCE:END -->"
 
-ACT_LEDGER_REL = "scripts/syzygy_gov/act_ledger.json"
-LEDGER_SCHEMA = "syzygy-frozen-act-ledger/1"
-
 DECISIONS_REL = ".syzygy/governance/decisions"
 DOCTRINE_LOG_REL = f"{DECISIONS_REL}/DOCTRINE-AMENDMENT-LOG.md"
 INSTALL_RECORD_REL = ".syzygy/governance/policies/craft-and-care/INSTALL-RECORD.md"
@@ -87,29 +78,116 @@ DECISION_HISTORY_REL = f"{DECISIONS_REL}/DECISION-HISTORY.md"
 ADOPTIONS_REL = f"{DECISIONS_REL}/AGENT-ADOPTIONS.md"
 ACCEPTANCE_RECORD_REL = f"{DECISIONS_REL}/ACCEPTANCE-ACT-RECORD.md"
 
-#: Archived Polaris v1 & D10 Category-I retired ledger ID prefixes
-#: (archived 2026-12-07 under AGENT-ADOPTIONS.md row A-442; retired in
-#: governance-simplification-d10/RETIREMENTS.md section C).
-POLARIS_V1_ARCHIVED_PREFIXES: tuple[str, ...] = (
-    "polaris-generator-",
-    "polaris-understanding-",
-    "polaris-dossier-",
-    "polaris-non-governed-narrative-",
-    "polaris-tree-form-",
-    "dossier-",
-    "public-repo-admission-redis-",
-    "public-git-source-acquisition-",
-    "launch-consent-write-consent-",
+#: In-force performed pre-D10 owner acts (each entry: id, kind, title_override,
+#: scope, owning_record_path under decisions/; date and title are read live from
+#: the owning record on disk; retired act_ledger.json removed under COMPACT-02).
+IN_FORCE_PERFORMED_ACT_SPECS: tuple[tuple[str, str, str | None, str, str], ...] = (
+    (
+        "act-b-wave-b-accepted-2026-08-17",
+        "performed act",
+        "Wave B accepted (Waves A+B founding act)",
+        f"Waves A+B founding acceptance (later post-D10 adoptions in [`AGENT-ADOPTIONS.md`]({ADOPTIONS_REL}))",
+        f"{DECISIONS_REL}/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md",
+    ),
+    (
+        "capability-1-implementation-authorization",
+        "performed act",
+        None,
+        "prose authorization",
+        f"{DECISIONS_REL}/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md",
+    ),
+    (
+        "general-trusted-bootstrap-authorization",
+        "performed act",
+        None,
+        "trusted-bootstrap provenance package",
+        f"{DECISIONS_REL}/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-ACT.md",
+    ),
+    (
+        "pwb-butlers-observation-consent",
+        "performed act",
+        None,
+        "Butlers project-shape observation consent",
+        f"{DECISIONS_REL}/PWB-BUTLERS-OBSERVATION-CONSENT-ACT.md",
+    ),
+    (
+        "pwb-implementation-authorization",
+        "performed act",
+        None,
+        "prose authorization",
+        f"{DECISIONS_REL}/PWB-IMPLEMENTATION-AUTHORIZATION-ACT.md",
+    ),
+    (
+        "pwb-implementation-authorization-continuation",
+        "performed act",
+        None,
+        "prose authorization",
+        f"{DECISIONS_REL}/PWB-IMPLEMENTATION-AUTHORIZATION-CONTINUATION-ACT.md",
+    ),
+    (
+        "launch-gate-v2-5-authority-decision",
+        "owner approval",
+        None,
+        "Capability 1 launch-gate v2.5 / schema 2.1",
+        f"{DECISIONS_REL}/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md",
+    ),
+    (
+        "contract-readability-restyle-adoption",
+        "performed act",
+        None,
+        f"Waves A+B (RFC-0001–RFC-0009); supersedes 2 prior acts (later post-D10 adoptions in [`AGENT-ADOPTIONS.md`]({ADOPTIONS_REL}))",
+        f"{DECISIONS_REL}/CONTRACT-READABILITY-RESTYLE-ADOPTION-ACT.md",
+    ),
+    (
+        "capability-1-readability-successor",
+        "performed act",
+        None,
+        "Capability 1 spec; supersedes 2 prior acts",
+        f"{DECISIONS_REL}/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md",
+    ),
+    (
+        "cap1-trusted-bootstrap-consent-signoff-v1-0",
+        "versioned sign-off",
+        None,
+        "CAP1 P-109 consent overlay",
+        f"{DECISIONS_REL}/CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md",
+    ),
+    (
+        "pwb-opening-index-amendment-signoff-v1-0",
+        "versioned sign-off",
+        None,
+        "PWB spec (chain head); supersedes 15 prior acts",
+        f"{DECISIONS_REL}/PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md",
+    ),
+    (
+        "pwb-observer-registry-machine-ceiling",
+        "performed act",
+        None,
+        "PWB observer registry entry; supersedes 4 prior acts",
+        f"{DECISIONS_REL}/PWB-OBSERVER-REGISTRY-MACHINE-CEILING-ACT.md",
+    ),
+    (
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0",
+        "versioned sign-off",
+        None,
+        f"Three-Surface POC spec (chain head); supersedes 6 prior acts (later post-D10 adoptions in [`AGENT-ADOPTIONS.md`]({ADOPTIONS_REL}))",
+        f"{DECISIONS_REL}/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md",
+    ),
+    (
+        "pwb-secret-classification-policy-public-source-scope-v8",
+        "performed act",
+        None,
+        "PWB secret-classification policy (scope v8); supersedes 10 prior acts",
+        f"{DECISIONS_REL}/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V8-ACT.md",
+    ),
+    (
+        "governance-simplification-d10-act",
+        "performed act",
+        None,
+        f"D10 + RFC-0003/0005 + CC-SPEC/CC-IMPACT (later post-D10 adoptions/amendments in [`AGENT-ADOPTIONS.md`]({ADOPTIONS_REL}) and [`DOCTRINE-AMENDMENT-LOG.md`]({DOCTRINE_LOG_REL}))",
+        f"{DECISIONS_REL}/GOVERNANCE-SIMPLIFICATION-D10-ACT.md",
+    ),
 )
-
-#: Ledger entries that are historical diagnostic records, deferred-wave
-#: interpretations, or sitting summaries whose sole accepted act has its own
-#: dedicated ledger entry.
-NON_IN_FORCE_LEDGER_IDS: frozenset[str] = frozenset({
-    "launch-gate-administration-2026-08-18-capability-1",
-    "bounded-mission-doctrine-interpretation-act",
-    "owner-adoption-2026-09-28-tree-style-restyles",
-})
 
 #: Standing non-ledger owner directions and rulings that stay in force as
 #: decided (each entry is a tuple of (id, kind, record_paths); date and title
@@ -237,7 +315,6 @@ class StatusRow:
 @dataclass(frozen=True)
 class StatusStamp:
     owner_acts_as_of: str
-    ledger_sha256: str
     inputs_sha256: str
     git_blobs_sha256: str
     total_rows: int
@@ -367,138 +444,19 @@ def _summarize_owned_surface(
     return detail
 
 
-def _has_a442(root: pathlib.Path) -> bool:
-    adoptions = root / ADOPTIONS_REL
-    if not adoptions.is_file():
-        return False
-    return any(A442_ID_RE.match(row) for row in adoption_table_rows(root))
-
-
-def _load_d10_installed_targets(root: pathlib.Path) -> dict[str, str]:
-    """Return ``target_path -> proposed_sha256`` for every D10 installed target."""
-    manifest_path = root / D10_MANIFEST
-    if not manifest_path.is_file():
-        raise ValueError(f"D10 manifest absent: {D10_MANIFEST}")
-    pkg, _base = parse_d10_manifest(manifest_path.read_text(encoding="utf-8"))
-    targets: dict[str, str] = {}
-    for rel, sha in pkg.items():
-        if rel.startswith(D10_PROPOSED):
-            for target in d10_targets(rel):
-                targets[target] = sha
-    return targets
-
-
 def derive_ledger_acts(root: pathlib.Path) -> tuple[list[StatusRow], set[str]]:
-    """Derive in-force performed owner acts by graph reduction over act_ledger.json."""
-    ledger_path = root / ACT_LEDGER_REL
-    if not ledger_path.is_file():
-        raise ValueError(f"act ledger absent: {ACT_LEDGER_REL}")
-    data = json.loads(ledger_path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("schema") != LEDGER_SCHEMA:
-        raise ValueError(f"act ledger schema mismatch in {ACT_LEDGER_REL}")
-    entries = data.get("entries")
-    if not isinstance(entries, list) or not entries:
-        raise ValueError(f"act ledger has no entries: {ACT_LEDGER_REL}")
-
-    d10_installed = _load_d10_installed_targets(root)
-    a442_present = _has_a442(root)
-
-    ordered = sorted(entries, key=lambda e: int(e["order"]))
-    latest_owner: dict[str, str] = {}
-    path_all_owners: dict[str, list[str]] = collections.defaultdict(list)
-    d10_pkg_doc_count = 0
-    for entry in ordered:
-        eid = str(entry["id"])
-        for subj in entry.get("subjects") or ():
-            spath = str(subj["path"])
-            # For D10, register non-proposed package docs plus distinct installed
-            # targets rather than double-counting staging `.proposed` copies.
-            if eid == "governance-simplification-d10-act" and spath.startswith(D10_PROPOSED):
-                continue
-            path_all_owners[spath].append(eid)
-            if subj.get("disposition") in ("current", "d10-adopted"):
-                latest_owner[spath] = eid
-                if eid == "governance-simplification-d10-act":
-                    d10_pkg_doc_count += 1
-        if eid == "governance-simplification-d10-act":
-            for target in sorted(d10_installed):
-                path_all_owners[target].append(eid)
-                latest_owner[target] = eid
-
-    owned_by_entry: dict[str, list[str]] = collections.defaultdict(list)
-    for spath, eid in sorted(latest_owner.items()):
-        owned_by_entry[eid].append(spath)
-
-    d10_post_amended = any(
-        (root / t).is_file() and sha256_file(root / t) != exp_sha
-        for t, exp_sha in d10_installed.items()
-    )
-
-    source_paths: set[str] = {ACT_LEDGER_REL, D10_MANIFEST}
+    """Derive in-force performed owner acts directly from their owning records."""
+    source_paths: set[str] = set()
     rows: list[StatusRow] = []
 
-    for entry in ordered:
-        eid = str(entry["id"])
-        subjects = entry.get("subjects") or ()
-        is_polaris_v1 = (
-            any(s.get("disposition") == "archived-polaris-v1" for s in subjects)
-            or eid.startswith(POLARIS_V1_ARCHIVED_PREFIXES)
-        )
-        if is_polaris_v1:
-            if not a442_present:
-                raise ValueError(
-                    f"archived Polaris v1 ledger entry {eid!r} encountered but A-442 is absent from {ADOPTIONS_REL}"
-                )
-            continue
-        if eid in NON_IN_FORCE_LEDGER_IDS:
-            continue
-
-        owned = owned_by_entry.get(eid, [])
-        if subjects and not owned:
-            # All subjects superseded by later acts in the ledger.
-            continue
-
-        rec = entry.get("record")
-        if not isinstance(rec, dict) or not rec.get("path"):
-            raise ValueError(f"in-force ledger entry {eid!r} lacks an owning record path")
-        rec_rel = str(rec["path"])
+    for eid, kind, title_override, scope, rec_rel in IN_FORCE_PERFORMED_ACT_SPECS:
         rec_file = root / rec_rel
         if not rec_file.is_file():
             raise ValueError(f"owning record absent for {eid!r}: {rec_rel}")
         source_paths.add(rec_rel)
         rec_text = rec_file.read_text(encoding="utf-8")
-
-        agg = entry.get("aggregate_block")
-        agg_heading = str(agg.get("heading", "")) if isinstance(agg, dict) else ""
-        date = _extract_date(rec_text, fallback_text=agg_heading, context=eid)
-
-        if eid == "act-b-wave-b-accepted-2026-08-17":
-            title = "Wave B accepted (Waves A+B founding act)"
-        else:
-            title = _extract_heading(rec_text, context=eid)
-
-        preds = {o for p in owned for o in path_all_owners[p] if o != eid}
-        owned_set = set(owned)
-        disps = {str(s["disposition"]) for s in subjects if str(s["path"]) in owned_set}
-        scope = _summarize_owned_surface(
-            eid,
-            owned,
-            disps,
-            len(preds),
-            d10_counts=(d10_pkg_doc_count, len(d10_installed))
-            if eid == "governance-simplification-d10-act"
-            else None,
-            d10_has_post_amendments=d10_post_amended
-            if eid == "governance-simplification-d10-act"
-            else False,
-        )
-
-        kind = "performed act"
-        if eid.endswith("-signoff-v1-0"):
-            kind = "versioned sign-off"
-        elif eid == "launch-gate-v2-5-authority-decision":
-            kind = "owner approval"
-
+        date = _extract_date(rec_text, fallback_text=eid, context=eid)
+        title = title_override if title_override is not None else _extract_heading(rec_text, context=eid)
         rows.append(
             StatusRow(
                 id=eid,
@@ -508,8 +466,6 @@ def derive_ledger_acts(root: pathlib.Path) -> tuple[list[StatusRow], set[str]]:
                 kind=kind,
                 scope=scope,
                 records=(rec_rel,),
-                owned_paths=len(owned),
-                supersedes_count=len(preds),
             )
         )
 
@@ -690,11 +646,6 @@ def compute_stamp(
     if not source_paths:
         raise ValueError("cannot compute stamp with zero source paths")
 
-    ledger_path = root / ACT_LEDGER_REL
-    if not ledger_path.is_file():
-        raise ValueError(f"act ledger absent: {ACT_LEDGER_REL}")
-    ledger_sha = sha256_file(ledger_path)[:12]
-
     sorted_sources = sorted(source_paths)
     sha_lines: list[str] = []
     blob_lines: list[str] = []
@@ -712,7 +663,6 @@ def compute_stamp(
     standing_count = len(rows) - performed_count
     return StatusStamp(
         owner_acts_as_of=max(r.date for r in rows),
-        ledger_sha256=ledger_sha,
         inputs_sha256=inputs_sha,
         git_blobs_sha256=blobs_sha,
         total_rows=len(rows),
@@ -724,11 +674,10 @@ def compute_stamp(
 def render_stamp_block(stamp: StatusStamp) -> str:
     body = (
         f"> **Owner acts as-of: `{stamp.owner_acts_as_of}` · "
-        f"ledger `sha256:{stamp.ledger_sha256}` · "
         f"inputs `sha256:{stamp.inputs_sha256}` · "
         f"git-blobs `sha256:{stamp.git_blobs_sha256}` · "
         f"{stamp.total_rows} in-force entries** "
-        f"({stamp.performed_act_rows} performed owner acts from `{ACT_LEDGER_REL}` + "
+        f"({stamp.performed_act_rows} performed owner acts + "
         f"{stamp.standing_rows} foundational/standing owner records; generated by "
         f"`scripts/build_project_status.py`, verified by `--check`). "
         f"Current state only: each row cites its owning record, and where they disagree "
@@ -897,7 +846,6 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"wrote {STATUS_REL}: {stamp.total_rows} in-force entries, "
         f"owner acts as-of {stamp.owner_acts_as_of}, "
-        f"ledger sha256:{stamp.ledger_sha256}, "
         f"inputs sha256:{stamp.inputs_sha256}, "
         f"git-blobs sha256:{stamp.git_blobs_sha256}, {line_count} lines"
     )

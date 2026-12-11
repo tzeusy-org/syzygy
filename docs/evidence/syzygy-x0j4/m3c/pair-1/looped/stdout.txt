@@ -1,4 +1,0 @@
-syzygy explain: stopped: recipe defect
-candidate 5b20459280c256cb6cf55a8a74e0a4cdcc37f2f8b75c7fda856c415ec2f2444f has no valid assessment: its assessment is invalid (no assessment was read: the coach attempt ended turn-limit, so its result is an invalid assessment)
-run record: /tmp/m3c/p1-loop/run-record.json
-f5f1c302e7e5afe7fecc37099aca2ebee829beccd257e74c74a563d6f326176f

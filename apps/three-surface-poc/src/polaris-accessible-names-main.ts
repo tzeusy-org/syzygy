@@ -114,7 +114,7 @@ async function main(): Promise<number> {
   }
   const answer = await response.json() as MachineAnswer;
   const date = argument('--date') ?? new Date().toISOString().slice(0, 10);
-  const output = join('docs', 'evidence', `pwb-p99-accessible-names-sweep-${date}.json`);
+  const output = join('.syzygy', 'local', 'evidence', `pwb-p99-accessible-names-sweep-${date}.json`);
   const syzygyHead = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
   const browser = await launchBrowser(executable);

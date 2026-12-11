@@ -16,8 +16,8 @@ from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE_NAME = "polaris-project-wide-butlers-model"
-CHANGE = os.path.join(ROOT, "openspec", "changes", CHANGE_NAME)
-SPEC = os.path.join(CHANGE, "specs", CHANGE_NAME, "spec.md")
+CHANGE = os.path.join(ROOT, "openspec", "specs", CHANGE_NAME)
+SPEC = os.path.join(CHANGE, "spec.md")
 OUT = os.path.join(CHANGE, "GOVERNING-DEPENDENCIES.md")
 
 REQ_RE = re.compile(r"^### Requirement: (PWB-REQ-\d{3}) — ", re.M)
@@ -29,12 +29,15 @@ def _parent_exists(parent):
     if match is None:
         return False
     change_name, requirement_id = match.groups()
-    change_dir = os.path.join(ROOT, "openspec", "changes", change_name, "specs")
-    if not os.path.isdir(change_dir):
-        return False
     heading = re.compile(
         rf"^### Requirement: {re.escape(requirement_id)}(?:\s+—|\s*$)", re.M
     )
+    promoted_spec = os.path.join(ROOT, "openspec", "specs", change_name, "spec.md")
+    if os.path.isfile(promoted_spec) and heading.search(base.read(promoted_spec)):
+        return True
+    change_dir = os.path.join(ROOT, "openspec", "changes", change_name, "specs")
+    if not os.path.isdir(change_dir):
+        return False
     for current_root, _dirs, files in os.walk(change_dir):
         for name in files:
             if name != "spec.md":

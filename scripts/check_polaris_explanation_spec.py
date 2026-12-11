@@ -34,8 +34,9 @@ import build_polaris_explanation_spec_dependencies as deps
 
 ROOT = deps.ROOT
 CHANGE = deps.CHANGE
-INDEX = os.path.join(ROOT, ".syzygy", "governance", "contracts", "candidates",
-                     "05-CONTRACT-INDEX.yaml")
+ACCEPTED_RFCS_DIR = os.path.join(ROOT, ".syzygy", "governance", "contracts", "rfcs")
+ACCEPTED_CLAUSE = re.compile(r"^\*\*(RFC(\d+)-\d+(?:\([a-z]\))?)(?=[.\s—–:*])", re.M)
+FILE_RFC_NUM = re.compile(r"RFC-0*(\d+)")
 
 MAX_REQUIREMENTS = 24
 MAX_SCENARIOS = 40
@@ -123,11 +124,32 @@ def check_spec(spec, findings):
     return [rid for rid, _ in reqs], groups, total_scenarios
 
 
+def _accepted_clauses(rfcs_dir=ACCEPTED_RFCS_DIR):
+    """Collect every accepted clause identifier directly from RFC 0001-0009."""
+    population = []
+    for dirpath, dirnames, filenames in os.walk(rfcs_dir):
+        dirnames.sort()
+        for name in sorted(filenames):
+            if not name.endswith(".md") or name == "README.md":
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, name), rfcs_dir)
+            m_rfc = FILE_RFC_NUM.search(rel)
+            if not m_rfc:
+                continue
+            own_num = int(m_rfc.group(1))
+            if own_num > 9:
+                continue
+            with open(os.path.join(dirpath, name), encoding="utf-8") as handle:
+                for cid, cnum in ACCEPTED_CLAUSE.findall(handle.read()):
+                    if int(cnum) == own_num and cid not in population:
+                        population.append(cid)
+    return population
+
+
 def check_contracts(coverage, spec, findings):
-    with open(INDEX, encoding="utf-8") as handle:
-        population = [cid for cid, n in INDEX_ROW.findall(handle.read()) if int(n) <= 9]
+    population = _accepted_clauses()
     if len(population) != len(set(population)):
-        findings.append("the contract index repeats a clause identifier")
+        findings.append("the accepted RFC tree repeats a clause identifier")
     parts = {}
     for label in ("Part A", "Part B1", "Part B2"):
         body = section(coverage, label)

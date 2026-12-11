@@ -17,7 +17,7 @@ flagged marked occurrence. POC-REQ-060 examines the declared record markers
 for the Inferred fixture record and verifies their token encodings. The
 scope includes the existing per-row markers where those rows are served.
 Each requirement continues to define the machine-side checks separately.
-[Current POC requirement blocks](../three-surface-poc-experience/specs/three-surface-poc-experience/spec.md),
+[Current POC requirement blocks](../../specs/three-surface-poc-experience/spec.md),
 [Existing table markers](../../../apps/three-surface-poc/src/exact-tables.ts),
 [Signed fixture condition](../../../.syzygy/governance/decisions/OWNER-DIRECTION-P108-IMPLEMENTATION-2026-10-21.md).
 

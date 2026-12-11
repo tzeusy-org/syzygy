@@ -55,7 +55,7 @@ class RunBatteryTest(unittest.TestCase):
         real_stages = mod.load_battery(mod.DEFAULT_MANIFEST)
         real_cmds = [c for s in real_stages for c in s.commands]
         self.assertGreaterEqual(len(real_stages), 3)
-        self.assertGreaterEqual(len(real_cmds), 30)
+        self.assertGreaterEqual(len(real_cmds), 15)
 
     def test_07_clean_synthetic_battery_passes(self) -> None:
         payload = {

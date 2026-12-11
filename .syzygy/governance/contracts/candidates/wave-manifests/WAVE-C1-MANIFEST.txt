@@ -1,6 +1,0 @@
-# WAVE-C1-MANIFEST — context packets: identity, provenance, memory (RFC-0011 module 1 + package index)
-# 2 module(s); subset of ACTIVE-CONTRACT-MANIFEST.txt; rows sorted by codepoint order of the path.
-# Generated while this wave is unperformed; after a recorded owner act, these exact bytes become immutable history.
-# While unperformed, this file's current sha256 is the offered argument of `ACCEPT FOUNDATIONAL WAVE C1: <sha256>`.
-c4ce721c22191ab354619efa1f15a7d92977f951a3977b79ee7224af2aa28de3  rfcs/RFC-0011/README.md
-cb9f5e493bd4a12fbd5651ffcf8e8b1216281faa56a3b6958119d2bf28c0d161  rfcs/RFC-0011/packet-identity-provenance-and-memory.md

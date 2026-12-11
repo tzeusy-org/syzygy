@@ -1,6 +1,0 @@
-# MESSAGES API PROVIDER ROUTE REGISTRY ENTRY MANIFEST
-# Candidate; this file and its row bind nothing by themselves.
-# 1 artifact; each row hashes the proposed file's exact bytes and is
-# the argument of one owner act. A substitute for the Agent SDK entry; the
-# two are never both adopted (RFC4-1).
-b70b16eba27f49d4d3e91f757358eb94e9f6ad56c50b08e52ee07debfca79c11  .syzygy/governance/contracts/candidates/provider-route-messages-api-entry/proposed/POLARIS-PROVIDER-ROUTE-ANTHROPIC-MESSAGES-API-CANDIDATE.json

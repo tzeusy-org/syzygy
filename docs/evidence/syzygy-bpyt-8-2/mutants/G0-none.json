@@ -1,5 +1,0 @@
-{
- "id": "G0-none",
- "command": "TMPDIR=/tmp/la-b82/g CI=1 npx vitest run --project @syzygy/polaris-dossier packages/polaris-dossier/src/subpath-imports.test.ts",
- "edits": []
-}

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import hashlib
-import json
 from pathlib import Path
 import unittest
 
@@ -26,7 +25,6 @@ from support import (
 ensure_scripts_on_path()
 
 import build_project_status as mod  # noqa: E402
-from syzygy_gov.digest import sha256_file  # noqa: E402
 from syzygy_gov.manifest import (  # noqa: E402
     ADOPTION_LEDGER_TITLE,
     ADOPTION_TABLE_DIVIDER,
@@ -73,106 +71,18 @@ def _populate_synthetic_repo(repo: Path) -> Path:
     )
     write_text(repo, mod.ACCEPTANCE_RECORD_REL, "# Acceptance Act Record\n")
 
+    for _eid, _kind, _override, _scope, rel in mod.IN_FORCE_PERFORMED_ACT_SPECS:
+        m = mod.ISO_DATE_RE.search(rel)
+        dt = m.group(1) if m else "2026-10-15"
+        stem = Path(rel).stem.replace("-", " ").title()
+        write_text(repo, rel, f"# Owner act — {stem}\n\nDate: {dt}\nBody.\n")
+
     for _sid, _kind, recs in mod.STANDING_DIRECTION_SPECS:
         for rel in recs:
             m = mod.ISO_DATE_RE.search(rel)
             dt = m.group(1) if m else "2026-08-30"
             stem = Path(rel).stem.replace("-", " ").title()
             write_text(repo, rel, f"# Owner direction — {stem}\n\nDate: {dt}\nBody.\n")
-
-    d10_doc = ".syzygy/governance/contracts/candidates/governance-simplification-d10/PROPOSAL.md"
-    d10_prop = f"{mod.D10_PROPOSED}.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md.proposed"
-    write_text(repo, d10_doc, "# D10 Proposal\n")
-    write_text(repo, d10_prop, "d10 rfc5 body\n")
-    d10_doc_sha = sha256_file(repo / d10_doc)
-    d10_prop_sha = sha256_file(repo / d10_prop)
-    write_text(
-        repo,
-        mod.D10_MANIFEST,
-        f"# D10 manifest\n[package]\n{d10_doc_sha}  {d10_doc}\n{d10_prop_sha}  {d10_prop}\n[base]\n",
-    )
-    for target in mod.d10_targets(d10_prop):
-        write_text(repo, target, "d10 rfc5 body\n")
-
-    rec_old = f"{mod.DECISIONS_REL}/PWB-SPEC-V1-ACT.md"
-    rec_new = f"{mod.DECISIONS_REL}/PWB-SPEC-V2-SIGNOFF-v1.0.md"
-    rec_arch = f"{mod.DECISIONS_REL}/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.0.md"
-    rec_admin = f"{mod.DECISIONS_REL}/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.md"
-    rec_d10 = f"{mod.DECISIONS_REL}/GOVERNANCE-SIMPLIFICATION-D10-ACT.md"
-    write_text(repo, rec_old, "# Owner act — PWB spec v1\n\nDate: 2026-09-01\n")
-    write_text(repo, rec_new, "# PWB spec v2 — version-tagged sign-off v1.0\n\nDate: 2026-10-15\n")
-    write_text(repo, rec_arch, "# Polaris dossier v1.0\n\nDate: 2026-10-06\n")
-    write_text(repo, rec_admin, "# Launch-gate administration 1\n\nDate: 2026-08-18\n")
-    write_text(repo, rec_d10, "# Governance simplification D10 — owner act\n\nDate: 2026-11-18\n")
-
-    pwb_subj = "openspec/changes/polaris-project-wide-butlers-model/spec.md"
-    write_text(repo, pwb_subj, "pwb v2 spec\n")
-    pwb_sha = sha256_file(repo / pwb_subj)
-
-    ledger = {
-        "schema": mod.LEDGER_SCHEMA,
-        "note": "Synthetic ledger",
-        "aggregate_record": mod.ACCEPTANCE_RECORD_REL,
-        "entry_count": 5,
-        "aggregate_block_count": 0,
-        "dedicated_record_count": 5,
-        "entries": [
-            {
-                "id": "launch-gate-administration-2026-08-18-capability-1",
-                "order": 1,
-                "record": {"path": rec_admin, "sha256": sha256_file(repo / rec_admin)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": rec_admin, "sha256": sha256_file(repo / rec_admin), "disposition": "current"}],
-                "superseded_by": [],
-            },
-            {
-                "id": "pwb-spec-v1-act",
-                "order": 2,
-                "record": {"path": rec_old, "sha256": sha256_file(repo / rec_old)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": pwb_subj, "sha256": "0" * 64, "disposition": "superseded"}],
-                "superseded_by": ["pwb-spec-v2-signoff-v1-0"],
-            },
-            {
-                "id": "polaris-dossier-local-agent-mode-signoff-v1-0",
-                "order": 3,
-                "record": {"path": rec_arch, "sha256": sha256_file(repo / rec_arch)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [],
-                "superseded_by": [],
-            },
-            {
-                "id": "pwb-spec-v2-signoff-v1-0",
-                "order": 4,
-                "record": {"path": rec_new, "sha256": sha256_file(repo / rec_new)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": pwb_subj, "sha256": pwb_sha, "disposition": "current"}],
-                "superseded_by": [],
-            },
-            {
-                "id": "governance-simplification-d10-act",
-                "order": 5,
-                "record": {"path": rec_d10, "sha256": sha256_file(repo / rec_d10)},
-                "aggregate_block": None,
-                "manifest": {"path": mod.D10_MANIFEST, "sha256": sha256_file(repo / mod.D10_MANIFEST)},
-                "review_raws": [],
-                "subjects": [
-                    {"path": d10_doc, "sha256": d10_doc_sha, "disposition": "current"},
-                    {"path": d10_prop, "sha256": d10_prop_sha, "disposition": "current"},
-                ],
-                "superseded_by": [],
-            },
-        ],
-    }
-    write_text(repo, mod.ACT_LEDGER_REL, json.dumps(ledger, indent=2) + "\n")
 
     skeleton = (
         "# Project status\n\n"
@@ -239,12 +149,8 @@ def _mut_uncommitted_source_edit(repo: Path) -> None:
     p.write_text(p.read_text(encoding="utf-8") + "extra note\n", encoding="utf-8")
 
 
-def _mut_missing_a442(repo: Path) -> None:
-    write_text(repo, mod.ADOPTIONS_REL, f"{ADOPTION_LEDGER_TITLE}\n")
-
-
 def _mut_missing_owning_record(repo: Path) -> None:
-    (repo / f"{mod.DECISIONS_REL}/PWB-SPEC-V2-SIGNOFF-v1.0.md").unlink()
+    (repo / mod.IN_FORCE_PERFORMED_ACT_SPECS[0][4]).unlink()
 
 
 def _mut_zero_sdr(repo: Path) -> None:
@@ -256,19 +162,8 @@ def _mut_missing_sitting(repo: Path) -> None:
     p.write_text(p.read_text(encoding="utf-8").replace("2026-08-16", "2026-01-01"), encoding="utf-8")
 
 
-def _mut_bad_ledger_schema(repo: Path) -> None:
-    p = repo / mod.ACT_LEDGER_REL
-    data = json.loads(p.read_text(encoding="utf-8"))
-    data["schema"] = "wrong/0"
-    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-
 def _mut_empty_doctrine_log(repo: Path) -> None:
     write_text(repo, mod.DOCTRINE_LOG_REL, "# Doctrine amendment log\n\nNo rows.\n")
-
-
-def _mut_missing_d10_manifest(repo: Path) -> None:
-    (repo / mod.D10_MANIFEST).unlink()
 
 
 def _mut_missing_craft_d2(repo: Path) -> None:
@@ -316,12 +211,9 @@ MUTATION_CASES: tuple[tuple[str, Callable[[Path], None], str], ...] = (
     ("P4 missing MIT license marker fails closed", _mut_missing_license_mit, "MIT license choice absent"),
     ("P4 title exceeding TITLE_MAX fails closed", _mut_title_exceeds_max, "exceeds TITLE_MAX"),
     ("P5 uncommitted source byte edit trips content digests", _mut_uncommitted_source_edit, "status stamp differs from regeneration"),
-    ("P3 missing D10 manifest fails closed", _mut_missing_d10_manifest, "D10 manifest absent"),
-    ("P3 missing A-442 fails closed on archived Polaris v1 act", _mut_missing_a442, "A-442 is absent"),
     ("P3 deleted owning record fails closed", _mut_missing_owning_record, "owning record absent"),
     ("P4 unparseable SDR definitions fail closed", _mut_zero_sdr, "zero SDR definitions"),
     ("P4 missing pre-launch sitting heading fails closed", _mut_missing_sitting, "sitting heading(s) missing"),
-    ("P3 bad act ledger schema fails closed", _mut_bad_ledger_schema, "act ledger schema mismatch"),
     ("P6b broken link in generated block detected", _mut_broken_link_in_generated_block, "links absent path: nonexistent/missing.md"),
     ("P7 unqualified backticked status in generated table fails", _mut_bare_status_in_title, "unqualified backticked `status`"),
 )
@@ -336,7 +228,6 @@ class BuildProjectStatusTest(unittest.TestCase):
             rows, srcs = mod.derive_in_force_set(repo)
             row_ids = {r.id for r in rows}
 
-            indep_ledger_sha = hashlib.sha256((repo / mod.ACT_LEDGER_REL).read_bytes()).hexdigest()[:12]
             indep_sha_lines = [
                 f"{hashlib.sha256((repo / p).read_bytes()).hexdigest()}  {p}" for p in sorted(srcs)
             ]
@@ -348,21 +239,11 @@ class BuildProjectStatusTest(unittest.TestCase):
                 indep_blob_lines.append(f"{oid}  {p}")
             indep_blobs_sha = hashlib.sha256(("\n".join(indep_blob_lines) + "\n").encode("utf-8")).hexdigest()[:12]
 
-            d10_row = next((r for r in rows if r.id == "governance-simplification-d10-act"), None)
             self.assertEqual(findings, [])
-            self.assertIn("pwb-spec-v2-signoff-v1-0", row_ids)
             self.assertIn("governance-simplification-d10-act", row_ids)
-            self.assertNotIn("pwb-spec-v1-act", row_ids)
-            self.assertNotIn("polaris-dossier-local-agent-mode-signoff-v1-0", row_ids)
-            self.assertNotIn("launch-gate-administration-2026-08-18-capability-1", row_ids)
-            self.assertIsNotNone(d10_row)
-            assert d10_row is not None
-            self.assertEqual(d10_row.owned_paths, 3)
-            self.assertIn("3 distinct paths (1 package docs + 2 installed targets)", body)
-            self.assertIn(f"ledger `sha256:{indep_ledger_sha}`", body)
+            self.assertEqual(len(rows), 33)
             self.assertIn(f"inputs `sha256:{indep_inputs_sha}`", body)
             self.assertIn(f"git-blobs `sha256:{indep_blobs_sha}`", body)
-            self.assertIn("supersedes 1 prior act", body)
 
     def test_02_single_commit_atomic_governed_edit_passes(self) -> None:
         with temp_git_repo(branch="main", prefix="project-status-test-") as repo:

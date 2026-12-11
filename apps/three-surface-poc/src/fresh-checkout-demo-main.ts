@@ -533,8 +533,8 @@ async function main(): Promise<number> {
       // after the write and can only lower the exit code, never raise it.
       verdictBeforeWrite: { invariants: FRESH_CHECKOUT_INVARIANTS, ...freshCheckoutVerdict({ ...invariants, evidenceWritten: true }) },
     };
-    mkdirSync(join(sourceRoot, 'docs', 'evidence'), { recursive: true });
-    const evidencePath = join(sourceRoot, 'docs', 'evidence', `pwb-p4-5-fresh-checkout-demo-${date}.json`);
+    mkdirSync(join(sourceRoot, '.syzygy', 'local', 'evidence'), { recursive: true });
+    const evidencePath = join(sourceRoot, '.syzygy', 'local', 'evidence', `pwb-p4-5-fresh-checkout-demo-${date}.json`);
     let evidenceWritten = false;
     try {
       writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`);

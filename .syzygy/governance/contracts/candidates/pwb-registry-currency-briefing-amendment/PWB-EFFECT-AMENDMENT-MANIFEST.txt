@@ -1,9 +1,0 @@
-# PWB REGISTRY CURRENCY-AND-BRIEFING EFFECT AMENDMENT MANIFEST
-# This row binds only by the owner act that takes its digest as the
-# argument of a superseding adopt-registry-entry act; until that act is
-# performed it binds nothing.
-# 1 artifact; the row hashes the PROPOSED bytes: the current bytes of the
-# subject with proposed/*.patch applied. It matches the tree only after
-# --apply, the adoption step.
-# The subject's current bytes stay the argument of the act in force.
-2356b9ed3235b3dff79caeb352803a30c446b7365a2a7ea74df302b9fa51386a  .syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json

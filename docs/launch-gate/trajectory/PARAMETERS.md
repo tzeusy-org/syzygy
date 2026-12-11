@@ -36,7 +36,7 @@ Three-Surface POC specification. They are never changed to suit a verdict.
 | `ENTRY_DOCUMENT` | `README.md`, `.syzygy/intent/OVERVIEW.md` (presentation, never authority) |
 | `CURRENT_STATE` | `PROJECT-STATUS.md` |
 | `SHAPE_CORPUS` | `.syzygy/governance/contracts/rfcs/RFC-0008/` (Trajectory) and the RFCs it depends on (RFC-0001 to RFC-0007), the topology bundle `.syzygy/map/topology-candidates/`, and the Trajectory requirements of `openspec/changes/three-surface-poc-experience/` (POC-REQ-013, 014, 040 to 045, 060, 062, 063, 065) with its `CONTRACT-COVERAGE.md`. Readable for answering; never used to derive questions |
-| `SPEC_MEDIUM` | `openspec/` per `contracts/candidates/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; bound by an agent adoption row in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` plus a version tag (VIS-4, CC-SPEC-10) |
+| `SPEC_MEDIUM` | `openspec/` per `docs/launch-gate/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; bound by an agent adoption row in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` plus a version tag (VIS-4, CC-SPEC-10) |
 | `FIRST_SPEC_CANDIDATE` | `docs/launch-gate/trajectory/CHARTER.md` at the administered commit |
 | `HUMAN_DECIDER` | The owner decides four classes only (doctrine, secrets, writes to repositories the owner does not own, exposure beyond the tailnet and release); agents decide everything else and record each adoption as one `AGENT-ADOPTIONS.md` row, open to the owner's veto (VIS-4, D10) |
 | `EPISTEMIC_LABELS` | [Observed] / [Inferred] / [Unknown]; no evidence is Unknown, never green or zero (VIS-2) |

@@ -581,7 +581,7 @@ export function optionsDigest(tool: AgentTool): string {
 }
 
 /** How a version is re-proven, which the refusal of an unproven one names. */
-export const REPROVE = 'python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py';
+export const REPROVE = 'python3 scripts/session-confinement/reprove_session_tool.py';
 
 /**
  * The Claude Code command-line tool, with the options confirmed against version 2.1.339 on 2026-12-08
@@ -629,7 +629,7 @@ export const CLAUDE_CODE: AgentTool = {
     + ' under $HOME/.claude/sessions/, a plugin store under $HOME/.claude/plugins/) is refused and not written, and the state it'
     + ' would read or remove there ($HOME/.claude/state/, $HOME/.claude/settings.json, $HOME/.claude.json) is not there; its'
     + ' temporary files go under the attempt\'s own TMPDIR inside the output directory, removed when the process ends; it reads its'
-    + ' login (docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/<version>/CONFINEMENT-RECORD.json)',
+    + ' login (apps/syzygy/src/explain/confinement-proofs/base/<version>/CONFINEMENT-RECORD.json)',
   graceMilliseconds: 5_000,
   // Without it the tool also reports to a logging service that is not the provider (observed in the real-mode proof).
   switches: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
@@ -657,20 +657,20 @@ export const CLAUDE_CODE: AgentTool = {
     // NOTE-2026-12-09-P1-P2-RAN-2.1.340.md). Each `view` is the proof in the namespace of an author attempt given the author's
     // view (polaris-explanation 0.2.10, A-475).
     '2.1.339': {
-      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09-r2/2.1.339/CONFINEMENT-RECORD.json',
-      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.339/CONFINEMENT-RECORD.json' },
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.339/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'apps/syzygy/src/explain/confinement-proofs/view/2.1.339/CONFINEMENT-RECORD.json' },
     },
     '2.1.340': {
-      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-36/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json',
-      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-10/confinement-2026-12-09/2.1.340/CONFINEMENT-RECORD.json' },
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.340/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'apps/syzygy/src/explain/confinement-proofs/view/2.1.340/CONFINEMENT-RECORD.json' },
     },
     '2.1.341': {
-      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/base/2.1.341/CONFINEMENT-RECORD.json',
-      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/view/2.1.341/CONFINEMENT-RECORD.json' },
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.341/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'apps/syzygy/src/explain/confinement-proofs/view/2.1.341/CONFINEMENT-RECORD.json' },
     },
     '2.1.345': {
-      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/base/2.1.345/CONFINEMENT-RECORD.json',
-      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/view/2.1.345/CONFINEMENT-RECORD.json' },
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.345/CONFINEMENT-RECORD.json',
+      view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'apps/syzygy/src/explain/confinement-proofs/view/2.1.345/CONFINEMENT-RECORD.json' },
     },
   },
 };

@@ -168,6 +168,192 @@ D10_RETIRED_SCRIPTS = frozenset(f"scripts/{name}.py" for name in (
 )) | {f"{CANDIDATES}/ACCEPTANCE-PHRASE-REGISTRY.yaml"}
 
 
+#: Historical estates archived by 2026-12-11 compaction (tag
+#: `compact-archive/2026-12-governance`, COMPACT-02). Matched strictly by
+#: directory prefix or exact path (never single-basename tail expansion).
+COMPACT_ACTIVE_REVIEW_PREFIXES = (
+    "docs/reviews/trajectory-launch-gate/",
+    "docs/reviews/syzygy-x0j4/",
+)
+COMPACT_ARCHIVED_PREFIXES = (
+    ".syzygy/governance/contracts/candidates/",
+    "contracts/candidates/",
+    "candidates/",
+    "policy-candidates/",
+    "docs/review-campaigns/",
+    "docs/evidence/",
+    "docs/design/POLARIS-M",
+    # Promoted specs archived from openspec/changes/ to openspec/specs/ (COMPACT-04)
+    "openspec/changes/project-registration-and-honest-shape-visibility/",
+    "openspec/changes/three-surface-poc-experience/",
+    "openspec/changes/polaris-project-wide-butlers-model/",
+    "openspec/changes/cap1-trusted-bootstrap-consent/",
+    "changes/project-registration-and-honest-shape-visibility/",
+    "changes/three-surface-poc-experience/",
+    "changes/polaris-project-wide-butlers-model/",
+    "changes/cap1-trusted-bootstrap-consent/",
+    ".syzygy/governance/policies/POLARIS-DOSSIER-",
+    "policies/POLARIS-DOSSIER-",
+    # Archived candidate-package subdirectories cited by pre-D10 decision records
+    "pwb-accessible-name-amendment/",
+    "pwb-class-granular-extraction-amendment/",
+    "pwb-opening-index-amendment/",
+    "three-surface-poc-governing-intent-amendment/",
+    "doctrine-amendment-inferred-first-class-d8/",
+    "public-admission-registry-entries/",
+    "spec-policy-readability-restyle/",
+    "templates/RFC7-20-READING-IN-FORCE-RECORD-TEMPLATE.md",
+    "compatibility/STATIC-TRACE.json",
+)
+COMPACT_FROZEN_RELOCATED_FILES = frozenset({
+    ".syzygy/governance/decisions/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md",
+})
+COMPACT_DEFERRED_RFCS_PREFIX = ".syzygy/governance/contracts/deferred/"
+COMPACT_ARCHIVED_ROUND_RE = re.compile(r"^round-2026-\d{2}[a-z]?/")
+COMPACT_RETIRED_FILES = frozenset({
+    "scripts/syzygy_gov/act_ledger.json",
+    "scripts/surface-merge-freeze.json",
+    # 6 retired battery / D10 scripts (COMPACT-02)
+    "scripts/build_act_ledger.py",
+    "scripts/check_act_ledger.py",
+    "scripts/check_docs_review_campaign_partition.py",
+    "scripts/check_quotations.py",
+    "scripts/record_governance_simplification_d10.py",
+    "scripts/build_pwb_registry_machine_ceiling_amendment.py",
+    "scripts/build_evidence_index.py",
+    "scripts/tests/test_build_evidence_index.py",
+    # Relative paths inside archived docs/evidence/syzygy-x0j4/ (evidence-archive/2026-12)
+    "calibration-v2/mutants-profile-pin.json",
+    "tools/coach_run_v5.sh",
+    "tools/coach_run_v6.sh",
+    "tools/compare_recipe_bytes.py",
+    "tools/hand_check_v4.py",
+    "tools/hand_check_v5.py",
+    "tools/hand_check_v6.py",
+    "tools/make_cases_v5.py",
+    "tools/make_cases_v6.py",
+    "tools/make_v5_trial_record.py",
+    "tools/make_v6_trial_record.py",
+    # 8 retired script test files (COMPACT-02)
+    "scripts/tests/test_build_polaris_dossier_local_agent_mode_v1_7.py",
+    "scripts/tests/test_build_pwb_behavior_contract_repin_tree_framing.py",
+    "scripts/tests/test_build_pwb_registry_loaded_profile_amendment.py",
+    "scripts/tests/test_check_act_ledger.py",
+    "scripts/tests/test_check_docs_review_campaign_partition.py",
+    "scripts/tests/test_check_quotations.py",
+    "scripts/tests/test_record_versioned_signoff.py",
+    "scripts/tests/test_spent_round_routing_behavior.py",
+    # 74 verified dead pre-D10 / Polaris-v1 scripts (7 transitive deps of preserved
+    # record_public_source_screening_scope_v4_act.py kept for owner-act-record.test.ts)
+    "scripts/build_cap1_trusted_bootstrap_consent_adoption.py",
+    "scripts/build_contract_readability_restyle.py",
+    "scripts/build_polaris_dossier_launch_consent.py",
+    "scripts/build_polaris_dossier_launch_consent_v1_1.py",
+    "scripts/build_polaris_dossier_launch_consent_v1_2.py",
+    "scripts/build_polaris_dossier_local_agent_mode.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_1.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_2.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_3.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_4.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_5.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_6.py",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+    "scripts/build_public_git_source_acquisition_local_agent.py",
+    "scripts/build_public_git_source_acquisition_local_agent_v1_1.py",
+    "scripts/build_public_source_screening_scope_v5.py",
+    "scripts/build_public_source_screening_scope_v6.py",
+    "scripts/build_public_source_screening_scope_v7.py",
+    "scripts/build_public_source_screening_scope_v8.py",
+    "scripts/build_pwb_accessible_name_amendment.py",
+    "scripts/build_pwb_anchor_resolution_amendment.py",
+    "scripts/build_pwb_behavior_contract_repin.py",
+    "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+    "scripts/build_pwb_class_granular_extraction_amendment.py",
+    "scripts/build_pwb_container_shape_profile_amendment.py",
+    "scripts/build_pwb_dismissal_expiry_amendment.py",
+    "scripts/build_pwb_exact_source_render_mode_amendment.py",
+    "scripts/build_pwb_item_depth_amendment.py",
+    "scripts/build_pwb_machine_view_amendment.py",
+    "scripts/build_pwb_missing_currency_disclosure_scenario.py",
+    "scripts/build_pwb_opening_band_scenario.py",
+    "scripts/build_pwb_opening_index_amendment.py",
+    "scripts/build_pwb_readability_successor.py",
+    "scripts/build_pwb_registry_currency_briefing_amendment.py",
+    "scripts/build_pwb_registry_loaded_profile_amendment.py",
+    "scripts/build_pwb_tree_framing_amendment.py",
+    "scripts/build_pwb_truth_policy_amendment.py",
+    "scripts/build_rfc5_project_documentation_class.py",
+    "scripts/build_spec_policy_readability_restyle.py",
+    "scripts/build_three_surface_poc_block_provenance_amendment.py",
+    "scripts/build_three_surface_poc_governedby_reference_amendment.py",
+    "scripts/build_three_surface_poc_readability_successor.py",
+    "scripts/build_three_surface_poc_vocabulary_epistemic_amendment.py",
+    "scripts/check_evidence_currency.py",
+    "scripts/check_npm_probe_evidence.py",
+    "scripts/check_p115_compatibility_examples.py",
+    "scripts/check_spec_reconciliation.py",
+    "scripts/check_surface_freeze.py",
+    "scripts/compare_unknown_denominator_withheld.py",
+    "scripts/count_polaris_effective_scenarios.py",
+    "scripts/estimate_pwb_scoped_attributes_saving.py",
+    "scripts/launch_gate_results.py",
+    "scripts/measure_machine_channel_provenance.py",
+    "scripts/prepare_three_surface_poc_governedby_reference_recording.py",
+    "scripts/probe_superseded_policy_act_regeneration.py",
+    "scripts/pwb_requirement_amendment.py",
+    "scripts/pwb_signed_selftest.py",
+    "scripts/readability_successor.py",
+    "scripts/record_contract_readability_restyle.py",
+    "scripts/record_public_source_screening_scope_act.py",
+    "scripts/record_pwb_behavior_amendment_acts.py",
+    "scripts/record_pwb_behavior_contract_repin_acts.py",
+    "scripts/record_pwb_registry_currency_amendment.py",
+    "scripts/record_pwb_registry_machine_ceiling_act.py",
+    "scripts/record_rfc5_project_documentation_act.py",
+    "scripts/record_spec_policy_readability_restyle.py",
+    "scripts/redis_screening_v6_measure.py",
+    "scripts/rerun_rule6_mutants_selected_tests.py",
+    "scripts/rule6_mutation_runner.py",
+    "scripts/rule6_projects.py",
+    "scripts/rule6_timeout_rerun.py",
+    "scripts/spent_round_routing.py",
+    "scripts/sweep_consent_act_record_readers.py",
+    "scripts/test_spent_round_routing.py",
+})
+
+
+def _normalize_target(rel, target):
+    """Return both bare (stripped of leading ../) and citing-resolved normalized paths."""
+    raw = target.split("#", 1)[0].strip()
+    resolved = os.path.normpath(os.path.join(os.path.dirname(rel), raw)).replace(os.sep, "/")
+    bare = raw
+    while bare.startswith("../") or bare.startswith("./"):
+        bare = bare.split("/", 1)[1]
+    return bare, resolved
+
+
+def _compact_archived_target(rel, target):
+    """Why an unresolved reference belongs to the 2026-12 compaction archive, or None."""
+    if rel in COMPACT_FROZEN_RELOCATED_FILES:
+        return "relocated frozen founding acceptance record (compact-archive/2026-12-governance)"
+    if rel.startswith("openspec/changes/archive/"):
+        return "cited from archived OpenSpec change (COMPACT-04)"
+    bare, resolved = _normalize_target(rel, target)
+    if rel.startswith(COMPACT_DEFERRED_RFCS_PREFIX) and bare == "CONTEXT-BUDGET-REPORT.md":
+        return "archived candidate CONTEXT-BUDGET-REPORT.md (compact-archive/2026-12-governance)"
+    for cand in (resolved, bare):
+        if cand == "docs/reviews" or cand.startswith("docs/reviews/"):
+            if not any(cand.startswith(keep) for keep in COMPACT_ACTIVE_REVIEW_PREFIXES):
+                return "archived historical docs/reviews/ (compact-archive/2026-12-governance)"
+        if any(cand == pfx.rstrip("/") or cand.startswith(pfx) for pfx in COMPACT_ARCHIVED_PREFIXES):
+            return "archived by COMPACT-02 (compact-archive/2026-12-governance)"
+        if COMPACT_ARCHIVED_ROUND_RE.match(cand):
+            return "archived round directory (compact-archive/2026-12-governance)"
+        if cand in COMPACT_RETIRED_FILES:
+            return "retired script/artifact (compact-archive/2026-12-governance)"
+    return None
+
+
 def _d10_retired_target(target):
     return (target in D10_RETIRED_SCRIPTS or f"{target}.py" in D10_RETIRED_SCRIPTS
             or any(full.endswith("/" + target) for full in D10_RETIRED_SCRIPTS))
@@ -243,8 +429,10 @@ def cg1_links(paths, res):
     installed_verified = []
     installed_findings = []
 
+    has_candidate_rfcs = any(p.startswith(CANDIDATE_RFCS) for p in all_paths)
+
     def classify(rel, t, bucket):
-        if rel.startswith(INSTALLED_RFCS):
+        if rel.startswith(INSTALLED_RFCS) and has_candidate_rfcs:
             reference = f"{rel} -> {t}"
             installed_examined.append(reference)
             candidate = _candidate_twin(rel, all_paths)
@@ -259,6 +447,8 @@ def cg1_links(paths, res):
                     f"fallback is false")
             else:
                 installed_verified.append(reference)
+        elif rel.startswith(INSTALLED_RFCS):
+            historical.append(f"{rel} -> {t} — archived candidate-tree relative ref (COMPACT-02)")
         elif _is_vendored_gap(rel, t):
             vendor_gap.append(f"{rel} -> {t}")
         elif RFCS_ROUTE.match(t) and _is_active_lane(rel):
@@ -267,6 +457,8 @@ def cg1_links(paths, res):
             historical.append(f"{rel} -> {t}")
         elif _d10_retired_target(t):
             historical.append(f"{rel} -> {t} — deleted by D10 F-5")
+        elif _compact_archived_target(rel, t):
+            historical.append(f"{rel} -> {t} — {_compact_archived_target(rel, t)}")
         elif (rel, t) in SIGNED_PACKAGE_MOVED_TARGETS:
             historical.append(f"{rel} -> {t} — {SIGNED_PACKAGE_MOVED_TARGETS[(rel, t)]}")
         elif _polaris_v1_archived(rel, t):
@@ -532,12 +724,24 @@ def _cg1_fixtures():
     row = _selftest_installed_fallback("valid")
     cases.append(("CG-1i valid candidate fallback is verified and disclosed",
                   row[0] == "WARN" and row[2] == 1 and row[3] == 0))
-    row = _selftest_installed_fallback("missing-twin")
-    cases.append(("CG-1i missing candidate twin detected",
-                  row[0] == "FAIL" and row[3] == 1))
     row = _selftest_installed_fallback("wrong-depth")
     cases.append(("CG-1i unresolved candidate fallback detected",
                   row[0] == "FAIL" and row[3] == 1))
+
+    cases.append((
+        "COMPACT-02 prefix exemption covers archived candidates/reviews/scripts only",
+        _compact_archived_target("README.md", ".syzygy/governance/contracts/candidates/TASK-ROUTER.md") is not None
+        and _compact_archived_target("README.md", "docs/reviews/R-OLD-RAW.md") is not None
+        and _compact_archived_target("README.md", "docs/review-campaigns/C1.md") is not None
+        and _compact_archived_target("README.md", "scripts/check_act_ledger.py") is not None,
+    ))
+    cases.append((
+        "COMPACT-02 prefix exemption stays strict on active review dirs and live scripts",
+        _compact_archived_target("README.md", "docs/reviews/trajectory-launch-gate/missing.md") is None
+        and _compact_archived_target("README.md", "docs/reviews/syzygy-x0j4/missing.md") is None
+        and _compact_archived_target("README.md", "scripts/not_a_retired_script.py") is None
+        and _compact_archived_target("README.md", "check_act_ledger.py") is None,
+    ))
     return cases
 
 

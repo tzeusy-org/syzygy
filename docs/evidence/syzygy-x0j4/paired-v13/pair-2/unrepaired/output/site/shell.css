@@ -1,8 +1,0 @@
-body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }
-a { color: #0b4f9c; }
-a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; position: relative; z-index: 2; }
-[data-pex-shell], [data-pex-shell] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; line-height: 1.5 !important; letter-spacing: normal !important; text-transform: none !important; vertical-align: baseline !important; width: auto !important; min-width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; padding: 0 !important; border: none !important; font-family: system-ui, sans-serif !important; font-weight: 400 !important; font-style: normal !important; white-space: normal !important; }
-[data-pex-shell] code { font-family: monospace !important; }
-a[data-pex-shell], [data-pex-shell] a { color: #0b4f9c !important; }
-[data-pex-shell] { position: relative !important; z-index: 1 !important; }
-[data-pex-shell="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }

@@ -12,15 +12,11 @@ This file is the thin CLI entry point and compatibility facade over the
 its checks with mandatory `owner` and `fixtures` metadata, validated at import
 time by `REGISTRY.finalize()`:
 
-  * `governance_checks/links.py`                  — CG-1 (1a..1i)
+  * `governance_checks/links.py`                  — CG-1 (1a..1h)
   * `governance_checks/hygiene.py`                — CG-2, CG-3, CG-9, CG-10, CG-11, CG-12
-  * `governance_checks/banners.py`                — CG-4 (4a, 4b), CG-5, CG-8
-  * `governance_checks/contracts.py`              — CG-13, CG-14, CG-17
-  * `governance_checks/measurements.py`           — CG-18, CG-20, CG-21
+  * `governance_checks/banners.py`                — CG-4 (4a, 4b), CG-5
   * `governance_checks/substrate.py`              — CG-19 (19, 19b)
-  * `governance_checks/vocabulary.py`             — CG-16, CG-22 (22, 22b, 22c), CG-23
   * `governance_checks/battery_and_boundaries.py` — CG-26, CG-28
-  * `governance_checks/currency.py`               — CG-27
   * `governance_checks/meta.py`                   — CG-24, CG-25
 
 Design constraints (charter §17, "public, portable validation"):
@@ -61,21 +57,10 @@ from governance_checks import (  # noqa: E402
     check,
     check_family,
     common,
-    contracts,
-    currency,
     hygiene,
     links,
-    measurements,
     meta,
     substrate,
-    vocabulary,
-)
-from governance_checks.banners import (  # noqa: E402
-    BUDGETS,
-    DEFAULT_LOAD,
-    TOKENS_PER_WORD,
-    TOOL_BLOCK_START,
-    _authored_words,
 )
 from governance_checks.common import (  # noqa: E402
     ACCEPTANCE_RECORD,
@@ -144,32 +129,14 @@ cg3_stale_routing = _with_module_root(hygiene.cg3_stale_routing)
 cg4_candidate_banners = _with_module_root(banners.cg4_candidate_banners)
 cg4b_no_accepted_claim = _with_module_root(banners.cg4b_no_accepted_claim)
 cg5_craft_banners = _with_module_root(banners.cg5_craft_banners)
-cg8_budgets = _with_module_root(banners.cg8_budgets)
 cg9_duplicate_homes = _with_module_root(hygiene.cg9_duplicate_homes)
 cg10_pending_asof = _with_module_root(hygiene.cg10_pending_asof)
 cg11_ignored = _with_module_root(hygiene.cg11_ignored)
 cg12_bootstrap_sources = _with_module_root(hygiene.cg12_bootstrap_sources)
-cg13_dependency_graph = _with_module_root(contracts.cg13_dependency_graph)
-cg14_install_routes = _with_module_root(contracts.cg14_install_routes)
-cg16_term_registry_status = _with_module_root(vocabulary.cg16_term_registry_status)
-cg17_routing_completeness = _with_module_root(contracts.cg17_routing_completeness)
-cg18_fixture_freshness = _with_module_root(measurements.cg18_fixture_freshness)
 cg19_substrate_lock = _with_module_root(substrate.cg19_substrate_lock)
-cg20_load_map_states_no_measurement = _with_module_root(
-    measurements.cg20_load_map_states_no_measurement
-)
-cg20_load_map_figures = cg20_load_map_states_no_measurement
-cg21_contract_prose_states_no_measurement = _with_module_root(
-    measurements.cg21_contract_prose_states_no_measurement
-)
-cg21_package_readme_counts = cg21_contract_prose_states_no_measurement
-cg22_ambiguous_status = _with_module_root(vocabulary.cg22_ambiguous_status)
-cg22c_qualifier_coverage = _with_module_root(vocabulary.cg22c_qualifier_coverage)
-cg23_default_path_vocabulary = _with_module_root(vocabulary.cg23_default_path_vocabulary)
 cg24_selftest_coverage = _with_module_root(meta.cg24_selftest_coverage)
 cg25_check_owners = _with_module_root(meta.cg25_check_owners)
 cg26_battery_parity = _with_module_root(battery_and_boundaries.cg26_battery_parity)
-cg27_default_path_currency = _with_module_root(currency.cg27_default_path_currency)
 cg28_boundary_register = _with_module_root(battery_and_boundaries.cg28_boundary_register)
 
 

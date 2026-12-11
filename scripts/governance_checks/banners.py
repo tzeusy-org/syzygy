@@ -1,4 +1,4 @@
-"""Banner truthfulness and default-load budget checks: CG-4, CG-5, CG-8."""
+"""Banner truthfulness checks: CG-4, CG-5."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from governance_checks.common import (
     temporary_root,
     verbatim_source,
 )
-from governance_checks.registry import REPORT_ONLY_NOTE, check
+from governance_checks.registry import check
 
 
 # --------------------------------------------------------------- CG-4
@@ -197,32 +197,42 @@ def _cg4_fixtures():
     cases.append(("CG-4b empty candidate tree warns, never passes",
                   c.rows[0][0] == "WARN"))
 
-    bound = f"{CANDIDATES}/policy-candidates/SHAPE-TO-SPEC-IMPACT-POLICY-CANDIDATE.md"
-    claim = ("> Two files under `%s` are **in force** by craft acts 6 and "
-             "7.\n")
-    c = Cap()
-    cg4b_no_accepted_claim([bound], c, corpus=[
-        ("README.md", "# Candidate contract package\n\n"
-                      + claim % "policy-candidates/")])
-    cases.append(("CG-4b acceptance claim naming an act-bound home exempted",
-                  c.rows[0][0] == "OK"))
+    with tempfile.TemporaryDirectory(prefix="cg4-selftest-") as d:
+        bound = f"{CANDIDATES}/policy-candidates/EXAMPLE-BOUND.md"
+        full = os.path.join(d, bound)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as fh:
+            fh.write("bound body\n")
+        rec = os.path.join(d, PERFORMED_ACT_RECORD)
+        os.makedirs(os.path.dirname(rec), exist_ok=True)
+        with open(rec, "w", encoding="utf-8") as fh:
+            fh.write(f"digest: {sha256_file(full)}\n")
+        claim = ("> Two files under `%s` are **in force** by craft acts 6 and "
+                 "7.\n")
+        with temporary_root(d):
+            c = Cap()
+            cg4b_no_accepted_claim([bound], c, corpus=[
+                ("README.md", "# Candidate contract package\n\n"
+                              + claim % "policy-candidates/")])
+            cases.append(("CG-4b acceptance claim naming an act-bound home exempted",
+                          c.rows[0][0] == "OK"))
 
-    c = Cap()
-    cg4b_no_accepted_claim([bound], c, corpus=[
-        ("README.md", "# Candidate contract package\n\n"
-                      + claim % "history/")])
-    cases.append(("CG-4b acceptance claim naming an unbound home detected",
-                  c.rows[0][0] == "FAIL"))
+            c = Cap()
+            cg4b_no_accepted_claim([bound], c, corpus=[
+                ("README.md", "# Candidate contract package\n\n"
+                              + claim % "history/")])
+            cases.append(("CG-4b acceptance claim naming an unbound home detected",
+                          c.rows[0][0] == "FAIL"))
 
-    c = Cap()
-    cg4b_no_accepted_claim([bound], c, corpus=[
-        ("README.md", "# Candidate contract package\n\n"
-                      "> **Accepted contract package — everything here is "
-                      "in force.**\n"
-                      "> Craft acts 6 and 7 put two policies **in force** "
-                      "under `policy-candidates/`.\n")])
-    cases.append(("CG-4b bold-closed sentence lends no attribution",
-                  c.rows[0][0] == "FAIL"))
+            c = Cap()
+            cg4b_no_accepted_claim([bound], c, corpus=[
+                ("README.md", "# Candidate contract package\n\n"
+                              "> **Accepted contract package — everything here is "
+                              "in force.**\n"
+                              "> Craft acts 6 and 7 put two policies **in force** "
+                              "under `policy-candidates/`.\n")])
+            cases.append(("CG-4b bold-closed sentence lends no attribution",
+                          c.rows[0][0] == "FAIL"))
     return cases
 
 
@@ -312,134 +322,3 @@ def _cg5_fixtures():
 )
 def _run_cg5(ctx):
     cg5_craft_banners(ctx.existing, ctx.res)
-
-
-# --------------------------------------------------------------- CG-8
-
-BUDGETS = (
-    ("README.md", 1200, "root README review trigger"),
-    ("AGENTS.md", 1500, "AGENTS review trigger"),
-)
-MODULE_TRIGGER = 4000
-MODULE_DECOMPOSE = 5000
-DEFAULT_LOAD = (
-    "README.md",
-    "AGENTS.md",
-    ".claude/skills/heart-and-soul/SKILL.md",
-    ".syzygy/intent/OVERVIEW.md",
-)
-TOKENS_PER_WORD = 1.35
-TOOL_BLOCK_START = "<!-- BEGIN BEADS INTEGRATION"
-
-
-def _authored_words(rel, text):
-    """Words excluding any tool-managed block. Returns (authored, tool)."""
-    idx = text.find(TOOL_BLOCK_START)
-    if idx < 0:
-        return len(text.split()), 0
-    return len(text[:idx].split()), len(text[idx:].split())
-
-
-def cg8_budgets(paths, res, measure=None):
-    present = set(paths)
-    read_text = measure if measure is not None else read
-    lines, n = [], 0
-
-    for rel in DEFAULT_LOAD:
-        if rel not in present:
-            lines.append(f"{rel} — absent; DEFAULT_LOAD names it as default "
-                         f"load and it cannot be measured")
-            n += 1
-            continue
-        n += 1
-        authored, tool = _authored_words(rel, read_text(rel))
-        total = authored + tool
-        tok = round(total * TOKENS_PER_WORD)
-        suffix = (f" ({authored} authored + {tool} tool-managed)" if tool
-                  else "")
-        lines.append(f"{rel} — {total} w ≈ {tok} est. tokens{suffix}")
-
-    for rel, limit, label in BUDGETS:
-        if rel not in present:
-            continue
-        authored, tool = _authored_words(rel, read_text(rel))
-        if authored + tool > limit:
-            lines.append(f"{rel} — {authored + tool} words, over the {limit}-word "
-                         f"{label} (§11.4 trigger; review, not failure)")
-
-    if "AGENTS.md" in present:
-        authored, tool = _authored_words("AGENTS.md", read_text("AGENTS.md"))
-        if not (900 <= authored <= 1200):
-            lines.append(f"AGENTS.md — {authored} authored words, outside the "
-                         f"900–1,200 target band (this checker's own "
-                         f"figure, stated in no governing artifact; the "
-                         f"nearest written one is the historical round "
-                         f"charter §8.2's 'roughly 800–1,500 words')")
-
-    modules = sorted(p for p in paths
-                     if p.startswith(f"{CANDIDATES}/rfcs/") and p.endswith(".md"))
-    for rel in modules:
-        n += 1
-        w = len(read_text(rel).split())
-        if w > MODULE_DECOMPOSE:
-            lines.append(f"{rel} — {w} words, above {MODULE_DECOMPOSE}: §11.4 "
-                         f"focused decomposition review")
-        elif w > MODULE_TRIGGER:
-            lines.append(f"{rel} — {w} words, over the {MODULE_TRIGGER}-word "
-                         f"active-module trigger (§11.4)")
-    res.add("WARN" if n else "WARN",
-            "CG-8   context budgets reported", n, len(lines), "artifact",
-            note=("report-only — default-load figures (this checker's own "
-                  "set) are printed every run; §11.4 triggers are "
-                  "decomposition prompts, not failures"
-                  if n else "nothing examined"),
-            details=lines)
-
-
-def _cg8_fixtures():
-    cases = []
-    c = Cap()
-    cg8_budgets(("README.md", "AGENTS.md", ".syzygy/intent/OVERVIEW.md"), c,
-                measure=lambda rel: "w " * 1000)
-    cases.append(("CG-8 absent default-load artifact detected",
-                  any("heart-and-soul" in d and "absent" in d
-                      for d in c.rows[0][4])))
-
-    c = Cap()
-    cg8_budgets(DEFAULT_LOAD, c, measure=lambda rel: "w " * 1000)
-    cases.append(("CG-8 in-band authored region raises no band finding",
-                  not any("target band" in d for d in c.rows[0][4])))
-
-    c = Cap()
-    cg8_budgets(DEFAULT_LOAD, c, measure=lambda rel: "w " * 400)
-    cases.append(("CG-8 under-band authored region detected",
-                  any("400 authored words, outside" in d for d in c.rows[0][4])))
-
-    c = Cap()
-    cg8_budgets(DEFAULT_LOAD, c,
-                measure=lambda rel: ("w " * 1000) + TOOL_BLOCK_START + (" t" * 800))
-    cases.append(("CG-8 tool-managed block excluded from the authored figure",
-                  any("1000 authored + 804 tool-managed" in d
-                      for d in c.rows[0][4])
-                  and not any("target band" in d for d in c.rows[0][4])))
-    return cases
-
-
-@check(
-    "CG-8",
-    owner=(
-        "report-only; never fails. The decomposition triggers are "
-        "`round-2026-08/OWNER-ROUND-CHARTER.md` §11.4, transcribed by "
-        "the candidate CC-BUDGET-1 (owner item P-12). The default-load "
-        "set, the AGENTS.md 900–1,200 authored-word band and "
-        "TOKENS_PER_WORD are **this file's own operating figures**: no "
-        "governing artifact states them. They were cited to charter "
-        "§7.1/§7.3, which no tracked charter has (review RD-6 F-1)"
-    ),
-    fixtures=(_cg8_fixtures,),
-    order=8,
-    advisory_kind="report_only",
-    advisory_reason=REPORT_ONLY_NOTE,
-)
-def _run_cg8(ctx):
-    cg8_budgets(ctx.existing, ctx.res)

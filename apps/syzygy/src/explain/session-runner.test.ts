@@ -232,7 +232,7 @@ process.stdin.on('end', () => {
 
 /** What every refusal of an unproven version tells the operator to do. */
 const REMEDY = 'no session was started. The command starts no session after each update of the tool until the new version is re-proven'
-  + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
+  + ' (python3 scripts/session-confinement/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
 
 /** The version the stub prints by default, and the one proven list every stub carries. */
 const STUB_VERSION = '9.9.9 (stub tool)';
@@ -475,18 +475,12 @@ describe('the real launcher: one process per attempt, in the working directory, 
     const namespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound)));
     // The namespace of an author attempt given the author's view, and each version's proof in it (polaris-explanation 0.2.10).
     const viewNamespace = sha256Hex(JSON.stringify(namespaceLiteral('/usr/bin/bwrap', [], bound, true)));
-    const at = (bead: string, version: string): string => `docs/evidence/${bead}/confinement-2026-12-09/${version}/CONFINEMENT-RECORD.json`;
+    const proofAt = (kind: 'base' | 'view', version: string): string => `apps/syzygy/src/explain/confinement-proofs/${kind}/${version}/CONFINEMENT-RECORD.json`;
     expect(CLAUDE_CODE.proven).toEqual({
-      '2.1.339': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.339').replace('2026-12-09/', '2026-12-09-r2/'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.339') } },
-      '2.1.340': { options, namespace, proof: at('syzygy-x0j4-36', '2.1.340'), view: { namespace: viewNamespace, proof: at('syzygy-x0j4-10', '2.1.340') } },
-      '2.1.341': {
-        options, namespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/base/2.1.341/CONFINEMENT-RECORD.json',
-        view: { namespace: viewNamespace, proof: 'docs/evidence/syzygy-x0j4-40/confinement-2026-12-10/view/2.1.341/CONFINEMENT-RECORD.json' },
-      },
-      '2.1.345': {
-        options, namespace, proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/base/2.1.345/CONFINEMENT-RECORD.json',
-        view: { namespace: viewNamespace, proof: 'docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/view/2.1.345/CONFINEMENT-RECORD.json' },
-      },
+      '2.1.339': { options, namespace, proof: proofAt('base', '2.1.339'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.339') } },
+      '2.1.340': { options, namespace, proof: proofAt('base', '2.1.340'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.340') } },
+      '2.1.341': { options, namespace, proof: proofAt('base', '2.1.341'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.341') } },
+      '2.1.345': { options, namespace, proof: proofAt('base', '2.1.345'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.345') } },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
     // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
@@ -708,7 +702,7 @@ describe('the real launcher: a session starts only on a version of the tool its 
     return { scratch, out, tool, record: readJson(join(out, 'run-record.json')) };
   }
   const remedy = 'no session was started. The command starts no session after each update of the tool until the new version is re-proven'
-    + ' (python3 docs/evidence/syzygy-x0j4-19/tools/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
+    + ' (python3 scripts/session-confinement/reprove_session_tool.py) and added to the proven versions by an adoption row; proven: 9.9.9';
 
   it.each([
     // Only the leading number of the tool's line is printed, never the rest, and a line with none is named by a fixed text

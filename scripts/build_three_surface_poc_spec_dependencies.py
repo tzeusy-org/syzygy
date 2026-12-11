@@ -25,8 +25,8 @@ import build_capability_1_spec_dependencies as base
 from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-CHANGE = os.path.join(ROOT, "openspec", "changes", "three-surface-poc-experience")
-SPEC = os.path.join(CHANGE, "specs", "three-surface-poc-experience", "spec.md")
+CHANGE = os.path.join(ROOT, "openspec", "specs", "three-surface-poc-experience")
+SPEC = os.path.join(CHANGE, "spec.md")
 OUT = os.path.join(CHANGE, "GOVERNING-DEPENDENCIES.md")
 
 REQ_RE = re.compile(r"^### Requirement: (POC-REQ-\d{3}) — ", re.M)

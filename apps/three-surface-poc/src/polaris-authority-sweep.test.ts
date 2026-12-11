@@ -135,7 +135,7 @@ describe('Zero downstream citations of Polaris as authority (PWB-REQ-014)', () =
   });
 
   it('every OpenSpec warrant entry belongs to a known id family and none targets Polaris (POLARIS-DIR-* ids are owner decisions)', () => {
-    const isSpec = (path: string): boolean => path.endsWith('.md');
+    const isSpec = (path: string): boolean => path.endsWith('.md') && !relative(REPO_ROOT, path).startsWith('openspec/changes/archive/');
     const specs = walk(join(REPO_ROOT, 'openspec'), isSpec);
     expectPopulationCovered(specs, ['openspec'], isSpec);
     const entries: { file: string; key: string; value: string }[] = [];

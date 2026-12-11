@@ -1,6 +1,0 @@
-# PUBLIC-SOURCE SCREENING SCOPE MANIFEST
-# Candidate; this file and its row bind nothing by themselves.
-# 1 artifact; the row hashes the PROPOSED bytes (the policy with
-# proposed/<name>.patch applied) and is the argument of one superseding
-# approve-policy act over that subject.
-d42defcaf4dbb9b4e815f988ef8ba62be1dad081aa851d430b427b35c42f346b  .syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json
