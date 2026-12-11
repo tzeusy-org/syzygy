@@ -6,16 +6,16 @@
     "syzygy-bpyt.3.8"
   ],
   "date": "2026-12-11",
-  "commit": "a73ca083ef313b8dc9c765a8c530dfadaf22c5c1",
+  "commit": "814da5d194516366dc0218a07a90f76205a756d6",
   "bytecode_isolation": "Executed in fresh git clone with PYTHONDONTWRITEBYTECODE=1 python3 -B (and uv run --python 3.10 python -B) with __pycache__/*.pyc purge + zero-.pyc assertion before and after every mutant.",
   "totals": {
-    "mutants": 14,
-    "member_3_8_mutants": 6,
+    "mutants": 16,
+    "member_3_8_mutants": 8,
     "member_3_7_mutants": 8,
-    "killed_py314": 14,
-    "killed_py310": 14,
+    "killed_py314": 16,
+    "killed_py310": 16,
     "survived": 0,
-    "signature_matched_both": 14
+    "signature_matched_both": 16
   },
   "mutants": [
     {
@@ -206,6 +206,80 @@
       "signature_matched_both": true
     },
     {
+      "id": "M05b-3.8-gov-checks-pep701-line-cont-rbrace",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/governance_checks/*.py PEP-701 line continuation before '}')",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subject_sha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_CONT_RB = f\"\"\"a {1 \\\n}\"\"\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "line-continuation backslash in f-string expression",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[80 chars]ion'] != []",
+          "-  'line-continuation backslash in f-string expression'] : scripts/governance_checks/hygiene.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/governance_checks/hygiene.py:4: line-continuation backslash in f-string expression']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M05c-3.8-tests-pep701-line-cont-lbrace",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py PEP-701 line continuation before '{')",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_CONT_LB = f\"\"\"a {0 or \\\n{1: 2}}\"\"\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "line-continuation backslash in f-string expression",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[77 chars]ion'] != []",
+          "-  'line-continuation backslash in f-string expression'] : scripts/tests/test_run_battery.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/tests/test_run_battery.py:4: line-continuation backslash in f-string expression']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
       "id": "M06-3.8-tests-cross-test-import",
       "member": "syzygy-bpyt.3.8",
       "family": "StdlibBoundaryTest (scripts/tests/*.py cross-test import prohibition)",
@@ -293,11 +367,11 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (support.RecordVersionedSignoffFixtureTest.test_145_an_option_taken_is_applied_and_named_in_the_record)",
+          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_145_an_option_taken_is_applied_and_named_in_the_record)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: an option taken is applied and named in the record",
-          "FAIL: test_146_an_edited_options_line_fails_check (support.RecordVersionedSignoffFixtureTest.test_146_an_edited_options_line_fails_check)",
+          "FAIL: test_146_an_edited_options_line_fails_check (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_146_an_edited_options_line_fails_check)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: an edited options line fails --check",
-          "FAIL: test_148_refused_an_option_the_package_does_not_offer (support.RecordVersionedSignoffFixtureTest.test_148_refused_an_option_the_package_does_not_offer)",
+          "FAIL: test_148_refused_an_option_the_package_does_not_offer (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_148_refused_an_option_the_package_does_not_offer)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: refused: an option the package does not offer"
         ]
       },
@@ -308,11 +382,11 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (support.RecordVersionedSignoffFixtureTest)",
+          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: an option taken is applied and named in the record",
-          "FAIL: test_146_an_edited_options_line_fails_check (support.RecordVersionedSignoffFixtureTest)",
+          "FAIL: test_146_an_edited_options_line_fails_check (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: an edited options line fails --check",
-          "FAIL: test_148_refused_an_option_the_package_does_not_offer (support.RecordVersionedSignoffFixtureTest)",
+          "FAIL: test_148_refused_an_option_the_package_does_not_offer (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
           "AssertionError: False is not true : record_versioned_signoff fixture failed: refused: an option the package does not offer"
         ]
       },
@@ -334,7 +408,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (support.SyzygyGovPackageEngineTest.test_07_rule_6_corrupt_manifest_path_fails_verify)",
+          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (test_syzygy_gov_package.SyzygyGovPackageEngineTest.test_07_rule_6_corrupt_manifest_path_fails_verify)",
           "AssertionError: False is not true : syzygy_gov.package fixture failed: rule-6 corrupt manifest path fails verify",
           "FAILED (failures=1)"
         ]
@@ -346,7 +420,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (support.SyzygyGovPackageEngineTest)",
+          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (test_syzygy_gov_package.SyzygyGovPackageEngineTest)",
           "AssertionError: False is not true : syzygy_gov.package fixture failed: rule-6 corrupt manifest path fails verify",
           "FAILED (failures=1)"
         ]
@@ -369,11 +443,11 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (support.SyzygyGovRecorderEngineTest.test_02_phrase_act_refuses_wrong_phrase_prefix)",
+          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_02_phrase_act_refuses_wrong_phrase_prefix)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong phrase prefix",
-          "FAIL: test_03_phrase_act_refuses_wrong_digest (support.SyzygyGovRecorderEngineTest.test_03_phrase_act_refuses_wrong_digest)",
+          "FAIL: test_03_phrase_act_refuses_wrong_digest (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_03_phrase_act_refuses_wrong_digest)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong digest",
-          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (support.SyzygyGovRecorderEngineTest.test_04_phrase_act_records_flat_mirror_cleanly)",
+          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_04_phrase_act_records_flat_mirror_cleanly)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act records flat_mirror cleanly"
         ]
       },
@@ -384,11 +458,11 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (support.SyzygyGovRecorderEngineTest)",
+          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong phrase prefix",
-          "FAIL: test_03_phrase_act_refuses_wrong_digest (support.SyzygyGovRecorderEngineTest)",
+          "FAIL: test_03_phrase_act_refuses_wrong_digest (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong digest",
-          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (support.SyzygyGovRecorderEngineTest)",
+          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
           "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act records flat_mirror cleanly"
         ]
       },
@@ -410,7 +484,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_09_fails_contract_id_changed (support.BuildPwbBehaviorContractRepinTreeFramingTest.test_09_fails_contract_id_changed)",
+          "FAIL: test_09_fails_contract_id_changed (test_build_pwb_behavior_contract_repin_tree_framing.BuildPwbBehaviorContractRepinTreeFramingTest.test_09_fails_contract_id_changed)",
           "AssertionError: False is not true : build_pwb_behavior_contract_repin_tree_framing fixture failed: fails: contract id changed",
           "FAILED (failures=1)"
         ]
@@ -422,7 +496,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_09_fails_contract_id_changed (support.BuildPwbBehaviorContractRepinTreeFramingTest)",
+          "FAIL: test_09_fails_contract_id_changed (test_build_pwb_behavior_contract_repin_tree_framing.BuildPwbBehaviorContractRepinTreeFramingTest)",
           "AssertionError: False is not true : build_pwb_behavior_contract_repin_tree_framing fixture failed: fails: contract id changed",
           "FAILED (failures=1)"
         ]
@@ -445,7 +519,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (support.BuildPolarisDossierLocalAgentModeV17Test.test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook)",
+          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (test_build_polaris_dossier_local_agent_mode_v1_7.BuildPolarisDossierLocalAgentModeV17Test.test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook)",
           "AssertionError: False is not true : build_polaris_dossier_local_agent_mode_v1_7 fixture failed: missing v1.0..v1.6 record links in PROJECT-STATUS.md fails verify_hook",
           "FAILED (failures=1)"
         ]
@@ -457,7 +531,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (support.BuildPolarisDossierLocalAgentModeV17Test)",
+          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (test_build_polaris_dossier_local_agent_mode_v1_7.BuildPolarisDossierLocalAgentModeV17Test)",
           "AssertionError: False is not true : build_polaris_dossier_local_agent_mode_v1_7 fixture failed: missing v1.0..v1.6 record links in PROJECT-STATUS.md fails verify_hook",
           "FAILED (failures=1)"
         ]
@@ -480,7 +554,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_016_a_changed_top_level_field (support.BuildPwbRegistryLoadedProfileAmendmentTest.test_016_a_changed_top_level_field)",
+          "FAIL: test_016_a_changed_top_level_field (test_build_pwb_registry_loaded_profile_amendment.BuildPwbRegistryLoadedProfileAmendmentTest.test_016_a_changed_top_level_field)",
           "AssertionError: False is not true : build_pwb_registry_loaded_profile_amendment fixture failed: a changed top-level field",
           "FAILED (failures=1)"
         ]
@@ -492,7 +566,7 @@
         "expected_signature": "FAILED",
         "signature_matched": true,
         "excerpt": [
-          "FAIL: test_016_a_changed_top_level_field (support.BuildPwbRegistryLoadedProfileAmendmentTest)",
+          "FAIL: test_016_a_changed_top_level_field (test_build_pwb_registry_loaded_profile_amendment.BuildPwbRegistryLoadedProfileAmendmentTest)",
           "AssertionError: False is not true : build_pwb_registry_loaded_profile_amendment fixture failed: a changed top-level field",
           "FAILED (failures=1)"
         ]
