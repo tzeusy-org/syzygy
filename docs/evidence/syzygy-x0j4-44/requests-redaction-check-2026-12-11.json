@@ -1,0 +1,333 @@
+{
+  "format": "polaris-explanation/requests-redaction-check/1",
+  "date": "2026-12-11",
+  "bead": "syzygy-x0j4.44",
+  "codeCommit": "85ae364e9372a9bc04366777abd5f3d5605dd6f5",
+  "policy": {
+    "path": ".syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json",
+    "sha256": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+    "detectorCount": 8,
+    "detectors": [
+      "private-key-material",
+      "known-token-formats",
+      "credential-assignment",
+      "credential-bearing-url",
+      "private-key-header",
+      "credential-url-any-scheme",
+      "known-token-formats-extended",
+      "config-secret-directive"
+    ]
+  },
+  "subject": {
+    "repository": "https://github.com/psf/requests",
+    "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+    "totalTreeEntries": 130
+  },
+  "summary": {
+    "admittedTotal": 57,
+    "admittedUnredacted": 50,
+    "admittedRedactedSpan": 7,
+    "admittedByClass": {
+      "project-documentation": 20,
+      "code-content": 37
+    },
+    "exclusionCounts": {
+      "excluded-artifact": 7,
+      "unclassifiable-excluded": 66,
+      "redacted-span": 7
+    },
+    "admittedRescreenHits": 0,
+    "admittedRescreenDenominator": 57
+  },
+  "redactedSpanFiles": [
+    {
+      "path": "HISTORY.md",
+      "contentClass": "project-documentation",
+      "rawSha256": "f779ef32bdb04e23869a197f63812b0ca1f40ca1c4621f38cbcce06dbb6085b8",
+      "redactedSha256": "67c6b6c753b1fadd5a44b7152943486fa20c7609d165298fb642b535bef6f761",
+      "detectors": [
+        "credential-bearing-url",
+        "credential-url-any-scheme"
+      ],
+      "withheldLineCount": 3,
+      "withheldLines": [
+        212,
+        213,
+        214
+      ]
+    },
+    {
+      "path": "docs/user/advanced.rst",
+      "contentClass": "project-documentation",
+      "rawSha256": "f2b6c6cd31ad7e1ed1dce2f6266d29c8fab246103d4c0e929a23c351d2cfe79c",
+      "redactedSha256": "8fae89674597cdf820e8046c7e90fcd70aaaecdbc10483cf962bb36b6e8bfa4e",
+      "detectors": [
+        "credential-bearing-url",
+        "credential-url-any-scheme"
+      ],
+      "withheldLineCount": 13,
+      "withheldLines": [
+        630,
+        631,
+        632,
+        633,
+        634,
+        635,
+        636,
+        637,
+        638,
+        688,
+        689,
+        690,
+        691
+      ]
+    },
+    {
+      "path": "src/requests/adapters.py",
+      "contentClass": "code-content",
+      "rawSha256": "cc9b1b02694fee0353481fbad84fe3ddbedec4441dba54df7914c63f2aa85937",
+      "redactedSha256": "fee9b13d89e7606dde5512b81bd383f8c2e09e9d72f12fbec69603ff865e9748",
+      "detectors": [
+        "credential-assignment"
+      ],
+      "withheldLineCount": 9,
+      "withheldLines": [
+        283,
+        284,
+        285,
+        287,
+        288,
+        289,
+        626,
+        627,
+        628
+      ]
+    },
+    {
+      "path": "src/requests/auth.py",
+      "contentClass": "code-content",
+      "rawSha256": "fdc8bb34a8a5a088b169ca13277d107b0bc94ee63ed5e89dd4f5569d9b2bb04c",
+      "redactedSha256": "ca4f63d65cbe18f43a5051d14c5f677a2f1bcaa051355836cfd56f585e69de60",
+      "detectors": [
+        "credential-assignment"
+      ],
+      "withheldLineCount": 12,
+      "withheldLines": [
+        61,
+        62,
+        63,
+        68,
+        69,
+        70,
+        97,
+        98,
+        99,
+        142,
+        143,
+        144
+      ]
+    },
+    {
+      "path": "src/requests/sessions.py",
+      "contentClass": "code-content",
+      "rawSha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d",
+      "redactedSha256": "029872cdf17301486491a3ed2bec1864a6e0ba14b906b055949c3f291bf43666",
+      "detectors": [
+        "credential-assignment"
+      ],
+      "withheldLineCount": 7,
+      "withheldLines": [
+        358,
+        359,
+        360,
+        364,
+        365,
+        366,
+        367
+      ]
+    },
+    {
+      "path": "tests/test_requests.py",
+      "contentClass": "code-content",
+      "rawSha256": "5eacf6341d236e225ce6a37a592f3b410f20e69ec17641f0e2c99b03a79b904d",
+      "redactedSha256": "bbbdb34992906a610932f7e5de98de07334ac336c6d987cd8ade5c1c585eab81",
+      "detectors": [
+        "credential-bearing-url",
+        "credential-url-any-scheme"
+      ],
+      "withheldLineCount": 10,
+      "withheldLines": [
+        673,
+        674,
+        675,
+        676,
+        1770,
+        1771,
+        1772,
+        2221,
+        2222,
+        2223
+      ]
+    },
+    {
+      "path": "tests/test_utils.py",
+      "contentClass": "code-content",
+      "rawSha256": "00d027432443a1aa9539c00a09550de9439cdd696d2e6acf2dc997de3a416946",
+      "redactedSha256": "7264a6c3d81b0e826a53b4fbb2fd59b7f8ea22e12e88e88e065b7692c09f7e46",
+      "detectors": [
+        "credential-assignment",
+        "credential-bearing-url",
+        "credential-url-any-scheme"
+      ],
+      "withheldLineCount": 46,
+      "withheldLines": [
+        444,
+        445,
+        446,
+        451,
+        452,
+        453,
+        454,
+        455,
+        456,
+        457,
+        458,
+        461,
+        462,
+        463,
+        465,
+        466,
+        467,
+        544,
+        545,
+        546,
+        547,
+        549,
+        550,
+        551,
+        552,
+        553,
+        554,
+        555,
+        556,
+        557,
+        558,
+        706,
+        707,
+        708,
+        709,
+        731,
+        732,
+        733,
+        778,
+        779,
+        780,
+        781,
+        782,
+        783,
+        784,
+        785
+      ]
+    }
+  ],
+  "excludedArtifactFiles": [
+    {
+      "path": "tests/certs/expired/ca/ca-private.key",
+      "rawSha256": "9a36bafea981da2dcd9a218b7ce23c778acdbee0009c0720531dd4e4d0549548"
+    },
+    {
+      "path": "tests/certs/expired/server/server.key",
+      "rawSha256": "acce64eae44a4073909c97e5929a1a319c947f4f37e4b933c1dcd805e59c8516"
+    },
+    {
+      "path": "tests/certs/expired/server/server.pem",
+      "rawSha256": "232cc4e13f97688281a03e6a555e93c3a7bd6cfda4604fdee085f4ac2556f2c2"
+    },
+    {
+      "path": "tests/certs/mtls/client/client.key",
+      "rawSha256": "98ed2a33896438a77175ee8ecebe0a8bf57d39c24a18ba4ebf87d9bc8abf6711"
+    },
+    {
+      "path": "tests/certs/mtls/client/client.pem",
+      "rawSha256": "d8601d058cf8958fff16250037b38a83e5eb93cc0507b4e083860ca9214023ea"
+    },
+    {
+      "path": "tests/certs/valid/server/server.key",
+      "rawSha256": "5457b89bc1af7de6829d78c9baa639ddea79b4e9dffe7933166c12836f9345c2"
+    },
+    {
+      "path": "tests/certs/valid/server/server.pem",
+      "rawSha256": "d0b55dbe152874f2d7bce3513d52a8e5f587566186dfd7a88d14ad41367133d1"
+    }
+  ],
+  "unclassifiableExcludedCount": 66,
+  "unclassifiableExcludedPaths": [
+    ".coveragerc",
+    ".git-blame-ignore-revs",
+    ".github/AI_POLICY.md",
+    ".github/CODEOWNERS",
+    ".github/CODE_OF_CONDUCT.md",
+    ".github/CONTRIBUTING.md",
+    ".github/FUNDING.yml",
+    ".github/ISSUE_TEMPLATE.md",
+    ".github/ISSUE_TEMPLATE/Bug_report.md",
+    ".github/ISSUE_TEMPLATE/Custom.md",
+    ".github/ISSUE_TEMPLATE/Feature_request.md",
+    ".github/SECURITY.md",
+    ".github/dependabot.yml",
+    ".github/workflows/close-issues.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/lock-issues.yml",
+    ".github/workflows/publish.yml",
+    ".github/workflows/run-tests.yml",
+    ".github/workflows/typecheck.yml",
+    ".github/workflows/zizmor.yml",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".readthedocs.yaml",
+    "MANIFEST.in",
+    "Makefile",
+    "docs/.nojekyll",
+    "docs/Makefile",
+    "docs/_static/custom.css",
+    "docs/_static/requests-sidebar.png",
+    "docs/_templates/sidebar.html",
+    "docs/_themes/.gitignore",
+    "docs/_themes/LICENSE",
+    "docs/make.bat",
+    "docs/requirements.txt",
+    "ext/LICENSE",
+    "ext/kr.png",
+    "ext/psf.png",
+    "ext/requests-logo-compressed.png",
+    "ext/requests-logo.ai",
+    "ext/requests-logo.png",
+    "ext/requests-logo.svg",
+    "pyproject.toml",
+    "requirements-dev.txt",
+    "src/requests/py.typed",
+    "tests/certs/README.md",
+    "tests/certs/expired/Makefile",
+    "tests/certs/expired/README.md",
+    "tests/certs/expired/ca/Makefile",
+    "tests/certs/expired/ca/ca.cnf",
+    "tests/certs/expired/ca/ca.crt",
+    "tests/certs/expired/ca/ca.srl",
+    "tests/certs/expired/server/Makefile",
+    "tests/certs/expired/server/cert.cnf",
+    "tests/certs/expired/server/server.csr",
+    "tests/certs/mtls/Makefile",
+    "tests/certs/mtls/README.md",
+    "tests/certs/mtls/client/Makefile",
+    "tests/certs/mtls/client/ca",
+    "tests/certs/mtls/client/cert.cnf",
+    "tests/certs/mtls/client/client.csr",
+    "tests/certs/valid/ca",
+    "tests/certs/valid/server/Makefile",
+    "tests/certs/valid/server/cert.cnf",
+    "tests/certs/valid/server/server.csr",
+    "tox.ini"
+  ],
+  "admittedRescreenHitDetails": []
+}

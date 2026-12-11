@@ -16,8 +16,8 @@ adds no row to `ACCEPTANCE-ACT-RECORD.md` and registers nothing in
 Owner decision item `syzygy-08i9`, as put to the owner on 2026-12-11 after
 M1-F, M3-C and M4 observed that whole-file withholding under
 `credential-assignment` excluded core `psf/requests` transport and session
-modules (`src/requests/sessions.py`, `src/requests/adapters.py`,
-`src/requests/auth.py`) from the admitted set and prevented citations into
+modules (`psf/requests:src/requests/sessions.py`, `psf/requests:src/requests/adapters.py`,
+`psf/requests:src/requests/auth.py`) from the admitted set and prevented citations into
 them from resolving:
 
 1. How should `polaris-explanation` handle detector matches in source

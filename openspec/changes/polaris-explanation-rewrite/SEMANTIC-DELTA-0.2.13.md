@@ -16,7 +16,7 @@ never transcribed.
 ## The decision
 
 During Milestone 3 (`syzygy-x0j4.6.3`) and Milestone 4 (`syzygy-x0j4.7`) on `psf/requests@76dfda3d`, three core source
-modules (`src/requests/sessions.py`, `src/requests/adapters.py`, `src/requests/auth.py`) matched the declared
+modules (`psf/requests:src/requests/sessions.py`, `psf/requests:src/requests/adapters.py`, `psf/requests:src/requests/auth.py`) matched the declared
 `credential-assignment` detector on ordinary code attribute/parameter assignments (`self.auth = ...`, proxy/token
 helpers) and were withheld whole under 0.2.12's whole-file withholding rule, leaving `T1` ("session-level auth and
 redirect handling") unable to cite admitted core source lines.
@@ -463,8 +463,8 @@ predecessor (0.2.12, A-478) and carries the earlier versions' notes.
 
 - `.syzygy/governance/decisions/OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11.md`: verbatim owner ruling on `syzygy-08i9`.
 - `docs/evidence/syzygy-x0j4-44/requests-redaction-check-2026-12-11.json`: read-only verification against
-  `psf/requests@76dfda3dbbe33933fa68700320ad889a3b97aa6a` confirming `src/requests/sessions.py`,
-  `src/requests/adapters.py`, and `src/requests/auth.py` admit as `redacted-span` with 0 detector hits across all
+  `psf/requests@76dfda3dbbe33933fa68700320ad889a3b97aa6a` confirming `psf/requests:src/requests/sessions.py`,
+  `psf/requests:src/requests/adapters.py`, and `psf/requests:src/requests/auth.py` admit as `redacted-span` with 0 detector hits across all
   admitted bytes while all 7 `tests/certs/*.key`/`.pem` files remain whole `excluded-artifact`.
 - `docs/evidence/syzygy-x0j4-44/tools/run_mutants.py` and `docs/evidence/syzygy-x0j4-44/mutants-2026-12-11.json`:
   rule-6 mutation record covering every new predicate in core screening, source preparation, evidence resolution, and
