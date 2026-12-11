@@ -39,7 +39,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **140 files** (122,623 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **141 files** (124,814 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -57,7 +57,7 @@ Current kept inventory: **140 files** (122,623 lines), plus **7 removed** (4,054
 
 | File under `scripts/` | Disposition | Lines | Reason | Citers |
 |---|---|---:|---|---|
-| `README.md` | kept | 199 | Active index | scripts/README.md (this file) |
+| `README.md` | kept | 200 | Active index | scripts/README.md (this file) |
 | `battery.json` | kept | 221 | Single canonical governance battery definition (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, scripts/run_battery.py |
 | `boundary-register-inputs.json` | kept | 449 | Data input for build_boundary_register.py (CG-28) | scripts/build_boundary_register.py |
 | `build_act_ledger.py` | kept | 749 | Active battery / workflow / runtime / test script | scripts/battery.json |
@@ -126,6 +126,7 @@ Current kept inventory: **140 files** (122,623 lines), plus **7 removed** (4,054
 | `check_node_segment_rules.mjs` | kept | 115 | Active battery / workflow / runtime / test script | workflow |
 | `check_npm_probe_evidence.py` | kept | 236 | Active evidence replay checker (syzygy-bpyt.69, 2026-11-24) | docs/evidence/syzygy-bpyt-69/ |
 | `check_p115_compatibility_examples.py` | kept | 672 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | SEMANTIC-DELTA.md |
+| `check_pending_owner_register_split.py` | kept | 2190 | Pending-decision register split transformer, conservation verifier, premise-ledger emitter, and selftest (DE-4, syzygy-bpyt.9.4) | docs/evidence/syzygy-bpyt-9-4/ |
 | `check_polaris_explanation_spec.py` | kept | 316 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_polaris_response_ceiling_reading.py` | kept | 594 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `check_quotations.py` | kept | 570 | Active battery / workflow / runtime / test script | scripts/battery.json |
