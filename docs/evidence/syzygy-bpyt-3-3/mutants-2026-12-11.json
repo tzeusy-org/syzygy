@@ -1,0 +1,670 @@
+{
+  "title": "syzygy-bpyt.3.3 rule-6 mutants: @check registry import-time enforcement, all 25 family predicates, and facade ROOT redirection",
+  "bead": "syzygy-bpyt.3.3",
+  "commit": "61c5392a774bb038e627bd516c6c43fd9d897e5b",
+  "subject": [
+    "scripts/check_governance.py",
+    "scripts/governance_checks/__init__.py",
+    "scripts/governance_checks/banners.py",
+    "scripts/governance_checks/battery_and_boundaries.py",
+    "scripts/governance_checks/common.py",
+    "scripts/governance_checks/contracts.py",
+    "scripts/governance_checks/currency.py",
+    "scripts/governance_checks/hygiene.py",
+    "scripts/governance_checks/links.py",
+    "scripts/governance_checks/measurements.py",
+    "scripts/governance_checks/meta.py",
+    "scripts/governance_checks/registry.py",
+    "scripts/governance_checks/substrate.py",
+    "scripts/governance_checks/vocabulary.py"
+  ],
+  "subjectSha256": {
+    "scripts/check_governance.py": "175bd7d583d8d314a957a23f59c64915ff277220dc5286296ecb0e7d0f1d8cf3",
+    "scripts/governance_checks/__init__.py": "52c9849a2bd7603b9d3ddbf5f6234c9adc5305d9e0cfcd21b67d323ac52c92ec",
+    "scripts/governance_checks/banners.py": "58bf1063714932d2250aa447a3e57dd2843488af9940faf26d5dde2557ff412b",
+    "scripts/governance_checks/battery_and_boundaries.py": "f4c3e3bceef5720d5494c2dda5f2860ce10b9ee44477ab2c591b12ec80aeeebe",
+    "scripts/governance_checks/common.py": "033091dedf15ae8703336b2c18dd5980eb001225fea7b656a8e3935d14689387",
+    "scripts/governance_checks/contracts.py": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+    "scripts/governance_checks/currency.py": "2112955e8db19505585ffb66d8b0c8e25654b44d498c897facffcf6a53978b34",
+    "scripts/governance_checks/hygiene.py": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+    "scripts/governance_checks/links.py": "e06a28290aa6d0d42b318bce04304a757ba132a91bcc1e602d433594fcbbab49",
+    "scripts/governance_checks/measurements.py": "550afbf3dfe2f7fd333ae2fe536830f4e4b959c52b20876067b9aac740b18737",
+    "scripts/governance_checks/meta.py": "40f8a8833a6ae5cfa9b879352c51f56196e9f15bfdbc96888dd2dcd396f84e77",
+    "scripts/governance_checks/registry.py": "635d69f370d1496d10b5f0080060d823d5b70641fda837471a016d45a9a7220b",
+    "scripts/governance_checks/substrate.py": "e43e8a6a405cc59ae1177c752389b591fa8f0d77aba1ed0e6d3e93beb62e9f00",
+    "scripts/governance_checks/vocabulary.py": "73c806bab961b46c556f6415f71323ee0957d9f19fdb54dd3dd32b65b4103f5b"
+  },
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "import_exit": 0,
+      "selftest_exit": 0,
+      "selftest_summary": "224 fixtures, 0 failing \u2014 a check that cannot fail is not a check",
+      "facade_exit": 0
+    },
+    {
+      "attempt": 2,
+      "import_exit": 0,
+      "selftest_exit": 0,
+      "selftest_summary": "224 fixtures, 0 failing \u2014 a check that cannot fail is not a check",
+      "facade_exit": 0
+    }
+  ],
+  "summary": {
+    "total": 36,
+    "killed": 36,
+    "survived": 0,
+    "import_time_mutants": 7,
+    "registry_predicate_mutants": 4,
+    "family_predicate_mutants": 24,
+    "facade_compat_mutants": 1
+  },
+  "mutants": [
+    {
+      "id": "M01-delete-owner-kwarg",
+      "family": "registry-import",
+      "predicate": "AC3-owner-required",
+      "file": "scripts/governance_checks/contracts.py",
+      "subjectSha256": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+      "old": "    owner=(\n        \"mechanical \u2014 a declared `depends_on` edge resolves inside the \"\n        \"package, and a README is the union of its modules\"\n    ),\n",
+      "new": "",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "    )",
+        "    ^",
+        "TypeError: check() missing 1 required keyword-only argument: 'owner'"
+      ]
+    },
+    {
+      "id": "M02-empty-owner-string",
+      "family": "registry-import",
+      "predicate": "AC3-owner-nonempty",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "    owner=(\n        \"mechanical \u2014 `_bootstrap/prompts/` is absent from every clone, \"\n        \"so a route to it is unexecutable\"\n    ),",
+      "new": "    owner=\"   \",",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: check must declare a non-empty `owner` string\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-3: check must declare a non-empty `owner` string"
+      ]
+    },
+    {
+      "id": "M03-delete-fixtures-kwarg",
+      "family": "registry-import",
+      "predicate": "AC3-fixtures-required",
+      "file": "scripts/governance_checks/contracts.py",
+      "subjectSha256": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+      "old": "    fixtures=(_cg13_fixtures,),\n",
+      "new": "",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "    )",
+        "    ^",
+        "TypeError: check() missing 1 required keyword-only argument: 'fixtures'"
+      ]
+    },
+    {
+      "id": "M04-empty-fixtures-tuple",
+      "family": "registry-import",
+      "predicate": "AC3-fixtures-nonempty",
+      "file": "scripts/governance_checks/links.py",
+      "subjectSha256": "e06a28290aa6d0d42b318bce04304a757ba132a91bcc1e602d433594fcbbab49",
+      "old": "    fixtures=(_cg1_fixtures,),",
+      "new": "    fixtures=(),",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: check must declare a non-empty tuple/list of callable `fixtures`\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-1: check must declare a non-empty tuple/list of callable `fixtures`"
+      ]
+    },
+    {
+      "id": "M05-noncallable-fixture",
+      "family": "registry-import",
+      "predicate": "AC3-fixtures-callable",
+      "file": "scripts/governance_checks/substrate.py",
+      "subjectSha256": "e43e8a6a405cc59ae1177c752389b591fa8f0d77aba1ed0e6d3e93beb62e9f00",
+      "old": "    fixtures=(_cg19_fixtures,),",
+      "new": "    fixtures=(\"not-callable\",),",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M06-duplicate-check-id",
+      "family": "registry-import",
+      "predicate": "AC3-unique-check-id",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "@check(\n    \"CG-3\",",
+      "new": "@check(\n    \"CG-2\",",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M07-duplicate-order",
+      "family": "registry-import",
+      "predicate": "AC3-unique-order",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "    fixtures=(_cg3_fixtures,),\n    order=3,",
+      "new": "    fixtures=(_cg3_fixtures,),\n    order=2,",
+      "command": "python3 -c \"import sys; sys.path.insert(0, 'scripts'); import check_governance\"",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M08-registry-disable-owner-validation",
+      "family": "registry-predicate",
+      "predicate": "registry._validate_owner",
+      "file": "scripts/governance_checks/registry.py",
+      "subjectSha256": "635d69f370d1496d10b5f0080060d823d5b70641fda837471a016d45a9a7220b",
+      "old": "    if not isinstance(owner, str) or not owner.strip():",
+      "new": "    if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M09-registry-disable-fixtures-validation",
+      "family": "registry-predicate",
+      "predicate": "registry._validate_fixtures",
+      "file": "scripts/governance_checks/registry.py",
+      "subjectSha256": "635d69f370d1496d10b5f0080060d823d5b70641fda837471a016d45a9a7220b",
+      "old": "    if not isinstance(fixtures, (tuple, list)) or len(fixtures) == 0:",
+      "new": "    if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M10-registry-disable-zero-case-check",
+      "family": "registry-predicate",
+      "predicate": "registry.collect_selftest_cases",
+      "file": "scripts/governance_checks/registry.py",
+      "subjectSha256": "635d69f370d1496d10b5f0080060d823d5b70641fda837471a016d45a9a7220b",
+      "old": "                if not batch:",
+      "new": "                if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M11-empty-fixture-callable-body",
+      "family": "registry-selftest",
+      "predicate": "AC3-fixture-nonzero-cases",
+      "file": "scripts/governance_checks/banners.py",
+      "subjectSha256": "58bf1063714932d2250aa447a3e57dd2843488af9940faf26d5dde2557ff412b",
+      "old": "def _cg5_fixtures():\n    cases = []",
+      "new": "def _cg5_fixtures():\n    return []\n    cases = []",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M12-cg1-codespan-mask",
+      "family": "family-predicate",
+      "predicate": "CG-1a",
+      "file": "scripts/governance_checks/links.py",
+      "subjectSha256": "e06a28290aa6d0d42b318bce04304a757ba132a91bcc1e602d433594fcbbab49",
+      "old": "        link_txt = re.sub(r\"`[^`\\n]*`\", lambda c: \" \" * len(c.group(0)), txt)",
+      "new": "        link_txt = txt",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M13-cg2-about-match",
+      "family": "family-predicate",
+      "predicate": "CG-2c",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "            if ABOUT_PAT.search(ln):",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M14-cg3-stale-route",
+      "family": "family-predicate",
+      "predicate": "CG-3",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "                if route in ln:",
+      "new": "                if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M15-cg4-claim-negator",
+      "family": "family-predicate",
+      "predicate": "CG-4b",
+      "file": "scripts/governance_checks/banners.py",
+      "subjectSha256": "58bf1063714932d2250aa447a3e57dd2843488af9940faf26d5dde2557ff412b",
+      "old": "            if not CLAIM_NEGATOR.search(low[max(0, at - CLAIM_LOOKBEHIND):at]):",
+      "new": "            if True:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M16-cg5-false-banner",
+      "family": "family-predicate",
+      "predicate": "CG-5",
+      "file": "scripts/governance_checks/banners.py",
+      "subjectSha256": "58bf1063714932d2250aa447a3e57dd2843488af9940faf26d5dde2557ff412b",
+      "old": "            if bad in low:",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M17-cg8-tool-block-split",
+      "family": "family-predicate",
+      "predicate": "CG-8",
+      "file": "scripts/governance_checks/banners.py",
+      "subjectSha256": "58bf1063714932d2250aa447a3e57dd2843488af9940faf26d5dde2557ff412b",
+      "old": "    idx = text.find(TOOL_BLOCK_START)",
+      "new": "    idx = -1",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M18-cg9-home-prefix",
+      "family": "family-predicate",
+      "predicate": "CG-9",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "                if not rel.startswith(home + \"/\"):",
+      "new": "                if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M19-cg10-asof-absent",
+      "family": "family-predicate",
+      "predicate": "CG-10",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "    if not hits:",
+      "new": "    if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M20-cg11-gitignore-entry",
+      "family": "family-predicate",
+      "predicate": "CG-11",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "                if p not in entries and p.rstrip(\"/\") not in entries]",
+      "new": "                if False]",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M21-cg12-bootstrap-markers",
+      "family": "family-predicate",
+      "predicate": "CG-12",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subjectSha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "            if not any(mk in window for mk in\n                       BOOTSTRAP_MARKERS + BOOTSTRAP_ABSENCE_MARKERS):",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M22-cg13-dangling-dep",
+      "family": "family-predicate",
+      "predicate": "CG-13",
+      "file": "scripts/governance_checks/contracts.py",
+      "subjectSha256": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+      "old": "            if d not in known:",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M23-cg14-git-excluded",
+      "family": "family-predicate",
+      "predicate": "CG-14",
+      "file": "scripts/governance_checks/contracts.py",
+      "subjectSha256": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+      "old": "            if any(_p == r or _p.startswith(r + \"/\") for r in excluded_roots):",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M24-cg16-negated-window",
+      "family": "family-predicate",
+      "predicate": "CG-16",
+      "file": "scripts/governance_checks/vocabulary.py",
+      "subjectSha256": "73c806bab961b46c556f6415f71323ee0957d9f19fdb54dd3dd32b65b4103f5b",
+      "old": "            if negated.search(window[:m.start()]):",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M25-cg17-double-routed",
+      "family": "family-predicate",
+      "predicate": "CG-17",
+      "file": "scripts/governance_checks/contracts.py",
+      "subjectSha256": "614b499ef812f32bcd6ce674052f267cb75c29185bf1b34db9c389a8e425ff68",
+      "old": "        if n > 1:",
+      "new": "        if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M26-cg18-missing-measured",
+      "family": "family-predicate",
+      "predicate": "CG-18",
+      "file": "scripts/governance_checks/measurements.py",
+      "subjectSha256": "550afbf3dfe2f7fd333ae2fe536830f4e4b959c52b20876067b9aac740b18737",
+      "old": "        if not claimed:",
+      "new": "        if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "        f\"{check_id}: fixture[{idx}] is not callable ({type(fx).__name__})\"",
+        "    )",
+        "governance_checks.registry.RegistryError: CG-19: fixture[0] is not callable (str)"
+      ]
+    },
+    {
+      "id": "M27-cg19-visibility-public",
+      "family": "family-predicate",
+      "predicate": "CG-19",
+      "file": "scripts/governance_checks/substrate.py",
+      "subjectSha256": "e43e8a6a405cc59ae1177c752389b591fa8f0d77aba1ed0e6d3e93beb62e9f00",
+      "old": "            elif vis != \"public\":",
+      "new": "            elif False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  F7a CG-19 private substrate detected"
+      ]
+    },
+    {
+      "id": "M28-cg20-pointer-escape",
+      "family": "family-predicate",
+      "predicate": "CG-20",
+      "file": "scripts/governance_checks/measurements.py",
+      "subjectSha256": "550afbf3dfe2f7fd333ae2fe536830f4e4b959c52b20876067b9aac740b18737",
+      "old": "            examined += 1\n            if MEASUREMENT_POINTER in line:\n                continue",
+      "new": "            examined += 1\n            if False:\n                continue",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-20 corpus count behind the pointer exempted"
+      ]
+    },
+    {
+      "id": "M29-cg21-empty-warn",
+      "family": "family-predicate",
+      "predicate": "CG-21",
+      "file": "scripts/governance_checks/measurements.py",
+      "subjectSha256": "550afbf3dfe2f7fd333ae2fe536830f4e4b959c52b20876067b9aac740b18737",
+      "old": "    res.add(\"FAIL\" if findings else (\"OK\" if examined else \"WARN\"),\n            \"CG-21  contract prose states no measurement\",",
+      "new": "    res.add(\"FAIL\" if findings else \"OK\",\n            \"CG-21  contract prose states no measurement\",",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-21 empty module list warns, never passes"
+      ]
+    },
+    {
+      "id": "M30-cg22-status-qualifiers",
+      "family": "family-predicate",
+      "predicate": "CG-22",
+      "file": "scripts/governance_checks/vocabulary.py",
+      "subjectSha256": "73c806bab961b46c556f6415f71323ee0957d9f19fdb54dd3dd32b65b4103f5b",
+      "old": "            if not any(q in window for q in\n                       STATUS_QUALIFIERS + STATUS_RETIRED_MARKERS):",
+      "new": "            if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-22 bare `status` code span detected",
+        "FAIL  CG-22 indented `status:` field detected",
+        "FAIL  CG-22 retirement marker outside the window does not exempt"
+      ]
+    },
+    {
+      "id": "M31-cg23-word-boundary",
+      "family": "family-predicate",
+      "predicate": "CG-23",
+      "file": "scripts/governance_checks/vocabulary.py",
+      "subjectSha256": "73c806bab961b46c556f6415f71323ee0957d9f19fdb54dd3dd32b65b4103f5b",
+      "old": "    return re.compile(r\"\\b\" + joined + r\"\\b\", re.I)",
+      "new": "    return re.compile(joined, re.I)",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-23 unlisted inflection is not a hit"
+      ]
+    },
+    {
+      "id": "M32-cg24-uncovered-family",
+      "family": "family-predicate",
+      "predicate": "CG-24",
+      "file": "scripts/governance_checks/meta.py",
+      "subjectSha256": "40f8a8833a6ae5cfa9b879352c51f56196e9f15bfdbc96888dd2dcd396f84e77",
+      "old": "    if uncovered:",
+      "new": "    if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-24 uncovered check family detected"
+      ]
+    },
+    {
+      "id": "M33-cg25-missing-owner",
+      "family": "family-predicate",
+      "predicate": "CG-25",
+      "file": "scripts/governance_checks/meta.py",
+      "subjectSha256": "40f8a8833a6ae5cfa9b879352c51f56196e9f15bfdbc96888dd2dcd396f84e77",
+      "old": "    missing = [f for f in families if f not in owners_map]",
+      "new": "    missing = []",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-25 unattributed check family detected"
+      ]
+    },
+    {
+      "id": "M34-cg26-fetch-depth",
+      "family": "family-predicate",
+      "predicate": "CG-26",
+      "file": "scripts/governance_checks/battery_and_boundaries.py",
+      "subjectSha256": "f4c3e3bceef5720d5494c2dda5f2860ce10b9ee44477ab2c591b12ec80aeeebe",
+      "old": "    if not re.search(r\"^\\s*fetch-depth:\\s*0\\s*$\", wf_text, re.M):",
+      "new": "    if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-26 missing fetch-depth: 0 in workflow fails"
+      ]
+    },
+    {
+      "id": "M35-cg27-gfm-table-context",
+      "family": "family-predicate",
+      "predicate": "CG-27",
+      "file": "scripts/governance_checks/currency.py",
+      "subjectSha256": "2112955e8db19505585ffb66d8b0c8e25654b44d498c897facffcf6a53978b34",
+      "old": "        if _gfm_table_start(lines, i, fenced) is not None:",
+      "new": "        if False:",
+      "command": "python3 scripts/check_governance.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  CG-27 a sibling table row's historical marker does not exempt the current claim",
+        "FAIL  CG-27 pipe-less GFM data rows remain independent claim contexts",
+        "FAIL  CG-27 one-column GFM table rows remain independent claim contexts",
+        "FAIL  CG-27 tab-indented code does not open a fenced-code block",
+        "FAIL  CG-27 a backtick in the info string prevents a fence from opening",
+        "FAIL  CG-27 even backslashes leave a trailing boundary pipe unescaped",
+        "FAIL  CG-27 a sibling table row's owner does not satisfy the current claim",
+        "FAIL  CG-27 a sibling table row's as-of date does not satisfy the current claim",
+        "FAIL  CG-27 multiple claims in one table row are counted independently"
+      ]
+    },
+    {
+      "id": "M36-facade-root-redirect",
+      "family": "facade-compat",
+      "predicate": "check_governance._with_module_root",
+      "file": "scripts/check_governance.py",
+      "subjectSha256": "175bd7d583d8d314a957a23f59c64915ff277220dc5286296ecb0e7d0f1d8cf3",
+      "old": "        with temporary_root(ROOT):\n            return fn(*args, **kwargs)",
+      "new": "        return fn(*args, **kwargs)",
+      "command": "python3 <facade-scratch-root-probe>",
+      "exitCode": 1,
+      "killed": true,
+      "stderrTail": [
+        "    assert c.rows[0][0] == 'FAIL' and 'RFC-0099' in c.rows[0][4][0], f'expected scratch FAIL, got {c.rows[0]}'",
+        "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "AssertionError: expected scratch FAIL, got ('OK', 'CG-13  dependency edges resolve; README = module union', 185, 0, [])"
+      ]
+    }
+  ]
+}
