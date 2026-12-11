@@ -1,0 +1,350 @@
+{
+ "record": "polaris-explanation post-v13 + 0.2.13 pre-run freeze: Protocol 1 hash, tool binding, unchanged shipped Recipe v13 identity (coach maxTurns=30, A-480), closed-vocabulary refusal diagnostics (A-479), source-file span-level redaction 0.2.13 (A-481) with dedicated policy v1, Design Profile v6, proven Claude Code 2.1.345 (A-482), Chromium-1255, psf/requests@76dfda3d 57-admitted screening profile, and paired-draft + blind reader plan (committed before any live syzygy explain run)",
+ "bead": "syzygy-x0j4.45",
+ "date": "2026-12-11",
+ "specVersion": "polaris-explanation 0.2.13 (tag polaris-explanation-v0.2.13, A-481 source-file span-level redaction under OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11; A-480 Recipe v13 coach maxTurns=30; A-479 closed-vocabulary refusal diagnostics; A-482 Claude Code 2.1.345 confinement)",
+ "baseCommitBeforeFreeze": "262446f9431735de9c91fc65b6c5fedf1228fb1e",
+ "protocol": {
+  "file": "docs/polaris-explanation/EVALUATION.md",
+  "protocolNumber": 1,
+  "gitBlobSha1": "2a7f5c78b95e447a26dbeb1b0caafc3d93b21c88",
+  "sha256": "89427a983167b9309131b442de19a46e3982b23d16cd42e4e9e060ae7c6bbb54"
+ },
+ "upstreamReferenceRecords": {
+  "baselineUsageRecord": {
+   "file": "docs/evidence/syzygy-x0j4/baseline/baseline-usage-record-2026-12-08.json",
+   "sha256": "3dfd729ce2e3377f0e5fa1ea60cf6145af1b78f0f4be3c31a78f009b4357ca34"
+  },
+  "m3cEvidenceRecord": {
+   "file": "docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json",
+   "sha256": "8a90da44b0aefe4c6e1fd199bacd06da4d45b8653d56720a9e16eb488dbbb46c"
+  },
+  "m4EvidenceRecord": {
+   "file": "docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json",
+   "sha256": "2fe2dc16c673e23e1552bc20d0ae4b2fa9cda1cefa060d21fdce24b16348dab3"
+  }
+ },
+ "toolBinding": {
+  "format": "syzygy-x0j4.38/tool-binding/1",
+  "baseCommit": "262446f9431735de9c91fc65b6c5fedf1228fb1e",
+  "distRoots": [
+   "apps/syzygy/dist",
+   "packages/cap1-core/dist",
+   "packages/cap1-daemon/dist",
+   "packages/http-host/dist",
+   "packages/polaris-explanation/dist",
+   "packages/support/dist",
+   "packages/three-surface-poc-core/dist"
+  ],
+  "distFiles": 603,
+  "distSha256": "78e0e3bd3818ea3f80e12fd6ba3f2386d2ad187da9c09dc06e779398ea6daa9a"
+ },
+ "recipe": {
+  "directory": "packages/polaris-explanation/recipe",
+  "version": 13,
+  "unchangedShipped": true,
+  "identity": "a20c3c0b25be3dd24f2aeb45cf83502665dc4b71bc68f4cff14f1434bedc3628",
+  "coachMaxTurns": 30,
+  "repairRoundsBound": 2,
+  "repairsPerRoundBound": 3,
+  "files": {
+   "author.md": "c84aadbf179772c8f6d23435d2e42f528e233672585ef51126a75e06fbbc053f",
+   "coach.md": "672d83277ad40f72b031741292422adaea1cf8077c51657667e6039c09398766",
+   "constructs.json": "9481dca65ed2a20d3f231a93c1899ff17a46436abf3f618316e7d95f46659a22",
+   "conventions.md": "74395dfe6867e5fd4ced5bc732b22e88e3015a2c950f58e1ad0239feeb365252",
+   "profile.json": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6",
+   "reader-tasks.md": "72b01936ecfe711ae2fd03f692483248ac26f9737097c951d87cb7c9b63504f7",
+   "repair.md": "f43edb28efcfbc42ad1222285c22cd79f92d5be9e9c09c2ac483a9d5182f1d98",
+   "settings.json": "77b8b329d2f40677119404e33bf66844c0448eb5ff7cdb131962e4dddef13029"
+  },
+  "designProfile": {
+   "file": "docs/polaris-explanation/DESIGN-PROFILE.md",
+   "version": 6,
+   "sha256": "1f2c46b3e045a309ce8e947f5c1f64ad2e2c442a6b28ad517b7681fb49f0b960",
+   "matchesProfileJson": true
+  }
+ },
+ "screeningAndClassificationPolicy": {
+  "file": ".syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json",
+  "sha256": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477"
+ },
+ "sessionTool": {
+  "command": "claude",
+  "version": "2.1.345 (Claude Code)",
+  "symlink": "$HOME/.local/bin/claude",
+  "binaryPath": "$HOME/.local/share/claude/versions/2.1.345",
+  "binarySha256": "ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6",
+  "confinementProofs": {
+   "adoption": "A-482",
+   "base": "docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/base/2.1.345/CONFINEMENT-RECORD.json",
+   "view": "docs/evidence/syzygy-x0j4-46/confinement-2026-12-11/view/2.1.345/CONFINEMENT-RECORD.json"
+  },
+  "namespaceTool": "bubblewrap 0.11.1",
+  "captureBrowser": {
+   "envVar": "SYZYGY_EXPLAIN_BROWSER",
+   "path": "$HOME/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+   "version": "Google Chrome for Testing 159.0.8154.6"
+  }
+ },
+ "referenceSubject": {
+  "repository": "https://github.com/psf/requests",
+  "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "expectedTree": "a8f1d6ead92f7257e9312909e23406609acfdc49",
+  "readOnlyClonesPrepared": true,
+  "gitModes": {
+   "100644": 127,
+   "100755": 1,
+   "120000": 2
+  },
+  "trackedEntries": 130,
+  "trackedInTreeSymlinks": [
+   {
+    "path": "tests/certs/mtls/client/ca",
+    "target": "../../expired/ca/"
+   },
+   {
+    "path": "tests/certs/valid/ca",
+    "target": "../expired/ca"
+   }
+  ],
+  "authorViewEnabled": true,
+  "screeningProfile0213": {
+   "admittedTotal": 57,
+   "unredactedAdmitted": 50,
+   "redactedSpanAdmitted": 7,
+   "excludedEntriesTotal": 80,
+   "excludedByClass": {
+    "unclassifiable-excluded": 66,
+    "redacted-span": 7,
+    "excluded-artifact": 7
+   },
+   "totalWithheldLines": 100,
+   "redactedSpanFiles": [
+    {
+     "path": "HISTORY.md",
+     "rawSha256": "f779ef32bdb04e23869a197f63812b0ca1f40ca1c4621f38cbcce06dbb6085b8",
+     "detectors": [
+      "credential-bearing-url",
+      "credential-url-any-scheme"
+     ],
+     "withheldLinesCount": 3,
+     "withheldLines": [
+      212,
+      213,
+      214
+     ],
+     "admittedRedactedSha256": "67c6b6c753b1fadd5a44b7152943486fa20c7609d165298fb642b535bef6f761"
+    },
+    {
+     "path": "docs/user/advanced.rst",
+     "rawSha256": "f2b6c6cd31ad7e1ed1dce2f6266d29c8fab246103d4c0e929a23c351d2cfe79c",
+     "detectors": [
+      "credential-bearing-url",
+      "credential-url-any-scheme"
+     ],
+     "withheldLinesCount": 13,
+     "withheldLines": [
+      630,
+      631,
+      632,
+      633,
+      634,
+      635,
+      636,
+      637,
+      638,
+      688,
+      689,
+      690,
+      691
+     ],
+     "admittedRedactedSha256": "8fae89674597cdf820e8046c7e90fcd70aaaecdbc10483cf962bb36b6e8bfa4e"
+    },
+    {
+     "path": "src/requests/adapters.py",
+     "rawSha256": "cc9b1b02694fee0353481fbad84fe3ddbedec4441dba54df7914c63f2aa85937",
+     "detectors": [
+      "credential-assignment"
+     ],
+     "withheldLinesCount": 9,
+     "withheldLines": [
+      283,
+      284,
+      285,
+      287,
+      288,
+      289,
+      626,
+      627,
+      628
+     ],
+     "admittedRedactedSha256": "fee9b13d89e7606dde5512b81bd383f8c2e09e9d72f12fbec69603ff865e9748"
+    },
+    {
+     "path": "src/requests/auth.py",
+     "rawSha256": "fdc8bb34a8a5a088b169ca13277d107b0bc94ee63ed5e89dd4f5569d9b2bb04c",
+     "detectors": [
+      "credential-assignment"
+     ],
+     "withheldLinesCount": 12,
+     "withheldLines": [
+      61,
+      62,
+      63,
+      68,
+      69,
+      70,
+      97,
+      98,
+      99,
+      142,
+      143,
+      144
+     ],
+     "admittedRedactedSha256": "ca4f63d65cbe18f43a5051d14c5f677a2f1bcaa051355836cfd56f585e69de60"
+    },
+    {
+     "path": "src/requests/sessions.py",
+     "rawSha256": "3d2089736ced93b2b405624a943f866d22652b17df06a85eb010f86272fc3e7d",
+     "detectors": [
+      "credential-assignment"
+     ],
+     "withheldLinesCount": 7,
+     "withheldLines": [
+      358,
+      359,
+      360,
+      364,
+      365,
+      366,
+      367
+     ],
+     "admittedRedactedSha256": "029872cdf17301486491a3ed2bec1864a6e0ba14b906b055949c3f291bf43666"
+    },
+    {
+     "path": "tests/test_requests.py",
+     "rawSha256": "5eacf6341d236e225ce6a37a592f3b410f20e69ec17641f0e2c99b03a79b904d",
+     "detectors": [
+      "credential-bearing-url",
+      "credential-url-any-scheme"
+     ],
+     "withheldLinesCount": 10,
+     "withheldLines": [
+      673,
+      674,
+      675,
+      676,
+      1770,
+      1771,
+      1772,
+      2221,
+      2222,
+      2223
+     ],
+     "admittedRedactedSha256": "bbbdb34992906a610932f7e5de98de07334ac336c6d987cd8ade5c1c585eab81"
+    },
+    {
+     "path": "tests/test_utils.py",
+     "rawSha256": "00d027432443a1aa9539c00a09550de9439cdd696d2e6acf2dc997de3a416946",
+     "detectors": [
+      "credential-assignment",
+      "credential-bearing-url",
+      "credential-url-any-scheme"
+     ],
+     "withheldLinesCount": 46,
+     "withheldLines": [
+      444,
+      445,
+      446,
+      451,
+      452,
+      453,
+      454,
+      455,
+      456,
+      457,
+      458,
+      461,
+      462,
+      463,
+      465,
+      466,
+      467,
+      544,
+      545,
+      546,
+      547,
+      549,
+      550,
+      551,
+      552,
+      553,
+      554,
+      555,
+      556,
+      557,
+      558,
+      706,
+      707,
+      708,
+      709,
+      731,
+      732,
+      733,
+      778,
+      779,
+      780,
+      781,
+      782,
+      783,
+      784,
+      785
+     ],
+     "admittedRedactedSha256": "7264a6c3d81b0e826a53b4fbb2fd59b7f8ea22e12e88e88e065b7692c09f7e46"
+    }
+   ],
+   "excludedArtifactPaths": [
+    "tests/certs/expired/ca/ca-private.key",
+    "tests/certs/expired/server/server.key",
+    "tests/certs/expired/server/server.pem",
+    "tests/certs/mtls/client/client.key",
+    "tests/certs/mtls/client/client.pem",
+    "tests/certs/valid/server/server.key",
+    "tests/certs/valid/server/server.pem"
+   ]
+  }
+ },
+ "runConfiguration": {
+  "declarationFile": "docs/evidence/syzygy-x0j4/paired-v13/declaration.json",
+  "declarationSha256": "503cc4b20a8f577b03d9dada7fce815e98e8bd523c9661a3c9f109498bf826b1",
+  "declaration": {
+   "providers": [
+    {
+     "name": "anthropic",
+     "classes": [
+      "code-content",
+      "code-structure",
+      "project-documentation",
+      "governance-text",
+      "derived-composites"
+     ]
+    }
+   ]
+  },
+  "budget": {
+   "limit": 300000,
+   "measure": "output-tokens"
+  },
+  "authorViewEnabled": true,
+  "straceCommand": "strace -ff -qq -e signal=none -e trace=socket,connect,sendto,sendmsg,close,execve -s 256",
+  "arms": [
+   "Pair 1 Looped: live syzygy explain on read-only psf/requests@76dfda3d (unchanged Recipe v13, 0.2.13 policy v1, default author's view, Chromium-1255 captures, --budget 300000, wrapped in strace).",
+   "Pair 1 Unrepaired: branched from byte-identical Pair 1 author-1 draft and common coach-1 assessment via --stand-in with configuration.json {\"authorReadsUnscreenedClone\": true} and no repair/ directory.",
+   "Pair 2 Looped: second independent live syzygy explain on a separate read-only clone of psf/requests@76dfda3d, wrapped in strace.",
+   "Pair 2 Unrepaired: branched from byte-identical Pair 2 author-1 draft and common coach-1 assessment via --stand-in with configuration.json {\"authorReadsUnscreenedClone\": true} and no repair/ directory."
+  ],
+  "commonAssessmentAccounting": "Per EVALUATION.md, the common coach-1 assessment is charged to both Unrepaired and Looped arm costs.",
+  "blindReaderPlan": "After both pairs complete, a separate pre-reader freeze commit (reader-plan-and-key-2026-12-11.json) will freeze a fresh 6-task blind source-derived question set & key (V1-V6) authored in a bwrap sandbox seeing only read-only psf/requests@76dfda3d and the 57-admitted / 7-redacted-span (line numbers only) / 73-excluded inventory, then run isolated bwrap claude-sonnet-5-5 fresh readers (no-artifact + site-only + site-with-source-links on every distinct kept site among pair-1/unrepaired, pair-1/looped, pair-2/unrepaired, pair-2/looped, baseline/run-c, baseline/run-d) and two independent blind grading passes.",
+  "noCodeOrRecipeChangesPolicy": "Zero edits to packages/ or apps/ (git diff baseCommitBeforeFreeze..HEAD -- packages/ apps/ MUST be 0 bytes); all checks, refusals, coach findings, failures, or turn limits are recorded verbatim."
+ }
+}
