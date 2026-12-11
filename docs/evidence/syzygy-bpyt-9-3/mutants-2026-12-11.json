@@ -1,0 +1,315 @@
+{
+  "title": "syzygy-bpyt.9.3 rule-6 mutants: PROJECT-STATUS.md generator and --check predicates",
+  "bead": "syzygy-bpyt.9.3",
+  "commit": "9296dfb76a3ac71cd5711ac4616b70ab2ed5e292",
+  "subject": [
+    "scripts/build_project_status.py",
+    "PROJECT-STATUS.md"
+  ],
+  "subjectSha256": {
+    "scripts/build_project_status.py": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+    "PROJECT-STATUS.md": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b"
+  },
+  "unmutatedRunsGreen": true,
+  "unmutatedRunsIdentical": true,
+  "unmutated": [
+    {
+      "attempt": 1,
+      "check_exit": 0,
+      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, as-of 2026-12-07, acts commit 417bcd4cb, 79/150 lines)",
+      "selftest_exit": 0,
+      "selftest_summary": "selftest: 16/16 passed"
+    },
+    {
+      "attempt": 2,
+      "check_exit": 0,
+      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, as-of 2026-12-07, acts commit 417bcd4cb, 79/150 lines)",
+      "selftest_exit": 0,
+      "selftest_summary": "selftest: 16/16 passed"
+    }
+  ],
+  "summary": {
+    "total": 18,
+    "killed": 18,
+    "survived": 0,
+    "script_predicate_mutants": 13,
+    "live_check_mutants": 5
+  },
+  "mutants": [
+    {
+      "id": "M1-line-ceiling",
+      "family": "script-predicate",
+      "predicate": "P2",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if line_count > max_lines:",
+      "new": "if False:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P2 page >= 150 lines fails"
+      ]
+    },
+    {
+      "id": "M2-duplicate-marker-guard",
+      "family": "script-predicate",
+      "predicate": "P1",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if b_count != 1 or e_count != 1:",
+      "new": "if b_count == 0 or e_count == 0:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P1 duplicate marker pair fails"
+      ]
+    },
+    {
+      "id": "M3-block-equality-guard",
+      "family": "script-predicate",
+      "predicate": "P5/P6",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if actual_block != expected:",
+      "new": "if False:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P5 stale As-of stamp fails",
+        "P6 altered generated table row fails",
+        "P4 added doctrine amendment trips drift check",
+        "P5 uncommitted source byte edit trips inputs sha256"
+      ]
+    },
+    {
+      "id": "M4-bare-status-cg22-guard",
+      "family": "script-predicate",
+      "predicate": "P7",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if BARE_STATUS_RE.search(actual_block):",
+      "new": "if False:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P7 unqualified backticked status in generated table fails"
+      ]
+    },
+    {
+      "id": "M5-ledger-schema-guard",
+      "family": "script-predicate",
+      "predicate": "P3",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if not isinstance(data, dict) or data.get(\"schema\") != LEDGER_SCHEMA:",
+      "new": "if False:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P3 bad act ledger schema fails closed"
+      ]
+    },
+    {
+      "id": "M6-superseded-act-reduction",
+      "family": "script-predicate",
+      "predicate": "P3",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if subjects and not owned:",
+      "new": "if False:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "clean synthetic status passes and reduces superseded/archived acts"
+      ]
+    },
+    {
+      "id": "M7-polaris-v1-archive-filter",
+      "family": "script-predicate",
+      "predicate": "P3",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if is_polaris_v1:\n            if not a442_present:",
+      "new": "if False:\n            if not a442_present:",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "clean synthetic status passes and reduces superseded/archived acts",
+        "P3 missing A-442 fails closed on archived Polaris v1 act"
+      ]
+    },
+    {
+      "id": "M8-a442-verification-guard",
+      "family": "script-predicate",
+      "predicate": "P3",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if not a442_present:\n                raise ValueError(",
+      "new": "if False:\n                raise ValueError(",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P3 missing A-442 fails closed on archived Polaris v1 act"
+      ]
+    },
+    {
+      "id": "M9-d10-manifest-guard",
+      "family": "script-predicate",
+      "predicate": "P3",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if not manifest_path.is_file():\n        raise ValueError(f\"D10 manifest absent: {D10_MANIFEST}\")",
+      "new": "if not manifest_path.is_file():\n        return set()",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P3 missing D10 manifest fails closed"
+      ]
+    },
+    {
+      "id": "M10-empty-doctrine-log-guard",
+      "family": "script-predicate",
+      "predicate": "P4",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if not doc_matches:\n        raise ValueError(f\"zero doctrine amendment rows parsed from {DOCTRINE_LOG_REL}\")",
+      "new": "if False:\n        raise ValueError(f\"zero doctrine amendment rows parsed from {DOCTRINE_LOG_REL}\")",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P4 empty doctrine amendment log fails closed"
+      ]
+    },
+    {
+      "id": "M11-empty-sdr-guard",
+      "family": "script-predicate",
+      "predicate": "P4",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if not sdr_nums:\n        raise ValueError(f\"zero SDR definitions parsed from {SDR_REL}\")",
+      "new": "if False:\n        raise ValueError(f\"zero SDR definitions parsed from {SDR_REL}\")",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "IndexError: list index out of range"
+      ]
+    },
+    {
+      "id": "M12-pre-launch-sitting-guard",
+      "family": "script-predicate",
+      "predicate": "P4",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "if missing_sittings:\n        raise ValueError(",
+      "new": "if False:\n        raise ValueError(",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P4 missing pre-launch sitting heading fails closed"
+      ]
+    },
+    {
+      "id": "M13-inputs-sha256-digest",
+      "family": "script-predicate",
+      "predicate": "P5",
+      "file": "scripts/build_project_status.py",
+      "subjectSha256": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270",
+      "old": "inputs_sha = sha256_text(\"\\n\".join(digest_lines) + \"\\n\")[:12]",
+      "new": "inputs_sha = \"000000000000\"",
+      "command": "python3 scripts/build_project_status.py --selftest",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "P5 uncommitted source byte edit trips inputs sha256"
+      ]
+    },
+    {
+      "id": "L1-live-stale-asof-stamp",
+      "family": "live-check",
+      "predicate": "P5",
+      "file": "PROJECT-STATUS.md",
+      "subjectSha256": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
+      "old": "As-of: `2026-12-07`",
+      "new": "As-of: `2026-09-15`",
+      "command": "python3 scripts/build_project_status.py --check",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)"
+      ]
+    },
+    {
+      "id": "L2-live-dropped-in-force-act",
+      "family": "live-check",
+      "predicate": "P6",
+      "file": "PROJECT-STATUS.md",
+      "subjectSha256": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
+      "old": "| Launch-gate v2.5 / schema 2.1 | `2026-09-15` | owner approval | Capability 1 launch-gate v2.5 / schema 2.1; 2 paths | [`LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md`](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md) |\n",
+      "new": "",
+      "command": "python3 scripts/build_project_status.py --check",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  PROJECT-STATUS.md acts-in-force table differs from regeneration (run `python3 scripts/build_project_status.py`)"
+      ]
+    },
+    {
+      "id": "L3-live-exceed-150-line-ceiling",
+      "family": "live-check",
+      "predicate": "P2",
+      "file": "PROJECT-STATUS.md",
+      "subjectSha256": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
+      "old": "- **No result figures are quoted on this page.** Run the command.",
+      "new": "- **No result figures are quoted on this page.** Run the command.\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->",
+      "command": "python3 scripts/build_project_status.py --check",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  PROJECT-STATUS.md has 159 lines, exceeding the <150-line ceiling (max 149)"
+      ]
+    },
+    {
+      "id": "L4-live-missing-table-end-marker",
+      "family": "live-check",
+      "predicate": "P1",
+      "file": "PROJECT-STATUS.md",
+      "subjectSha256": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
+      "old": "<!-- GENERATED:ACTS-IN-FORCE:END -->",
+      "new": "",
+      "command": "python3 scripts/build_project_status.py --check",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  PROJECT-STATUS.md acts-in-force table markers invalid: expected exactly 1 pair of '<!-- GENERATED:ACTS-IN-FORCE:BEGIN -->' / '<!-- GENERATED:ACTS-IN-FORCE:END -->', found (1, 0)"
+      ]
+    },
+    {
+      "id": "L5-live-new-doctrine-amendment-unregenerated",
+      "family": "live-check",
+      "predicate": "P4",
+      "file": ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-LOG.md",
+      "subjectSha256": "927477712ca588604ecb3009899847536db67579deacdc58f69e80205fc65b76",
+      "old": "| D11 | 2026-11-21 |",
+      "new": "| D14 | 2026-12-11 | Synthetic mutant amendment | Owner |\n| D11 | 2026-11-21 |",
+      "command": "python3 scripts/build_project_status.py --check",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "FAIL  PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)",
+        "FAIL  PROJECT-STATUS.md acts-in-force table differs from regeneration (run `python3 scripts/build_project_status.py`)"
+      ]
+    }
+  ]
+}

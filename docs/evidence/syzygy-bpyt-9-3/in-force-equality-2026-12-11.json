@@ -1,0 +1,892 @@
+{
+  "title": "syzygy-bpyt.9.3 AC #1 in-force set equality proof (pre-change PROJECT-STATUS.md vs generated PROJECT-STATUS.md)",
+  "bead": "syzygy-bpyt.9.3",
+  "base_commit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
+  "commit": "9296dfb76a3ac71cd5711ac4616b70ab2ed5e292",
+  "subject": [
+    "PROJECT-STATUS.md",
+    "scripts/build_project_status.py"
+  ],
+  "subjectSha256": {
+    "origin/main:PROJECT-STATUS.md": "093d9a17a7047d6a8ac3469dadb73e8d590627ea3c82e603514afae78cc29c2e",
+    "PROJECT-STATUS.md": "c48c37e6a42910abb6171b5e1018024e7095f5a80e21abdfeaf20489f3dce39b",
+    "scripts/build_project_status.py": "947f834689e1b54d353529efbadecbd0d480f6f714f42ff6f46173cf38ac5270"
+  },
+  "metrics": {
+    "pre_change_lines": 611,
+    "pre_change_bytes": 88591,
+    "post_change_lines": 79,
+    "post_change_bytes": 16804,
+    "pre_change_table_rows": 78,
+    "pre_change_prose_acts": 3,
+    "pre_change_total_items_accounted": 81,
+    "generated_in_force_rows": 33,
+    "generated_performed_acts": 15,
+    "generated_standing_records": 18
+  },
+  "set_equality": {
+    "equal": true,
+    "pre_change_in_force_count": 33,
+    "generated_in_force_count": 33,
+    "gained": [],
+    "lost": [],
+    "unclassified_pre_change_rows": [],
+    "disposition_counts": {
+      "in-force-subsumed-by-chain-head": 26,
+      "in-force-direct": 36,
+      "not-in-force-deferred": 1,
+      "archived-polaris-v1": 1,
+      "superseded-ceremony-direction": 1,
+      "not-in-force-declined": 1,
+      "not-in-force-technical-record": 1,
+      "not-in-force-diagnostic-record": 1,
+      "duplicate-of-earlier-table-row": 7,
+      "not-in-force-candidate": 4,
+      "not-in-force-withdrawn": 1,
+      "not-in-force-resolved-history": 1
+    }
+  },
+  "generated_stamp": {
+    "as_of": "2026-12-07",
+    "acts_commit": "417bcd4cb",
+    "acts_commit_date": "2026-12-10",
+    "inputs_sha256": "d01e52ff155b",
+    "total_rows": 33,
+    "performed_act_rows": 15,
+    "standing_rows": 18
+  },
+  "generated_ids": [
+    "act-b-wave-b-accepted-2026-08-17",
+    "cap1-consent-implementation-direction",
+    "cap1-trusted-bootstrap-consent-signoff-v1-0",
+    "capability-1-implementation-authorization-act",
+    "capability-1-readability-successor-act",
+    "capability-1-specification-authoring-decision",
+    "contract-readability-restyle-adoption-act",
+    "craft-and-care-approval",
+    "doctrine-adoption-and-amendments",
+    "general-trusted-bootstrap-authorization-act",
+    "governance-simplification-d10-act",
+    "launch-gate-v2-5-authority-decision",
+    "license-choice-mit",
+    "p115-implementation-consumer-migration-direction",
+    "poc-p108-implementation-direction",
+    "polaris-response-ceiling-reading-direction",
+    "polaris-rewrite-direction",
+    "pre-launch-owner-rulings-2026-08",
+    "pwb-butlers-observation-consent-act",
+    "pwb-dismissal-records-retention-ruling",
+    "pwb-implementation-authorization-act",
+    "pwb-implementation-authorization-continuation-act",
+    "pwb-m2-slice-5-implementation-continuation",
+    "pwb-observer-registry-machine-ceiling-act",
+    "pwb-opening-index-amendment-signoff-v1-0",
+    "pwb-secret-classification-policy-public-source-scope-v8-act",
+    "retained-evaluation-claim-states-ruling",
+    "shared-mutation-runner-direction",
+    "signed-amendments-implementation-batch-1",
+    "signed-amendments-implementation-batch-2",
+    "surface-decision-record",
+    "three-surface-poc-governedby-reference-amendment-signoff-v1-0",
+    "three-surface-poc-mode-and-improvement-cycles"
+  ],
+  "pre_change_accounting": [
+    {
+      "pre_line": 328,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Wave A (RFC 0001\u20130006, 19 modules)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "contract-readability-restyle-adoption-act",
+        "act-b-wave-b-accepted-2026-08-17"
+      ],
+      "reason": "Wave A (RFC 0001-0006) bytes superseded by contract-readability-restyle-adoption-act; Waves A+B founding act retained via act-b-wave-b-accepted-2026-08-17"
+    },
+    {
+      "pre_line": 329,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Wave B (RFC 0007\u20130009 + the three surfaces, 11 modules)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "act-b-wave-b-accepted-2026-08-17",
+        "contract-readability-restyle-adoption-act"
+      ],
+      "reason": "Wave B accepted (owns RFC-0007/rendering-and-surface.md; 10/11 modules restyled in contract-readability-restyle-adoption-act)"
+    },
+    {
+      "pre_line": 330,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Waves C1/C2/D1/D2",
+      "disposition": "not-in-force-deferred",
+      "generated_row_ids": [],
+      "reason": "Waves C1/C2/D1/D2 deferred by agent decision (DEFERRED-WAVE-POSTURE.md; DECISION-HISTORY.md P-1)"
+    },
+    {
+      "pre_line": 331,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Owner rulings, 2026-08-16",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pre-launch-owner-rulings-2026-08"
+      ],
+      "reason": "Owner rulings 2026-08-16 in DECISION-HISTORY.md"
+    },
+    {
+      "pre_line": 332,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Capability 1 launch-gate policy",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "launch-gate-v2-5-authority-decision"
+      ],
+      "reason": "Capability 1 launch-gate policy v2.5 / schema 2.1"
+    },
+    {
+      "pre_line": 333,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "P-41 + P-42, offered jointly",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "governance-simplification-d10-act"
+      ],
+      "reason": "P-41+P-42 (CC-SPEC/CC-IMPACT craft acts 6+7) superseded by 2026-09-28 restyle then D10 installed successors"
+    },
+    {
+      "pre_line": 334,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "General trusted-bootstrap authorization transaction",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "general-trusted-bootstrap-authorization-act"
+      ],
+      "reason": "General trusted-bootstrap authorization transaction (owns 4 paths incl. CAP1 CONTRACT-COVERAGE.md)"
+    },
+    {
+      "pre_line": 335,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Contract readability restyle (RFC 0001\u20130009)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "contract-readability-restyle-adoption-act"
+      ],
+      "reason": "Contract readability restyle (RFC 0001-0009, 52 owned module mirror paths)"
+    },
+    {
+      "pre_line": 336,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Specification-policy readability restyle (CC-SPEC, CC-IMPACT)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "governance-simplification-d10-act"
+      ],
+      "reason": "Spec-policy readability restyle (CC-SPEC, CC-IMPACT) superseded by D10 installed successors"
+    },
+    {
+      "pre_line": 337,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Specification readability successors (Three-Surface POC, Capability 1, Polaris generator base, Polaris understanding)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "capability-1-readability-successor-act",
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0"
+      ],
+      "reason": "CAP1 readability successor direct; POC readability superseded by P-115 chain head; Polaris generator/understanding halves archived under A-442"
+    },
+    {
+      "pre_line": 338,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB observer-registry currency and briefing amendment",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "PWB observer-registry currency/briefing superseded by re-pin then P-114 machine ceiling"
+    },
+    {
+      "pre_line": 339,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB behaviour-contract re-pin, secret policy and registry entry (`syzygy-jloi`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-secret-classification-policy-public-source-scope-v8-act",
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "PWB behavior-contract re-pin superseded by scope v8 (policy) and P-114 machine ceiling (registry)"
+    },
+    {
+      "pre_line": 340,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Public-source screening scope v4, span (P-110)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-secret-classification-policy-public-source-scope-v8-act"
+      ],
+      "reason": "Public-source screening scope v4 superseded by v5..v8"
+    },
+    {
+      "pre_line": 341,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Public-source screening scope v7, script (`syzygy-pdja.5`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-secret-classification-policy-public-source-scope-v8-act"
+      ],
+      "reason": "Public-source screening scope v7 superseded by v8"
+    },
+    {
+      "pre_line": 342,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Public-source screening scope v8, source visibility (`syzygy-pdja.21`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-secret-classification-policy-public-source-scope-v8-act"
+      ],
+      "reason": "Public-source screening scope v8 (current approve-policy chain head)"
+    },
+    {
+      "pre_line": 343,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Observer registry machine ceiling (P-114)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "Observer registry machine ceiling P-114 (current adopt-registry-entry chain head)"
+    },
+    {
+      "pre_line": 344,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Polaris understanding dependency-union successor (`syzygy-c51h`)",
+      "disposition": "archived-polaris-v1",
+      "generated_row_ids": [],
+      "reason": "Polaris understanding dependency-union successor archived 2026-12-07 under OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md / A-442"
+    },
+    {
+      "pre_line": 345,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Response-ceiling reading under compression (P-77 Q2)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "polaris-response-ceiling-reading-direction"
+      ],
+      "reason": "Response-ceiling reading under compression (P-77 Q2)"
+    },
+    {
+      "pre_line": 346,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Version-tagged sign-off for implementation-phase artifacts (Scope A)",
+      "disposition": "superseded-ceremony-direction",
+      "generated_row_ids": [],
+      "reason": "Scope A versioned sign-off superseded by D10 (RETIREMENTS.md \u00a7B line 368; replaced by AGENT-ADOPTIONS.md)"
+    },
+    {
+      "pre_line": 347,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB opening-band aggregate scenario (P-71 Q7)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB opening-band scenario superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 348,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB exact-source render-mode amendment (P-81 Q1)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB exact-source render-mode superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 349,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Lane B scoped epistemic attributes (P-68)",
+      "disposition": "not-in-force-declined",
+      "generated_row_ids": [],
+      "reason": "Lane B scoped epistemic attributes declined 2026-10-02 (POLARIS-LANE-B-DECLINED-AND-TARGET-REVISED-DIRECTION.md)"
+    },
+    {
+      "pre_line": 350,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB machine-view amendment (P-72 Q1, P-76 Q3)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB machine-view amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 351,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB missing-currency disclosure scenario (P-69 Q7a)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB missing-currency scenario superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 352,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB dismissal-with-expiry amendment (P-79 Q5)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB dismissal-with-expiry superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 353,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB container-shape profile amendment (N8, `syzygy-u05.8`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB container-shape profile superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 354,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB item-depth amendment (P-81 Q5, `syzygy-dov.14.2`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB item-depth amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 355,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB readability successor (`syzygy-73e.5.5`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB readability successor superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 356,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB tree-framing amendment (`syzygy-73e.9`)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB tree-framing amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 357,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB anchor-resolution amendment (`syzygy-u05.9`, N9 PWB half, P-96)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB anchor-resolution amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 358,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Three-Surface POC block-provenance amendment (`syzygy-u05.9`, N9 POC half, P-97)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0"
+      ],
+      "reason": "POC block-provenance amendment superseded along POC spec chain by governedBy reference v1.0"
+    },
+    {
+      "pre_line": 359,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB class-granular extraction amendment (M15, P-86)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB class-granular extraction superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 360,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB accessible-name amendment (`syzygy-u05.12`, N12 slice C, P-99)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB accessible-name amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 361,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB opening-index amendment (`syzygy-u05.12`, N12 slice A, P-98)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB opening-index amendment v1.0 (current PWB spec chain head, 11 paths)"
+    },
+    {
+      "pre_line": 362,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Three-Surface POC governing-intent amendment (`syzygy-u05.10`, N10, P-100)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0"
+      ],
+      "reason": "POC governing-intent amendment superseded along POC spec chain by governedBy reference v1.0"
+    },
+    {
+      "pre_line": 363,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Three-Surface POC vocabulary and epistemic-record amendment (P-108, the narrower redraft of parked P-84)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0"
+      ],
+      "reason": "POC vocabulary/epistemic amendment superseded along POC spec chain by governedBy reference v1.0"
+    },
+    {
+      "pre_line": 364,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "CAP1 trusted-bootstrap consent amendment (P-109, `syzygy-u2a.1`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "cap1-trusted-bootstrap-consent-signoff-v1-0"
+      ],
+      "reason": "CAP1 trusted-bootstrap consent overlay v1.0 (P-109, 15 paths)"
+    },
+    {
+      "pre_line": 365,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "CAP1 consent implementation (P-109 Q3)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "cap1-consent-implementation-direction"
+      ],
+      "reason": "CAP1 consent implementation authorization (P-109 Q3)"
+    },
+    {
+      "pre_line": 366,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Specification readability reconciliation (`syzygy-73e.5.6`)",
+      "disposition": "not-in-force-technical-record",
+      "generated_row_ids": [],
+      "reason": "Specification readability reconciliation (technical record, no act; docs/evidence/spec-readability-reconciliation-2026-10-02/README.md)"
+    },
+    {
+      "pre_line": 367,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB state-(1) behavioral amendment",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB state-(1) behavioral amendment superseded along PWB spec chain by opening-index v1.0"
+    },
+    {
+      "pre_line": 368,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB implementation authorization (task 1.8)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-implementation-authorization-act"
+      ],
+      "reason": "PWB implementation authorization (task 1.8)"
+    },
+    {
+      "pre_line": 369,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "PWB effect-specific acts (consent, policy, registry)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-butlers-observation-consent-act",
+        "pwb-secret-classification-policy-public-source-scope-v8-act",
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "PWB effect-specific acts: Butlers consent direct; policy superseded by v8; registry superseded by P-114"
+    },
+    {
+      "pre_line": 370,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Formal launch administration",
+      "disposition": "not-in-force-diagnostic-record",
+      "generated_row_ids": [],
+      "reason": "Formal launch administration 1 (NOT READY historical diagnostic record; decisions/launch-gate/HISTORY.md)"
+    },
+    {
+      "pre_line": 371,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Owner rulings, 2026-08-19 (the Administration-1 inputs)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pre-launch-owner-rulings-2026-08"
+      ],
+      "reason": "Owner rulings 2026-08-19 (Administration-1 inputs P-45..P-48) in DECISION-HISTORY.md"
+    },
+    {
+      "pre_line": 372,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Owner launch decision",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "capability-1-specification-authoring-decision"
+      ],
+      "reason": "Owner launch decision opening Capability 1 specification authoring"
+    },
+    {
+      "pre_line": 373,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "OpenSpec (`openspec/`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "capability-1-readability-successor-act"
+      ],
+      "reason": "OpenSpec Capability 1 adopted spec (current bytes bound by readability successor)"
+    },
+    {
+      "pre_line": 374,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Implementation",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "capability-1-implementation-authorization-act"
+      ],
+      "reason": "Capability 1 implementation authorization act"
+    },
+    {
+      "pre_line": 375,
+      "pre_section": "The launch path, in one table",
+      "pre_label": "Three-Surface POC",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "three-surface-poc-mode-and-improvement-cycles"
+      ],
+      "reason": "Three-Surface POC mode and improvement cycles directions"
+    },
+    {
+      "pre_line": 404,
+      "pre_section": "Gates already closed",
+      "pre_label": "Doctrine adoption",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "doctrine-adoption-and-amendments"
+      ],
+      "reason": "Doctrine adoption and amendments (now dynamically parsed from DOCTRINE-AMENDMENT-LOG.md, adding D10-D13)"
+    },
+    {
+      "pre_line": 405,
+      "pre_section": "Gates already closed",
+      "pre_label": "Craft-and-care approval",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "craft-and-care-approval"
+      ],
+      "reason": "Craft-and-care approval (D2; dynamically parsed from INSTALL-RECORD.md)"
+    },
+    {
+      "pre_line": 406,
+      "pre_section": "Gates already closed",
+      "pre_label": "Surface decisions",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "surface-decision-record"
+      ],
+      "reason": "Surface decisions SDR-1..SDR-37 (dynamically parsed from SURFACE-DECISION-RECORD.md)"
+    },
+    {
+      "pre_line": 407,
+      "pre_section": "Gates already closed",
+      "pre_label": "The 2026-08-16 rulings",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "pre-launch-owner-rulings-2026-08"
+      ],
+      "reason": "Duplicate of L331 (2026-08-16 rulings)"
+    },
+    {
+      "pre_line": 408,
+      "pre_section": "Gates already closed",
+      "pre_label": "The 2026-08-18 questionnaire rulings",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pre-launch-owner-rulings-2026-08"
+      ],
+      "reason": "2026-08-18 questionnaire rulings in DECISION-HISTORY.md"
+    },
+    {
+      "pre_line": 409,
+      "pre_section": "Gates already closed",
+      "pre_label": "The Administration-1 owner inputs",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "pre-launch-owner-rulings-2026-08"
+      ],
+      "reason": "Duplicate of L371 (Administration-1 inputs)"
+    },
+    {
+      "pre_line": 410,
+      "pre_section": "Gates already closed",
+      "pre_label": "License",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "license-choice-mit"
+      ],
+      "reason": "License choice: MIT (P-14)"
+    },
+    {
+      "pre_line": 411,
+      "pre_section": "Gates already closed",
+      "pre_label": "General trusted-bootstrap transaction",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "general-trusted-bootstrap-authorization-act"
+      ],
+      "reason": "Duplicate of L334"
+    },
+    {
+      "pre_line": 412,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB state-(1) amendment",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "Duplicate of L367 (superseded along PWB spec chain)"
+    },
+    {
+      "pre_line": 413,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB truth-and-readiness amendment (Decision 1)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-opening-index-amendment-signoff-v1-0"
+      ],
+      "reason": "PWB truth-and-readiness amendment (Decision 1) superseded along PWB spec chain"
+    },
+    {
+      "pre_line": 414,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB secret-policy amendment (Decision 2)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-secret-classification-policy-public-source-scope-v8-act"
+      ],
+      "reason": "PWB secret-policy amendment (Decision 2) superseded by v8"
+    },
+    {
+      "pre_line": 415,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB observer-registry amendment (Decision 3)",
+      "disposition": "in-force-subsumed-by-chain-head",
+      "generated_row_ids": [
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "PWB observer-registry amendment (Decision 3) superseded by P-114"
+    },
+    {
+      "pre_line": 416,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB implementation authorization",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "pwb-implementation-authorization-act"
+      ],
+      "reason": "Duplicate of L368"
+    },
+    {
+      "pre_line": 417,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB implementation-authorization continuation",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-implementation-authorization-continuation-act"
+      ],
+      "reason": "PWB implementation-authorization continuation act"
+    },
+    {
+      "pre_line": 418,
+      "pre_section": "Gates already closed",
+      "pre_label": "Signed-amendment implementation (P-96, P-97, P-86, P-100, P-99; P-98 on landing; tree framing v1.0)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "signed-amendments-implementation-batch-1"
+      ],
+      "reason": "Signed-amendment implementation batch 1 direction (2026-10-15)"
+    },
+    {
+      "pre_line": 419,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB implementation continuation for M2 slice 5 (P-69, `syzygy-dov.19`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-m2-slice-5-implementation-continuation"
+      ],
+      "reason": "PWB M2 slice 5 implementation continuation direction (2026-10-21)"
+    },
+    {
+      "pre_line": 420,
+      "pre_section": "Gates already closed",
+      "pre_label": "Signed-amendment implementation, second batch (machine view, opening band slice 3, container shape, item depth, dismissal)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "signed-amendments-implementation-batch-2"
+      ],
+      "reason": "Signed-amendment implementation batch 2 direction (2026-10-20/21)"
+    },
+    {
+      "pre_line": 421,
+      "pre_section": "Gates already closed",
+      "pre_label": "POC vocabulary and epistemic-record amendment implementation (P-108)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "poc-p108-implementation-direction"
+      ],
+      "reason": "POC P-108 implementation authorization direction (2026-10-21)"
+    },
+    {
+      "pre_line": 422,
+      "pre_section": "Gates already closed",
+      "pre_label": "Retained evaluation record layout (P-79, `syzygy-dov.12.1`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "retained-evaluation-claim-states-ruling"
+      ],
+      "reason": "Retained evaluation record claimStates ruling (2026-10-21)"
+    },
+    {
+      "pre_line": 423,
+      "pre_section": "Gates already closed",
+      "pre_label": "Dismissal records and retention (P-79 Q2 and Q7)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "pwb-dismissal-records-retention-ruling"
+      ],
+      "reason": "Dismissal records and retention ruling (2026-10-21)"
+    },
+    {
+      "pre_line": 424,
+      "pre_section": "Gates already closed",
+      "pre_label": "CAP1 trusted-bootstrap consent (P-109)",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "cap1-trusted-bootstrap-consent-signoff-v1-0",
+        "cap1-consent-implementation-direction"
+      ],
+      "reason": "Duplicate of L364 + L365"
+    },
+    {
+      "pre_line": 425,
+      "pre_section": "Gates already closed",
+      "pre_label": "PWB effect-specific acts",
+      "disposition": "duplicate-of-earlier-table-row",
+      "generated_row_ids": [
+        "pwb-butlers-observation-consent-act",
+        "pwb-secret-classification-policy-public-source-scope-v8-act",
+        "pwb-observer-registry-machine-ceiling-act"
+      ],
+      "reason": "Duplicate of L369"
+    },
+    {
+      "pre_line": 437,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Shared mutation test runner (`syzygy-bpyt.4.6`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "shared-mutation-runner-direction"
+      ],
+      "reason": "Shared mutation test runner direction (was already authorized 2026-10-29 despite sitting in open table)"
+    },
+    {
+      "pre_line": 438,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Craft amendment CC-TEST-2",
+      "disposition": "not-in-force-candidate",
+      "generated_row_ids": [],
+      "reason": "Craft amendment CC-TEST-2 unperformed candidate (triaged under D10 F-10, DECISION-HISTORY.md P-2)"
+    },
+    {
+      "pre_line": 439,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Topology bundle",
+      "disposition": "not-in-force-candidate",
+      "generated_row_ids": [],
+      "reason": "Topology bundle unperformed candidate (triaged under D10 F-10, DECISION-HISTORY.md P-3)"
+    },
+    {
+      "pre_line": 440,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Governing-intent value once per observation (P-115, `syzygy-318o`)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "three-surface-poc-governedby-reference-amendment-signoff-v1-0",
+        "p115-implementation-consumer-migration-direction"
+      ],
+      "reason": "P-115 governedBy reference amendment v1.0 (current POC spec chain head) + P-115 implementation direction (both already performed 2026-10-27/28 despite sitting in open table)"
+    },
+    {
+      "pre_line": 441,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Doctrine amendment D3 (bounded missions)",
+      "disposition": "not-in-force-withdrawn",
+      "generated_row_ids": [],
+      "reason": "Doctrine amendment D3 withdrawn 2026-11-21 by owner (DECISION-HISTORY.md P-5)"
+    },
+    {
+      "pre_line": 442,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Knowledge-hygiene craft policy",
+      "disposition": "not-in-force-candidate",
+      "generated_row_ids": [],
+      "reason": "Knowledge-hygiene craft policy (P-12) unperformed candidate (triaged under D10 F-10, DECISION-HISTORY.md P-12)"
+    },
+    {
+      "pre_line": 443,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "Decision-record convention (P-43)",
+      "disposition": "not-in-force-resolved-history",
+      "generated_row_ids": [],
+      "reason": "Decision-record convention (P-43) resolved 2026-11-21 under D10 F-10 (DECISION-HISTORY.md P-43)"
+    },
+    {
+      "pre_line": 444,
+      "pre_section": "Gates still open, beyond the launch path",
+      "pre_label": "PWB behaviour-contract re-pin to the tree-framing sign-off, registry entry and secret policy (`syzygy-2g0d`, P-95)",
+      "disposition": "not-in-force-candidate",
+      "generated_row_ids": [],
+      "reason": "PWB behavior-contract re-pin to tree-framing (P-95) stale unperformed candidate (DECISION-HISTORY.md P-95)"
+    },
+    {
+      "pre_line": 35,
+      "pre_section": "Governance regime (D10)",
+      "pre_label": "Doctrine amendment D10 (GOVERNANCE-SIMPLIFICATION-D10-ACT.md)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "governance-simplification-d10-act",
+        "doctrine-adoption-and-amendments"
+      ],
+      "reason": "Top-level prose act in pre-change PROJECT-STATUS.md"
+    },
+    {
+      "pre_line": 38,
+      "pre_section": "Governance regime (D10)",
+      "pre_label": "Doctrine amendment D11 (DOCTRINE-AMENDMENT-LOG.md row D11)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "doctrine-adoption-and-amendments"
+      ],
+      "reason": "Top-level prose act in pre-change PROJECT-STATUS.md"
+    },
+    {
+      "pre_line": 72,
+      "pre_section": "Polaris v1 is archived (2026-12-07)",
+      "pre_label": "Owner direction archiving Polaris v1 and commissioning rewrite (OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md)",
+      "disposition": "in-force-direct",
+      "generated_row_ids": [
+        "polaris-rewrite-direction"
+      ],
+      "reason": "Top-level prose act in pre-change PROJECT-STATUS.md"
+    }
+  ]
+}
