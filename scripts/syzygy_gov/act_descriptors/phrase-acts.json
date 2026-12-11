@@ -1,0 +1,529 @@
+{
+  "schema": "syzygy-act-descriptor-catalog/1",
+  "kind": "phrase_act",
+  "entries": [
+    {
+      "key": "contract-readability-restyle",
+      "title": "Contract readability restyle adoption",
+      "record_path": ".syzygy/governance/decisions/CONTRACT-READABILITY-RESTYLE-ADOPTION-ACT.md",
+      "layout": "flat_mirror",
+      "phrase_prefix": "ADOPT CONTRACT READABILITY RESTYLE",
+      "digest_source": "manifest_file",
+      "manifest_path": ".syzygy/governance/contracts/candidates/contract-readability-restyle/CONTRACT-AMENDMENT-MANIFEST.txt",
+      "has_date": false,
+      "has_instant": true,
+      "instant_label": "Act instant",
+      "has_exact_digest_header": false,
+      "headers": [
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act instant",
+          "{instant}"
+        ],
+        [
+          "Project identity",
+          "project:syzygy"
+        ],
+        [
+          "Artifact identity",
+          "contract:syzygy:rfc-0001-0009:readability-restyle"
+        ],
+        [
+          "Act type",
+          "adopt contract amendment (successor to the general trusted-bootstrap contract manifest)"
+        ],
+        [
+          "Provenance",
+          "owner-adopted (bootstrap, uncorrelated)"
+        ],
+        [
+          "A1 audit-record identity",
+          "explicitly absent"
+        ]
+      ],
+      "phrase_intro": "The owner performed the act by writing exactly:",
+      "body_paragraphs": [
+        "The argument is the sha256 of .syzygy/governance/contracts/candidates/contract-readability-restyle/CONTRACT-AMENDMENT-MANIFEST.txt. It was recomputed at recording,\nmatched the phrase, and equals the reviewed digest the recorder pins.",
+        "Confirming review: docs/reviews/R-TREE-STYLE-CONTRACT-PACKAGE-1-RAW.md (sha256 {review_sha256})",
+        "The manifest binds the exact post-restyle bytes of 29 of the 30 accepted\nRFC 0001-0009 modules, every one except rfcs/RFC-0007/rendering-and-surface.md.",
+        "Scope: readability restyle only. Clause identities, clause leads, front\nmatter and headings are unchanged by construction (the package builder\nverifies all three); the installed and candidate mirrors take the same bytes.",
+        "Supersession relationship: link 2 of the contract successor chain. For its 29\npaths it supersedes the current-byte rows of the general trusted-bootstrap\ncontract manifest, and of any earlier performed chain link, which remain\npreserved as act-time history. RFC-0007's rendering module stays bound where\nit was.",
+        "Revocation relationship: none. This act grants no implementation, source,\nprovider, write, deployment or release permission.",
+        "This is bootstrap owner provenance, not independent authorship verification,\nruntime evidence or product readiness."
+      ],
+      "aggregate": {
+        "kind": "marker_mirror",
+        "marker": "CONTRACT-READABILITY-RESTYLE-ADOPTION"
+      },
+      "review": {
+        "path": "docs/reviews/R-TREE-STYLE-CONTRACT-PACKAGE-1-RAW.md",
+        "require_commit": false,
+        "validate_findings": false,
+        "bind_target": "manifest_file"
+      },
+      "tag": "contract-readability-restyle-adopted-2026-09-28"
+    },
+    {
+      "key": "governance-simplification-d10",
+      "title": "Governance simplification D10 — owner act",
+      "record_path": ".syzygy/governance/decisions/GOVERNANCE-SIMPLIFICATION-D10-ACT.md",
+      "layout": "flat_mirror",
+      "phrase_prefix": "ADOPT GOVERNANCE SIMPLIFICATION D10",
+      "digest_source": "manifest_file",
+      "manifest_path": ".syzygy/governance/contracts/candidates/governance-simplification-d10/MANIFEST.txt",
+      "has_date": false,
+      "has_instant": true,
+      "instant_label": "Act instant",
+      "has_exact_digest_header": false,
+      "headers": [
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act instant",
+          "{instant}"
+        ],
+        [
+          "Project identity",
+          "project:syzygy"
+        ],
+        [
+          "Artifact identity",
+          "governance-simplification-d10 (doctrine amendment D10 and the successor files it installs)"
+        ],
+        [
+          "Act type",
+          "adopt doctrine amendment, accept contract amendment, confirm craft amendment and retire clauses, as one indivisible transaction"
+        ],
+        [
+          "Provenance",
+          "owner-adopted (bootstrap, uncorrelated)"
+        ],
+        [
+          "A1 audit-record identity",
+          "explicitly absent"
+        ]
+      ],
+      "phrase_intro": "The owner performed the act by writing exactly:",
+      "body_paragraphs": [
+        "The argument is the sha256 of .syzygy/governance/contracts/candidates/governance-simplification-d10/MANIFEST.txt. It was recomputed at recording and\nmatched the phrase, and every manifest row, package and base, verified\nagainst the bytes on disk before anything was installed.",
+        "Installed: the 29 `proposed/` files the manifest's `[package]`\nsection binds, at 32 targets, each named by a row of its `[base]`\nsection (a file under the installed contract tree also lands at its\ncandidate mirror). The targets are not repeated here: the manifest is the one\nlist, and its digest is the argument above.",
+        "Doctrine log: row D10 appended to `.syzygy/governance/decisions/DOCTRINE-AMENDMENT-LOG.md`.",
+        "Retired and superseded clauses: the package's `RETIREMENTS.md`, bound by its\nmanifest row.",
+        "Supersession relationship: the installed files supersede their previous\nbytes. Earlier performed acts, their records and their digests remain\nhistory; they no longer lock the files they bound (RFC3-16 as amended).",
+        "Revocation relationship: none.",
+        "From this act on, agent adoptions are recorded as rows of the agent\nadoption log this act creates, and owner decisions as the owner's words with\ntheir commit (VIS-4 and RFC3-16 as amended); no later adoption needs a typed\nphrase or digest."
+      ],
+      "aggregate": {
+        "kind": "marker_mirror",
+        "marker": "GOVERNANCE-SIMPLIFICATION-D10-ACT"
+      },
+      "tag": "doctrine-amendment-d10-2026-11-18"
+    },
+    {
+      "key": "public-source-screening-scope-v4",
+      "title": "Owner act — Polaris Butlers secret-classification policy approval (public-source screening scope, version 4)",
+      "record_path": ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V4-ACT.md",
+      "layout": "sectioned_ceremony",
+      "phrase_prefix": "APPROVE POLARIS BUTLERS SECRET-CLASSIFICATION POLICY",
+      "digest_source": "manifest_row",
+      "manifest_path": ".syzygy/governance/contracts/candidates/public-source-screening-scope-v4/PUBLIC-SOURCE-SCREENING-SCOPE-V4-MANIFEST.txt",
+      "digest_target": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+      "digest_variant": "span",
+      "has_date": true,
+      "has_instant": true,
+      "instant_label": "Recorded at (UTC)",
+      "has_exact_digest_header": true,
+      "headers": [
+        [
+          "Date",
+          "{date}"
+        ],
+        [
+          "Recorded at (UTC)",
+          "{instant}"
+        ],
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act identity",
+          "`PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V4-APPROVAL-{date}`"
+        ],
+        [
+          "Act type",
+          "`approve-policy`"
+        ],
+        [
+          "Project identity",
+          "`project:syzygy`"
+        ],
+        [
+          "Artifact identity",
+          "`.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json`"
+        ],
+        [
+          "Exact digest (SHA-256)",
+          "`{digest}`"
+        ],
+        [
+          "Provenance state",
+          "`owner-adopted (bootstrap, uncorrelated)` — state (1),\nexplicitly given by the owner's words recorded below"
+        ],
+        [
+          "Supersession / revocation",
+          "this act supersedes, for the `approve-policy` role only, the 2026-10-08 act recorded at `.syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V3-ACT.md`. That is the version-3 screening-scope act. Its argument\n`c13bd56c70698ccdf55fa2b0a81ed51f4b3f385848d5eccd97b8be3cfad48fce` was the policy's exact digest until this act's patch was\napplied. That record, its digest, its tag and the bytes it bound remain\nimmutable history. This act is revoked only by a later exact owner act naming\nit."
+        ],
+        [
+          "A1 audit-record identity (RFC3-16(b) item 9)",
+          "**explicitly absent**"
+        ]
+      ],
+      "sections": [
+        {
+          "heading": "Ceremony",
+          "kind": "template",
+          "body": "The owner was presented the packet at `.syzygy/governance/contracts/candidates/public-source-screening-scope-v4/OWNER-DECISION-PACKET.md`, which by\ndesign carries no digest. Its one question offers two variants and decline;\nthe package manifest has two rows, one per variant, and the owner named\nexactly one. The act takes this phrase, whose argument is the chosen row:\n\n```text\nAPPROVE POLARIS BUTLERS SECRET-CLASSIFICATION POLICY: {digest}\n```\n\nThe owner did not type the phrase. On {date} the owner gave these words,\nverbatim, in the Claude Code CLI session:\n\n> Sign screening scope version 4, variant span\n\nThe words name the variant, and the variant names the manifest row.\n\nChosen variant: `span`.\n\nThe argument was read from the chosen row of `.syzygy/governance/contracts/candidates/public-source-screening-scope-v4/PUBLIC-SOURCE-SCREENING-SCOPE-V4-MANIFEST.txt`,\nre-derived from the builder's proposed bytes for that variant at recording,\nand, after the variant's patch was applied in the same change, matched the\npolicy on disk. A swapped argument would have been refused: the recorder\nrejects an argument that is not a row, and words that name the other variant.\n\nFrozen provenance:\n\n- frozen subject (package bytes): `65edb1cbbec97384afd7b71e9c069736c89d767c`;\n- the manifest file hashes to `{manifest_sha256}` (a container digest, no act's\n  argument);\n- confirmation review: `docs/reviews/R-OLMR-SCREENING-SCOPE-V4-4-RAW.md`, verdict\n  `CONFIRM WITH EXCEPTIONS`, its head bound to the manifest file's SHA-256 above; notes are dispositioned in `.syzygy/governance/contracts/candidates/public-source-screening-scope-v4/ROUND-4-DISPOSITIONS.md`; the raw names\n  reviewed commit `65edb1cbbec97384afd7b71e9c069736c89d767c` [Observed — the raw's own line; binding is by\n  digest]; and\n- recording tag: `pwb-approve-policy-public-source-scope-v4-signed-{date}`, on the commit carrying this act record."
+        },
+        {
+          "heading": "Effect",
+          "kind": "template",
+          "body": "The policy `polaris-butlers-project-shape-secrets`, policy-owning project\n`project:syzygy`, is approved at version `1.5.0-public-source-candidate.1.none.code-all.redact-span` as the observing project's\nsecret-classification policy. It is the version-3 policy plus one change inside `publicSourceScope`, the new object `secretRedaction`: a body of class `project-documentation` in which a detector matches is retained as `redacted-span` (RFC5-17) instead of excluded whole, when none of its matches is from `private-key-material`, `known-token-formats`, no line matches `wholeArtifactLinePattern` and the body holds none of the 4 `wholeArtifactFragments`. Every match from every offset counts; each line a match touches, and 1 guard line(s) on each side, is withheld; every detector runs again over the retained text and any match there excludes the body whole; a cited span that includes a withheld line is withheld whole. Every other class, code-content included, is excluded whole on any match as before, and the active-content scan is unchanged. The scope's `detectors` and `inheritedRules` sentences each name the exception once. Variant `span` leaves every content-classification rule as version 3 has it. `policyVersion` is the only other value that changes."
+        },
+        {
+          "heading": "What this act does not authorize",
+          "kind": "template",
+          "body": "This act is the policy authority the public-source scope needs and satisfies\nonly its own. It names no repository and grants no observation consent, no\nread, no egress and no provider call: each takes its own act\n(REQ-polaris-generation-025), and the redaction changes no egress or consent\nrule. The read gates refuse a policy on its digest first, so they keep refusing\nthis one until the install change re-points them once, against these bytes;\nthe recorder does not do that, and the screens redact nothing until the\ninstall change teaches them the rule. It grants no write, execution,\ndeployment, release, recovery, mission, autonomous or multi-user authority,\nwidens no consent, edits no performed record, accepts no candidate contract\nand amends no doctrine or specification. It proves no read, screening, parse,\nrender or answer result. It is the only variant act over this manifest."
+        }
+      ],
+      "aggregate": {
+        "kind": "marker_template",
+        "marker": "PWB-POLICY-SCOPE-V4",
+        "body": "## Public-source screening scope version 4 act — approve-policy — performed {date}\n\n**Phrase the act takes (given {date} by the owner's words, not typed as a\nphrase; see the dedicated record):**\n\n```text\nAPPROVE POLARIS BUTLERS SECRET-CLASSIFICATION POLICY: {digest}\n```\n\n| | |\n|---|---|\n| Project / owner | `project:syzygy` / Tzeusy |\n| Act type / artifact | `approve-policy` / `.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json` |\n| Argument | SHA-256 of the artifact itself: the chosen row (variant `span`) of the package manifest, recomputed at recording |\n| Provenance state | `owner-adopted (bootstrap, uncorrelated)` — a state-(1) human act, owner-trusted and never independently verified |\n| A1 audit-record identity | explicitly absent, satisfying RFC3-16(b) item 9 for state (1) |\n| Frozen subject | `65edb1cbbec97384afd7b71e9c069736c89d767c` |\n| Manifest | `.syzygy/governance/contracts/candidates/public-source-screening-scope-v4/PUBLIC-SOURCE-SCREENING-SCOPE-V4-MANIFEST.txt`, SHA-256 `{manifest_sha256}` |\n| Review outcome | `docs/reviews/R-OLMR-SCREENING-SCOPE-V4-4-RAW.md`: `CONFIRM WITH EXCEPTIONS`, its head bound to the manifest file |\n| Recorded at (UTC) | `{instant}` |\n| Recording | `.syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V4-ACT.md`; annotated tag `pwb-approve-policy-public-source-scope-v4-signed-{date}` on the commit carrying these records |\n\nEffective status: this one record is **effective owner authority —\nowner-adopted (bootstrap, uncorrelated)** for its own role only. It grants no\nconsent, read or egress, and the read gates are re-pointed by a separate change."
+      },
+      "review": {
+        "path": "docs/reviews/R-OLMR-SCREENING-SCOPE-V4-4-RAW.md",
+        "disposition": ".syzygy/governance/contracts/candidates/public-source-screening-scope-v4/ROUND-4-DISPOSITIONS.md",
+        "require_commit": true,
+        "validate_findings": true,
+        "bind_target": "manifest_file"
+      },
+      "tag": "pwb-approve-policy-public-source-scope-v4-signed-2026-10-20"
+    },
+    {
+      "key": "pwb-observer-registry-behavior-contract-repin",
+      "title": "Owner act — Polaris Butlers project-shape observer registry-entry adoption (behaviour-contract re-pin)",
+      "record_path": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md",
+      "layout": "sectioned_ceremony",
+      "phrase_prefix": "ADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY",
+      "digest_source": "manifest_row",
+      "manifest_path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/PWB-EFFECT-REPIN-MANIFEST.txt",
+      "digest_target": ".syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json",
+      "has_date": true,
+      "has_instant": false,
+      "has_exact_digest_header": true,
+      "headers": [
+        [
+          "Date",
+          "{date}"
+        ],
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act identity",
+          "`PWB-OBSERVER-REGISTRY-ENTRY-BEHAVIOR-CONTRACT-REPIN-{date}`"
+        ],
+        [
+          "Act type",
+          "`adopt-registry-entry`"
+        ],
+        [
+          "Project identity",
+          "`project:syzygy`"
+        ],
+        [
+          "Artifact identity",
+          "`.syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json`"
+        ],
+        [
+          "Exact digest (SHA-256)",
+          "`{digest}`"
+        ],
+        [
+          "Provenance state",
+          "`owner-adopted (bootstrap, uncorrelated)` — state (1),\nexplicitly selected by the owner's option selection recorded below"
+        ],
+        [
+          "Supersession / revocation",
+          "this act supersedes, for the `adopt-registry-entry` role only, the 2026-09-30 act recorded at `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-CURRENCY-BRIEFING-AMENDMENT-ACT.md`.\nIts argument `2356b9ed3235b3dff79caeb352803a30c446b7365a2a7ea74df302b9fa51386a` was the subject's exact digest until\nthis act's patch was applied. That record, its digest, its tag and the bytes\nit bound remain immutable history. This act is revoked only by a later exact\nowner act naming it."
+        ],
+        [
+          "A1 audit-record identity (RFC3-16(b) item 9)",
+          "**explicitly absent**"
+        ]
+      ],
+      "sections": [
+        {
+          "heading": "Ceremony",
+          "kind": "template",
+          "body": "The owner was presented the independently confirmed packet at\n`.syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/OWNER-DECISION-PACKET.md`,\nwhich by design carries no digest. The act takes this phrase, whose argument\nis this subject's row of the effect manifest:\n\n```text\nADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY: {digest}\n```\n\nThe owner did not type the phrase. On {date} the owner answered a structured\nquestion in the Claude Code CLI that opened \"Perform the PWB behaviour-contract re-pin?\" by\nselecting the option below; the selection is the instruction, and it names\nboth acts \"at the manifest rows\". The label and description, verbatim:\n\n| Label | Description |\n|---|---|\n| \"A + B + C now (Recommended)\" | \"Perform both acts at the manifest rows and give direction C; I write the recorder, record both acts and re-point the gate in one change, so reads keep working.\" |\n\n[Observed] The question text also carried a garbled parenthetical,\nverbatim: \"(policy ad9cd6… is the registry row; 66cd41… is the policy row)\". Its first word can be read as\npairing the policy with the registry row's prefix; the rest of it states the\npairing the manifest carries. It is not the binding: the option binds each\nact to its own manifest row. The argument above was read from the registry row of\n`.syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/PWB-EFFECT-REPIN-MANIFEST.txt` at the reviewed\ncommit, re-derived from the builder's proposed bytes at recording, and,\nafter the package's patch was applied through its builder in the same\nchange, matched the artifact on disk. A swapped argument would have been\nrefused: the recorder rejects an argument that is not this subject's row.\nThe full account is `.syzygy/governance/decisions/OWNER-INSTRUCTIONS-{date}-PWB-BEHAVIOR-CONTRACT-REPIN.md`.\n\nFrozen provenance:\n\n- frozen subject (package bytes) and owner-packet head: `140874b7364266475dd8980be480e2783e0d8e72`;\n- effect manifest SHA-256: `{manifest_sha256}`;\n- confirmation review: `docs/reviews/R-PWB-BEHAVIOR-CONTRACT-REPIN-RAW.md`, verdict\n  `CONFIRM WITH EXCEPTIONS`, its head bound to the effect manifest file's SHA-256 above;\n  its two findings are notes, dispositioned in\n  `.syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/ROUND-1-DISPOSITIONS.md`; the raw names reviewed commit\n  `140874b7364266475dd8980be480e2783e0d8e72` [Observed — the raw's own line; binding is by digest]; and\n- recording tag: `pwb-adopt-registry-entry-signed-{date}`, on the commit carrying this act record."
+        },
+        {
+          "heading": "Effect",
+          "kind": "template",
+          "body": "The re-pinned adapter-registry entry (`polaris-butlers-project-shape`,\nversion `1.2.0-candidate.1`, discovery version\n`pwb-discovery-v2-candidate.1`) is adopted in Syzygy's governance home\n`.syzygy/governance/declarations/adapter-registry` for `project:syzygy` and\nthe configured Butlers repository, in place of the 2026-09-30 entry, with\nread-only authority and an empty write surface. Exactly two values change:\n`governingBehaviorContract.version` now names the PWB `spec.md` that the\n`pwb-readability-successor-v1.0` sign-off binds (the `spec.md` row of that\npackage's manifest), and `signedBy` names that version-tagged sign-off and\nits record. The source population, observation grammar, resource envelope,\ncurrency bounds, briefing ceiling and the absence of write, execution,\negress and second-repository capability are byte-identical to the bytes the\n2026-09-30 act adopted."
+        },
+        {
+          "heading": "What this act does not authorize",
+          "kind": "template",
+          "body": "This act is one of the three separate authorities PWB-REQ-005 requires and\nsatisfies only its own. It grants no observation consent, and it neither\napproves nor adopts the secret-classification policy, which took its own separate act the same\nday. The read gate evaluates this act only under the owner's plain\ncontinuation direction C of the same selection, recorded at\n`.syzygy/governance/decisions/OWNER-INSTRUCTIONS-{date}-PWB-BEHAVIOR-CONTRACT-REPIN.md`; no implementation consumes\n`governingBehaviorContract` or any other field it did not read before.\n\nIt grants no write, egress, execution, deployment, release, recovery,\nmission, second-repository, autonomous or multi-user authority, widens no\nconsent, changes no version label, edits no performed record, accepts no\ncandidate contract and amends no doctrine. It proves no read, screening,\nparse, render or answer result."
+        }
+      ],
+      "aggregate": {
+        "kind": "heading_template",
+        "heading": "PWB effect-act amendment — adopt-registry-entry — behaviour-contract re-pin — performed {date}",
+        "body": "**Phrase the act takes (given {date} by option selection, not typed; see the\ndedicated record):**\n\n```text\nADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY: {digest}\n```\n\n| | |\n|---|---|\n| Project / owner | `project:syzygy` / Tzeusy |\n| Act type / artifact | `adopt-registry-entry` / `.syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json` |\n| Argument | SHA-256 of the artifact itself: the registry row of the effect manifest, recomputed at recording and equal to the artifact on disk after the package's patch was applied |\n| Provenance state | `owner-adopted (bootstrap, uncorrelated)` — a state-(1) human act, owner-trusted and never independently verified |\n| A1 audit-record identity | explicitly absent, satisfying RFC3-16(b) item 9 for state (1) |\n| Supersession | the 2026-09-30 `adopt-registry-entry` act recorded at `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-CURRENCY-BRIEFING-AMENDMENT-ACT.md`; that act, its digest and its tag remain immutable history |\n| Frozen subject / packet head | `140874b7364266475dd8980be480e2783e0d8e72` / `140874b7364266475dd8980be480e2783e0d8e72` |\n| Effect manifest | `.syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/PWB-EFFECT-REPIN-MANIFEST.txt`, SHA-256 `{manifest_sha256}` |\n| Review outcome | `docs/reviews/R-PWB-BEHAVIOR-CONTRACT-REPIN-RAW.md`: `CONFIRM WITH EXCEPTIONS`, notes only, its head bound to the effect manifest file |\n| Recording | `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md`; annotated tag `pwb-adopt-registry-entry-signed-{date}` on the commit carrying these records |\n\nEffective status: this one re-pinned artifact is **effective owner authority —\nowner-adopted (bootstrap, uncorrelated)** for its own PWB-REQ-005 role only.\nThe other effect authorities and the plain continuation direction remain\nseparate; no body read, write, egress, execution, deployment, release,\nrecovery or mission authority follows from this act."
+      },
+      "review": {
+        "path": "docs/reviews/R-PWB-BEHAVIOR-CONTRACT-REPIN-RAW.md",
+        "disposition": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/ROUND-1-DISPOSITIONS.md",
+        "require_commit": true,
+        "validate_findings": true,
+        "bind_target": "manifest_file"
+      },
+      "tag": "pwb-adopt-registry-entry-signed-2026-10-02"
+    },
+    {
+      "key": "pwb-exact-source-render-mode-amendment",
+      "title": "Owner act — PWB exact-source render-mode amendment sign-off",
+      "record_path": ".syzygy/governance/decisions/PWB-EXACT-SOURCE-RENDER-MODE-AMENDMENT-ACT.md",
+      "layout": "sectioned_ceremony",
+      "phrase_prefix": "SIGN OFF PWB EXACT-SOURCE RENDER-MODE AMENDMENT",
+      "digest_source": "manifest_file",
+      "manifest_path": ".syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/PWB-BEHAVIOR-AMENDMENT-MANIFEST.txt",
+      "has_date": true,
+      "has_instant": false,
+      "has_exact_digest_header": false,
+      "headers": [
+        [
+          "Date",
+          "{date}"
+        ],
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act identity",
+          "`PWB-EXACT-SOURCE-RENDER-MODE-AMENDMENT-SIGNOFF-{date}`"
+        ],
+        [
+          "Project identity",
+          "`project:syzygy`"
+        ],
+        [
+          "Provenance state",
+          "`owner-adopted (bootstrap, uncorrelated)`"
+        ],
+        [
+          "A1 audit-record identity (RFC3-16(b) item 9)",
+          "**explicitly absent**"
+        ]
+      ],
+      "sections": [
+        {
+          "heading": "Ceremony",
+          "kind": "template",
+          "body": "The owner was presented the independently confirmed packet at\n`.syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/OWNER-DECISION-PACKET.md`\nand performed the offered indivisible behavior amendment by writing exactly:\n\n```text\nSIGN OFF PWB EXACT-SOURCE RENDER-MODE AMENDMENT: {digest}\n```\n\nThe argument is the SHA-256 of\n`.syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/PWB-BEHAVIOR-AMENDMENT-MANIFEST.txt`.\nIt was recomputed at recording and matched the phrase. The manifest bytes\nwere verified against frozen subject `4b2f0df92676dfb89ca600c15f349070251d74bb`; the package's\npatches were applied through its builder in the same change, and all eleven\nrows were then verified to hash the tree. The presented packet bytes were\nverified against the packet head. The act instant is the moment the owner\nwrote the phrase, in-interaction, on {date}.\n\nFrozen provenance:\n\n- frozen subject (manifest and packet bytes): `4b2f0df92676dfb89ca600c15f349070251d74bb`;\n- owner-packet head: `4b2f0df92676dfb89ca600c15f349070251d74bb`;\n- confirmation review: `docs/reviews/R-PWB-EXACT-SOURCE-RENDER-MODE-DELTA-CONFIRMATION-3-RAW.md`, verdict\n  `CONFIRM WITH EXCEPTIONS`, bound to this manifest digest; the raw names reviewed commit\n  `99cecd84639798feb34275dd652aeb747fb55fcf` [Observed — the raw's own line; binding is by digest];\n- disposition record: `.syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/ROUND-3-DISPOSITIONS.md`, dispositioning\n  the review's notes under the `CONFIRM WITH EXCEPTIONS` verdict, never by editing\n  the reviewed bytes; and\n- recording tag: `pwb-exact-source-render-mode-amendment-signed-{date}`, on the commit carrying this act record."
+        },
+        {
+          "heading": "Effect",
+          "kind": "template",
+          "body": "PWB-REQ-011 is amended so that the exact-source route serves every source\nthe evaluation admitted as a classified blob, in exactly one render mode\ndrawn from a closed two-mode set: the existing requirement-section mode for\nsources with requirement headings, and a whole-body mode for the rest. A\nsource whose record outcome is excluded is served in no mode, as its own\ninvariant and scenario. Every mode applies the same authority, exact-object,\nsecret-detection and inert-content gates to the complete transient body\nbefore encoding any part of it; a failed gate leaves the body Unknown with\nits reason. Each served mode exposes a presentation-only scroll anchor per\nreading unit a citation can name, which never enters, replaces or qualifies\nany source, claim or narrative anchor identity. Each served route's mode,\neach source identity and each refusal's reason are recoverable per rendered\ntuple from the same evaluation in the machine answer, so the parity sweep\nextends over the anchor parameter. `design.md` §8 carries the argument for\nthe wider source population inside the one consented content class,\n`CAPABILITY-COVERAGE.md` row 10 restates the obligation, and\n`GOVERNING-DEPENDENCIES.md` is regenerated.\n\nThis act is the latest link over the eleven-artifact PWB behavior\npopulation. Every earlier act's rows remain immutable act-time history;\nnone is edited, retired or re-hashed by this record."
+        },
+        {
+          "heading": "Signed artifacts",
+          "kind": "manifest_rows_table",
+          "outro": "All eleven rows take effect together or none do. An edit to any listed\nartifact breaks this act's digest binding and must use the amendment path."
+        },
+        {
+          "heading": "What this act does not authorize",
+          "kind": "template",
+          "body": "No content class widens: the route reads only what the performed consent\ncovers, and the nine withheld sources (seven TOML butler manifests, one\nfrontend page, one excluded artifact) stay digest-only with the source\ndenominator unchanged. No detector changes. PWB-REQ-014, PWB-REQ-020,\nPWB-REQ-003, -005, -006 and -015 are not amended; the P-81 Q5 PWB-REQ-015\ndelta and the P-82 PWB-REQ-002 delta are separate changes. This act\nauthorizes no implementation of the amended semantics: the pursuit bead\nunder M14 opens only under a fresh, separate owner authorization, and the\n269-of-278 figure and the page-size effect are measured there, never\nassumed here.\n\nIt approves no policy, adopts no registry entry, widens no consent, and\ngrants no write, egress, observed-code execution, deployment, release,\nrecovery, mission, second repository, wider content class, autonomous\nbehavior or multi-user support. It proves no read, screening, parse, render,\nanswer or comprehension result. It does not edit the signed parent\n`three-surface-poc-experience` artifacts, accept RFC 0010 or RFC 0011, amend\ndoctrine, or start automatic follow-on work."
+        }
+      ],
+      "aggregate": {
+        "kind": "heading_template",
+        "heading": "PWB behavior amendment — render-mode — performed {date}",
+        "body": "**Phrase, exactly as written by the owner (in-interaction, {date}):**\n\n```text\nSIGN OFF PWB EXACT-SOURCE RENDER-MODE AMENDMENT: {digest}\n```\n\n| | |\n|---|---|\n| Project / owner | `project:syzygy` / Tzeusy |\n| Argument | SHA-256 of `.syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/PWB-BEHAVIOR-AMENDMENT-MANIFEST.txt`, recomputed at recording and equal to the phrase |\n| Provenance state | `owner-adopted (bootstrap, uncorrelated)` — a state-(1) human act, owner-trusted and never independently verified |\n| A1 audit-record identity | explicitly absent, satisfying RFC3-16(b) item 9 for state (1) |\n| Frozen subject / packet head | `4b2f0df92676dfb89ca600c15f349070251d74bb` / `4b2f0df92676dfb89ca600c15f349070251d74bb` |\n| Review outcome | `docs/reviews/R-PWB-EXACT-SOURCE-RENDER-MODE-DELTA-CONFIRMATION-3-RAW.md`: `CONFIRM WITH EXCEPTIONS`, bound to this manifest digest; disposition: `.syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/ROUND-3-DISPOSITIONS.md` |\n| Ceremony verification | 11 of 11 manifest rows verified against the tree after the package's patches were applied; manifest digest equals the phrase `[Observed, this act]` |\n| Supersession | the latest link over the eleven-artifact PWB behavior population; every earlier act's rows remain immutable history |\n| Recording | `.syzygy/governance/decisions/PWB-EXACT-SOURCE-RENDER-MODE-AMENDMENT-ACT.md`; annotated tag `pwb-exact-source-render-mode-amendment-signed-{date}` on the commit carrying these records |\n\nEffective status: the eleven-artifact PWB package is **signed behavioral\nauthority — owner-adopted (bootstrap, uncorrelated)** at these bytes.\n\nThis act approves no policy, adopts no registry entry, widens no consent and\nauthorizes no implementation of the amended semantics; no write, egress,\nexecution, deployment, release, recovery or mission authority follows from\nthis act."
+      },
+      "review": {
+        "path": "docs/reviews/R-PWB-EXACT-SOURCE-RENDER-MODE-DELTA-CONFIRMATION-3-RAW.md",
+        "disposition": ".syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/ROUND-3-DISPOSITIONS.md",
+        "require_commit": true,
+        "validate_findings": true,
+        "bind_target": "manifest_file"
+      },
+      "tag": "pwb-exact-source-render-mode-amendment-signed-2026-10-02"
+    },
+    {
+      "key": "pwb-observer-registry-machine-ceiling",
+      "title": "Owner act — Polaris Butlers observer registry machine ceiling",
+      "record_path": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-MACHINE-CEILING-ACT.md",
+      "layout": "sectioned_ceremony",
+      "phrase_prefix": "ADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY",
+      "digest_source": "manifest_row",
+      "manifest_path": ".syzygy/governance/contracts/candidates/pwb-registry-machine-ceiling-amendment/PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-MANIFEST.txt",
+      "digest_target": ".syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json",
+      "has_date": true,
+      "has_instant": true,
+      "instant_label": "Recorded at (UTC)",
+      "has_exact_digest_header": true,
+      "headers": [
+        [
+          "Date",
+          "{date}"
+        ],
+        [
+          "Recorded at (UTC)",
+          "{instant}"
+        ],
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act identity",
+          "`PWB-OBSERVER-REGISTRY-ENTRY-MACHINE-CEILING-{date}`"
+        ],
+        [
+          "Act type",
+          "`adopt-registry-entry`"
+        ],
+        [
+          "Project identity",
+          "`project:syzygy`"
+        ],
+        [
+          "Artifact identity",
+          "`.syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json`"
+        ],
+        [
+          "Exact digest (SHA-256)",
+          "`{digest}`"
+        ],
+        [
+          "Provenance state",
+          "`owner-adopted (bootstrap, uncorrelated)` — state (1),\nexplicitly given by the owner's words recorded below"
+        ],
+        [
+          "Supersession / revocation",
+          "this act supersedes, for the `adopt-registry-entry` role only, the 2026-10-02 act recorded at `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md`.\nThat predecessor, its argument, its tag and the bytes it bound remain immutable\nhistory. Revocation requires a later exact owner act naming this act."
+        ],
+        [
+          "A1 audit-record identity (RFC3-16(b) item 9)",
+          "**explicitly absent**"
+        ]
+      ],
+      "sections": [
+        {
+          "heading": "Ceremony",
+          "kind": "template",
+          "body": "[Observed] The attended Codex offer and paired answer are recorded at\n`.syzygy/governance/decisions/OWNER-DIRECTION-MACHINE-CEILING-INSTALL-{date}.md`. Its second offer named\n`pwb-registry-machine-ceiling-amendment-v1.0` and the exact Ask 2 implementation scope of\n`.syzygy/governance/contracts/candidates/pwb-registry-machine-ceiling-amendment/OWNER-DECISION-PACKET.md`. The linked offered item\n`p114-ceiling-transaction`, option A, selected that version and all five\nimplementation items in the same exchange. On {date} the owner replied:\n\n> yes, approve both\n\nThe other offered action is separate and adds no scope to this act. Under\n`decisions/OWNER-DIRECTION-VERSIONED-SIGNOFF-SCOPE-A-2026-10-02.md`, this\nselection binds the named version and its one manifest row. The owner did\nnot type the derived phrase below or its digest. This is the phrase the act\ntakes, derived from the row at recording:\n\n```text\nADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY: {digest}\n```\n\nThe retained raw `docs/reviews/R-PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-2-RAW.md` returned `CONFIRM WITH EXCEPTIONS`. Its head binds the\nmanifest FILE digest; the row binds the registry bytes. Reviewed commit\n`7d7c3a3e8a68764f987aabd80d09d9c5963d7475` is provenance. The three notes are preserved in\n`.syzygy/governance/contracts/candidates/pwb-registry-machine-ceiling-amendment/ROUND-2-DISPOSITIONS.md`. The eight proposal files remain unchanged.\n\n- recording tag: `pwb-registry-machine-ceiling-amendment-v1.0`, on the main commit carrying this\n  record and the coherent applied implementation. A tag alone proves neither\nhuman attendance nor successful behavior. This record is owner-trusted,\nuncorrelated under RFC3-16(c), never independently verified."
+        },
+        {
+          "heading": "Effect",
+          "kind": "template",
+          "body": "The registry entry `polaris-butlers-project-shape`, version\n`1.2.0-candidate.1`, discovery version `pwb-discovery-v2-candidate.1`, is\nadopted in `.syzygy/governance/declarations/adapter-registry` for\n`project:syzygy` and `repository:butlers-configured-poc`, with `read-only`\nauthority and an `empty write surface`. Only\n`entries[0].resourceLimits.maxMachineResponseBytes` changes, from 8,388,608\nto 16,777,216. Every other byte stays the same. The paired implementation\nauthorization is exactly Ask 2 items 1–5 in the canonical direction.\n\nThis act adds no repository consent, source class, read, write, execution,\negress, deployment, release or live activation. The other authority roles\nremain separate. It establishes no runtime result, current outage or\ncapacity forecast; the motivating size evidence is a historical incident."
+        }
+      ],
+      "aggregate": {
+        "kind": "heading_template",
+        "heading": "PWB registry machine-ceiling amendment — performed {date}",
+        "body": "The owner selected `pwb-registry-machine-ceiling-amendment-v1.0` and its exact paired Ask 2 items 1–5\non {date}, replying `yes, approve both` in the attended Codex conversation\nrecorded at `.syzygy/governance/decisions/OWNER-DIRECTION-MACHINE-CEILING-INSTALL-{date}.md`. The owner did not type this derived\nphrase; its argument is the package manifest's single registry row:\n\n```text\nADOPT POLARIS BUTLERS PROJECT-SHAPE OBSERVER REGISTRY ENTRY: {digest}\n```\n\n| Field | Record |\n|---|---|\n| Subject | `.syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json` |\n| Dedicated record | `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-MACHINE-CEILING-ACT.md` |\n| Version tag | `pwb-registry-machine-ceiling-amendment-v1.0` on the main commit carrying the record |\n| Review | `docs/reviews/R-PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-2-RAW.md` — `CONFIRM WITH EXCEPTIONS`, notes 1–3 retained separately |\n| Provenance | owner-adopted (bootstrap, uncorrelated), state (1); A1 explicitly absent; never independently verified |\n| Supersession | registry role only, predecessor `.syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md` unchanged |\n| Recorded at (UTC) | {instant} |\n\n[Observed] The bounded owner selection is recorded. Implementation, gate\nadmission and private response measurement require their separate evidence."
+      },
+      "review": {
+        "path": "docs/reviews/R-PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-2-RAW.md",
+        "disposition": ".syzygy/governance/contracts/candidates/pwb-registry-machine-ceiling-amendment/ROUND-2-DISPOSITIONS.md",
+        "require_commit": true,
+        "validate_findings": true,
+        "bind_target": "manifest_file",
+        "disposition_mode": "prose_numbered"
+      },
+      "tag": "pwb-registry-machine-ceiling-amendment-v1.0"
+    },
+    {
+      "key": "general-trusted-bootstrap-authorization",
+      "title": "Owner act — general trusted-bootstrap authorization transaction",
+      "record_path": ".syzygy/governance/decisions/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-ACT.md",
+      "layout": "sectioned_ceremony",
+      "phrase_prefix": "SIGN OFF GENERAL TRUSTED-BOOTSTRAP AUTHORIZATION TRANSACTION",
+      "digest_source": "manifest_file",
+      "manifest_path": ".syzygy/governance/contracts/candidates/general-trusted-bootstrap-authorization/TRANSACTION-MANIFEST.txt",
+      "has_date": true,
+      "has_instant": false,
+      "has_exact_digest_header": false,
+      "headers": [
+        [
+          "Date",
+          "{date}"
+        ],
+        [
+          "Owner",
+          "Tzeusy"
+        ],
+        [
+          "Act identity",
+          "`GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-{date}`"
+        ],
+        [
+          "Project identity",
+          "`project:syzygy`"
+        ],
+        [
+          "Provenance state",
+          "`owner-adopted (bootstrap, uncorrelated)`"
+        ],
+        [
+          "A1 audit-record identity (RFC3-16(b) item 9)",
+          "**explicitly absent**"
+        ]
+      ],
+      "sections": [
+        {
+          "heading": "Ceremony",
+          "kind": "template",
+          "body": "The owner performed the offered indivisible transaction by writing exactly:\n\n```text\nSIGN OFF GENERAL TRUSTED-BOOTSTRAP AUTHORIZATION TRANSACTION: {digest}\n```\n\nThe argument is the sha256 of\n`.syzygy/governance/contracts/candidates/general-trusted-bootstrap-authorization/TRANSACTION-MANIFEST.txt`.\nIt was re-computed at recording and matched the phrase. All seven bound\ntop-level subjects, all 30 contract-amendment rows and all five nested PWB\ncoverage rows verified at their recorded digests.\n\nFrozen transaction provenance:\n\n- reviewed subject: `92cfbf3e3a644bff7ac738d2cf7084c06548381c`;\n- owner-packet head: `a5f2c4fe22f9ae3c50ee8902a0b7d78207f910a2`;\n- security confirmation: `CONFIRM`;\n- contract/fresh-reader confirmation: `CONFIRM WITH EXCEPTIONS`, no blockers;\n- impact/transaction confirmation: `CONFIRM WITH EXCEPTIONS`, no blockers;\n  and\n- recording tag:\n  `general-trusted-bootstrap-authorized-{date}`, on the commit carrying\n  this act record.\n\nThe packet-head commit added the owner-facing offering and did not alter any\ntransaction-bound subject reviewed at `92cfbf3`."
+        },
+        {
+          "heading": "Five indivisible act rows",
+          "kind": "template",
+          "body": "All five rows below were performed together. Their wording is copied exactly\nfrom the transaction-bound `ACT-SEMANTICS.md`.\n\n| # | Act type | Stable subject identity | Exact digest(s) | Scope | Supersession / revocation |\n|---|---|---|---|---|---|\n| 1 | `accept-contract-amendment` | accepted RFC 0001-0009 contract set | contract-amendment manifest `480c06d79f237f3a8d18d40a3de97e772a2da70db6cf976578eeab5c177cc4b1` | Accept the generalized effective-owner-act model: valid state (1) and state (2) acts may satisfy existing owner gates, exact state always renders, invalid acts fail closed, and acts remain warrants rather than evidence | Supersedes the current bytes accepted through the historical Wave A/B acts; those acts, manifests and prior bytes remain immutable historical evidence |\n| 2 | `sign-off-coverage-amendment` | Capability 1 change `project-registration-and-honest-shape-visibility`, `CONTRACT-COVERAGE.md` only | `15431d8ba1fe25a61e4dc2713c4d51fad1cf6d25ef7a9103cc616265102289c9` | Reconcile contract traceability to the amended RFC3-16 model; change no requirement, proposal, design or implementation authorization | Supersedes only that artifact's digest in the 2026-08-20 adoption; all other adopted digests remain |\n| 3 | `sign-off-coverage-amendment` | signed change `three-surface-poc-experience`, `CONTRACT-COVERAGE.md` only | `f29a01f6a5725f4ac7085fa04a62de757fd16153d507ae5e415ae0b501fdc0a4` | Reconcile contract traceability to the amended RFC3-16 model; change no POC requirement, scope or implementation authority | Supersedes only that artifact's digest in the 2026-08-30 sign-off; all other signed digests remain |\n| 4 | `sign-off-coverage-amendment` | signed change `polaris-project-wide-butlers-model`, contract-coverage bundle | PWB coverage manifest `5cda673c604f298cc45d05ca358b2cc410b6a74f1664c55f4f1056ce8c1f45ea` | Reconcile five signed coverage artifacts while leaving PWB-REQ-005 and PWB-REQ-022 deliberately stricter at state (2); change no requirement, proposal, design or implementation authority | Supersedes only the five artifact digests listed by the PWB coverage manifest; every other 2026-08-31 sign-off digest remains |\n| 5 | `confirm-craft-amendment` | in-force policy `SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md` (CC-SPEC-1..11) | `6093dbbe519dad6c35a5aaeeb31355d2e435d76ec4f0c2c9affb0d1e5b6b5621` | Amend CC-SPEC-8's reviewed-N/A owner-act gate to accept valid state (1) or state (2), render the exact state, and fail closed on absent or invalid acts; no other craft obligation changes | Supersedes the policy digest confirmed by craft act 6; that performed act, digest and prior bytes remain immutable historical evidence |"
+        },
+        {
+          "heading": "Effect and provenance",
+          "kind": "template",
+          "body": "The accepted RFC 0001–0009 contract set, the seven signed coverage artifacts\nand CC-SPEC-8 are amended at the exact digests above. The five rows are one\nsame-logical-change transaction under CC-REV-2; no row was performed alone.\n\nThis is a genuine human state-(1) act. It is effective for only the exact act\ntypes, subjects and scopes above, is owner-trusted, and remains visibly\nuncorrelated. The A1 audit identity is explicitly absent; this act is **not\nindependently verified**. The commit and recording tag preserve the record but\ndo not establish human attendance or state (2). The act is a warrant, never\nevidence that any authorized effect occurred or succeeded.\n\nThe historical Wave A/B acts, coverage sign-offs and craft act 6 remain\nimmutable historical evidence at their former digests. This transaction\nsupersedes only the current bytes and artifact digests its five rows name."
+        },
+        {
+          "heading": "What this act does not authorize",
+          "kind": "template",
+          "body": "Apart from row 5's CC-SPEC craft amendment, this transaction performs no\neffect-specific consent or policy approval, registry adoption, repository\nobservation or write, egress, execution, deployment, release, recovery,\nimplementation or mission act. It does not accept RFC 0010 or RFC 0011, sign\nMission Control behavior, amend doctrine, implement PWB, authorize observation\nof a repository body, or start any automatic follow-on work. Every later\neffect still requires its own exact conjunctive gates and evidence."
+        }
+      ],
+      "aggregate": {
+        "kind": "heading_template",
+        "heading": "General trusted-bootstrap authorization transaction — performed {date}",
+        "body": "**Phrase, exactly as written by the owner (in-interaction, {date}):**\n\n```text\nSIGN OFF GENERAL TRUSTED-BOOTSTRAP AUTHORIZATION TRANSACTION: {digest}\n```\n\n**Performed nested row-5 act argument, bound by the outer transaction\nceremony:**\n\n```text\nCONFIRM CRAFT AMENDMENT: CC-SPEC@6093dbbe519dad6c35a5aaeeb31355d2e435d76ec4f0c2c9affb0d1e5b6b5621\n```\n\n| | |\n|---|---|\n| Project / owner | `project:syzygy` / Tzeusy |\n| Argument | sha256 of `contracts/candidates/general-trusted-bootstrap-authorization/TRANSACTION-MANIFEST.txt`, re-computed at recording and equal to the phrase |\n| Provenance state | `owner-adopted (bootstrap, uncorrelated)` — a state-(1) human act, owner-trusted and never independently verified |\n| A1 audit-record identity | explicitly absent, satisfying RFC3-16(b) item 9 for state (1) |\n| Reviewed subject | `92cfbf3e3a644bff7ac738d2cf7084c06548381c` |\n| Owner-packet head | `a5f2c4fe22f9ae3c50ee8902a0b7d78207f910a2`; it changed no transaction-bound subject after review |\n| Review outcome | security `CONFIRM`; contract/fresh-reader and impact/transaction `CONFIRM WITH EXCEPTIONS`, no blockers |\n| Ceremony verification | 7 of 7 top-level subjects, 30 of 30 contract rows and 5 of 5 PWB coverage rows verified at their recorded digests `[Observed, this act]` |\n| Recording | `.syzygy/governance/decisions/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-ACT.md`; annotated tag `general-trusted-bootstrap-authorized-{date}` on the commit carrying these records |\n\nAll five rows below were performed together. Their wording is copied exactly\nfrom the transaction-bound `ACT-SEMANTICS.md`.\n\n| # | Act type | Stable subject identity | Exact digest(s) | Scope | Supersession / revocation |\n|---|---|---|---|---|---|\n| 1 | `accept-contract-amendment` | accepted RFC 0001-0009 contract set | contract-amendment manifest `480c06d79f237f3a8d18d40a3de97e772a2da70db6cf976578eeab5c177cc4b1` | Accept the generalized effective-owner-act model: valid state (1) and state (2) acts may satisfy existing owner gates, exact state always renders, invalid acts fail closed, and acts remain warrants rather than evidence | Supersedes the current bytes accepted through the historical Wave A/B acts; those acts, manifests and prior bytes remain immutable historical evidence |\n| 2 | `sign-off-coverage-amendment` | Capability 1 change `project-registration-and-honest-shape-visibility`, `CONTRACT-COVERAGE.md` only | `15431d8ba1fe25a61e4dc2713c4d51fad1cf6d25ef7a9103cc616265102289c9` | Reconcile contract traceability to the amended RFC3-16 model; change no requirement, proposal, design or implementation authorization | Supersedes only that artifact's digest in the 2026-08-20 adoption; all other adopted digests remain |\n| 3 | `sign-off-coverage-amendment` | signed change `three-surface-poc-experience`, `CONTRACT-COVERAGE.md` only | `f29a01f6a5725f4ac7085fa04a62de757fd16153d507ae5e415ae0b501fdc0a4` | Reconcile contract traceability to the amended RFC3-16 model; change no POC requirement, scope or implementation authority | Supersedes only that artifact's digest in the 2026-08-30 sign-off; all other signed digests remain |\n| 4 | `sign-off-coverage-amendment` | signed change `polaris-project-wide-butlers-model`, contract-coverage bundle | PWB coverage manifest `5cda673c604f298cc45d05ca358b2cc410b6a74f1664c55f4f1056ce8c1f45ea` | Reconcile five signed coverage artifacts while leaving PWB-REQ-005 and PWB-REQ-022 deliberately stricter at state (2); change no requirement, proposal, design or implementation authority | Supersedes only the five artifact digests listed by the PWB coverage manifest; every other 2026-08-31 sign-off digest remains |\n| 5 | `confirm-craft-amendment` | in-force policy `SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md` (CC-SPEC-1..11) | `6093dbbe519dad6c35a5aaeeb31355d2e435d76ec4f0c2c9affb0d1e5b6b5621` | Amend CC-SPEC-8's reviewed-N/A owner-act gate to accept valid state (1) or state (2), render the exact state, and fail closed on absent or invalid acts; no other craft obligation changes | Supersedes the policy digest confirmed by craft act 6; that performed act, digest and prior bytes remain immutable historical evidence |\n\nEffective status: the amended contract set, seven amended coverage artifacts\nand CC-SPEC amendment are **owner-adopted (bootstrap, uncorrelated)** at the\nexact scopes and digests above. State (1) is effective but never supports the\nclaim “independently verified”; owner acts remain warrants, not evidence.\n\nApart from row 5's CC-SPEC amendment, this transaction grants no\neffect-specific consent or policy approval, registry adoption, observation,\nwrite, egress, execution, deployment, release, recovery, implementation or\nmission authority. It does not accept RFC 0010 or RFC 0011, amend doctrine,\nsign Mission Control behavior, implement PWB or start automatic follow-on\nwork."
+      },
+      "tag": "general-trusted-bootstrap-authorized-2026-09-01"
+    }
+  ]
+}

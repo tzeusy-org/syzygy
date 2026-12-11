@@ -4,10 +4,20 @@ import importlib
 
 from syzygy_gov import battery, digest, gitio, manifest, patch, report, selftest
 
-__all__ = ["battery", "digest", "gitio", "manifest", "package", "patch", "report", "selftest"]
+__all__ = [
+    "battery",
+    "digest",
+    "gitio",
+    "manifest",
+    "package",
+    "patch",
+    "recorder",
+    "report",
+    "selftest",
+]
 
 
 def __getattr__(name: str):
-    if name == "package":
-        return importlib.import_module("syzygy_gov.package")
+    if name in ("package", "recorder"):
+        return importlib.import_module(f"syzygy_gov.{name}")
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
